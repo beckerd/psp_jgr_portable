@@ -106,7 +106,8 @@ class NativePoseEndpoints(unittest.TestCase):
         block = source[source.index('static void sample_ref('):source.index('static void animation_pose(')]
         flags = ['cc', '-O2', '-std=gnu99', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
                  '-Wno-misleading-indentation', '-ffunction-sections', '-fdata-sections',
-                 '-fsanitize=address,undefined', '-DJGR_DIAGNOSTICS=0',
+                 '-fsanitize=address,undefined', '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
+                 '-Wno-unused-local-typedefs', '-include', str(ROOT/'psp/tests/host_hud_tables.h'),
                  '-I'+str(ROOT/'psp/src'), '-I'+str(ROOT/'psp/tests/render_stubs'), '-I'+str(ROOT/'psp/tests/stubs')]
         objects = []
         for name,enabled in (('reference',0),('candidate',1)):

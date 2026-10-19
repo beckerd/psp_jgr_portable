@@ -179,8 +179,9 @@ class NativeBankCache(unittest.TestCase):
         cls.directory = Path(cls.temp.name)
         (cls.directory/'probe.c').write_text(PROBE)
         flags = [os.environ.get('CC', 'cc'), '-std=c99', '-D_XOPEN_SOURCE=700', '-O2',
-                 '-ffp-contract=off', '-ffunction-sections', '-fdata-sections', '-DJGR_DIAGNOSTICS=0',
+                 '-ffp-contract=off', '-ffunction-sections', '-fdata-sections', '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
                  '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-misleading-indentation',
+                 '-Wno-unused-local-typedefs', '-include', str(ROOT/'psp/tests/host_hud_tables.h'),
                  '-I'+str(ROOT/'psp/src'), '-I'+str(ROOT/'psp/tests/render_stubs'), '-I'+str(ROOT/'psp/tests/stubs')]
         flags += shlex.split(os.environ.get('JGR_NATIVE_BANK_CFLAGS', '-fsanitize=address,undefined'))
         objects = []

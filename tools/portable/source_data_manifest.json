@@ -7688,9 +7688,9 @@
     },
     {
       "path": "psp/src/source_data_startup_registry.inc",
-      "sha256": "7a6b0fd2fd27b96834b357562c9b0b7ffb1bcbd0c2bddb1d5bed9ed9f0c69ae4",
+      "sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
       "kind": "portable_implementation",
-      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
+      "review": "Startup cache filenames and byte counts only. Benten opening size matches the loader ABI and asset catalog (2784 bytes); no original payload."
     },
     {
       "path": "psp/src/source_data_trick_hud_entries.c",

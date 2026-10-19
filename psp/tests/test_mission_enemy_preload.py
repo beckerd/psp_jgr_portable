@@ -12,8 +12,8 @@ class MissionEnemyPreloadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='jgr-mission-enemy-preload-') as tmp:
             exe = Path(tmp) / 'preload'
             subprocess.run(['cc', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
-                            '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-                            '-Ipsp/tests/stubs', 'psp/tests/mission_enemy_preload_sanitize.c',
+                            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-Wno-unused-local-typedefs',
+                            '-DJGR_PORTABLE_ASSETS=1', '-Ipsp/tests/stubs', 'psp/tests/mission_enemy_preload_sanitize.c',
                             '-o', str(exe)], cwd=ROOT, check=True, capture_output=True, text=True)
             result = subprocess.run([str(exe)], cwd=ROOT, check=True,
                                     capture_output=True, text=True, timeout=30)

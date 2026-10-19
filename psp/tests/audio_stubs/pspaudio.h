@@ -1,0 +1,4 @@
+#ifndef JGR_TEST_PSPAUDIO_H
+#define JGR_TEST_PSPAUDIO_H
+#define PSP_AUDIO_VOLUME_MAX 0x8000
+#endif

@@ -5,7 +5,7 @@
     {"source_data_audio_spatial_tables.jsd",1104u},
     {"source_data_bantam_opening_data.jsd",3424u},
     {"source_data_bantam_train_data.jsd",6784u},
-    {"source_data_benten_opening_data.jsd",2496u},
+    {"source_data_benten_opening_data.jsd",2784u},
     {"source_data_benten_portals.jsd",432u},
     {"source_data_benten_train_data.jsd",6720u},
     {"source_data_dog_source.jsd",332u},

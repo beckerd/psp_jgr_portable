@@ -182,6 +182,10 @@ static void test_me_retirement(void)
 #endif
 int main(void)
 {
+    /* Synthetic unity gain; no original lookup-table payload is needed for
+       worker ownership, ADX decoding and CPU/ME transaction checks. */
+    memset(MANATEE_SEND,15,sizeof MANATEE_SEND);
+    for(unsigned i=0;i<256;i++)AICA_TL_GAIN[i]=32768;
     fixture(0,1600,0);fixture(1,128,0);fixture(2,4,1);
     test_thread_failure=1;audio_init(NULL);audio_reverb_enable(0);
     assert(audio_message_request(0)==-6 && !atomic_load(&file_opens));test_thread_failure=0;

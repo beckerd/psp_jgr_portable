@@ -235,6 +235,26 @@ python3 -m unittest discover -s tools/portable -p 'test_startup_warning.py'
 python3 -m unittest discover -s tools/portable/browser/tests -p 'test_*.py'
 ```
 
+For the complete host regression suites, use the Python environment containing
+the pinned requirements and a host C compiler:
+
+```sh
+python3 -m unittest discover -s tools/portable -p '*test*.py'
+python3 -m unittest discover -s tools/portable/tests -p 'test_*.py'
+python3 -m unittest discover -s psp/tests -p 'test_*.py'
+python3 -m unittest discover -s tools/portable/browser/tests -p 'test_*.py'
+```
+
+The first pattern includes both `test_*.py` and `*_test.py`. Set `PSP_CC` to
+your `psp-gcc` path to include optional cross-compiler checks. Tests requiring
+original disc data skip unless their fixture variables are supplied. For
+prepared-asset loader checks and enemy-audio CPU/ME lifetime coverage, set
+`JGR_TEST_ASSETS` to an existing installation's `data/assets` directory. These
+tests read its files; they do not modify the installation. The asynchronous
+radio tests use synthetic ADX data and need no game assets. Host ME transport
+tests execute the production mixer with controlled reply timing; they do not
+validate physical Media Engine execution or performance.
+
 The browser filesystem tests use an isolated Chrome profile and temporary
 browser storage:
 

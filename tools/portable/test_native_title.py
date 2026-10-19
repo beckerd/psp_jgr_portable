@@ -66,7 +66,8 @@ class NativeTitle(unittest.TestCase):
         (cls.root/'probe.c').write_text(PROBE)
         cls.exe = cls.root/'probe'
         command = [os.environ.get('CC','cc'), '-O2', '-ffp-contract=off',
-                   '-ffunction-sections', '-fdata-sections', '-DJGR_DIAGNOSTICS=0',
+                   '-ffunction-sections', '-fdata-sections', '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
+                   '-include', str(ROOT/'psp/tests/host_hud_tables.h'),
                    '-I'+str(ROOT/'psp/src'), '-I'+str(ROOT/'psp/tests/render_stubs'),
                    '-I'+str(ROOT/'psp/tests/stubs'), str(cls.root/'probe.c'),
                    '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections',

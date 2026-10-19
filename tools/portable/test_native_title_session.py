@@ -69,7 +69,8 @@ class NativeTitleSessionTests(unittest.TestCase):
                     exe=path/('test'+str(enabled))
                     subprocess.run(['cc','-O2','-std=gnu99','-ffp-contract=off','-Wall','-Wextra','-Werror',
                         '-Wno-unused-function','-Wno-unused-local-typedefs','-Wno-misleading-indentation',
-                        '-fsanitize=address,undefined','-DJGR_NATIVE_REPLAY=1','-DJGR_REPLAY_STATS='+str(enabled),
+                        '-fsanitize=address,undefined','-DJGR_NATIVE_REPLAY=1','-DJGR_PORTABLE_ASSETS=1','-DJGR_REPLAY_STATS='+str(enabled),
+                        '-include',str(ROOT/'psp/tests/host_hud_tables.h'),
                         '-I'+str(SRC),'-I'+str(ROOT/'psp/tests/render_stubs'),'-I'+str(ROOT/'psp/tests/stubs'),str(driver),*map(str,sources),'-lm','-o',str(exe)],check=True)
                     subprocess.run([str(exe),str(path)],check=True)
 if __name__=='__main__':unittest.main()

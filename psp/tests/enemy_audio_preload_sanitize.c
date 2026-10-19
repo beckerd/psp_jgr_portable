@@ -142,6 +142,14 @@ static void test_inflight_retirement(void)
 #endif
 int main(void)
 {
+    /* The prepared bank and validated tables are explicitly supplied by the
+       test runner. Never compile the original table values into the harness. */
+#define LOAD_TABLE(name) do{extern int source_data_##name##_load(void);assert(!source_data_##name##_load());}while(0)
+    LOAD_TABLE(audio_mix_tables);LOAD_TABLE(audio_spatial_tables);LOAD_TABLE(smsb_tables);
+    LOAD_TABLE(reverb_parameters);LOAD_TABLE(player_sound_tables);LOAD_TABLE(world_audio_tables);
+    LOAD_TABLE(enemy_audio_tables);LOAD_TABLE(ptr_audio_channel_tables);
+    LOAD_TABLE(ptr_street_prop_audio);LOAD_TABLE(ptr_event_audio_tables);
+#undef LOAD_TABLE
     audio_init(NULL);audio_reverb_enable(0);
     test_onishima();test_selection_and_budget();test_optional_failures();
 #if JGR_AUDIO_ME

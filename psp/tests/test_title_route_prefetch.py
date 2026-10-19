@@ -22,7 +22,7 @@ class TitleRoutePrefetchTests(unittest.TestCase):
             result = subprocess.run([
                 'cc', '-O1', '-g', '-Wall', '-Wextra', '-Werror', '-pthread',
                 '-ffp-contract=off', '-fsanitize=address,undefined',
-                '-fno-sanitize-recover=all', '-Ipsp/src',
+                '-fno-sanitize-recover=all', '-DJGR_PORTABLE_ASSETS=1', '-Ipsp/src',
                 'psp/tests/title_route_prefetch_sanitize.c', str(reference),
                 '-lm', '-o', str(exe)], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

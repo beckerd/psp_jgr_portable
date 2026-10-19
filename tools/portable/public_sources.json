@@ -14,7 +14,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "7a7ec2a6784c4efcd9df425184e03a561810dce5a74a9007f6f121446beae597",
+      "sha256": "96042129c2c19bb5177350928723c04bd90af0ca3c864c59c0ec61d4d0599ac9",
       "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
@@ -1013,9 +1013,34 @@
       "review": "Title-only tiled supersampling: reserves a disjoint EDRAM target, preserves background pixels and alpha blending, and restores the normal framebuffer and viewport."
     },
     {
+      "path": "psp/tests/audio_me_transport_test.inc",
+      "sha256": "9b55ec51efeb74347a96ba93e83b5523c9909544c26011b75c953a7dab1be185",
+      "review": "Deterministic host transport executing the real mixer worker with an interleaving hook before reply publication; tests memory ownership and commits, not ME hardware or timing."
+    },
+    {
+      "path": "psp/tests/audio_stubs/pspaudio.h",
+      "sha256": "b6ff6b4791687469f92e707421e83448f238d77de8fd56c6c380bab762de28d6",
+      "review": "Host PSP audio volume constant; no game payload."
+    },
+    {
+      "path": "psp/tests/audio_stubs/pspaudiolib.h",
+      "sha256": "9b412f80669b0767fa66122ff84367ccd8b2e999491f736c1eb21445d732f791",
+      "review": "Host audio-device adapter; tests explicitly drive the production mixer callback without an audio device."
+    },
+    {
+      "path": "psp/tests/audio_stubs/pspkernel.h",
+      "sha256": "cc6018dfe62813fc2bcde75935f5c1abdeba938d3fb614fd16c65374a8f5e506",
+      "review": "Single-thread PSP semaphore and failed-radio-worker adapter for host enemy-audio tests; no game data."
+    },
+    {
+      "path": "psp/tests/audio_test_support.py",
+      "sha256": "fcf6fec1e9d744b91d1e0bd2dcea9292d97b81e96b2d1d76abcc18487fabdb45",
+      "review": "Host audio compiler arguments and payload-free table loader selection; no original table values or automatic asset discovery."
+    },
+    {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
-      "sha256": "a1f0a8256848da5aa8653d4752356f971660756276e47722c851e27c1bd95a92",
-      "review": "Sanitizer harness for enemy mixer and cache lifetimes using a separately supplied sound bank."
+      "sha256": "618a27b9abeb7f81a64feb85caaae7c3a837a354c1c67c1e694bf5e9ec9c269e",
+      "review": "Host enemy-audio selection, cache, failure and lifetime assertions; loads supplied prepared tables at runtime instead of embedding game data."
     },
     {
       "path": "psp/tests/enemy_prewarm_sanitize.c",
@@ -1033,14 +1058,19 @@
       "review": "Synthetic navigation regressions against production helpers; no game data. Covers pursuit stopping, graph exits and re-entry, authored portals and removal of artificial wall steering."
     },
     {
+      "path": "psp/tests/host_hud_tables.h",
+      "sha256": "a7aa077db93a6d32d332c670f37f435c5b01d2ab885698a758a9e521b3776a4f",
+      "review": "Host-only declarations for unused HUD dependencies in native pose/route tests; no storage or game payload; PSP pointer ABI assertions remain unchanged."
+    },
+    {
       "path": "psp/tests/message_async_psp.h",
       "sha256": "d45496dbb3cc34dbbdeed764c7eed11559524ae5b611bb7f7bd5277f62484f7f",
       "review": "PSP threading and I/O shims for the host asynchronous-message tests."
     },
     {
       "path": "psp/tests/message_async_sanitize.c",
-      "sha256": "b0a89e5e576ecb5439d5df5eaccbe2100f6cb99b146ee5e5d167d42f8ebadd04",
-      "review": "Threaded sanitizer harness for message-audio loading, cancellation, and resource lifetimes."
+      "sha256": "674d2684ff31c58c6a2f819f4101156229ec39c5b0a205ed60ed860d69d0f5a4",
+      "review": "Synthetic ADX worker/cancellation/ownership tests with authored unity-gain lookup values; no game payload."
     },
     {
       "path": "psp/tests/mission_enemy_preload_sanitize.c",
@@ -1164,8 +1194,8 @@
     },
     {
       "path": "psp/tests/test_enemy_audio_preload.py",
-      "sha256": "6023903af36b9db58fcad86dace064d03f49a596688478edfc71b16d7c3460bc",
-      "review": "Builds and runs CPU and Media Engine enemy-audio cache lifetime tests."
+      "sha256": "72d00761ab648fbd2b1fd1cef3953f95b5c84b8af1dfde423bea9cd25a27f23c",
+      "review": "Explicit JGR_TEST_ASSETS selection and CPU/ME host lifetime coverage using read-only prepared audio banks and runtime tables."
     },
     {
       "path": "psp/tests/test_enemy_prewarm.py",
@@ -1189,12 +1219,12 @@
     },
     {
       "path": "psp/tests/test_message_async.py",
-      "sha256": "4f27f9e5bed97782e1ac83a15517073ecdadc577c749d8b579f3a84294a6a4b2",
+      "sha256": "af52fc74e8bd823f31a33519efefa425cf76f287fd6e1fb76a0ef2421d36eb2e",
       "review": "Builds and runs threaded message-audio loading and lifecycle tests."
     },
     {
       "path": "psp/tests/test_mission_enemy_preload.py",
-      "sha256": "54554a95b5fe025ae2f537aec4a5f6a83eb4314b5d73d4026cea331cc292c0d6",
+      "sha256": "997fa05142e0ea6dad2b1e0a322687e18ce23d630d7b23b6f5662b24869b9631",
       "review": "Builds and runs bounded mission event and group-selection tests."
     },
     {
@@ -1229,7 +1259,7 @@
     },
     {
       "path": "psp/tests/test_title_route_prefetch.py",
-      "sha256": "7581bae040e5d6d217870cde2e1127a64661fd9bf6e4ed999727b7191b4b1fa6",
+      "sha256": "a812e21e136ce7e7fc6aa42faed29c290930537ab29448630dc76ee8b229aa72",
       "review": "Tests threaded route prefetch, exact samples, concurrent readers, and fallback and lifecycle behavior."
     },
     {
@@ -1294,7 +1324,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "7ef11cb488eb51fed7e2df7b78d94fc79d5406688768e33800c89e21a02a10ba",
+      "sha256": "41f4bc9eba30557032bee49f53a84d2626bcd17043296e402cfa4899034a9ee9",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -1574,7 +1604,7 @@
     },
     {
       "path": "tools/portable/native_bank_test.py",
-      "sha256": "f68cad06f8d5ddb0ed566b810e46236d1ef41fdf66eb51be2c17d8ea330c3a13",
+      "sha256": "da06c9a677d2c9703a4fda7ef69efed7992c6a6fe4f073f80b3a166c72848eda",
       "review": "Tests pose-bank bounds and sparse loading with synthetic inputs."
     },
     {
@@ -1584,7 +1614,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "3e4cc185d86ce25591a554b7e374f4c7caf8037d58661ad99b8e5a06faec62ad",
+      "sha256": "53d81434ca62608a2d57d721b80562d6e93c3907cd252c4d3b3216c30f3357fb",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -1654,7 +1684,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "3a15b0b5b3c233a047988dc5910321193be4d1a422ca66bc33e76b293f5d1797",
+      "sha256": "512b6c98fe4fad5e564e9076d7906496709326eeb123ac23efd8b55923083ae0",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -1929,7 +1959,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "6c12148eab15b7fe017358f4f2fb6d17b07a50caca61df4ee86c4598de90965a",
+      "sha256": "173031eb05ed2c65e4c5febf4668c3850542586170b613f5e3f580e074addbbe",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2104,7 +2134,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "7d94d6b0ea0d842e8c060898388aa9e8f530e3f40909497d63cea4373f7e7fb9",
+      "sha256": "c40253a0146ee382a0f1786a48722b7d7e38401d682d63b8f74b51a9dc434ebb",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2169,7 +2199,7 @@
     },
     {
       "path": "tools/portable/test_native_bank_cache.py",
-      "sha256": "9430d9650fde088f4a26ef4a3c6f4d592335e925d40cc7ddd1c0bdaac08d979a",
+      "sha256": "0dbde1484769e491b8819e1a29d832fcb464f6d92cee279b62df4ad5720b1427",
       "review": "Tests pose-bank ownership, immutable reuse, and failure fallback."
     },
     {
@@ -2184,17 +2214,17 @@
     },
     {
       "path": "tools/portable/test_native_pose_endpoints.py",
-      "sha256": "07ec07cafc84d96509ae4034147af345d7fd43b2c3c6c69407a9689187075a30",
+      "sha256": "6b6fbd7920d88da835739d1ffcb3f1e333ab5eac29df720dfe1829ac8f89c6e7",
       "review": "Compares endpoint-pruned native poses with the gameplay pose-tree evaluation."
     },
     {
       "path": "tools/portable/test_native_title.py",
-      "sha256": "cf18044cea6aa42cd3a77f21d2b3c044ab83738057aaf967abbfcf3c4513d1f4",
+      "sha256": "136cbab46d8402e8316db99f03fd0a48d50364e02b07611c16f00cfc6768cc67",
       "review": "Tests source-driven title conversion bounds and timelines."
     },
     {
       "path": "tools/portable/test_native_title_session.py",
-      "sha256": "a1f84be537d82c8463774c65bf150aa0bf711363c8b8d3af76f2e299ba5b704e",
+      "sha256": "d13715b8a227b49ea0c23317b12a534ab1f51aa9703c3ffaafe6d85cfd2799df",
       "review": "Tests title dispatch, failure isolation, and timing-counter classification."
     },
     {

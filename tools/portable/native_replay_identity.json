@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "f0f13770a0fca0bf63df3119b4549807705209822c491972ddc00130f5a0a565",
+  "generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
@@ -701,7 +701,7 @@
     "psp/src/source_data_shibuya_portals.inc": "486630aff45d8515272775eaa6349b731a3614b3c27cd19e7a2d18c0a9be662b",
     "psp/src/source_data_spraytab.c": "62b0209315442bb647ebf7cd4f930d93687257075faef64c0e76bb670a5d89ed",
     "psp/src/source_data_spraytab.inc": "ad47f39a024af967084284852799f7faf816e9459366f99743e6a8719e0f66fd",
-    "psp/src/source_data_startup_registry.inc": "7a6b0fd2fd27b96834b357562c9b0b7ffb1bcbd0c2bddb1d5bed9ed9f0c69ae4",
+    "psp/src/source_data_startup_registry.inc": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
     "psp/src/source_float_fast.h": "40a1982f68c029a8c723a1ab070f630f52e2d12f0fb98c1324d33de172194c01",
     "psp/src/source_fmac.h": "649fdf7c86e726fb03afe214947d9998a3eebd2e18d2c186bf70afb85158cbdf",
     "psp/src/source_inverse.h": "c497f4a271d89018d20cfe902dce758bf4181af856d3b867e934833183f4f45d",
@@ -1023,6 +1023,19 @@
       },
       "hardware_retested": false,
       "scope": "Only automatic disc discovery changes: all filenames beginning with a dot are excluded from GDI candidates. Browser folder checks and worker selection apply the same rule. Asset conversion and replay algorithms, input recipes and expected asset identities remain unchanged. Host regression tests cover disc selection; fresh onboard conversion remains pending hardware validation."
+    },
+    {
+      "change": "Correct Benten opening startup-cache byte count",
+      "previous_generator_sha256": "f0f13770a0fca0bf63df3119b4549807705209822c491972ddc00130f5a0a565",
+      "generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
+      "sources": {
+        "psp/src/source_data_startup_registry.inc": {
+          "before_sha256": "7a6b0fd2fd27b96834b357562c9b0b7ffb1bcbd0c2bddb1d5bed9ed9f0c69ae4",
+          "after_sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9"
+        }
+      },
+      "hardware_retested": false,
+      "scope": "Only the derived startup cache registry changes from 2496 to 2784 bytes to match the existing loader and asset catalog. Replay/conversion algorithms, recipes, prepared assets and expected asset hashes are unchanged. Existing registry/loader regression and host collection against prepared assets validate the correction; this does not claim fresh hardware validation."
     }
   ],
   "validation": {

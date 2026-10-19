@@ -44,7 +44,8 @@ int inspect(const char *path,unsigned out[5])
  if(bank.base||bank.motion_data||bank.h)result=-3;return result;
 }
 ''')
-        flags=['cc','-std=c99','-O1','-fPIC','-ffunction-sections','-fdata-sections',
+        flags=['cc','-std=c99','-O1','-fPIC','-ffunction-sections','-fdata-sections','-DJGR_PORTABLE_ASSETS=1',
+               '-include',str(ROOT/'psp/tests/host_hud_tables.h'),
                '-I'+str(ROOT/'psp/src'),'-I'+str(ROOT/'psp/tests/render_stubs'),'-I'+str(ROOT/'psp/tests/stubs')]
         obj=cls.root/'bank.o'
         subprocess.run(flags+['-Dfread=bank_fread','-c',str(ROOT/'psp/src/portable_native_bank.c'),'-o',str(obj)],check=True)
