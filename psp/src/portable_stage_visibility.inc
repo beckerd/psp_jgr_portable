@@ -75,14 +75,14 @@ static int vis_load(Visibility *v,FILE *jgs,FILE *jrs,unsigned stage)
     for(unsigned i=0;i<records;i++) {
         unsigned char row[32];if(vfile_read(jrs,(unsigned)length,32+16*sectors+32*i,row,32)){free(moving);return -1;}
         unsigned first=der_half(row),count=der_half(row+2),far=der_half(row+4),far_count=der_half(row+6),kind=der_half(row+22);double distance=der_real(row+24);
-        if(kind!=9 && (!count || !far_count))continue;
-        if(!count || first>d->no || count>d->no-first || far<near || far>d->no || far_count>d->no-far || !isfinite(distance) || distance<0 || (far_count && distance<=0) || (kind!=9 && first+count>near)){free(moving);return -1;}
-        if(kind==9)moving[i+1]=1;
+        if((kind!=9 && kind!=10) && (!count || !far_count))continue;
+        if(!count || first>d->no || count>d->no-first || far<near || far>d->no || far_count>d->no-far || !isfinite(distance) || distance<0 || (far_count && distance<=0) || ((kind!=9 && kind!=10) && first+count>near)){free(moving);return -1;}
+        if((kind==9 || kind==10))moving[i+1]=1;
         for(unsigned lod=0;lod<2;lod++) {
             unsigned start=lod ? far:first,n=lod ? far_count:count;
             for(unsigned owner=start;owner<start+n;owner++) {
                 VObject *o=v->objects+owner;if((o->flags&2)!=(lod?2u:0u) || o->owner!=i+1){free(moving);return -1;}
-                if(kind==9)o->moving=1;else o->pair=i+1;
+                if((kind==9 || kind==10))o->moving=1;else o->pair=i+1;
             }
         }
     }

@@ -134,7 +134,7 @@
     {"source_data_ptr_stage_camera.jsd",280u},
     {"source_data_ptr_story_intro_tables.jsd",168u},
     {"source_data_ptr_street_prop_audio.jsd",172u},
-    {"source_data_ptr_street_props_data.jsd",91216u},
+    {"source_data_ptr_street_props_data.jsd",95248u},
     {"source_data_ptr_taban_attack_source.jsd",88u},
     {"source_data_ptr_taban_source.jsd",239u},
     {"source_data_ptr_trick_hud_tables.jsd",3802u},

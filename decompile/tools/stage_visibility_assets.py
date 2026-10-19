@@ -154,7 +154,7 @@ def movable_objects(source, data, objects, batches):
     excluded=set();movable_records=set()
     for i in range(records):
         r=struct.unpack_from('<4H3fHHfI',metadata,32+16*sectors+32*i)
-        if r[8]!=9:continue
+        if r[8] not in (9,10):continue
         movable_records.add(i+1)
         first,count,far_first,far_count=r[:4]
         if not count or first+count>no or far_first<near or far_first+far_count>no or not math.isfinite(r[9]) or r[9]<0 or (far_count and r[9]<=0):
@@ -183,7 +183,7 @@ def lod_alias_records(source, objects):
     for i in range(records):
         r=struct.unpack_from('<4H3fHHfI',metadata,32+16*sectors+32*i)
         first,count,far_first,far_count=r[:4]
-        if r[8]==9 or not count or not far_count:continue
+        if r[8] in (9,10) or not count or not far_count:continue
         if first+count>near or far_first<near or far_first+far_count>no or not math.isfinite(r[9]) or r[9]<=0:
             raise ValueError('invalid paired LOD owner geometry range')
         for start,length,flags in ((first,count,0),(far_first,far_count,2)):

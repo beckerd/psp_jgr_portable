@@ -188,6 +188,20 @@ def generate(out):
         lines.append('    {%du,%du,%du,%du,street_prop_placements_%d,street_prop_boxes_%d},'%
                      (stage,STAGES[stage]['sectors'],len(placements),len(boxes),stage,stage))
     lines+=['};','']
+    # 0f0390 plays one dense root motion after player contact. Keep only
+    # the channels used by the source; all four banner variants share it.
+    sign_source=Source(1);motion=sign_source.words(0x8c105e94)[0]
+    header,md=sign_source.words(motion,2)
+    assert header==0x003a0011
+    mask,position,angle,scale=sign_source.words(md,4)
+    assert mask==0x11 and not scale
+    lines.append('static const StreetPropSignKey street_prop_sign_keys[]={')
+    for frame in range(header>>16):
+        xyz=struct.unpack_from('<3f',sign_source.image,position-EB+frame*12)
+        angles=struct.unpack_from('<3h',sign_source.image,angle-EB+frame*6)
+        assert xyz[0]==xyz[2]==0 and angles[1]==0
+        lines.append('    {%sf,%d,%d},'%(float(xyz[1]).hex(),angles[0],angles[2]))
+    lines+=['};','']
     (out/'street_props_data.inc').write_text('\n'.join(lines))
     sound_masks=[0]*7;sequence_masks=[0]*7
     for stage,(_,placements,_) in records.items():

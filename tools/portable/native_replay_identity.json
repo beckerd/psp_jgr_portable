@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "771fa12c",
+  "baseline_manifest_crc32": "c414bec2",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
+  "generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
@@ -590,9 +590,9 @@
     "psp/src/portable_stage_lod.inc": "815d8bf82b203104df5656d3c1802175408665da25a58890a5f59a4a1d111552",
     "psp/src/portable_stage_pack.c": "6fd496058de2f6c4262f02872c47ccd045c887ee8e90ee914c8468b71b54129b",
     "psp/src/portable_stage_pack.h": "3759cbe9e950e5f4fd4b974b75914485f570e248261e9a0ec1ca74e0c346e53b",
-    "psp/src/portable_stage_props.c": "b8cf2d074741a79a7a5952b80bb0dac82a02a1a2a1a04cbe2c1a00114b4c5e38",
+    "psp/src/portable_stage_props.c": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d",
     "psp/src/portable_stage_props.h": "14b9869e24caa7bbab4a1147125b1e5fcff8159e581cc7239013e5c82a491276",
-    "psp/src/portable_stage_visibility.inc": "f049939d876a03e48f72873d0e89b05136e756ea621e4eeaffcd2a5a7fcf5356",
+    "psp/src/portable_stage_visibility.inc": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c",
     "psp/src/portable_stage_water.inc": "3cd9756dfe3cc5c6414291ae4cf7f310fcc25177592711a2654ebbe938b77a0d",
     "psp/src/portable_startup_cache.c": "57726118ac8521f6846add7ec12465c0ea2be111110cf33f6820c8a83341b86c",
     "psp/src/portable_startup_cache.h": "f9b9d9f473f94b11d3177fc80971d33c930a66ea146f1c09f126051b25ef1926",
@@ -602,7 +602,7 @@
     "psp/src/portable_tables.h": "c850bf59ddbb98ec3fb5653b75d27d721614b9b22f7c116276a95779fb4a8226",
     "psp/src/portable_tables_cached.c": "d8768ea922aac1adfdddadd3475e233a0b55eaedf1120a895156958174e9ad71",
     "psp/src/portable_tables_controllers.inc": "c67504ccb26154e09d5600e9f9f0f6df7ca2b4b2f8cba08bfe55b5829a4c1dc4",
-    "psp/src/portable_tables_data.inc": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6",
+    "psp/src/portable_tables_data.inc": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc",
     "psp/src/portable_tables_effects.inc": "cbc0ada3d9d1b856ce5919673d2335e94d056e8d5b716a8f5f5811f7b9e2eec2",
     "psp/src/portable_tables_enemy.inc": "c95c5193d76e218d3ec18b58d8524a99a4c7146e07e553567cb2a3269a88ffff",
     "psp/src/portable_tables_event.inc": "73da68aa2e7f969c22044b3c4e5394675d57bc072353c6e6f565b4d00c497142",
@@ -613,7 +613,7 @@
     "psp/src/portable_tables_player.inc": "9de20e3d4a85c389db4c683377de8de492355a85d1708e8264c231d2cf965369",
     "psp/src/portable_tables_props.inc": "39e2c9be71a5462909fffe8203068f6b8679f03d5cafa6f2b0a8e8c1ec1c59b4",
     "psp/src/portable_tables_scenes.inc": "520152ef5ab10b3bbeb70a064ac3477ec36fffd80df7b52b71e92c02ea34a2b6",
-    "psp/src/portable_tables_street.inc": "04c24385d5e587486f5dadc2999a59571dd0aebe361b2f8b3eca9fb0c23b7783",
+    "psp/src/portable_tables_street.inc": "ba6b162750524dad8cecfcdaa3648d9a0887de18e8d197e715ffc73d4e3a67aa",
     "psp/src/portable_tables_text.inc": "5da2d851b62b94c28e0b7b3a0f2b323185baaafa0c39098a64fab7cab0a14e62",
     "psp/src/portable_tables_world.inc": "351a4431523b74ae14ded2e258187d946308e780e5c5e60d8b4b82e9140e9aa6",
     "psp/src/portable_texture_job.c": "5d4595e8a67e753ef85e6d34069f02c81c4dfe6383a81baba8d4b4b2c7ff602c",
@@ -701,7 +701,7 @@
     "psp/src/source_data_shibuya_portals.inc": "486630aff45d8515272775eaa6349b731a3614b3c27cd19e7a2d18c0a9be662b",
     "psp/src/source_data_spraytab.c": "62b0209315442bb647ebf7cd4f930d93687257075faef64c0e76bb670a5d89ed",
     "psp/src/source_data_spraytab.inc": "ad47f39a024af967084284852799f7faf816e9459366f99743e6a8719e0f66fd",
-    "psp/src/source_data_startup_registry.inc": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
+    "psp/src/source_data_startup_registry.inc": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69",
     "psp/src/source_float_fast.h": "40a1982f68c029a8c723a1ab070f630f52e2d12f0fb98c1324d33de172194c01",
     "psp/src/source_fmac.h": "649fdf7c86e726fb03afe214947d9998a3eebd2e18d2c186bf70afb85158cbdf",
     "psp/src/source_inverse.h": "c497f4a271d89018d20cfe902dce758bf4181af856d3b867e934833183f4f45d",
@@ -719,7 +719,7 @@
     "psp/src/stage.h": "b4ca80b688803452986da60618466dcb3712ef0ae18b9060ec170c601fe3eda9",
     "psp/src/stage_camera.h": "25947806383ee33732efc4fd68959bb716170c3baba84db3c7aa596160ffde6e",
     "psp/src/stage_portal.h": "4ed94280bc6a545ed999e76a6fcbbbcf582a2b940dce11975320fb5ef0cd443b",
-    "psp/src/stage_texture_usage.inc": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b",
+    "psp/src/stage_texture_usage.inc": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568",
     "psp/src/trial.h": "2722ffb4f0787931adcac8c3251d98ee3914107265deebbbba82a0977f41021e",
     "psp/src/trick_hud.h": "9c82e6c3872d2672ea9cb7ef2193a589e4779d654a29ae5fb566287ecb5c7f23",
     "psp/src/vfpu_profile.h": "0b4e001d74f8c3aeb3a2c80e9441310637975b18ea8a48a2b99abbbf908a42ff",
@@ -1036,6 +1036,42 @@
       },
       "hardware_retested": false,
       "scope": "Only the derived startup cache registry changes from 2496 to 2784 bytes to match the existing loader and asset catalog. Replay/conversion algorithms, recipes, prepared assets and expected asset hashes are unchanged. Existing registry/loader regression and host collection against prepared assets validate the correction; this does not claim fresh hardware validation."
+    },
+    {
+      "change": "Restore Shibuya contact banner motion and resident bank17/program7 audio",
+      "previous_generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
+      "generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
+      "previous_baseline_manifest_crc32": "771fa12c",
+      "baseline_manifest_crc32": "c414bec2",
+      "sources": {
+        "psp/src/portable_stage_props.c": {
+          "before_sha256": "b8cf2d074741a79a7a5952b80bb0dac82a02a1a2a1a04cbe2c1a00114b4c5e38",
+          "after_sha256": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d"
+        },
+        "psp/src/portable_stage_visibility.inc": {
+          "before_sha256": "f049939d876a03e48f72873d0e89b05136e756ea621e4eeaffcd2a5a7fcf5356",
+          "after_sha256": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c"
+        },
+        "psp/src/portable_tables_data.inc": {
+          "before_sha256": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6",
+          "after_sha256": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc"
+        },
+        "psp/src/portable_tables_street.inc": {
+          "before_sha256": "04c24385d5e587486f5dadc2999a59571dd0aebe361b2f8b3eca9fb0c23b7783",
+          "after_sha256": "ba6b162750524dad8cecfcdaa3648d9a0887de18e8d197e715ffc73d4e3a67aa"
+        },
+        "psp/src/source_data_startup_registry.inc": {
+          "before_sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
+          "after_sha256": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69"
+        },
+        "psp/src/stage_texture_usage.inc": {
+          "before_sha256": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b",
+          "after_sha256": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568"
+        }
+      },
+      "conversion_receipt_sha256": "bc0f0053eb2751fa0382b2b02393d7408114c57febc071280f84943a42ba49b8",
+      "hardware_retested": false,
+      "scope": "Two street-prop tables and four Shibuya geometry/sidecar identities change. Native tables match independent Python extraction byte-for-byte. All 42 new movable sign placements match original source meshes; other 1867 objects and texture/mip payloads are unchanged. Sign owners use standard-circle/pickup-wedge visibility and are excluded from immutable occluders. Runtime host tests cover contact, 58 poses, cached transforms, retrigger, sound ownership, suspend and reset; real audio bank tests forbid post-load file reads and allocations and exercise the real worker through host ME transport. Replay algorithms, recipes, replay output identities and the existing PSP replay-fidelity receipt remain unchanged. This is source compatibility review, not fresh hardware or replay validation."
     }
   ],
   "validation": {

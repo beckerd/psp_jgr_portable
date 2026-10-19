@@ -15,6 +15,7 @@ SILENT_FIXED = 4            # 05a9e0 / 05ab1c, Benten second prop bank
 FULL_BOUNCE = 5             # 0e9df0 / 0ea0b4, Kogane 59/60
 HORIZONTAL_FIXED = 6        # 049f80 / 04a194, Kogane 37..41
 CHILD_ROLL_BOUNCE = 7       # 0e1a28 / 0e1ce0, Kogane 30
+CONTACT_WOBBLE = 8          # 0f01bc / 0f0390, Shibuya banners23..26
 CHILD_YAW_MOTIONS={51:0x8cda1164,52:0x8cda1498,53:0x8cda1934}
 
 SHIBUYA_SOUNDS = {4:32,5:-8,10:32,12:31,13:32,14:33,15:28,
@@ -51,7 +52,7 @@ STAGES={
            modeltable=0x8c107564,collisiontable=0x8c107644,texlisttable=0x8c1075d4,
            spawn_handler=0x8c030c94,dispatch_handler=0x8c030688,
            types=_types(SHIBUYA_SOUNDS,BOUNCE),
-           counts={4:1,12:3,13:15,14:9,15:7,16:23,17:24,18:24,19:23,20:6,21:7,22:2,27:11}),
+           counts={4:1,12:3,13:15,14:9,15:7,16:23,17:24,18:24,19:23,20:6,21:7,22:2,23:12,24:14,25:10,26:6,27:11}),
     2:dict(name='Kogane',tasktable=0x8c108284,sectors=114,stride=40,typecount=91,
            modeltable=0x8c109d2c,collisiontable=0x8c10a2dc,texlisttable=0x8c109e98,
            # 03901c installs both model/texture tables. Each rigid helper
@@ -78,6 +79,7 @@ STAGES={
            types=_types(_bantam_sounds,FIXED),
            counts={0:12,2:4,3:5,4:12,6:1,7:1,8:1,9:1,10:2,11:11,14:11,15:2,17:39,18:8}),
 }
+STAGES[1]['types'].update(_types({t:-7 for t in (23,24,25,26)},CONTACT_WOBBLE))
 STAGES[3]['extra_banks']=[dict(name='Benten secondary props',tasktable=0x8c1baa88,
     sectors=46,stride=52,typecount=7,modeltable=0x8c1bc64c,
     collisiontable=0x8c1bc6a0,texlisttable=0x8c1bc668,
@@ -93,7 +95,7 @@ AUDITED_EMPTY_STAGES={4:'STAGELAST: bespoke boss/platform tasks, no street prop 
 # These retain their dedicated authored animation/mission behavior, and must
 # not silently enter a rigid prop path merely because they have a body box.
 SPECIAL_FAMILIES={
-    1:{'gates':(0,1),'doors':(2,3,6,7,8,9,11),'animated':(23,24,25,26)},
+    1:{'gates':(0,1),'doors':(2,3,6,7,8,9,11)},
     2:{'animated/special':(0,1,4,5,7,8,9,17,18,19,42,58,76,85,86,87),
        'contact proxies':(31,32,33,44,45,46,47,48,49,50,51,52,53,54,55,56,57,
                           68,69,71,72,73,74,75,77,78,79,80,81,82,83,84)},

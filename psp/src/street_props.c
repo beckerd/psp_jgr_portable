@@ -18,10 +18,11 @@ typedef struct {
     unsigned frames;const int16_t *angle;
     float position[3];int32_t angles[3];float scale[3];unsigned axis;
 } StreetPropAnimation;
+typedef struct {float lift;int16_t pitch,roll;} StreetPropSignKey;
 /* Source 0574c4 and 058e90 are different rigid reaction tasks. */
 enum {STREET_REACTION_BOUNCE,STREET_REACTION_FIXED,STREET_REACTION_SINGLE_BOUNCE,
       STREET_REACTION_ANIMATED,STREET_REACTION_VIEW_FIXED,STREET_REACTION_FULL_SINGLE_BOUNCE,
-      STREET_REACTION_LOW_FIXED,STREET_REACTION_ANIMATED_SINGLE_BOUNCE};
+      STREET_REACTION_LOW_FIXED,STREET_REACTION_ANIMATED_SINGLE_BOUNCE,STREET_REACTION_CONTACT_WOBBLE};
 typedef struct {
     unsigned stage,sectors,count,box_count;
     const StreetPropPlacement *placements;const StreetPropBox *boxes;
@@ -42,8 +43,8 @@ int street_props_supported(int stage)
 
 typedef struct {float box[24],low[3],high[3],center[3];} StreetPropBody;
 typedef struct {
-    /* Idle contact geometry is never used after launch. Reuse its storage
-       for the only two matrices needed by the rigid render path. */
+    /* Throwaway props reuse idle contact geometry for render matrices.
+       Retriggerable banners retain their body and use separate matrices. */
     union {
         StreetPropBody body;
         struct {float box[24],low[3],high[3],center[3];};
@@ -56,10 +57,12 @@ typedef struct {
 } StreetProp;
 enum {STREET_IDLE,STREET_PENDING,STREET_FLYING,STREET_RETIRED};
 typedef struct {float inverse[12],delta[16];unsigned owner,frame;} StreetPropAnimationState;
+typedef struct {float root[12],inverse[12],delta[16];} StreetPropSignState;
 struct StreetProps {
     const StreetPropStage *data;
     StreetProp *props;StreetPropBody *extra;
     StreetPropAnimationState *animations;unsigned nanimations;
+    StreetPropSignState *signs;float (*sign_poses)[12];
     unsigned short *resident,*nearby,*active;
     const Zones *zones;int sector;
     ObjectView view;
@@ -69,6 +72,7 @@ struct StreetProps {
 };
 static void street_prop_render_matrix(StreetProps *,unsigned);
 static void street_prop_animation_init(StreetProps *,unsigned);
+static void street_prop_sign_init(StreetProps *,unsigned);
 
 static int street_prop_idle_inner(StreetProps *s,unsigned i)
 {
@@ -143,11 +147,12 @@ int street_props_load(StreetProps **owner,int stage,const Collision *collision,S
     if(!data->placements || !data->boxes || !data->sectors || data->sectors>256)return -3;
     /* Only the current stage owns mutable instances. All lists share this
        allocation and retain the original authored traversal order. */
-    unsigned extras=0,animations=0;
+    unsigned extras=0,animations=0,signs=0;
     for(unsigned i=0;i<data->count;i++){
         const StreetPropPlacement *p=data->placements+i;
         if(!p->boxes || p->boxes>STREET_PROP_MAX_SHAPES || p->first_box>=data->box_count ||
-           p->boxes>data->box_count-p->first_box || p->sector>=data->sectors || p->reaction>STREET_REACTION_ANIMATED_SINGLE_BOUNCE)return -3;
+           p->boxes>data->box_count-p->first_box || p->sector>=data->sectors || p->reaction>STREET_REACTION_CONTACT_WOBBLE)return -3;
+        if(p->reaction==STREET_REACTION_CONTACT_WOBBLE){if(p->animation)return -3;signs++;}
         if(p->animation){
             if(p->animation>sizeof street_prop_animations/sizeof *street_prop_animations ||
                (p->reaction!=STREET_REACTION_ANIMATED && p->reaction!=STREET_REACTION_ANIMATED_SINGLE_BOUNCE))return -3;
@@ -164,14 +169,26 @@ int street_props_load(StreetProps **owner,int stage,const Collision *collision,S
         extras+=p->boxes-1;if(extras>65535)return -3;
     }
     StreetProps *s=calloc(1,sizeof *s+data->count*(sizeof(StreetProp)+3*sizeof(unsigned short))+
-                         extras*sizeof(StreetPropBody)+animations*sizeof(StreetPropAnimationState));
+                         extras*sizeof(StreetPropBody)+animations*sizeof(StreetPropAnimationState)+
+                         signs*sizeof(StreetPropSignState)+(signs ? sizeof street_prop_sign_keys/sizeof *street_prop_sign_keys*12*sizeof(float):0));
     if(!s)return -2;
     s->data=data;s->props=(StreetProp *)(s+1);s->extra=(StreetPropBody *)(s->props+data->count);
     s->animations=(StreetPropAnimationState *)(s->extra+extras);s->nanimations=animations;
-    s->resident=(unsigned short *)(s->animations+animations);
+    s->signs=(StreetPropSignState *)(s->animations+animations);
+    s->sign_poses=(float (*)[12])(s->signs+signs);
+    s->resident=(unsigned short *)(s->sign_poses+(signs ? sizeof street_prop_sign_keys/sizeof *street_prop_sign_keys:0));
     s->nearby=s->resident+data->count;s->active=s->nearby+data->count;
     s->collision=collision;s->stage=static_stage;
-    extras=animations=0;
+    /* One shared pose cache for all banners, built before gameplay.
+       Rendering a hit uses two affine products, with no trig or allocation. */
+    if(signs)for(unsigned i=0;i<sizeof street_prop_sign_keys/sizeof *street_prop_sign_keys;i++){
+        const StreetPropSignKey *key=street_prop_sign_keys+i;
+        if(!isfinite(key->lift)){free(s);return -3;}
+        float position[3]={0,key->lift,0},one[3]={1,1,1},matrix[16];
+        int32_t angles[3]={key->pitch,0,key->roll};source_trs(position,angles,one,matrix);
+        memcpy(s->sign_poses[i],matrix,48);
+    }
+    extras=animations=signs=0;
     for(unsigned i=0;i<data->count;i++){
         const StreetPropPlacement *p=data->placements+i;StreetProp *o=s->props+i;
         s->view_gated|=p->reaction==STREET_REACTION_VIEW_FIXED;
@@ -180,6 +197,7 @@ int street_props_load(StreetProps **owner,int stage,const Collision *collision,S
             o->animation_slot=(unsigned short)animations;s->animations[animations].owner=i;
             street_prop_animation_init(s,animations++);
         }
+        if(p->reaction==STREET_REACTION_CONTACT_WOBBLE){o->animation_slot=(unsigned short)signs++;street_prop_sign_init(s,i);}
         if(street_prop_idle(s,i)){free(s);return -3;}
         if(static_stage){
             float root[16];source_trs(p->position,p->angles,p->scale,root);
@@ -199,7 +217,7 @@ static void street_matrix_inverse(const float a[16],float v[12])
     v[8]=(a[4]*a[9]-a[5]*a[8])*d;v[9]=(a[1]*a[8]-a[0]*a[9])*d;v[10]=(a[0]*a[5]-a[1]*a[4])*d;
     for(int r=0;r<3;r++)v[r*4+3]=-((v[r*4]*a[3]+v[r*4+1]*a[7])+v[r*4+2]*a[11]);
 }
-static void street_matrix_delta(const float a[16],const float b[12],float m[16])
+static void street_matrix_delta(const float a[12],const float b[12],float m[16])
 {
     for(int r=0;r<3;r++)for(int c=0;c<4;c++)
         m[r*4+c]=((a[r*4]*b[c]+a[r*4+1]*b[4+c])+a[r*4+2]*b[8+c])+(c==3 ? a[r*4+3]:0.f);
@@ -207,6 +225,13 @@ static void street_matrix_delta(const float a[16],const float b[12],float m[16])
 }
 static void street_prop_inverse(StreetProp *o,const StreetPropPlacement *p)
 {float a[16];source_trs(o->position,o->angles,p->scale,a);street_matrix_inverse(a,o->transform.inverse);}
+static void street_prop_sign_init(StreetProps *s,unsigned index)
+{
+    const StreetPropPlacement *p=s->data->placements+index;
+    StreetPropSignState *state=s->signs+s->props[index].animation_slot;
+    float root[16];source_trs(p->position,p->angles,p->scale,root);
+    memcpy(state->root,root,48);street_matrix_inverse(root,state->inverse);
+}
 static void street_prop_animation_init(StreetProps *s,unsigned slot)
 {
     StreetPropAnimationState *state=s->animations+slot;
@@ -220,6 +245,12 @@ static void street_prop_render_matrix(StreetProps *s,unsigned index)
 {
     StreetProp *o=s->props+index;if(!o->render_dirty)return;
     const StreetPropPlacement *p=s->data->placements+index;
+    if(p->reaction==STREET_REACTION_CONTACT_WOBBLE){
+        StreetPropSignState *state=s->signs+o->animation_slot;float current[16];
+        street_matrix_delta(state->root,s->sign_poses[o->age],current);
+        street_matrix_delta(current,state->inverse,state->delta);
+        o->render_dirty=0;return;
+    }
     /* Frame/lifetime/physics advance independently of visibility. Build
        their render-only matrices at the first visible draw, sharing the
        root TRS between the rigid root and animated child. The next pass
@@ -251,6 +282,24 @@ static void street_prop_floor(StreetProps *s,StreetProp *o,unsigned reaction)
 static void street_prop_motion_inner(StreetProps *s,unsigned i,const Player *p)
 {
     StreetProp *o=s->props+i;const StreetPropPlacement *place=s->data->placements+i;
+    if(place->reaction==STREET_REACTION_CONTACT_WOBBLE){
+        /* 0f0390: one-shot root motion, with persistent stationary body.
+           Only active reactions/sound owners enter this path. */
+        if(o->phase==STREET_PENDING){
+            o->phase=STREET_FLYING;o->age=0;o->render_dirty=1;
+            if(s->stage && o->handle)stage_prop_hide(s->stage,o->handle,1);
+            if(!o->sound && (!p || !p->sound_blocked))o->sound=audio_world_sound(place->sound,o->position);
+        } else if(o->phase==STREET_FLYING){
+            if(++o->age>=sizeof street_prop_sign_keys/sizeof *street_prop_sign_keys){
+                o->age=0;o->phase=STREET_IDLE;o->hit=o->render_dirty=0;
+                if(s->stage && o->handle)stage_prop_hide(s->stage,o->handle,0);
+            } else o->render_dirty=1;
+        }
+        /* The anchor never moves. The ordinary listener update already
+           refreshes spatial levels; only poll the sound's lifetime here. */
+        if(o->sound && audio_world_finished(o->sound)){audio_world_stop(o->sound);o->sound=0;}
+        return;
+    }
     int fixed=place->reaction==STREET_REACTION_FIXED || place->reaction==STREET_REACTION_VIEW_FIXED ||
               place->reaction==STREET_REACTION_LOW_FIXED || place->reaction==STREET_REACTION_ANIMATED_SINGLE_BOUNCE;
     int has_floor=place->reaction==STREET_REACTION_BOUNCE || place->reaction==STREET_REACTION_SINGLE_BOUNCE ||
@@ -342,7 +391,7 @@ void street_props_tick(StreetProps *s,const Player *p,const Zones *zones,int sec
             }
             o->resident=1;s->resident[s->nresident++]=(unsigned short)i;
             if(s->data->placements[i].animation && s->stage && o->handle)stage_prop_hide(s->stage,o->handle,1);
-            if(o->phase==STREET_PENDING || o->phase==STREET_FLYING)
+            if(o->phase==STREET_PENDING || o->phase==STREET_FLYING || o->sound)
                 s->active[s->nactive++]=(unsigned short)i;
         }
     }
@@ -351,7 +400,7 @@ void street_props_tick(StreetProps *s,const Player *p,const Zones *zones,int sec
     unsigned kept=0;
     for(unsigned j=0;j<s->nactive;j++){
         unsigned i=s->active[j];street_prop_motion(s,i,p);
-        if(s->props[i].phase==STREET_FLYING)s->active[kept++]=(unsigned short)i;
+        if(s->props[i].phase==STREET_FLYING || s->props[i].sound)s->active[kept++]=(unsigned short)i;
     }
     s->nactive=kept;
     for(unsigned j=0;j<s->nanimations;j++){
@@ -363,6 +412,7 @@ void street_props_tick(StreetProps *s,const Player *p,const Zones *zones,int sec
         if(++state->frame>=period)state->frame=0;
         o->render_dirty=1;
     }
+    unsigned needs_previous=0;
     for(unsigned j=0;j<s->nresident;j++){
         unsigned i=s->resident[j];const StreetPropPlacement *place=s->data->placements+i;
         StreetProp *o=s->props+i;
@@ -374,10 +424,12 @@ void street_props_tick(StreetProps *s,const Player *p,const Zones *zones,int sec
         float x=p->x-place->position[0],y=p->y-place->position[1],z=p->z-place->position[2];
         /* 057940 -> 0c284c, literal057af4=900. The caller samples the
            player anchor before simulation, as the original stage task. */
-        if(place->reaction==STREET_REACTION_FULL_SINGLE_BOUNCE || (x*x+y*y)+z*z<900.f)
+        if(place->reaction==STREET_REACTION_FULL_SINGLE_BOUNCE || (x*x+y*y)+z*z<900.f){
             s->nearby[s->nnearby++]=(unsigned short)i;
+            needs_previous|=place->reaction!=STREET_REACTION_CONTACT_WOBBLE;
+        }
     }
-    if(s->contact_enabled && s->nnearby){
+    if(s->contact_enabled && needs_previous){
         /* Freeze the inputs, not a full world-space body hierarchy. Only
            an actual hit needs the previous NODE origin; a nearby miss
            must not build twenty matrices just to discard all of them. */
@@ -438,50 +490,60 @@ void street_props_contacts(StreetProps *s,const Player *p)
                 const float *sphere=spheres[bone];
                 if(!(sphere[3]>0) || !street_prop_body_broadphase(volume,sphere,sphere[3]) ||
                    !(descriptor->kind==2 ? player_body_sphere_overlap(volume->box,sphere):source_body_box_sphere_prepared(&box,sphere)))continue;
+                /* 0f0538 only needs a player contact: no nearest-node
+                   ordering, previous pose, impact velocity or RNG. */
+                if(place->reaction==STREET_REACTION_CONTACT_WOBBLE){selected=(int)bone;selected_shape=shape;break;}
                 float d[3];for(int k=0;k<3;k++)d[k]=matrices[bone][k*4+3]-volume->center[k];
                 float distance=sqrtf(probe_fipr(d,d));
                 if(distance<nearest){nearest=distance;selected=(int)bone;selected_shape=shape;}
             }
+            if(selected>=0 && place->reaction==STREET_REACTION_CONTACT_WOBBLE)break;
         }
         release_report_prop_end(report);
         if(selected<0)continue;
         candidates[hits]=candidates[j];selected_shapes[hits]=(unsigned char)selected_shape;
         selected_bones[hits++]=(unsigned char)selected;
-        previous_mask|=1u<<selected;
+        if(place->reaction!=STREET_REACTION_CONTACT_WOBBLE)previous_mask|=1u<<selected;
     }
     if(!hits)return;
     float previous_origins[20][3];
-    int previous_valid=s->previous_valid &&
+    int previous_valid=previous_mask && s->previous_valid &&
         player_body_snapshot_origins(&s->previous,previous_mask,previous_origins)==20;
     for(unsigned j=0;j<hits;j++){
         unsigned i=candidates[j],selected=selected_bones[j];StreetProp *o=s->props+i;
         const StreetPropPlacement *place=s->data->placements+i;
         unsigned report=release_report_prop_begin(s->data->stage,i,place->address,place->type,RELEASE_PROP_CONTACT);
-        const StreetPropBody *volume=selected_shapes[j] ? s->extra+o->first_extra+selected_shapes[j]-1:&o->body;
-        /* 0b5e7c orders contacts by node-anchor distance. 0574c4 takes
-           the first partner's direction/magnitude even for zero speed. */
-        float origin[3],previous[3];
-        for(int k=0;k<3;k++){
-            origin[k]=matrices[selected][k*4+3];
-            previous[k]=previous_valid ? previous_origins[selected][k]+p->portal_translation[k]:origin[k];
+        if(place->reaction!=STREET_REACTION_CONTACT_WOBBLE){
+            const StreetPropBody *volume=selected_shapes[j] ? s->extra+o->first_extra+selected_shapes[j]-1:&o->body;
+            /* 0b5e7c orders contacts by node-anchor distance. 0574c4 takes
+               the first partner's direction/magnitude even for zero speed. */
+            float origin[3],previous[3];
+            for(int k=0;k<3;k++){
+                origin[k]=matrices[selected][k*4+3];
+                previous[k]=previous_valid ? previous_origins[selected][k]+p->portal_translation[k]:origin[k];
+            }
+            SourceActorContact contact;
+            source_actor_contact(&contact,volume->center,volume->center,25,origin,previous,PLAYER_BODY[p->pose_model][selected].attribute);
+            o->velocity[0]=contact.other_speed*contact.other_direction[0];
+            o->velocity[2]=contact.other_speed*contact.other_direction[2];
+            if(place->reaction==STREET_REACTION_FIXED || place->reaction==STREET_REACTION_ANIMATED || place->reaction==STREET_REACTION_VIEW_FIXED){
+                /* 058e90 retains the two separate multiply roundings. */
+                o->velocity[0]*=1.2f;o->velocity[2]*=1.2f;
+                o->velocity[1]=contact.other_speed*.6f;
+            } else if(place->reaction==STREET_REACTION_LOW_FIXED){
+                o->velocity[0]*=1.2f;o->velocity[2]*=1.2f;o->velocity[1]=0.f;
+            } else if(place->reaction==STREET_REACTION_SINGLE_BOUNCE){
+                o->velocity[0]*=.6f;o->velocity[2]*=.6f;o->velocity[1]=contact.other_speed*.3f;
+            } else o->velocity[1]=contact.other_speed*.5f;
         }
-        SourceActorContact contact;
-        source_actor_contact(&contact,volume->center,volume->center,25,origin,previous,PLAYER_BODY[p->pose_model][selected].attribute);
-        o->velocity[0]=contact.other_speed*contact.other_direction[0];
-        o->velocity[2]=contact.other_speed*contact.other_direction[2];
-        if(place->reaction==STREET_REACTION_FIXED || place->reaction==STREET_REACTION_ANIMATED || place->reaction==STREET_REACTION_VIEW_FIXED){
-            /* 058e90 retains the two separate multiply roundings. */
-            o->velocity[0]*=1.2f;o->velocity[2]*=1.2f;
-            o->velocity[1]=contact.other_speed*.6f;
-        } else if(place->reaction==STREET_REACTION_LOW_FIXED){
-            o->velocity[0]*=1.2f;o->velocity[2]*=1.2f;o->velocity[1]=0.f;
-        } else if(place->reaction==STREET_REACTION_SINGLE_BOUNCE){
-            o->velocity[0]*=.6f;o->velocity[2]*=.6f;o->velocity[1]=contact.other_speed*.3f;
-        } else o->velocity[1]=contact.other_speed*.5f;
         o->hit=1;o->phase=STREET_PENDING;s->contacts++;
-        unsigned at=s->nactive++;
-        while(at && s->active[at-1]>i){s->active[at]=s->active[at-1];at--;}
-        s->active[at]=(unsigned short)i;
+        /* The banner can finish wobbling before its bank17 owner expires.
+           Such a sign is already active; retain its sound and list entry. */
+        if(!o->sound){
+            unsigned at=s->nactive++;
+            while(at && s->active[at-1]>i){s->active[at]=s->active[at-1];at--;}
+            s->active[at]=(unsigned short)i;
+        }
         release_report_event(RELEASE_EVENT_PROP_IMPACT,place->address,place->type,i);
         release_report_prop_end(report);
     }
@@ -496,7 +558,8 @@ void street_props_draw(StreetProps *s,const float eye[3],const float forward[3],
             const StreetPropPlacement *place=s->data->placements+s->active[j];
             unsigned report=release_report_prop_begin(s->data->stage,s->active[j],place->address,place->type,RELEASE_PROP_DRAW);
             street_prop_render_matrix(s,s->active[j]);
-            s->drawn+=stage_draw_prop(s->stage,o->handle,o->transform.delta,o->position,eye,forward,tangent,clip,pass);
+            const float *delta=place->reaction==STREET_REACTION_CONTACT_WOBBLE ? s->signs[o->animation_slot].delta:o->transform.delta;
+            s->drawn+=stage_draw_prop(s->stage,o->handle,delta,o->position,eye,forward,tangent,clip,pass);
             release_report_prop_end(report);
         }
     }

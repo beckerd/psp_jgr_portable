@@ -92,7 +92,7 @@
       ],
       "category": "reconstructed_behavior_and_extraction_schema",
       "rationale": "Task/sound reaction rules reconstruct dispatch branches. Table locations/strides/counts locate user data; placement histograms validate conversion coverage. Actual placements, model trees, sound payloads and body coordinates are read from disc.",
-      "evidence": "Private FUN_8c030688 assigns handlers and immediate sound IDs in switches; 03861c/048b64/0f43c8 dispatches cover other stages. street_prop_assets.py line 87 compares counts against independently read placement records before extracting boxes/positions."
+      "evidence": "Private FUN_8c030688 assigns handlers and immediate sound IDs in switches; 03861c/048b64/0f43c8 dispatches cover other stages. street_prop_assets.py line 87 compares counts against independently read placement records before extracting boxes/positions. Shibuya 030688 routes types23..26 to 0f01bc; 0f0390 advances the contact motion and 0f0538 requests bank17/program7. The 42-placement histogram is extraction validation; all 58 motion keys are read from the user disc."
     },
     {
       "path": "decompile/tools/kogane_house_assets.py",

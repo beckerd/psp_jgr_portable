@@ -869,7 +869,7 @@
     },
     {
       "path": "decompile/tools/stage_visibility_assets.py",
-      "sha256": "f9be8e2ae46682ce43e7a84a55e1c0a0ee20cc157ec919b6fa4ef52961a58648",
+      "sha256": "4b9d9b7cebf567f2d4f289376870b11f20d1279c39bcbe0201b0bbbbb8b7b564",
       "review": "Builds opaque occluders and object bounds for stage visibility tests."
     },
     {
@@ -884,17 +884,17 @@
     },
     {
       "path": "decompile/tools/street_prop_assets.py",
-      "sha256": "9868df4542655e329a362ceb821740cb7825262b1b717b9902d2344779bc7d64",
+      "sha256": "30ac08814098351b29f545b98c427a6be6a302728c0747ecb29e5666533d4645",
       "review": "Extracts rigid street-prop records and analytic collision bodies."
     },
     {
       "path": "decompile/tools/street_prop_render_assets.py",
-      "sha256": "355c30d7a066e25ef97972c3b103851ac7e45a8ac0116243a4d9d9fb33f5b307",
+      "sha256": "7d1f1c1d3337b4c5771e1cf48fff202d4e04a6a3ca45a1e2c0fcadd0ad022aae",
       "review": "Adds source-selected knockable meshes to city rendering banks."
     },
     {
       "path": "decompile/tools/street_prop_types.py",
-      "sha256": "f1254ce1589a32b012f366df31fea5d722cdac02a435ccad73ad61e17a385dc2",
+      "sha256": "4b2195eb7be21e1a1bd9e92f7c33191f7ae3a2d52b7838c1ed0bd3ffa1cad1b8",
       "review": "Maps rigid street-prop task types by stage."
     },
     {
@@ -1168,6 +1168,21 @@
       "review": "Synthetic firmware API mock exercising service loading, hashing calls, failures and successful calls with missing outputs; no cryptography or game payloads."
     },
     {
+      "path": "psp/tests/street_sign_audio_sanitize.c",
+      "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
+      "review": "Real-bank sign sound tests load user-prepared data, forbid post-load file access/allocation and exercise the production mixer worker through host ME transport; no original audio or table values."
+    },
+    {
+      "path": "psp/tests/street_sign_fixture.inc",
+      "sha256": "95416cba5d49202fac09f5785f0d625bcf483eb8e1727bc8bf77a6ce27c03b57",
+      "review": "Authored synthetic sign placements, sphere bodies and pose keys for lifecycle tests; no original game data."
+    },
+    {
+      "path": "psp/tests/street_sign_runtime.c",
+      "sha256": "14d80f426c6704995ac4d522d91af9a3fea23fb3678be4a2d4519269ad16f72a",
+      "review": "Production street-prop contact, animation, transform reuse, sound ownership and reset regression with synthetic inputs and counted allocation/trig callbacks."
+    },
+    {
       "path": "psp/tests/stubs/malloc.h",
       "sha256": "ecd651736f5f7dba2441044cf285e942a0e9210e8482f3ed906945bdfa0c37e7",
       "review": "Host compatibility declarations for PSP allocator interfaces."
@@ -1258,6 +1273,16 @@
       "review": "Synthetic save-state, mission routing and malformed map-format regressions; no original asset payload."
     },
     {
+      "path": "psp/tests/test_street_sign_audio.py",
+      "sha256": "0e5875a2f30ecf874aaf0ca6f2a352f66c2fdc7d9a08fd0d30659bc618f94ab7",
+      "review": "Explicit prepared-asset fixture selection for sign sound CPU/ME cache and lifetime sanitizer coverage."
+    },
+    {
+      "path": "psp/tests/test_street_sign_runtime.py",
+      "sha256": "8ca48374a0733a404761ffbe2c61c27c9a1c51d0e242211f7a86df7906418ee5",
+      "review": "Sanitizer host build of production street_props.c with only the private table include replaced by authored synthetic fixtures."
+    },
+    {
       "path": "psp/tests/test_title_route_prefetch.py",
       "sha256": "a812e21e136ce7e7fc6aa42faed29c290930537ab29448630dc76ee8b229aa72",
       "review": "Tests threaded route prefetch, exact samples, concurrent readers, and fallback and lifecycle behavior."
@@ -1339,7 +1364,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "811bac97a61bf63f22a35a598350f2b763c3fec54be2914024cd6858222d30be",
+      "sha256": "7cc904797229867bd24b5f3ed4a8388bf78c96b11c8738957577749d65d66a01",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1614,7 +1639,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "53d81434ca62608a2d57d721b80562d6e93c3907cd252c4d3b3216c30f3357fb",
+      "sha256": "d095956803b3674e6efca87549107b047060a84e519e1da41b8a09e396814d4f",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -1874,7 +1899,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "d5fe1036ebb04545d78048de2de5247003fc5dff73e0dc1aaba8a4ba3f1a9df0",
+      "sha256": "a80305a9dafbe787afc27ff5c15c7d259be58f1571534e84c5743484cf8e158d",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -1959,7 +1984,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "76655dcf1b788b86f4c07cadf18dc5ac1e651f1d891a28f8467fefc2676c95d7",
+      "sha256": "332d109a648b05aece70f61d9c88311018c814b6dbf4d6046685bc59994f2bfa",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -1989,7 +2014,7 @@
     },
     {
       "path": "tools/portable/source_data_pointers.json",
-      "sha256": "ffa02c89900bc6024572fc232840429e658e6d6646efb900d7e15866b2dee86c",
+      "sha256": "3754e2a05dd80602e704821df50d4825d832d1f8fcde04dc8491ca3d6af5cb35",
       "review": "Pointer-bearing declaration groups and their relocation descriptors."
     },
     {
@@ -2324,7 +2349,7 @@
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "sha256": "73f220429222629833fccb4295cec25adcba7bbccddbdca4852ec4651d2e253b",
+      "sha256": "041cbbfa2cd3974e7b47325ed5ca5f371ffb973741f9bc446a259b81ca380d4e",
       "review": "Tests derived stage sidecars, with optional converted JGS fixtures."
     },
     {

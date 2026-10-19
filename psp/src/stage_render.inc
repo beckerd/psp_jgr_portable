@@ -72,9 +72,10 @@ int stage_render_load(Stage *s,const char *path)
     for(unsigned i=0;i<header.records;i++) {
         const StageRenderRecord *r=records+i;
         int special=r->kind>=6 && r->kind<=8;
-        if(r->sector>=header.sectors || r->kind>9 || (r->kind==8 && header.stage!=2) ||
-           (r->kind==9 && r->far_count && !(r->lod2>0.f)) || (!r->near_count && !special) ||
-           r->near_first+r->near_count>(r->kind==9 ? header.objects:header.near_objects) || r->far_first<header.near_objects ||
+        if(r->sector>=header.sectors || r->kind>10 || (r->kind==8 && header.stage!=2) ||
+           (r->kind==10 && header.stage!=1) ||
+           (r->kind>=9 && r->far_count && !(r->lod2>0.f)) || (!r->near_count && !special) ||
+           r->near_first+r->near_count>(r->kind>=9 ? header.objects:header.near_objects) || r->far_first<header.near_objects ||
            r->far_first+r->far_count>header.objects || !isfinite(r->lod2) || r->lod2<0)goto done;
         for(unsigned k=0;k<3;k++)if(!isfinite(r->position[k]))goto done;
         for(unsigned o=r->near_first;o<r->near_first+r->near_count;o++)
@@ -83,7 +84,7 @@ int stage_render_load(Stage *s,const char *path)
             if(s->obj[o].pad!=i+1 || !(s->obj[o].flags&JGS_O_FAR))goto done;
     }
     /* Restored task-owned props append after the immutable city/far bank.
-       Only a verified kind-9 record may own a near mesh past the original
+       Only a verified movable record (kind 9/10) may own a near mesh past the original
        near boundary; preserve that boundary for sky/water ownership. */
     for(unsigned i=0;i<header.objects;i++) {
         const JgsObj *o=s->obj+i;
@@ -92,8 +93,8 @@ int stage_render_load(Stage *s,const char *path)
         if(!o->pad)goto done;
         const StageRenderRecord *r=records+o->pad-1;
         if(!(o->flags&JGS_O_FAR)) {
-            if(r->kind!=9 || i<r->near_first || i>=r->near_first+r->near_count)goto done;
-        } else if(r->kind==9 && (i<r->far_first || i>=r->far_first+r->far_count)) {
+            if(r->kind<9 || i<r->near_first || i>=r->near_first+r->near_count)goto done;
+        } else if(r->kind>=9 && (i<r->far_first || i>=r->far_first+r->far_count)) {
             goto done;
         }
     }
@@ -211,10 +212,10 @@ static void stage_render_qualify(int restricted,const unsigned masks[4])
        Special callbacks 6..8 bypass the ordinary sector gate. */
     for(unsigned i=0;i<source_render.h->records;i++) {
         const StageRenderRecord *r=source_render.record+i;
-        if(r->kind==9)source_render.prop_count++;
+        if(r->kind>=9)source_render.prop_count++;
         if(restricted && !(r->kind>=6 && r->kind<=8) && !(masks[r->sector/32]&(1u<<(r->sector%32)))) {
             source_render.choice[i]=0;source_render.sector_rejected++;
-            if(r->kind==9)source_render.prop_sector_rejected++;
+            if(r->kind>=9)source_render.prop_sector_rejected++;
         } else source_render.qualified[source_render.qualified_count++]=(unsigned short)i;
     }
 }
@@ -252,9 +253,14 @@ static void stage_render_prepare(Stage *s)
     float fx=source_render.forward[0],fz=source_render.forward[2],fy=source_render.forward[1];
     float length=sqrtf(fx*fx+fz*fz);if(length>.001f){fx/=length;fz/=length;}
     const float *center=source_render.center,*radius=source_render.radius;
-    ObjectView prop_view={0};
-    if(source_ranges && source_render.view_valid)
+    ObjectView prop_view={0},sign_view={0};
+    if(source_ranges && source_render.view_valid){
         object_view_setup(&prop_view,source_render.h->stage,source_render.eye,source_render.forward,source_render.horizontal_tangent,1.f);
+        sign_view=prop_view;
+        sign_view.cx=source_render.eye[0]+sign_view.fx*center[0];
+        sign_view.cz=source_render.eye[2]+sign_view.fz*center[0];
+        sign_view.radius2=radius[0]*radius[0];
+    }
     for(unsigned q=0;q<source_render.qualified_count;q++) {
         unsigned i=source_render.qualified[q];
         const StageRenderRecord *r=source_render.record+i;unsigned char selected=1;
@@ -280,7 +286,8 @@ static void stage_render_prepare(Stage *s)
                 /* Verified rigid task families share the city-specific
                    small task-view circle and pickup wedge. The
                    placement remains subject to sector and GE bounds. */
-                if(r->kind==9)visible=object_pickup_visible(&prop_view,r->position[0],r->position[1],r->position[2]);
+                /* 0f0490 banners use the standard circle with the pickup wedge. */
+                if(r->kind>=9)visible=object_pickup_visible(r->kind==10 ? &sign_view:&prop_view,r->position[0],r->position[1],r->position[2]);
                 if(visible && (r->kind==4 || r->kind==5) && fy>=-.4f && fy<=.3f) {
                     /* 0c33bc's widened wedge, using the PSP's LIVE
                        horizontal FOV instead of the narrower DC viewport. */
@@ -288,12 +295,12 @@ static void stage_render_prepare(Stage *s)
                     float front=dx*fx+dz*fz+behind,side=dx*fz-dz*fx;
                     visible=front>0 && fabsf(side)<front*source_render.horizontal_tangent;
                 }
-                if(!visible){profile.range_rejected++;if(r->kind==9)profile.prop_range_rejected++;selected=0;}
+                if(!visible){profile.range_rejected++;if(r->kind>=9)profile.prop_range_rejected++;selected=0;}
             }
             if(selected && source_lod && r->lod2>0 && distance>=r->lod2)selected=2;
         }
         source_render.choice[i]=selected;
-        if(r->kind==9 && selected)profile.prop_selected++;
+        if(r->kind>=9 && selected)profile.prop_selected++;
         if(selected==1)profile.near_selected++;else if(selected==2)profile.far_selected++;
     }
     profile.selection_frames++;
@@ -319,7 +326,7 @@ static const StageRenderRecord *stage_prop_record(const Stage *s,int handle)
 {
     if(!s || source_render.owner!=s || handle<=0 || (unsigned)handle>source_render.h->records)return NULL;
     const StageRenderRecord *r=source_render.record+handle-1;
-    return r->kind==9 ? r:NULL;
+    return r->kind>=9 ? r:NULL;
 }
 int stage_prop_bind(Stage *s,unsigned source,const float initial[16])
 {
@@ -327,7 +334,7 @@ int stage_prop_bind(Stage *s,unsigned source,const float initial[16])
     for(unsigned k=0;k<16;k++)if(!isfinite(initial[k]))return 0;
     for(unsigned i=0;i<source_render.h->records;i++) {
         const StageRenderRecord *r=source_render.record+i;
-        if(r->kind!=9 || r->source!=source)continue;
+        if(r->kind<9 || r->source!=source)continue;
         /* The rigid delta is based on exactly this authored placement;
            accepting a different anchor would rotate around the wrong prop. */
         for(unsigned k=0;k<3;k++)if(fabsf(initial[k*4+3]-r->position[k])>.001f)return 0;

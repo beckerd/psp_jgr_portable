@@ -1393,7 +1393,8 @@ void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,flo
 int stage_prop_visible(Stage *s,int handle,const float position[3],const float eye[3],
                        const float forward[3],float tangent)
 {
-    if(!stage_prop_record(s,handle) || !position || !eye || !forward)return 0;
+    const StageRenderRecord *record=stage_prop_record(s,handle);
+    if(!record || !position || !eye || !forward)return 0;
     for(unsigned k=0;k<3;k++)if(!isfinite(position[k]))return 0;
     StagePropDrawCache *cache=s->prop_draw_cache;ObjectView scratch,*view=&scratch;
     if(cache) {
@@ -1404,6 +1405,12 @@ int stage_prop_visible(Stage *s,int handle,const float position[3],const float e
         }
         view=&cache->view;
     } else object_view_setup(view,source_render.h->stage,eye,forward,tangent,1.f);
+    if(record->kind==10){
+        scratch=*view;view=&scratch;
+        view->cx=eye[0]+view->fx*source_render.center[0];
+        view->cz=eye[2]+view->fz*source_render.center[0];
+        view->radius2=source_render.radius[0]*source_render.radius[0];
+    }
     return object_pickup_visible(view,position[0],position[1],position[2]);
 }
 static int stage_draw_prop_range(Stage *s,int handle,unsigned part,const float delta[16],const float position[3],

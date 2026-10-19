@@ -114,10 +114,11 @@ def bake_near(stage, input_path, output_dir):
         assert record[1] and not record[3] and not record[9]
         assert record[4:7] == placement['pos'] and record[7] == placement['sector']
         assert record[8] in (0, 9)
-        changed += record[8] != 9
-        struct.pack_into('<H', meta, 32+16*sectors+32*i+22, 9)
+        kind = 10 if stage==1 and placement['pid'] in (23,24,25,26) else 9
+        changed += record[8] != kind
+        struct.pack_into('<H', meta, 32+16*sectors+32*i+22, kind)
     wanted = {p['address'] for p in placements}
-    assert all(r[-1] in wanted for _, r in by_address.values() if r[8] == 9)
+    assert all(r[-1] in wanted for _, r in by_address.values() if r[8] in (9,10))
     output_dir.mkdir(parents=True, exist_ok=True)
     out = output_dir / f'stage{stage}.jgs'
     added_textures = 0
@@ -423,7 +424,7 @@ def bake(stage,input_path,output_dir):
         # world-space baseline rather than silently rebaking local coordinates.
         meta=input_path.with_suffix('.jrs').read_bytes();h=struct.unpack_from('<4s7I',meta)
         rows=[struct.unpack_from('<4H3fHHfI',meta,32+16*h[2]+32*i) for i in range(h[3])]
-        owners={r[-1]:r for r in rows if r[8]==9}
+        owners={r[-1]:r for r in rows if r[8] in (9,10)}
         assert set(owners)=={p['address'] for p in placements}
         assert all(owners[p['address']][9]==p['lod_squared'] for p in placements)
         output_dir.mkdir(parents=True,exist_ok=True)

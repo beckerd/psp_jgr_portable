@@ -4428,7 +4428,7 @@
     },
     {
       "path": "psp/src/portable_stage_props.c",
-      "sha256": "b8cf2d074741a79a7a5952b80bb0dac82a02a1a2a1a04cbe2c1a00114b4c5e38",
+      "sha256": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4440,7 +4440,7 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "sha256": "f049939d876a03e48f72873d0e89b05136e756ea621e4eeaffcd2a5a7fcf5356",
+      "sha256": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4500,7 +4500,7 @@
     },
     {
       "path": "psp/src/portable_tables_data.inc",
-      "sha256": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6",
+      "sha256": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc",
       "kind": "portable_implementation",
       "review": "137 output recipes, 529 ABI sections and 11,081 field reader descriptors encoding source addresses, pointer offsets, formats, decimal precision and transforms. Four fills are zero; the generator rejects nonzero initializer literals."
     },
@@ -4566,7 +4566,7 @@
     },
     {
       "path": "psp/src/portable_tables_street.inc",
-      "sha256": "04c24385d5e587486f5dadc2999a59571dd0aebe361b2f8b3eca9fb0c23b7783",
+      "sha256": "ba6b162750524dad8cecfcdaa3648d9a0887de18e8d197e715ffc73d4e3a67aa",
       "kind": "portable_implementation",
       "review": "Bounded native runtime-data reader/serializer. Original values, local asset bindings and source records are read from verified user inputs; retained semantic selectors, field offsets and port calibration are documented native code. No embedded original value arrays."
     },
@@ -7358,13 +7358,13 @@
     },
     {
       "path": "psp/src/source_data_ptr_street_props_data.c",
-      "sha256": "b09d0398a23c37cb66b41abbb120bccd22e8aeacf893a1aded381fcca211d3a5",
+      "sha256": "270913d8beef436f5de7baa12ed7c5b9a9845ad3127f77c778789be985d52988",
       "kind": "portable_implementation",
       "review": "Asset ABI/loader: type layouts, BSS declarations, pointer fixup/validation and translated helper dispatch. Initializers are loaded from user-generated blobs."
     },
     {
       "path": "psp/src/source_data_ptr_street_props_data.inc",
-      "sha256": "56a544862c1e369b136a7a45b94f6596bec0d6798f6c97577bf8a1d44d6065c6",
+      "sha256": "39dc44fc8060156d07449d4c5d15565ca2a3819ec9e88485e54e60f165f3ab98",
       "kind": "portable_implementation",
       "review": "Asset ABI/loader: type layouts, BSS declarations, pointer fixup/validation and translated helper dispatch. Initializers are loaded from user-generated blobs."
     },
@@ -7688,7 +7688,7 @@
     },
     {
       "path": "psp/src/source_data_startup_registry.inc",
-      "sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
+      "sha256": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69",
       "kind": "portable_implementation",
       "review": "Startup cache filenames and byte counts only. Benten opening size matches the loader ABI and asset catalog (2784 bytes); no original payload."
     },
@@ -7998,7 +7998,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "fb60e744b933b413b9ee0869ccc1a28b0d228a363e9961fc527883cf37bb95b8",
+      "sha256": "4d61689269d7ddea6f938db91801c27417fffc06f0d83a5d3419c2ed435c3a67",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8136,7 +8136,7 @@
     },
     {
       "path": "psp/src/stage_render.inc",
-      "sha256": "f5dfa12a960afc14e86c5ade9807161cb7d5da4fc203030974e6c99376985a8c",
+      "sha256": "88dbc0a83706bcf36a125ef9c9faa9aacd047beee82177c0aef5a1ab85878ab1",
       "kind": "mixed_implementation",
       "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
       "fragments": [
@@ -8184,7 +8184,7 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "sha256": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b",
+      "sha256": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568",
       "kind": "port_numeric_calibration",
       "review": "Port performance calibration: texture lookup keys/counts and residency priorities fitted from projected-area/draw-count samples by stage_texture_residency.py. The five canonical-subdivision geometry fingerprints have independent equivalence evidence for texture ordinals, descriptors, palettes, pixels and weights; reproducing the fit requires private telemetry. Geometry lookup keys updated for corrected wire/pole transforms after independent native/desktop parity and unchanged texture ordinal/payload verification; measured texture weights are unchanged."
     },
@@ -8380,7 +8380,7 @@
     },
     {
       "path": "psp/src/street_props.c",
-      "sha256": "d73115355e2b92bc980086de85d40a61db5b1d753be251ff10d5c2744999579c",
+      "sha256": "a1adb2426a73064fa2c7aeb4d9eb133669f2a1a9ba2e458d7803e1e71e6d3d19",
       "kind": "mixed_implementation",
       "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
       "fragments": [

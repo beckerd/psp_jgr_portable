@@ -10268,14 +10268,14 @@
     {
       "path": "source_data_ptr_street_prop_audio.jsd",
       "bytes": 172,
-      "sha256": "dc2edb345c9ca9ff8ee39973dcc6830a27fabcf1590c5652b33ed6e84d944493",
-      "crc32": 2314055346
+      "sha256": "80a0503d62ddcc271f0908578bc7507deddfa2806d513143b0caf60d1fbed0dc",
+      "crc32": 3412326567
     },
     {
       "path": "source_data_ptr_street_props_data.jsd",
-      "bytes": 91216,
-      "sha256": "31e2ca388d71ae9afe4003407abcdacbb7fa30460067ba8dae09dfaf6955a200",
-      "crc32": 7489156
+      "bytes": 95248,
+      "sha256": "76eed3d2ab349c78826697f77685c7af946fd24402f83ef033f068ada6fa0044",
+      "crc32": 453681540
     },
     {
       "path": "source_data_ptr_taban_attack_source.jsd",
@@ -11066,26 +11066,26 @@
     {
       "path": "stage1.jgm",
       "bytes": 32448,
-      "sha256": "31c0979064c8499acda3640ff65f8ccafe61ec0c255cd637fc69c925f4cb8adf",
-      "crc32": 1966519600
+      "sha256": "98acfb920d2b4891464e0b83bb0b6089f994c4fd73c7a4f42793da1eb43d17a0",
+      "crc32": 1548257929
     },
     {
       "path": "stage1.jgs",
-      "bytes": 7311664,
-      "sha256": "cb54cf8d949878623a5501922e68a9f2a3c27afafe4ad9f1bb56081739ec3021",
-      "crc32": 3093525032
+      "bytes": 7297872,
+      "sha256": "521d6a7d60bfda7b4d40c1888f039b93f9672977091df26b742567e1f8148670",
+      "crc32": 765085886
     },
     {
       "path": "stage1.jrs",
       "bytes": 32208,
-      "sha256": "a9845bf2b38ce06d9f3216fe6539d26cbc13c3f512668824bab7c3f9937dce76",
-      "crc32": 803783043
+      "sha256": "9ebacd6ddea17d9bdc0300df2dd89f5e6390f1c85684821039ca656a0a08d219",
+      "crc32": 4004870095
     },
     {
       "path": "stage1.jvo",
       "bytes": 123414,
-      "sha256": "7e00248bcf9b38528c73f4cdba11e0d01e4130250e0841d7e29d561eeef3dc0b",
-      "crc32": 3017313772
+      "sha256": "1856e63ad243c136be5b25d83d65b768ac1aa3f8be44207343b56b8b34436461",
+      "crc32": 1524273746
     },
     {
       "path": "stage1.sob",

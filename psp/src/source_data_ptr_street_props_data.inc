@@ -15,10 +15,10 @@ extern int16_t street_prop_yaw_30[180] __asm__("jgr_ptr_street_props_data_street
 typedef char jgr_ptr_street_props_data_street_prop_yaw_30_abi[(sizeof(street_prop_yaw_30)==360u)?1:-1];
 extern StreetPropAnimation street_prop_animations[4] __asm__("jgr_ptr_street_props_data_street_prop_animations");
 typedef char jgr_ptr_street_props_data_street_prop_animations_abi[(sizeof(street_prop_animations)==192u)?1:-1];
-extern StreetPropBox street_prop_boxes_1[13] __asm__("jgr_ptr_street_props_data_street_prop_boxes_1");
-typedef char jgr_ptr_street_props_data_street_prop_boxes_1_abi[(sizeof(street_prop_boxes_1)==2236u)?1:-1];
-extern StreetPropPlacement street_prop_placements_1[155] __asm__("jgr_ptr_street_props_data_street_prop_placements_1");
-typedef char jgr_ptr_street_props_data_street_prop_placements_1_abi[(sizeof(street_prop_placements_1)==10540u)?1:-1];
+extern StreetPropBox street_prop_boxes_1[17] __asm__("jgr_ptr_street_props_data_street_prop_boxes_1");
+typedef char jgr_ptr_street_props_data_street_prop_boxes_1_abi[(sizeof(street_prop_boxes_1)==2924u)?1:-1];
+extern StreetPropPlacement street_prop_placements_1[197] __asm__("jgr_ptr_street_props_data_street_prop_placements_1");
+typedef char jgr_ptr_street_props_data_street_prop_placements_1_abi[(sizeof(street_prop_placements_1)==13396u)?1:-1];
 extern StreetPropBox street_prop_boxes_2[42] __asm__("jgr_ptr_street_props_data_street_prop_boxes_2");
 typedef char jgr_ptr_street_props_data_street_prop_boxes_2_abi[(sizeof(street_prop_boxes_2)==7224u)?1:-1];
 extern StreetPropPlacement street_prop_placements_2[561] __asm__("jgr_ptr_street_props_data_street_prop_placements_2");
@@ -33,5 +33,8 @@ extern StreetPropPlacement street_prop_placements_5[110] __asm__("jgr_ptr_street
 typedef char jgr_ptr_street_props_data_street_prop_placements_5_abi[(sizeof(street_prop_placements_5)==7480u)?1:-1];
 extern StreetPropStage street_prop_stages[4] __asm__("jgr_ptr_street_props_data_street_prop_stages");
 typedef char jgr_ptr_street_props_data_street_prop_stages_abi[(sizeof(street_prop_stages)==96u)?1:-1];
+
+extern StreetPropSignKey street_prop_sign_keys[58] __asm__("jgr_ptr_street_props_data_street_prop_sign_keys");
+typedef char jgr_ptr_street_props_data_street_prop_sign_keys_abi[(sizeof(street_prop_sign_keys)==464u)?1:-1];
 
 #endif

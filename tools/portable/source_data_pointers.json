@@ -443,7 +443,7 @@
       "owners": [
         "street_props.c"
       ],
-      "preamble": "#include <stdint.h>\n#include <stddef.h>\ntypedef struct {\n    unsigned frames;const int16_t *angle;\n    float position[3];int32_t angles[3];float scale[3];unsigned axis;\n} StreetPropAnimation;\ntypedef struct {\n    float vertices[24],center[3];unsigned attribute;\n    float sphere[4],position[3];int32_t angles[3];float scale[3];int parent;unsigned kind;\n} StreetPropBox;\ntypedef struct {\n    unsigned address,type,sector,first_box,boxes,reaction;int sound;\n    float position[3];int32_t angles[3];float scale[3];unsigned animation;\n} StreetPropPlacement;\ntypedef struct {\n    unsigned stage,sectors,count,box_count;\n    const StreetPropPlacement *placements;const StreetPropBox *boxes;\n} StreetPropStage;\nenum {STREET_REACTION_BOUNCE,STREET_REACTION_FIXED,STREET_REACTION_SINGLE_BOUNCE,STREET_REACTION_ANIMATED,STREET_REACTION_VIEW_FIXED,STREET_REACTION_FULL_SINGLE_BOUNCE,STREET_REACTION_LOW_FIXED,STREET_REACTION_ANIMATED_SINGLE_BOUNCE};\n",
+      "preamble": "#include <stdint.h>\n#include <stddef.h>\ntypedef struct {\n    unsigned frames;const int16_t *angle;\n    float position[3];int32_t angles[3];float scale[3];unsigned axis;\n} StreetPropAnimation;\ntypedef struct {\n    float vertices[24],center[3];unsigned attribute;\n    float sphere[4],position[3];int32_t angles[3];float scale[3];int parent;unsigned kind;\n} StreetPropBox;\ntypedef struct {\n    unsigned address,type,sector,first_box,boxes,reaction;int sound;\n    float position[3];int32_t angles[3];float scale[3];unsigned animation;\n} StreetPropPlacement;\ntypedef struct {\n    unsigned stage,sectors,count,box_count;\n    const StreetPropPlacement *placements;const StreetPropBox *boxes;\n} StreetPropStage;\nenum {STREET_REACTION_BOUNCE,STREET_REACTION_FIXED,STREET_REACTION_SINGLE_BOUNCE,STREET_REACTION_ANIMATED,STREET_REACTION_VIEW_FIXED,STREET_REACTION_FULL_SINGLE_BOUNCE,STREET_REACTION_LOW_FIXED,STREET_REACTION_ANIMATED_SINGLE_BOUNCE,STREET_REACTION_CONTACT_WOBBLE};\ntypedef struct {float lift;int16_t pitch,roll;} StreetPropSignKey;\n",
       "type_sources": [
         {
           "type": "StreetPropAnimation",
@@ -459,6 +459,10 @@
         },
         {
           "type": "StreetPropStage",
+          "source": "psp/src/street_props.c"
+        },
+        {
+          "type": "StreetPropSignKey",
           "source": "psp/src/street_props.c"
         }
       ]

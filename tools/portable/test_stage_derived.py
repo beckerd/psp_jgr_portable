@@ -63,7 +63,7 @@ class DerivedTests(unittest.TestCase):
         jrs=bytearray(32+16+32*records)
         struct.pack_into('<4s7I',jrs,0,b'JRS1',1,1,records,1,objects,objects,self.fnv(data[:ov]))
         if records:
-            struct.pack_into('<4H3fHHfI',jrs,48,0,1,1,int(alias),0,0,0,0,9 if moving else 1,160,0)
+            struct.pack_into('<4H3fHHfI',jrs,48,0,1,1,int(alias),0,0,0,0,(10 if moving==10 else 9) if moving else 1,160,0)
         source=self.work/'synthetic.jgs';source.write_bytes(data);source.with_suffix('.jrs').write_bytes(jrs)
         return source
     def visibility(self,path,good=True):
@@ -80,7 +80,7 @@ class DerivedTests(unittest.TestCase):
         record=struct.unpack_from('<19fHH',data,36+24)
         self.assertEqual(record[-2:],(0,4))
         self.assertTrue(all(2<=record[i]<=98 for i in (0,2,3,5,6,8,9,11)))
-        for kwargs in ({'alpha':True},{'moving':True}):
+        for kwargs in ({'alpha':True},{'moving':True},{'moving':10}):
             data=self.visibility(self.fixture(quad,**kwargs))
             self.assertEqual(struct.unpack_from('<I',data,8)[0],0)
         # Two independent islands in a plane must not create a blocker over

@@ -869,8 +869,8 @@
     },
     {
       "path": "decompile/tools/stage_visibility_assets.py",
-      "bytes": 19558,
-      "sha256": "f9be8e2ae46682ce43e7a84a55e1c0a0ee20cc157ec919b6fa4ef52961a58648"
+      "bytes": 19576,
+      "sha256": "4b9d9b7cebf567f2d4f289376870b11f20d1279c39bcbe0201b0bbbbb8b7b564"
     },
     {
       "path": "decompile/tools/static_texmap.py",
@@ -884,18 +884,18 @@
     },
     {
       "path": "decompile/tools/street_prop_assets.py",
-      "bytes": 13668,
-      "sha256": "9868df4542655e329a362ceb821740cb7825262b1b717b9902d2344779bc7d64"
+      "bytes": 14463,
+      "sha256": "30ac08814098351b29f545b98c427a6be6a302728c0747ecb29e5666533d4645"
     },
     {
       "path": "decompile/tools/street_prop_render_assets.py",
-      "bytes": 23616,
-      "sha256": "355c30d7a066e25ef97972c3b103851ac7e45a8ac0116243a4d9d9fb33f5b307"
+      "bytes": 23709,
+      "sha256": "7d1f1c1d3337b4c5771e1cf48fff202d4e04a6a3ca45a1e2c0fcadd0ad022aae"
     },
     {
       "path": "decompile/tools/street_prop_types.py",
-      "bytes": 6197,
-      "sha256": "f1254ce1589a32b012f366df31fea5d722cdac02a435ccad73ad61e17a385dc2"
+      "bytes": 6344,
+      "sha256": "4b2195eb7be21e1a1bd9e92f7c33191f7ae3a2d52b7838c1ed0bd3ffa1cad1b8"
     },
     {
       "path": "decompile/tools/taban_source.py",
@@ -2395,7 +2395,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 257,
-      "sha256": "c7d83e5cf2bc55310b51c0a8a2e1e2b846fe92eec53bddf943b12cf10d808006"
+      "sha256": "26c636f7a03d598d05f7ff2c5fef9db6b395a03e5c3ea4a7d9f694ab596edd17"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -2999,8 +2999,8 @@
     },
     {
       "path": "psp/src/portable_stage_props.c",
-      "bytes": 34251,
-      "sha256": "b8cf2d074741a79a7a5952b80bb0dac82a02a1a2a1a04cbe2c1a00114b4c5e38"
+      "bytes": 34375,
+      "sha256": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d"
     },
     {
       "path": "psp/src/portable_stage_props.h",
@@ -3009,8 +3009,8 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "bytes": 35846,
-      "sha256": "f049939d876a03e48f72873d0e89b05136e756ea621e4eeaffcd2a5a7fcf5356"
+      "bytes": 35902,
+      "sha256": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c"
     },
     {
       "path": "psp/src/portable_stage_water.inc",
@@ -3059,8 +3059,8 @@
     },
     {
       "path": "psp/src/portable_tables_data.inc",
-      "bytes": 506038,
-      "sha256": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6"
+      "bytes": 506073,
+      "sha256": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc"
     },
     {
       "path": "psp/src/portable_tables_effects.inc",
@@ -3114,8 +3114,8 @@
     },
     {
       "path": "psp/src/portable_tables_street.inc",
-      "bytes": 8140,
-      "sha256": "04c24385d5e587486f5dadc2999a59571dd0aebe361b2f8b3eca9fb0c23b7783"
+      "bytes": 9180,
+      "sha256": "ba6b162750524dad8cecfcdaa3648d9a0887de18e8d197e715ffc73d4e3a67aa"
     },
     {
       "path": "psp/src/portable_tables_text.inc",
@@ -5139,13 +5139,13 @@
     },
     {
       "path": "psp/src/source_data_ptr_street_props_data.c",
-      "bytes": 3874,
-      "sha256": "b09d0398a23c37cb66b41abbb120bccd22e8aeacf893a1aded381fcca211d3a5"
+      "bytes": 4158,
+      "sha256": "270913d8beef436f5de7baa12ed7c5b9a9845ad3127f77c778789be985d52988"
     },
     {
       "path": "psp/src/source_data_ptr_street_props_data.inc",
-      "bytes": 3410,
-      "sha256": "56a544862c1e369b136a7a45b94f6596bec0d6798f6c97577bf8a1d44d6065c6"
+      "bytes": 3632,
+      "sha256": "39dc44fc8060156d07449d4c5d15565ca2a3819ec9e88485e54e60f165f3ab98"
     },
     {
       "path": "psp/src/source_data_ptr_taban_attack_source.c",
@@ -5415,7 +5415,7 @@
     {
       "path": "psp/src/source_data_startup_registry.inc",
       "bytes": 7452,
-      "sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9"
+      "sha256": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69"
     },
     {
       "path": "psp/src/source_data_trick_hud_entries.c",
@@ -5564,8 +5564,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 79926,
-      "sha256": "fb60e744b933b413b9ee0869ccc1a28b0d228a363e9961fc527883cf37bb95b8"
+      "bytes": 80226,
+      "sha256": "4d61689269d7ddea6f938db91801c27417fffc06f0d83a5d3419c2ed435c3a67"
     },
     {
       "path": "psp/src/stage.h",
@@ -5634,13 +5634,13 @@
     },
     {
       "path": "psp/src/stage_render.inc",
-      "bytes": 18644,
-      "sha256": "cfbde8c337360cd6af452358874b4ec2cf74b2b14cb36d07df1aec5637390136"
+      "bytes": 19041,
+      "sha256": "88dbc0a83706bcf36a125ef9c9faa9aacd047beee82177c0aef5a1ab85878ab1"
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
       "bytes": 7554,
-      "sha256": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b"
+      "sha256": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568"
     },
     {
       "path": "psp/src/stage_visibility.inc",
@@ -5689,8 +5689,8 @@
     },
     {
       "path": "psp/src/street_props.c",
-      "bytes": 28989,
-      "sha256": "4a544786ab2d420ca99426dd5b773dde21ecf95850e5d179e42c2bc9fe5053df"
+      "bytes": 33179,
+      "sha256": "a1adb2426a73064fa2c7aeb4d9eb133669f2a1a9ba2e458d7803e1e71e6d3d19"
     },
     {
       "path": "psp/src/street_props.h",
@@ -5963,6 +5963,21 @@
       "bytes": 2532
     },
     {
+      "path": "psp/tests/street_sign_audio_sanitize.c",
+      "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
+      "bytes": 3125
+    },
+    {
+      "path": "psp/tests/street_sign_fixture.inc",
+      "sha256": "95416cba5d49202fac09f5785f0d625bcf483eb8e1727bc8bf77a6ce27c03b57",
+      "bytes": 860
+    },
+    {
+      "path": "psp/tests/street_sign_runtime.c",
+      "sha256": "14d80f426c6704995ac4d522d91af9a3fea23fb3678be4a2d4519269ad16f72a",
+      "bytes": 5696
+    },
+    {
       "path": "psp/tests/stubs/malloc.h",
       "bytes": 208,
       "sha256": "ecd651736f5f7dba2441044cf285e942a0e9210e8482f3ed906945bdfa0c37e7"
@@ -6053,6 +6068,16 @@
       "sha256": "03de396846ee69fd406c10ba548b0a5a01907a2835438d612e62a21ee635ade7"
     },
     {
+      "path": "psp/tests/test_street_sign_audio.py",
+      "sha256": "0e5875a2f30ecf874aaf0ca6f2a352f66c2fdc7d9a08fd0d30659bc618f94ab7",
+      "bytes": 1189
+    },
+    {
+      "path": "psp/tests/test_street_sign_runtime.py",
+      "sha256": "8ca48374a0733a404761ffbe2c61c27c9a1c51d0e242211f7a86df7906418ee5",
+      "bytes": 1244
+    },
+    {
       "path": "psp/tests/test_title_route_prefetch.py",
       "bytes": 1756,
       "sha256": "a812e21e136ce7e7fc6aa42faed29c290930537ab29448630dc76ee8b229aa72"
@@ -6134,8 +6159,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 348635,
-      "sha256": "811bac97a61bf63f22a35a598350f2b763c3fec54be2914024cd6858222d30be"
+      "bytes": 348637,
+      "sha256": "7cc904797229867bd24b5f3ed4a8388bf78c96b11c8738957577749d65d66a01"
     },
     {
       "path": "tools/portable/audit_build.py",
@@ -6409,8 +6434,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "bytes": 67497,
-      "sha256": "53d81434ca62608a2d57d721b80562d6e93c3907cd252c4d3b3216c30f3357fb"
+      "bytes": 70351,
+      "sha256": "d095956803b3674e6efca87549107b047060a84e519e1da41b8a09e396814d4f"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -6664,8 +6689,8 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "bytes": 17488,
-      "sha256": "d5fe1036ebb04545d78048de2de5247003fc5dff73e0dc1aaba8a4ba3f1a9df0"
+      "bytes": 17706,
+      "sha256": "a80305a9dafbe787afc27ff5c15c7d259be58f1571534e84c5743484cf8e158d"
     },
     {
       "path": "tools/portable/route_observations.py",
@@ -6750,7 +6775,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 504687,
-      "sha256": "76655dcf1b788b86f4c07cadf18dc5ac1e651f1d891a28f8467fefc2676c95d7"
+      "sha256": "332d109a648b05aece70f61d9c88311018c814b6dbf4d6046685bc59994f2bfa"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -6779,8 +6804,8 @@
     },
     {
       "path": "tools/portable/source_data_pointers.json",
-      "bytes": 18126,
-      "sha256": "ffa02c89900bc6024572fc232840429e658e6d6646efb900d7e15866b2dee86c"
+      "bytes": 18330,
+      "sha256": "3754e2a05dd80602e704821df50d4825d832d1f8fcde04dc8491ca3d6af5cb35"
     },
     {
       "path": "tools/portable/source_data_pointers.py",
@@ -7114,8 +7139,8 @@
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "bytes": 8555,
-      "sha256": "73f220429222629833fccb4295cec25adcba7bbccddbdca4852ec4651d2e253b"
+      "bytes": 8593,
+      "sha256": "041cbbfa2cd3974e7b47325ed5ca5f371ffb973741f9bc446a259b81ca380d4e"
     },
     {
       "path": "tools/portable/test_stage_failure.py",
@@ -7375,8 +7400,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "f1254ce1589a32b012f366df31fea5d722cdac02a435ccad73ad61e17a385dc2",
-        "evidence": "Prop sounds and reactions implement reconstructed dispatch behavior; placement counts and addresses describe extraction validation. Positions, model trees, audio and body data are read from user inputs. retained_data_review.json records these classifications."
+        "sha256": "4b2195eb7be21e1a1bd9e92f7c33191f7ae3a2d52b7838c1ed0bd3ffa1cad1b8",
+        "evidence": "Prop sounds and reactions implement reconstructed dispatch behavior; placement counts and addresses describe extraction validation. Positions, model trees, audio and body data are read from user inputs. retained_data_review.json records these classifications. Banner contact behavior and bank17/program7 follow 0f0390/0f0538; original motion keys are externally extracted, with no key payload in public source."
       }
     },
     {

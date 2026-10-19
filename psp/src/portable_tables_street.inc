@@ -3,7 +3,8 @@
 static int table_prop_kind(unsigned stage,unsigned bank,unsigned type,unsigned *reaction,int *sound)
 {
     *reaction=stage==1||stage==2?0:1;*sound=31;
-    if(stage==1){switch(type){case 4:case 5:case 10:case 12:case 13:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 21:case 22:case 27:break;default:return 0;}
+    if(stage==1){if(type>=23&&type<=26){*reaction=8;*sound=-7;return 1;}
+        switch(type){case 4:case 5:case 10:case 12:case 13:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 21:case 22:case 27:break;default:return 0;}
         *sound=(type==5||(type>=16&&type<=19))?-8:type==12?31:type==14?33:type==15?28:type==22?27:32;return 1;}
     if(stage==2){switch(type){
         case 2:case 6:case 10:case 11:case 13:case 14:case 16:case 22:case 23:case 24:case 25:case 26:case 27:case 28:case 29:case 34:case 43:case 61:case 64:case 66:case 67:*sound=type>=23&&type<=26?30:type==61?28:type==67?27:31;return 1;
@@ -40,6 +41,21 @@ static int table_prop_animations(JgrDisc *disc,const JgrDiscFile *exe,const Tabl
     }
     return 0;
 }
+static int table_prop_sign_keys(JgrDisc *disc,const JgrDiscFile *exe,const TableRecipe *r,unsigned char *data)
+{
+    TableStage s;uint32_t motion,header,channels,mask,position,angle,scale;
+    if(r->sections[14].size!=58*8 || ts_open(&s,disc,exe,1) || ts_word(&s,0x8c105e94,&motion) ||
+       ts_word(&s,motion,&header) || header!=0x003a0011 || ts_word(&s,motion+4,&channels) ||
+       ts_word(&s,channels,&mask) || mask!=0x11 || ts_word(&s,channels+4,&position) ||
+       ts_word(&s,channels+8,&angle) || ts_word(&s,channels+12,&scale) || scale)return -1;
+    for(unsigned i=0;i<58;i++){
+        unsigned char pos[12],rot[6],*out=data+r->sections[14].offset+i*8;
+        if(ts_bytes(&s,position+i*12,pos,12) || ts_bytes(&s,angle+i*6,rot,6) ||
+           word(pos) || word(pos+8) || rot[2] || rot[3] || !isfinite(enemy_float(pos+4)))return -1;
+        memcpy(out,pos+4,4);memcpy(out+4,rot,2);memcpy(out+6,rot+4,2);
+    }
+    return 0;
+}
 static int populate_street_props(JgrDisc *disc,const JgrDiscFile *exe,const TableRecipe *r,unsigned char *data)
 {
     static const struct {unsigned stage,bank,sectors,stride,types;uint32_t table,colliders;} specs[]={
@@ -48,7 +64,7 @@ static int populate_street_props(JgrDisc *disc,const JgrDiscFile *exe,const Tabl
       {5,0,71,52,20,0x8c203298,0x8c204084}};
     int audio=r->special==61;unsigned boxes[4]={0},placements[4]={0};
     if(audio){if(r->section_count!=2||r->sections[0].size!=56||r->sections[1].size!=28)return -1;}
-    else if(r->section_count!=14||r->fixups!=12||r->sections[4].size!=192||r->sections[13].size!=96||table_prop_animations(disc,exe,r,data))return -1;
+    else if(r->section_count!=15||r->fixups!=12||r->sections[4].size!=192||r->sections[13].size!=96||table_prop_animations(disc,exe,r,data)||table_prop_sign_keys(disc,exe,r,data))return -1;
     for(unsigned bank=0;bank<5;bank++){
         unsigned stage=specs[bank].stage,si=stage==1?0:stage==2?1:stage==3?2:3;TableStage s;TablePlacement *rows=NULL;unsigned count=0;
         if(ts_open(&s,disc,exe,stage)||table_placements(&s,specs[bank].table,specs[bank].sectors,specs[bank].stride,specs[bank].types,&rows,&count))return -1;
