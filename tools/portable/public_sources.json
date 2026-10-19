@@ -984,8 +984,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9",
-      "review": "Gameplay lifecycle and save hooks; preserves the authored title animation while rendering it through a title-only supersampling pass."
+      "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
+      "review": "Gameplay lifecycle and save hooks; preserves the authored title animation while rendering it through a title-only supersampling pass. Startup/resume CPU and bus clock diagnostics use firmware getters without changing clock selection."
     },
     {
       "path": "psp/src/radio_ui.h",
@@ -1684,7 +1684,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "512b6c98fe4fad5e564e9076d7906496709326eeb123ac23efd8b55923083ae0",
+      "sha256": "5b76147044625eef506ff5d5014b9bec04a15eced53bd43c810798ad02baa994",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -1959,7 +1959,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "173031eb05ed2c65e4c5febf4668c3850542586170b613f5e3f580e074addbbe",
+      "sha256": "76655dcf1b788b86f4c07cadf18dc5ac1e651f1d891a28f8467fefc2676c95d7",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

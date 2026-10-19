@@ -2019,8 +2019,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 520583,
-      "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9"
+      "bytes": 521271,
+      "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0"
     },
     {
       "path": "psp/src/me.c",
@@ -6749,8 +6749,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 504533,
-      "sha256": "173031eb05ed2c65e4c5febf4668c3850542586170b613f5e3f580e074addbbe"
+      "bytes": 504687,
+      "sha256": "76655dcf1b788b86f4c07cadf18dc5ac1e651f1d891a28f8467fefc2676c95d7"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -7277,8 +7277,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9",
-        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged."
+        "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
+        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged."
       }
     },
     {
@@ -7319,8 +7319,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9",
-        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged."
+        "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
+        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged."
       }
     },
     {
@@ -7500,8 +7500,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9",
-        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged."
+        "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
+        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged."
       }
     },
     {

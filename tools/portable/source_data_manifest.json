@@ -2523,9 +2523,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "07704a889ecdac30d6d120bdaa77a8957b16eb16dca4af424db77abe42c03fc9",
+      "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
       "kind": "mixed_implementation",
-      "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
+      "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope. Startup/resume diagnostics report firmware CPU/bus clocks and flush only at those safe points; clock selection and external asset bindings are unchanged.",
       "fragments": [
         {
           "symbol": "x",

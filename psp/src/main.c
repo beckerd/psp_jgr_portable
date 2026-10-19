@@ -2565,6 +2565,11 @@ int main(int argc,char **argv)
     runtime_log_deferred=1; /* One batch after startup, not one write per phase. */
     logfd = runtime_log_open_session();
     runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300\n",runtime_log_rotation);
+    /* Firmware-reported clocks, not an independent frequency measurement.
+       Publish before audio/ME startup so a later failure retains this sample. */
+    runtime_log("CLOCK phase=startup source=scePower cpu_mhz=%d bus_mhz=%d\n",
+                scePowerGetCpuClockFrequencyInt(),scePowerGetBusClockFrequencyInt());
+    runtime_log_checkpoint("startup_clock");runtime_log_deferred=1;
     int crash_status=crash_init();
     runtime_log("CRASH_HANDLER status=%d installed=%d emulator=%d build=%s\n",
                 crash_status,crash_status==0,crash_status==1,crash_build_id());
@@ -2935,6 +2940,9 @@ int main(int argc,char **argv)
             if(logfd>=0)sceIoClose(logfd);
             logfd=sceIoOpen("jgr_log.txt",PSP_O_WRONLY|PSP_O_CREAT|PSP_O_APPEND,0777);
             runtime_log("POWER resume complete; clocks reset and stream reopen requested\n");
+            runtime_log("CLOCK phase=resume source=scePower cpu_mhz=%d bus_mhz=%d\n",
+                        scePowerGetCpuClockFrequencyInt(),scePowerGetBusClockFrequencyInt());
+            {int deferred=runtime_log_deferred;runtime_log_checkpoint("resume_clock");runtime_log_deferred=deferred;}
             t_prev=sceKernelGetSystemTimeLow();gfx_note_resume(t_prev);
         }
         if(hang_fixture && frames>=360) {
