@@ -1473,6 +1473,8 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list(s);}
     stage_prepared.building=0;stage_prepared.ready=1;
 }
+#include "stage_signs.inc"
+
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
     stage_prepare_draw(s,visible,clip,cullmode);
@@ -1496,6 +1498,7 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     /* opaque */
     sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST);
     draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
+    stage_draw_signs(s,planes,visibility,batch_visibility,cullmode);
     /* alpha: punch-through test + blend, no depth write */
     sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);

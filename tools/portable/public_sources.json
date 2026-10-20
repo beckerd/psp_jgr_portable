@@ -673,6 +673,11 @@
       "review": "Builds pedestrian occlusion proxy geometry for Shibuya's bus area."
     },
     {
+      "path": "decompile/tools/pink_sign_depth_assets.py",
+      "sha256": "3f6d219a77118abcf2e83deda18ca41a720bc16e027a5fa4cef168681fc32f14",
+      "review": "Certifies full backing coverage for pink lettering panels and emits only their compatibility fingerprint and replay spans."
+    },
+    {
       "path": "decompile/tools/player_body_assets.py",
       "sha256": "6fd5df3129067d730511c4c63835dc164ed19ba0bd9b147c8ac6d23e1ca12aee",
       "review": "Extracts articulated player collision spheres."
@@ -903,6 +908,11 @@
       "review": "Extracts Taban tuning and animation-bank bindings."
     },
     {
+      "path": "decompile/tools/test_pink_sign_depth_assets.py",
+      "sha256": "77b605b5254563540973c4eb98ea26a4323c5984173be35e194f829c42cbf63f",
+      "review": "Synthetic coverage and winding checks for pink-panel calibration."
+    },
+    {
       "path": "decompile/tools/texture_binding.py",
       "sha256": "42d55beed2030c251abcdf60b96a90a3bb2998a010bd0c7e3295da9e14d02d51",
       "review": "Resolves converter texture bindings through source-file readers."
@@ -1008,6 +1018,16 @@
       "review": "Three PSP save-hashing API imports with explicit weak binding; contains only SDK interface identifiers and assembler macro calls."
     },
     {
+      "path": "psp/src/stage_sign_depth_data.inc",
+      "sha256": "6ce34e8ddb72b9ce2ed4a10d33b1bae00bfdc0c72559fd98e454b8ef804b1118",
+      "review": "Derived full-bank compatibility fingerprint and nine pink-panel index spans; no geometry or texture payload."
+    },
+    {
+      "path": "psp/src/stage_signs.inc",
+      "sha256": "fa8d086046a1f63a1f6fe3c7cf43f390e7e0e4cc11335f8506be1821ae3d611a",
+      "review": "Replays only fingerprint-certified pink lettering with the hardware-tested CCW face direction and depth bias, restoring stage state afterward."
+    },
+    {
       "path": "psp/src/title_smoothing.inc",
       "sha256": "c45bd2cdabbbbd470fa0b7d207d24b302d5057ffd1d82c09e2856c6e02be9aeb",
       "review": "Title-only tiled supersampling: reserves a disjoint EDRAM target, preserves background pixels and alpha blending, and restores the normal framebuffer and viewport."
@@ -1086,6 +1106,11 @@
       "path": "psp/tests/pause_map_progress.c",
       "sha256": "63ac7993d2f0321f5d9501571623981080339970a0e280d52f54f321050bbc2f",
       "review": "Synthetic source-only pause-map progression harness with inert rendering storage; exercises production selection and objective visibility."
+    },
+    {
+      "path": "psp/tests/pink_sign_render.c",
+      "sha256": "f73b74c9b33f35602bd562d7a907733351137f3e13a70b07d49784620a643a26",
+      "review": "Sanitizer regression for pink-panel winding, clipped and indexed draws, ownership/key rejection, visibility and GPU-state restoration."
     },
     {
       "path": "psp/tests/player_burn_render.c",
@@ -1246,6 +1271,11 @@
       "path": "psp/tests/test_pause_map.py",
       "sha256": "90ca600506b3c395ecbec9df2dd82daf0928696c43606652f5cb83f4e730085f",
       "review": "Sanitizer-backed host tests for cleared sections, local-map re-entry, retry, and objective filtering in multi-section missions."
+    },
+    {
+      "path": "psp/tests/test_pink_sign.py",
+      "sha256": "836b0134d142a2b8f463b0612e62ffbae1f566ef96e592eda590c335f99a768b",
+      "review": "Builds the pink rendering regression and verifies calibration against user-prepared Shibuya assets."
     },
     {
       "path": "psp/tests/test_player_burn.py",
@@ -1709,7 +1739,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "5b76147044625eef506ff5d5014b9bec04a15eced53bd43c810798ad02baa994",
+      "sha256": "8ca5bbbd4f660d21bf720cc4e04f4480fae02d492a8f4b1af5a0903f066b1d3e",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -1899,7 +1929,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "a80305a9dafbe787afc27ff5c15c7d259be58f1571534e84c5743484cf8e158d",
+      "sha256": "b7a3fffaee455dfe03f000ce903c570a434bad84ed19048bf6cccceaa00f7f54",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -1984,7 +2014,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "332d109a648b05aece70f61d9c88311018c814b6dbf4d6046685bc59994f2bfa",
+      "sha256": "28fdfd9e6765142091fcb52149ac73d8476e35b61d51aba148ec8385521883b4",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

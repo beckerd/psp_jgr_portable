@@ -2053,7 +2053,7 @@
     },
     {
       "path": "psp/src/ge_projection.h",
-      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca",
+      "sha256": "b77ff289ec6c4ce5e27bd9ed23289366f2a3526a7557a5d4ee6d0aaab07760cb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -7998,7 +7998,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "4d61689269d7ddea6f938db91801c27417fffc06f0d83a5d3419c2ed435c3a67",
+      "sha256": "49f23881333efd6b4100161666949743eb35ed3925c1475e445da163f4214242",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8181,6 +8181,18 @@
           }
         }
       ]
+    },
+    {
+      "path": "psp/src/stage_sign_depth_data.inc",
+      "sha256": "6ce34e8ddb72b9ce2ed4a10d33b1bae00bfdc0c72559fd98e454b8ef804b1118",
+      "kind": "port_numeric_calibration",
+      "review": "Derived full-bank compatibility fingerprint and nine pink-panel index spans; no geometry or texture payload."
+    },
+    {
+      "path": "psp/src/stage_signs.inc",
+      "sha256": "fa8d086046a1f63a1f6fe3c7cf43f390e7e0e4cc11335f8506be1821ae3d611a",
+      "kind": "portable_implementation",
+      "review": "Replays only fingerprint-certified pink lettering with the hardware-tested CCW face direction and depth bias, restoring stage state afterward."
     },
     {
       "path": "psp/src/stage_texture_usage.inc",

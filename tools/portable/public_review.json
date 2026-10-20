@@ -673,6 +673,11 @@
       "sha256": "bb1f70adace2acdd3fd5850bf887815f34db90b340bbd2f6b0c2161401cf578f"
     },
     {
+      "path": "decompile/tools/pink_sign_depth_assets.py",
+      "sha256": "3f6d219a77118abcf2e83deda18ca41a720bc16e027a5fa4cef168681fc32f14",
+      "bytes": 5214
+    },
+    {
       "path": "decompile/tools/player_body_assets.py",
       "bytes": 2166,
       "sha256": "6fd5df3129067d730511c4c63835dc164ed19ba0bd9b147c8ac6d23e1ca12aee"
@@ -901,6 +906,11 @@
       "path": "decompile/tools/taban_source.py",
       "bytes": 2711,
       "sha256": "f79db40230312e0a7965db8187110dd7f635004099455a52ff53f444c918cc4b"
+    },
+    {
+      "path": "decompile/tools/test_pink_sign_depth_assets.py",
+      "sha256": "77b605b5254563540973c4eb98ea26a4323c5984173be35e194f829c42cbf63f",
+      "bytes": 1107
     },
     {
       "path": "decompile/tools/texture_binding.py",
@@ -1794,8 +1804,8 @@
     },
     {
       "path": "psp/src/ge_projection.h",
-      "bytes": 2479,
-      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca"
+      "bytes": 2584,
+      "sha256": "b77ff289ec6c4ce5e27bd9ed23289366f2a3526a7557a5d4ee6d0aaab07760cb"
     },
     {
       "path": "psp/src/ge_submit.c",
@@ -5564,8 +5574,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 80226,
-      "sha256": "4d61689269d7ddea6f938db91801c27417fffc06f0d83a5d3419c2ed435c3a67"
+      "bytes": 80323,
+      "sha256": "49f23881333efd6b4100161666949743eb35ed3925c1475e445da163f4214242"
     },
     {
       "path": "psp/src/stage.h",
@@ -5636,6 +5646,16 @@
       "path": "psp/src/stage_render.inc",
       "bytes": 19041,
       "sha256": "88dbc0a83706bcf36a125ef9c9faa9aacd047beee82177c0aef5a1ab85878ab1"
+    },
+    {
+      "path": "psp/src/stage_sign_depth_data.inc",
+      "sha256": "6ce34e8ddb72b9ce2ed4a10d33b1bae00bfdc0c72559fd98e454b8ef804b1118",
+      "bytes": 376
+    },
+    {
+      "path": "psp/src/stage_signs.inc",
+      "sha256": "fa8d086046a1f63a1f6fe3c7cf43f390e7e0e4cc11335f8506be1821ae3d611a",
+      "bytes": 1994
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
@@ -5883,6 +5903,11 @@
       "sha256": "63ac7993d2f0321f5d9501571623981080339970a0e280d52f54f321050bbc2f"
     },
     {
+      "path": "psp/tests/pink_sign_render.c",
+      "sha256": "f73b74c9b33f35602bd562d7a907733351137f3e13a70b07d49784620a643a26",
+      "bytes": 3668
+    },
+    {
       "path": "psp/tests/player_burn_render.c",
       "bytes": 2919,
       "sha256": "ab70fdbf6fb4fda7d231be68ce49153a09e505b1c977f1d1f44ad534c87af058"
@@ -6041,6 +6066,11 @@
       "path": "psp/tests/test_pause_map.py",
       "bytes": 1608,
       "sha256": "90ca600506b3c395ecbec9df2dd82daf0928696c43606652f5cb83f4e730085f"
+    },
+    {
+      "path": "psp/tests/test_pink_sign.py",
+      "sha256": "836b0134d142a2b8f463b0612e62ffbae1f566ef96e592eda590c335f99a768b",
+      "bytes": 1518
     },
     {
       "path": "psp/tests/test_player_burn.py",
@@ -6689,8 +6719,8 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "bytes": 17706,
-      "sha256": "a80305a9dafbe787afc27ff5c15c7d259be58f1571534e84c5743484cf8e158d"
+      "bytes": 18469,
+      "sha256": "b7a3fffaee455dfe03f000ce903c570a434bad84ed19048bf6cccceaa00f7f54"
     },
     {
       "path": "tools/portable/route_observations.py",
@@ -6774,8 +6804,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 504687,
-      "sha256": "332d109a648b05aece70f61d9c88311018c814b6dbf4d6046685bc59994f2bfa"
+      "bytes": 505344,
+      "sha256": "28fdfd9e6765142091fcb52149ac73d8476e35b61d51aba148ec8385521883b4"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
