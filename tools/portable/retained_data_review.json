@@ -297,14 +297,14 @@
       "evidence": "Vehicle texbinding instructions resolve the user executable pointer extent and texture bank through texture_binding.py; canonical model_jobs.json contains the same source readers."
     },
     {
-      "path": "psp/src/stage_sign_depth_data.inc",
+      "path": "psp/src/stage_sign_offset_data.inc",
       "symbols": [
         "stage_sign_key",
-        "stage_sign_ranges"
+        "stage_sign_offsets"
       ],
       "category": "port_optimization_calibration",
-      "rationale": "Derived full-bank compatibility fingerprint and nine pink-panel index spans; no geometry or texture payload.",
-      "evidence": "pink_sign_depth_assets.py selects only texture-7 lettering candidates and verifies complete same-batch backing coverage, winding, positive separation and opaque colors. Output is bound to the full resident-geometry fingerprint checked by the existing JVO loader. The nine spans match the pink-only subset tested on PSP in texture_flashing commit ba8c88d; no yellow, road, shadow or shelter selections are retained."
+      "rationale": "Complete-bank fingerprint and certified quad indices: retains 114 building panels and selects 62 front-face records for 31 pole-mounted traffic signs across near/far aliases. No source vertices, pixels, animation or audio payload.",
+      "evidence": "sign_offset_assets.py certifies 31 independent traffic-sign fronts with opposing grey rear geometry ~0.017 units behind, including complete rear containment for diamond cutouts. Full-bank tests prove exact near/far aliases, untouched backing/occluders, conservative bounds and preservation of the prior 114 building-panel records. Runtime moves existing vertices once; rear gaps become ~0.267 and all draw paths/materials remain unchanged."
     }
   ]
 }

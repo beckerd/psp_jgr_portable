@@ -32,6 +32,7 @@
 #include "ge_projection.h"
 #include "font.h"
 #include "stage.h"
+#include "stage_sign_offsets.h"
 #include "vfpu_profile.h"
 #include "charanim.h"
 #include "garage_cast.h"
@@ -2366,6 +2367,8 @@ static void level_load(Level *L, int id, const Mission *m)
         }
         int visibility=stage_visibility_load(&L->st,lvlpath(a,96,"stage",id,"jvo"));
         runtime_log("STAGE_VISIBILITY stage=%d result=%d\n",id,visibility);
+        int sign_panels=stage_apply_sign_offsets(&L->st);
+        runtime_log("SIGN_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SIGN_OFFSET,sign_panels);
         int binding=citysky_bind_stage(&L->st,id);
         unsigned texture_space;void *texture_memory=gfx_stage_texture_memory(&texture_space);
         stage_cache_textures(&L->st,texture_memory,texture_space);

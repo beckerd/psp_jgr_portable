@@ -125,8 +125,10 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
 #endif
 static void stage_visibility_forget(const Stage *s);
 static void stage_render_forget(const Stage *s);
+static void stage_sign_offsets_forget(const Stage *s);
 static void forget_textures(const Stage *s)
 {
+    stage_sign_offsets_forget(s);
     stage_capture_forget();
     stage_mip_forget(s);
     if(fragment_owner==s)fragment_cache_forget();
@@ -323,6 +325,7 @@ next_bound:;
 }
 
 #include "stage_clip_groups.inc"
+#include "stage_sign_offsets.inc"
 
 struct StageGeometryPage {StageGeometryPage *next;};
 static void release_stage_data(Stage *s)
@@ -1473,7 +1476,6 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list(s);}
     stage_prepared.building=0;stage_prepared.ready=1;
 }
-#include "stage_signs.inc"
 
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
@@ -1498,7 +1500,6 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     /* opaque */
     sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST);
     draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
-    stage_draw_signs(s,planes,visibility,batch_visibility,cullmode);
     /* alpha: punch-through test + blend, no depth write */
     sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);

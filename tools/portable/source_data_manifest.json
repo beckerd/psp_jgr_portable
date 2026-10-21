@@ -2053,9 +2053,9 @@
     },
     {
       "path": "psp/src/ge_projection.h",
-      "sha256": "b77ff289ec6c4ce5e27bd9ed23289366f2a3526a7557a5d4ee6d0aaab07760cb",
+      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca",
       "kind": "portable_implementation",
-      "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+      "review": "Preserves world/decal projection policy and removes the unused pink replay depth bias."
     },
     {
       "path": "psp/src/ge_submit.c",
@@ -2523,9 +2523,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
+      "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
       "kind": "mixed_implementation",
-      "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope. Startup/resume diagnostics report firmware CPU/bus clocks and flush only at those safe points; clock selection and external asset bindings are unchanged.",
+      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
       "fragments": [
         {
           "symbol": "x",
@@ -4794,7 +4794,7 @@
       "path": "psp/src/render_bench.h",
       "sha256": "88ce51b45bae1cd91332c2726e05e1cd89d59d093a27a420753ffc2f970794e1",
       "kind": "portable_implementation",
-      "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+      "review": "Retains the existing general rendering benchmarks; temporary gair comparison mode is retired."
     },
     {
       "path": "psp/src/render_capture.h",
@@ -7998,9 +7998,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "49f23881333efd6b4100161666949743eb35ed3925c1475e445da163f4214242",
+      "sha256": "1dd9a44e5a6b9ccb5cc7a4cd60c9668ee6127a4c5d88d90e4f4a8525f01d79cd",
       "kind": "portable_implementation",
-      "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+      "review": "Uses the ordinary city draw passes after load-time sign correction; removes the former pink replay and restores ordinary frame rendering without sign-specific work."
     },
     {
       "path": "psp/src/stage.h",
@@ -8183,16 +8183,22 @@
       ]
     },
     {
-      "path": "psp/src/stage_sign_depth_data.inc",
-      "sha256": "6ce34e8ddb72b9ce2ed4a10d33b1bae00bfdc0c72559fd98e454b8ef804b1118",
-      "kind": "port_numeric_calibration",
-      "review": "Derived full-bank compatibility fingerprint and nine pink-panel index spans; no geometry or texture payload."
+      "path": "psp/src/stage_sign_offset_data.inc",
+      "sha256": "bb46b36688e176dcf3a36256d8aaf7f5f97bc3f33a377bd043f6783c09ee10d8",
+      "review": "Complete-bank fingerprint and certified quad indices: retains 114 building panels and selects 62 front-face records for 31 pole-mounted traffic signs across near/far aliases. No source vertices, pixels, animation or audio payload.",
+      "kind": "port_numeric_calibration"
     },
     {
-      "path": "psp/src/stage_signs.inc",
-      "sha256": "fa8d086046a1f63a1f6fe3c7cf43f390e7e0e4cc11335f8506be1821ae3d611a",
-      "kind": "portable_implementation",
-      "review": "Replays only fingerprint-certified pink lettering with the hardware-tested CCW face direction and depth bias, restoring stage state afterward."
+      "path": "psp/src/stage_sign_offsets.h",
+      "sha256": "ced8d49111f22dedbe49e774f8a353a746ca40399dbe23ee6c7e22059d91bd7f",
+      "review": "Declares the existing-vertex sign correction and shared offset as an explicit once-per-city-load operation.",
+      "kind": "portable_implementation"
+    },
+    {
+      "path": "psp/src/stage_sign_offsets.inc",
+      "sha256": "9dafac677b1333efb2c0f43dc32d9779c0c1ff459998b38c2ae028224423919f",
+      "review": "Applies the certified 0.25-unit face-normal translation once per validated load. Admits only selected atlas-179 alpha-tested traffic fronts in addition to existing opaque panels. Handles shared/paged aliases, preserves rear faces and materials, expands existing box extents, and adds no draw-time work, allocation or file I/O.",
+      "kind": "portable_implementation"
     },
     {
       "path": "psp/src/stage_texture_usage.inc",

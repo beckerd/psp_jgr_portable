@@ -12,8 +12,6 @@
    smaller than one 16-bit depth step. Positive is forward with GEQUAL.
    Apply only to decal passes and restore zero before unrelated geometry. */
 #define GE_DECAL_DEPTH_BIAS 2
-/* Certified pink panels only; replay without writing the shifted depth. */
-#define GE_SIGN_DEPTH_BIAS 8
 static inline float ge_world_near(float authored_near)
 {return fmaxf(authored_near,8.f);}
 /* DEMO28 (movie 27), the gang/city introduction after Professor K.

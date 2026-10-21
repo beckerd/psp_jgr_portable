@@ -813,6 +813,11 @@
       "review": "Identifies Shibuya object types handled by the generic knockable-prop task."
     },
     {
+      "path": "decompile/tools/sign_offset_assets.py",
+      "sha256": "7042718fe2b375715c7ba9752c1ab5c739c43d96a7edba69671975753bc29ee2",
+      "review": "Certifies independent building panels against opaque backing and all pole-cluster traffic-sign front regions against opposing grey rears. Checks aliases, bounds, offset paths and untouched backing. For diamond cutouts, certifies full containment of the diamond rear in the front quad; emits bank-bound indices only."
+    },
+    {
       "path": "decompile/tools/smsb_assets.py",
       "sha256": "ff9ec3bdb142093717edc6c8f9feea02d2e0f5f0fdc013ecdab171d8ce844a42",
       "review": "Packages sound sample banks and extracts MANATEE pitch lookup tables."
@@ -973,6 +978,11 @@
       "review": "Background audio loading request/result API with no timing diagnostics."
     },
     {
+      "path": "psp/src/ge_projection.h",
+      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca",
+      "review": "Preserves world/decal projection policy and removes the unused pink replay depth bias."
+    },
+    {
       "path": "psp/src/gfx.c",
       "sha256": "ff1680b77f9402e56761a7b342e4716a7f719ab3eb3ef1305611f1cc4836efd9",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration."
@@ -994,13 +1004,18 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "0d6d1cfc93a2eb5343b8003ffb86b66b07df9a36c869cc404cb87595f57dd6f0",
-      "review": "Gameplay lifecycle and save hooks; preserves the authored title animation while rendering it through a title-only supersampling pass. Startup/resume CPU and bus clock diagnostics use firmware getters without changing clock selection."
+      "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
+      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
       "path": "psp/src/radio_ui.h",
       "sha256": "57b4ef413bd85ac32fe787467583de5cd4a85ee73e9de9b75cd0d3ec09dd8aed",
       "review": "Radio menu control flow, stream indices and timing; motion length, textures and song text are read from prepared assets."
+    },
+    {
+      "path": "psp/src/render_bench.h",
+      "sha256": "88ce51b45bae1cd91332c2726e05e1cd89d59d093a27a420753ffc2f970794e1",
+      "review": "Retains the existing general rendering benchmarks; temporary gair comparison mode is retired."
     },
     {
       "path": "psp/src/savedata.c",
@@ -1018,14 +1033,24 @@
       "review": "Three PSP save-hashing API imports with explicit weak binding; contains only SDK interface identifiers and assembler macro calls."
     },
     {
-      "path": "psp/src/stage_sign_depth_data.inc",
-      "sha256": "6ce34e8ddb72b9ce2ed4a10d33b1bae00bfdc0c72559fd98e454b8ef804b1118",
-      "review": "Derived full-bank compatibility fingerprint and nine pink-panel index spans; no geometry or texture payload."
+      "path": "psp/src/stage.c",
+      "sha256": "1dd9a44e5a6b9ccb5cc7a4cd60c9668ee6127a4c5d88d90e4f4a8525f01d79cd",
+      "review": "Uses the ordinary city draw passes after load-time sign correction; removes the former pink replay and restores ordinary frame rendering without sign-specific work."
     },
     {
-      "path": "psp/src/stage_signs.inc",
-      "sha256": "fa8d086046a1f63a1f6fe3c7cf43f390e7e0e4cc11335f8506be1821ae3d611a",
-      "review": "Replays only fingerprint-certified pink lettering with the hardware-tested CCW face direction and depth bias, restoring stage state afterward."
+      "path": "psp/src/stage_sign_offset_data.inc",
+      "sha256": "bb46b36688e176dcf3a36256d8aaf7f5f97bc3f33a377bd043f6783c09ee10d8",
+      "review": "Complete-bank fingerprint and certified quad indices: retains 114 building panels and selects 62 front-face records for 31 pole-mounted traffic signs across near/far aliases. No source vertices, pixels, animation or audio payload."
+    },
+    {
+      "path": "psp/src/stage_sign_offsets.h",
+      "sha256": "ced8d49111f22dedbe49e774f8a353a746ca40399dbe23ee6c7e22059d91bd7f",
+      "review": "Declares the existing-vertex sign correction and shared offset as an explicit once-per-city-load operation."
+    },
+    {
+      "path": "psp/src/stage_sign_offsets.inc",
+      "sha256": "9dafac677b1333efb2c0f43dc32d9779c0c1ff459998b38c2ae028224423919f",
+      "review": "Applies the certified 0.25-unit face-normal translation once per validated load. Admits only selected atlas-179 alpha-tested traffic fronts in addition to existing opaque panels. Handles shared/paged aliases, preserves rear faces and materials, expands existing box extents, and adds no draw-time work, allocation or file I/O."
     },
     {
       "path": "psp/src/title_smoothing.inc",
@@ -1108,11 +1133,6 @@
       "review": "Synthetic source-only pause-map progression harness with inert rendering storage; exercises production selection and objective visibility."
     },
     {
-      "path": "psp/tests/pink_sign_render.c",
-      "sha256": "f73b74c9b33f35602bd562d7a907733351137f3e13a70b07d49784620a643a26",
-      "review": "Sanitizer regression for pink-panel winding, clipped and indexed draws, ownership/key rejection, visibility and GPU-state restoration."
-    },
-    {
       "path": "psp/tests/player_burn_render.c",
       "sha256": "ab70fdbf6fb4fda7d231be68ce49153a09e505b1c977f1d1f44ad534c87af058",
       "review": "Synthetic headers and recording renderer verify player fire frames, billboard placement, clipping API, absent streams, and stable paused draws."
@@ -1191,6 +1211,11 @@
       "path": "psp/tests/savedata_hash_bridge.c",
       "sha256": "62a5809d64c9ffac6cf74f6a897c78f01ff77901b4fca48cd2ca66d5f0f67fc8",
       "review": "Synthetic firmware API mock exercising service loading, hashing calls, failures and successful calls with missing outputs; no cryptography or game payloads."
+    },
+    {
+      "path": "psp/tests/sign_offsets.c",
+      "sha256": "50f662522fd3c069eb31449dd693e2474612a59c0a5fc70bb4f1e4540432c846",
+      "review": "Actual-bank sanitizer harness verifies atomic validation, resident/paged alias idempotence, exact untouched data and bounds; checks 62 traffic-front records, unchanged grey rears and final ~0.267 plane gaps, including the separately stored no-U-turn rear."
     },
     {
       "path": "psp/tests/street_sign_audio_sanitize.c",
@@ -1273,11 +1298,6 @@
       "review": "Sanitizer-backed host tests for cleared sections, local-map re-entry, retry, and objective filtering in multi-section missions."
     },
     {
-      "path": "psp/tests/test_pink_sign.py",
-      "sha256": "836b0134d142a2b8f463b0612e62ffbae1f566ef96e592eda590c335f99a768b",
-      "review": "Builds the pink rendering regression and verifies calibration against user-prepared Shibuya assets."
-    },
-    {
       "path": "psp/tests/test_player_burn.py",
       "sha256": "627e94e10bb7686314129002813be6fe998f153f527f077e3bafa24d470a7e07",
       "review": "Builds and runs the player fire renderer checks with address and undefined-behavior sanitizers."
@@ -1296,6 +1316,11 @@
       "path": "psp/tests/test_radio_ui.py",
       "sha256": "6cc9fb0a3939bef2c5df04fd8368c4f5fb08047eaab8d03904273e01fc30b72a",
       "review": "Synthetic Radio navigation and timing regressions with an invented motion length; no original asset payload."
+    },
+    {
+      "path": "psp/tests/test_sign_offsets.py",
+      "sha256": "01404144baf11a4f775f30cc37a486e3d4a7fe240808f3146304fc19fecc37db",
+      "review": "Regenerates exact certified sign indices and runs ASan/UBSan checks against a user-prepared bank. Verifies all 62 pole-cluster traffic-front selections, diamond rear containment and retention of 114 building panels."
     },
     {
       "path": "psp/tests/test_street_map.py",
@@ -1739,7 +1764,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "8ca5bbbd4f660d21bf720cc4e04f4480fae02d492a8f4b1af5a0903f066b1d3e",
+      "sha256": "81c62d3fe82c43e92038ae34cc163528cff7bb7a62ea5875bd423db94ba3de80",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -1929,7 +1954,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "b7a3fffaee455dfe03f000ce903c570a434bad84ed19048bf6cccceaa00f7f54",
+      "sha256": "f99b8333274483ac784721db44c793292823d729c4f6d4586a2c8f8e468a20b8",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -2014,7 +2039,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "28fdfd9e6765142091fcb52149ac73d8476e35b61d51aba148ec8385521883b4",
+      "sha256": "26eb10922e49a3c3c311ca7872705aa256bfadfdcfdb6670df409e64d9a18fa6",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
