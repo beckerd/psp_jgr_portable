@@ -1,44 +1,47 @@
-/* Shibuya's set-placed buses/cars have independent, untextured shadow
-   batches. Lift those vertices once, before building render bounds. The
-   authored bodies, placements, paint, indices and materials stay intact. */
-#define STAGE_PARKED_SHADOW_LIFT .25f
+/* Verified parked-vehicle planes in all city banks that contain them.
+   Apply before render bounds are built; body geometry and materials stay
+   intact. Mascot-statue shadows are outside this vehicle-only calibration. */
+#include "vehicle_shadow.h"
+#define JGR_VEHICLE_SHADOW_JGS
+#include "vehicle_shadow_data.inc"
+#undef JGR_VEHICLE_SHADOW_JGS
+#define STAGE_PARKED_SHADOW_LIFT VEHICLE_SHADOW_LIFT
 static int stage_offset_parked_shadows(Stage *s,const char *path)
 {
-    const char *name=strrchr(path,'/');name=name ? name+1:path;
-    if(strcmp(name,"stage1_obj.jgs") || s->h->n_obj!=36 || s->h->n_batch!=54 ||
-       visibility_hash(2166136261u,s->base,s->h->off_vert)!=0x69ba0c37u)return 0;
-    int state=-1;
-    /* Validate the complete selection before writing. Both LOD halves have
-       18 type slots; type 1 is a different prop and 9..17 are placeholders.
-       Reject changed geometry and shared ranges instead of moving a body. */
-    for(unsigned oi=0;oi<36;oi++) {
-        unsigned type=oi%18;if(type==1 || type>=9)continue;
-        const JgsObj *o=s->obj+oi;const JgsBatch *b=s->batch+o->first_batch;
-        if(o->n_batch!=3 || b->flags!=13 || b->n_vert!=(oi==0 ? 6:4) ||
-           b->n_idx!=3u*(b->n_vert-2u))return 0;
-        for(unsigned bi=0;bi<s->h->n_batch;bi++) {
-            const JgsBatch *other=s->batch+bi;
-            if(other!=b && other->vert_off<b->vert_off+b->n_vert &&
-               b->vert_off<other->vert_off+other->n_vert)return 0;
-        }
-        const JgsVert *v=stage_batch_vertices(s,b);
-        for(unsigned j=0;j<b->n_vert;j++) {
-            int lifted=fabsf(v[j].y-(.01f+STAGE_PARKED_SHADOW_LIFT))<.00001f;
-            if(v[j].color!=0x65000000u || !isfinite(v[j].y) ||
-               (!lifted && fabsf(v[j].y-.01f)>=.00001f) ||
-               (state>=0 && state!=lifted))return 0;
-            state=lifted;
-            float x=v[j].x-o->cx,z=v[j].z-o->cz;
-            float y=v[j].y+(lifted ? 0.f:STAGE_PARKED_SHADOW_LIFT)-o->cy;
-            /* These shadows move inward inside the original vehicle sphere. */
-            if(!isfinite(x*x+y*y+z*z) || x*x+y*y+z*z>o->r*o->r)return 0;
+    const VehicleShadowBank *bank=vehicle_shadow_bank(path,s->base,s->h->off_vert,
+        vehicle_shadow_banks,sizeof vehicle_shadow_banks/sizeof *vehicle_shadow_banks);
+    if(!bank)return 0;
+    unsigned count=0;int state=0;
+    for(unsigned oi=0;oi<s->h->n_obj;oi++) {
+        const JgsObj *o=s->obj+oi;
+        for(unsigned bi=o->first_batch;bi<o->first_batch+o->n_batch;bi++) {
+            const JgsBatch *b=s->batch+bi;
+            if(!(b->flags&JGS_B_NOTEX))continue;
+            const JgsVert *v=stage_batch_vertices(s,b);
+            int current=vehicle_shadow_plane((const void *)v,sizeof *v,b->n_vert,VEHICLE_SHADOW_LIFT);
+            if(!current)continue;
+            if((state && state!=current) || b->n_idx!=3u*(b->n_vert-2u))return 0;
+            state=current;count++;
+            for(unsigned j=0;j<s->h->n_batch;j++) {
+                const JgsBatch *other=s->batch+j;
+                if(j!=bi && other->vert_off<b->vert_off+b->n_vert &&
+                   b->vert_off<other->vert_off+other->n_vert)return 0;
+            }
+            for(unsigned j=0;j<b->n_vert;j++) {
+                float x=v[j].x-o->cx,z=v[j].z-o->cz;
+                float y=v[j].y+(state==1 ? VEHICLE_SHADOW_LIFT:0.f)-o->cy;
+                if(x*x+y*y+z*z>o->r*o->r)return 0;
+            }
         }
     }
-    if(!state)for(unsigned oi=0;oi<36;oi++) {
-        unsigned type=oi%18;if(type==1 || type>=9)continue;
-        const JgsBatch *b=s->batch+s->obj[oi].first_batch;
-        JgsVert *v=(JgsVert *)stage_batch_vertices(s,b);
-        for(unsigned j=0;j<b->n_vert;j++)v[j].y+=STAGE_PARKED_SHADOW_LIFT;
+    if(count!=bank->count)return 0; /* Entire selection validated before writes. */
+    if(state==1)for(unsigned oi=0;oi<s->h->n_obj;oi++) {
+        const JgsObj *o=s->obj+oi;
+        for(unsigned bi=o->first_batch;bi<o->first_batch+o->n_batch;bi++) {
+            const JgsBatch *b=s->batch+bi;unsigned char *v=(void *)stage_batch_vertices(s,b);
+            if((b->flags&JGS_B_NOTEX) && vehicle_shadow_plane(v,sizeof(JgsVert),b->n_vert,VEHICLE_SHADOW_LIFT)==1)
+                vehicle_shadow_move(v,sizeof(JgsVert),b->n_vert,VEHICLE_SHADOW_LIFT);
+        }
     }
-    return 16;
+    return (int)count;
 }

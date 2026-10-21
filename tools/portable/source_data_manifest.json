@@ -610,8 +610,14 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/char_vehicle_shadows.inc",
+      "kind": "portable_implementation",
+      "review": "Once-per-load traffic/event/movie vehicle-shadow correction, with complete selection validation, bone scale compensation and unchanged body/material/animation bytes.",
+      "sha256": "bdbdd0d13f9179a579b8389c006dec969519f9cf4c18ff82cff0056f7f012149"
+    },
+    {
       "path": "psp/src/charanim.c",
-      "sha256": "5ad65b784404c37b545fd00eaeec30a6c8f7240183a30bf5f6fdf96791535445",
+      "sha256": "ba87c8250008d135a2ddad34d8f81e055616044ace3da9083a149353c3995a67",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8105,6 +8111,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/stage_parked_shadows.inc",
+      "kind": "portable_implementation",
+      "review": "Once-per-load parked-vehicle shadow correction for four verified city banks; excludes mascot props, preserves original object bounds and exact Shibuya behavior.",
+      "sha256": "ee20f8c6c521422641d59da9282af42d6726340b5fe6b75893cc12370c5d32d5"
+    },
+    {
       "path": "psp/src/stage_ped_proxy.inc",
       "sha256": "6fc34bb68184bb708f43cf9e31df78360d0cd8c1262274948e5900712b4b1624",
       "kind": "portable_implementation",
@@ -8631,6 +8643,18 @@
       "sha256": "1df42363eeabf97620dcb3265f0d433d184d5e3895ff075f1e660867b40e0903",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/vehicle_shadow.h",
+      "kind": "portable_implementation",
+      "review": "Shared geometry validation and height adjustment for verified vehicle shadow planes; preserves all other vertex fields.",
+      "sha256": "ea5beabea159078931c7c043f867199cb90dce83d51c761c8d2ec59713a02444"
+    },
+    {
+      "path": "psp/src/vehicle_shadow_data.inc",
+      "kind": "port_numeric_calibration",
+      "review": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload.",
+      "sha256": "0f61e026fb892c20b6d5e328151c16b8d55f513d900bfae3b7db456f12a6e7de"
     },
     {
       "path": "psp/src/vfpu_profile.c",

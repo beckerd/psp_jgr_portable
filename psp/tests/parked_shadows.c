@@ -4,12 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "stage.h"
-static unsigned visibility_hash(unsigned hash,const void *data,unsigned bytes)
-{
-    const unsigned char *p=data;
-    while(bytes--){hash^=*p++;hash*=16777619u;}
-    return hash;
-}
 #include "stage_parked_shadows.inc"
 
 static void bind(Stage *s,unsigned char *data)

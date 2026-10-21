@@ -473,6 +473,7 @@ static int chars_validate_source_lod(Chars *c)
     c->source_lod=map;c->source_lod_count=count;return 1;
 }
 #include "char_storage.inc"
+#include "char_vehicle_shadows.inc"
 static int chars_load_storage(Chars *c, const char *path,int sections)
 {
     forget_packets(c);memset(c,0,sizeof *c);
@@ -519,7 +520,10 @@ storage_ready:
            t->off_pix<c->h->off_pix || t->off_pix>(unsigned)size || (unsigned)t->w*t->h>(unsigned)size-t->off_pix){result=-4;goto failed;}
     }
     if(c->geometry)printf("CHAR_ALLOC paged path=%s batches=%u textures=%u\n",path,c->h->n_batches,c->h->n_tex);
-    sceIoClose(fd);c->resident_bytes=(unsigned)size;prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
+    sceIoClose(fd);c->resident_bytes=(unsigned)size;
+    int shadows=chars_offset_vehicle_shadows(c,path);
+    if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
+    prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
     load_ped_native(c,path);sceKernelDcacheWritebackAll();return 0;
 failed:
     sceIoClose(fd);chars_free(c);return result;

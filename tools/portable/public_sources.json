@@ -933,6 +933,11 @@
       "review": "Extracts trick names, identifiers, and multiplier artwork."
     },
     {
+      "path": "decompile/tools/vehicle_shadow_assets.py",
+      "sha256": "7a7cc427bc8887eff5163c9b624c97eef2d6ec18c25cb75411b4621d0b110f0e",
+      "review": "Audits user-supplied JGS/JGC banks for isolated near-ground vehicle shadow planes and emits only filename, metadata fingerprint and count calibration; no asset payload."
+    },
+    {
       "path": "decompile/tools/world_audio_assets.py",
       "sha256": "15bc6e7d7c02e7b41445b6d5dc476b2560d4732deea51301b76df000985164f2",
       "review": "Packages world sound banks and pedestrian audio-profile tables."
@@ -966,6 +971,11 @@
       "path": "psp/src/audio.h",
       "sha256": "6c06a68af350a58f988957296bd2dcf2e76962fec3abcee5115f336e264c63f4",
       "review": "Runtime audio API with serialized loading-thread ownership; temporary loading-profile declarations removed."
+    },
+    {
+      "path": "psp/src/char_vehicle_shadows.inc",
+      "sha256": "bdbdd0d13f9179a579b8389c006dec969519f9cf4c18ff82cff0056f7f012149",
+      "review": "Once-per-load traffic/event/movie vehicle-shadow correction, with complete selection validation, bone scale compensation and unchanged body/material/animation bytes."
     },
     {
       "path": "psp/src/gameplay_audio_preload.c",
@@ -1039,8 +1049,8 @@
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
-      "sha256": "96288758e80b08110f2ee6f1824145b6bcc693bb474ed3b5ec098fbe5530225b",
-      "review": "Load-time, bank-validated Shibuya parked-vehicle shadow offset; authored correction and selectors only, no embedded asset payload. Preserves body geometry and materials."
+      "sha256": "ee20f8c6c521422641d59da9282af42d6726340b5fe6b75893cc12370c5d32d5",
+      "review": "Once-per-load parked-vehicle shadow correction for four verified city banks; excludes mascot props, preserves original object bounds and exact Shibuya behavior."
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
@@ -1061,6 +1071,16 @@
       "path": "psp/src/title_smoothing.inc",
       "sha256": "c45bd2cdabbbbd470fa0b7d207d24b302d5057ffd1d82c09e2856c6e02be9aeb",
       "review": "Title-only tiled supersampling: reserves a disjoint EDRAM target, preserves background pixels and alpha blending, and restores the normal framebuffer and viewport."
+    },
+    {
+      "path": "psp/src/vehicle_shadow.h",
+      "sha256": "ea5beabea159078931c7c043f867199cb90dce83d51c761c8d2ec59713a02444",
+      "review": "Shared geometry validation and height adjustment for verified vehicle shadow planes; preserves all other vertex fields."
+    },
+    {
+      "path": "psp/src/vehicle_shadow_data.inc",
+      "sha256": "0f61e026fb892c20b6d5e328151c16b8d55f513d900bfae3b7db456f12a6e7de",
+      "review": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload."
     },
     {
       "path": "psp/tests/audio_me_transport_test.inc",
@@ -1139,7 +1159,7 @@
     },
     {
       "path": "psp/tests/parked_shadows.c",
-      "sha256": "8ce92bc38dfda0ac8b20b2fc27b15d5774f08aedb748cf03c2513f28f0f48bd5",
+      "sha256": "7baa3dd3fcf523e1bdc4305ca6adf4dbf87b78d1328d2faae051d6efcf111d0f",
       "review": "Host verification against a user-supplied vehicle bank: exact shadow-only byte changes, near/far coverage, paged storage, repeat calls and atomic validation."
     },
     {
@@ -1378,6 +1398,11 @@
       "review": "Tests traffic resource preparation with synthetic failures and retries while checking level callbacks."
     },
     {
+      "path": "psp/tests/test_vehicle_shadows.py",
+      "sha256": "9727f6d62a7170611cbac29d7868d6b16fa47a1aecebe16765d3e931e93309ce",
+      "review": "Reproduces whole-game shadow calibration and runs actual-bank sanitizer checks, including unchanged police/bike/tank/statue/train and unrelated movie assets."
+    },
+    {
       "path": "psp/tests/title_route_prefetch_sanitize.c",
       "sha256": "0e5965d10f556ce7e9e92c12f573dac62b487e871e320f3e63ee663a938b72dc",
       "review": "Threaded sanitizer harness for route-buffer handoff, exact samples, failures, and reader lifetimes."
@@ -1386,6 +1411,11 @@
       "path": "psp/tests/title_smoothing.c",
       "sha256": "848032395d53bed07e5d394bce1e162f12d5731399ce7142cc684d0b7464fe8b",
       "review": "Synthetic host raster and memory-boundary checks for title supersampling, including background identity, diagonal coverage, tile seams and framebuffer swaps."
+    },
+    {
+      "path": "psp/tests/vehicle_shadows.c",
+      "sha256": "b0e8beffff10893b7ab4e0d3aef321d8b6a5c41139f20da796ae23ebdd75324c",
+      "review": "Exact runtime bank comparisons in contiguous, split and paged storage, including idempotence, atomic failure and unchanged non-shadow data."
     },
     {
       "path": "psp/tools/crashprx/Makefile",
@@ -1789,7 +1819,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "c49bd6439ca52b77c48a695e824fafe7c47dac3bca6b0a46e23dfc3b2d18dd36",
+      "sha256": "7bd6a6b8c3174eaf7a540fff212cc4199b2f0fbb205ce943f89a47385f8dcb8d",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -1979,7 +2009,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "8896ae3753cef7bce75b01a4afa145b73ff9acf2ae37372f73eb706445d9f064",
+      "sha256": "908679227f1104a184484a63cb796ea05d82c12c304adfd4ba077213874b8d62",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -2064,7 +2094,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "21d04fb7cabedba0b89703ad43f6b166f12339a5bcd4c6313783d8f23a0279f9",
+      "sha256": "3bf583afad21d2fd7a4f99ea01d36a57ac50cda27a8949d6a1cccf1c62f42d7f",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

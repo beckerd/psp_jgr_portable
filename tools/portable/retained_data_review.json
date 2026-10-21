@@ -309,6 +309,15 @@
       "category": "port_optimization_calibration",
       "rationale": "Five complete-bank fingerprints and 645 certified quad records: 241 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. Preserves the 176 PSP-tested Shibuya records. Stores indices, aliases and original material flags only; no source vertices, pixels, animation or audio payload.",
       "evidence": "Offline sign_offset_assets.py and actual-bank tests certify all five bank keys and selections. The 176 hardware-tested Shibuya records and their alias relationships are preserved. Additional signs pass quad ownership, material, coverage, offset-path and occluder checks; near/far front matches include exact UV/colors and bounded source-conversion rounding. Runtime edits existing geometry once and expands only existing bounds. PANIC upper labels, conflicting layered signs and the occluding green direction board are excluded."
+    },
+    {
+      "path": "psp/src/vehicle_shadow_data.inc",
+      "symbols": [
+        "vehicle_shadow_banks"
+      ],
+      "category": "port_optimization_calibration",
+      "rationale": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload.",
+      "evidence": "vehicle_shadow_assets.py scans all prepared JGS/JGC banks, certifies isolated four/six-vertex black planes near local ground, checks index ownership and vertical bone chains, and excludes five-vertex mascot props. Actual-bank tests certify 78 parked and 140 traffic/event/movie shadow meshes, preserve body/material/motion data, and test all three storage layouts. Existing Shibuya correction remains identical."
     }
   ]
 }
