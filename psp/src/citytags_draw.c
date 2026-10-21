@@ -6,8 +6,10 @@
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspgum.h>
+#include <math.h>
 #include <string.h>
 typedef struct {float u,v;unsigned colour;float x,y,z;} CityTagVertex;
+static void wall_position(const float *,const float [3],float [3]);
 static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][16])
 {
     /* 03e8a4 -> 235a72 draws the CNK tree in world space. The descriptor
@@ -17,6 +19,23 @@ static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][
     const float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};(void)s;
     Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(t);ch.nbones=t->nbones;
     chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);
+    /* Shibuya area 2: three parked-bus paint meshes and their alternate
+       mission variants. Move the entire paint stack, including stroke 25's
+       existing artwork, away from the bus. Preserve the authored gap to the
+       replacement strokes and their existing underpaint-first draw order.
+       Normal builds bake this matrix once in citytags_prepare; no extra
+       vertices, draw calls, allocations, or per-frame offset calculation. */
+    if(t->bank==1 && t->chain==2 && t->nbones==1 &&
+       ((t->kind==2 && t->nvertex==42 && (t->index<3 || t->index==13)) ||
+        (t->kind==1 && t->nvertex==24 && t->index==11))) {
+        const GfoVertex *v=gfo_vertices(t);float p[3][3],a[3],b[3],n[3];
+        for(unsigned j=0;j<3;j++)wall_position(matrices[0],v[j].pos,p[j]);
+        for(unsigned k=0;k<3;k++){a[k]=p[1][k]-p[0][k];b[k]=p[2][k]-p[0][k];}
+        n[0]=a[1]*b[2]-a[2]*b[1];n[1]=a[2]*b[0]-a[0]*b[2];n[2]=a[0]*b[1]-a[1]*b[0];
+        float length=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+        if(isfinite(length) && length>1e-5f)
+            for(unsigned k=0;k<3;k++)matrices[0][k*4+3]+=.25f*n[k]/length;
+    }
 }
 static void wall_position(const float *m,const float pos[3],float out[3])
 {

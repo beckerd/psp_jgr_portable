@@ -299,12 +299,16 @@
     {
       "path": "psp/src/stage_sign_offset_data.inc",
       "symbols": [
-        "stage_sign_key",
-        "stage_sign_offsets"
+        "stage_sign_sets",
+        "stage1_sign_offsets",
+        "stage2_sign_offsets",
+        "stage3_sign_offsets",
+        "stage5_sign_offsets",
+        "stage6_sign_offsets"
       ],
       "category": "port_optimization_calibration",
-      "rationale": "Complete-bank fingerprint and certified quad indices: retains 114 building panels and selects 62 front-face records for 31 pole-mounted traffic signs across near/far aliases. No source vertices, pixels, animation or audio payload.",
-      "evidence": "sign_offset_assets.py certifies 31 independent traffic-sign fronts with opposing grey rear geometry ~0.017 units behind, including complete rear containment for diamond cutouts. Full-bank tests prove exact near/far aliases, untouched backing/occluders, conservative bounds and preservation of the prior 114 building-panel records. Runtime moves existing vertices once; rear gaps become ~0.267 and all draw paths/materials remain unchanged."
+      "rationale": "Five complete-bank fingerprints and 645 certified quad records: 241 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. Preserves the 176 PSP-tested Shibuya records. Stores indices, aliases and original material flags only; no source vertices, pixels, animation or audio payload.",
+      "evidence": "Offline sign_offset_assets.py and actual-bank tests certify all five bank keys and selections. The 176 hardware-tested Shibuya records and their alias relationships are preserved. Additional signs pass quad ownership, material, coverage, offset-path and occluder checks; near/far front matches include exact UV/colors and bounded source-conversion rounding. Runtime edits existing geometry once and expands only existing bounds. PANIC upper labels, conflicting layered signs and the occluding green direction board are excluded."
     }
   ]
 }

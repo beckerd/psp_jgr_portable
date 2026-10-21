@@ -8184,8 +8184,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "bb46b36688e176dcf3a36256d8aaf7f5f97bc3f33a377bd043f6783c09ee10d8",
-      "review": "Complete-bank fingerprint and certified quad indices: retains 114 building panels and selects 62 front-face records for 31 pole-mounted traffic signs across near/far aliases. No source vertices, pixels, animation or audio payload.",
+      "sha256": "73d5a25523d6f34b41e9a146034062bd4ef345349dd96e0c9e78ad2625a74bd8",
+      "review": "Five complete-bank fingerprints and 645 certified quad records: 241 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. Preserves the 176 PSP-tested Shibuya records. Stores indices, aliases and original material flags only; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
     {
@@ -8196,8 +8196,8 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "9dafac677b1333efb2c0f43dc32d9779c0c1ff459998b38c2ae028224423919f",
-      "review": "Applies the certified 0.25-unit face-normal translation once per validated load. Admits only selected atlas-179 alpha-tested traffic fronts in addition to existing opaque panels. Handles shared/paged aliases, preserves rear faces and materials, expands existing box extents, and adds no draw-time work, allocation or file I/O.",
+      "sha256": "88a5f6ec0ff5e874ba9b799a4b83fb7b06680ef54509966db1b8d666737707fd",
+      "review": "Selects the exact verified city bank and translates certified existing quads 0.25 along their normals once per load. Preserves material/draw paths, handles shared/paged aliases, and grows existing object/batch/clip radii and box extents without changing centers, group/grid/occluder data. No allocation, file I/O or per-frame hook.",
       "kind": "portable_implementation"
     },
     {

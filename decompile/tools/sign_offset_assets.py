@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Audit Shibuya sign panels and emit only bank-bound geometry indices.
+"""Certify selected sign panels in five cities and emit bank-bound indices.
 
 Atlas regions identify signs; they do not authorize a whole material to move.
-Require an independent planar quad in front of same-facing opaque backing,
-or the reviewed pole-mounted traffic signs' opposing rear surfaces.
+Require an independent planar artwork quad with close supporting geometry.
+Preserve all material flags; expand existing bounds once at load time.
 Near/far aliases must be exact and belong to the same source owner. Geometry,
 UVs, colors and textures are never exported or modified by this tool.
 """
@@ -57,6 +57,142 @@ REGIONS = [
 ]
 
 
+# Additional regions visually reviewed in each prepared city atlas. These
+# are front-artwork filters; the bank-bound geometry proof remains mandatory.
+EXTRA_REGIONS = {
+    1: [
+        (183, (0.336, 0.454, 0.758, 0.593), 'red restaurant panel', 0.97),
+        (209, (0.226, 0.023, 0.699, 0.115), 'PANIC upper lettering', 0.97),
+        (224, (-0.001, 0.807, 0.503, 1.001), 'blue storefront placard', 0.97),
+        (154, (0.003, 0.615, 0.421, 0.695), 'Double Bird panel', 0.97),
+        (57, (0.34, -0.001, 0.499, 0.817), 'pedestrian button instructions', 0.97),
+        (57, (0.332, -0.001, 0.499, 0.809), 'pedestrian button instructions', 0.97),
+        (57, (-0.001, -0.001, 0.342, 0.817), 'Shibuya station-name panel', 0.97),
+        (111, (0.003, 0.772, 0.774, 0.997), 'blue direction board strip', 0.97),
+        (111, (-0.001, -0.001, 1.001, 0.77), 'blue direction board', 0.97),
+        (30, (-0.001, 0.615, 1.005, 1.001), 'striped warning board', 0.97),
+        (188, (-0.001, 0.223, 1.005, 0.389), 'SALE panel', 0.97),
+        (81, (0.003, 0.313, 0.632, 0.605), 'white roadside information board', 0.97),
+        (224, (-0.001, 0.497, 0.503, 0.809), 'yellow storefront placard', 0.97),
+    ],
+    2: [
+        (200, (0.285, 0.505, 0.523, 0.75), 'factory emblem', 0.97),
+        (200, (0.266, 0.211, 0.33, 0.276), 'factory lettering', 0.97),
+        (200, (0.266, 0.085, 0.33, 0.15), 'factory lettering', 0.97),
+        (200, (0.266, 0.148, 0.33, 0.213), 'factory lettering', 0.97),
+        (200, (0.266, 0.274, 0.33, 0.338), 'factory lettering', 0.97),
+        (200, (0.266, 0.336, 0.33, 0.401), 'factory lettering', 0.97),
+        (200, (0.266, -0.001, 0.444, 0.083), 'factory lettering', 0.97),
+        (200, (0.666, 0.348, 0.738, 0.421), 'factory lettering', 0.97),
+        (200, (0.666, 0.277, 0.738, 0.35), 'factory lettering', 0.97),
+        (200, (0.666, 0.203, 0.738, 0.276), 'factory lettering', 0.97),
+        (200, (0.666, 0.423, 0.738, 0.495), 'factory lettering', 0.97),
+        (196, (0.328, 0.007, 0.66, 0.334), 'factory lettering', 0.97),
+        (196, (0.658, 0.007, 0.989, 0.334), 'factory lettering', 0.97),
+        (196, (-0.001, 0.336, 0.33, 0.664), 'factory lettering', 0.97),
+        (196, (0.658, 0.666, 0.989, 0.993), 'factory lettering', 0.97),
+        (196, (0.328, 0.336, 0.66, 0.664), 'factory lettering', 0.97),
+        (196, (0.658, 0.336, 0.989, 0.664), 'factory lettering', 0.97),
+        (196, (-0.001, 0.666, 0.33, 0.993), 'factory lettering', 0.97),
+        (196, (0.328, 0.666, 0.66, 0.993), 'factory lettering', 0.97),
+        (196, (-0.001, 0.007, 0.33, 0.334), 'factory lettering', 0.97),
+        (124, (0.175, 0.842, 0.448, 1.001), 'blue wall poster', 0.97),
+        (125, (0.572, 0.685, 0.993, 0.813), 'business nameplate', 0.97),
+        (103, (0.752, 0.203, 0.879, 0.326), 'shop lettering', 0.97),
+        (103, (0.626, 0.203, 0.754, 0.326), 'shop lettering', 0.97),
+        (103, (0.501, 0.203, 0.628, 0.326), 'shop lettering', 0.97),
+        (103, (0.501, 0.45, 0.628, 0.577), 'shop lettering', 0.97),
+        (103, (0.752, 0.328, 0.879, 0.452), 'shop lettering', 0.97),
+        (103, (0.626, 0.328, 0.754, 0.452), 'shop lettering', 0.97),
+        (103, (0.501, 0.328, 0.628, 0.452), 'shop lettering', 0.97),
+        (111, (-0.001, 0.124, 0.079, 0.413), 'yellow shop nameplate', 0.97),
+        (110, (0.928, 0.721, 1.005, 1.001), 'yellow shop nameplate', 0.97),
+        (129, (0.685, 0.003, 1.005, 0.354), 'delivery van sign', 0.97),
+        (40, (0.752, 0.666, 1.005, 1.001), 'election poster', 0.97),
+        (40, (0.752, 0.332, 1.005, 0.668), 'election poster', 0.97),
+        (40, (0.752, -0.001, 1.005, 0.334), 'election poster', 0.97),
+    ],
+    3: [
+        (149, (-0.001, 0.364, 0.389, 0.495), 'yellow shop nameplate', 0.97),
+        (149, (0.83, 0.203, 1.005, 0.307), 'dark shop nameplate', 0.97),
+        (149, (0.83, 0.426, 1.005, 1.001), 'white vertical shop sign', 0.97),
+        (16, (0.16, 0.697, 0.711, 1.001), 'white wall notice', 0.97),
+        (16, (0.717, 0.383, 1.001, 1.001), 'red vertical shop sign', 0.97),
+        (16, (0.16, 0.391, 0.711, 0.691), 'shop advertisements', 0.97),
+        (17, (-0.001, -0.001, 0.664, 0.495), 'karaoke and arcade sign', 0.97),
+        (17, (0.407, 0.505, 0.997, 0.993), 'Yellow club sign', 0.97),
+        (48, (-0.001, 0.501, 0.503, 1.001), 'clinic shutter lettering', 0.97),
+        (98, (0.674, -0.001, 1.001, 0.166), 'clinic storefront sign', 0.97),
+        (98, (0.913, 0.168, 1.001, 0.491), 'blue clinic nameplate', 0.97),
+        (98, (0.677, 0.666, 0.872, 0.86), 'property poster', 0.97),
+        (99, (0.838, 0.45, 0.926, 0.632), 'green vertical shop sign', 0.97),
+        (103, (-0.001, -0.001, 0.499, 0.26), 'Cafe Chiku sign', 0.97),
+        (228, (0.552, 0.011, 0.687, 0.146), 'blue overhead pictogram', 0.97),
+        (228, (0.423, 0.011, 0.554, 0.146), 'blue overhead pictogram', 0.97),
+        (228, (0.289, 0.011, 0.425, 0.146), 'blue overhead pictogram', 0.97),
+        (228, (0.423, 0.011, 0.817, 0.146), 'blue overhead pictogram', 0.97),
+        (228, (0.685, 0.011, 0.817, 0.146), 'blue overhead pictogram', 0.97),
+        (98, (0.874, 0.674, 1.001, 0.856), 'small wall poster', 0.97),
+        (100, (0.387, 0.077, 0.495, 0.142), 'yellow wall advertisement', 0.97),
+        (100, (0.846, 0.172, 0.954, 0.232), 'orange wall advertisement', 0.97),
+        (103, (0.493, 0.317, 1.005, 1.001), 'cafe menu', 0.97),
+        (175, (0.752, -0.001, 0.848, 0.13), 'blue vertical shop sign', 0.97),
+        (33, (0.195, -0.001, 0.393, 0.193), 'station entrance pictogram', 0.97),
+        (33, (0.003, -0.001, 0.201, 0.193), 'station entrance pictogram', 0.97),
+        (192, (0.199, 0.372, 0.413, 0.75), 'down-arrow traffic sign', 0.97),
+        (192, (0.799, 0.199, 1.001, 1.001), 'one-way traffic sign', 0.97),
+        (192, (0.407, 0.391, 0.805, 0.613), 'bicycle direction sign', 0.97),
+        (192, (0.419, 0.619, 0.797, 0.997), 'pedestrian traffic sign', 0.97),
+        (192, (0.003, -0.001, 0.381, 0.37), 'taxi stand sign', 0.97),
+        (193, (-0.001, 0.497, 0.754, 1.001), 'blue road direction board', 0.97),
+        (28, (-0.001, 0.109, 1.005, 0.911), 'wall notice board', 0.97),
+        (30, (-0.001, 0.556, 0.444, 1.001), 'fire hydrant sign', 0.97),
+        (176, (0.238, 0.152, 0.499, 0.295), 'theater nameplate', 0.97),
+        (33, (0.423, 0.03, 0.495, 0.103), 'station direction arrow', 0.97),
+        (238, (-0.001, 0.775, 1.005, 1.001), 'driving-school sign', 0.97),
+        (252, (-0.001, -0.001, 0.636, 0.554), 'yellow exit directory', 0.97),
+        (33, (0.838, 0.709, 0.907, 1.001), 'vertical exit directory', 0.97),
+        (33, (0.391, -0.001, 0.907, 0.193), 'station platform directory', 0.97),
+        (125, (-0.001, 0.485, 1.013, 0.628), 'METRO sign', 0.97),
+        (33, (0.709, 0.426, 0.907, 0.719), 'no-smoking sign', 0.97),
+        (33, (0.391, 0.493, 0.679, 0.621), 'exit arrow sign', 0.97),
+        (33, (0.391, 0.489, 0.679, 0.621), 'exit arrow sign', 0.97),
+        (33, (0.391, 0.493, 0.676, 0.621), 'exit arrow sign', 0.97),
+        (33, (0.391, 0.489, 0.676, 0.621), 'exit arrow sign', 0.97),
+        (168, (-0.001, 0.305, 0.523, 1.001), 'exit directory', 0.97),
+        (168, (0.191, 0.344, 0.319, 0.472), 'exit pictogram', 0.97),
+        (155, (0.023, 0.046, 0.385, 0.499), 'concert poster', 0.97),
+        (174, (0.411, 0.054, 0.777, 0.53), 'concert poster', 0.97),
+        (158, (0.011, -0.001, 0.668, 0.719), 'theater poster', 0.97),
+        (161, (-0.001, -0.001, 0.809, 1.001), 'theater poster', 0.97),
+        (125, (-0.001, 0.485, 1.013, 0.636), 'METRO sign', 0.97),
+        (16, (0.156, 0.697, 0.715, 1.001), 'white wall notice', 0.97),
+    ],
+    5: [
+        (105, (-0.001, -0.001, 1.005, 1.001), 'Grind City direction board', 0.97),
+        (116, (0.356, 0.423, 0.593, 0.664), 'yellow traffic warning sign', 0.97),
+        (116, (0.356, 0.662, 0.593, 1.005), 'no-parking sign', 0.97),
+        (116, (-0.001, 0.207, 0.593, 0.428), 'one-way left sign', 0.97),
+        (117, (-0.001, -0.001, 0.334, 0.334), 'no-parking restriction sign', 0.97),
+        (117, (0.332, 0.662, 0.668, 1.001), 'restriction sign', 0.97),
+        (116, (-0.001, -0.001, 0.593, 0.217), 'one-way right sign', 0.97),
+        (117, (0.67, 0.328, 1.005, 0.668), 'no-bicycles sign', 0.97),
+        (117, (-0.001, 0.662, 0.334, 1.001), 'traffic restriction sign', 0.97),
+        (117, (0.67, 0.662, 1.005, 1.001), 'no-turns sign', 0.97),
+        (117, (-0.001, 0.328, 0.334, 0.668), 'traffic restriction sign', 0.97),
+        (117, (0.332, 0.328, 0.668, 0.668), 'no-U-turn sign', 0.97),
+        (116, (0.591, -0.001, 1.001, 0.715), 'parking regulation sign', 0.97),
+        (116, (0.595, 0.701, 1.005, 1.005), 'parking direction sign', 0.97),
+        (116, (-0.001, 0.787, 0.358, 1.005), 'road closed sign', 0.97),
+        (117, (0.67, -0.001, 1.005, 0.334), 'no-turn sign', 0.97),
+    ],
+    6: [
+        (122, (0.356, 0.662, 0.593, 1.005), 'no-parking sign', 0.97),
+        (122, (-0.001, -0.001, 0.593, 0.217), 'one-way sign', 0.97),
+        (124, (0.332, 0.662, 0.668, 1.001), 'restriction sign', 0.97),
+    ],
+}
+
 def coverage(triangle, support, gap_min=.002, gap_max=.25):
     """Union coverage by close, same-facing surfaces, with positive depth."""
     n = np.cross(triangle[1] - triangle[0], triangle[2] - triangle[0])
@@ -98,6 +234,9 @@ def sphere(points):
 
 
 def calibrate(bank):
+    stage = int(bank.stem.removeprefix("stage"))
+    extra_regions = EXTRA_REGIONS[stage]
+    stage_regions = (REGIONS if stage == 1 else []) + [r[:3] for r in extra_regions]
     data, objects, batches, vertices, indices = load(bank)
     excluded = movable_objects(bank, data, objects, batches)
     uvcolor = np.frombuffer(data, dtype=np.dtype([
@@ -133,32 +272,43 @@ def calibrate(bank):
     for members in owner_groups.values():
         support, support_ids = [], []
         traffic_support, traffic_support_ids = [], []
+        all_support, all_support_ids = [], []
         for oi in members:
             obj = objects[oi]
             for bi in range(obj[4], obj[4] + obj[5]):
                 vo, io, nv, ni, tex, flags = batches[bi]
-                traffic = tex == 179 and flags == 1
-                if flags and not traffic:
+                traffic = stage == 1 and tex == 179 and flags == 1
+                if flags & 20:
                     continue
                 ix = indices[io:io + ni].reshape(-1, 3) + vo
                 opaque = np.all(uvcolor["color"][ix] >> 24 == 255, axis=1)
+                # Opaque-pass materials ignore vertex alpha because blending
+                # and alpha testing are disabled. Cutouts still require
+                # fully opaque vertices for this geometry-only proof.
+                solid = opaque if flags & 1 else np.ones(len(ix), dtype=bool)
+                all_support.extend(vertices[ix[solid]])
+                all_support_ids.extend(ix[solid])
                 if traffic:
                     traffic_support.extend(vertices[ix[opaque]])
                     traffic_support_ids.extend(ix[opaque])
-                else:
+                elif flags == 0:
                     support.extend(vertices[ix[opaque]])
                     support_ids.extend(ix[opaque])
-        if not support and not traffic_support:
+        if not all_support:
             continue
         support = np.array(support)
         traffic_support = np.array(traffic_support)
+        all_support = np.array(all_support)
+        all_normals = np.cross(all_support[:, 1]-all_support[:, 0], all_support[:, 2]-all_support[:, 0])
+        all_normals /= np.maximum(np.linalg.norm(all_normals, axis=1)[:, None], 1e-20)
         for oi in members:
             obj = objects[oi]
             for bi in range(obj[4], obj[4] + obj[5]):
                 vo, io, nv, ni, tex, flags = batches[bi]
-                regions = [r for r in REGIONS if r[0] == tex]
-                traffic = tex == 179 and flags == 1
-                if (flags and not traffic) or (tex == 179 and not traffic) or not regions:
+                regions = [r for r in stage_regions if r[0] == tex]
+                traffic = stage == 1 and tex == 179 and flags == 1
+                extra_texture = any(r[0] == tex for r in extra_regions)
+                if (flags and not traffic and not extra_texture) or (stage == 1 and tex == 179 and not traffic) or not regions:
                     continue
                 ix = indices[io:io + ni].reshape(-1, 3)
                 ts = vertices[vo + ix]
@@ -174,6 +324,9 @@ def calibrate(bank):
                              np.all(coords.max(0) <= [u1, v1])]
                     if not names:
                         continue
+                    extra = [r for r in extra_regions if r[0] == tex and r[2] == names[0]]
+                    if flags & 20 or (flags and not traffic and not extra):
+                        continue
                     # A complete connected panel, not an isolated triangle.
                     chosen, used = {ti}, set(map(int, ix[ti]))
                     while True:
@@ -188,13 +341,18 @@ def calibrate(bank):
                     visited.update(chosen)
                     chosen, used = sorted(chosen), sorted(used)
                     row = dict(name=names[0], object=oi, batch=bi, texture=tex, lod=obj[6],
-                               triangles=chosen, vertices=used)
+                               triangles=chosen, vertices=used, flags=flags)
                     reasons = []
+                    if extra:
+                        panel_uv = uvcolor["uv"][vo + np.array(used)]
+                        if not any(np.all(panel_uv.min(0) >= r[1][:2]) and
+                                   np.all(panel_uv.max(0) <= r[1][2:]) for r in extra):
+                            reasons.append("whole quad extends outside reviewed artwork")
                     if len(chosen) != 2 or chosen[1] != chosen[0] + 1 or len(used) != 4 or used[-1] - used[0] != 3:
                         reasons.append("not an independent indexed quad")
                     if set(used).intersection(np.delete(ix, chosen, axis=0).ravel()):
                         reasons.append("vertices shared with other faces")
-                    if not np.all(uvcolor["color"][vo + np.array(used)] >> 24 == 255):
+                    if (not extra or flags & 1) and not np.all(uvcolor["color"][vo + np.array(used)] >> 24 == 255):
                         reasons.append("nonopaque vertices")
                     # This atlas mixes cutout traffic signs. Only the
                     # reviewed front UV regions are selected; their grey
@@ -204,6 +362,11 @@ def calibrate(bank):
                     # opaque occluder or a change to the alpha material.
                     backing = traffic_support[:, ::-1] if traffic else support
                     backing_ids = traffic_support_ids if traffic else support_ids
+                    if extra:
+                        backing = all_support.copy()
+                        reverse = np.sum(all_normals*normals[ti], axis=1) < 0
+                        backing[reverse] = backing[reverse, ::-1]
+                        backing_ids = all_support_ids
                     proofs = [coverage(ts[j], backing, .005, .03) if traffic else
                               coverage(ts[j], backing) for j in chosen]
                     row["coverage_min"] = min(p[0] for p in proofs)
@@ -215,7 +378,8 @@ def calibrate(bank):
                         row["backing_kind"] = "opposing grey rear"
                         row["separation_after"] = [g + OFFSET for g in row["gap"]] if gaps else None
                     row["coverage_mode"] = "front within backing"
-                    coverage_ok = row["coverage_min"] >= .995
+                    row["coverage_required"] = min(r[3] for r in extra) if extra else .995
+                    coverage_ok = row["coverage_min"] >= row["coverage_required"]
                     if traffic and names[0] == "yellow caution traffic sign":
                         # The yellow artwork is a cutout diamond on a square
                         # front quad; its rear is an actual diamond. Prove
@@ -236,6 +400,8 @@ def calibrate(bank):
                         reasons.append("insufficient close opposing rear" if traffic else
                                        "insufficient close same-facing backing")
                     ahead_support = np.concatenate((traffic_support, backing)) if traffic else support
+                    if extra:
+                        ahead_support = np.concatenate((all_support, all_support[:, ::-1]))
                     ahead = max(coverage(ts[j], ahead_support, -.251, -.002)[0] for j in chosen)
                     row["ahead_coverage"] = ahead
                     if ahead > .001:
@@ -273,7 +439,9 @@ def calibrate(bank):
                             if not np.all(np.linalg.norm(shifted - c, axis=1) <= radius):
                                 checks["clip_spheres"] = False
                     row["sphere_bounds_preserved"] = {k: bool(v) for k, v in checks.items()}
-                    reasons.extend(k + " exceeded" for k, good in checks.items() if not good)
+                    row["grow_bounds"] = [k for k, good in checks.items() if not good and k != "visibility_group"]
+                    if not checks["visibility_group"]:
+                        reasons.append("visibility_group exceeded")
                     row["expand_visibility_box"] = bool(np.any(abs(moved - boxes[oi, :3]) > boxes[oi, 3:]))
                     row["expand_batch_box"] = bool(np.any(moved < vertices[vo:vo + nv].min(0)) or
                                                   np.any(moved > vertices[vo:vo + nv].max(0)))
@@ -292,52 +460,122 @@ def calibrate(bank):
                         rejected.append(row)
                     else:
                         panels.append(row)
+    # Some authored far meshes omit the rear while retaining the exact
+    # front artwork. Match all four original vertices (UV/color exact, positions within
+    # 0.001 for source LOD conversion rounding),
+    # winding, source owner and material to a certified near front. This
+    # also covers separately stored far geometry, not just shared batches.
+    near_panels = [p for p in panels if p["lod"] == 0]
+    retained_rejections = []
+    for row in rejected:
+        if row["lod"] != 2 or row["reasons"] != ["insufficient close same-facing backing"]:
+            retained_rejections.append(row)
+            continue
+        b = batches[row["batch"]]
+        matched = None
+        for near in near_panels:
+            nb = batches[near["batch"]]
+            if (objects[near["object"]][7] != objects[row["object"]][7] or
+                    (near["texture"],near["flags"],near["name"]) != (row["texture"],row["flags"],row["name"])):
+                continue
+            far_vertices = uvcolor[b[0]+np.array(row["vertices"])]
+            near_vertices = uvcolor[nb[0]+np.array(near["vertices"])]
+            if (not np.array_equal(far_vertices["uv"],near_vertices["uv"]) or
+                    not np.array_equal(far_vertices["color"],near_vertices["color"]) or
+                    np.max(abs(far_vertices["position"]-near_vertices["position"])) > .001):
+                continue
+            ri = indices[b[1]+row["triangles"][0]*3:b[1]+row["triangles"][0]*3+6]-row["vertices"][0]
+            ni = indices[nb[1]+near["triangles"][0]*3:nb[1]+near["triangles"][0]*3+6]-near["vertices"][0]
+            if not np.array_equal(ri,ni):
+                continue
+            matched = near
+            break
+        if matched is None:
+            retained_rejections.append(row)
+            continue
+        row.pop("reasons")
+        row["lod_proof_from"] = [matched["batch"],matched["triangles"][0]]
+        row["lod_position_error"] = float(np.max(abs(far_vertices["position"]-near_vertices["position"])))
+        for field in ("coverage_min","coverage_required","coverage_mode","gap","backing_vertices"):
+            row[field] = matched[field]
+        panels.append(row)
+    rejected = retained_rejections
+    # A failing LOD invalidates its shared counterpart as well. Keep the
+    # reason in the review report rather than emitting a partial pair.
+    accepted = {(r["batch"], batches[r["batch"]][0]+r["vertices"][0]) for r in panels}
+    paired = []
+    for row in panels:
+        if any((a, batches[row["batch"]][0]+row["vertices"][0]) not in accepted for a in row["alias_batches"]):
+            row["reasons"] = ["near/far alias failed geometry certification"]
+            rejected.append(row)
+        else:
+            paired.append(row)
+    panels = paired
     panels.sort(key=lambda r: (r["batch"], r["triangles"][0]))
     records = []
     for i, row in enumerate(panels):
         alias = 0
         for j, other in enumerate(panels[:i]):
-            if other["batch"] in row["alias_batches"] and other["vertices"] == row["vertices"]:
+            if (other["batch"] in row["alias_batches"] and
+                    batches[other["batch"]][0]+other["vertices"][0] == batches[row["batch"]][0]+row["vertices"][0]):
                 alias = j + 1
                 break
         records.append([row["object"], row["batch"], row["triangles"][0] * 3,
-                        row["vertices"][0], 4, alias])
+                        row["vertices"][0], 4, alias, row["flags"]])
     # Every shared storage alias is represented, so paged and shared layouts
     # receive the same correction and never move an unaudited face.
     for row in panels:
         for alias in row["alias_batches"]:
-            if not any(other["batch"] == alias and other["vertices"] == row["vertices"] for other in panels):
+            if not any(other["batch"] == alias and batches[other["batch"]][0]+other["vertices"][0] ==
+                       batches[row["batch"]][0]+row["vertices"][0] for other in panels):
                 raise ValueError("An accepted panel has an unaudited storage alias")
     touched = {batches[r["batch"]][0] + v for r in panels for v in r["vertices"]}
+    # Opposite artwork faces may both be selected. Both must move away
+    # from the other; parallel moving backing would preserve the conflict.
+    displacement = {}
     for row in panels:
-        if touched.intersection(row["backing_vertices"]):
-            raise ValueError("A selected panel's backing would also move")
-    return dict(key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET,
+        vo, io, *_ = batches[row["batch"]]
+        tri = vertices[vo + indices[io+3*row["triangles"][0]:io+3*row["triangles"][0]+3]]
+        n = np.cross(tri[1]-tri[0], tri[2]-tri[0]);n /= np.linalg.norm(n)
+        for v in row["vertices"]:displacement[vo+v] = n*OFFSET
+    for row in panels:
+        moving = touched.intersection(row["backing_vertices"])
+        row["moving_opposite_backing"] = sorted(moving)
+        if moving:
+            delta = displacement[batches[row["batch"]][0]+row["vertices"][0]]
+            if any(displacement[v] @ delta > -.999*OFFSET**2 for v in moving):
+                raise ValueError("A selected panel's backing would move in the same direction")
+    return dict(stage=stage, key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET,
                 reviewed_static_objects=sum(map(len, owner_groups.values())),
                 excluded_movable_objects=len(excluded), records=records,
                 panels=panels, rejected=rejected,
                 families=dict(collections.Counter(r["name"] for r in panels)))
 
 
-def emit(report):
-    text = "/* Generated by sign_offset_assets.py: compatibility key and geometry indices only. */\n"
-    text += f"#define stage_sign_key 0x{report['key']:08x}u\n"
-    text += "static const StageSignOffset stage_sign_offsets[]={\n"
-    text += "".join("    {" + ",".join(map(str, row)) + "},\n" for row in report["records"])
+def emit(reports):
+    text = "/* Generated by sign_offset_assets.py: compatibility keys and geometry indices only. */\n"
+    for report in reports:
+        stage = report["stage"]
+        text += f"static const StageSignOffset stage{stage}_sign_offsets[]={{\n"
+        text += "".join("    {" + ",".join(map(str, row[:4]+row[5:])) + "},\n" for row in report["records"])
+        text += "};\n"
+    text += "static const StageSignSet stage_sign_sets[]={\n"
+    for r in reports:
+        text += f"    {{0x{r['key']:08x}u,{len(r['records'])},stage{r['stage']}_sign_offsets}},\n"
     return text + "};\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bank", type=Path)
+    parser.add_argument("assets", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    report = calibrate(args.bank)
-    args.out.write_text(emit(report))
-    args.report.write_text(json.dumps(report, indent=2) + "\n")
-    print(json.dumps(dict(panels=len(report["panels"]), rejected=len(report["rejected"]),
-                          families=report["families"]), indent=2))
+    reports = [calibrate(args.assets / f"stage{s}.jgs") for s in (1,2,3,5,6)]
+    args.out.write_text(emit(reports))
+    args.report.write_text(json.dumps(reports, indent=2) + "\n")
+    for r in reports:
+        print(json.dumps(dict(stage=r["stage"],panels=len(r["panels"]),rejected=len(r["rejected"]),families=r["families"])), flush=True)
 
 
 if __name__ == "__main__":

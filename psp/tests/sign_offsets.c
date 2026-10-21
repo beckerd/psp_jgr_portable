@@ -15,7 +15,9 @@ static unsigned fences,writebacks,invalidations;
 static void gfx_wait_idle(void){fences++;}
 static void sceKernelDcacheWritebackAll(void){writebacks++;}
 static void stage_prepared_forget(void){invalidations++;}
+#include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
+static const StageSignSet *selection;
 
 static unsigned char *read_file(const char *path,size_t *size)
 {
@@ -30,6 +32,11 @@ static void bounds(Stage *s)
     assert(visibility_batch_extents);
     for(unsigned b=0;b<s->h->n_batch;b++) {
         const JgsBatch *batch=s->batch+b;const JgsVert *v=stage_batch_vertices(s,batch);
+        if(!batch->n_vert) {
+            s->batch_bounds[b]=(StageBatchBound){0,0,0,INFINITY};
+            for(unsigned k=0;k<3;k++)visibility_batch_extents[b][k]=INFINITY;
+            continue;
+        }
         float lo[3]={INFINITY,INFINITY,INFINITY},hi[3]={-INFINITY,-INFINITY,-INFINITY};
         for(unsigned j=0;j<batch->n_vert;j++)for(unsigned k=0;k<3;k++) {
             float p=(&v[j].x)[k];if(p<lo[k])lo[k]=p;if(p>hi[k])hi[k]=p;
@@ -38,13 +45,19 @@ static void bounds(Stage *s)
             (&s->batch_bounds[b].cx)[k]=(lo[k]+hi[k])*.5f;
             visibility_batch_extents[b][k]=(hi[k]-lo[k])*.5f+.05f;
         }
+        float dx=hi[0]-lo[0],dy=hi[1]-lo[1],dz=hi[2]-lo[2];
+        StageBatchBound *bound=s->batch_bounds+b;
+        bound->r=sqrtf(dx*dx+dy*dy+dz*dz)*.5f;
+        bound->r+=.05f+(fabsf(bound->cx)+fabsf(bound->cy)+fabsf(bound->cz)+bound->r)*1e-5f;
     }
+    prepare_clip_groups(s);
 }
 static void verify(Stage *s,const unsigned char *original,int paged)
 {
     const JgsHeader *h=(const void *)original;
     const JgsVert *ov=(const void *)(original+h->off_vert);
-    unsigned panels=sizeof stage_sign_offsets/sizeof *stage_sign_offsets;
+    unsigned panels=selection->count;
+    const StageSignOffset *records=selection->records;
     StageBox *box=(void *)(visibility_arena+sizeof(StageVisibilityHeader));
     for(unsigned b=0;b<h->n_batch;b++) {
         const JgsBatch *batch=s->batch+b;const JgsVert *v=stage_batch_vertices(s,batch);
@@ -52,10 +65,10 @@ static void verify(Stage *s,const unsigned char *original,int paged)
             const JgsVert *old=ov+batch->vert_off+j;
             int chosen=0;
             for(unsigned r=0;r<panels;r++) {
-                const StageSignOffset *p=stage_sign_offsets+r;
+                const StageSignOffset *p=records+r;
                 if((paged ? p->batch==b:s->batch[p->batch].vert_off+p->vertex<=batch->vert_off+j &&
-                     batch->vert_off+j<s->batch[p->batch].vert_off+p->vertex+p->count) &&
-                   (!paged || (j>=p->vertex && j<p->vertex+p->count)))chosen=1;
+                     batch->vert_off+j<s->batch[p->batch].vert_off+p->vertex+4u) &&
+                   (!paged || (j>=p->vertex && j<p->vertex+4u)))chosen=1;
             }
             assert(!memcmp(v+j,old,12)); /* exact UV/color preservation */
             if(!chosen){assert(!memcmp(v+j,old,sizeof *v));continue;}
@@ -67,7 +80,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
     }
     unsigned traffic=0;
     for(unsigned r=0;r<panels;r++) {
-        const StageSignOffset *p=stage_sign_offsets+r;
+        const StageSignOffset *p=records+r;
         const JgsBatch *b=s->batch+p->batch;
         const JgsVert *v=stage_batch_vertices(s,b)+p->vertex;
         const unsigned short *ix=stage_batch_indices(s,b)+p->index;
@@ -76,7 +89,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
         float c[3]={old[ix[2]].x-old[ix[0]].x,old[ix[2]].y-old[ix[0]].y,old[ix[2]].z-old[ix[0]].z};
         float n[3]={a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]};
         float len=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
-        if(b->tex==179) {
+        if(selection->key==0xcf36cfdfu && b->tex==179) {
             traffic++;
             assert(b->flags==JGS_B_ALPHA);
             assert((p->batch==1662 || p->batch==1663 || p->batch==4191 || p->batch==4192) ?
@@ -102,13 +115,43 @@ static void verify(Stage *s,const unsigned char *original,int paged)
             assert(oldgap>.016f && oldgap<.018f);
             assert(gap>.266f && gap<.268f);
         }
-        for(unsigned j=0;j<p->count;j++)for(unsigned k=0;k<3;k++) {
+        for(unsigned j=0;j<4u;j++)for(unsigned k=0;k<3;k++) {
             float expected=(&old[p->vertex+j].x)[k]+.25f*n[k]/len;
             assert(fabsf((&v[j].x)[k]-expected)<.0003f);
             assert(fabsf((&v[j].x)[k]-box[p->object].center[k])<=box[p->object].extent[k]);
         }
     }
-    assert(traffic==62);
+    assert(traffic==(selection->key==0xcf36cfdfu ? 62u:0u));
+    /* Every drawn point remains within its actual object/batch/clip bounds. */
+    for(unsigned r=0;r<panels;r++) {
+        const StageSignOffset *p=records+r;const JgsObj *o=s->obj+p->object;
+        const JgsBatch *b=s->batch+p->batch;const JgsVert *v=stage_batch_vertices(s,b)+p->vertex;
+        const StageBatchBound *bound=s->batch_bounds+p->batch;
+        for(unsigned j=0;j<4;j++) {
+            float x=v[j].x-o->cx,y=v[j].y-o->cy,z=v[j].z-o->cz;
+            assert(x*x+y*y+z*z<=o->r*o->r+.001f);
+            x=v[j].x-bound->cx;y=v[j].y-bound->cy;z=v[j].z-bound->cz;
+            assert(x*x+y*y+z*z<=bound->r*bound->r+.001f);
+        }
+    }
+    if(s->clip_groups)for(unsigned bi=0;bi<h->n_batch;bi++) {
+        unsigned directory=s->clip_groups[bi];if(directory==~0u)continue;
+        const JgsBatch *b=s->batch+bi;const JgsVert *v=stage_batch_vertices(s,b);
+        const unsigned short *ix=stage_batch_indices(s,b);unsigned first=directory&~STAGE_CLIP_REFINED;
+        unsigned ref=reference_group_count(s,b);
+        for(unsigned level=0;level<2;level++) {
+            if(level ? !(directory&STAGE_CLIP_REFINED):!ref)continue;
+            unsigned step=level ? 96:STAGE_CLIP_GROUP_INDICES;
+            for(unsigned start=0;start<b->n_idx;start+=step) {
+                const StageBatchBound *bound=s->group_bounds+first+(level ? ref:0)+start/step;
+                unsigned end=start+step;if(end>b->n_idx)end=b->n_idx;
+                for(unsigned j=start;j<end;j++) {
+                    float x=v[ix[j]].x-bound->cx,y=v[ix[j]].y-bound->cy,z=v[ix[j]].z-bound->cz;
+                    assert(x*x+y*y+z*z<=bound->r*bound->r+.01f);
+                }
+            }
+        }
+    }
 }
 
 int main(int argc,char **argv)
@@ -121,22 +164,21 @@ int main(int argc,char **argv)
     JgsHeader *h=(void *)data;
     Stage s={.base=data,.h=h,.obj=(void *)(data+h->off_obj),.batch=(void *)(data+h->off_batch),
              .vert=(void *)(data+h->off_vert),.idx=(void *)(data+h->off_idx)};
-    unsigned count=sizeof stage_sign_offsets/sizeof *stage_sign_offsets;
+    selection=stage_sign_set(((StageVisibilityHeader *)visibility_arena)->key);assert(selection);
+    unsigned count=selection->count;const StageSignOffset *records=selection->records;
     assert(count>30);assert(!stage_apply_sign_offsets(NULL));assert(!stage_apply_sign_offsets(&s));
     visibility_owner=data;StageVisibilityHeader *vh=(void *)visibility_arena;
     unsigned key=vh->key;vh->key^=1;assert(!stage_apply_sign_offsets(&s));vh->key=key;
-    const StageSignOffset *last=stage_sign_offsets+count-1;
+    const StageSignOffset *last=records+count-1;
     unsigned short saved=s.batch[last->batch].n_idx;s.batch[last->batch].n_idx=1;
     assert(stage_apply_sign_offsets(&s)==-1 && !fences);
     s.batch[last->batch].n_idx=saved;assert(!memcmp(data,original,bytes));
-    /* Only certified alpha-atlas front faces are admitted. Validation is
-       atomic even when the invalid descriptor comes after other panels. */
-    s.batch[1662].flags=0;
+    /* Exact original material flags are required; validation stays atomic. */
+    unsigned first_batch=records[0].batch;
+    unsigned short saved_flags=s.batch[first_batch].flags;
+    s.batch[first_batch].flags^=JGS_B_ALPHA;
     assert(stage_apply_sign_offsets(&s)==-1 && !fences);
-    s.batch[1662].flags=JGS_B_ALPHA;
-    unsigned first_batch=stage_sign_offsets[0].batch;s.batch[first_batch].flags=JGS_B_ALPHA;
-    assert(stage_apply_sign_offsets(&s)==-1 && !fences);
-    s.batch[first_batch].flags=0;assert(!memcmp(data,original,bytes));
+    s.batch[first_batch].flags=saved_flags;assert(!memcmp(data,original,bytes));
     for(unsigned paged=0;paged<2;paged++) {
         memcpy(data,original,bytes);memcpy(visibility_arena,vbackup,vbytes);
         if(paged) {
@@ -149,25 +191,51 @@ int main(int argc,char **argv)
             }
         }
         bounds(&s);unsigned oldf=fences,oldw=writebacks,oldi=invalidations;
+        unsigned char *clip_before=NULL;
+        if(s.clip_groups){clip_before=malloc(s.clip_group_bytes);assert(clip_before);memcpy(clip_before,s.clip_groups,s.clip_group_bytes);}
+        StageBatchBound *batch_before=malloc(h->n_batch*sizeof *batch_before);assert(batch_before);
+        memcpy(batch_before,s.batch_bounds,h->n_batch*sizeof *batch_before);
         assert(stage_apply_sign_offsets(&s)==(int)count);
         assert(fences==oldf+1 && writebacks==oldw+1 && invalidations==oldi+1);
         verify(&s,original,paged);
         for(unsigned repeat=0;repeat<100;repeat++)assert(stage_apply_sign_offsets(&s)==(int)count);
         assert(fences==oldf+1 && writebacks==oldw+1);verify(&s,original,paged);
-        assert(!memcmp(data,original,h->off_vert));
+        /* In bank metadata, only selected object radii may grow. */
+        unsigned char *header=malloc(h->off_vert);assert(header);memcpy(header,original,h->off_vert);
+        JgsObj *expected=(void *)(header+h->off_obj);
+        for(unsigned oi=0;oi<h->n_obj;oi++) {
+            int chosen=0;for(unsigned r=0;r<count;r++)if(records[r].object==oi)chosen=1;
+            if(chosen){assert(s.obj[oi].r>=expected[oi].r && s.obj[oi].r<=expected[oi].r+.253f);expected[oi].r=s.obj[oi].r;}
+        }
+        assert(!memcmp(data,header,h->off_vert));free(header);
+        for(unsigned bi=0;bi<h->n_batch;bi++) {
+            assert(!memcmp(s.batch_bounds+bi,batch_before+bi,12));
+            assert(s.batch_bounds[bi].r>=batch_before[bi].r);
+        }
+        free(batch_before);
+        if(clip_before) {
+            unsigned table=h->n_batch*sizeof(unsigned);
+            assert(!memcmp(clip_before,s.clip_groups,table));
+            StageBatchBound *old=(void *)(clip_before+table);
+            unsigned groups=(s.clip_group_bytes-table)/sizeof *old;
+            for(unsigned i=0;i<groups;i++){assert(!memcmp(old+i,s.group_bounds+i,12));assert(s.group_bounds[i].r>=old[i].r);}
+            free(clip_before);
+        }
         assert(!memcmp(data+h->off_idx,original+h->off_idx,bytes-h->off_idx));
         /* Boxes may grow; all occluders/grid/group data remains byte exact. */
         size_t rest=sizeof(StageVisibilityHeader)+h->n_obj*sizeof(StageBox);
         assert(!memcmp(visibility_arena+rest,vbackup+rest,vbytes-rest));
         stage_sign_offsets_forget(&s);assert(!sign_offset_owner);
         free(s.batch_bounds);s.batch_bounds=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;
+        free(s.clip_groups);s.clip_groups=NULL;s.group_bounds=NULL;
         if(paged) {
-            assert(!memcmp(data,original,bytes));
+            assert(!memcmp(data+h->off_vert,original+h->off_vert,bytes-h->off_vert));
             for(unsigned b=0;b<h->n_batch;b++)free(s.geometry[b].vertices);
             free(s.geometry);s.geometry=NULL;
         }
     }
     free(data);free(original);free(vbackup);free(visibility_arena);
+    printf("Stage key %08x, %u records: ",selection->key,count);
     puts("Sign offsets: bank binding, atomic rejection, aliases, paged storage, reload, exact untouched data, bounds and idempotence passed.");
     return 0;
 }

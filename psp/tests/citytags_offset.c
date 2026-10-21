@@ -1,0 +1,110 @@
+/* Actual CWT geometry through the production preparation/draw paths. */
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "charpose.h"
+static unsigned matrix_calls;
+void chars_mesh_matrices(const Chars *c,const JgcChar *ch,int motion,float frame,
+                         const float root[16],float matrices[64][16])
+{
+    /* All 57 shipped Shibuya city-tag trees have one root. Use the actual
+       pose matrix builder; animation/hierarchy traversal is outside scope. */
+    assert(ch->nbones==1 && motion==-1 && frame==0 && c->bones[0].parent==-1);
+    for(unsigned i=0;i<16;i++)assert(root[i]==(float)(i%5==0));
+    const JgcBone *b=c->bones;
+    chars_local_matrix(matrices[0],b->ev,b->pos,b->ang,b->scl);matrix_calls++;
+}
+#include "../src/citytags_draw.c"
+static CityTagVertex captured[4096];
+static unsigned captured_count,draws;
+static const void *textures[32];
+static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
+{
+    (void)format;assert(primitive==GU_TRIANGLES && !indices && count>0);
+    assert(captured_count+(unsigned)count<=4096 && draws<32);
+    assert(gu.enabled[GU_DEPTH_TEST] && gu_depthoffset==GE_DECAL_DEPTH_BIAS);
+    assert(gu.enabled[GU_BLEND] && gu.depthmask==GU_TRUE);
+    memcpy(captured+captured_count,vertices,(unsigned)count*sizeof *captured);
+    captured_count+=(unsigned)count;textures[draws++]=gu.texture;
+}
+static void reset_capture(void){gu_used=0;captured_count=draws=0;}
+static unsigned char *read_file(const char *name,unsigned *size)
+{
+    FILE *f=fopen(name,"rb");assert(f);fseek(f,0,SEEK_END);*size=(unsigned)ftell(f);rewind(f);
+    unsigned char *p=malloc(*size);assert(p && fread(p,1,*size,f)==*size);fclose(f);return p;
+}
+static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+int main(int argc,char **argv)
+{
+    assert(argc==2);unsigned size;unsigned char *image=read_file(argv[1],&size),*original=malloc(size);assert(original);
+    memcpy(original,image,size);assert(!memcmp(image,"CWT1",4));unsigned count;memcpy(&count,image+4,4);assert(count==57);
+    const GfoTemplate **meshes=calloc(count,sizeof *meshes),**baseline=calloc(count,sizeof *baseline);
+    Spot *spots=calloc(count,sizeof *spots);assert(meshes && baseline && spots);
+    unsigned at=8;
+    for(unsigned i=0;i<count;i++) {
+        unsigned bytes;memcpy(&bytes,image+at,4);assert(at+bytes<=size);
+        meshes[i]=(const void *)(image+at+4);baseline[i]=(const void *)(original+at+4);
+        assert(meshes[i]->nbones==1);spots[i].area=meshes[i]->chain;spots[i].idx=meshes[i]->index;
+        spots[i].size=meshes[i]->kind;at+=bytes;
+    }
+    assert(at==size);Graffiti g={.spots=spots,.n=(int)count};
+    unsigned short art[4]={0};CityTags tags={.mesh=meshes,.image=image,.count=count,.mask=art+3,.art={art,art+1,art+2}};
+    CityTags uncached=tags;uncached.mesh=baseline;uncached.image=original;
+    citytags_prepare(&tags,&g);assert(tags.worldspace);
+    unsigned calls=matrix_calls;citytags_prepare(&tags,&g);assert(matrix_calls==calls);
+    unsigned changed=0;
+    for(unsigned i=0;i<count;i++) {
+        const GfoTemplate *t=baseline[i];const GfoVertex *old=gfo_vertices(t),*v=gfo_vertices(meshes[i]);
+        const JgcBone *b=gfo_bones(t);float matrix[16];chars_local_matrix(matrix,b->ev,b->pos,b->ang,b->scl);
+        int target=i==17 || i==18 || i==19 || i==28 || i==30;changed+=(unsigned)target;
+        float tri[3][3],a[3],c[3],normal[3],delta0[3]={0};
+        for(unsigned j=0;j<3;j++)wall_position(matrix,old[j].pos,tri[j]);
+        for(unsigned k=0;k<3;k++){a[k]=tri[1][k]-tri[0][k];c[k]=tri[2][k]-tri[0][k];}
+        normal[0]=a[1]*c[2]-a[2]*c[1];normal[1]=a[2]*c[0]-a[0]*c[2];normal[2]=a[0]*c[1]-a[1]*c[0];
+        float length=sqrtf(dot(normal,normal));for(unsigned k=0;k<3;k++)normal[k]/=length;
+        for(unsigned j=0;j<t->nvertex;j++) {
+            float pos[3],delta[3];wall_position(matrix,old[j].pos,pos);
+            assert(!memcmp(old+j,v+j,12) && old[j].bone==v[j].bone);
+            for(unsigned k=0;k<3;k++)delta[k]=v[j].pos[k]-pos[k];
+            if(!target){assert(!memcmp(pos,v[j].pos,12));continue;}
+            assert(fabsf(sqrtf(dot(delta,delta))-.25f)<.0004f);
+            assert(fabsf(dot(delta,normal)-.25f)<.0004f);
+            if(!j)memcpy(delta0,delta,12);
+            for(unsigned k=0;k<3;k++)assert(fabsf(delta[k]-delta0[k])<.0003f);
+            /* Every layer receives the same translation, preserving the
+               original foreground/underpaint plane separation. */
+            assert(fabsf((dot(v[j].pos,normal)-dot(v[0].pos,normal))-
+                         (dot(pos,normal)-dot(tri[0],normal)))<.0006f);
+        }
+        assert(!memcmp(t,meshes[i],sizeof *t+t->nbones*sizeof *b));
+        assert(!memcmp(old+t->nvertex,v+t->nvertex,t->nvertex*4));
+        if(!target)continue;
+        spots[i].active=1;spots[i].pretag=1;
+        /* Existing art, partial reveal, and completed replacement. Compare
+           production cached and uncached draws, including layer ordering. */
+        for(unsigned phase=0;phase<3;phase++) {
+            spots[i].started=phase!=0;spots[i].stroke=phase==2 ? 7:0;
+            spots[i].reveal=phase==1 ? 128:0;spots[i].complete=phase==2;
+            reset_capture();calls=matrix_calls;citytags_draw(&tags,&g);assert(matrix_calls==calls);
+            assert(captured_count==t->nvertex && draws==2);
+            assert(textures[0]==tags.mask && textures[1]==tags.art[t->kind-1]);
+            assert(!gu_depthoffset && gu.depthmask==GU_FALSE && !gu.enabled[GU_BLEND]);
+            CityTagVertex expected[4096];memcpy(expected,captured,captured_count*sizeof *expected);
+            unsigned saved=captured_count;reset_capture();citytags_draw(&uncached,&g);
+            assert(captured_count==saved && !memcmp(expected,captured,saved*sizeof *expected));
+        }
+        spots[i].active=0;
+        /* Identical indices in other cities and neighbouring Shibuya
+           descriptors must not inherit the correction. */
+        GfoTemplate *mutable=(void *)t;unsigned bank=mutable->bank,chain=mutable->chain,index=mutable->index;
+        for(unsigned miss=0;miss<3;miss++) {
+            mutable->bank=miss==0 ? 2:bank;mutable->chain=miss==1 ? 1:chain;mutable->index=miss==2 ? 12:index;
+            float matrices[64][16];wall_matrices(t,spots+i,matrices);assert(!memcmp(matrix,matrices[0],64));
+        }
+        mutable->bank=bank;mutable->chain=chain;mutable->index=index;
+    }
+    assert(changed==5);free(spots);free(meshes);free(baseline);free(image);free(original);
+    puts("Bus paint: five variants shifted 0.25; 52 other tags unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
+}

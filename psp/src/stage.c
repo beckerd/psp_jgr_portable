@@ -326,6 +326,7 @@ next_bound:;
 
 #include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
+#include "stage_parked_shadows.inc"
 
 struct StageGeometryPage {StageGeometryPage *next;};
 static void release_stage_data(Stage *s)
@@ -541,9 +542,14 @@ loaded:
             forget_textures(s);release_stage_data(s);return -4;
         }
     }
+    /* Certify the original bank before the render-only shadow adjustment.
+       Pedestrian blockers use the unchanged vehicle bodies. Build all
+       optional render bounds from the final, adjusted vertices afterward. */
+    stage_ped_proxy_bind(s);
+    int shadows=stage_offset_parked_shadows(s,path);
+    if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
     stage_prepare_object_passes(s);prepare_batch_bounds(s);
     prepare_clip_groups(s);
-    stage_ped_proxy_bind(s);
     sceKernelDcacheWritebackAll();
     return 0;
 failed:
