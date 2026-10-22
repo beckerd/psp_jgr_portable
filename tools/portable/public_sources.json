@@ -728,6 +728,11 @@
       "review": "Extracts stationary police vehicle models, clips, and texture mappings."
     },
     {
+      "path": "decompile/tools/poster_offset_assets.py",
+      "sha256": "569ebc5905c66b08dd8d7d837e80c0641c04fd309f88db63adeb64ddb5acd5f6",
+      "review": "Offline certification of the two photographed Shibuya bridge posters: white front/rear separation at both LODs and a backed red display stack. Verifies exact ownership, shared storage, one shared far-mesh side corner, fixed-frame clearance, bounds and occluder exclusion. Emits indices and validation metadata only from user-prepared banks."
+    },
+    {
       "path": "decompile/tools/ppsspp_gpu_capture.mjs",
       "sha256": "594ec9d3c607c3e5463b3607ce2b52c5bac98d904218d35d47112e1504365ddf",
       "review": "Captures emulator GPU buffers and rendering state for development inspection."
@@ -814,8 +819,8 @@
     },
     {
       "path": "decompile/tools/sign_offset_assets.py",
-      "sha256": "150187bf34eba22cca39be83bf46ff839e71020cb65609f85ce26e058566a1e9",
-      "review": "Certifies reviewed sign artwork in five city banks against close support, independent vertices, full UV bounds, exact material flags, safe offset paths, visibility-group bounds and untouched occluders. Verifies near/far storage aliases and separate far fronts against near geometry with exact UV/colors and <=0.001 position error. Emits bank-bound geometry indices only."
+      "sha256": "7db167a353e83bdcad983bb8a1adbf8e38a2b1e91104dc06ee5438312be77754",
+      "review": "Certifies reviewed sign artwork in five city banks against backing, vertex ownership, material flags, safe offset paths, visibility bounds and untouched occluders. Verifies near/far and alternate-frame aliases; delegates the two bridge posters to their explicit geometry certifier. Emits bank-bound geometry indices only."
     },
     {
       "path": "decompile/tools/smsb_assets.py",
@@ -1064,8 +1069,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "73d5a25523d6f34b41e9a146034062bd4ef345349dd96e0c9e78ad2625a74bd8",
-      "review": "Five complete-bank fingerprints and 645 certified quad records: 241 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. Preserves the 176 PSP-tested Shibuya records. Stores indices, aliases and original material flags only; no source vertices, pixels, animation or audio payload."
+      "sha256": "2c6570e3a62e3a387fb9ed475a12c8bc48f2b44b76b279c7e6572a56c6d14ba3",
+      "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload."
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1119,8 +1124,8 @@
     },
     {
       "path": "psp/tests/citytags_offset.c",
-      "sha256": "8d5b0e5e2c048c00eeaa9d4eeab1b3fd17a9d9182f2d5674739326cbe2e9514c",
-      "review": "Actual external Shibuya graffiti-bank regression harness: load-time bus paint separation, layer spacing, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
+      "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb",
+      "review": "Actual external Shibuya stage/graffiti-bank regression harness: load-time bus and bridge-poster paint separation, preserved paint-to-poster and layer gaps, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
     },
     {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
@@ -1304,8 +1309,8 @@
     },
     {
       "path": "psp/tests/test_citytags_offset.py",
-      "sha256": "96187acd38c2556db21f87e51115e26d7fd955873655862f6151a90e77999856",
-      "review": "Builds and runs the bus-paint host regression with ASan/UBSan against user-prepared assets."
+      "sha256": "4f7c13410382cdfc1f15f1bf1ce24c554fa0a5e5b4c4fb4a19074c0661a7c0b0",
+      "review": "Builds and runs bus/poster-paint host regression with ASan/UBSan against user-prepared stage and graffiti banks."
     },
     {
       "path": "psp/tests/test_clock_policy.py",
@@ -1384,8 +1389,8 @@
     },
     {
       "path": "psp/tests/test_sign_offsets.py",
-      "sha256": "00a500e3ff1111baf3cbc0dc4a1f243bb95c09a02a9907b6cf7e4bf3cdf0d50a",
-      "review": "Regenerates all five exact bank-bound selections, verifies the complete hardware-tested Shibuya selection/alias signature, all 65 Bantam and 20 Grind Square near/far traffic fronts, LOD matching and intentional layered/occluder exclusions; runs actual-bank sanitizer tests."
+      "sha256": "145576218a2d5af89a116b96ff700bed4bf1487c954574b73bfeaace12767321",
+      "review": "Regenerates all five bank-bound selections, preserves the preceding 241 Shibuya records and alias signature, verifies the exact two-poster selection, all 65 Bantam and 20 Grind Square near/far traffic fronts, LOD matching and intentional exclusions; runs actual-bank sanitizer tests."
     },
     {
       "path": "psp/tests/test_street_map.py",
@@ -1839,7 +1844,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "bbaa2b1a7d1ca2a971c781b6401fdacc9aaec7c75e15c98268b95ed30991e7f5",
+      "sha256": "3be18badfedfe67491715660121870cf4242d6485787ffb1390e22b949e2707a",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2029,7 +2034,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "908679227f1104a184484a63cb796ea05d82c12c304adfd4ba077213874b8d62",
+      "sha256": "62a7a7cfe4b7ec8e073a34b66ca7bc27f867e218d5fa75cf61d2074d15875d6c",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -2114,7 +2119,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "5368b3f08ad15f0e106d7c4389895da9059c660954c0400fd44f39585e03568c",
+      "sha256": "2576af692a8fbebcdc7af3f738d97a50d709183c03f635932098c3be539c1cde",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

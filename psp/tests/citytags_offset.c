@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "charpose.h"
+#include "stage.h"
 static unsigned matrix_calls;
 void chars_mesh_matrices(const Chars *c,const JgcChar *ch,int motion,float frame,
                          const float root[16],float matrices[64][16])
@@ -38,7 +39,12 @@ static unsigned char *read_file(const char *name,unsigned *size)
 static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 int main(int argc,char **argv)
 {
-    assert(argc==2);unsigned size;unsigned char *image=read_file(argv[1],&size),*original=malloc(size);assert(original);
+    assert(argc==3);unsigned stage_bytes;unsigned char *stage=read_file(argv[2],&stage_bytes);
+    const JgsHeader *stage_h=(const void *)stage;assert(stage_bytes>sizeof *stage_h);
+    const JgsBatch *stage_b=(const void *)(stage+stage_h->off_batch);
+    const JgsVert *stage_v=(const void *)(stage+stage_h->off_vert);
+    const unsigned short *stage_ix=(const void *)(stage+stage_h->off_idx);
+    unsigned size;unsigned char *image=read_file(argv[1],&size),*original=malloc(size);assert(original);
     memcpy(original,image,size);assert(!memcmp(image,"CWT1",4));unsigned count;memcpy(&count,image+4,4);assert(count==57);
     const GfoTemplate **meshes=calloc(count,sizeof *meshes),**baseline=calloc(count,sizeof *baseline);
     Spot *spots=calloc(count,sizeof *spots);assert(meshes && baseline && spots);
@@ -58,7 +64,8 @@ int main(int argc,char **argv)
     for(unsigned i=0;i<count;i++) {
         const GfoTemplate *t=baseline[i];const GfoVertex *old=gfo_vertices(t),*v=gfo_vertices(meshes[i]);
         const JgcBone *b=gfo_bones(t);float matrix[16];chars_local_matrix(matrix,b->ev,b->pos,b->ang,b->scl);
-        int target=i==17 || i==18 || i==19 || i==28 || i==30;changed+=(unsigned)target;
+        int target=i==17 || i==18 || i==19 || i==28 || i==30 ||
+                   i==22 || i==27 || i==33;changed+=(unsigned)target;
         float tri[3][3],a[3],c[3],normal[3],delta0[3]={0};
         for(unsigned j=0;j<3;j++)wall_position(matrix,old[j].pos,tri[j]);
         for(unsigned k=0;k<3;k++){a[k]=tri[1][k]-tri[0][k];c[k]=tri[2][k]-tri[0][k];}
@@ -77,6 +84,28 @@ int main(int argc,char **argv)
                original foreground/underpaint plane separation. */
             assert(fabsf((dot(v[j].pos,normal)-dot(v[0].pos,normal))-
                          (dot(pos,normal)-dot(tri[0],normal)))<.0006f);
+            if(i==22 || i==27 || i==33) {
+                /* Poster fronts receive their own geometric normal shift.
+                   Both prepaint and replacement strokes must retain their
+                   positive authored gap to that moved surface. */
+                const JgsBatch *sb=stage_b+(i==27 ? 1661:1919);
+                const unsigned short *sx=stage_ix+sb->idx_off;
+                const JgsVert *sv=stage_v+sb->vert_off;
+                float pa[3],pb[3],sn[3],surface[3],after[3];
+                for(unsigned k=0;k<3;k++) {
+                    pa[k]=(&sv[sx[1]].x)[k]-(&sv[sx[0]].x)[k];
+                    pb[k]=(&sv[sx[2]].x)[k]-(&sv[sx[0]].x)[k];
+                }
+                sn[0]=pa[1]*pb[2]-pa[2]*pb[1];sn[1]=pa[2]*pb[0]-pa[0]*pb[2];sn[2]=pa[0]*pb[1]-pa[1]*pb[0];
+                float sl=sqrtf(dot(sn,sn));
+                for(unsigned k=0;k<3;k++) {
+                    sn[k]/=sl;surface[k]=(&sv[sx[0]].x)[k];
+                    after[k]=surface[k]+.25f*sn[k];
+                }
+                float before_gap=dot(pos,sn)-dot(surface,sn);
+                float after_gap=dot(v[j].pos,sn)-dot(after,sn);
+                assert(before_gap>.05f && after_gap>.05f && fabsf(after_gap-before_gap)<.001f);
+            }
         }
         assert(!memcmp(t,meshes[i],sizeof *t+t->nbones*sizeof *b));
         assert(!memcmp(old+t->nvertex,v+t->nvertex,t->nvertex*4));
@@ -105,6 +134,6 @@ int main(int argc,char **argv)
         }
         mutable->bank=bank;mutable->chain=chain;mutable->index=index;
     }
-    assert(changed==5);free(spots);free(meshes);free(baseline);free(image);free(original);
-    puts("Bus paint: five variants shifted 0.25; 52 other tags unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
+    assert(changed==8);free(spots);free(meshes);free(baseline);free(image);free(original);free(stage);
+    puts("Bus/poster paint: eight variants shifted 0.25; 49 other tags unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
 }

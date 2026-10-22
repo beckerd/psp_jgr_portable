@@ -20,14 +20,17 @@ static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][
     Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(t);ch.nbones=t->nbones;
     chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);
     /* Shibuya area 2: three parked-bus paint meshes and their alternate
-       mission variants. Move the entire paint stack, including stroke 25's
-       existing artwork, away from the bus. Preserve the authored gap to the
+       mission variants, plus the bridge's red display and white poster.
+       The latter surfaces receive the same 0.25 shift at stage load.
+       Move the entire paint stack, including stroke 25's
+       existing artwork, away from its backing. Preserve the authored gap to the
        replacement strokes and their existing underpaint-first draw order.
        Normal builds bake this matrix once in citytags_prepare; no extra
        vertices, draw calls, allocations, or per-frame offset calculation. */
     if(t->bank==1 && t->chain==2 && t->nbones==1 &&
        ((t->kind==2 && t->nvertex==42 && (t->index<3 || t->index==13)) ||
-        (t->kind==1 && t->nvertex==24 && t->index==11))) {
+        (t->kind==1 && t->nvertex==24 && (t->index==10 || t->index==11)) ||
+        (t->kind==3 && t->nvertex==258 && (t->index==5 || t->index==16)))) {
         const GfoVertex *v=gfo_vertices(t);float p[3][3],a[3],b[3],n[3];
         for(unsigned j=0;j<3;j++)wall_position(matrices[0],v[j].pos,p[j]);
         for(unsigned k=0;k<3;k++){a[k]=p[1][k]-p[0][k];b[k]=p[2][k]-p[0][k];}

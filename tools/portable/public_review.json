@@ -728,6 +728,11 @@
       "sha256": "b3a86b9a76eea5aa58ca65229a3001221cafd1fac49df0f3f61c9700e1df6cfb"
     },
     {
+      "path": "decompile/tools/poster_offset_assets.py",
+      "bytes": 6922,
+      "sha256": "569ebc5905c66b08dd8d7d837e80c0641c04fd309f88db63adeb64ddb5acd5f6"
+    },
+    {
       "path": "decompile/tools/ppsspp_gpu_capture.mjs",
       "bytes": 3307,
       "sha256": "594ec9d3c607c3e5463b3607ce2b52c5bac98d904218d35d47112e1504365ddf"
@@ -814,8 +819,8 @@
     },
     {
       "path": "decompile/tools/sign_offset_assets.py",
-      "sha256": "150187bf34eba22cca39be83bf46ff839e71020cb65609f85ce26e058566a1e9",
-      "bytes": 34483
+      "bytes": 34697,
+      "sha256": "7db167a353e83bdcad983bb8a1adbf8e38a2b1e91104dc06ee5438312be77754"
     },
     {
       "path": "decompile/tools/smsb_assets.py",
@@ -1299,8 +1304,8 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "bytes": 7829,
-      "sha256": "6c69609113401a119d9c9040a7d81bb34ca342e62185e74ac4142d2f50d1da98"
+      "bytes": 8052,
+      "sha256": "cafd0ad4d09e85e5234e9220d2114bab7c6a3261bc4bc305977a747a931529af"
     },
     {
       "path": "psp/src/clip_math.h",
@@ -5679,8 +5684,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "73d5a25523d6f34b41e9a146034062bd4ef345349dd96e0c9e78ad2625a74bd8",
-      "bytes": 16914
+      "bytes": 17460,
+      "sha256": "2c6570e3a62e3a387fb9ed475a12c8bc48f2b44b76b279c7e6572a56c6d14ba3"
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -5899,8 +5904,8 @@
     },
     {
       "path": "psp/tests/citytags_offset.c",
-      "bytes": 6779,
-      "sha256": "8d5b0e5e2c048c00eeaa9d4eeab1b3fd17a9d9182f2d5674739326cbe2e9514c"
+      "bytes": 8494,
+      "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb"
     },
     {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
@@ -6084,8 +6089,8 @@
     },
     {
       "path": "psp/tests/test_citytags_offset.py",
-      "bytes": 1346,
-      "sha256": "96187acd38c2556db21f87e51115e26d7fd955873655862f6151a90e77999856"
+      "bytes": 1416,
+      "sha256": "4f7c13410382cdfc1f15f1bf1ce24c554fa0a5e5b4c4fb4a19074c0661a7c0b0"
     },
     {
       "path": "psp/tests/test_clock_policy.py",
@@ -6164,8 +6169,8 @@
     },
     {
       "path": "psp/tests/test_sign_offsets.py",
-      "sha256": "00a500e3ff1111baf3cbc0dc4a1f243bb95c09a02a9907b6cf7e4bf3cdf0d50a",
-      "bytes": 5072
+      "bytes": 6175,
+      "sha256": "145576218a2d5af89a116b96ff700bed4bf1487c954574b73bfeaace12767321"
     },
     {
       "path": "psp/tests/test_street_map.py",
@@ -6804,8 +6809,8 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "bytes": 19674,
-      "sha256": "908679227f1104a184484a63cb796ea05d82c12c304adfd4ba077213874b8d62"
+      "bytes": 20059,
+      "sha256": "62a7a7cfe4b7ec8e073a34b66ca7bc27f867e218d5fa75cf61d2074d15875d6c"
     },
     {
       "path": "tools/portable/route_observations.py",
@@ -6889,8 +6894,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 508099,
-      "sha256": "5368b3f08ad15f0e106d7c4389895da9059c660954c0400fd44f39585e03568c"
+      "bytes": 508188,
+      "sha256": "2576af692a8fbebcdc7af3f738d97a50d709183c03f635932098c3be539c1cde"
     },
     {
       "path": "tools/portable/source_data_mixed.json",

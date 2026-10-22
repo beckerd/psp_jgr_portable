@@ -29,7 +29,7 @@ class SignOffsets(unittest.TestCase):
             self.assertEqual(out.read_bytes(), (ROOT / "psp/src/stage_sign_offset_data.inc").read_bytes())
             reports = json.loads(report.read_text())
             self.assertEqual([r["stage"] for r in reports], list(STAGES))
-            self.assertEqual([len(r["panels"]) for r in reports], [241, 88, 146, 130, 40])
+            self.assertEqual([len(r["panels"]) for r in reports], [263, 88, 146, 130, 40])
             self.assertEqual(len({r["key"] for r in reports}), 5)
             for r in reports:
                 for p in r["panels"]:
@@ -49,6 +49,22 @@ class SignOffsets(unittest.TestCase):
             self.assertEqual(r["families"]["gair"], 8)
             self.assertEqual(r["families"]["pedestrian button instructions"], 22)
             self.assertEqual(r["families"]["Shibuya station-name panel"], 22)
+            self.assertEqual(r["families"]["bridge white poster"], 2)
+            self.assertEqual(r["families"]["bridge red display stack"], 20)
+            self.assertEqual(hashlib.sha256(json.dumps(r["records"][:241],
+                             separators=(",", ":")).encode()).hexdigest(),
+                             "5ffef37815bd6868b34a7e592311ec084d590eb65679cecc2b16b56fe6b76198")
+            posters = r["panels"][241:]
+            self.assertEqual({(p["batch"], p["triangles"][0]) for p in posters},
+                             {(1661, 0), (4190, 0), (1933, 2)} |
+                             {(b, 0) for b in range(1919, 1938)})
+            self.assertEqual([p["batch"] for p in posters if p["shared_side_corner"]], [4190])
+            for p in posters:
+                if p["name"] == "bridge red display stack":
+                    self.assertTrue(.022 < p["gap"][0] <= p["gap"][1] < .023)
+                    self.assertEqual(p["coverage_mode"], "backed root of rigid display stack")
+                else:
+                    self.assertTrue(.995 < p["gap"][0] <= p["gap"][1] < .997)
             traffic = [p for p in r["panels"] if p["texture"] == 179]
             expected = {(b, t) for b in (1662, 1663, 4191, 4192)
                         for t in (16, 20, 24, 28, 68, 72, 76, 80, 84, 88, 92)}

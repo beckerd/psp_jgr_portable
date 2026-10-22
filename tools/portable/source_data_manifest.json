@@ -696,7 +696,7 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "sha256": "b2b5899d0ab1432bbdc89fe386446d52c615fd80ed007b7c45c4b7957b36ed4c",
+      "sha256": "cafd0ad4d09e85e5234e9220d2114bab7c6a3261bc4bc305977a747a931529af",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8208,8 +8208,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "73d5a25523d6f34b41e9a146034062bd4ef345349dd96e0c9e78ad2625a74bd8",
-      "review": "Five complete-bank fingerprints and 645 certified quad records: 241 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. Preserves the 176 PSP-tested Shibuya records. Stores indices, aliases and original material flags only; no source vertices, pixels, animation or audio payload.",
+      "sha256": "2c6570e3a62e3a387fb9ed475a12c8bc48f2b44b76b279c7e6572a56c6d14ba3",
+      "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
     {

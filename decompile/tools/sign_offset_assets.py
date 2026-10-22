@@ -512,6 +512,10 @@ def calibrate(bank):
             paired.append(row)
     panels = paired
     panels.sort(key=lambda r: (r["batch"], r["triangles"][0]))
+    if stage == 1:
+        from poster_offset_assets import certify
+        panels.extend(certify(objects, batches, vertices, indices,
+                              group_for, occluders, coverage, sphere, OFFSET))
     records = []
     for i, row in enumerate(panels):
         alias = 0

@@ -1,4 +1,4 @@
-"""Parked-bus paint separation using the actual Shibuya CWT bank."""
+"""Bus and bridge-poster paint separation using the actual Shibuya banks."""
 import os
 from pathlib import Path
 import subprocess
@@ -23,7 +23,8 @@ class BusPaintOffset(unittest.TestCase):
                             "-Ipsp/tests/render_stubs", "-Ipsp/tests/stubs", "-Ipsp/src",
                             "psp/tests/citytags_offset.c", "psp/src/charpose.c", "psp/src/object_graffiti.c",
                             strip, "-lm", "-o", str(exe)], cwd=ROOT, check=True)
-            subprocess.run([str(exe), str(Path(assets) / "walltags1.bin")], check=True, timeout=30)
+            subprocess.run([str(exe), str(Path(assets) / "walltags1.bin"),
+                            str(Path(assets) / "stage1.jgs")], check=True, timeout=30)
 
 
 if __name__ == "__main__":
