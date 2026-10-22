@@ -91,6 +91,7 @@
 #include "citysprayfixture.h"
 #include "passagefixture.h"
 #include "rival_spray.h"
+#include "charanim_scope.h"
 #include "pathmission.h"
 #include "traffic_draw.h"
 #include "pathaudio.h"
@@ -918,6 +919,9 @@ static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float
         else if(health->h)chars_draw_one_rest(health,1,matrix);
     }
 }
+/* Rival paint mist: node 15 of the rival's own draw this frame, and whether
+   the rival was drawn at all (a rival off screen sprays off screen). */
+static float rival_can_matrix[64][16];static unsigned char rival_can_valid[64],rival_drawn[64];
 static int player_audio_selection=-1;
 static int world_audio_selection=-1;
 static void level_player_spatial(void *context)
@@ -5876,7 +5880,7 @@ render_bench_redraw:
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0; draw_player(&chars,pchar,pl); npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
-            CHAR_WORK_BEGIN(other_work);
+            CHAR_WORK_BEGIN(other_work);memset(rival_can_valid,0,sizeof rival_can_valid);memset(rival_drawn,0,sizeof rival_drawn);
             if (!cordon_err) police_draw_cordon(&L.police, &cordon);
             for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; if (!g->active) continue;
                 if(g->mode==9)enemycombat_draw_taban(&L.combat,g,view,planes);
@@ -5959,7 +5963,15 @@ render_bench_redraw:
                     } else if(g->mode==3 && g->kind==11) {
                         /* 07fd8c: solid car first, additive beacon last. */
                         chars_draw_vehicle(&chars,ch,root,motion,frame);
-                    } else chars_draw_one_xf(&chars,ch,root,motion,frame);
+                    } else {
+                        unsigned posed_before=chars_posed_serial();
+                        chars_draw_one_xf(&chars,ch,root,motion,frame);
+                        if(i<64 && chars_posed_serial()!=posed_before) {
+                            rival_drawn[i]=1; /* posed, so at least its bounds were on screen */
+                            /* The paint mist reuses this draw's node 15 instead of posing the hierarchy again. */
+                            if(g->mode==1 && g->kind>=18 && g->kind<=20 && ch==gang_model(g->kind) && chars_posed_matrix(15,rival_can_matrix[i]))rival_can_valid[i]=1;
+                        }
+                    }
                     if(gate_alpha<1.f)chars_fade_end();
                     chars_npc_detail_end(previous_detail);
                 }
@@ -5999,7 +6011,10 @@ render_bench_redraw:
         }
         if(!scene_frozen && !paintfx_err)for(int i=0;i<L.ngangs;i++) {
             float mist[16];Gang *g=&L.gangs[i];
-            if(rival_spray_matrix(g,&chars,gang_model(g->kind),mist))
+            /* A rival not drawn this frame (view gate or frustum) sprays off screen:
+               skip the 64-bone hierarchy walk and the effect draw. */
+            if(i<64 && !rival_drawn[i] && g->active && g->mode==1 && g->state==2 && g->kind>=18 && g->kind<=20)continue;
+            if(rival_spray_matrix(g,&chars,gang_model(g->kind),i<64 && rival_can_valid[i] ? rival_can_matrix[i]:NULL,mist))
                 /* 0dfa7c: effect slot 0, fixed frame +130 initialized to 0. */
                 chars_draw_effect(&paintfx,0,mist,0.f,1.f);
         }

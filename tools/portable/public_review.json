@@ -1244,13 +1244,18 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 120190,
-      "sha256": "ba87c8250008d135a2ddad34d8f81e055616044ace3da9083a149353c3995a67"
+      "bytes": 124480,
+      "sha256": "8ccdfec1ff03a4dcf00cf4cb18eedadc4597a028519c2ca268b5e0ebc2effc89"
     },
     {
       "path": "psp/src/charanim.h",
       "bytes": 22675,
       "sha256": "8b5283250edfb4731aa01a8a5ed5603c426e83a84b6076b3617fae4ab0bda05a"
+    },
+    {
+      "path": "psp/src/charanim_scope.h",
+      "bytes": 647,
+      "sha256": "a8842a7c358ceede79c17b32fcaf273e319291c227a97875b36596ecef7bccd3"
     },
     {
       "path": "psp/src/charpose.c",
@@ -2054,8 +2059,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 521356,
-      "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50"
+      "bytes": 522646,
+      "sha256": "664025c574dcce2bec100b4cd781a73e7bbcb82b30fa4404eb708f8de2b485c5"
     },
     {
       "path": "psp/src/me.c",
@@ -2169,8 +2174,8 @@
     },
     {
       "path": "psp/src/npc.c",
-      "bytes": 48016,
-      "sha256": "acf5ec9058b559c9ab2308c33640734ca34bba199a27d7637f1077de6d8ecf0a"
+      "bytes": 48110,
+      "sha256": "11f2cad64ef25b3763e8d2f879b830d91ac0abaf2a0b0d572f1d7de114104296"
     },
     {
       "path": "psp/src/npc.h",
@@ -3329,8 +3334,8 @@
     },
     {
       "path": "psp/src/rival_spray.h",
-      "bytes": 1753,
-      "sha256": "1aa431fde78805ec04982bc4945244b4c8d135bfe2cdc69885dbd48eb5e9f6ad"
+      "bytes": 1885,
+      "sha256": "d9d869ac91cbcd796a16dbfc587816ef6223faaf9716f9a51c61151933723b61"
     },
     {
       "path": "psp/src/rocket_flight.inc",
@@ -5604,8 +5609,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 80761,
-      "sha256": "0a6532b8f5020d098f154c40d44d1e1f0e04e3073738854b55a8691c52700606"
+      "bytes": 81424,
+      "sha256": "6b5ba4a931631334ddcd6e04ac0cc973f2d7cc25b88d4018ae5950fa3b6470f3"
     },
     {
       "path": "psp/src/stage.h",
@@ -5704,8 +5709,8 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "bytes": 32598,
-      "sha256": "8399eb92b8ad86d8219695a4edb1e130064c96985bdda4e0dbe17592ab386e0e"
+      "bytes": 33699,
+      "sha256": "fc5072d78c36fa578aa3951bcf9bea468e9c8b68c8632e56eb93d6dee8c67f5c"
     },
     {
       "path": "psp/src/stage_water.inc",
@@ -5809,8 +5814,8 @@
     },
     {
       "path": "psp/src/traffic_draw.c",
-      "bytes": 3805,
-      "sha256": "2eeca7f5472e2b55ce716b916fc7387f9ccba6cccdc40b7961c00950e447c05e"
+      "bytes": 3999,
+      "sha256": "7233726b515198c83ef8840f9b838c46c93561138c4805c88dec8ddd8429b04a"
     },
     {
       "path": "psp/src/traffic_draw.h",
@@ -7422,8 +7427,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
-        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
+        "sha256": "664025c574dcce2bec100b4cd781a73e7bbcb82b30fa4404eb708f8de2b485c5",
+        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged."
       }
     },
     {
@@ -7436,8 +7441,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "acf5ec9058b559c9ab2308c33640734ca34bba199a27d7637f1077de6d8ecf0a",
-        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified."
+        "sha256": "11f2cad64ef25b3763e8d2f879b830d91ac0abaf2a0b0d572f1d7de114104296",
+        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged."
       }
     },
     {
@@ -7464,8 +7469,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
-        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
+        "sha256": "664025c574dcce2bec100b4cd781a73e7bbcb82b30fa4404eb708f8de2b485c5",
+        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged."
       }
     },
     {
@@ -7645,8 +7650,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
-        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
+        "sha256": "664025c574dcce2bec100b4cd781a73e7bbcb82b30fa4404eb708f8de2b485c5",
+        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged."
       }
     },
     {

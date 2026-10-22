@@ -860,12 +860,15 @@ static int pedestrian_posed_hidden(void *context,const float center[3],const flo
     if(!stage_actor_occluded((const Stage *)context,center,extent))return 0;
     NPC_OCC_ADD(late_hidden,1);return 1;
 }
+#include "charanim_scope.h"
 void npcs_draw(Npcs *s,Chars *actors,Chars *people,const float view[16],float focal)
 {
     int ready=pedestrian_occlusion_enabled==NPC_OCCLUSION_CONSERVATIVE && s->occlusion_people==s->p &&
         s->occlusion_bank==people && s->occlusion_count==s->count && stage_actor_occluders(s->occlusion_stage)>0;
     chars_ped_occlusion_query(ready ? pedestrian_posed_hidden:NULL,(void *)s->occlusion_stage);
+    chars_actor_scope_begin(people);
     npcs_render(s,actors,people,0,view,focal);
+    chars_actor_scope_end();
     chars_ped_occlusion_query(NULL,NULL);s->occlusion_count=0;
 }
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people){npcs_render(s,actors,people,1,NULL,0);}

@@ -17,15 +17,14 @@
 
 #endif
 
-static int rival_spray_matrix(const Gang *g,const Chars *bank,int model,float out[16])
+static int rival_spray_matrix(const Gang *g,const Chars *bank,int model,const float *drawn_node15,float out[16])
 {
     if(!g->active || g->mode!=1 || g->state!=2 || g->kind<18 || g->kind>20 ||
        !bank || !bank->h || (unsigned)model>=bank->h->n_chars)return 0;
     const JgcChar *ch=bank->chars+model;if(ch->nbones<=15 || ch->nbones>64)return 0;
-    float root[16],mats[64][16],point[2][3];
-    gang_member_matrix(g,g->m,root);
-    chars_mesh_matrices(bank,ch,ch->motion0,g->m[0].frame,root,mats);
-    const float *m=mats[15];
+    float root[16],mats[64][16],point[2][3];const float *m=drawn_node15;
+    /* The rival was just drawn with these node matrices; skip the second hierarchy walk. */
+    if(!m){gang_member_matrix(g,g->m,root);chars_mesh_matrices(bank,ch,ch->motion0,g->m[0].frame,root,mats);m=mats[15];}
     for(int j=0;j<2;j++)for(int k=0;k<3;k++) {
         const float *p=RIVAL_CAN_POINTS[g->kind-18][j];
         point[j][k]=(float)((double)m[k*4]*p[0]+(double)m[k*4+1]*p[1]+

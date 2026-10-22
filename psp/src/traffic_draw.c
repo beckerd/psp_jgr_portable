@@ -10,6 +10,9 @@
 static TrafficDrawProfile profile;
 static int batch_enabled=1;
 void traffic_draw_batch_mode(int enabled){batch_enabled=!!enabled;}
+/* Far LOD vehicles: sample root motion only; wheels and parts keep the
+   bind pose (a few pixels at that distance). */
+static int far_static=1;
 static unsigned draw_clock(void)
 {
 #if defined(__PSP__) && JGR_DIAGNOSTICS
@@ -58,6 +61,7 @@ void traffic_draw_world(Chars *models,PathWorld *w,const ObjectView *view,const 
         for(unsigned j=0;j<ch->nbones;j++) {
             const JgcBone *bone=&models->bones[ch->bone0+j];pose[j]=(CharPose){.ev=bone->ev};
             memcpy(pose[j].pos,bone->pos,12);memcpy(pose[j].ang,bone->ang,12);memcpy(pose[j].scl,bone->scl,12);
+            if(far_static && lod && j)continue;
 #ifdef JGR_TRAFFIC_SAMPLE_REFERENCE
             if(!scene_sample_njs(&w->source,p->motion,p->task.frame,j,1,&pose[j])){valid=0;break;}
 #else

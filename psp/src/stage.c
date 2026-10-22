@@ -630,7 +630,9 @@ static void mesh_group_masks(const float guard[6][4],const StageBatchBound *grou
 static void clip_planes(const float c[16],float view[6][4],float guard[6][4])
 {
     for(int p=0;p<6;p++) {
-        float vn=0,gn=0,scale=p<4 ? .25f:1.f,sign=(p&1) ? -1.f:1.f;
+        /* Side guard planes at 6x the view (the GE accepts about 8.5x): fewer
+           batches cross them, so fewer triangles take the CPU clipping path. */
+        float vn=0,gn=0,scale=p<4 ? (1.f/6.f):1.f,sign=(p&1) ? -1.f:1.f;
         for(int j=0;j<4;j++) {
             view[p][j]=c[12+j]+sign*c[(p/2)*4+j];
             guard[p][j]=c[12+j]+sign*scale*c[(p/2)*4+j];
@@ -1384,10 +1386,17 @@ static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,f
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != pass) continue;
+            /* Placed objects: per-batch view/guard masks like the city pass, so
+               only the batches that cross a guard plane are clipped. */
+            int batch_mask=mask;
+            if(clip && mask && s->batch_bounds && o->n_batch>1) {
+                if(batch_clip_mask(planes,s->batch_bounds+b)<0){profile.rejected_batches++;continue;}
+                batch_mask=batch_clip_mask(guard,s->batch_bounds+b);if(batch_mask<0){profile.rejected_batches++;continue;}
+            }
             if (bt->flags & JGS_B_NOTEX) { if (textured) { sceGuDisable(GU_TEXTURE_2D); textured = 0; } }
             else { if (!textured) { sceGuEnable(GU_TEXTURE_2D); textured = 1; } if (bt->tex != cur_tex) { bind_tex(s, bt->tex); cur_tex = bt->tex; } }
             if(uvtex>=0)sceGuTexOffset(bt->tex==uvtex ? u:0.f,bt->tex==uvtex ? v:0.f);
-            if(clip)draw_batch(s,bt,planes,guard,(unsigned)mask);
+            if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
         }
     }

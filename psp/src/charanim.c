@@ -1234,6 +1234,58 @@ static unsigned draw_clipped_material(const DrawVert *v,const unsigned short *id
     vfpu_profile_clip_end(stamp,vectors);
     return (total+used)/3;
 }
+/* Background (sky) batches: classify every vertex against the active planes
+   once, draw the fully inside triangles as one indexed GE batch, drop the
+   triangles entirely outside one plane and run the exact clipper only on the
+   crossing ones. The clipper leaves accepted vertices untouched, so inside
+   triangles are byte-identical, and it uses the same VFPU distances. */
+static unsigned char clip_codes[4096];
+static unsigned draw_clipped_material_indexed(const DrawVert *v,const unsigned short *idx,unsigned count,unsigned nvert,
+                                             const float planes[6][4],unsigned clip_mask)
+{
+    if(!idx || !nvert || nvert>sizeof clip_codes || count>8192u)return draw_clipped_material(v,idx,count,planes,clip_mask);
+    unsigned vectors=0,stamp=vfpu_profile_clip_begin();
+#if CLIP_MATH_VFPU
+    RenderMathState state;render_math_begin(&state);
+#endif
+    memset(clip_codes,0,nvert);
+    for(unsigned p=0;p<6;p++) {
+        if(!(clip_mask&(1u<<p)))continue;
+        for(unsigned i=0;i<nvert;i+=12) {
+            unsigned n=nvert-i<12 ? nvert-i:12;JgsVert tail[12];const JgsVert *src=(const JgsVert *)(v+i);
+            if(n<12){memcpy(tail,src,n*sizeof *tail);src=tail;} /* the helper reads whole groups of four */
+            float distance[12] __attribute__((aligned(16)));vectors+=(n+3)/4;
+            clip_math_polygon_distances(src,n,planes[p],distance);
+            for(unsigned k=0;k<n;k++){if(!isfinite(distance[k]))clip_codes[i+k]|=64;else if(distance[k]<0.f)clip_codes[i+k]|=1u<<p;}
+        }
+    }
+    unsigned short *inside=sceGuGetMemory(count*sizeof *inside);unsigned in_count=0,total=0;
+    DrawVert packet[192];unsigned used=0;
+    for(unsigned j=0;j+2<count;j+=3) {
+        unsigned a=idx[j],b=idx[j+1],c=idx[j+2];
+        unsigned ca=a<nvert ? clip_codes[a]:64,cb=b<nvert ? clip_codes[b]:64,cc=c<nvert ? clip_codes[c]:64;
+        if(!(ca|cb|cc)){inside[in_count++]=(unsigned short)a;inside[in_count++]=(unsigned short)b;inside[in_count++]=(unsigned short)c;continue;}
+        if(ca&cb&cc&63u)continue;
+        JgsVert tri[3],out[27];
+        for(unsigned k=0;k<3;k++)memcpy(tri+k,v+idx[j+k],sizeof *tri);
+        unsigned n=skyclip_triangle_masked_inner(tri,planes,clip_mask,out,&vectors);
+        if(used+n>192) {
+            ge_submit_draw(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,used,NULL,publish_vertices(packet,used));
+            total+=used;used=0;
+        }
+        memcpy(packet+used,out,n*sizeof *out);used+=n;
+    }
+    if(in_count) {
+        const DrawVert *resident=v==cached_skin_vertices ? publish_vertices(v,nvert):v;
+        ge_submit_draw(GU_TRIANGLES,VFMT,in_count,inside,resident);total+=in_count;
+    }
+    if(used)ge_submit_draw(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,used,NULL,publish_vertices(packet,used));
+#if CLIP_MATH_VFPU
+    render_math_end(&state);
+#endif
+    vfpu_profile_clip_end(stamp,vectors);
+    return (total+used)/3;
+}
 static unsigned final_floor_scalar_code(const DrawVert *v)
 {
     if(!isfinite(v->x) || !isfinite(v->y) || !isfinite(v->z))return 63;
@@ -1527,7 +1579,7 @@ static void draw_skin(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned shor
             ge_submit_draw(GU_TRIANGLES,VFMT & ~GU_INDEX_16BIT,n,NULL,dest);c->drawn_tris+=n/3;
         }
 #else
-        c->drawn_tris+=draw_clipped_material(v,indices,b->n_idx,background_planes,63);
+        c->drawn_tris+=draw_clipped_material_indexed(v,indices,b->n_idx,b->n_vert,background_planes,63);
 #endif
         return;
     }
@@ -1652,7 +1704,14 @@ static void state_end(void)
     sceGuDisable(GU_ALPHA_TEST); sceGuEnable(GU_CULL_FACE); sceGuFrontFace(GU_CW); sceGuDisable(GU_TEXTURE_2D);
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 }
-static int cur_tex = -1;
+static int cur_tex = -1,cur_tex_lod=-1;
+/* One GU state setup for a run of draws from the same bank (the pedestrian
+   loop): state_begin once, the fade blend per actor, state_end when the run
+   ends. Any other draw inside the run closes the scope first. */
+static int actor_scope_open;static const Chars *actor_scope_bank;
+static void actor_scope_break(void){if(actor_scope_open){state_end();actor_scope_open=0;cur_tex=-1;}}
+void chars_actor_scope_begin(const Chars *c){actor_scope_break();actor_scope_bank=c;}
+void chars_actor_scope_end(void){actor_scope_break();actor_scope_bank=NULL;cur_tex=-1;}
 int chars_bind_material_texture(Chars *c,unsigned texture)
 {
     if(!c || !c->h || texture>=c->h->n_tex)return 0;
@@ -1748,6 +1807,13 @@ static const CharPose *g_pose;
 static int pose_span_enabled=1;
 void chars_pose_span_mode(int enabled){pose_span_enabled=!!enabled;}
 #include "char_ped_shared.inc"
+/* The most recent posed hierarchy stays readable until the next posed draw;
+   a caller that just drew an actor can reuse its node matrices (rival mist). */
+static float posed_mats[CHAR_RENDER_MAX_BONES][16] __attribute__((aligned(16)));
+static unsigned posed_serial,posed_serial_bones;
+unsigned chars_posed_serial(void){return posed_serial;}
+int chars_posed_matrix(unsigned bone,float out[16])
+{if(bone>=posed_serial_bones)return 0;memcpy(out,posed_mats[bone],64);return 1;}
 static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float yawrad, int mi, float frame, int mi2, float frame2, float weight, int overlay, float overlay_frame, float overlay_weight)
 {
     unsigned posed_started=render_clock();
@@ -1757,7 +1823,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
     /* STAGELAST exceeds 64 nodes; DEMO sets reach 381. The 64-bone player
        attachment limit is separate from these full scene hierarchies.
        Scratch is render-thread-only, like the surrounding GU state. */
-    static float mats[CHAR_RENDER_MAX_BONES][16] __attribute__((aligned(16)));
+    float (*mats)[16]=posed_mats;
     GePalette palette={0};
     JgcChar *ch = &c->chars[ci];
     final_indexed_begin(c,ch);
@@ -1802,7 +1868,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
             !ped_transform_mode && c==ped_native_bank && ped_native_eligible(c) &&
             !g_pose && mi2<0 && overlay<0;
         if(!shared_math)render_math_scope_end(&math);
-        pose_us+=render_clock()-started;posed_bones+=ch->nbones;
+        pose_us+=render_clock()-started;posed_bones+=ch->nbones;posed_serial++;posed_serial_bones=ch->nbones;
         started=render_clock();int visible=posed_actor_visible(c,ch,mats,
             ped_packet_scope && !g_pose && !g_xf && mi2<0 && overlay<0);
         bounds_us+=render_clock()-started;
@@ -1877,10 +1943,10 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                         if(textured)sceGuEnable(GU_TEXTURE_2D);else sceGuDisable(GU_TEXTURE_2D);
                         texture_on=textured;material_applied++;
                     } else material_reused++;
-                    if(textured && B->tex!=cur_tex) {
+                    if(textured && (B->tex!=cur_tex || cur_tex_lod!=lod_level)) {
                         if(!texture_setup){bind_tex(c,B->tex);texture_setup=1;}
                         else bind_tex_image(c,B->tex);
-                        cur_tex=B->tex;
+                        cur_tex=B->tex;cur_tex_lod=lod_level;
                     }
                     if(culled!=cull_on) {
                         if(culled)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
@@ -2143,7 +2209,11 @@ void chars_draw_one(Chars *c, int ci, float x, float y, float z, float yaw, int 
 {
     if (ci < 0 || ci >= (int)c->h->n_chars) return;
     JgcChar *ch = &c->chars[ci]; int nm = (int)ch->nmotions; int mi = nm > 0 ? ch->motion0 + ((motion % nm) + nm) % nm : -1;   /* nm == 0: rest pose (static banks such as the garage) */
-    state_begin(); cur_tex = -1; draw_posed(c, ci, x, y, z, yaw, mi, frame, -1, 0.f, 0.f, -1, 0.f, 0.f); state_end();
+    int scoped=actor_scope_bank==c && !event_actor_material;
+    if(scoped){if(!actor_scope_open){state_begin();cur_tex=-1;actor_scope_open=1;}else fade_blend();}
+    else {actor_scope_break();state_begin();cur_tex=-1;}
+    draw_posed(c, ci, x, y, z, yaw, mi, frame, -1, 0.f, 0.f, -1, 0.f, 0.f);
+    if(!scoped)state_end();
 }
 void chars_draw_one_faded(Chars *c,int ci,float x,float y,float z,float yaw,int motion,float frame,float opacity)
 {
@@ -2160,7 +2230,7 @@ void chars_draw_one_blend(Chars *c, int ci, float x, float y, float z, float yaw
     int mi=nm>0 ? ch->motion0+((motion%nm)+nm)%nm : -1;
     int mi2=nm>0 && motion2>=0 ? (int)ch->motion0+motion2%nm : -1;
     int oi=nm>0 && overlay>=0 ? (int)ch->motion0+overlay%nm : -1;
-    state_begin(); cur_tex=-1;
+    actor_scope_break();state_begin(); cur_tex=-1;
     draw_posed(c,ci,x,y,z,yaw,mi,frame,mi2,frame2,weight,oi,overlay_frame,overlay_weight); state_end();
 }
 /* draw with an explicit root matrix (row-major 4x4 as used by draw_posed): translate * rotations * scale, e.g. the police cordon effects */
@@ -2168,7 +2238,7 @@ void chars_draw_one_xf(Chars *c, int ci, const float *xf, int motion, float fram
 void chars_draw_one_rest(Chars *c,int ci,const float *xf)
 {
     if((unsigned)ci>=c->h->n_chars)return;
-    g_xf=xf;state_begin();cur_tex=-1;
+    actor_scope_break();g_xf=xf;state_begin();cur_tex=-1;
     draw_posed(c,ci,0,0,0,0,-1,0,-1,0,0,-1,0,0);
     state_end();g_xf=NULL;
 }
@@ -2181,7 +2251,7 @@ void chars_draw_one_xf_blend(Chars *c,int ci,const float *xf,int motion,float fr
 }
 static const Chars *pose_batch_bank;
 void chars_pose_batch_begin(Chars *c)
-{state_begin();cur_tex=-1;pose_batch_bank=c;}
+{actor_scope_break();state_begin();cur_tex=-1;pose_batch_bank=c;}
 void chars_pose_batch_end(void)
 {state_end();pose_batch_bank=NULL;cur_tex=-1;}
 void chars_draw_one_pose(Chars *c,int ci,const float *xf,const CharPose *pose,
