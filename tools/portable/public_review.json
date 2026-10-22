@@ -1859,8 +1859,8 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "bytes": 14716,
-      "sha256": "ff1680b77f9402e56761a7b342e4716a7f719ab3eb3ef1305611f1cc4836efd9"
+      "bytes": 15447,
+      "sha256": "4d431ee30e5c06ff30c551d23d327f1306fd448d95ee59f20f20d24a9cf85603"
     },
     {
       "path": "psp/src/gfx.h",
@@ -5794,8 +5794,8 @@
     },
     {
       "path": "psp/src/title_smoothing.inc",
-      "sha256": "c45bd2cdabbbbd470fa0b7d207d24b302d5057ffd1d82c09e2856c6e02be9aeb",
-      "bytes": 3278
+      "sha256": "dfbf455e1a6b043caf5bd989d06eb8ebc013657a68269d272a6166e57e423222",
+      "bytes": 3894
     },
     {
       "path": "psp/src/traffic_bounds.c",

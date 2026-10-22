@@ -11,11 +11,22 @@
 #ifndef JGR_TITLE_SUPERSAMPLE
 #define JGR_TITLE_SUPERSAMPLE 1
 #endif
+/* The 8888 render target is resolved by a textured blit, so it also works
+   onto 5650 colour buffers; only the back-buffer sampling and the restored
+   draw-buffer format follow the colour depth. The host harness is 8888. */
+#ifdef JGR_TEST_GFX
+#define TITLE_COLOR_BYTES 4u
+#define TITLE_BACK_PSM GU_PSM_8888
+#else
+#define TITLE_COLOR_BYTES GFX_COLOR_BYTES
+#define TITLE_BACK_PSM GFX_COLOR_PSM
+#endif
+static int title_blit_psm=GU_PSM_8888;
 void gfx_title_smoothing(int enabled)
 {
     gfx_wait_idle();
     unsigned size=sceGeEdramGetSize();
-    unsigned first=BUF_WIDTH*SCR_H*10u;
+    unsigned first=BUF_WIDTH*SCR_H*(2u*TITLE_COLOR_BYTES+2u);
     title_target=enabled && JGR_TITLE_SUPERSAMPLE && size>=first+TITLE_TARGET_BYTES ?
         (size-TITLE_TARGET_BYTES)&~8191u:0;
 }
@@ -29,7 +40,7 @@ static void title_blit(unsigned texture,int sx,int sy,int sw,int sh,
     sceGuDisable(GU_BLEND);sceGuDisable(GU_ALPHA_TEST);
     sceGuDisable(GU_STENCIL_TEST);
     sceGuEnable(GU_TEXTURE_2D);
-    sceGuTexMode(GU_PSM_8888,0,0,0);
+    sceGuTexMode(title_blit_psm,0,0,0);
     /* Only rows 0..271 are addressed. Linear textures require a power of
        two declaration, not storage for unused rows; the last sampled
        8-row cache block ends at row 271, inside the reserved target. */
@@ -54,6 +65,7 @@ void gfx_title_tile_begin(unsigned tile)
     unsigned x=tile&1,y=tile>>1;
     sceGuTexSync();
     sceGuDrawBufferList(GU_PSM_8888,(void *)(uintptr_t)title_target,BUF_WIDTH);
+    title_blit_psm=TITLE_BACK_PSM; /* the back buffer is the source */
     title_blit((unsigned)(uintptr_t)draw_buffer,x*(SCR_W/2),y*(SCR_H/2),SCR_W/2,SCR_H/2,
                0,0,SCR_W,SCR_H,GU_NEAREST);
     gfx_mode3d();sceGuClear(GU_DEPTH_BUFFER_BIT);
@@ -64,9 +76,10 @@ void gfx_title_tile_end(unsigned tile)
 {
     if(!title_target)return;
     sceGuTexSync();
-    sceGuDrawBufferList(GU_PSM_8888,draw_buffer,BUF_WIDTH);
+    sceGuDrawBufferList(TITLE_BACK_PSM,draw_buffer,BUF_WIDTH);
     sceGuOffset(2048-SCR_W/2,2048-SCR_H/2);
     sceGuViewport(2048,2048,SCR_W,SCR_H);
+    title_blit_psm=GU_PSM_8888; /* the 8888 render target is the source */
     title_blit(title_target,0,0,SCR_W,SCR_H,
                (tile&1)*(SCR_W/2),(tile>>1)*(SCR_H/2),SCR_W/2,SCR_H/2,GU_LINEAR);
     gfx_mode3d();
