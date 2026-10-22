@@ -71,6 +71,8 @@ int sceCtrlSetSamplingMode(int);
 #define PSP_POWER_CB_RESUME_COMPLETE 4
 int scePowerTick(int);
 int scePowerSetClockFrequency(int,int,int);
+int scePowerGetCpuClockFrequencyInt(void);
+int scePowerGetBusClockFrequencyInt(void);
 int scePowerRegisterCallback(int,int);
 int scePowerUnregisterCallback(int);
 '''}
@@ -79,6 +81,7 @@ DRIVER=r'''
 #include <stdlib.h>
 #include <string.h>
 #include "portable_launcher.c"
+#include "me_handoff.h"
 static int scenario,exit_requested,me_stops,crash_stops,waited,deleted,heap_live,init_calls;
 static int deleted_callbacks,unregistered,power_ticks,setup_started,setup_joined,in_start;
 static int (*setup_entry)(SceSize,void*);
@@ -91,6 +94,7 @@ void portable_assets_setup_tick(void){}
 int portable_assets_chdir_application(const char *p){assert(!strcmp(p,"ms0:/PSP/GAME/JGR"));return scenario==5?-5:0;}
 int portable_assets_bootstrap(void){assert(heap_live&&!in_start);if(scenario==2)exit_requested=1;return scenario==1?-8:0;}
 int jgr_setup_me_shutdown(void){assert(heap_live&&module_stop(0,0)<0);return ++me_stops>=3;}
+unsigned jgr_setup_me_handoff(void){assert(heap_live&&me_stops==3&&crash_stops==3&&!callbacks_running);return JGR_ME_POWER_RETIRED;}
 int crash_shutdown(void){assert(me_stops==3&&heap_live);return ++crash_stops>=3?0:-1;}
 void jgr_setup_me_note_suspend(void){}
 void jgr_setup_me_note_resume(void){}
@@ -111,20 +115,24 @@ int sceKernelDeleteThread(int a){if(a==8){assert(!active||in_start);return scena
 int sceKernelDelayThread(unsigned us){(void)us;return 0;}
 int sceKernelDelayThreadCB(unsigned us){(void)us;callbacks_running=0;return 0;}
 int scePowerTick(int n){(void)n;power_ticks++;return 0;}
-int scePowerSetClockFrequency(int a,int b,int c){(void)a;(void)b;(void)c;return 0;}
+int scePowerSetClockFrequency(int a,int b,int c){(void)a;(void)b;(void)c;assert(0);return 0;}
+int scePowerGetCpuClockFrequencyInt(void){return 403;}
+int scePowerGetBusClockFrequencyInt(void){return 201;}
 int sceCtrlSetSamplingCycle(int n){(void)n;return 0;}
 int sceCtrlSetSamplingMode(int n){(void)n;return 0;}
 int main(int argc,char **argv){
  assert(argc==2);scenario=atoi(argv[1]);
- if(scenario==6){callbacks_running=1;callbacks(0,0);assert(callbacks_ready&&deleted_callbacks==2&&unregistered==1&&power_ticks==1);return 0;}
+ if(scenario==6){power_event(0,PSP_POWER_CB_RESUME_COMPLETE,0);assert(clock_resumed);callbacks_running=1;callbacks(0,0);assert(!clock_resumed&&callbacks_ready&&deleted_callbacks==2&&unregistered==1&&power_ticks==1);return 0;}
  volatile int result=JGR_SETUP_PENDING;
- JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,"ms0:/PSP/GAME/JGR",&result};
+ volatile unsigned handoff=0;
+ JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,"ms0:/PSP/GAME/JGR",&result,&handoff};
  if(scenario==7){args.abi=0;assert(module_start(sizeof args,&args)<0&&!init_calls);return 0;}
  in_start=1;assert(module_start(sizeof args,&args)==0);in_start=0;
  assert(!heap_live&&!init_calls);
  if(scenario==8||scenario==9){assert(result==(scenario==8?-18:-19)&&!active&&module_stop(0,0)==0);return 0;}
  assert(setup_started==1&&active&&result==JGR_SETUP_PENDING&&module_stop(0,0)<0);
  assert(setup_entry(sizeof setup_args,&setup_args)==0);
+ assert(handoff==JGR_ME_POWER_RETIRED);
  if(scenario==10||scenario==11){assert(module_stop(0,0)==(scenario==10?-20:-21)&&setup_thread==8);return 0;}
  assert(!heap_live&&!active&&module_stop(0,0)==0);
  assert(result==(scenario==0?0:scenario==1?-8:scenario==2?PORTABLE_ASSETS_CANCELLED:scenario==3?-3:scenario==4?-4:-5));

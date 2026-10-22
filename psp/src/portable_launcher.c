@@ -6,6 +6,7 @@
 #include "setup_module.h"
 #include "portable_setup_me.h"
 #include "crash.h"
+#include "clock_policy.h"
 #include <pspkernel.h>
 #include <psppower.h>
 #include <pspctrl.h>
@@ -24,6 +25,13 @@ void __libpthreadglue_init(void){}
 void __attribute__((noreturn)) _exit(int status)
 {(void)status;__builtin_trap();}
 static volatile int active,callbacks_running,callbacks_ready;
+static volatile int clock_resumed;
+static void setup_clock(const char *phase)
+{
+    JgrClockResult clock=jgr_clock_apply_defaults();
+    FILE *log=fopen("data/log/setup.log","a");
+    if(log){fprintf(log,JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS(phase,clock));fclose(log);}
+}
 static SceUID setup_thread=-1;
 static int exit_callback=-1,power_callback=-1,power_slot=-1;
 static int quit(int a,int b,void *user)
@@ -32,7 +40,7 @@ static int power_event(int a,int flags,void *user)
 {
     (void)a;(void)user;
     if(flags&(PSP_POWER_CB_SUSPENDING|PSP_POWER_CB_STANDBY))jgr_setup_me_note_suspend();
-    if(flags&PSP_POWER_CB_RESUME_COMPLETE)jgr_setup_me_note_resume();
+    if(flags&PSP_POWER_CB_RESUME_COMPLETE){jgr_setup_me_note_resume();clock_resumed=1;}
     return 0;
 }
 static int callbacks(SceSize size,void *user)
@@ -44,7 +52,11 @@ static int callbacks(SceSize size,void *user)
     if(power_callback>=0)power_slot=scePowerRegisterCallback(-1,power_callback);
     if(power_slot<0)jgr_setup_me_note_suspend();
     callbacks_ready=1;
-    while(callbacks_running){scePowerTick(0);portable_assets_setup_tick();sceKernelDelayThreadCB(50000);}
+    while(callbacks_running){
+        /* Service after the callback returns, never inside a power event. */
+        if(clock_resumed){clock_resumed=0;setup_clock("setup_resume");}
+        scePowerTick(0);portable_assets_setup_tick();sceKernelDelayThreadCB(50000);
+    }
     if(power_slot>=0)scePowerUnregisterCallback(power_slot);
     if(power_callback>=0)sceKernelDeleteCallback(power_callback);
     /* Deleting the exit callback unregisters this module's callback. */
@@ -62,7 +74,7 @@ static int run_setup(SceSize size,void *argument)
     __libcglue_init(1,argv);
     int status=portable_assets_chdir_application(args->root),thread=-1;
     if(!status){
-        scePowerSetClockFrequency(333,333,166);
+        setup_clock("setup");
         sceCtrlSetSamplingCycle(0);sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
         callbacks_running=1;
         thread=sceKernelCreateThread("setup callbacks",callbacks,0x11,4096,PSP_THREAD_ATTR_USER,NULL);
@@ -80,6 +92,7 @@ static int run_setup(SceSize size,void *argument)
     while(crash_shutdown()<0){scePowerTick(0);sceKernelDelayThread(50000);}
     callbacks_running=0;
     if(thread>=0){sceKernelWaitThreadEnd(thread,NULL);sceKernelDeleteThread(thread);}
+    *args->me_handoff=jgr_setup_me_handoff();
     fflush(NULL);
     __libcglue_deinit();
     active=0;*args->result=status;
@@ -89,7 +102,7 @@ int module_start(SceSize size,void *argument)
 {
     JgrSetupModuleArgs *args=argument;
     if(active || setup_thread>=0 || size!=sizeof *args || !args || args->abi!=JGR_SETUP_MODULE_ABI ||
-       args->bytes!=sizeof *args || !args->result ||
+       args->bytes!=sizeof *args || !args->result || !args->me_handoff ||
        !memchr(args->root,0,sizeof args->root))return -1;
     active=1;
     setup_thread=sceKernelCreateThread("setup main",run_setup,0x20,128*1024,

@@ -94,6 +94,20 @@ the setup thread through `module_stop`, then unloads the module and continues it
 startup. There is no setup-to-game `LoadExec` handoff. A matching asset receipt
 skips loading the converter entirely.
 
+When setup replaces Sony's ME firmware, it passes a scalar ownership receipt
+through the resident startup hook only after its helper has stopped and unloaded.
+Gameplay consumes that receipt once when loading its own helper. This allows
+ME audio and pose work after conversion without restoring Sony's suspend handler
+against replaced firmware. A missing receipt or a still-live helper keeps the
+existing CPU fallback.
+
+Setup, game startup and resume share one clock policy. They request the ordinary
+333/166 MHz CPU/bus defaults only for valid lower CPU readings with a bus at or
+below 166 MHz. Reported CPU clocks at or above 333 MHz, higher bus clocks and
+unknown readings are preserved. Setup and game logs record before/after values
+and setter results only at these lifecycle points. These are Sony API reports,
+not frequency measurements; firmware PLL overrides may still report 333 MHz.
+
 The application bundle is version 2; asset layout 2 and the expected asset
 bytes are unchanged. Prepared 1.0.1 assets remain compatible. Use the matching
 `Prepare 1.0.2.html` for a fresh installation; the 1.0.1 preparer cannot read

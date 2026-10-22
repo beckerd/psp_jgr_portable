@@ -40,7 +40,7 @@ static unsigned char input[128] __attribute__((aligned(64)));
 static unsigned char output[128] __attribute__((aligned(64)));
 static void reset_core(void){resets++;}
 static void boot_core(volatile JgrMeShared *m)
-{reset_core();m->start=0;m->done=1;m->boot_status=1;}
+{reset_core();m->start=0;m->done=1;m->boot_status=1;m->power_handoff=JGR_ME_POWER_REPLACED;}
 static void step(void)
 {
     if(!watch_hangs)jgr_me_kernel_step(&owner,reset_core,boot_core);
@@ -81,7 +81,7 @@ int sceIoClose(int fd){(void)fd;return 0;}
 int sceIoDevctl(const char *p,int a,void *b,int c,void *d,int e)
 {(void)a;(void)b;(void)c;(void)d;(void)e;assert(!strcmp(p,"kemulator:"));return emulate?0:-1;}
 static int worker(intptr_t argument){return (int)argument;}
-static void init(void){assert(jgr_setup_me_init("verified/helper.prx"));assert(loads==1&&runs==1&&all_cache==1);}
+static void init(void){assert(jgr_setup_me_init("verified/helper.prx"));assert(loads==1&&runs==1&&all_cache==1);assert(!jgr_setup_me_handoff());}
 static void submit(void)
 {
     JgrSetupMeRange ranges[]={{input,sizeof input,JGR_SETUP_ME_READ},{output,sizeof output,JGR_SETUP_ME_READ|JGR_SETUP_ME_WRITE}};
@@ -97,6 +97,7 @@ static void normal(void)
     assert(jgr_setup_me_poll(&value)==JGR_SETUP_ME_CANCELLED);
     JgrSetupMeStats stats;jgr_setup_me_stats(&stats);assert(stats.jobs==1&&stats.completed==1&&stats.cancelled==0);
     assert(jgr_setup_me_shutdown()&&!owner&&unloads==1&&!jgr_setup_me_available());
+    assert(jgr_setup_me_handoff()==JGR_ME_POWER_RETIRED);
     assert(!jgr_setup_me_init("verified/helper.prx")&&loads==1);
     unsigned old=resets;memset(&setup_control,0xa5,sizeof setup_control);step();assert(resets==old);
 }
@@ -119,6 +120,7 @@ static void suspend_exit(void)
     int value=55;assert(jgr_setup_me_poll(&value)==JGR_SETUP_ME_CANCELLED&&value==55);
     assert(!owner&&!active&&invalidations==1&&runs==before);
     jgr_setup_me_note_resume();assert(!jgr_setup_me_available());jgr_setup_me_note_exit();assert(jgr_setup_me_shutdown());
+    assert(jgr_setup_me_handoff()==JGR_ME_POWER_RETIRED);
 }
 static void timeout(void)
 {
@@ -132,18 +134,22 @@ static void unfenced(void)
     assert(jgr_setup_me_wait(300,&value)==JGR_SETUP_ME_PENDING&&value==71);
     assert(active&&borrowed_count==2&&!invalidations&&owner&&!unloads);
     jgr_setup_me_note_exit();assert(!jgr_setup_me_shutdown());assert(active&&!invalidations&&!unloads);
+    assert(!jgr_setup_me_handoff());
     stop_fails=0;assert(jgr_setup_me_shutdown());assert(!active&&!owner&&invalidations==1&&unloads==1);
+    assert(jgr_setup_me_handoff()==JGR_ME_POWER_RETIRED);
 }
 static void unload_failure(void)
 {
     init();submit();unload_fails=1;assert(!jgr_setup_me_shutdown());
     assert(!active&&!owner&&invalidations==1&&module_stopped&&stops==1);
+    assert(!jgr_setup_me_handoff());
     unsigned old=stops;unload_fails=0;assert(jgr_setup_me_shutdown()&&stops==old);
 }
 static void stop_status_failure(void)
 {
     init();submit();watch_hangs=job_hangs=stop_status_fails=1;
     assert(!jgr_setup_me_shutdown());assert(!active&&!owner&&invalidations==1&&!unloads);
+    assert(!jgr_setup_me_handoff());
     stop_status_fails=0;assert(jgr_setup_me_shutdown()&&unloads==1);
 }
 int main(int argc,char **argv)
@@ -157,9 +163,10 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"disabled")){off_file=1;assert(!jgr_setup_me_init("verified/helper.prx")&&!loads&&jgr_setup_me_shutdown());}
     else if(!strcmp(argv[1],"load")){load_fails=1;assert(!jgr_setup_me_init("verified/helper.prx")&&loads==1&&!unloads&&jgr_setup_me_shutdown());}
     else if(!strcmp(argv[1],"start")){start_fails=1;assert(!jgr_setup_me_init("verified/helper.prx")&&loads==1&&unloads==1&&jgr_setup_me_shutdown());}
-    else if(!strcmp(argv[1],"ping")){job_hangs=1;assert(!jgr_setup_me_init("verified/helper.prx")&&!owner&&unloads==1&&jgr_setup_me_shutdown());}
+    else if(!strcmp(argv[1],"ping")){job_hangs=1;assert(!jgr_setup_me_init("verified/helper.prx")&&!owner&&unloads==1&&jgr_setup_me_shutdown());assert(jgr_setup_me_handoff()==JGR_ME_POWER_RETIRED);}
     else if(!strcmp(argv[1],"pre_exit")){jgr_setup_me_note_exit();assert(!jgr_setup_me_init("verified/helper.prx")&&!loads&&jgr_setup_me_shutdown());}
     else return 2;
+    if(emulate || off_file || load_fails || start_fails || !attempted)assert(!jgr_setup_me_handoff());
     return 0;
 }
 '''

@@ -1,5 +1,5 @@
-/* Setup-only single-worker transport. The kernel helper is shared with the
- * game executable, but that executable and its ME clients are not resident. */
+/* Setup-only single-worker transport. The resident game has not initialized
+ * its ME clients; setup must retire its helper before handing ownership on. */
 #include "portable_setup_me.h"
 #include <string.h>
 #if defined(__PSP__) || defined(JGR_SETUP_ME_HOST_TEST)
@@ -138,6 +138,11 @@ int jgr_setup_me_shutdown(void)
     if(retired){setup_locator.shared=NULL;sceKernelDcacheWritebackInvalidateRange(&setup_locator,sizeof setup_locator);}
     return fenced && retired;
 }
+unsigned jgr_setup_me_handoff(void)
+{
+    return module<0 && !active && control && control->power_handoff==JGR_ME_POWER_REPLACED
+        ? JGR_ME_POWER_RETIRED:0;
+}
 void jgr_setup_me_note_suspend(void)
 {
     suspended=1;disabled=1;
@@ -202,6 +207,7 @@ int jgr_setup_me_poll(int *result){(void)result;return JGR_SETUP_ME_CANCELLED;}
 int jgr_setup_me_wait(unsigned timeout,int *result){(void)timeout;(void)result;return JGR_SETUP_ME_CANCELLED;}
 int jgr_setup_me_cancel(void){return 1;}
 int jgr_setup_me_shutdown(void){return 1;}
+unsigned jgr_setup_me_handoff(void){return 0;}
 void jgr_setup_me_note_suspend(void){}
 void jgr_setup_me_note_resume(void){}
 void jgr_setup_me_note_exit(void){}

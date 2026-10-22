@@ -210,12 +210,17 @@ void me_init(void)
     shared=(volatile JgrMeShared *)((uintptr_t)&shared_mem|0x40000000u);
 #endif
     shared->done=1;shared->init=1;
+#if JGR_PORTABLE_ASSETS && JGR_BUNDLED_RUNTIME
+    extern unsigned startup_module_take_me_handoff(void);
+    shared->power_handoff=startup_module_take_me_handoff();
+#endif
     locator.shared=shared;profile=(MeProfile){0};
     if(sceIoDevctl("kemulator:",3,NULL,0,NULL,0)>=0){profile.load_error=1;return;}
     SceUID disabled=sceIoOpen("nome",PSP_O_RDONLY,0);
     if(disabled>=0){sceIoClose(disabled);profile.load_error=2;return;}
     if(exiting || suspended){profile.load_error=3;return;}
     me_boot_log("LOAD",0,0);
+    me_boot_log("POWER_HANDOFF",shared->power_handoff==JGR_ME_POWER_RETIRED,0);
     sceKernelDcacheWritebackAll();
 #if JGR_BUNDLED_RUNTIME
     char helper[PORTABLE_BUNDLE_PATH_MAX];

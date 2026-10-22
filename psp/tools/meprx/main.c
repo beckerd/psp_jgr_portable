@@ -90,7 +90,7 @@ int module_start(SceSize args,void *argp)
     int error=power_claim();
     if(error<0){control->boot_status=error;control=NULL;sceKernelDeleteThread(watcher);watcher=-1;return error;}
     unsigned key=sceKernelCpuSuspendIntr();
-    core_replaced=1;boot_core(control);
+    core_replaced=1;control->power_handoff=JGR_ME_POWER_REPLACED;boot_core(control);
     sceKernelCpuResumeIntr(key);
     if(sceKernelStartThread(watcher,0,NULL)<0) {
         reset_core();control->stopped=1;sceKernelDeleteThread(watcher);watcher=-1;control=NULL;

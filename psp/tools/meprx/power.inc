@@ -39,25 +39,32 @@ static int power_watch_step(void (*boot)(volatile JgrMeShared *))
     return power_blocked ? control!=0:
         jgr_me_kernel_step(&control,reset_core,boot);
 }
-static int is_firmware_power(const char *name)
+static int power_name_is(const char *name,const char *wanted)
 {
-    const char *wanted="SceMeRpc";
     if(!name)return 0;
     while(*wanted && *name==*wanted){name++;wanted++;}
     return !*name && !*wanted;
 }
 static int power_claim(void)
 {
-    for(PspSysEventHandler *p=sceKernelReferSysEventHandler();p;p=p->next)
-        if(is_firmware_power(p->name)){firmware_power=p;break;}
-    /* An unknown handler configuration must retain CPU audio; never boot
-       a custom core without owning the firmware's power handoff. */
-    if(!firmware_power)return -4;
-    int error=sceKernelUnregisterSysEventHandler(firmware_power);
-    if(error<0){firmware_power=0;return error;}
+    firmware_power=0;
+    for(PspSysEventHandler *p=sceKernelReferSysEventHandler();p;p=p->next) {
+        /* A live helper cannot be adopted or overwritten by another client. */
+        if(power_name_is(p->name,"JgrMePower"))return -4;
+        if(power_name_is(p->name,"SceMeRpc"))firmware_power=p;
+    }
+    /* Only the same executable's completed converter can explain a missing
+       Sony handler. An absent/invalid receipt still selects CPU fallback. */
+    if(!firmware_power && (!control || control->power_handoff!=JGR_ME_POWER_RETIRED))return -4;
+    int error;
+    if(firmware_power) {
+        error=sceKernelUnregisterSysEventHandler(firmware_power);
+        if(error<0){firmware_power=0;return error;}
+    }
     error=sceKernelRegisterSysEventHandler(&power_handler);
     if(error<0) {
-        sceKernelRegisterSysEventHandler(firmware_power);firmware_power=0;
+        if(firmware_power)sceKernelRegisterSysEventHandler(firmware_power);
+        firmware_power=0;
         return error;
     }
     power_registered=1;return 0;
@@ -72,7 +79,9 @@ static int power_release(void)
     /* Once replaced, Sony's ME code/state no longer exists. Re-registering
        SceMeRpc against a reset core would recreate the sleep deadlock even
        after CPU fallback. Leave it detached for the rest of this title;
-       ExitGame/loadexec reloads the firmware modules for the XMB. */
+       ExitGame/loadexec reloads the firmware modules for the XMB. A converter
+       stop/unload instead transfers a scalar receipt through the host; no
+       callback or pointer into this module survives that handoff. */
     if(firmware_power && !core_replaced) {
         int error=sceKernelRegisterSysEventHandler(firmware_power);
         if(error<0)return error;

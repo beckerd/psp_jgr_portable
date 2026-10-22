@@ -10,6 +10,7 @@
 #include <pspdisplay.h>
 #include <pspctrl.h>
 #include <psppower.h>
+#include "clock_policy.h"
 #include <pspgu.h>
 #include <pspgum.h>
 #if JGR_PORTABLE_ASSETS
@@ -2539,7 +2540,7 @@ int main(int argc,char **argv)
 #endif
     SceCtrlData pad; unsigned prev = 0;ViewerSelect viewer_select_state={0};
     int th = sceKernelCreateThread("cb", callback_thread, 0x11, 0xFA0, 0, 0); if (th >= 0) sceKernelStartThread(th, 0, 0);
-    scePowerSetClockFrequency(333, 333, 166);
+    JgrClockResult startup_clock=jgr_clock_apply_defaults();
     sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 #if JGR_PORTABLE_ASSETS
     portable_assets_show_startup();
@@ -2570,8 +2571,7 @@ int main(int argc,char **argv)
     runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300\n",runtime_log_rotation);
     /* Firmware-reported clocks, not an independent frequency measurement.
        Publish before audio/ME startup so a later failure retains this sample. */
-    runtime_log("CLOCK phase=startup source=scePower cpu_mhz=%d bus_mhz=%d\n",
-                scePowerGetCpuClockFrequencyInt(),scePowerGetBusClockFrequencyInt());
+    runtime_log(JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS("startup",startup_clock));
     runtime_log_checkpoint("startup_clock");runtime_log_deferred=1;
     int crash_status=crash_init();
     runtime_log("CRASH_HANDLER status=%d installed=%d emulator=%d build=%s\n",
@@ -2934,7 +2934,7 @@ int main(int argc,char **argv)
             spike_generation++;
             hang_mark(HANG_RESUME);
             power_resumed=0;
-            scePowerSetClockFrequency(333,333,166);
+            JgrClockResult resume_clock=jgr_clock_apply_defaults();
             level_collect_gameplay_audio(&L);
             audio_player_resume();
             title_route_resume(&L.title_route);
@@ -2942,9 +2942,8 @@ int main(int argc,char **argv)
             endingplay_resume(&ending);
             if(logfd>=0)sceIoClose(logfd);
             logfd=sceIoOpen("jgr_log.txt",PSP_O_WRONLY|PSP_O_CREAT|PSP_O_APPEND,0777);
-            runtime_log("POWER resume complete; clocks reset and stream reopen requested\n");
-            runtime_log("CLOCK phase=resume source=scePower cpu_mhz=%d bus_mhz=%d\n",
-                        scePowerGetCpuClockFrequencyInt(),scePowerGetBusClockFrequencyInt());
+            runtime_log("POWER resume complete; clock policy applied and stream reopen requested\n");
+            runtime_log(JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS("resume",resume_clock));
             {int deferred=runtime_log_deferred;runtime_log_checkpoint("resume_clock");runtime_log_deferred=deferred;}
             t_prev=sceKernelGetSystemTimeLow();gfx_note_resume(t_prev);
         }

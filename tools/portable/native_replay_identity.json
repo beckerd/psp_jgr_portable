@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
+  "generator_sha256": "7de6466c7c732822d4c168509f9748a3a27ef027807e2c6c0d0164316d28d081",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
@@ -420,6 +420,7 @@
     "psp/src/charpose.c": "ea956605cd819d75f565f7cece3182d846ed9cdfcc6cee5ad7d68ee9001a76d8",
     "psp/src/charpose.h": "3816a29be9499478f976bee4267ed971d7669c7058a03c954e6594e4711a99cb",
     "psp/src/city_profile.h": "97291a4efd5ce6e41bd3b71216cb82d9c9a442ce9358b563324961505141da35",
+    "psp/src/clock_policy.h": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4",
     "psp/src/collide.c": "7c17f80524cb313844efdde87857afa33747ccf0491a0e57c2e644cd9d9caf36",
     "psp/src/collide.h": "67cdaa08d84e08e09218ae32011ee621866009347b8143036ef90529de0ce084",
     "psp/src/collision_items.h": "475d0b58216737b675262c5e1a13659331d87529684e707ede343c6f93720bc1",
@@ -447,7 +448,8 @@
     "psp/src/item_flight.h": "bc438f32a23819c64a4d7e9258cb9e77f488bc60721b94e22eba4fd6d05d12bc",
     "psp/src/kogane_water.h": "bc3a43b5644c3aefc9495ce2626abee37c21bda279de4e186b9428379dc4ec08",
     "psp/src/me.h": "c1f35a89e052bce9d743a74b7aa149a99dceae4955a9084211bee20a2a425762",
-    "psp/src/me_shared.h": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672",
+    "psp/src/me_handoff.h": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743",
+    "psp/src/me_shared.h": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e",
     "psp/src/message_hud.h": "3743b16e33a5121e29620405c4836495d9843daf3970d3ea79bd93af4bc557c4",
     "psp/src/mission.c": "161b132c6b31bcc1235b41348c33c78c64bb686919c57ab56f15c00f24add845",
     "psp/src/mission.h": "67a09fbf46a13312579c611dc6e140ef2f4d880b21d0a883ef6575f89ebb21a7",
@@ -496,7 +498,7 @@
     "psp/src/portable_indexed_sort.inc": "c67cdd6dec649a16f8ff61426341cb4f75a3239cfa41c7e91a2496f63248d049",
     "psp/src/portable_install.c": "e3931e11ea3302643c51af037025e2426a362020d38256fe66b4dbd73443f07d",
     "psp/src/portable_install.h": "5b7532be588567bd675f826778d574ae293b6b3ef688a8ab1423eecba7729076",
-    "psp/src/portable_launcher.c": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8",
+    "psp/src/portable_launcher.c": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8",
     "psp/src/portable_misc.c": "7028571faa9942971f88f1d915aa75082814ca8339a73f59d9a1fd2c0fc6c391",
     "psp/src/portable_misc.h": "d4231ac82b3fe443938343cde0ece0ba5eeb72cd6fd47cdf316fb427e1b7baf1",
     "psp/src/portable_misc_extra.inc": "9a317687274643435ddf807e058c572118668b5f1764bc24fb758a6cdee3d143",
@@ -581,8 +583,8 @@
     "psp/src/portable_scene_convert.h": "a2485f18b8e2bbcfc63e8ab78a2f5afb293ccad3587a8656dfd0637b14989885",
     "psp/src/portable_scratch.c": "4296ccf728fde765e55722516e55fe3f568b80d7457b093387a23d6c984a185d",
     "psp/src/portable_scratch.h": "c48b393c4c52c6ee30cfb8ce3af3cf9779648e0c5e7c1205a258c2265e2515e0",
-    "psp/src/portable_setup_me.c": "e55dd9a7d95cbffa58f0bc46a60650d2f8e25ce1493abb9147a7178920437864",
-    "psp/src/portable_setup_me.h": "22251054395747dd85b714c0809382a2f59f443f35dfa86c644f508daa90af9b",
+    "psp/src/portable_setup_me.c": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73",
+    "psp/src/portable_setup_me.h": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e",
     "psp/src/portable_stage.c": "e8ff98f9f14b37d552ef89bfd6e98f14049ef54773858be1f0ab9e73d4f68b4c",
     "psp/src/portable_stage.h": "622f1261b4fe133f53196a63f310df5b10d0d1e921c3e9108169fdcc89bc173c",
     "psp/src/portable_stage_derived.c": "821ac154a816a0ad58c8fe8ce83803b52e2eaefe00e0fb09204b67219eb8a859",
@@ -632,7 +634,7 @@
     "psp/src/scene_dialogue.inc": "9468ec1fa4b9e7ac84d1e49ed09ad896dc1a2b5796f54244c652da0068230096",
     "psp/src/scene_njs_cel.inc": "24fe6349083d9ae698838d0544b2c04f1a1562b5c4e8fc1aeb8978989b3f75ea",
     "psp/src/set_collision.h": "68962f66332fb29676c164e0de0571f3e132a3c5de1094cd2d9a1e08157c0498",
-    "psp/src/setup_module.h": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15",
+    "psp/src/setup_module.h": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9",
     "psp/src/skatefx.h": "b8f86fa3e633ecb1a84f80739bdd2f2f49de17f44a72fd8bcaa17c554fca8341",
     "psp/src/skatefx.inc": "bd9592429bd9596cbee107e20cb33a3f8ba00bf00ab334cfd8d6b47affd377b9",
     "psp/src/small_spray.h": "4807b49742fbca24b2f66aaedcd81c19b73c355f051ff7c036378b110ecc80db",
@@ -1072,6 +1074,105 @@
       "conversion_receipt_sha256": "bc0f0053eb2751fa0382b2b02393d7408114c57febc071280f84943a42ba49b8",
       "hardware_retested": false,
       "scope": "Two street-prop tables and four Shibuya geometry/sidecar identities change. Native tables match independent Python extraction byte-for-byte. All 42 new movable sign placements match original source meshes; other 1867 objects and texture/mip payloads are unchanged. Sign owners use standard-circle/pickup-wedge visibility and are excluded from immutable occluders. Runtime host tests cover contact, 58 poses, cached transforms, retrigger, sound ownership, suspend and reset; real audio bank tests forbid post-load file reads and allocations and exercise the real worker through host ME transport. Replay algorithms, recipes, replay output identities and the existing PSP replay-fidelity receipt remain unchanged. This is source compatibility review, not fresh hardware or replay validation."
+    },
+    {
+      "change": "Transfer retired setup ME ownership to gameplay and share lifecycle clock defaults",
+      "previous_generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
+      "generator_sha256": "7de6466c7c732822d4c168509f9748a3a27ef027807e2c6c0d0164316d28d081",
+      "sources": {
+        "psp/src/clock_policy.h": {
+          "before_sha256": null,
+          "after_sha256": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4"
+        },
+        "psp/src/me_handoff.h": {
+          "before_sha256": null,
+          "after_sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
+        },
+        "psp/src/me_shared.h": {
+          "before_sha256": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672",
+          "after_sha256": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e"
+        },
+        "psp/src/portable_launcher.c": {
+          "before_sha256": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8",
+          "after_sha256": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8"
+        },
+        "psp/src/portable_setup_me.c": {
+          "before_sha256": "e55dd9a7d95cbffa58f0bc46a60650d2f8e25ce1493abb9147a7178920437864",
+          "after_sha256": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73"
+        },
+        "psp/src/portable_setup_me.h": {
+          "before_sha256": "22251054395747dd85b714c0809382a2f59f443f35dfa86c644f508daa90af9b",
+          "after_sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e"
+        },
+        "psp/src/setup_module.h": {
+          "before_sha256": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15",
+          "after_sha256": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9"
+        }
+      },
+      "hardware_retested": false,
+      "tests": {
+        "test_setup_me": {
+          "log_sha256": "c18e5a0e69d91e4d292e8f8fe4f67536629c5e58dff75a8ba96c4465232d33d1",
+          "result": "OK"
+        },
+        "test_setup_launcher": {
+          "log_sha256": "9a4f8685e75806c12effe14fd764df9979b579649595ca75fd14f70dcf749324",
+          "result": "OK"
+        },
+        "test_startup_module": {
+          "log_sha256": "4d86e94b21262dfad2bbaa7384215d2e5ef91437580c5e7d0e9f94200baf84b1",
+          "result": "OK"
+        },
+        "test_clock_policy": {
+          "log_sha256": "eed09751a3b413ed6df5afd31b06bd20ce34083fb1dc69cbcea493ed7065d127",
+          "result": "OK"
+        },
+        "test_me_handoff": {
+          "log_sha256": "6a801a12479884164b5a7f1da479d217be2bad31917d8b459d623c420247b7a1",
+          "result": "OK"
+        },
+        "test_texture_pipeline": {
+          "log_sha256": "c7273b3f3682fd46672fddf3c784d8c5b3acf4ef064ba6e1fa2b4283ae5d4d72",
+          "result": "OK"
+        },
+        "test_browser_entry": {
+          "log_sha256": "7a294c500d8dd81e3fb2b6fc7cde0845f9339c2f692491fe93f756fdbf7976bc",
+          "result": "OK"
+        },
+        "test_native_install": {
+          "log_sha256": "d9ca37f4b9ba7f8c8a9c6bbe90954ce9127b48bbe54f7643ba4632aa6d9521b2",
+          "result": "OK (skipped=33)"
+        },
+        "test_native_title": {
+          "log_sha256": "47457ab8c8587db6634472c75d66e55bd99d138c996ba31137955fbada2d9d81",
+          "result": "OK"
+        },
+        "test_native_title_session": {
+          "log_sha256": "6a996402b4bd561f237c51683c6a1e3fb7352aaf873804275eea91663980e523",
+          "result": "OK"
+        },
+        "test_native_pose": {
+          "log_sha256": "73323552a96eeda60c19fd863d10e1e23fb1674568d2717ed89908a4d086f10f",
+          "result": "OK (skipped=2)"
+        },
+        "test_native_pose_endpoints": {
+          "log_sha256": "cb8afe275f1efa0c6efad67a29f408e56b9a276a6e392ef41a345913143c1ac9",
+          "result": "OK (skipped=1)"
+        },
+        "test_replay_copy": {
+          "log_sha256": "05652a99cf76eef71e5a7c12e2b967fd21c9514716a2a0a4d6bef360ee203025",
+          "result": "OK"
+        },
+        "test_replay_pack": {
+          "log_sha256": "bba7ca1c23a8b78ab4c3faf79035ba275b624f56979b29ceef3da362cfb1ed64",
+          "result": "OK (skipped=1)"
+        },
+        "test_replay_identity": {
+          "log_sha256": "723b37f919a7d80a06426be5ce3ab8dc4ad05c9703b513822bc42b21f98b281c",
+          "result": "OK"
+        }
+      },
+      "scope": "Only converter lifecycle, shared mailbox bookkeeping and clock selection change. New receipt uses existing mailbox padding; worker inputs, results, cache ranges and native replay/conversion algorithms are unchanged. Synthetic sanitizer and available native conversion regression tests pass; optional asset-dependent tests skipped as recorded. Expected asset and replay output identities, recipes and existing PSP replay-fidelity receipt are unchanged. This is source compatibility review, not a new full-disc conversion or hardware-frequency validation."
     }
   ],
   "validation": {

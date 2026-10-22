@@ -1,5 +1,6 @@
 #ifndef JGR_ME_SHARED_H
 #define JGR_ME_SHARED_H
+#include "me_handoff.h"
 /* Shared Media Engine mailbox with an uncached-only, isolated
    control line. The kernel helper stops polling user memory before exit. */
 typedef struct {
@@ -13,6 +14,7 @@ typedef struct {
        audio request or completion. One bounded chunk, then check audio. */
     volatile unsigned bg_state,bg_func,bg_param,bg_chunks;
     volatile unsigned bg_cycles,bg_max_cycles;
+    volatile unsigned power_handoff;
 } __attribute__((aligned(64))) JgrMeShared;
 #define JGR_ME_BG_IDLE 0u
 #define JGR_ME_BG_PENDING 1u

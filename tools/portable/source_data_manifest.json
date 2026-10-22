@@ -707,6 +707,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/clock_policy.h",
+      "kind": "portable_implementation",
+      "review": "Shared PSP setup/startup/resume clock policy preserving reported higher or unknown clocks; before/after setter telemetry, with no frame-level polling or private firmware API.",
+      "sha256": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4"
+    },
+    {
       "path": "psp/src/collide.c",
       "sha256": "7c17f80524cb313844efdde87857afa33747ccf0491a0e57c2e644cd9d9caf36",
       "kind": "portable_implementation",
@@ -2529,7 +2535,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
+      "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
       "kind": "mixed_implementation",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
       "fragments": [
@@ -2667,15 +2673,21 @@
     },
     {
       "path": "psp/src/me.c",
-      "sha256": "9e6da52516a5214b0e915d4c09fb9b1a13954b42705f02fc52cb5bd5cfa59014",
+      "sha256": "43596a30b152909cdbdc2b3865a1d2e8b83d5f47f12891b63ee962b0c7c43ce4",
       "kind": "portable_implementation",
-      "review": "Media Engine queue/module interface and bundled helper path selection."
+      "review": "Media Engine queue/module interface and bundled helper selection; consumes one-shot setup retirement receipt before starting the gameplay helper."
     },
     {
       "path": "psp/src/me.h",
       "sha256": "c1f35a89e052bce9d743a74b7aa149a99dceae4955a9084211bee20a2a425762",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/me_handoff.h",
+      "kind": "portable_implementation",
+      "review": "Project-authored scalar same-executable ME retirement receipt constants; no pointers, persistent state or firmware data.",
+      "sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
     },
     {
       "path": "psp/src/me_protocol.h",
@@ -2685,7 +2697,7 @@
     },
     {
       "path": "psp/src/me_shared.h",
-      "sha256": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672",
+      "sha256": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e",
       "kind": "portable_implementation",
       "review": "Shared Media Engine job and transfer interfaces."
     },
@@ -3870,9 +3882,9 @@
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "sha256": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8",
+      "sha256": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8",
       "kind": "portable_implementation",
-      "review": "Project-authored synchronous converter module entry and stop exports, callback retirement, helper shutdown and libc heap release; no executable replacement or game payload."
+      "review": "Synchronous converter entry, callback/helper retirement and heap release; publishes scalar ME receipt after teardown and uses shared lifecycle clock policy."
     },
     {
       "path": "psp/src/portable_misc.c",
@@ -4380,15 +4392,15 @@
     },
     {
       "path": "psp/src/portable_setup_me.c",
-      "sha256": "e55dd9a7d95cbffa58f0bc46a60650d2f8e25ce1493abb9147a7178920437864",
+      "sha256": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73",
       "kind": "portable_implementation",
-      "review": "Setup-only Media Engine transport/interface: one borrowed aligned job, cache publication, ping, suspend/cancel fences and unload before executable handoff."
+      "review": "Setup-only ME transport, borrowed-range cache publication and cancellation fences; publishes ownership receipt only after helper retirement."
     },
     {
       "path": "psp/src/portable_setup_me.h",
-      "sha256": "22251054395747dd85b714c0809382a2f59f443f35dfa86c644f508daa90af9b",
+      "sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e",
       "kind": "portable_implementation",
-      "review": "Setup-only Media Engine transport/interface: one borrowed aligned job, cache publication, ping, suspend/cancel fences and unload before executable handoff."
+      "review": "Setup-only ME transport interface, cache/fence contract and scalar helper retirement receipt."
     },
     {
       "path": "psp/src/portable_stage.c",
@@ -5172,9 +5184,9 @@
     },
     {
       "path": "psp/src/setup_module.h",
-      "sha256": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15",
+      "sha256": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9",
       "kind": "portable_implementation",
-      "review": "Project-authored plain-data ABI for synchronous converter invocation; no game payload."
+      "review": "Project-authored plain-data converter ABI including host-owned completion and ME retirement receipt outputs; no game payload."
     },
     {
       "path": "psp/src/shibuya_door_data.inc",
@@ -8232,9 +8244,9 @@
     },
     {
       "path": "psp/src/startup_module.c",
-      "sha256": "9050c1ce60389e124c5dc86e927835e0a4167b8c39d841c9736277ea99ffa2f5",
+      "sha256": "6965d7e7001b7d4f25d046da4d12aa9698ba07f3e0cfffc7e5467483e1a33ef5",
       "kind": "portable_implementation",
-      "review": "Project-authored pre-libc receipt check, verified PRX extraction and synchronous load/stop/unload; SDK calls and bundle metadata only."
+      "review": "Pre-libc asset receipt check, verified converter extraction/load/stop/unload and one-shot resident ME handoff; SDK calls and project metadata only."
     },
     {
       "path": "psp/src/story.c",

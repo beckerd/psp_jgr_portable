@@ -954,7 +954,7 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "a48b35abd2136d9daee42a15635c26138a5114b1ebb58c459b132b4bf1eab95d",
+      "sha256": "708e04ab54a13102da00d74f43ebe0329ef1a3f217fc933f73da4d4762013c22",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper."
     },
     {
@@ -976,6 +976,11 @@
       "path": "psp/src/char_vehicle_shadows.inc",
       "sha256": "bdbdd0d13f9179a579b8389c006dec969519f9cf4c18ff82cff0056f7f012149",
       "review": "Once-per-load traffic/event/movie vehicle-shadow correction, with complete selection validation, bone scale compensation and unchanged body/material/animation bytes."
+    },
+    {
+      "path": "psp/src/clock_policy.h",
+      "review": "Shared PSP setup/startup/resume clock policy preserving reported higher or unknown clocks; before/after setter telemetry, with no frame-level polling or private firmware API.",
+      "sha256": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4"
     },
     {
       "path": "psp/src/gameplay_audio_preload.c",
@@ -1014,8 +1019,13 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
+      "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
+    },
+    {
+      "path": "psp/src/me_handoff.h",
+      "review": "Project-authored scalar same-executable ME retirement receipt constants; no pointers, persistent state or firmware data.",
+      "sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
     },
     {
       "path": "psp/src/radio_ui.h",
@@ -1298,6 +1308,11 @@
       "review": "Builds and runs the bus-paint host regression with ASan/UBSan against user-prepared assets."
     },
     {
+      "path": "psp/tests/test_clock_policy.py",
+      "review": "Synthetic sanitizer tests of default, higher, unknown, failed and firmware-overridden clock requests; no hardware-frequency claim.",
+      "sha256": "3fe0aab3c6d420be82a1fdbf4e50989dce9ddf34a77ca5f0a4b4fb42ff8ef571"
+    },
+    {
       "path": "psp/tests/test_enemy_audio_preload.py",
       "sha256": "72d00761ab648fbd2b1fd1cef3953f95b5c84b8af1dfde423bea9cd25a27f23c",
       "review": "Explicit JGR_TEST_ASSETS selection and CPU/ME host lifetime coverage using read-only prepared audio banks and runtime tables."
@@ -1316,6 +1331,11 @@
       "path": "psp/tests/test_gang_navigation.py",
       "sha256": "c41a198d459e94d4fb9a7acdb3b06e5ad40be4850aa2bc181fbf372463711df4",
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
+    },
+    {
+      "path": "psp/tests/test_me_handoff.py",
+      "review": "Production power-handler ownership tests across independent setup/game helper lifetimes, including live-owner rejection, failures and suspend/resume; mocked hardware events.",
+      "sha256": "8307c7072ae5248371c2ded332c2c0091c5275a499a71016605df09f3a943753"
     },
     {
       "path": "psp/tests/test_me_stub.py",
@@ -1434,12 +1454,12 @@
     },
     {
       "path": "psp/tools/meprx/Makefile",
-      "sha256": "69940636b392d2032dd375a25274246f76460bf91d3ce4233ca8e00b7271ee10",
+      "sha256": "114f89652e793fd59becad88a86d90a953c6f4cc6fb0f4ad5a1743fe19dc40d9",
       "review": "Build rules for the Media Engine helper module."
     },
     {
       "path": "psp/tools/meprx/main.c",
-      "sha256": "d9e84171fa5e8c1b343ffd263b6b66e70ef152462c928a1004524d25150e3eb1",
+      "sha256": "f6110ac4df35af379f616e5eb196b622bc2e2d92cdae76b58192c15030eb5bd6",
       "review": "Media Engine initialization, work dispatch, cache synchronization, and power-event handling."
     },
     {
@@ -1449,8 +1469,8 @@
     },
     {
       "path": "psp/tools/meprx/power.inc",
-      "sha256": "f88f04ffffbfb110d933eb959b2a55adf57638ec07272baf3b2c9dc45e76f6d3",
-      "review": "PSP power-function import declarations used by the Media Engine module."
+      "sha256": "b48dc3ff53082c0b280b4f0bbe59e0ddfba814a461b570edc3d61b9b7cad95f7",
+      "review": "Project-authored ME power-handler ownership, physical suspend fence and validated same-EBOOT setup-to-game transfer; rejects unknown or live owners."
     },
     {
       "path": "requirements-portable.txt",
@@ -1459,7 +1479,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "41f4bc9eba30557032bee49f53a84d2626bcd17043296e402cfa4899034a9ee9",
+      "sha256": "bde417d23c7078488dbe3ae6db162a64e6c08a2eec05d770c7eba814537fabbe",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -1749,7 +1769,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "d095956803b3674e6efca87549107b047060a84e519e1da41b8a09e396814d4f",
+      "sha256": "043ed0d010f839e2e2d91b7344fa8d4a1ca95fedc0dd12199aac9a87ba117837",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -1819,7 +1839,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "7bd6a6b8c3174eaf7a540fff212cc4199b2f0fbb205ce943f89a47385f8dcb8d",
+      "sha256": "bbaa2b1a7d1ca2a971c781b6401fdacc9aaec7c75e15c98268b95ed30991e7f5",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2094,7 +2114,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "3bf583afad21d2fd7a4f99ea01d36a57ac50cda27a8949d6a1cccf1c62f42d7f",
+      "sha256": "5368b3f08ad15f0e106d7c4389895da9059c660954c0400fd44f39585e03568c",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2434,12 +2454,12 @@
     },
     {
       "path": "tools/portable/test_setup_launcher.py",
-      "sha256": "c7740e32ea5ef90b94e8674bbafad0af97afbbf4d0988244b41bcea9dcb8e720",
+      "sha256": "76c76987cef52f00cc757f5ee46767daf9031c6646b642efd8815a6f75d5a0f2",
       "review": "Synthetic converter module lifecycle tests covering worker fences, callback cleanup, heap release, failures and cancellation."
     },
     {
       "path": "tools/portable/test_setup_me.py",
-      "sha256": "94daf0fd593279d8e586dfed47361788562a620972de8768608dc7ad75bad2d6",
+      "sha256": "39863eccec81f0c7fbc947b15415d55903f1f5fad5f80dc6bfab822bbf9277a8",
       "review": "Tests setup Media Engine ownership, cache synchronization, and failure handling."
     },
     {
@@ -2509,7 +2529,7 @@
     },
     {
       "path": "tools/portable/test_startup_module.py",
-      "sha256": "2631ef3219bac12e18efb86037acc7794db6a9148db5a58e238669088a41ef94",
+      "sha256": "fb073fa6a9f323d3029fffb0a217dedb9cf29341c44b7888e46fb27f098eae09",
       "review": "Synthetic host tests for pre-libc startup selection, converter integrity and module failure cleanup; no original asset data."
     },
     {

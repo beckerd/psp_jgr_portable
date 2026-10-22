@@ -13,9 +13,13 @@
 #include "setup_module.h"
 #include "portable_asset_identity.h"
 #include "portable_crc32.h"
+#include "me_handoff.h"
 
 static int boot_status;
+static unsigned boot_me_handoff;
 int startup_module_status(void){return boot_status;}
+unsigned startup_module_take_me_handoff(void)
+{unsigned receipt=boot_me_handoff;boot_me_handoff=0;return receipt;}
 static unsigned word(const unsigned char *p)
 {return p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16|(unsigned)p[3]<<24;}
 static char *append(char *p,const char *s)
@@ -132,7 +136,8 @@ static int prepare(const char *root)
     trace(root,"converter.load",module);
     if(module<0){sceIoRemove(file);return module;}
     volatile int completed=JGR_SETUP_PENDING;
-    JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,{0},&completed};
+    volatile unsigned me_handoff=0;
+    JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,{0},&completed,&me_handoff};
     memcpy(args.root,root,strlen(root)+1);
     int status=0;
     /* module_start only creates the worker. Use the firmware's normal start
@@ -152,6 +157,8 @@ static int prepare(const char *root)
     sceIoRemove(file);
     if(result<0)return result;
     if(status<0)return status;
+    if(!completed && me_handoff==JGR_ME_POWER_RETIRED)boot_me_handoff=me_handoff;
+    trace(root,"converter.me_handoff",(int)boot_me_handoff);
     return completed;
 }
 extern void __real___libcglue_init(int,char **);

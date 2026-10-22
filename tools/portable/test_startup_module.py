@@ -1,6 +1,7 @@
 """Exercise pre-libc selection, verified extraction and synchronous module lifetime."""
 from pathlib import Path
 import struct
+import re
 import subprocess
 import tempfile
 import unittest
@@ -37,6 +38,8 @@ int sceKernelStartModule(int id,unsigned bytes,void *p,int *status,SceKernelSMOp
  assert(!libc_started&&id==12&&bytes==sizeof(JgrSetupModuleArgs)&&!o);
  JgrSetupModuleArgs *a=p;assert(a->abi==JGR_SETUP_MODULE_ABI&&!strcmp(a->root,"ms0:/PSP/GAME/JGR"));
  assert(*a->result==JGR_SETUP_PENDING);starts++;
+ assert(a->me_handoff && !*a->me_handoff);
+ *a->me_handoff=scenario==13?0:scenario==14?0xdeadbeefu:JGR_ME_POWER_RETIRED;
  if(scenario==3)return -43;
  if(scenario==4){*status=-44;return 0;}
  pending=a->result;
@@ -52,6 +55,8 @@ int main(int argc,char **argv){
  if(scenario==12)args[0]="ms0:/PSP/GAME/JGR/not-eboot";
  __wrap___libcglue_init(1,args);
  assert(libc_started==1&&startup_module_status()==expected);
+ assert(startup_module_take_me_handoff()==(scenario==0?JGR_ME_POWER_RETIRED:0));
+ assert(!startup_module_take_me_handoff());
  int wanted=!(scenario==1||scenario==9||scenario==10||scenario==11||scenario==12);
  assert(loads==wanted&&starts==(wanted&&scenario!=2));
  assert(stops==(wanted&&scenario!=2&&scenario!=3&&scenario!=4));
@@ -76,7 +81,7 @@ class StartupModule(unittest.TestCase):
             exe=root/'driver'
             subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-O1','-g','-fsanitize=address,undefined',
                             '-I'+str(root),'-I'+str(ROOT/'psp/src'),str(root/'driver.c'),'-o',str(exe)],check=True)
-            for scenario,expected in enumerate([0,0,-42,-43,-44,-10,-46,-47,-18,-1,-1,-1,-1]):
+            for scenario,expected in enumerate([0,0,-42,-43,-44,-10,-46,-47,-18,-1,-1,-1,-1,0,0]):
                 with self.subTest(scenario=scenario):
                     case=root/str(scenario);game=case/'PSP/GAME/JGR';game.mkdir(parents=True)
                     data=bytearray(pbp())
@@ -85,7 +90,11 @@ class StartupModule(unittest.TestCase):
                     (game/'EBOOT.PBP').write_bytes(data)
                     if scenario==1:
                         cache=game/'data/cache';cache.mkdir(parents=True)
-                        (cache/'assets.checked').write_text('JGR_CHECKED 1\nb1827734 2 1894 1234abcd\n')
+                        identity=(ROOT/'psp/src/portable_asset_identity.h').read_text()
+                        crc=int(re.search(r'JGR_ASSET_MANIFEST_CRC32\s+0x([0-9a-fA-F]+)',identity)[1],16)
+                        layout=int(re.search(r'JGR_ASSET_LAYOUT_VERSION\s+(\d+)',identity)[1])
+                        count=int(re.search(r'JGR_ASSET_FILE_COUNT\s+(\d+)',identity)[1])
+                        (cache/'assets.checked').write_text(f'JGR_CHECKED 1\n{crc:08x} {layout} {count} 1234abcd\n')
                     subprocess.run([str(exe),str(scenario),str(expected)],cwd=case,check=True)
                     if scenario in (9,10,11):self.assertFalse((game/'data/cache/setup.prx').exists())
 if __name__=='__main__':unittest.main()

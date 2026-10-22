@@ -959,8 +959,8 @@
     },
     {
       "path": "psp/Makefile",
-      "bytes": 6722,
-      "sha256": "a48b35abd2136d9daee42a15635c26138a5114b1ebb58c459b132b4bf1eab95d"
+      "bytes": 6739,
+      "sha256": "708e04ab54a13102da00d74f43ebe0329ef1a3f217fc933f73da4d4762013c22"
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1306,6 +1306,11 @@
       "path": "psp/src/clip_math.h",
       "bytes": 8929,
       "sha256": "2a93776696c428c278b8ed271dc66b624626e64a601b233498b09b57b4169137"
+    },
+    {
+      "path": "psp/src/clock_policy.h",
+      "bytes": 1230,
+      "sha256": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4"
     },
     {
       "path": "psp/src/collide.c",
@@ -2044,18 +2049,23 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 521464,
-      "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7"
+      "bytes": 521356,
+      "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50"
     },
     {
       "path": "psp/src/me.c",
-      "bytes": 10927,
-      "sha256": "9e6da52516a5214b0e915d4c09fb9b1a13954b42705f02fc52cb5bd5cfa59014"
+      "bytes": 11179,
+      "sha256": "43596a30b152909cdbdc2b3865a1d2e8b83d5f47f12891b63ee962b0c7c43ce4"
     },
     {
       "path": "psp/src/me.h",
       "bytes": 1451,
       "sha256": "c1f35a89e052bce9d743a74b7aa149a99dceae4955a9084211bee20a2a425762"
+    },
+    {
+      "path": "psp/src/me_handoff.h",
+      "bytes": 440,
+      "sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
     },
     {
       "path": "psp/src/me_protocol.h",
@@ -2064,8 +2074,8 @@
     },
     {
       "path": "psp/src/me_shared.h",
-      "bytes": 1202,
-      "sha256": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672"
+      "bytes": 1263,
+      "sha256": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e"
     },
     {
       "path": "psp/src/message_audio.inc",
@@ -2554,8 +2564,8 @@
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "bytes": 5004,
-      "sha256": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8"
+      "bytes": 5535,
+      "sha256": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8"
     },
     {
       "path": "psp/src/portable_misc.c",
@@ -2979,13 +2989,13 @@
     },
     {
       "path": "psp/src/portable_setup_me.c",
-      "bytes": 9624,
-      "sha256": "e55dd9a7d95cbffa58f0bc46a60650d2f8e25ce1493abb9147a7178920437864"
+      "bytes": 9837,
+      "sha256": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73"
     },
     {
       "path": "psp/src/portable_setup_me.h",
-      "bytes": 2309,
-      "sha256": "22251054395747dd85b714c0809382a2f59f443f35dfa86c644f508daa90af9b"
+      "bytes": 2428,
+      "sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e"
     },
     {
       "path": "psp/src/portable_stage.c",
@@ -3414,8 +3424,8 @@
     },
     {
       "path": "psp/src/setup_module.h",
-      "sha256": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15",
-      "bytes": 544
+      "bytes": 579,
+      "sha256": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9"
     },
     {
       "path": "psp/src/shibuya_gates.c",
@@ -5699,8 +5709,8 @@
     },
     {
       "path": "psp/src/startup_module.c",
-      "sha256": "9050c1ce60389e124c5dc86e927835e0a4167b8c39d841c9736277ea99ffa2f5",
-      "bytes": 8608
+      "bytes": 8971,
+      "sha256": "6965d7e7001b7d4f25d046da4d12aa9698ba07f3e0cfffc7e5467483e1a33ef5"
     },
     {
       "path": "psp/src/story.c",
@@ -6078,6 +6088,11 @@
       "sha256": "96187acd38c2556db21f87e51115e26d7fd955873655862f6151a90e77999856"
     },
     {
+      "path": "psp/tests/test_clock_policy.py",
+      "bytes": 2833,
+      "sha256": "3fe0aab3c6d420be82a1fdbf4e50989dce9ddf34a77ca5f0a4b4fb42ff8ef571"
+    },
+    {
       "path": "psp/tests/test_enemy_audio_preload.py",
       "bytes": 1525,
       "sha256": "72d00761ab648fbd2b1fd1cef3953f95b5c84b8af1dfde423bea9cd25a27f23c"
@@ -6096,6 +6111,11 @@
       "path": "psp/tests/test_gang_navigation.py",
       "bytes": 1564,
       "sha256": "c41a198d459e94d4fb9a7acdb3b06e5ad40be4850aa2bc181fbf372463711df4"
+    },
+    {
+      "path": "psp/tests/test_me_handoff.py",
+      "bytes": 5110,
+      "sha256": "8307c7072ae5248371c2ded332c2c0091c5275a499a71016605df09f3a943753"
     },
     {
       "path": "psp/tests/test_me_stub.py",
@@ -6214,13 +6234,13 @@
     },
     {
       "path": "psp/tools/meprx/Makefile",
-      "bytes": 763,
-      "sha256": "69940636b392d2032dd375a25274246f76460bf91d3ce4233ca8e00b7271ee10"
+      "bytes": 786,
+      "sha256": "114f89652e793fd59becad88a86d90a953c6f4cc6fb0f4ad5a1743fe19dc40d9"
     },
     {
       "path": "psp/tools/meprx/main.c",
-      "bytes": 4835,
-      "sha256": "d9e84171fa5e8c1b343ffd263b6b66e70ef152462c928a1004524d25150e3eb1"
+      "bytes": 4880,
+      "sha256": "f6110ac4df35af379f616e5eb196b622bc2e2d92cdae76b58192c15030eb5bd6"
     },
     {
       "path": "psp/tools/meprx/me_stub.S",
@@ -6229,8 +6249,8 @@
     },
     {
       "path": "psp/tools/meprx/power.inc",
-      "bytes": 3293,
-      "sha256": "f88f04ffffbfb110d933eb959b2a55adf57638ec07272baf3b2c9dc45e76f6d3"
+      "bytes": 3744,
+      "sha256": "b48dc3ff53082c0b280b4f0bbe59e0ddfba814a461b570edc3d61b9b7cad95f7"
     },
     {
       "path": "requirements-portable.txt",
@@ -6239,8 +6259,8 @@
     },
     {
       "path": "tools/portable/README.md",
-      "bytes": 13667,
-      "sha256": "41f4bc9eba30557032bee49f53a84d2626bcd17043296e402cfa4899034a9ee9"
+      "bytes": 14561,
+      "sha256": "bde417d23c7078488dbe3ae6db162a64e6c08a2eec05d770c7eba814537fabbe"
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -6529,8 +6549,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "bytes": 70351,
-      "sha256": "d095956803b3674e6efca87549107b047060a84e519e1da41b8a09e396814d4f"
+      "bytes": 75501,
+      "sha256": "043ed0d010f839e2e2d91b7344fa8d4a1ca95fedc0dd12199aac9a87ba117837"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -6869,8 +6889,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 507379,
-      "sha256": "3bf583afad21d2fd7a4f99ea01d36a57ac50cda27a8949d6a1cccf1c62f42d7f"
+      "bytes": 508099,
+      "sha256": "5368b3f08ad15f0e106d7c4389895da9059c660954c0400fd44f39585e03568c"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -7209,13 +7229,13 @@
     },
     {
       "path": "tools/portable/test_setup_launcher.py",
-      "bytes": 7437,
-      "sha256": "c7740e32ea5ef90b94e8674bbafad0af97afbbf4d0988244b41bcea9dcb8e720"
+      "bytes": 7963,
+      "sha256": "76c76987cef52f00cc757f5ee46767daf9031c6646b642efd8815a6f75d5a0f2"
     },
     {
       "path": "tools/portable/test_setup_me.py",
-      "bytes": 10597,
-      "sha256": "94daf0fd593279d8e586dfed47361788562a620972de8768608dc7ad75bad2d6"
+      "bytes": 11109,
+      "sha256": "39863eccec81f0c7fbc947b15415d55903f1f5fad5f80dc6bfab822bbf9277a8"
     },
     {
       "path": "tools/portable/test_smoke_background.py",
@@ -7284,8 +7304,8 @@
     },
     {
       "path": "tools/portable/test_startup_module.py",
-      "sha256": "2631ef3219bac12e18efb86037acc7794db6a9148db5a58e238669088a41ef94",
-      "bytes": 5296
+      "bytes": 5947,
+      "sha256": "fb073fa6a9f323d3029fffb0a217dedb9cf29341c44b7888e46fb27f098eae09"
     },
     {
       "path": "tools/portable/test_startup_warning.py",
@@ -7397,8 +7417,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
-        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged."
+        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
+        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
       }
     },
     {
@@ -7439,8 +7459,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
-        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged."
+        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
+        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
       }
     },
     {
@@ -7620,8 +7640,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "4b872cfd8319c6b8721d44dcbe272365b129a846c1b075661a5b984eb510d0e7",
-        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged."
+        "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
+        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged."
       }
     },
     {

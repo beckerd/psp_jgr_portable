@@ -58,7 +58,7 @@ install.recipe: ../tools/portable/package.py $(REPLAY_PROFILE_INPUTS)
 .portable-config: portable_config_force
 	@printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' | cmp -s - $@ || printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' > $@
 all: jgr_me.prx jgr_crash.prx
-jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/Makefile src/me_shared.h src/me_protocol.h
+jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/Makefile src/me_shared.h src/me_protocol.h src/me_handoff.h
 	$(MAKE) -C tools/meprx
 	cp tools/meprx/jgr_me.prx $@
 jgr_crash.prx: tools/crashprx/main.c tools/crashprx/exception.S tools/crashprx/Makefile src/crash_shared.h

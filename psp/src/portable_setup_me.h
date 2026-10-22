@@ -37,6 +37,8 @@ int jgr_setup_me_wait(unsigned timeout_us,int *result);
  * requires successful kernel module stop/unload before executable handoff. */
 int jgr_setup_me_cancel(void);
 int jgr_setup_me_shutdown(void);
+/* Zero until every helper has stopped/unloaded; no converter pointer escapes. */
+unsigned jgr_setup_me_handoff(void);
 void jgr_setup_me_note_suspend(void);
 void jgr_setup_me_note_resume(void);
 void jgr_setup_me_note_exit(void);
