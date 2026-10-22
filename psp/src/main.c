@@ -2900,6 +2900,7 @@ int main(int argc,char **argv)
        gameplay and spike captures never format/flush those reports. */
     runtime_verbose=JGR_DIAGNOSTICS && ((autopilot && autopilot!=7) || routetest || endingtest || garagetest || grftest || radiotest || nettest) && !spike_enabled;
     {FILE *f=fixture_fopen("verboseperf","r");if(f){runtime_verbose=JGR_DIAGNOSTICS;fclose(f);}}
+    {FILE *f=fixture_fopen("pedme","r");if(f){int v=1;if(fscanf(f,"%d",&v)!=1)v=1;chars_ped_me_mode(v);fclose(f);}}
     unsigned log_fixture=0;
     if(autopilot){FILE *f=fixture_fopen("logfixture","r");if(f){fscanf(f,"%u",&log_fixture);fclose(f);
         if(log_fixture){if(log_fixture<180)log_fixture=180;runtime_verbose=0;}}}
@@ -3092,6 +3093,8 @@ int main(int argc,char **argv)
                      f.boss_root_us*scale,f.boss_surface_us*scale,f.goji_us*scale,f.attachments_us*scale,f.orbit_parts_us*scale);
              }}
             runtime_log("PERF_PACKET_CACHE capacity_bytes=%u metadata_extra_bytes=%u\n",CHAR_GE_PACKET_BYTES,CHAR_GE_PACKET_EXTRA_BYTES+CHAR_GE_GROUP_METADATA_BYTES);
+            {unsigned m[5];chars_ped_me_profile(m);
+             runtime_log("PERF_PED_ME recorded=%u submitted=%u fallbacks=%u wait_ms=%.3f submit_ms=%.3f\n",m[0],m[1],m[2],m[3]*scale,m[4]*scale);}
             runtime_log("PERF_DRAW other_ms=%.3f sky_ms=%.3f stage_ms=%.3f props_ms=%.3f actors_ms=%.3f effects_ms=%.3f hud_ms=%.3f tags_ms=%.3f\n",
                 p.section_us[GFX_OTHER]*scale,p.section_us[GFX_SKY]*scale,p.section_us[GFX_STAGE]*scale,
                 p.section_us[GFX_PROPS]*scale,p.section_us[GFX_ACTORS]*scale,p.section_us[GFX_EFFECTS]*scale,p.section_us[GFX_HUD]*scale,p.section_us[GFX_TAGS]*scale);
@@ -5977,6 +5980,7 @@ render_bench_redraw:
                 }
             }
             CHAR_WORK_END(CHAR_WORK_OTHER,other_work);
+            chars_ped_me_submit(); /* pedestrians transformed by the Media Engine while the actors above drew */
         }
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);

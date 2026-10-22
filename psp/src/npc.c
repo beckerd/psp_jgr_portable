@@ -867,7 +867,9 @@ void npcs_draw(Npcs *s,Chars *actors,Chars *people,const float view[16],float fo
         s->occlusion_bank==people && s->occlusion_count==s->count && stage_actor_occluders(s->occlusion_stage)>0;
     chars_ped_occlusion_query(ready ? pedestrian_posed_hidden:NULL,(void *)s->occlusion_stage);
     chars_actor_scope_begin(people);
+    chars_ped_me_begin();
     npcs_render(s,actors,people,0,view,focal);
+    chars_ped_me_kick();
     chars_actor_scope_end();
     chars_ped_occlusion_query(NULL,NULL);s->occlusion_count=0;
 }

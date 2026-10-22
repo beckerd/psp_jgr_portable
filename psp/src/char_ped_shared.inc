@@ -33,8 +33,54 @@ void chars_ped_shared_totals(CharPedSharedProfile *out){*out=ped_shared_total;}
 void chars_ped_shared_profile(CharPedSharedProfile *out)
 {*out=ped_shared_window;ped_shared_window=(CharPedSharedProfile){0};}
 #define PED_SHARED_ADD(field,n) do {unsigned amount=(n);ped_shared_window.field+=amount;ped_shared_total.field+=amount;} while(0)
+/* Media Engine pedestrian transform. While the pedestrian loop runs, each
+   eligible pedestrian only allocates its frame-owned vertex buffer and records
+   its truncated bone matrices. One ME background job then transforms and
+   emits every recorded pedestrian while the CPU draws the remaining actors;
+   the material groups are submitted afterwards. The ME runs the scalar
+   reference kernel on the same 24-bit matrix words the VFPU path uses. The
+   ME stub writes its data cache back after every chunk, and the CPU never
+   reads the vertex buffers, so no extra cache maintenance is needed. */
+#ifdef __PSP__
+#include "me.h"
+#endif
+#define PED_ME_MAX_ACTORS 16u
+#define PED_ME_MAX_MATRICES 384u
+typedef struct {
+    const unsigned char *plan;unsigned char *out;
+    unsigned matrix_offset,nbones;
+} PedMeEntry;
+typedef struct {
+    PedMeEntry entry[PED_ME_MAX_ACTORS];
+    float mats[PED_ME_MAX_MATRICES][12] __attribute__((aligned(16)));
+    PedNativePoint world[PED_NATIVE_MAX_POSITIONS] __attribute__((aligned(16)));
+    unsigned count,next,matrices;
+} __attribute__((aligned(64))) PedMeJob;
+static PedMeJob ped_me_job;
+typedef struct {
+    Chars *bank;const unsigned char *plan;unsigned char *out;
+    int fade_active,hull_visible,hull_counted;unsigned fade_colour;
+} PedMeSubmit;
+static PedMeSubmit ped_me_submit_list[PED_ME_MAX_ACTORS];
+static int ped_me_enabled=1,ped_me_collecting,ped_me_pending;
+static unsigned ped_me_recorded,ped_me_submitted,ped_me_fallbacks,ped_me_wait_us,ped_me_submit_us;
+void chars_ped_me_mode(int enabled){ped_me_enabled=!!enabled;}
+void chars_ped_me_profile(unsigned out[5])
+{
+    out[0]=ped_me_recorded;out[1]=ped_me_submitted;out[2]=ped_me_fallbacks;out[3]=ped_me_wait_us;out[4]=ped_me_submit_us;
+    ped_me_recorded=ped_me_submitted=ped_me_fallbacks=ped_me_wait_us=ped_me_submit_us=0;
+}
+static void ped_me_drain(void)
+{
+    ped_me_collecting=0;
+#ifdef __PSP__
+    if(ped_me_pending){unsigned a,b,c;while(me_background_wait(&a,&b,&c)<0)sceKernelDelayThread(1000);}
+#endif
+    ped_me_pending=0;ped_me_job.count=ped_me_job.next=ped_me_job.matrices=0;
+}
 static void forget_ped_shared(const Chars *c)
 {
+    ped_me_drain();
     if(ped_native_bank==c){ped_native_bank=NULL;ped_native_bytes=0;ped_native_status=0;}
 }
 static unsigned ped_native_hash_bytes(unsigned h,const void *ptr,unsigned n)
@@ -332,6 +378,118 @@ static void ped_native_emit_recovery(unsigned *out,const PedNativeAttribute *a,u
         out[3]=x;out[4]=y;out[5]=z;
     }
 }
+#ifdef __PSP__
+/* Runs on the Media Engine: one pedestrian per chunk, scalar FPU only, no
+   calls outside this translation unit, writes only the job and its buffer. */
+static int ped_me_chunk(int arg)
+{
+    PedMeJob *job=(PedMeJob *)(uintptr_t)arg;
+    if(job->next>=job->count)return 1;
+    const PedMeEntry *e=job->entry+job->next;
+    const PedNativePlan *p=(const PedNativePlan *)e->plan;const unsigned char *blob=e->plan;
+    const PedNativePoint *positions=(const PedNativePoint *)(blob+p->positions);
+    const PedNativeRun *runs=(const PedNativeRun *)(blob+p->runs);
+    const PedNativeAttribute *a=(const PedNativeAttribute *)(blob+p->attributes);
+    const float (*mats)[12]=(const float (*)[12])job->mats+e->matrix_offset;
+    for(unsigned r=0;r<p->nruns;r++) {
+        const PedNativeRun *run=runs+r;const float *m=mats[run->owner];
+        for(unsigned i=run->first;i<run->first+run->count;i++)ped_native_scalar(m,&positions[i].x,job->world+i);
+    }
+    unsigned *out=(unsigned *)e->out;
+    for(unsigned i=0;i<p->nvertices;i++,out+=6) {
+        const PedNativePoint *w=job->world+a[i].position;
+        unsigned x,y,z;memcpy(&x,&w->x,4);memcpy(&y,&w->y,4);memcpy(&z,&w->z,4);
+        out[0]=a[i].u;out[1]=a[i].v;out[2]=a[i].color;out[3]=x;out[4]=y;out[5]=z;
+    }
+    job->next++;
+    return job->next>=job->count;
+}
+#endif
+/* CPU fallback for a recorded pedestrian (ME unavailable or job cancelled). */
+static void ped_me_cpu_entry(const PedMeEntry *e)
+{
+    const PedNativePlan *p=(const PedNativePlan *)e->plan;const unsigned char *blob=e->plan;
+    const PedNativePoint *positions=(const PedNativePoint *)(blob+p->positions);
+    const PedNativeRun *runs=(const PedNativeRun *)(blob+p->runs);
+    const PedNativeAttribute *a=(const PedNativeAttribute *)(blob+p->attributes);
+    const float (*mats)[12]=(const float (*)[12])ped_me_job.mats+e->matrix_offset;
+    for(unsigned r=0;r<p->nruns;r++) {
+        const PedNativeRun *run=runs+r;
+        for(unsigned i=run->first;i<run->first+run->count;i++)ped_native_scalar(mats[run->owner],&positions[i].x,ped_native_world+i);
+    }
+    ped_native_emit_reference((unsigned *)e->out,a,p->nvertices);
+}
+void chars_ped_me_begin(void){ped_me_drain();ped_me_collecting=ped_me_enabled;}
+void chars_ped_me_kick(void)
+{
+    ped_me_collecting=0;
+    if(!ped_me_job.count)return;
+    ped_me_job.next=0;
+#ifdef __PSP__
+    if(ped_me_enabled && me_available() && me_background_begin(ped_me_chunk,(int)(uintptr_t)&ped_me_job)){ped_me_pending=1;return;}
+#endif
+    for(unsigned i=0;i<ped_me_job.count;i++)ped_me_cpu_entry(ped_me_job.entry+i);
+    ped_me_fallbacks++;
+}
+void chars_ped_me_submit(void)
+{
+    if(!ped_me_job.count){ped_me_pending=0;return;}
+    if(ped_me_pending) {
+        int complete=0;
+#ifdef __PSP__
+        unsigned chunks=0,ticks=0,maximum=0,begin=JGR_PROFILE_CLOCK();
+        while((complete=me_background_wait(&chunks,&ticks,&maximum))<0)sceKernelDelayThread(1000);
+        ped_me_wait_us+=JGR_PROFILE_CLOCK()-begin;
+#endif
+        ped_me_pending=0;
+        /* A reset-fenced job may have written part of the buffers: redo all of them. */
+        if(!complete){for(unsigned i=0;i<ped_me_job.count;i++)ped_me_cpu_entry(ped_me_job.entry+i);ped_me_fallbacks++;}
+    }
+    unsigned started=render_clock();
+    int saved_fade_active=fade_active;unsigned saved_fade_colour=fade_colour;
+    state_begin();cur_tex=-1;gu_model(ped_identity);
+    for(unsigned k=0;k<ped_me_job.count;k++) {
+        const PedMeSubmit *s=ped_me_submit_list+k;Chars *c=s->bank;
+        const PedNativePlan *p=(const PedNativePlan *)s->plan;const unsigned char *blob=s->plan;
+        const PedNativeGroup *groups=(const PedNativeGroup *)(blob+p->groups);
+        const unsigned short *indices=(const unsigned short *)(blob+p->indices);
+        DrawVert *out=(DrawVert *)s->out;
+        fade_active=s->fade_active;fade_colour=s->fade_colour;fade_blend();
+        int texture_on=-1,cull_on=-1,front_face=-1,texture_setup=0;
+        for(unsigned i=0;i<p->ngroups;i++) {
+            const PedNativeGroup *g=groups+i;
+            if((g->flags&8) && !s->hull_visible) {
+                if(s->hull_counted)lod_profile.hull_triangles+=g->triangles;
+                continue;
+            }
+            int textured=!(g->flags&4),culled=!(g->flags&2) && !getenv_nocull;
+            if(textured!=texture_on) {
+                if(textured)sceGuEnable(GU_TEXTURE_2D);else sceGuDisable(GU_TEXTURE_2D);
+                texture_on=textured;material_applied++;
+            } else material_reused++;
+            if(textured && g->tex!=cur_tex) {
+                if(!texture_setup){bind_tex(c,g->tex);texture_setup=1;}else bind_tex_image(c,g->tex);
+                cur_tex=g->tex;
+            }
+            if(culled!=cull_on) {
+                if(culled)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
+                cull_on=culled;material_applied++;
+            } else material_reused++;
+            int face=(g->flags&8) && getenv_hullcw ? GU_CW:GU_CCW;
+            if(culled && face!=front_face){sceGuFrontFace(face);front_face=face;material_applied++;}
+            else if(culled)material_reused++;
+            ge_submit_draw(g->strip ? GU_TRIANGLE_STRIP:GU_TRIANGLES,VFMT,g->nindices,indices+g->first_index,out+g->first_vertex);
+            c->drawn_tris+=g->triangles;ped_shared_skin_draws++;ped_shared_skin_vertices+=g->nvertices;
+            cpu_skin_batches++;PED_SHARED_ADD(draws,1);PED_SHARED_ADD(triangles,g->triangles);PED_SHARED_ADD(indices,g->nindices);
+        }
+        PED_SHARED_ADD(vertex_bytes,p->nvertices*sizeof(DrawVert));
+    }
+    fade_active=saved_fade_active;fade_colour=saved_fade_colour;
+    state_end();cur_tex=-1;
+    unsigned elapsed=render_clock()-started;PED_SHARED_ADD(submit_us,elapsed);ge_skin_us+=elapsed;ped_me_submit_us+=elapsed;
+    ped_me_submitted+=ped_me_job.count;
+    ped_me_job.count=ped_me_job.next=ped_me_job.matrices=0;
+}
 static int ped_native_eligible(const Chars *c)
 {
     return ge_packets_active && c->vert_stride==28 && !event_actor_material &&
@@ -353,6 +511,21 @@ static int draw_ped_shared(Chars *c,unsigned ci,float mats[][16],RenderMathScope
 #if defined(__PSP__) || defined(JGR_TEST_PED_LIST)
     if(bytes+p->ngroups*256u+64u*1024u>gfx_list_available())goto fallback;
 #endif
+    if(ped_me_collecting && ped_me_job.count<PED_ME_MAX_ACTORS && !recovery_active &&
+       ped_me_job.matrices+p->nbones<=PED_ME_MAX_MATRICES) {
+        /* Record the truncated bone matrices and the frame-owned output buffer; the
+           Media Engine job transforms and emits this pedestrian after the loop. */
+        for(unsigned b=0;b<p->nbones;b++)ped_native_matrix(ped_me_job.mats[ped_me_job.matrices+b],mats[b]);
+        render_math_scope_end(math);
+        unsigned char *me_out=sceGuGetMemory(bytes);if(!me_out)goto fallback;
+        PedMeEntry *e=ped_me_job.entry+ped_me_job.count;
+        e->plan=blob;e->out=me_out;e->matrix_offset=ped_me_job.matrices;e->nbones=p->nbones;
+        ped_me_submit_list[ped_me_job.count]=(PedMeSubmit){.bank=c,.plan=blob,.out=me_out,.fade_active=fade_active,
+            .fade_colour=fade_colour,.hull_visible=!getenv_nohull && lod_level!=2,.hull_counted=!getenv_nohull && lod_level==2};
+        ped_me_job.matrices+=p->nbones;ped_me_job.count++;ped_me_recorded++;
+        cpu_skin_vertices+=p->npositions;PED_SHARED_ADD(actors,1);PED_SHARED_ADD(source_vertices,p->source_vertices);
+        PED_SHARED_ADD(unique_positions,p->npositions);return 1;
+    }
     started=render_clock();ped_native_transform(p,mats,math);
     /* Only scalar bounds and integer model-plan preparation separate the
        hierarchy from this transform. Restore before allocation/submission;

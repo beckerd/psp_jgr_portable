@@ -10,4 +10,11 @@ void chars_actor_scope_end(void);
    draw that passed culling; the matrix copy fails for bones it did not pose. */
 unsigned chars_posed_serial(void);
 int chars_posed_matrix(unsigned bone,float out[16]);
+/* Media Engine pedestrian transform: begin before the pedestrian loop, kick
+   after it, submit the recorded pedestrians once the other actors are drawn. */
+void chars_ped_me_begin(void);
+void chars_ped_me_kick(void);
+void chars_ped_me_submit(void);
+void chars_ped_me_mode(int enabled);
+void chars_ped_me_profile(unsigned out[5]); /* recorded submitted fallbacks wait_us submit_us */
 #endif

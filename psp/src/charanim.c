@@ -198,6 +198,7 @@ static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
 static void forget_material_cache(const Chars *c);
 static void forget_ped_shared(const Chars *c);
+static void ped_me_drain(void);
 static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
@@ -277,6 +278,7 @@ void chars_frame_begin(void)
     cel_mixed_frame_bytes=0;final_indexed_reset();
     chars_ped_occlusion_query(NULL,NULL);
     chars_material_cache_scope(NULL,0);
+    ped_me_drain();
     preparation_begin();chars_pose_frame_begin();
     /* Final's zero-page entries remember immutable no-normal classification;
        unlike transient GE vertices they contain no frame-owned pointer. */
