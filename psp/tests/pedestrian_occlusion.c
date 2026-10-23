@@ -1,0 +1,95 @@
+#include <assert.h>
+#define PSP_SEEK_CUR 1
+#include "../src/npc.c"
+NpcAudioType NPC_AUDIO_TYPES[76];NpcAudioRoute NPC_AUDIO_ROUTES[25];
+static unsigned proxies,cones,dispatches;static int cancelled;
+static int view_testing;static int (*view_step)(void *);static void *view_job;
+static int (*chain_step)(void *);static void *chain_job;static unsigned view_joins;
+int pedestrian_me_begin(int (*step)(void *),void *job,size_t bytes)
+{(void)bytes;assert(view_testing && !view_job);view_step=step;view_job=job;return 1;}
+int pedestrian_me_chain(int (*step)(void *),void *job,size_t bytes)
+{(void)bytes;assert(view_job && !chain_job);chain_step=step;chain_job=job;return 1;}
+int pedestrian_me_finish(void){assert(view_job);view_joins++;while(!view_step(view_job)){}view_job=NULL;
+ if(chain_job){while(!chain_step(chain_job)){}chain_job=NULL;}return 1;}
+void chars_pose_join(void){}
+float player_fsca_sin(int angle){return sinf(angle*(6.283185307f/65536.f));}
+int pedestrian_me_execute(int (*step)(void *),void *job,size_t bytes)
+{
+    (void)bytes;dispatches++;
+    if(cancelled){step(job);return 0;}
+    while(!step(job)){}return 1;
+}
+void chars_ped_occlusion_profile(unsigned out[2]){out[0]=out[1]=0;}
+unsigned stage_ped_proxy_count(const Stage *s){(void)s;return proxies;}
+unsigned stage_actor_occluders(const Stage *s){(void)s;return cones;}
+int stage_ped_proxy_occluded(const Stage *s,const float point[3],unsigned *tested)
+{(void)s;*tested=1;return ((int)point[0]&1)==0;}
+int stage_actor_occluded(const Stage *s,const float center[3],const float extent[3])
+{(void)s;(void)extent;return ((int)center[0]&1)==0;}
+int chars_actor_visible(const Chars *c,int model,const float root[16])
+{(void)c;(void)model;(void)root;return 1;}
+int chars_actor_bounds(const Chars *c,int model,const float root[16],float center[3],float extent[3])
+{(void)c;(void)model;center[0]=root[3];center[1]=root[7];center[2]=root[11];extent[0]=extent[1]=extent[2]=1;return 1;}
+int col_render_occlusion(const Collision *c,const float eye[3],const float target[3],ColRenderOcclusionStats *stats)
+{(void)c;(void)eye;stats->triangle_tests=1;return ((int)target[0]&1)==0?COL_RENDER_BLOCKED:COL_RENDER_CLEAR;}
+int main(void)
+{
+    Ped people[MAX_PED+13]={0};Npcs s={.p=people,.count=MAX_PED+13};Chars bank={.base=(void *)"present"};
+    for(unsigned i=0;i<MAX_PED+13;i++)people[i]=(Ped){.active=i%7!=0,.near=i%5!=0,.list=i%11?0:1000,.pmodel=0,.x=i};
+    for(int mode=0;mode<4;mode++)for(unsigned blockers=0;blockers<2;blockers++)for(cancelled=0;cancelled<2;cancelled++) {
+        npcs_occlusion_mode(mode);proxies=cones=blockers;dispatches=0;
+        NpcOcclusionProfile discarded;npcs_occlusion_profile(&discarded);
+        npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
+        unsigned candidates=0,hidden=0;int needed=mode==NPC_OCCLUSION_AGGRESSIVE || (mode && blockers);
+        for(unsigned i=0;i<MAX_PED+13;i++) {
+            int eligible=people[i].active && people[i].near && people[i].list<1000;
+            candidates+=eligible;
+            if(i<MAX_PED){int blocked=eligible && needed && !(i&1);hidden+=blocked;assert(pedestrian_hidden(&s,&bank,i)==blocked);}
+        }
+        NpcOcclusionProfile p;npcs_occlusion_profile(&p);
+        assert(dispatches==(unsigned)needed && p.candidates==candidates && p.hidden==hidden && p.kept==candidates-hidden);
+    }
+    view_testing=1;proxies=cones=0;npcs_occlusion_mode(NPC_OCCLUSION_PROXIES);
+    for(unsigned i=0;i<MAX_PED+13;i++)people[i]=(Ped){.active=i<62,.seen=1,.visible=1,.near=1,.pmodel=0,.z=10};
+    float view[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    npcs_view_begin(&s,view,0x3555,480.f/272.f);
+    assert(view_job && people[0].near); /* old fields retained while independent CPU work runs */
+    npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
+    assert(!view_job && !people[0].near && !people[0].visible);
+    /* Production update entry points retain street inputs across independent
+       work, but commit before the next tick and before a street-list edit. */
+    s.count=62;
+    for(unsigned i=0;i<62;i++)people[i]=(Ped){.active=1,.seen=1,.visible=1,.nwp=1};
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    assert(view_job && people[0].frame==0);
+    npcs_set_list(&s,1001,1);assert(view_job && people[0].frame==0);
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    assert(view_job && people[0].frame==1);
+    npcs_set_list(&s,0,0);assert(!view_job && people[0].frame==2 && !people[0].active);
+    npcs_set_list(&s,0,1);people[0].seen=1;
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    assert(view_job && people[0].frame==0);npcs_update_finish();
+    assert(!view_job && people[0].frame==1);
+    npcs_update(&s,NULL,1.f/30.f,0,0,0,0);
+    assert(!view_job && people[0].frame==2); /* old API stays synchronous */
+    for(unsigned i=0;i<62;i++)people[i]=(Ped){.active=1,.seen=1,.visible=1,.near=1,.nwp=2,.dir=1,.speed=1,.z=3};
+    for(unsigned i=0;i<62;i++)people[i].wp[1][2]=-20;
+    unsigned before=view_joins;
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    npcs_view_begin(&s,view,0x3555,480.f/272.f);
+    assert(view_job && chain_job && view_joins==before && people[0].z==3 && people[0].frame==0);
+    /* Display wait / city preparation do not consume NPC fields. Even when
+       both worker jobs complete during that interval, commit stays deferred. */
+    while(!view_step(view_job)){}while(!chain_step(chain_job)){}
+    assert(people[0].z==3 && people[0].frame==0);
+    npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
+    assert(!view_job && !chain_job && people[0].z==2 && people[0].frame==1 && people[0].audio_depth==-2);
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);npcs_view_begin(&s,view,0x3555,480.f/272.f);
+    npcs_set_list(&s,0,0);assert(!view_job && !chain_job && !people[0].active);
+    npcs_set_list(&s,0,1);people[0].seen=1;
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);npcs_view_begin(&s,view,0x3555,480.f/272.f);
+    float second[16];memcpy(second,view,sizeof second);second[11]=-100;
+    npcs_view_begin(&s,second,0x3555,480.f/272.f); /* repeated view drains old ownership */
+    assert(view_job && !chain_job);npcs_view_finish();assert(people[0].audio_depth==100-people[0].z);
+    puts("pedestrian empty/compacted occlusion checks passed");return 0;
+}

@@ -243,6 +243,9 @@ static unsigned render_clock(void)
 static int ped_packet_enabled=1,ped_packet_scope;
 static CharPedOcclusionQuery ped_occlusion_query;
 static void *ped_occlusion_context;
+static unsigned ped_occlusion_tested,ped_occlusion_hidden;
+void chars_ped_occlusion_profile(unsigned out[2])
+{out[0]=ped_occlusion_tested;out[1]=ped_occlusion_hidden;ped_occlusion_tested=ped_occlusion_hidden=0;}
 void chars_ped_occlusion_query(CharPedOcclusionQuery query,void *context)
 {ped_occlusion_query=query;ped_occlusion_context=query ? context:NULL;}
 static int ped_transform_mode,ped_transform_active;
@@ -254,6 +257,7 @@ void chars_ped_packet_totals(CharPedPacketProfile *out){*out=ped_packet_total;}
 void chars_ped_packet_profile(CharPedPacketProfile *out)
 {*out=ped_packet_window;ped_packet_window=(CharPedPacketProfile){0};}
 #define PED_PACKET_ADD(field,n) do {unsigned amount=(n);ped_packet_window.field+=amount;ped_packet_total.field+=amount;} while(0)
+static int ped_me_record(Chars *,int,float,float,float,float,int,float,float,const float *,float);
 #include "char_lod.inc"
 void chars_cpu_profile(unsigned out[5])
 {
@@ -289,7 +293,7 @@ void chars_frame_begin(void)
 #endif
     ge_packets_active=1;world_planes=NULL;lod_level=0;
 }
-void chars_frame_end(void){chars_pose_join();ge_packets_active=0;world_planes=NULL;}
+void chars_frame_end(void){ped_me_drain();chars_pose_join();ge_packets_active=0;world_planes=NULL;}
 void chars_world_frustum(const float planes[6][4]){world_planes=planes;}
 void chars_render_profile(unsigned out[4])
 {
@@ -1757,7 +1761,8 @@ static int posed_actor_visible(const Chars *c,const JgcChar *ch,float mats[][16]
             extent[axis]+=.01f+(fabsf(center[axis])+extent[axis])*1e-5f;
             if(!isfinite(center[axis]) || !isfinite(extent[axis]) || extent[axis]<0)return 1;
         }
-        if(ped_occlusion_query(ped_occlusion_context,center,extent))return 0;
+        ped_occlusion_tested++;
+        if(ped_occlusion_query(ped_occlusion_context,center,extent)){ped_occlusion_hidden++;return 0;}
     }
     return 1;
 }

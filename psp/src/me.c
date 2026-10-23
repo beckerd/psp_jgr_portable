@@ -84,29 +84,7 @@ int me_wait(unsigned timeout_us)
     return !timed_out && shared->done && !suspended && !exiting && !shared->stopped;
 }
 int me_result(void){return shared ? shared->result:0;}
-int me_background_begin(int (*chunk)(int),int arg)
-{
-    if(!me_available() || shared->bg_state==JGR_ME_BG_PENDING)return 0;
-    sceKernelDcacheWritebackAll();
-    shared->bg_func=(unsigned)chunk;shared->bg_param=(unsigned)arg;
-    shared->bg_chunks=shared->bg_cycles=shared->bg_max_cycles=0;
-    JGR_ME_SYNC();shared->bg_state=JGR_ME_BG_PENDING;return 1;
-}
-int me_background_wait(unsigned *chunks,unsigned *ticks,unsigned *max_ticks)
-{
-    if(!shared)return 0;
-    unsigned begin=sceKernelGetSystemTimeLow();
-    while(shared->bg_state==JGR_ME_BG_PENDING && !shared->stopped) {
-        if(suspended || exiting) {if(!me_fence())return -1;break;}
-        if(sceKernelGetSystemTimeLow()-begin>100000u) {
-            if(!me_stop())return -1;
-            break;
-        }
-        sceKernelDelayThread(50);
-    }
-    *chunks=shared->bg_chunks;*ticks=shared->bg_cycles;*max_ticks=shared->bg_max_cycles;
-    return shared->bg_state==JGR_ME_BG_DONE && !shared->stopped;
-}
+#include "me_queue.inc"
 void me_note_suspend(void)
 {
     suspended=1;profile.suspends++;

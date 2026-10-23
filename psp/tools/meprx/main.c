@@ -12,27 +12,22 @@ static void me_dcache_wbinv(void)
 {
     for(int i=0;i<8192;i+=64){__builtin_allegrex_cache(0x14,i);__builtin_allegrex_cache(0x14,i);}
 }
+static int me_invoke(unsigned function,unsigned parameter)
+{return ((int (*)(int))function)((int)parameter);}
+static unsigned me_clock(void)
+{unsigned tick;__asm__ volatile("mfc0 %0,$9" : "=r"(tick));return tick;}
+#define JGR_ME_WORK_CACHE me_dcache_wbinv
+#define JGR_ME_WORK_INVOKE me_invoke
+#define JGR_ME_WORK_CLOCK me_clock
+#include "../../src/me_work.h"
 static void __attribute__((noinline,noreturn)) me_loop(volatile JgrMeShared *m)
 {
-    unsigned fcsr,idle=0;
+    unsigned fcsr,idle=0,retained=0;
     __asm__ volatile("cfc1 %0,$31" : "=r"(fcsr));fcsr&=~0xf80u;
     __asm__ volatile("ctc1 %0,$31" : : "r"(fcsr));
     while(m->init && !m->stop) {
-        unsigned lane=jgr_me_work_lane(m);
-        if(!lane){for(int i=0;i<64;i++)__asm__ volatile("nop");if(!(++idle&1023))m->spins++;continue;}
-        if(lane==1) {
-            m->start=0;me_dcache_wbinv();
-            m->result=((int (*)(int))m->func)((int)m->param);
-            me_dcache_wbinv();JGR_ME_SYNC();m->alive++;m->done=1;
-        } else {
-            unsigned begin,end;me_dcache_wbinv();
-            __asm__ volatile("mfc0 %0,$9" : "=r"(begin));
-            int done=((int (*)(int))m->bg_func)((int)m->bg_param);
-            __asm__ volatile("mfc0 %0,$9" : "=r"(end));
-            me_dcache_wbinv();JGR_ME_SYNC();
-            unsigned elapsed=end-begin;m->bg_cycles+=elapsed;
-            if(elapsed>m->bg_max_cycles)m->bg_max_cycles=elapsed;
-            m->bg_chunks++;if(done)m->bg_state=JGR_ME_BG_DONE;
+        if(!jgr_me_work_step(m,&retained)) {
+            for(int i=0;i<64;i++)__asm__ volatile("nop");if(!(++idle&1023))m->spins++;
         }
     }
     for(;;)__asm__ volatile("nop");

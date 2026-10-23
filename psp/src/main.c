@@ -92,6 +92,8 @@
 #include "passagefixture.h"
 #include "rival_spray.h"
 #include "charanim_scope.h"
+#include "pedestrian_me.h"
+#include "npc_me.h"
 #include "pathmission.h"
 #include "traffic_draw.h"
 #include "pathaudio.h"
@@ -146,7 +148,10 @@ static volatile int power_sleeping,power_resumed;
 static SceUID logfd=-1;
 static int spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors,spike_profile_us;
+#include "fps_profile.h"
+static void runtime_fps_dump(const char *reason);
 #include "runtime_log.inc"
+#include "runtime_fps.inc"
 #include "runtime_persistence.inc"
 #include "runtime_profile.inc"
 /* Release health sampling is deliberately independent of performance timers.
@@ -922,6 +927,7 @@ static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float
 /* Rival paint mist: node 15 of the rival's own draw this frame, and whether
    the rival was drawn at all (a rival off screen sprays off screen). */
 static float rival_can_matrix[64][16];static unsigned char rival_can_valid[64],rival_drawn[64];
+static int probe_pedme_alt,probe_pedme_mode=1; /* ped_me measurement: which pedestrian path the current verbose interval uses */
 static int player_audio_selection=-1;
 static int world_audio_selection=-1;
 static void level_player_spatial(void *context)
@@ -983,6 +989,7 @@ static void traffic_release(Level *L,int keep_models)
 static void traffic_free(Level *L){traffic_release(L,0);}
 static void level_unload(Level *L)
 {
+    npcs_update_finish(); /* retire borrowed geometry and sound owners first */
     gameplay_audio_preload_finish(NULL);
     result_camera_free(&L->result_camera);L->follow.result_tracks=NULL;
     failure_models_free(&failure_models);
@@ -1192,6 +1199,7 @@ static void level_surface_contact(void *ctx,int triangle)
 {Level *L=ctx;shibuya_gates_contact(L->gates,triangle);city_openings_surface(L->openings,triangle);}
 static int level_final_tick(void *ctx)
 {
+    npcs_update_finish();
     Level *L=ctx;const SceneCamera *view=&L->follow.view;
     /* Final Groove replaces traffic_tick, which normally publishes this
        listener. Use the preceding source camera just as the city does. */
@@ -1207,6 +1215,8 @@ static void level_bind_final_player(Level *L)
 }
 static int traffic_tick(void *ctx)
 {
+    /* Ground queries borrow the current moving surfaces until this point. */
+    npcs_update_finish();
     Level *L=ctx;float feet[3]={L->pl.x,L->pl.y,L->pl.z};
     L->pl.water_enabled=L->id==2 && !L->zerr;
     L->pl.water_area=L->zerr ? -1:zone_area(&L->zones,L->cur_zone);
@@ -1310,6 +1320,7 @@ static void level_npc_sound(void *ctx,Ped *p,int action)
    (spawn on zone entry, FUN_8c030af8) is not modelled: every record of the set is placed at once. */
 static void setobj_place(Level *L, const Mission *m, int set_idx)
 {
+    npcs_update_finish();
     if (!L->hferr) col_reset_extra(&L->col);
     if (!L->sob) { char p[64]; int len = 0; snprintf(p, sizeof p, "stage%d.sob", L->id); L->sob = read_file(p, &len);
         if (L->sob && len >= 8 && !memcmp(L->sob, "SOB1", 4)) { unsigned char *q = L->sob + 8; int nt = *(int *)(L->sob + 4); if (nt > 32) nt = 32; L->sob_ntypes = nt;
@@ -1782,6 +1793,7 @@ static int final_attack_sound(void *context,unsigned owner,int program)
 { (void)context;return audio_final_attack(owner,program); }
 static void level_retire_gameplay_resources(Level *level)
 {
+    npcs_update_finish();
     gameplay_audio_preload_finish(NULL);
     /* Result/failure phases already suspend these owners. Keep their
        storage out of the following presentation's allocation budget. */
@@ -2585,6 +2597,7 @@ int main(int argc,char **argv)
      stage_city_profile_mode(spike_enabled);
      runtime_log("SPIKE_CAPTURE_CONFIG enabled=%d threshold_us=%u warmup_frames=%u history=%u bytes=%u\n",spike_enabled,SPIKE_CAPTURE_THRESHOLD_US,SPIKE_CAPTURE_WARMUP,SPIKE_CAPTURE_HISTORY,(unsigned)(sizeof spike_capture+sizeof spike_pending+sizeof spike_before+sizeof spike_text_buffer+sizeof spike_overlap_collision+sizeof spike_overlap_player+sizeof spike_overlap_traffic+stage_capture_bytes()+3*sizeof(GfxFrameSample)));}
     runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled);
+    if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
     runtime_log("BOOT audio\n");
     /* Original compressed common/PLAY banks stay resident through gameplay.
@@ -2900,7 +2913,9 @@ int main(int argc,char **argv)
        gameplay and spike captures never format/flush those reports. */
     runtime_verbose=JGR_DIAGNOSTICS && ((autopilot && autopilot!=7) || routetest || endingtest || garagetest || grftest || radiotest || nettest) && !spike_enabled;
     {FILE *f=fixture_fopen("verboseperf","r");if(f){runtime_verbose=JGR_DIAGNOSTICS;fclose(f);}}
-    {FILE *f=fixture_fopen("pedme","r");if(f){int v=1;if(fscanf(f,"%d",&v)!=1)v=1;chars_ped_me_mode(v);fclose(f);}}
+    {FILE *f=fixture_fopen("pedme","r");if(f){int v=1;if(fscanf(f,"%d",&v)!=1)v=1;probe_pedme_mode=!!v;chars_ped_me_mode(v);fclose(f);}}
+    {FILE *f=fixture_fopen("pedmealt","r");if(f){probe_pedme_alt=1;fclose(f);}} /* alternate ME/CPU pedestrians every verbose interval */
+    {FILE *f=fixture_fopen("actorclocks","r");if(f){chars_actor_timing_mode(1);fclose(f);}}
     unsigned log_fixture=0;
     if(autopilot){FILE *f=fixture_fopen("logfixture","r");if(f){fscanf(f,"%u",&log_fixture);fclose(f);
         if(log_fixture){if(log_fixture<180)log_fixture=180;runtime_verbose=0;}}}
@@ -2923,6 +2938,7 @@ int main(int argc,char **argv)
     runtime_log("BOOT ready stack_free=%d\n",sceKernelCheckThreadStack());
     while (running) {
         hang_frame(frames,L.id,state);
+        if(state!=1 || !L.loaded || title_mode)fps_profile_break();
         while(power_sleeping && running)sceKernelDelayThread(1000);
         if(!running)break;
         {
@@ -3093,8 +3109,18 @@ int main(int argc,char **argv)
                      f.boss_root_us*scale,f.boss_surface_us*scale,f.goji_us*scale,f.attachments_us*scale,f.orbit_parts_us*scale);
              }}
             runtime_log("PERF_PACKET_CACHE capacity_bytes=%u metadata_extra_bytes=%u\n",CHAR_GE_PACKET_BYTES,CHAR_GE_PACKET_EXTRA_BYTES+CHAR_GE_GROUP_METADATA_BYTES);
-            {unsigned m[5];chars_ped_me_profile(m);
-             runtime_log("PERF_PED_ME recorded=%u submitted=%u fallbacks=%u wait_ms=%.3f submit_ms=%.3f\n",m[0],m[1],m[2],m[3]*scale,m[4]*scale);}
+            {
+#if !JGR_FPS_LOGGING
+             /* FPS capture owns these reset-on-read counters each frame. */
+             unsigned m[5];chars_ped_me_profile(m);
+             runtime_log("PERF_PED_ME mode=%d recorded=%u submitted=%u fallbacks=%u wait_ms=%.3f submit_ms=%.3f\n",probe_pedme_mode,m[0],m[1],m[2],m[3]*scale,m[4]*scale);
+             PedestrianMeProfile work;pedestrian_me_profile(&work);
+             runtime_log("PERF_PED_WORKER batches=%u chunks=%u ticks=%u max_chunk_ticks=%u wait_ms=%.3f cpu_batches=%u\n",
+                 work.batches,work.chunks,work.ticks,work.max_ticks,work.wait_us*scale,work.fallbacks);
+#endif
+             unsigned batches[4];npcs_me_profile(batches);
+             runtime_log("PERF_PED_BATCH logic_jobs=%u logic_people=%u view_jobs=%u view_people=%u\n",batches[0],batches[1],batches[2],batches[3]);
+             if(probe_pedme_alt){probe_pedme_mode=!probe_pedme_mode;chars_ped_me_mode(probe_pedme_mode);}}
             runtime_log("PERF_DRAW other_ms=%.3f sky_ms=%.3f stage_ms=%.3f props_ms=%.3f actors_ms=%.3f effects_ms=%.3f hud_ms=%.3f tags_ms=%.3f\n",
                 p.section_us[GFX_OTHER]*scale,p.section_us[GFX_SKY]*scale,p.section_us[GFX_STAGE]*scale,
                 p.section_us[GFX_PROPS]*scale,p.section_us[GFX_ACTORS]*scale,p.section_us[GFX_EFFECTS]*scale,p.section_us[GFX_HUD]*scale,p.section_us[GFX_TAGS]*scale);
@@ -4277,6 +4303,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         audio_world_suspend(L.pause.active || L.ms.phase || sceneplay_blocks_gameplay(&L.scene));
         if((pressed&PSP_CTRL_START) && !L.pause.active && !L.ms.phase && !sceneplay_blocks_gameplay(&L.scene) &&
            L.mrec && L.mrec->kind!=6 && pl->logic_tick-L.pause_resume_tick>15){
+            fps_profile_break(); /* exclude pause asset loads before the next present */
             /* World profiles already retire on pause (play limit 1).
                Release their now-unused sample banks while traffic and the
                pause/map/font assets coexist. Normal audio binding reloads
@@ -5267,7 +5294,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             {float pos[3]={pl->x,pl->y,pl->z};int area=L.zerr?0:zone_area(&L.zones,L.cur_zone);
              L.npcs.on_graph=L.graphs_ok && graphs_pick(&L.graphs,area,pos)!=NULL;}
             gfx_profile_logic(LOGIC_NPCS);
-            npcs_update(&L.npcs,&L.col,1.f/30.f,pl->x,pl->y,pl->z,pl->speed);
+            npcs_update_begin(&L.npcs,&L.col,1.f/30.f,pl->x,pl->y,pl->z,pl->speed);
             gfx_profile_logic(LOGIC_GANGS);
             /* Explicit crash integration fixture: original route record,
                forced activation and completed-GF signal ONLY. No aircraft
@@ -5655,11 +5682,15 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
            the city geometry's 6000-unit clip distance cuts that shell away. */
         m_perspective(proj,2.f*atanf(240.f/focal),(float)SCR_W/SCR_H,near_clip,far_clip);m_mul(clip,proj,view);
         if(!scene_frozen && !L.pause.active){
-            npcs_view(&L.npcs,view,view_fov,(float)SCR_W/SCR_H);
+            /* Queue visibility behind movement without joining here. Both
+               run through gfx_begin's previous-display wait and the city
+               preparation below; occlusion/pose consumers collect them. */
+            npcs_view_begin(&L.npcs,view,view_fov,(float)SCR_W/SCR_H);
             gang_solo_view(L.gangs,L.ngangs,view,view_fov,(float)SCR_W/SCR_H);
         }
         camtest_edge_capture=0;
         if(camtest_on && camtest_sweep && !scene_frozen && frames>=1000 && frames<=1720) {
+            npcs_view_finish();
             NpcVisibility source_view=npc_visibility_params(view_fov,player_fsca_sin);
             for(int i=0;i<L.npcs.count;i++) {
                 const Ped *p=L.npcs.p+i;if(!p->active || p->list>=1000)continue;
@@ -5739,6 +5770,7 @@ render_bench_redraw:
         citysky_step(&L.sky,freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f:dt);
         stage_water_step(&L.st,freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f:dt);
         int spike_eligible=state==1 && L.loaded && gamemode && !title_mode && !L.demo_on && !recruit_demo_active(&L) && !scene_frozen && !L.pause.active && !L.ms.phase && !L.result.active && !L.campaign_error && !render_bench.active && !freeze;
+        fps_profile_gameplay((unsigned)L.id,spike_eligible);
         if(JGR_DIAGNOSTICS && spike_enabled){
             if(spike_fixture==3 && spike_capture.armed_streak>=SPIKE_CAPTURE_WARMUP) {
                 spike_fixture=4;pad.Buttons|=PSP_CTRL_HOME;
@@ -5798,6 +5830,9 @@ render_bench_redraw:
             pose_submit_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_world_frustum(NULL);
         }
+        /* A scene without character rendering still retires borrowed view
+           inputs before the next frame can update or free them. */
+        npcs_view_finish();
         if (wire) sceGuDisable(GU_TEXTURE_2D);
         chars_final_lighting(L.final.loaded);
         if(L.final.loaded){
@@ -5839,6 +5874,11 @@ render_bench_redraw:
                 citysky_camera(&L.sky,&L.zones,eye,event_forward,handoff);
             }
             gu_set(GU_PROJECTION,proj);
+            if(!cherr && !scene_frozen) {
+                chars_world_frustum(planes);
+                npcs_prepare_street_draw(&L.npcs,people_err ? NULL:&people,view,focal);
+                chars_world_frustum(NULL);
+            }
             gfx_profile_section(GFX_STAGE);
             stage_city_profile_begin(&L.st,1);
             stage_draw(&L.st, planes, clip, cullmode);
@@ -5980,7 +6020,7 @@ render_bench_redraw:
                 }
             }
             CHAR_WORK_END(CHAR_WORK_OTHER,other_work);
-            chars_ped_me_submit(); /* pedestrians transformed by the Media Engine while the actors above drew */
+            chars_ped_me_submit(); /* completed ME pedestrian command lists, after the overlapping actor draws */
         }
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);
@@ -6664,6 +6704,11 @@ render_bench_redraw:
         if(L.ms.phase==MISSION_PHASE_EXIT && L.exit.active) {
             gfx_mode2d();gfx_quad(0,0,SCR_W,SCR_H,GCOLOR(0,0,0,(int)(L.exit.alpha*255.f)));
         }
+#if JGR_FPS_LOGGING
+        {PedestrianMeProfile worker;unsigned render[5];
+         pedestrian_me_profile(&worker);chars_ped_me_profile(render);
+         fps_profile_work(worker.wait_us,render[3],worker.batches,worker.fallbacks+render[2]);}
+#endif
         gfx_end_vsync(vsync);
         if(L.ms.phase==MISSION_PHASE_EXIT && L.exit.alpha>=1.f && !L.exit.black_presented) {
             /* Submission defers the swap. Present black before next

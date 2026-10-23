@@ -7,11 +7,13 @@
 #include "diagnostics.h"
 #include "hang.h"
 #include "fps_counter.h" /* 30-Hz presentation pacing; HUD is opt-in in main. */
+#include "fps_profile.h"
 #include "charanim.h"
 #include "ge_submit.h"
 #include "ge_writeback.h"
 #include "ge_projection.h"
 #include "stage.h"
+#include "pedestrian_memory.h"
 
 #define BUF_WIDTH 512
 /* 16-bit colour buffers halve the GE's framebuffer traffic and leave 557 KB
@@ -42,7 +44,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PED_PROXY_BYTES)
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES)
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -108,6 +110,7 @@ void gfx_frame_start(unsigned now)
 }
 void gfx_note_resume(unsigned now)
 {
+    fps_profile_break();
     /* GE/EDRAM restoration belongs to the OS. Retain any pending list and
        its resource pins, but do not count sleep as a slow rendered frame
        or wait against a VBlank count from before suspend. */
@@ -221,11 +224,11 @@ void gfx_wait_idle(void)
 {
     if(!pending_present)return;
     unsigned phase=hang_mark(HANG_GE_WAIT);
-#if JGR_DIAGNOSTICS
+#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     unsigned waiting=sceKernelGetSystemTimeLow();
 #endif
     sceGuSync(0,0);chars_frame_end();
-#if JGR_DIAGNOSTICS
+#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     unsigned done=sceKernelGetSystemTimeLow();
 #endif
     if(pending_vsync) {
@@ -236,8 +239,11 @@ void gfx_wait_idle(void)
         present_vblank=now;present_started=1;
     } else present_started=0;
     draw_buffer=sceGuSwapBuffers();
-#if JGR_DIAGNOSTICS
+#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     unsigned end=sceKernelGetSystemTimeLow();
+    fps_profile_present(end,done-waiting,end-done);
+#endif
+#if JGR_DIAGNOSTICS
     unsigned elapsed=end-(last_present ? last_present:pending_frame_start);
     last_present=end;
     profile.frames++;profile.ge_us+=done-waiting;profile.vblank_us+=end-done;
@@ -304,6 +310,7 @@ void gfx_end_vsync(int enabled)
     sceGuFinish();
     ge_writeback_end();
     pending_present=1;pending_vsync=enabled;
+    fps_profile_submit();
 #if JGR_DIAGNOSTICS
     pending_frame_start=frame_start;
     profile.logic_us+=frame_logic_us;

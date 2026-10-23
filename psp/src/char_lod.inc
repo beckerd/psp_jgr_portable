@@ -148,6 +148,7 @@ void chars_draw_npc(Chars *c,int ci,float x,float y,float z,float yaw,int motion
 void chars_draw_pedestrian(Chars *c,int ci,float x,float y,float z,float yaw,int motion,float frame,
     float opacity,const float view[16],float focal)
 {
+    if(ped_me_record(c,ci,x,y,z,yaw,motion,frame,opacity,view,focal))return;
     int previous=ped_packet_scope;ped_packet_scope=1;
     chars_draw_npc(c,ci,x,y,z,yaw,motion,frame,opacity,view,focal);
     ped_packet_scope=previous;

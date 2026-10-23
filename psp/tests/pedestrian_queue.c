@@ -1,0 +1,117 @@
+/* Real producer/wait and kernel consumer, with a write-back ME cache model.
+   There is no host thread race simulation or claim about PSP timings. */
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define JGR_ME_HOST_TEST 1
+#include "../src/me_protocol.h"
+#include "../src/me.h"
+static JgrMeShared mailbox;
+static volatile JgrMeShared *shared=&mailbox;
+static int online=1,suspended,exiting,fail_fence,freeze_worker;
+static unsigned now,delays,retained,flushes;
+static void run_one(void);
+static void reset_cache(void);
+static unsigned sceKernelGetSystemTimeLow(void){return now;}
+static void sceKernelDelayThread(unsigned us){now+=us;delays++;if(!freeze_worker)run_one();}
+static void sceKernelDcacheWritebackInvalidateRange(void *p,unsigned n)
+{assert(!((uintptr_t)p&63) && !(n&63));}
+static void sceKernelDcacheWritebackAll(void){}
+int me_available(void){return online && !suspended && !exiting && !shared->stop;}
+int me_fence(void)
+{if(fail_fence)return 0;reset_cache();shared->bg_state=JGR_ME_BG_CANCELLED;return 1;}
+int me_stop(void)
+{if(!me_fence())return 0;online=0;shared->stop=shared->stopped=1;return 1;}
+#include "../src/me_queue.inc"
+typedef struct {unsigned next,count,input,output;} Buffer;
+static Buffer ram[5],cache[5];static unsigned valid[5],dirty[5];
+static Buffer *buffer(unsigned id)
+{assert(id<5);if(!valid[id]){cache[id]=ram[id];valid[id]=1;}dirty[id]=1;return cache+id;}
+static int worker(int arg)
+{Buffer *b=buffer((unsigned)arg);b->output+=b->input;b->next++;return b->next==b->count;}
+static void reset_cache(void)
+{memset(valid,0,sizeof valid);memset(dirty,0,sizeof dirty);retained=0;}
+static void flush(void)
+{for(unsigned i=0;i<5;i++){if(dirty[i])ram[i]=cache[i];valid[i]=dirty[i]=0;}flushes++;}
+static int invoke(unsigned fn,unsigned arg)
+{
+    if(fn==1){Buffer *b=buffer(4);b->output=b->input*3;return (int)b->output;}
+    assert(fn==(unsigned)(uintptr_t)worker);return worker((int)arg);
+}
+#define JGR_ME_WORK_CACHE flush
+#define JGR_ME_WORK_CLOCK sceKernelGetSystemTimeLow
+#define JGR_ME_WORK_INVOKE invoke
+#define JGR_ME_WORK_QUEUE(address) (background_queue)
+#include "../src/me_work.h"
+static void run_one(void){jgr_me_work_step(shared,&retained);}
+static int wait_for(unsigned ticket,unsigned expected_chunks)
+{
+    unsigned chunks,ticks,maximum;int result=me_queue_wait(ticket,&chunks,&ticks,&maximum);
+    assert(chunks==expected_chunks);return result;
+}
+static void resume(void)
+{suspended=exiting=fail_fence=freeze_worker=0;online=1;mailbox.stop=mailbox.stopped=0;}
+int main(void)
+{
+    mailbox.init=1;
+    /* Submit actor poses through the unchanged API, then pedestrians. */
+    ram[0]=(Buffer){.count=3,.input=7};ram[1]=(Buffer){.count=4,.input=11};
+    assert(me_background_begin(worker,0));unsigned pose=background_legacy;
+    unsigned ped=me_queue_begin(worker,1);assert(ped && !delays && !ram[0].next && !ram[1].next);
+    assert(!me_background_begin(worker,2)); /* original owner still has its ticket */
+    run_one();run_one();assert(!ram[0].output);run_one();
+    assert(ram[0].output==21 && !ram[1].next);
+    unsigned a,b,c;assert(me_background_wait(&a,&b,&c)==1 && a==3 && !delays);
+    assert(!wait_for(pose,0)); /* stale completion cannot release another owner */
+    assert(wait_for(ped,4) && ram[1].output==44);
+    unsigned before=flushes;for(unsigned i=0;i<10;i++)assert(!jgr_me_work_step(shared,&retained));
+    assert(flushes==before && shared->bg_state==JGR_ME_BG_PENDING);
+    /* Completed slots stay reserved until their own consumer joins. */
+    unsigned tickets[4];
+    for(unsigned i=0;i<4;i++){ram[i]=(Buffer){.count=i+1,.input=i+2};tickets[i]=me_queue_begin(worker,(int)i);assert(tickets[i]);}
+    assert(!me_queue_begin(worker,0));
+    for(unsigned i=0;i<10;i++)run_one();
+    assert(!me_queue_begin(worker,0));
+    for(int i=3;i>=0;i--)assert(wait_for(tickets[i],(unsigned)i+1));
+    /* Reuse hot addresses and ring slots without stale inputs/completions. */
+    for(unsigned iteration=0;iteration<100;iteration++) {
+        ram[0]=(Buffer){.count=2,.input=iteration+1};unsigned ticket=me_queue_begin(worker,0);
+        assert(ticket && !wait_for(ped,0));assert(wait_for(ticket,2));assert(ram[0].output==2*(iteration+1));
+    }
+    /* Audio arriving at every boundary wins over both queued jobs. */
+    for(unsigned interrupt=0;interrupt<7;interrupt++) {
+        ram[0]=(Buffer){.count=3,.input=5};ram[1]=(Buffer){.count=4,.input=9};
+        unsigned first=me_queue_begin(worker,0),second=me_queue_begin(worker,1);assert(first && second);
+        for(unsigned i=0;i<interrupt;i++)run_one();
+        unsigned read=background_queue->read;
+        ram[4]=(Buffer){.input=100+interrupt};mailbox.func=1;mailbox.start=1;mailbox.done=0;
+        assert(jgr_me_work_step(shared,&retained)==1);
+        assert(mailbox.done && ram[4].output==3*(100+interrupt) && background_queue->read==read);
+        assert(wait_for(first,3) && wait_for(second,4));
+        assert(ram[0].output==15 && ram[1].output==36);
+    }
+    /* Reset at every chunk boundary, including between independent jobs. */
+    for(unsigned cut=0;cut<=7;cut++) {
+        ram[0]=(Buffer){.count=3,.input=5};ram[1]=(Buffer){.count=4,.input=9};
+        unsigned first=me_queue_begin(worker,0),second=me_queue_begin(worker,1);assert(first && second);
+        for(unsigned i=0;i<cut;i++)run_one();
+        suspended=1;fail_fence=1;
+        if(cut<3)assert(me_queue_wait(first,&a,&b,&c)==-1);
+        else if(cut<7)assert(me_queue_wait(second,&a,&b,&c)==-1);
+        fail_fence=0;assert(me_fence());
+        assert(wait_for(first,cut<3?cut:3)==(cut>=3));
+        assert(wait_for(second,cut<3?0:cut-3)==(cut==7));
+        resume();
+        /* Cancelled jobs restart from immutable input, never partial output. */
+        ram[0]=(Buffer){.count=3,.input=5};ram[1]=(Buffer){.count=4,.input=9};
+        first=me_queue_begin(worker,0);second=me_queue_begin(worker,1);
+        assert(first && second && wait_for(first,3) && wait_for(second,4));
+    }
+    /* Timeout needs a real fence; failed stop retains every borrowed slot. */
+    ram[0]=(Buffer){.count=3,.input=7};unsigned first=me_queue_begin(worker,0);
+    freeze_worker=fail_fence=1;assert(me_queue_wait(first,&a,&b,&c)==-1);
+    assert(background_queue->entry[first&3].state==JGR_ME_QUEUE_PENDING);
+    fail_fence=0;assert(!wait_for(first,0));resume();
+    puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
+}

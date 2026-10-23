@@ -57,6 +57,7 @@ static void runtime_log(const char *format,...)
    forces I/O. Losses are reported, rather than silently growing the buffer. */
 static void runtime_log_checkpoint(const char *reason)
 {
+    fps_profile_break(); /* safe-point I/O must never count as a gameplay frame */
     if(logfd<0)return; /* Neither queued text nor loss notices were delivered. */
     runtime_log_flush();
     unsigned queued=runtime_log_queue.used;
@@ -69,4 +70,6 @@ static void runtime_log_checkpoint(const char *reason)
        the queue/disk before an empty queue can prove delivery. */
     if(log_batch_used)runtime_log_flush();
     if(!runtime_log_queue.used)deferred_log_ack_drops(&runtime_log_queue,bytes,messages);
+    runtime_fps_dump(reason);
+    runtime_log_flush(); /* a checkpoint must also drain FPS text in a batch */
 }

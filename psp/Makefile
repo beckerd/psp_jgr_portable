@@ -8,6 +8,7 @@ GAME_SOURCES = $(filter-out $(wildcard src/portable_*.c) src/startup_module.c,$(
 OBJS = $(patsubst %.c,%.o,$(GAME_SOURCES))
 OBJS += src/savedata_imports.o
 DIAGNOSTICS ?= 0
+FPS_LOGGING ?= 0
 DEVICE_SETUP ?= 1
 # Incomplete installer plans are permitted only for local converter development.
 INSTALLER_DEVELOPMENT ?= 0
@@ -17,7 +18,7 @@ REPLAY_PROFILE_ARGS = --replay-profile $(REPLAY_PROFILE) $(if $(filter native-v1
 REPLAY_PROFILE_INPUTS = ../tools/portable/replay_identity.py $(if $(filter native-v1,$(REPLAY_PROFILE)),$(NATIVE_REPLAY_IDENTITY))
 CFLAGS = -O2 -G0 -Wall -std=gnu99 -ffp-contract=off -g
 CFLAGS += -fstack-usage -Werror=frame-larger-than=24576 -MMD -MP
-CFLAGS += -DJGR_DIAGNOSTICS=$(DIAGNOSTICS) -DJGR_PORTABLE_ASSETS=1
+CFLAGS += -DJGR_DIAGNOSTICS=$(DIAGNOSTICS) -DJGR_FPS_LOGGING=$(FPS_LOGGING) -DJGR_PORTABLE_ASSETS=1
 CFLAGS += -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=$(DEVICE_SETUP)
 CFLAGS += -include src/portable_assets.h $(JGR_EXTRA_CFLAGS)
 src/savedata_imports.o: src/savedata_imports.S
@@ -58,7 +59,7 @@ install.recipe: ../tools/portable/package.py $(REPLAY_PROFILE_INPUTS)
 .portable-config: portable_config_force
 	@printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' | cmp -s - $@ || printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' > $@
 all: jgr_me.prx jgr_crash.prx
-jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/Makefile src/me_shared.h src/me_protocol.h src/me_handoff.h
+jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/Makefile src/me_shared.h src/me_protocol.h src/me_handoff.h src/me_work.h src/me_queue.h
 	$(MAKE) -C tools/meprx
 	cp tools/meprx/jgr_me.prx $@
 jgr_crash.prx: tools/crashprx/main.c tools/crashprx/exception.S tools/crashprx/Makefile src/crash_shared.h

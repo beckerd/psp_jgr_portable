@@ -4,7 +4,7 @@ CFLAGS := -O2 -G0 -Wall -std=gnu99 -fno-builtin -I$(PSPSDK)/include -D_PSP_FW_VE
 LDFLAGS := -specs=$(PSPSDK)/lib/prxspecs -Wl,-q,-T$(PSPSDK)/lib/linkfile.prx -Wl,-zmax-page-size=128 -nostdlib -nostartfiles
 LIBS := -lpspmodinfo -lpspkernel -lgcc
 all: jgr_me.prx
-main.o: main.c power.inc ../../src/me_shared.h ../../src/me_protocol.h ../../src/me_handoff.h
+main.o: main.c power.inc ../../src/me_shared.h ../../src/me_protocol.h ../../src/me_handoff.h ../../src/me_work.h ../../src/me_queue.h
 	psp-gcc $(CFLAGS) -c $< -o $@
 me_stub.o: me_stub.S
 	psp-gcc $(CFLAGS) -c $< -o $@

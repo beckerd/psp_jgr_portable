@@ -1,0 +1,18 @@
+#ifndef JGR_NPC_ME_H
+#define JGR_NPC_ME_H
+#include "npc.h"
+/* Encounters and hit reporting complete immediately. Street inputs stay
+   borrowed until finish: drain before changing lists/collision/audio owners,
+   freeing the level, or starting another street tick. View may chain below. */
+void npcs_update_begin(Npcs *,const Collision *,float dt,float px,float py,float pz,float speed);
+void npcs_update_finish(void);
+/* Same-frame overlap only. Queue visibility after outstanding movement
+   without a CPU join, letting both overlap display wait/city preparation.
+   Finish before consuming near/opacity or changing/freeing the actor array.
+   Ordinary npcs_view stays synchronous. */
+void npcs_view_begin(Npcs *,const float view[16],int fov,float aspect);
+void npcs_view_finish(void);
+void npcs_me_profile(unsigned out[4]); /* compacted requests: logic jobs/people, view jobs/people */
+/* Reserve an early native batch without drawing/reordering GU calls. */
+void npcs_prepare_street_draw(Npcs *,Chars *people,const float view[16],float focal);
+#endif

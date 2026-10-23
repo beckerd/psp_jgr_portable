@@ -1,0 +1,70 @@
+"""Presentation timing, safe-point reports and bounded retention without PSP I/O."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class FpsProfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix='jgr-fps-')
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.exe = Path(cls.tmp.name) / 'fps-profile'
+        subprocess.run([
+            'cc', '-O1', '-g', '-std=gnu99', '-Wall', '-Wextra', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+            '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=1', '-Ipsp/src',
+            'psp/tests/fps_profile.c', 'psp/src/fps_profile.c', '-o', str(cls.exe),
+        ], cwd=ROOT, check=True, capture_output=True, text=True)
+
+    def run_case(self, case):
+        ran = subprocess.run([str(self.exe), case], cwd=ROOT,
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn('FPS checks passed', ran.stdout)
+
+    def test_cadence(self):
+        for interval in ('33333', '40000', '50000'):
+            with self.subTest(interval=interval):
+                self.run_case(interval)
+
+    def test_loading_pause_and_stage_boundaries(self):
+        self.run_case('boundaries')
+
+    def test_submitted_frame_owns_metadata(self):
+        self.run_case('latching')
+
+    def test_clock_wrap_long_session_and_hitches(self):
+        self.run_case('wrap')
+
+    def test_bounded_history_and_cumulative_safe_point_reports(self):
+        self.run_case('retention')
+
+    def test_disabled_collector_has_no_runtime_storage(self):
+        obj = Path(self.tmp.name) / 'disabled.o'
+        subprocess.run(['cc', '-O2', '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=0',
+                        '-Ipsp/src', '-c', 'psp/src/fps_profile.c', '-o', str(obj)],
+                       cwd=ROOT, check=True, capture_output=True, text=True)
+        symbols = subprocess.check_output(['nm', str(obj)], text=True)
+        self.assertNotIn('profile', symbols)
+
+    def test_real_log_checkpoint_flushes_fps_and_excludes_io(self):
+        exe = Path(self.tmp.name) / 'fps-checkpoint'
+        subprocess.run([
+            'cc', '-O1', '-g', '-std=gnu99', '-Wall', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+            '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=1', '-DTEST_LOG_CHECKPOINT',
+            '-Ipsp/src', 'psp/tests/fps_profile.c', 'psp/src/fps_profile.c',
+            '-o', str(exe),
+        ], cwd=ROOT, check=True, capture_output=True, text=True)
+        ran = subprocess.run([str(exe), 'checkpoint'], cwd=ROOT,
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn('FPS checks passed', ran.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
