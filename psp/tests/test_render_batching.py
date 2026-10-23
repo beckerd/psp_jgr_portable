@@ -31,6 +31,18 @@ class RenderBatchingTests(unittest.TestCase):
             reference = reference.replace('static void cans_draw(', 'static void cans_draw_reference(')
             reference = reference.replace('chars_actor_scope_begin(bank);', '').replace('chars_actor_scope_end();', '')
             (tmp / 'pickup_loop.inc').write_text(loop + reference)
+            if name == 'animated_props':
+                source = (ROOT / 'psp/src/charanim.c').read_text()
+                begin = source.index('void chars_draw_material_pass(')
+                end = source.index('\nvoid chars_draw_material(', begin)
+                reference = source[begin:end].replace('void chars_draw_material_pass(', 'void material_reference(')
+                gate = '''    if(only_pass>=0) {
+        plan=draw_plan_get(c,(unsigned)ci,plan_kind);
+        if(!material_plan_has_pass(c,(unsigned)ci,plan_kind,(unsigned)only_pass,plan))return;
+    }
+'''
+                self.assertEqual(reference.count(gate), 1)
+                (tmp / 'material_reference.inc').write_text(reference.replace(gate, ''))
             exe = tmp / name
             dead = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
             command = ['cc', '-O1', '-g', '-std=gnu99', '-ffp-contract=off',
@@ -55,6 +67,23 @@ class RenderBatchingTests(unittest.TestCase):
 
     def test_prop_passes_clipping_uv_overrides_and_empty_models(self):
         self.fixture('prop_passes', [f'stage{i}_obj.jgs' for i in (1, 2, 3, 5, 6)])
+
+    def test_animated_empty_passes_and_idle_barrier_cache(self):
+        self.fixture('animated_props', ['shibuya_gates.jgc', 'kogane_house.jgc',
+                     'kogane_cover.jgc', 'benten_train.jgc', 'bantam_train.jgc',
+                     'benten_openings.jgc', 'bantam_openings.jgc', 'shibuya_doors.jgc'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
+    def test_traffic_transform_and_material_reuse(self):
+        self.fixture('traffic_render_reuse', [f'traffic{i}.jgc' for i in (1, 2, 3, 5, 6)],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c',
+                      'psp/src/scene.c', 'psp/src/traffic_bounds.c'])
+
+    def test_static_placement_reuse_and_proxy_equivalence(self):
+        self.fixture('static_placements', [])
+
+    def test_city_preparation_early_boxes_and_candidate_lists(self):
+        self.fixture('stage_prepare', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 
 
 if __name__ == '__main__':

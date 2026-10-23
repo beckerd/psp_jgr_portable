@@ -5,6 +5,12 @@
 #include <string.h>
 #include "fps_profile.h"
 #include "sky_me.h"
+#include "charanim.h"
+#include "traffic_draw_profile.h"
+#include "stage.h"
+void stage_prepare_totals(StagePrepareProfile *out){*out=(StagePrepareProfile){0};}
+void chars_traffic_reuse_totals(CharTrafficReuseProfile *out){*out=(CharTrafficReuseProfile){0};}
+void traffic_draw_totals(TrafficDrawProfile *out){*out=(TrafficDrawProfile){0};}
 void sky_me_profile(SkyMeProfile *out){*out=(SkyMeProfile){0};}
 
 static char output[65536];
@@ -203,6 +209,50 @@ static void player_split(void)
     assert(strstr(output,"FPS_TRAFFIC_ME kind=SUMMARY reason=pause stage=1"));
     assert(strstr(output,"jobs=1 fallbacks=1 detail_fallbacks=2 late=1 prefetched=1 invalidated=2 blocking=0 wait_scope=poll_cache wait_subset_of_traffic=1"));
 }
+static void prop_split(void)
+{
+    present(1,100);fps_profile_frame_begin(1000);
+    fps_profile_prop_phase(FPS_PROP_TRAFFIC,1050); /* Outside the parent. */
+    fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,1100);
+    test_time=1110;FPS_PROP_PHASE(FPS_PROP_PLACED);
+    test_time=1130;FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
+    test_time=1160;FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
+    test_time=1200;FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
+    test_time=1250;FPS_PROP_PHASE(FPS_PROP_COMBAT);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_ACTORS,1310);
+    fps_profile_prop_phase(FPS_PROP_TRAFFIC,1400);
+    /* The second material pass starts in remainder, not the last child. */
+    fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,1500);
+    fps_profile_prop_phase(FPS_PROP_PHASES,1505); /* Invalid child ignored. */
+    fps_profile_prop_phase(FPS_PROP_DOORS_BARRIERS,1515);
+    fps_profile_prop_phase(FPS_PROP_OTHER_SCENERY,1535);
+    fps_profile_stop(1560);fps_profile_prop_phase(FPS_PROP_COMBAT,1600);
+    fps_profile_gameplay(1,1);fps_profile_submit();
+    /* A later frame must not contaminate the submitted measurements. */
+    fps_profile_frame_begin(2000);fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,2000);
+    fps_profile_prop_phase(FPS_PROP_TRAFFIC,2000);fps_profile_stop(9000);
+    fps_profile_present(40100,0,0);
+    FpsProfileTotal t=total(1);
+    assert(t.frames==1 && t.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==270);
+    const unsigned expected[FPS_PROP_PHASES]={25,20,30,60,75,60};
+    uint64_t sum=0;
+    for(unsigned i=0;i<FPS_PROP_PHASES;i++){assert(t.prop_us[i]==expected[i]);sum+=t.prop_us[i];}
+    assert(sum==t.cpu_us[FPS_CPU_DRAW+GFX_PROPS] && used==0);
+    fps_profile_break();FpsProfileWindow w;assert(fps_profile_window(1,&w));
+    assert(!memcmp(w.total.prop_us,t.prop_us,sizeof t.prop_us));
+    runtime_fps_dump("pause");
+    assert(strstr(output,"FPS_CPU_PROPS kind=SUMMARY reason=pause stage=1"));
+    assert(strstr(output,"remainder_ms=0.025 placed_ms=0.020 traffic_draw_ms=0.030 doors_barriers_ms=0.060 other_scenery_ms=0.075 combat_ms=0.060 subset_of=props_ms"));
+    assert(strstr(output,"prop_detail_subset=props_ms prop_detail_disjoint=1"));
+    /* Pause discarded the unfinished second frame; wrapping the 32-bit
+       clock must still partition exactly into the parent on the next one. */
+    present(1,100000);fps_profile_frame_begin(UINT32_MAX-30);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,UINT32_MAX-30);
+    fps_profile_prop_phase(FPS_PROP_TRAFFIC,UINT32_MAX-20);fps_profile_stop(9);
+    fps_profile_gameplay(1,1);fps_profile_submit();fps_profile_present(140000,0,0);
+    t=total(1);assert(t.frames==2 && t.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==310);
+    assert(t.prop_us[FPS_PROP_REMAINDER]==35 && t.prop_us[FPS_PROP_TRAFFIC]==60);
+}
 static void slow_windows(void)
 {
     unsigned now=100;present(1,now);
@@ -211,6 +261,8 @@ static void slow_windows(void)
         fps_profile_frame_begin(now-100);fps_profile_phase(LOGIC_PLAYER,now-90);
         FpsPlayerScope scope=fps_profile_player_enter(FPS_PLAYER_VEHICLE_CONTACTS,now-80);
         fps_profile_player_leave(&scope,now-60);fps_profile_player_ticks(2);fps_profile_stop(now-10);
+        fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,now-10);
+        fps_profile_prop_phase(FPS_PROP_TRAFFIC,now-8);fps_profile_stop(now-3);
         fps_profile_gameplay(1,1);
         FpsProfileScene scene={.frame=window*60+frame,.zone=(int)window,.position={window,0,0}};
         fps_profile_scene(&scene,window,1000,1,0);
@@ -221,6 +273,7 @@ static void slow_windows(void)
     assert(fps_profile_slow_window(0,&w) && w.serial==2 && w.total.frames==60 && w.worst_scene.zone==2);
     assert(w.total.player_ticks==120 && w.total.player_multi_tick_frames==60 && w.total.player_max_ticks==2);
     assert(w.total.player_us[FPS_PLAYER_VEHICLE_CONTACTS]==1200);
+    assert(w.total.prop_us[FPS_PROP_TRAFFIC]==300 && w.total.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==420);
     assert(fps_profile_slow_window(1,&w) && w.serial==1);
     assert(fps_profile_slow_window(2,&w) && w.serial==3);
     assert(fps_profile_slow_window(3,&w) && w.serial==4);
@@ -246,6 +299,9 @@ static void retention_and_dump(void)
     assert(strstr(output,"FPS_SUMMARY reason=pause stage=0 serial=21 frames=1207 elapsed_us=48280000 fps=25.000 frame_ms=40.000"));
     assert(strstr(output,"ge_wait_ms=1.000 vblank_ms=2.000 ped_wait_ms=0.300 render_wait_ms=0.100"));
     assert(strstr(output,"FPS_WINDOW reason=pause stage=1 serial=21 frames=7"));
+    assert(strstr(output,"TRAFFIC_RENDER_REUSE reason=pause all_states=1"));
+    assert(strstr(output,"TRAFFIC_DRAW reason=pause scope=since_profile_reset max_distance=700"));
+    assert(strstr(output,"CITY_PREP reason=pause all_states=1"));
     unsigned end=used;runtime_fps_dump("exit");assert(used==end);
     present(2,now+10000000);present(2,now+10050000);
     fps_profile_break();runtime_fps_dump("exit");
@@ -288,6 +344,7 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"latching"))latching();
     else if(!strcmp(argv[1],"wrap"))wrap_and_hitches();
     else if(!strcmp(argv[1],"player"))player_split();
+    else if(!strcmp(argv[1],"props"))prop_split();
     else if(!strcmp(argv[1],"retention"))retention_and_dump();
     else if(!strcmp(argv[1],"cpu"))cpu_phases_and_scene();
     else if(!strcmp(argv[1],"slow"))slow_windows();

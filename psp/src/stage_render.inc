@@ -25,6 +25,41 @@ static struct {
     float eye[3],forward[3],horizontal_tangent;
     float center[3],radius[3],wedge_offset;
 } source_render;
+/* Cache only sector membership. Live range/LOD/prop decisions still run
+   each frame. Separate keys also make restored capture state safe. */
+#define STAGE_SOURCE_OBJECTS 1024u
+static struct {
+    const Stage *owner;const unsigned char *base;
+    unsigned masks[4],ready,compact,count;int restricted;
+    unsigned short objects[STAGE_SOURCE_OBJECTS];
+} source_objects;
+typedef char StagePrepWorkFits[(sizeof source_objects+sizeof prep_profile+64<=STAGE_PREP_WORK_BYTES) ? 1:-1];
+static const unsigned short *stage_source_objects(const Stage *s,unsigned *count)
+{
+    if(source_render.owner!=s || !source_render.qualification_valid || s->h->n_obj>STAGE_VISIBILITY_CACHE)return NULL;
+    if(!source_objects.ready || source_objects.owner!=s || source_objects.base!=s->base ||
+       source_objects.restricted!=source_render.qualification_restrict ||
+       memcmp(source_objects.masks,source_render.sector_mask,sizeof source_objects.masks)) {
+        source_objects.owner=s;source_objects.base=s->base;source_objects.ready=1;
+        source_objects.restricted=source_render.qualification_restrict;
+        memcpy(source_objects.masks,source_render.sector_mask,sizeof source_objects.masks);
+        source_objects.count=0;source_objects.compact=1;prep_profile.source_builds++;
+        for(unsigned i=0;i<s->h->n_obj;i++) {
+            const JgsObj *o=s->obj+i;
+            /* Kogane water has task-owned visibility, bypassing record
+               selection. Unassigned roots likewise keep the old path. */
+            if(o->pad && !(source_render.h->stage==2 && (i==261 || i==262))) {
+                const StageRenderRecord *r=source_render.record+o->pad-1;
+                if(source_objects.restricted && !(r->kind>=6 && r->kind<=8) &&
+                   !(source_objects.masks[r->sector/32]&(1u<<(r->sector%32))))continue;
+            }
+            if(source_objects.count==STAGE_SOURCE_OBJECTS){source_objects.compact=0;break;}
+            source_objects.objects[source_objects.count++]=(unsigned short)i;
+        }
+    } else prep_profile.source_hits++;
+    if(!source_objects.compact){prep_profile.source_fallbacks++;return NULL;}
+    *count=source_objects.count;return source_objects.objects;
+}
 /* Legacy JGS inferred blending from texture pixels. These original opaque
    CNK strips share an alpha atlas with overlays, leaving holes if blended. */
 static int stage_batch_alpha(const Stage *s,const JgsBatch *b)
@@ -43,6 +78,7 @@ void stage_set_source_rendering(int sectors,int lod,int ranges)
  source_sectors=sectors;source_lod=lod;source_ranges=ranges;}
 static void stage_render_forget(const Stage *s)
 {
+    if(source_objects.owner==s)source_objects.ready=0;
     stage_capture_forget();
     stage_prepared_forget();
     stage_water_forget(s);

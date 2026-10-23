@@ -33,6 +33,7 @@
 #include "ge_projection.h"
 #include "font.h"
 #include "stage.h"
+#include "set_object_render.h"
 #include "stage_sign_offsets.h"
 #include "vfpu_profile.h"
 #include "charanim.h"
@@ -482,7 +483,7 @@ typedef struct {
     HealthHud health_hud;TimerHud timer_hud;unsigned health_hud_tick,result_hud_tick;CanHudPlay can_hud;Chars can_hud_model,health_models;
     HudNotice notice;int hud_wide_owned,message_serial;
     unsigned char *sob; int sob_ntypes; const ColTri *sob_tri[32]; int sob_n[32]; unsigned char *sobj; int nsobj;
-    Stage sobst; int sobst_ok; struct { int type; float x, y, z, yaw; } sobrec[96]; int nsobrec;   /* set-object models (stageN_obj.jgs) and the placed records */   /* set-object colliders (stageN.sob) and the set's object records (setN_obj.bin) */   /* set +0x48 trial script cursor (player +0x610/+0x614/+0x618) */
+    Stage sobst; int sobst_ok; SetObjectPlacement sobrec[SET_OBJECT_CAPACITY]; int nsobrec;   /* set-object models (stageN_obj.jgs) and the placed records */   /* set-object colliders (stageN.sob) and the set's object records (setN_obj.bin) */   /* set +0x48 trial script cursor (player +0x610/+0x614/+0x618) */
     struct Rival { Player pl; CharPose tag_pose[20]; PlayerFollow follow; CtrlPlay play; CtrlFrameClock clock; float cam_yaw, ex, ez; int table, seg, slot, chr, active, started, completion; float arrow_frame,arrow_acc; int tagged,spray_cans; unsigned source_event,graffiti; } rv[4]; int nrv;   /* event-0xc playback skaters */
     PlayerFollow follow;
     Chars tag_arrows;int tag_arrows_error,tag_arrows_drawn;
@@ -851,23 +852,6 @@ static const char *lvlpath(char *buf, int n, const char *name, int id, const cha
 static int ground_at(const Collision *c, float x, float z, float ytop, float *g)
 { ColHit h; if (!col_ground(c, x, ytop, z, 0.f, 3000.f, &h)) return -1; *g = h.p[1]; return 0; }
 
-/* FUN_8c090ff0 rejects a set object against the view before submitting its
- * model.  The JGS bounds are in object-local space, so rotate their centre by
- * the placement's Ninja Y rotation and translate it into the world first. */
-static int setobj_visible(const Stage *s, int oi, float x, float y, float z,
-                          float yaw, const float planes[6][4])
-{
-    const JgsObj *o = &s->obj[oi];
-    float c = cosf(yaw), sn = sinf(yaw);
-    float wx = c * o->cx + sn * o->cz + x;
-    float wy = o->cy + y;
-    float wz = -sn * o->cx + c * o->cz + z;
-    for (int i = 0; i < 6; i++)
-        if (planes[i][0] * wx + planes[i][1] * wy +
-            planes[i][2] * wz + planes[i][3] < -o->r) return 0;
-    return 1;
-}
-
 /* Use the same placement, LOD and visibility gates as the prop draw below.
    Roof selection and bus preparation are measured with the pedestrian
    checks, so the benchmark includes the full cost of this feature. */
@@ -882,12 +866,12 @@ static void prepare_ped_proxies(Level *level,const float eye[3],
     if(city && draw_props && level->sobst_ok)for(int i=0;i<level->nsobrec;i++) {
         int nt=(int)level->sobst.h->n_obj/2,model=level->sobrec[i].type;
         if(model<0 || model>=nt)continue;
-        float x=level->sobrec[i].x,y=level->sobrec[i].y,z=level->sobrec[i].z,yaw=level->sobrec[i].yaw;
+        float x=level->sobrec[i].x,y=level->sobrec[i].y,z=level->sobrec[i].z;
         if(!object_prop_visible(range,x,y,z))continue;
         float dx=x-eye[0],dy=y-eye[1],dz=z-eye[2];
         if(dx*dx+dy*dy+dz*dz>=90000.f)model+=nt;
-        if(!setobj_visible(&level->sobst,model,x,y,z,yaw,planes))continue;
-        stage_ped_proxy_add_object(city,&level->sobst,model,x,y,z,yaw);
+        if(!set_object_visible(&level->sobst,model,level->sobrec+i,planes))continue;
+        stage_ped_proxy_add_object_rotated(city,&level->sobst,model,x,y,z,level->sobrec[i].co,level->sobrec[i].si);
     }
     npcs_occlusion_preparation_us(JGR_PROFILE_CLOCK()-started);
 }
@@ -1356,6 +1340,7 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
         if (L->sob && len >= 8 && !memcmp(L->sob, "SOB1", 4)) { unsigned char *q = L->sob + 8; int nt = *(int *)(L->sob + 4); if (nt > 32) nt = 32; L->sob_ntypes = nt;
             for (int t = 0; t < nt && q + 4 <= L->sob + len; t++) { int n = *(int *)q; q += 4; L->sob_tri[t] = (const ColTri *)q; L->sob_n[t] = n; q += n * sizeof(ColTri); } }
         else { free(L->sob); L->sob = 0; } }
+    L->nsobrec=0; /* A missing replacement set must not retain old transforms. */
     if (L->sobj) { free(L->sobj); L->sobj = 0; }
     { char p[64]; int len = 0; snprintf(p, sizeof p, "set%u_obj.bin", m->set); L->sobj = read_file(p, &len);
       if (!L->sobj || len < 8 || memcmp(L->sobj, "SOB1", 4)) { free(L->sobj); L->sobj = 0; return; } }
@@ -1372,8 +1357,8 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
         }
         /* keep the records for drawing (all types, even without a collider) */
         q -= n * 24; L->nsobrec = 0;
-        for (int i = 0; i < n && L->nsobrec < 96; i++, q += 24) { unsigned ty = *(unsigned *)(q + 4); float x, y, z, yaw; memcpy(&x, q + 8, 4); memcpy(&y, q + 12, 4); memcpy(&z, q + 16, 4); memcpy(&yaw, q + 20, 4);
-            L->sobrec[L->nsobrec].type = ty; L->sobrec[L->nsobrec].x = x; L->sobrec[L->nsobrec].y = y; L->sobrec[L->nsobrec].z = z; L->sobrec[L->nsobrec].yaw = yaw; L->nsobrec++; }
+        for (int i = 0; i < n && L->nsobrec < SET_OBJECT_CAPACITY; i++, q += 24) { unsigned ty = *(unsigned *)(q + 4); float x, y, z, yaw; memcpy(&x, q + 8, 4); memcpy(&y, q + 12, 4); memcpy(&z, q + 16, 4); memcpy(&yaw, q + 20, 4);
+            set_object_prepare(L->sobrec+L->nsobrec++,ty,x,y,z,yaw); }
     }
     /* This operation is synchronous; no contact consumer runs between
        appends. Batch the grid work without changing placement order. */
@@ -3480,7 +3465,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                             int oi=L.sobrec[i].type,nt=L.sobst.h->n_obj/2;if(oi<0 || oi>=nt)continue;
                             float x=L.sobrec[i].x-camera.pos[0],y=L.sobrec[i].y-camera.pos[1],z=L.sobrec[i].z-camera.pos[2];
                             if(x*x+y*y+z*z>=90000)oi+=nt;
-                            sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();ScePspFVector3 pos={L.sobrec[i].x,L.sobrec[i].y,L.sobrec[i].z};sceGumTranslate(&pos);sceGumRotateY(L.sobrec[i].yaw);stage_draw_obj(&L.sobst,oi);
+                            sceGumMatrixMode(GU_MODEL);sceGumLoadMatrix(&L.sobrec[i].model);stage_draw_obj(&L.sobst,oi);
                         }
                         endingplay_draw_player(&ending,&chars);
                         draw_skate_effects(&ending.player);
@@ -5952,14 +5937,20 @@ render_bench_redraw:
             stage_city_profile_end();
             if (poltest && frames == 500) for (int k = 1278; k <= 1279; k++) { JgsObj *o = &L.st.obj[k]; printf("obj %d c %.0f,%.0f,%.0f r %.0f:", k, o->cx, o->cy, o->cz, o->r); for (int i = 0; i < 6; i++) printf(" %.0f", planes[i][0] * o->cx + planes[i][1] * o->cy + planes[i][2] * o->cz + planes[i][3]); for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) printf(" | b%u n%u off%u v%u", b, L.st.batch[b].n_idx, L.st.batch[b].idx_off, L.st.batch[b].vert_off); printf(" drawn_obj %d\n", L.st.drawn_obj); } }
         gfx_profile_section(GFX_PROPS);
+        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,0);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,0);
+        FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         shibuya_gates_draw(L.gates,eye,fwd,planes,0);
         city_openings_draw(L.openings,eye,fwd,planes,0);
+        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,0);benten_crane_draw(L.crane,planes,&range_view,0);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,0);
-        if (L.sobst_ok) for (int i = 0; i < L.nsobrec; i++) {   /* set-placed objects (task 0x8a9): near models first, matching far LODs second */
+        FPS_PROP_PHASE(FPS_PROP_PLACED);
+        if (L.sobst_ok) {
+          StageObjectBatch prop_batch;stage_object_batch_begin(&prop_batch,&L.sobst);
+          for (int i = 0; i < L.nsobrec; i++) {   /* set-placed objects (task 0x8a9): near models first, matching far LODs second */
             int nt = (int)L.sobst.h->n_obj / 2, oi = L.sobrec[i].type;
             if (oi < 0 || oi >= nt) continue;
             /* FUN_8c091f64 first rejects the placement point outside the
@@ -5973,17 +5964,17 @@ render_bench_redraw:
                preserves the Dreamcast vehicle/prop LOD transition. */
             { float dx = L.sobrec[i].x - eye[0], dy = L.sobrec[i].y - eye[1], dz = L.sobrec[i].z - eye[2]; if (dx*dx + dy*dy + dz*dz >= 90000.f) oi += nt; }
             if(!L.sobst.obj[oi].n_batch)continue;
-            if (!setobj_visible(&L.sobst, oi, L.sobrec[i].x, L.sobrec[i].y,
-                                L.sobrec[i].z, L.sobrec[i].yaw, planes)) continue;
+            if (!set_object_visible(&L.sobst,oi,L.sobrec+i,planes)) continue;
             if (autopilot == 5 && !lookat_live && frames >= 700) break;   /* self-test: second screenshot without the objects */
-            sceGumMatrixMode(GU_MODEL); sceGumPushMatrix(); sceGumLoadIdentity(); ScePspFVector3 tv = { L.sobrec[i].x, L.sobrec[i].y, L.sobrec[i].z }; sceGumTranslate(&tv); sceGumRotateY(L.sobrec[i].yaw);
-            float model[16],local_clip[16];m_identity(model);
-            float c=cosf(L.sobrec[i].yaw),s=sinf(L.sobrec[i].yaw);
-            model[0]=model[10]=c;model[2]=s;model[8]=-s;
-            model[3]=tv.x;model[7]=tv.y;model[11]=tv.z;m_mul(local_clip,clip,model);
-            stage_draw_obj_clipped(&L.sobst,oi,local_clip); sceGumPopMatrix();
+            sceGumMatrixMode(GU_MODEL);sceGumPushMatrix();sceGumLoadMatrix(&L.sobrec[i].model);
+            float model[16],local_clip[16];set_object_model(L.sobrec+i,model);m_mul(local_clip,clip,model);
+            stage_object_batch_draw(&prop_batch,oi,local_clip); sceGumPopMatrix();
+          }
+          stage_object_batch_end(&prop_batch);
         }
+        FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
         if(!scene_frozen && L.traffic)traffic_draw_world(&L.traffic_models,&L.traffic->world,&range_view,planes);
+        FPS_PROP_PHASE(FPS_PROP_COMBAT);
         if(!scene_frozen)enemycombat_draw(&L.combat,view,planes);
         gfx_profile_section(GFX_ACTORS);
         chars_world_frustum(planes);
@@ -6102,10 +6093,13 @@ render_bench_redraw:
         gfx_profile_section(GFX_ACTORS);
         if(scene_frozen)sceneplay_draw(&L.scene,cherr ? 0:&chars);
         gfx_profile_section(GFX_PROPS);
+        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,1);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,1);
+        FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         shibuya_gates_draw(L.gates,eye,fwd,planes,1);
         city_openings_draw(L.openings,eye,fwd,planes,1);
+        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,1);

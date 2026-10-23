@@ -228,7 +228,9 @@ void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3
         order[at]=i;depth[at]=d;
     }
     for(unsigned j=0;j<count;j++){
-        unsigned i=order[j],ci=h->placements[i].type;OpeningObject *o=h->objects+i;float root[16];memcpy(root,o->root,sizeof root);
+        unsigned i=order[j],ci=h->placements[i].type;
+        if(!chars_material_pass_present(&h->models,ci,pass))continue;
+        OpeningObject *o=h->objects+i;float root[16];memcpy(root,o->root,sizeof root);
         for(int k=0;k<3;k++)root[k*4+2]*=o->state.mirror;
         if(h->stage==1 || ((h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE) && o->state.phase<2)){
             const JgcChar *ch=h->models.chars+ci;CharPose pose[28];

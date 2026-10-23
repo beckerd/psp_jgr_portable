@@ -229,6 +229,8 @@ unsigned stage_release_pinned_texture_copies(Stage *s)
     return texture_bytes;
 }
 static StageProfile profile;
+static StagePrepareProfile prep_profile;
+void stage_prepare_totals(StagePrepareProfile *out){*out=prep_profile;}
 void stage_profile_totals(StageProfile *out){*out=profile;}
 void stage_profile_read(StageProfile *out)
 { *out=profile;profile=(StageProfile){0}; }
@@ -1052,21 +1054,37 @@ int stage_flat;   /* debug: draw untextured */
    pass. This lets many sphere tests share VFPU planes/register preservation.
    Larger banks retain the scalar path beyond these bounded stack arrays. */
 static void prepare_visibility(const Stage *s,const float visible[6][4],const float guard[6][4],
-                               signed char *objects,signed char *batches)
+                               signed char *objects,signed char *batches,int tight_boxes)
 {
     unsigned started=0,spheres=0;
 #if defined(__PSP__) && JGR_DIAGNOSTICS
     started=sceKernelGetSystemTimeLow();
 #endif
     unsigned count=s->h->n_obj<STAGE_VISIBILITY_CACHE ? s->h->n_obj:STAGE_VISIBILITY_CACHE;
+    unsigned source_count=count;
+    const unsigned short *source=stage_source_objects(s,&source_count);
+    const StageBox *boxes=tight_boxes ? stage_visibility_boxes(s):NULL;
+    stage_prepared.visible_count=0;stage_prepared.visible_valid=s->h->n_obj<=STAGE_VISIBILITY_CACHE;
+    prep_profile.source_candidates+=source_count;
     ClipMathPlanes p;RenderMathState state;render_math_begin(&state);
     clip_math_prepare(&p,visible);clip_math_load(&p);
-    for(unsigned i=0;i<count;i++) {
+    for(unsigned at=0;at<source_count;at++) {
+        unsigned i=source ? source[at]:at;
         const JgsObj *o=s->obj+i;
         int sky=s->sky_explicit ? (o->flags&JGS_O_SKY):o->r>=1500.f;
         if(sky || !stage_render_object(s,o)){objects[i]=-1;continue;}
         objects[i]=clip_math_sphere_visible(&p,o,o->r) ? 0:-1;spheres++;
         if(objects[i]<0)continue;
+        if(boxes && !visibility_box_visible(boxes+i,visible)) {
+            objects[i]=-1;profile.box_rejected++;prep_profile.early_rejected++;
+            prep_profile.avoided_batches+=o->n_batch;continue;
+        }
+        prep_profile.survivors++;
+        if(stage_prepared.visible_valid) {
+            if(stage_prepared.visible_count==STAGE_VISIBLE_OBJECTS) {
+                stage_prepared.visible_valid=0;prep_profile.survivor_fallbacks++;
+            } else stage_prepared.visible_objects[stage_prepared.visible_count++]=(unsigned short)i;
+        }
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
             batches[b]=0;
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
@@ -1076,7 +1094,9 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
         }
     }
     clip_math_prepare(&p,guard);clip_math_load(&p);
-    for(unsigned i=0;i<count;i++) {
+    unsigned guard_count=stage_prepared.visible_valid ? stage_prepared.visible_count:count;
+    for(unsigned at=0;at<guard_count;at++) {
+        unsigned i=stage_prepared.visible_valid ? stage_prepared.visible_objects[at]:at;
         if(objects[i]<0)continue;
         const JgsObj *o=s->obj+i;
         objects[i]=(signed char)clip_math_sphere_mask(&p,o,o->r);spheres++;
@@ -1201,10 +1221,14 @@ static void stage_draw_shared_object(Stage *s,unsigned object,const float clip[1
    Large/debug banks retain the full scan, including its uncached tail. */
 static void stage_prepare_visible_list(const Stage *s)
 {
+    unsigned input_count=stage_prepared.visible_valid ? stage_prepared.visible_count:s->h->n_obj;
+    int compact=stage_prepared.visible_valid;
     stage_prepared.visible_count=stage_prepared.visible_valid=0;
     if(!visible_list_enabled || s->h->n_obj>STAGE_VISIBILITY_CACHE)return;
     unsigned count=0;
-    for(unsigned i=0;i<s->h->n_obj;i++)if(stage_prepared.objects[i]>=0) {
+    for(unsigned at=0;at<input_count;at++) {
+        unsigned i=compact ? stage_prepared.visible_objects[at]:at;
+        if(stage_prepared.objects[i]<0)continue;
         if(count==STAGE_VISIBLE_OBJECTS)return;
         stage_prepared.visible_objects[count++]=(unsigned short)i;
     }
@@ -1363,7 +1387,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
    rails or walls. A world-space sphere test alone cannot protect the GE. */
-static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,float v,int selected_pass)
+static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass,StageObjectBatch *batch)
 {
     if (!s->base || idx < 0 || idx >= (int)s->h->n_obj) return;
     JgsObj *o=&s->obj[idx];if(!o->n_batch)return;
@@ -1377,18 +1401,25 @@ static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,f
         if(sphere_clip_mask(planes,s->obj+idx)<0)return;
         mask=sphere_clip_mask(guard,s->obj+idx);if(mask<0)return;
     }
-    int cur_tex = -1, textured = 1;stage_texture_state();
-    sceGuDisable(GU_CULL_FACE); sceGuEnable(GU_TEXTURE_2D); sceGuEnable(GU_DEPTH_TEST);
-    sceGuDepthMask(GU_FALSE);
+    int cur_tex=batch ? batch->texture:-1,textured=batch ? batch->textured:1;
+    if(!batch || !batch->started) {
+        stage_texture_state();
+        sceGuDisable(GU_CULL_FACE);sceGuEnable(GU_TEXTURE_2D);sceGuEnable(GU_DEPTH_TEST);
+        sceGuDepthMask(GU_FALSE);
+        if(batch)batch->started=1;
+    }
     for (int pass = 0; pass < 2; pass++) {
         if(selected_pass>=0 && pass!=selected_pass)continue;
         if(!(passes&(1u<<pass)))continue;
-        /* A pass can end on an untextured Ninja strip.  Reset both the
-           software cache and the GE state before the next pass, just as the
-           main stage renderer does. */
-        cur_tex = -1; textured = 1; sceGuEnable(GU_TEXTURE_2D);
-        if (pass == 0) { sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST); sceGuDepthMask(GU_FALSE); }
-        else { sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff); sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0); }
+        /* Direct draws reset texture state between passes. The explicit
+           batch instead retains the real binding and enable state, including
+           an untextured final strip, across both passes and placements. */
+        if(!batch){cur_tex=-1;textured=1;sceGuEnable(GU_TEXTURE_2D);}
+        if(!batch || batch->pass!=pass) {
+            if (pass == 0) { sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST); sceGuDepthMask(GU_FALSE); }
+            else { sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff); sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0); }
+            if(batch)batch->pass=pass;
+        }
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != pass) continue;
@@ -1406,6 +1437,7 @@ static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,f
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
         }
     }
+    if(batch){batch->texture=cur_tex;batch->textured=textured;return;}
     /* An empty alpha pass used to leave these defaults behind. Preserve
        them for subsequent draws without its enable/disable churn. */
     if(!(passes&2u) && (selected_pass<0 || selected_pass==1)) {
@@ -1415,10 +1447,30 @@ static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,f
     if(uvtex>=0)sceGuTexOffset(0.f,0.f);
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND); sceGuDisable(GU_TEXTURE_2D); sceGuEnable(GU_CULL_FACE);
 }
+static void draw_object(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass)
+{draw_object_shared(s,idx,clip,uvtex,u,v,selected_pass,NULL);}
 void stage_draw_obj(Stage *s,int idx){draw_object(s,idx,NULL,-1,0,0,-1);}
 void stage_draw_obj_clipped(Stage *s,int idx,const float clip[16]){draw_object(s,idx,clip,-1,0,0,-1);}
 void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,float u,float v)
 {draw_object(s,idx,clip,tex,u,v,-1);}
+void stage_object_batch_begin(StageObjectBatch *batch,Stage *s)
+{*batch=(StageObjectBatch){.stage=s,.texture=-1,.textured=1,.pass=-1};}
+void stage_object_batch_draw(StageObjectBatch *batch,int idx,const float clip[16])
+{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,-1,0,0,-1,batch);}
+void stage_object_batch_end(StageObjectBatch *batch)
+{
+    if(!batch)return;
+    if(batch->started) {
+        /* Match the direct path's final defaults even if no alpha material
+           was present. Preserve per-object alpha order inside the scope. */
+        if(batch->pass!=1) {
+            sceGuAlphaFunc(GU_GREATER,0x20,0xff);
+            sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
+        }
+        sceGuDisable(GU_ALPHA_TEST);sceGuDisable(GU_BLEND);sceGuDisable(GU_TEXTURE_2D);sceGuEnable(GU_CULL_FACE);
+    }
+    *batch=(StageObjectBatch){0};
+}
 
 int stage_prop_visible(Stage *s,int handle,const float position[3],const float eye[3],
                        const float forward[3],float tangent)
@@ -1486,6 +1538,7 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     stage_capture_forget();
     stage_prepared_forget();
     if(!s || !s->base || !s->h || !visible || !clip)return;
+    prep_profile.frames++;
     stage_prepared.owner=s;stage_prepared.base=s->base;stage_prepared.cullmode=cullmode;
     stage_prepared.previous_special=source_render.previous_special;
     stage_prepared.pending=stage_prepared.building=1;
@@ -1497,9 +1550,10 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
        batches beyond a culled object. A published blocker must be submitted. */
     memset(stage_prepared.objects,-1,sizeof stage_prepared.objects);
     memset(stage_prepared.batches,-1,sizeof stage_prepared.batches);
-    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility(s,visible,stage_prepared.guard,stage_prepared.objects,stage_prepared.batches);}
+    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility(s,visible,stage_prepared.guard,stage_prepared.objects,stage_prepared.batches,cullmode==0);}
     if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail(s,visible,clip,stage_prepared.objects,STAGE_VISIBILITY_CACHE,
-        stage_prepared.batches,STAGE_VISIBILITY_CACHE);}
+        stage_prepared.batches,STAGE_VISIBILITY_CACHE,
+        stage_prepared.visible_valid ? stage_prepared.visible_objects:NULL,stage_prepared.visible_count,stage_visibility_boxes(s)!=NULL);}
     {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list(s);}
     stage_prepared.building=0;stage_prepared.ready=1;
 }

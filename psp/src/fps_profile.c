@@ -4,6 +4,7 @@ typedef struct {
     unsigned stage,wait_us,render_wait_us,jobs,fallbacks,cpu_us[FPS_CPU_PHASES];
     unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
     unsigned player_us[FPS_PLAYER_PHASES],player_ticks,player_tick_valid;
+    unsigned prop_us[FPS_PROP_PHASES];
     unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
     FpsProfileScene scene;
 } FpsProfileFrame;
@@ -16,6 +17,7 @@ static struct {
     unsigned previous_stage,serial;
     unsigned phase,phase_active;uint32_t phase_time;
     unsigned player_phase,player_epoch;uint32_t player_time;
+    unsigned prop_phase;
 } profile;
 typedef char FpsProfileBudget[(sizeof profile+64<=FPS_PROFILE_BYTES)?1:-1];
 static void seal(void)
@@ -53,10 +55,18 @@ static void player_account(uint32_t now)
     profile.frame.player_us[profile.player_phase]+=now-profile.player_time;
     profile.player_time=now;
 }
+static void phase_account(uint32_t now)
+{
+    unsigned elapsed=now-profile.phase_time;
+    profile.frame.cpu_us[profile.phase]+=elapsed;
+    if(profile.phase==FPS_CPU_DRAW+GFX_PROPS)
+        profile.frame.prop_us[profile.prop_phase]+=elapsed;
+    profile.phase_time=now;
+}
 void fps_profile_stop(uint32_t now)
 {
     if(fps_profile_player_active())player_account(now);
-    if(profile.phase_active)profile.frame.cpu_us[profile.phase]+=now-profile.phase_time;
+    if(profile.phase_active)phase_account(now);
     profile.phase_active=0;
     profile.player_epoch++;
 }
@@ -66,6 +76,12 @@ void fps_profile_phase(unsigned phase,uint32_t now)
     if(phase>=FPS_CPU_PHASES)return;
     profile.phase=phase;profile.phase_time=now;profile.phase_active=1;
     profile.player_phase=FPS_PLAYER_REMAINDER;profile.player_time=now;
+    profile.prop_phase=FPS_PROP_REMAINDER;
+}
+void fps_profile_prop_phase(unsigned phase,uint32_t now)
+{
+    if(!profile.phase_active || profile.phase!=FPS_CPU_DRAW+GFX_PROPS || phase>=FPS_PROP_PHASES)return;
+    phase_account(now);profile.prop_phase=phase;
 }
 FpsPlayerScope fps_profile_player_enter(unsigned phase,uint32_t now)
 {
@@ -117,6 +133,7 @@ static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,
     t->traffic_late+=f->traffic_late;t->traffic_prefetched+=f->traffic_prefetched;t->traffic_invalidated+=f->traffic_invalidated;
     for(unsigned i=0;i<FPS_CPU_PHASES;i++)t->cpu_us[i]+=f->cpu_us[i];
     for(unsigned i=0;i<FPS_PLAYER_PHASES;i++)t->player_us[i]+=f->player_us[i];
+    for(unsigned i=0;i<FPS_PROP_PHASES;i++)t->prop_us[i]+=f->prop_us[i];
     if(f->player_tick_valid) {
         t->player_ticks+=f->player_ticks;t->player_tick_frames++;
         t->player_zero_tick_frames+=f->player_ticks==0;t->player_multi_tick_frames+=f->player_ticks>1;

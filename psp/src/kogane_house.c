@@ -164,6 +164,7 @@ void kogane_house_draw(KoganeHouse *h,const float eye[3],const float forward[3],
         const HousePlacement *p=house_placements+i;HouseObject *o=h->objects+i;
         float dx=eye[0]-p->position[0],dy=eye[1]-p->position[1],dz=eye[2]-p->position[2];
         int ci=p->type*2+((dx*dx+dy*dy)+dz*dz>=house_lod_distance2);
+        if(!chars_material_pass_present(&h->models,ci,pass))continue;
         float root[16];memcpy(root,o->root,sizeof root);
         for(int k=0;k<3;k++)root[k*4+2]*=o->state.mirror;
         /* Placement roots are immutable. Compare every remaining input to

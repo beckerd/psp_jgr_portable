@@ -49,6 +49,9 @@ class FpsProfileTests(unittest.TestCase):
     def test_player_children_ticks_cleanup_and_latching(self):
         self.run_case('player')
 
+    def test_prop_children_both_passes_latching_and_clock_wrap(self):
+        self.run_case('props')
+
     def test_slowest_full_windows_survive_recent_history_wrap(self):
         self.run_case('slow')
 
@@ -61,7 +64,8 @@ class FpsProfileTests(unittest.TestCase):
         self.assertNotIn('profile', symbols)
         source = Path(self.tmp.name) / 'disabled-scope.c'
         source.write_text('#include "fps_player_scope.h"\n'
-                          'void disabled_scope(void){FPS_PLAYER_SCOPE(x,FPS_PLAYER_WORLD);}\n')
+                          'void disabled_scope(void){FPS_PLAYER_SCOPE(x,FPS_PLAYER_WORLD);'
+                          'FPS_PROP_PHASE(FPS_PROP_TRAFFIC);}\n')
         # No clock declaration or collector linkage is needed when disabled.
         subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-DJGR_FPS_LOGGING=0',
                         '-Ipsp/src', '-c', str(source), '-o', str(obj)],

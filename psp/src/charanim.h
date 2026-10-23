@@ -121,6 +121,10 @@ void chars_final_indexed_profile(CharFinalIndexedProfile *out);
 #define CHAR_CPU_WORK_BYTES (CHAR_CPU_SKIN_VERTICES*28u+CHAR_CPU_SKIN_VERTICES/8u+512u*(44u+12u)+64u)
 #define CHAR_DRAW_PLAN_BYTES (18u*1024u)
 #define CHAR_PREPARATION_BYTES (30u*1024u)
+/* Value-checked vehicle local transforms, charged to the existing GU arena. */
+#define CHAR_TRAFFIC_LOCAL_BYTES (8u*1024u)
+typedef struct {unsigned built,reused,evicted,state_draws;} CharTrafficReuseProfile;
+void chars_traffic_reuse_totals(CharTrafficReuseProfile *);
 /* Exact CPU-skinned prop results; borrowed from the GU arena, not heap. */
 #define CHAR_MATERIAL_CACHE_BYTES (32u*1024u)
 typedef struct {unsigned hits,misses,vertices,evictions;} CharMaterialCacheProfile;
@@ -288,6 +292,8 @@ void chars_draw_effect(Chars *c,int ci,const float *xf,float frame,float alpha);
    draw; actors and other scenes retain their existing GE skinning path. */
 void chars_draw_material_alpha_clipped(Chars *,int,const float *,float,const unsigned short *,const float [6][4]);
 void chars_draw_material_pass_clipped(Chars *,int,const float *xf,int motion,float frame,int pass,const float planes[6][4]);
+/* Immutable material membership, before caller-owned pose preparation. */
+int chars_material_pass_present(Chars *,int model,int pass);
 void chars_draw_material_pose_clipped(Chars *,int,const float *xf,const struct CharPose *,int pass,const float planes[6][4]);
 void chars_draw_material_bind_clipped(Chars *,int,const float *xf,int pass,const float planes[6][4]);
 /* Scoped triangle sorting for translucent two-sided meshes. NULL disables. */

@@ -16,7 +16,7 @@
 #define FPS_PROFILE_WINDOWS 16u
 #define FPS_PROFILE_STAGES 7u
 #define FPS_PROFILE_SLOW_WINDOWS 4u
-#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 12288u:0u)
+#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 13824u:0u)
 enum { FPS_CPU_LOGIC=0,FPS_CPU_DRAW=LOGIC_SECTIONS,
        FPS_CPU_CITY_PREP=FPS_CPU_DRAW+GFX_SECTIONS,FPS_CPU_PED_PROXIES,
        FPS_CPU_PED_OCCLUSION,FPS_CPU_POSE_PREP,FPS_CPU_PED_QUEUE,
@@ -26,12 +26,18 @@ enum { FPS_CPU_LOGIC=0,FPS_CPU_DRAW=LOGIC_SECTIONS,
 enum { FPS_PLAYER_REMAINDER,FPS_PLAYER_NPC_WAIT,FPS_PLAYER_WORLD,
        FPS_PLAYER_TRAFFIC,FPS_PLAYER_PROP_CONTACTS,FPS_PLAYER_VEHICLE_CONTACTS,
        FPS_PLAYER_CAMERA,FPS_PLAYER_AUDIO,FPS_PLAYER_PHASES };
+/* Exclusive children of GFX_PROPS. Preserve its historical total, which
+   includes vehicle rendering and combat visuals as well as scenery. */
+enum { FPS_PROP_REMAINDER,FPS_PROP_PLACED,FPS_PROP_TRAFFIC,
+       FPS_PROP_DOORS_BARRIERS,FPS_PROP_OTHER_SCENERY,FPS_PROP_COMBAT,
+       FPS_PROP_PHASES };
 typedef struct {unsigned previous,epoch;} FpsPlayerScope;
 typedef struct {unsigned frame;int zone;float position[3],eye[3],forward_x,forward_z;} FpsProfileScene;
 typedef struct {
     uint64_t elapsed_us,ge_us,vblank_us,ped_wait_us,render_wait_us;
     uint64_t cpu_us[FPS_CPU_PHASES];
     uint64_t player_us[FPS_PLAYER_PHASES];
+    uint64_t prop_us[FPS_PROP_PHASES];
     unsigned player_ticks,player_tick_frames,player_zero_tick_frames,player_multi_tick_frames,player_max_ticks;
     unsigned frames,worst_us,over_50ms,over_100ms,ped_jobs,ped_fallbacks;
     unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
@@ -41,6 +47,7 @@ typedef struct {
 typedef struct {FpsProfileTotal total;unsigned serial,stage;FpsProfileScene worst_scene;} FpsProfileWindow;
 #if JGR_FPS_LOGGING
 #define FPS_PHASE(section) fps_profile_phase((section),sceKernelGetSystemTimeLow())
+#define FPS_PROP_PHASE(section) fps_profile_prop_phase((section),sceKernelGetSystemTimeLow())
 /* Disjoint, coarse main-thread wall times, including thread preemption and
    ME joins inside a phase. Display waits are outside these phases. CPU work
    and scene belong to the submitted frame; its presentation interval may
@@ -48,6 +55,9 @@ typedef struct {FpsProfileTotal total;unsigned serial,stage;FpsProfileScene wors
 void fps_profile_frame_begin(uint32_t now);
 void fps_profile_phase(unsigned phase,uint32_t now);
 void fps_profile_stop(uint32_t now);
+/* Sequential draw groups only; ignored outside GFX_PROPS and reset to
+   remainder on each parent phase entry. Includes both material passes. */
+void fps_profile_prop_phase(unsigned phase,uint32_t now);
 int fps_profile_player_active(void);
 FpsPlayerScope fps_profile_player_enter(unsigned phase,uint32_t now);
 void fps_profile_player_leave(const FpsPlayerScope *,uint32_t now);
@@ -74,6 +84,7 @@ int fps_profile_window(unsigned serial,FpsProfileWindow *out);
 int fps_profile_slow_window(unsigned index,FpsProfileWindow *out);
 #else
 #define FPS_PHASE(section) ((void)0)
+#define FPS_PROP_PHASE(section) ((void)0)
 static inline void fps_profile_frame_begin(uint32_t n){(void)n;}
 static inline void fps_profile_gameplay(unsigned s,int a){(void)s;(void)a;}
 static inline void fps_profile_work(unsigned w,unsigned r,unsigned j,unsigned f){(void)w;(void)r;(void)j;(void)f;}

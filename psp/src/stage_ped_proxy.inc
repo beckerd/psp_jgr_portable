@@ -116,17 +116,17 @@ void stage_ped_proxy_prepare(const Stage *s,const float eye[3])
             r->point,r->count,scores[i],1,selected[i]))stage_ped_proxies.roofs++;
     }
 }
-void stage_ped_proxy_add_object(const Stage *city,const Stage *bank,unsigned model,
-                              float x,float y,float z,float yaw)
+void stage_ped_proxy_add_object_rotated(const Stage *city,const Stage *bank,unsigned model,
+                                      float x,float y,float z,float co,float si)
 {
     if(!stage_ped_proxy_context(city) || stage_ped_proxy_kind(bank)!=2 || model>=bank->h->n_obj ||
-       !isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(yaw) ||
+       !isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(co) || !isfinite(si) ||
        fabsf(x)>1e7f || fabsf(y)>1e7f || fabsf(z)>1e7f)return;
     const StagePedProxyBody *body=NULL;
     for(unsigned i=0;i<sizeof stage_ped_proxy_bodies/sizeof stage_ped_proxy_bodies[0];i++)
         if(stage_ped_proxy_bodies[i].model==model){body=stage_ped_proxy_bodies+i;break;}
     if(!body)return;
-    float co=cosf(yaw),si=sinf(yaw),eye[3],dx=stage_ped_proxies.eye[0]-x,dz=stage_ped_proxies.eye[2]-z;
+    float eye[3],dx=stage_ped_proxies.eye[0]-x,dz=stage_ped_proxies.eye[2]-z;
     eye[0]=co*dx-si*dz;eye[1]=stage_ped_proxies.eye[1]-y;eye[2]=si*dx+co*dz;
     int inside=1;
     for(unsigned k=0;k<3;k++) {
@@ -167,6 +167,12 @@ void stage_ped_proxy_add_object(const Stage *city,const Stage *bank,unsigned mod
            points,4,score,2,model) && stage_ped_proxies.buses<STAGE_PED_PROXY_BUSES)
             stage_ped_proxies.buses++;
     }
+}
+void stage_ped_proxy_add_object(const Stage *city,const Stage *bank,unsigned model,
+                              float x,float y,float z,float yaw)
+{
+    if(!isfinite(yaw))return;
+    stage_ped_proxy_add_object_rotated(city,bank,model,x,y,z,cosf(yaw),sinf(yaw));
 }
 unsigned stage_ped_proxy_count(const Stage *city)
 {return stage_ped_proxy_context(city) ? stage_ped_proxies.roofs+stage_ped_proxies.buses:0;}

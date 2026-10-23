@@ -5,7 +5,58 @@ static void sceKernelDcacheWritebackAll(void){}
 #include "stage.c"
 #include "render_batch_record.h"
 unsigned short test_tunnel[26] __asm__("jgr_ptr_kogane_tunnel_materials_kogane_tunnel_opaque");
-static unsigned views,saved,empty;
+static unsigned views,saved,empty,batch_views,batch_before,batch_after,cluts_before,cluts_after;
+static uint64_t batch_run(Stage *s,int batched,unsigned view,int reverse,unsigned *calls,unsigned *cluts)
+{
+    record_reset();fragment_index_bytes=0;fragment_cache_forget();
+    sceGuEnable(GU_BLEND);sceGuEnable(GU_ALPHA_TEST);sceGuDepthMask(GU_TRUE);
+    sceGuBlendFunc(GU_ADD,GU_FIX,GU_FIX,0x123,0x456);sceGuAlphaFunc(GU_ALWAYS,7,15);
+    sceGuTexOffset(.7f,.8f);test_gu_calls=test_clut_loads=0;
+    StageObjectBatch batch;stage_object_batch_begin(&batch,s);
+    for(unsigned n=0;n<s->h->n_obj*3;n++) {
+        unsigned i=n/3;if(reverse)i=s->h->n_obj-1-i;
+        const JgsObj *o=s->obj+i;
+        float clip[16]={0},scale=1.f/fmaxf(o->r,1.f);
+        clip[0]=clip[5]=clip[10]=scale;clip[15]=1;
+        clip[3]=-o->cx*scale;clip[7]=-o->cy*scale;clip[11]=-o->cz*scale;
+        if(view==2)clip[11]+=1;
+        if(view==3)clip[3]+=20;
+        /* Actual caller changes the model transform between placements. */
+        sceGumMatrixMode(GU_MODEL);sceGumPushMatrix();sceGumLoadIdentity();
+        ScePspFMatrix4 model={0};model.m[0]=model.m[10]=cosf(n*.25f);
+        model.m[2]=-sinf(n*.25f);model.m[8]=-model.m[2];model.m[5]=model.m[15]=1;
+        model.m[12]=n*3.f;model.m[13]=n%4;model.m[14]=-(float)n;sceGumLoadMatrix(&model);
+        if(batched)stage_object_batch_draw(&batch,i,view ? clip:NULL);
+        else stage_draw_obj_clipped(s,i,view ? clip:NULL);
+        sceGumPopMatrix();
+    }
+    stage_object_batch_end(&batch);
+    *calls=test_gu_calls;*cluts=test_clut_loads;
+    /* Final latent state must also match for the following renderer. */
+    record_bytes(&gu,sizeof gu);record_bytes(gu_alpha,sizeof gu_alpha);
+    record_bytes(gu_uv_offset,sizeof gu_uv_offset);record_bytes(gu_clut_mode,sizeof gu_clut_mode);
+    record_bytes(&gu_clut,sizeof gu_clut);record_bytes(&gu_clut_blocks,sizeof gu_clut_blocks);
+    return draw_hash;
+}
+static void check_batch(Stage *s)
+{
+    for(unsigned view=0;view<4;view++)for(int reverse=0;reverse<2;reverse++) {
+        unsigned before,after,cb,ca;
+        uint64_t a=batch_run(s,0,view,reverse,&before,&cb);
+        unsigned triangles=draw_triangles,draws=draw_calls;size_t allocated=gu_used;
+        typeof(gu) previous_gu=gu;
+        uint64_t b=batch_run(s,1,view,reverse,&after,&ca);
+        if(a!=b){fprintf(stderr,"prop batch mismatch sequence=%u view=%u reverse=%d draws=%u/%u triangles=%u/%u\n",batch_views,view,reverse,draws,draw_calls,triangles,draw_triangles);
+            for(unsigned k=0;k<sizeof gu;k++)if(((unsigned char *)&gu)[k]!=((unsigned char *)&previous_gu)[k])fprintf(stderr,"GU byte %u: %u/%u\n",k,((unsigned char *)&previous_gu)[k],((unsigned char *)&gu)[k]);abort();}
+        assert(draw_triangles==triangles && draw_calls==draws && gu_used==allocated);
+        assert(after<=before && ca<=cb);
+        batch_views++;batch_before+=before;batch_after+=after;cluts_before+=cb;cluts_after+=ca;
+    }
+    record_reset();StageObjectBatch batch;stage_object_batch_begin(&batch,s);
+    stage_object_batch_draw(&batch,-1,NULL);stage_object_batch_draw(&batch,s->h->n_obj,NULL);
+    stage_object_batch_end(&batch);stage_object_batch_end(&batch);
+    assert(!test_gu_calls && !draw_calls && !gu_used);
+}
 static uint64_t run(Stage *s,unsigned object,int cached,const float *clip,int uv,int pass,unsigned *calls)
 {
     unsigned char *mask=s->object_passes;if(!cached)s->object_passes=NULL;
@@ -25,6 +76,8 @@ static uint64_t run(Stage *s,unsigned object,int cached,const float *clip,int uv
 static void check(Stage *s)
 {
     assert(s->object_passes);
+    check_batch(s);
+    unsigned char *cached=s->object_passes;s->object_passes=NULL;check_batch(s);s->object_passes=cached;
     for(unsigned i=0;i<s->h->n_obj;i++) {
         const JgsObj *o=s->obj+i;
         if(!o->n_batch) {
@@ -68,6 +121,11 @@ int main(int argc,char **argv)
         {.r=1,.n_batch=3},{.r=1,.first_batch=2,.n_batch=1},{.r=1,.first_batch=3,.n_batch=1},{0}};
     Stage s={.base=pixels,.h=&h,.tex=tex,.obj=obj,.batch=batches,.vert=vert,.idx=idx};
     stage_prepare_object_passes(&s);prepare_batch_bounds(&s);check(&s);
+    /* Sampler changes between mipmapped/untextured/ordinary strips survive
+       shared bindings, including repeated use of the same texture. */
+    stage_mips.owner=&s;stage_mips.slot[0]=1;
+    stage_mips.pixels[0][0]=pixels;stage_mips.pixels[0][1]=pixels+512;check(&s);
+    memset(&stage_mips,0,sizeof stage_mips);
     /* The cache precedes JRS binding: tex59 can switch from alpha to opaque. */
     StageRenderHeader header={.stage=2,.key=KOGANE_TUNNEL_STAGE_KEY};
     memset(test_tunnel,0xff,sizeof test_tunnel);test_tunnel[0]=3;
@@ -79,5 +137,8 @@ int main(int argc,char **argv)
     }
     assert(saved && empty);
     printf("prop views=%u empty_models=%u skipped_GU_calls=%u equivalent=1\n",views,empty,saved);
+    assert(batch_after<batch_before && cluts_after<cluts_before);
+    printf("prop batching sequences=%u GU=%u->%u palettes=%u->%u order_geometry_state_equivalent=1\n",
+        batch_views,batch_before,batch_after,cluts_before,cluts_after);
     puts("prop pass checks passed");return 0;
 }

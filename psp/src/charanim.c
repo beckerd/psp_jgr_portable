@@ -198,11 +198,12 @@ static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
 static void forget_material_cache(const Chars *c);
 static void forget_ped_shared(const Chars *c);
+static void forget_traffic_locals(const Chars *c);
 static void ped_me_drain(void);
 static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
-    forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);
+    forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
 }
 static const float (*world_planes)[4];
@@ -1811,6 +1812,11 @@ static int posed_batch_visible(const Chars *c,const JgcChar *ch,const JgcBatch *
 int chars_actor_visible(const Chars *c,int ci,const float root[16])
 {return !c || !c->h || (unsigned)ci>=c->h->n_chars ? 1:unposed_actor_visible(c,(unsigned)ci,root);}
 static const CharPose *g_pose;
+static const Chars *pose_batch_bank;
+static int pose_batch_reuse_enabled=1;
+typedef struct {int texture_on,cull_on,front_face,texture_setup,identity;} PoseBatchState;
+static PoseBatchState pose_batch_state;
+#include "char_traffic_local.inc"
 static int pose_span_enabled=1;
 void chars_pose_span_mode(int enabled){pose_span_enabled=!!enabled;}
 #include "char_ped_shared.inc"
@@ -1866,6 +1872,8 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                A failed span lookup already proves no local is ready. */
             const float *prepared=!pose_span_enabled && !g_pose && mi2<0 && overlay<0 ?
                 chars_pose_local(c,ch,mi,frame,bi):NULL;
+            if(!prepared && g_pose && pose_batch_bank==c && mi2<0 && overlay<0)
+                prepared=traffic_local_matrix(c,&pose);
             if(!prepared){node_matrix(local,pose.ev,pose.pos,pose.ang,pose.scl);prepared=local;}
             m_mul(mats[bi], b->parent >= 0 ? mats[b->parent - (int)ch->bone0] : base, prepared);
         }
@@ -1900,6 +1908,14 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
         DrawPlan *plan=draw_plan_get(c,ci,plan_kind);
         unsigned group_limit=plan ? plan->group_limit:ge_group_limit(c,ch);
         int texture_on=-1,cull_on=-1,front_face=-1,event_flags=-1,texture_setup=0;
+        /* The traffic caller owns a contiguous ordinary posed batch. No
+           external draw changes GU state between these vehicles. Geometry,
+           pass order and each actor's bone palette remain independent. */
+        int reuse_state=pose_batch_reuse_enabled && pose_batch_bank==c && g_pose &&
+            !event_actor_material && !floor_clip && c->vert_stride>=28;
+        if(reuse_state){texture_on=pose_batch_state.texture_on;cull_on=pose_batch_state.cull_on;
+            front_face=pose_batch_state.front_face;texture_setup=pose_batch_state.texture_setup;
+            traffic_reuse_profile.state_draws++;}
         for (int pass = 0; pass < (event_actor_material ? 3:2); pass++) {
             int want_hull = pass == 0;
             unsigned skip=0;
@@ -1910,7 +1926,9 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                 while(draw_plan_next(&hulls,c,ch,&bi,&bt,&entry))lod_profile.hull_triangles+=c->batch[bt].n_idx/3;
                 continue;
             }
-            float ident[16]; if (c->vert_stride >= 28) { m_ident(ident); gu_model(ident); }
+            float ident[16]; if (c->vert_stride >= 28 && (!reuse_state || !pose_batch_state.identity)) {
+                m_ident(ident);gu_model(ident);if(reuse_state)pose_batch_state.identity=1;
+            }
             DrawPlanCursor it=draw_plan_begin(plan,plan_kind,pass);
             unsigned bi,bt,last_bone=~0u;DrawPlanEntry *entry;
             while(draw_plan_next(&it,c,ch,&bi,&bt,&entry)) {
@@ -1974,6 +1992,8 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     else {ge_submit_draw(GU_TRIANGLES,VFMT,B->n_idx,chars_batch_indices(c,B),v);c->drawn_tris+=B->n_idx/3;}
             }
         }
+        if(reuse_state){pose_batch_state.texture_on=texture_on;pose_batch_state.cull_on=cull_on;
+            pose_batch_state.front_face=front_face;pose_batch_state.texture_setup=texture_setup;}
     }
     material_planes=saved_material_planes;
     ped_transform_active=0;
@@ -2066,9 +2086,28 @@ static void material_guard_codes(const Chars *c,const JgcChar *ch,float mats[][1
     }
 }
 static int material_bind_pose;
+static int material_plan_has_pass(const Chars *c,unsigned ci,unsigned kind,unsigned pass,const DrawPlan *plan)
+{
+    if(plan)return plan->pass[pass]!=plan->pass[pass+1];
+    /* Disabled/full plan caches retain the same hierarchy-order predicate.
+       Keep zero-index batches: their material state is still meaningful. */
+    DrawPlanCursor it=draw_plan_begin(NULL,kind,pass);
+    unsigned bone,batch;DrawPlanEntry *entry;
+    return draw_plan_next(&it,c,c->chars+ci,&bone,&batch,&entry);
+}
+int chars_material_pass_present(Chars *c,int ci,int pass)
+{
+    if(!c || !c->h || (unsigned)ci>=c->h->n_chars || (unsigned)pass>1)return 0;
+    return material_plan_has_pass(c,(unsigned)ci,2,(unsigned)pass,draw_plan_get(c,(unsigned)ci,2));
+}
 void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map,int only_pass)
 {
     if ((unsigned)ci>=c->h->n_chars || alpha<=0.f || only_pass < -1 || only_pass > 1) return;
+    unsigned plan_kind=alpha<1.f ? 3:2;DrawPlan *plan=NULL;
+    if(only_pass>=0) {
+        plan=draw_plan_get(c,(unsigned)ci,plan_kind);
+        if(!material_plan_has_pass(c,(unsigned)ci,plan_kind,(unsigned)only_pass,plan))return;
+    }
     memset(cel_local_valid,0,sizeof cel_local_valid);
     GePalette palette={0};
     const JgcChar *ch=&c->chars[ci];float (*mats)[16]=material_matrices;
@@ -2095,8 +2134,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     /* PVR submits opaque geometry before its translucent list, regardless
        of hierarchy order. This applies to rooms as well as HUD masks:
        garage walls must not overwrite the already-drawn chain-link alpha. */
-    unsigned plan_kind=alpha<1.f ? 3:2;
-    DrawPlan *plan=draw_plan_get(c,ci,plan_kind);
+    if(!plan)plan=draw_plan_get(c,ci,plan_kind);
     for(int pass=0;pass<2;pass++) {
         if(only_pass>=0 && pass!=only_pass)continue;
         DrawPlanCursor it=draw_plan_begin(plan,plan_kind,pass);
@@ -2256,9 +2294,9 @@ void chars_draw_one_xf_blend(Chars *c,int ci,const float *xf,int motion,float fr
     chars_draw_one_blend(c,ci,0.f,0.f,0.f,0.f,motion,frame,motion2,frame2,weight,overlay,overlay_frame,overlay_weight);
     g_xf=0;
 }
-static const Chars *pose_batch_bank;
 void chars_pose_batch_begin(Chars *c)
-{actor_scope_break();state_begin();cur_tex=-1;pose_batch_bank=c;}
+{actor_scope_break();state_begin();cur_tex=-1;pose_batch_bank=c;
+ pose_batch_state=(PoseBatchState){.texture_on=-1,.cull_on=-1,.front_face=-1};}
 void chars_pose_batch_end(void)
 {state_end();pose_batch_bank=NULL;cur_tex=-1;}
 void chars_draw_one_pose(Chars *c,int ci,const float *xf,const CharPose *pose,

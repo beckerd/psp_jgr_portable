@@ -59,8 +59,8 @@ int check_peds(const char *path){
 int check_font(const char *path){return font_real_load(path);}
 int check_wide_font(const char *path){return font_real_load_wide(path);}
 int check_visibility(const char *path){
-    unsigned char base=0;JgsHeader h={.n_obj=1};
-    Stage s={.base=&base,.h=&h};return stage_visibility_load(&s,path);
+    unsigned char base=0;JgsHeader h={.n_obj=1};JgsObj object={0};
+    Stage s={.base=&base,.h=&h,.obj=&object};return stage_visibility_load(&s,path);
 }
 '''
         source = path / 'formats.c'; source.write_text(code)

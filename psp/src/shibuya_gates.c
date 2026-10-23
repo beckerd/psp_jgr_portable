@@ -121,10 +121,16 @@ void shibuya_gates_draw(ShibuyaGates *g,const float eye[3],const float forward[3
     chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
     for(unsigned j=0;j<count;j++){
         Barrier *b=g->barriers+order[j];
+        if(!chars_material_pass_present(&g->model,0,pass))continue;
+        /* Idle bind pose, root and light are immutable for this owner.
+           Reactions bypass the cache; returning to idle restores identical
+           inputs. Bank release invalidates entries before owner reuse. */
+        chars_material_cache_scope(!b->phase ? b:NULL,1);
         if(b->phase)chars_draw_material_pass_clipped(&g->model,0,b->root,0,b->frame,pass,planes);
         else {CharPose bind;chars_sample_pose(&g->model,g->model.chars,-1,0,0,&bind);
             chars_draw_material_pose_clipped(&g->model,0,b->root,&bind,pass,planes);}
     }
+    chars_material_cache_scope(NULL,0);
     chars_world_frustum(NULL);chars_scene_lighting(NULL,NULL);
 }
 void shibuya_gates_info(const ShibuyaGates *g,unsigned out[3])

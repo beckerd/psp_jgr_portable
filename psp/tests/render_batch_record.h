@@ -34,6 +34,14 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
         record_bytes(&gu.texwidth,sizeof gu.texwidth);record_bytes(&gu.texheight,sizeof gu.texheight);
         record_bytes(&gu.texstride,sizeof gu.texstride);record_bytes(&gu.minfilter,sizeof gu.minfilter);
         record_bytes(&gu.magfilter,sizeof gu.magfilter);record_bytes(gu_uv_offset,sizeof gu_uv_offset);
+        record_bytes(&gu.maxmips,sizeof gu.maxmips);record_bytes(&gu.levelmode,sizeof gu.levelmode);
+        record_bytes(&gu.levelbias,sizeof gu.levelbias);
+        for(int level=1;level<=gu.maxmips;level++) {
+            record_bytes(&gu.mipwidth[level],sizeof gu.mipwidth[level]);
+            record_bytes(&gu.mipheight[level],sizeof gu.mipheight[level]);
+            record_bytes(&gu.mipstride[level],sizeof gu.mipstride[level]);
+            record_bytes(&gu.miptexture[level],sizeof gu.miptexture[level]);
+        }
         record_bytes(gu_clut_mode,sizeof gu_clut_mode);record_bytes(&gu_clut,sizeof gu_clut);
         record_bytes(&gu_clut_blocks,sizeof gu_clut_blocks);
     }

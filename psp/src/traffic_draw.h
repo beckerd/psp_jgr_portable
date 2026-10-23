@@ -3,12 +3,7 @@
 #include "charanim.h"
 #include "object_view.h"
 #include "pathworld.h"
-
-typedef struct {
-    unsigned frames,candidates,source_rejected,frustum_rejected,close_kept;
-    unsigned drawn,near_drawn,far_drawn,posed_bones,triangles,us,sample_prepares;
-    unsigned bounds_prepares,state_batches;
-} TrafficDrawProfile;
+#include "traffic_draw_profile.h"
 
 /* 06b920 uses circle 0c3498 (stage_render_medium_circle, slot 0) and the
    0c3344 wedge whose apex sits tag_back behind the eye. The stage owns the
@@ -28,8 +23,16 @@ static inline int traffic_view_visible(const ObjectView *v,const float position[
        in our single vehicle pass; simulation/contacts never use this test. */
     return close_draw || object_prop_visible(v,position[0],position[1],position[2]);
 }
+/* PSP draw-only cap, in addition to the original stage circle and wedge.
+   Keep nearby-player traffic (including towing) and fail open for a frozen
+   or invalid view. This never controls simulation, collision or spawning. */
+static inline int traffic_distance_visible(const ObjectView *v,const float position[3],int close_draw)
+{
+    if(close_draw || !v || !v->valid)return 1;
+    float dx=position[0]-v->eye[0],dy=position[1]-v->eye[1],dz=position[2]-v->eye[2];
+    float distance2=dx*dx+dy*dy+dz*dz;
+    return !isfinite(distance2) || distance2<=TRAFFIC_DRAW_DISTANCE*TRAFFIC_DRAW_DISTANCE;
+}
 void traffic_draw_world(Chars *,PathWorld *,const ObjectView *,const float planes[6][4]);
 void traffic_draw_batch_mode(int enabled); /* diagnostic reference; default on */
-void traffic_draw_profile(TrafficDrawProfile *); /* read and reset */
-void traffic_draw_totals(TrafficDrawProfile *); /* current interval; does not reset */
 #endif

@@ -26,6 +26,11 @@ static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,
     runtime_log("FPS_CPU_DRAW kind=%s reason=%s stage=%u serial=%u other_ms=%.3f sky_ms=%.3f city_ms=%.3f props_ms=%.3f actors_ms=%.3f effects_ms=%.3f hud_ms=%.3f tags_ms=%.3f\n",
         kind,reason,stage,serial,c[GFX_OTHER]*per_frame,c[GFX_SKY]*per_frame,c[GFX_STAGE]*per_frame,c[GFX_PROPS]*per_frame,
         c[GFX_ACTORS]*per_frame,c[GFX_EFFECTS]*per_frame,c[GFX_HUD]*per_frame,c[GFX_TAGS]*per_frame);
+    const uint64_t *o=t->prop_us;
+    runtime_log("FPS_CPU_PROPS kind=%s reason=%s stage=%u serial=%u remainder_ms=%.3f placed_ms=%.3f traffic_draw_ms=%.3f doors_barriers_ms=%.3f other_scenery_ms=%.3f combat_ms=%.3f subset_of=props_ms\n",
+        kind,reason,stage,serial,o[FPS_PROP_REMAINDER]*per_frame,o[FPS_PROP_PLACED]*per_frame,
+        o[FPS_PROP_TRAFFIC]*per_frame,o[FPS_PROP_DOORS_BARRIERS]*per_frame,
+        o[FPS_PROP_OTHER_SCENERY]*per_frame,o[FPS_PROP_COMBAT]*per_frame);
     c=t->cpu_us;
     runtime_log("FPS_CPU_CROWD kind=%s reason=%s stage=%u serial=%u city_prepare_ms=%.3f proxies_ms=%.3f occlusion_ms=%.3f pose_prepare_ms=%.3f ped_queue_ms=%.3f npc_draw_ms=%.3f ped_submit_ms=%.3f ped_drawn=%u city_triangles=%u sky_me=%u sky_cpu=%u\n",
         kind,reason,stage,serial,c[FPS_CPU_CITY_PREP]*per_frame,c[FPS_CPU_PED_PROXIES]*per_frame,
@@ -49,7 +54,7 @@ static void runtime_fps_dump(const char *reason)
     if(t.frames==dumped_frames)return;
     unsigned count=fps_profile_window_count(),first=count>FPS_PROFILE_WINDOWS ? count-FPS_PROFILE_WINDOWS+1:1;
     unsigned omitted=first>dumped_serial+1 ? first-dumped_serial-1:0;
-    runtime_log("FPS_CAPTURE reason=%s cumulative=1 stage0=all_gameplay windows=%u omitted_windows=%u boundary_intervals_excluded=1 render_wait_subset_of_ped_wait=1 cpu_scope=submitted_frame_wall cpu_phases_disjoint=1 cpu_includes_me_wait=1 presentation_overlaps_next_logic=1 slow_windows=4 player_detail_subset=player_ms player_ticks_scope=player_bucket\n",reason,count,omitted);
+    runtime_log("FPS_CAPTURE reason=%s cumulative=1 stage0=all_gameplay windows=%u omitted_windows=%u boundary_intervals_excluded=1 render_wait_subset_of_ped_wait=1 cpu_scope=submitted_frame_wall cpu_phases_disjoint=1 cpu_includes_me_wait=1 presentation_overlaps_next_logic=1 slow_windows=4 player_detail_subset=player_ms player_ticks_scope=player_bucket prop_detail_subset=props_ms prop_detail_disjoint=1\n",reason,count,omitted);
     for(unsigned stage=0;stage<FPS_PROFILE_STAGES;stage++) {
         fps_profile_total(stage,&t);if(t.frames)runtime_fps_line("SUMMARY",reason,stage,count,&t);
     }
@@ -65,6 +70,18 @@ static void runtime_fps_dump(const char *reason)
     SkyMeProfile sky;sky_me_profile(&sky);
     runtime_log("SKY_ME reason=%s all_states=1 nonblocking=1 submitted=%u drawn=%u late=%u busy=%u unavailable=%u cancelled=%u overflow=%u cpu_draws=%u\n",
         reason,sky.submitted,sky.drawn,sky.late,sky.busy,sky.unavailable,sky.cancelled,sky.overflow,sky.cpu_draws);
+    CharTrafficReuseProfile traffic;chars_traffic_reuse_totals(&traffic);
+    runtime_log("TRAFFIC_RENDER_REUSE reason=%s all_states=1 local_built=%u local_reused=%u evictions=%u state_draws=%u\n",
+        reason,traffic.built,traffic.reused,traffic.evicted,traffic.state_draws);
+    TrafficDrawProfile draw;traffic_draw_totals(&draw);
+    runtime_log("TRAFFIC_DRAW reason=%s scope=since_profile_reset max_distance=%.0f frames=%u candidates=%u distance_rejected=%u source_rejected=%u frustum_rejected=%u close_kept=%u drawn=%u near=%u far=%u posed_bones=%u triangles=%u\n",
+        reason,(double)TRAFFIC_DRAW_DISTANCE,draw.frames,draw.candidates,draw.distance_rejected,
+        draw.source_rejected,draw.frustum_rejected,draw.close_kept,draw.drawn,draw.near_drawn,
+        draw.far_drawn,draw.posed_bones,draw.triangles);
+    StagePrepareProfile city;stage_prepare_totals(&city);
+    runtime_log("CITY_PREP reason=%s all_states=1 frames=%u source_builds=%u source_hits=%u source_candidates=%u survivors=%u source_fallbacks=%u survivor_fallbacks=%u early_rejected=%u avoided_batches=%u\n",
+        reason,city.frames,city.source_builds,city.source_hits,city.source_candidates,city.survivors,
+        city.source_fallbacks,city.survivor_fallbacks,city.early_rejected,city.avoided_batches);
 #else
     (void)reason;
 #endif

@@ -24,6 +24,7 @@ typedef struct {float center[3],radius;unsigned short first,count;} StageVisibil
 typedef struct {char magic[4];unsigned objects,occluders,key;int grid_x,grid_z;unsigned grid_w,grid_h,groups;} StageVisibilityHeader;
 static unsigned char visibility_arena[STAGE_VISIBILITY_BYTES] __attribute__((aligned(64)));
 static const unsigned char *visibility_owner;
+static int visibility_early_boxes;
 /* Only the first bounded draw-mask entries can use finer occlusion. Store
    three extents per batch; centers already live in the resident bounds.
    Optional, city-owned, at most 48 KiB, and no per-frame allocations. */
@@ -95,7 +96,7 @@ static unsigned visibility_hash(unsigned hash,const void *data,unsigned bytes)
 int stage_visibility_load(Stage *s,const char *path)
 {
     stage_prepared_forget();
-    gfx_wait_idle();visibility_owner=NULL;stage_decal_bits=NULL;visibility_selection.valid=0;
+    gfx_wait_idle();visibility_owner=NULL;visibility_early_boxes=0;stage_decal_bits=NULL;visibility_selection.valid=0;
     free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;
     if(!s || !s->base)return -2;
     SceUID fd=sceIoOpen(path,PSP_O_RDONLY,0777);if(fd<0)return -1;
@@ -156,12 +157,36 @@ int stage_visibility_load(Stage *s,const char *path)
     for(unsigned i=0;i<sizeof stage_decal_banks/sizeof stage_decal_banks[0];i++)
         if(stage_decal_banks[i].key==key && stage_decal_banks[i].bytes==(s->h->n_batch+7)/8)
             stage_decal_bits=stage_decal_banks[i].bits;
+    /* Skipping one object's batch writes is safe for the normal ordered,
+       disjoint batch ranges. Unusual/shared ranges keep the late test. */
+    visibility_early_boxes=1;unsigned previous_end=0;
+    for(unsigned i=0;i<s->h->n_obj;i++) {
+        const JgsObj *o=s->obj+i;
+        if(o->first_batch<previous_end){visibility_early_boxes=0;break;}
+        previous_end=o->first_batch+o->n_batch;
+    }
     visibility_prepare_batches(s);visibility_owner=s->base;result=0;
 done:
     sceIoClose(fd);return result;
 }
 static float visibility_dot(const float a[3],const float b[3])
 {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+static const StageBox *stage_visibility_boxes(const Stage *s)
+{
+    if(!visibility_early_boxes || !visibility_enabled || !s->base || visibility_owner!=s->base)return NULL;
+    return (const void *)((const StageVisibilityHeader *)(const void *)visibility_arena+1);
+}
+/* Preserve the original scalar expression and outward tolerance. Moving
+   this test earlier must not change rejection at a camera-plane boundary. */
+static int visibility_box_visible(const StageBox *b,const float planes[6][4])
+{
+    for(unsigned j=0;j<6;j++) {
+        const float *p=planes[j];
+        float radius=fabsf(p[0])*b->extent[0]+fabsf(p[1])*b->extent[1]+fabsf(p[2])*b->extent[2];
+        if(visibility_dot(p,b->center)+p[3]+radius<-.1f)return 0;
+    }
+    return 1;
+}
 static void visibility_cross(float out[3],const float a[3],const float b[3])
 {out[0]=a[1]*b[2]-a[2]*b[1];out[1]=a[2]*b[0]-a[0]*b[2];out[2]=a[0]*b[1]-a[1]*b[0];}
 static int visibility_camera(const float clip[16],float eye[3])
@@ -407,7 +432,8 @@ static int visibility_batch_hidden(const Stage *s,unsigned batch,const StageOccl
 static void visibility_hide_batch(const Stage *s,unsigned batch,signed char *visible)
 {visible[batch]=-1;profile.occlusion_batches++;profile.occlusion_batch_triangles+=s->batch[batch].n_idx/3;}
 static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4],const float clip[16],
-    signed char *visible,unsigned capacity,signed char *batch_visible,unsigned batch_capacity)
+    signed char *visible,unsigned capacity,signed char *batch_visible,unsigned batch_capacity,
+    const unsigned short *object_candidates,unsigned candidate_count,int boxes_done)
 {
     if(!visibility_enabled || visibility_owner!=s->base || !s->base)return;
     unsigned started=0;
@@ -422,16 +448,13 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
     const unsigned short *members=(const void *)(groups+h->groups);
     float *near_distance=(void *)(visibility_arena+STAGE_VISIBILITY_BYTES-h->objects*sizeof(float));
     unsigned count=h->objects<capacity ? h->objects:capacity;
+    unsigned scan_count=object_candidates ? candidate_count:count;
     profile.visibility_frames++;
     unsigned batches=0,indices=0;
-    for(unsigned i=0;i<count;i++)if(visible[i]>=0) {
-        const StageBox *b=boxes+i;
-        for(unsigned j=0;j<6;j++) {
-            const float *p=planes[j];
-            float radius=fabsf(p[0])*b->extent[0]+fabsf(p[1])*b->extent[1]+fabsf(p[2])*b->extent[2];
-            if(visibility_dot(p,b->center)+p[3]+radius<-.1f) {
-                visible[i]=-1;profile.box_rejected++;break;
-            }
+    for(unsigned at=0;at<scan_count;at++) {
+        unsigned i=object_candidates ? object_candidates[at]:at;if(visible[i]<0)continue;
+        if(!boxes_done && !visibility_box_visible(boxes+i,planes)) {
+            visible[i]=-1;profile.box_rejected++;
         }
         if(visible[i]>=0) {
             const JgsObj *o=s->obj+i;batches+=o->n_batch;
@@ -511,7 +534,8 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
         visibility_publish_actors(s,occluders,chosen,cones,cone_id,n,visible,capacity,batch_visible,batch_capacity,depth_offset);
         goto done;
     }
-    for(unsigned i=0;i<count;i++)if(visible[i]>=0) {
+    for(unsigned at=0;at<scan_count;at++) {
+        unsigned i=object_candidates ? object_candidates[at]:at;if(visible[i]<0)continue;
         const StageBox *box=boxes+i;
         float near_w=visibility_dot(clip+12,box->center)+clip[15]-.2f;
         for(int k=0;k<3;k++)near_w-=fabsf(clip[12+k])*box->extent[k];
@@ -599,5 +623,5 @@ done:
 #ifndef __PSP__
 /* Host geometry tests can exercise whole-object selection independently. */
 static void stage_visibility_apply(const Stage *s,const float planes[6][4],const float clip[16],signed char *visible,unsigned capacity)
-{stage_visibility_apply_detail(s,planes,clip,visible,capacity,NULL,0);}
+{stage_visibility_apply_detail(s,planes,clip,visible,capacity,NULL,0,NULL,0,0);}
 #endif

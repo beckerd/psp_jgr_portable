@@ -97,6 +97,13 @@ void stage_frame_begin(void); /* after the frame fence: retire full index caches
 /* Current-frame CPU masks and certified actor occlusion cones. Borrowed
    from the same fixed rendering budget; no heap or retained GE pointers. */
 #define STAGE_PREPARED_BYTES (10u*1024u)
+/* Bounded sector-candidate cache and counters, from the fixed GU budget. */
+#define STAGE_PREP_WORK_BYTES (3u*1024u)
+typedef struct {
+    unsigned frames,source_builds,source_hits,source_candidates,survivors;
+    unsigned source_fallbacks,survivor_fallbacks,early_rejected,avoided_batches;
+} StagePrepareProfile;
+void stage_prepare_totals(StagePrepareProfile *);
 /* Includes compiled geometry metadata and current camera cones; no heap. */
 #define STAGE_PED_PROXY_BYTES (8u*1024u)
 #define STAGE_PED_PROXY_MAX 16u
@@ -181,11 +188,20 @@ unsigned stage_actor_occluders(const Stage *s);
 void stage_ped_proxy_prepare(const Stage *city,const float eye[3]);
 void stage_ped_proxy_add_object(const Stage *city,const Stage *bank,unsigned model,
                               float x,float y,float z,float yaw);
+void stage_ped_proxy_add_object_rotated(const Stage *city,const Stage *bank,unsigned model,
+                                      float x,float y,float z,float co,float si);
 unsigned stage_ped_proxy_count(const Stage *city);
 int stage_ped_proxy_occluded(const Stage *city,const float torso[3],unsigned *tested);
 void stage_draw_obj(Stage *s, int idx);   /* one object, current matrices, no culling */
 /* Same current GU model matrix; clip must be projection * view * model. */
 void stage_draw_obj_clipped(Stage *s,int idx,const float clip[16]);
+/* Consecutive placed objects from one bank, in authored order. Only model
+   matrix changes may intervene; end before any other renderer/GU state.
+   Setup is lazy, so an empty or fully rejected batch changes no GU state. */
+typedef struct {Stage *stage;int started,texture,textured,pass;} StageObjectBatch;
+void stage_object_batch_begin(StageObjectBatch *batch,Stage *s);
+void stage_object_batch_draw(StageObjectBatch *batch,int idx,const float clip[16]);
+void stage_object_batch_end(StageObjectBatch *batch);
 /* Original per-texture UV animation; vertices remain immutable. */
 void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,float u,float v);
 #endif

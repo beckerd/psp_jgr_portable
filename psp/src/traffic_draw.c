@@ -45,6 +45,7 @@ void traffic_draw_world(Chars *models,PathWorld *w,const ObjectView *view,const 
         if(!p->steps || model>=models->h->n_chars)continue;
         const JgcChar *ch=&models->chars[model];if(!ch->nbones || ch->nbones>64)continue;
         profile.candidates++;
+        if(!traffic_distance_visible(view,p->task.pos,p->close_draw)){profile.distance_rejected++;continue;}
 #ifndef JGR_TRAFFIC_DRAW_REFERENCE
         int ordinary=traffic_view_visible(view,p->task.pos,0);
         if(!ordinary && !p->close_draw){profile.source_rejected++;continue;}

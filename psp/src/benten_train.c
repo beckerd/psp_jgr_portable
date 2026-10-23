@@ -257,7 +257,7 @@ int benten_train_contacts(BentenTrain *h,const Player *p,int *mode,int *yaw)
 }
 void benten_train_draw(BentenTrain *h,const float eye[3],const float planes[6][4],int pass)
 {
-    if(!h)return;
+    if(!h || !chars_material_pass_present(&h->models,0,pass))return;
     const float *v=h->stage==5 ? bantam_train_lights[h->sector]:train_lights[h->sector];
     CharLight light={{v[3],v[4],v[5]},v[6],v[7],{0xff000000u|((unsigned)(v[0]*255)<<16)|((unsigned)(v[1]*255)<<8)|(unsigned)(v[2]*255),0},0};
     chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
