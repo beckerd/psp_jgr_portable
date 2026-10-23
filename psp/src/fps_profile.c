@@ -1,12 +1,21 @@
 #include "fps_profile.h"
 #if JGR_FPS_LOGGING
-typedef struct {unsigned stage,wait_us,render_wait_us,jobs,fallbacks;} FpsProfileFrame;
+typedef struct {
+    unsigned stage,wait_us,render_wait_us,jobs,fallbacks,cpu_us[FPS_CPU_PHASES];
+    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
+    unsigned player_us[FPS_PLAYER_PHASES],player_ticks,player_tick_valid;
+    unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
+    FpsProfileScene scene;
+} FpsProfileFrame;
 static struct {
     FpsProfileTotal total[FPS_PROFILE_STAGES];
     FpsProfileWindow windows[FPS_PROFILE_WINDOWS],current;
+    FpsProfileWindow slow[FPS_PROFILE_SLOW_WINDOWS];
     FpsProfileFrame frame,pending;
     uint32_t previous_time;
     unsigned previous_stage,serial;
+    unsigned phase,phase_active;uint32_t phase_time;
+    unsigned player_phase,player_epoch;uint32_t player_time;
 } profile;
 typedef char FpsProfileBudget[(sizeof profile+64<=FPS_PROFILE_BYTES)?1:-1];
 static void seal(void)
@@ -14,17 +23,75 @@ static void seal(void)
     if(!profile.current.total.frames)return;
     profile.current.serial=++profile.serial;
     profile.windows[(profile.serial-1)%FPS_PROFILE_WINDOWS]=profile.current;
+    /* Keep complete slow windows even after the recent ring wraps. Partial
+       pause/exit windows cannot displace a representative 60-frame sample. */
+    if(profile.current.total.frames==60)for(unsigned i=0;i<FPS_PROFILE_SLOW_WINDOWS;i++) {
+        if(profile.current.total.elapsed_us>profile.slow[i].total.elapsed_us) {
+            for(unsigned k=FPS_PROFILE_SLOW_WINDOWS-1;k>i;k--)profile.slow[k]=profile.slow[k-1];
+            profile.slow[i]=profile.current;break;
+        }
+    }
     profile.current=(FpsProfileWindow){0};
 }
 void fps_profile_break(void)
 {
     seal();profile.previous_stage=0;
     profile.frame=profile.pending=(FpsProfileFrame){0};
+    profile.phase_active=0;
+    profile.player_epoch++;
+}
+void fps_profile_frame_begin(uint32_t now)
+{
+    profile.frame=(FpsProfileFrame){0};profile.phase=FPS_CPU_LOGIC+LOGIC_OTHER;
+    profile.phase_time=now;profile.phase_active=1;
+    profile.player_epoch++;
+}
+int fps_profile_player_active(void)
+{return profile.phase_active && profile.phase==FPS_CPU_LOGIC+LOGIC_PLAYER;}
+static void player_account(uint32_t now)
+{
+    profile.frame.player_us[profile.player_phase]+=now-profile.player_time;
+    profile.player_time=now;
+}
+void fps_profile_stop(uint32_t now)
+{
+    if(fps_profile_player_active())player_account(now);
+    if(profile.phase_active)profile.frame.cpu_us[profile.phase]+=now-profile.phase_time;
+    profile.phase_active=0;
+    profile.player_epoch++;
+}
+void fps_profile_phase(unsigned phase,uint32_t now)
+{
+    fps_profile_stop(now);
+    if(phase>=FPS_CPU_PHASES)return;
+    profile.phase=phase;profile.phase_time=now;profile.phase_active=1;
+    profile.player_phase=FPS_PLAYER_REMAINDER;profile.player_time=now;
+}
+FpsPlayerScope fps_profile_player_enter(unsigned phase,uint32_t now)
+{
+    if(!fps_profile_player_active() || phase>=FPS_PLAYER_PHASES)return (FpsPlayerScope){0};
+    FpsPlayerScope scope={profile.player_phase,profile.player_epoch};
+    player_account(now);profile.player_phase=phase;return scope;
+}
+void fps_profile_player_leave(const FpsPlayerScope *scope,uint32_t now)
+{
+    if(!scope->epoch || scope->epoch!=profile.player_epoch || !fps_profile_player_active())return;
+    player_account(now);profile.player_phase=scope->previous;
+}
+void fps_profile_player_ticks(unsigned ticks)
+{
+    if(!fps_profile_player_active())return;
+    profile.frame.player_ticks+=ticks;profile.frame.player_tick_valid=1;
+}
+void fps_profile_scene(const FpsProfileScene *scene,unsigned pedestrians,unsigned city_triangles,unsigned sky_drawn,unsigned sky_cpu)
+{
+    profile.frame.scene=*scene;profile.frame.ped_drawn=pedestrians;profile.frame.city_triangles=city_triangles;
+    profile.frame.sky_drawn=sky_drawn;profile.frame.sky_cpu=sky_cpu;
 }
 void fps_profile_gameplay(unsigned stage,int active)
 {
     if(!active || !stage || stage>=FPS_PROFILE_STAGES){fps_profile_break();return;}
-    profile.frame=(FpsProfileFrame){.stage=stage};
+    profile.frame.stage=stage;
 }
 void fps_profile_work(unsigned wait,unsigned render_wait,unsigned jobs,unsigned fallbacks)
 {
@@ -32,12 +99,31 @@ void fps_profile_work(unsigned wait,unsigned render_wait,unsigned jobs,unsigned 
     profile.frame.jobs=jobs;profile.frame.fallbacks=fallbacks;
 }
 void fps_profile_submit(void)
-{profile.pending=profile.frame;profile.frame=(FpsProfileFrame){0};}
+{profile.pending=profile.frame;profile.frame=(FpsProfileFrame){0};profile.phase_active=0;}
+void fps_profile_traffic(unsigned wait,unsigned jobs,unsigned fallbacks,unsigned details,unsigned late,unsigned prefetched,unsigned invalidated)
+{
+    if(!fps_profile_player_active())return;
+    FpsProfileFrame *f=&profile.frame;
+    f->traffic_wait_us+=wait;f->traffic_jobs+=jobs;f->traffic_fallbacks+=fallbacks;f->traffic_detail_fallbacks+=details;
+    f->traffic_late+=late;f->traffic_prefetched+=prefetched;f->traffic_invalidated+=invalidated;
+}
 static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,const FpsProfileFrame *f)
 {
     t->frames++;t->elapsed_us+=elapsed;t->ge_us+=ge;t->vblank_us+=vblank;
     t->ped_wait_us+=f->wait_us;t->render_wait_us+=f->render_wait_us;
     t->ped_jobs+=f->jobs;t->ped_fallbacks+=f->fallbacks;
+    t->traffic_wait_us+=f->traffic_wait_us;t->traffic_jobs+=f->traffic_jobs;t->traffic_fallbacks+=f->traffic_fallbacks;
+    t->traffic_detail_fallbacks+=f->traffic_detail_fallbacks;
+    t->traffic_late+=f->traffic_late;t->traffic_prefetched+=f->traffic_prefetched;t->traffic_invalidated+=f->traffic_invalidated;
+    for(unsigned i=0;i<FPS_CPU_PHASES;i++)t->cpu_us[i]+=f->cpu_us[i];
+    for(unsigned i=0;i<FPS_PLAYER_PHASES;i++)t->player_us[i]+=f->player_us[i];
+    if(f->player_tick_valid) {
+        t->player_ticks+=f->player_ticks;t->player_tick_frames++;
+        t->player_zero_tick_frames+=f->player_ticks==0;t->player_multi_tick_frames+=f->player_ticks>1;
+        if(f->player_ticks>t->player_max_ticks)t->player_max_ticks=f->player_ticks;
+    }
+    t->sky_drawn+=f->sky_drawn;t->sky_cpu+=f->sky_cpu;
+    t->ped_drawn+=f->ped_drawn;t->city_triangles+=f->city_triangles;
     if(elapsed>t->worst_us)t->worst_us=elapsed;
     t->over_50ms+=elapsed>50000u;t->over_100ms+=elapsed>100000u;
 }
@@ -49,6 +135,7 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
         add(profile.total,elapsed,ge,vblank,f);
         add(profile.total+f->stage,elapsed,ge,vblank,f);
         profile.current.stage=f->stage;
+        if(elapsed>profile.current.total.worst_us)profile.current.worst_scene=f->scene;
         add(&profile.current.total,elapsed,ge,vblank,f);
         if(profile.current.total.frames==60)seal();
     } else seal();
@@ -62,5 +149,10 @@ int fps_profile_window(unsigned serial,FpsProfileWindow *out)
 {
     if(!serial || serial>profile.serial || profile.serial-serial>=FPS_PROFILE_WINDOWS)return 0;
     *out=profile.windows[(serial-1)%FPS_PROFILE_WINDOWS];return 1;
+}
+int fps_profile_slow_window(unsigned index,FpsProfileWindow *out)
+{
+    if(index>=FPS_PROFILE_SLOW_WINDOWS || !profile.slow[index].serial)return 0;
+    *out=profile.slow[index];return 1;
 }
 #endif

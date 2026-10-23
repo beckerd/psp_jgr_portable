@@ -1366,17 +1366,23 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
 static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,float v,int selected_pass)
 {
     if (!s->base || idx < 0 || idx >= (int)s->h->n_obj) return;
+    JgsObj *o=&s->obj[idx];if(!o->n_batch)return;
+    /* The upper mask retains zero-index material batches and both possible
+       tex59 passes before Kogane's source override binds. If the optional
+       load-time cache is unavailable, retain the original two-pass scan. */
+    unsigned passes=s->object_passes ? (s->object_passes[idx]>>2)&3u:3u;
     float planes[6][4],guard[6][4];int mask=0;
     if(clip){
         clip_planes(clip,planes,guard);
         if(sphere_clip_mask(planes,s->obj+idx)<0)return;
         mask=sphere_clip_mask(guard,s->obj+idx);if(mask<0)return;
     }
-    JgsObj *o = &s->obj[idx]; int cur_tex = -1, textured = 1;stage_texture_state();
+    int cur_tex = -1, textured = 1;stage_texture_state();
     sceGuDisable(GU_CULL_FACE); sceGuEnable(GU_TEXTURE_2D); sceGuEnable(GU_DEPTH_TEST);
     sceGuDepthMask(GU_FALSE);
     for (int pass = 0; pass < 2; pass++) {
         if(selected_pass>=0 && pass!=selected_pass)continue;
+        if(!(passes&(1u<<pass)))continue;
         /* A pass can end on an untextured Ninja strip.  Reset both the
            software cache and the GE state before the next pass, just as the
            main stage renderer does. */
@@ -1399,6 +1405,12 @@ static void draw_object(Stage *s, int idx, const float *clip,int uvtex,float u,f
             if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
         }
+    }
+    /* An empty alpha pass used to leave these defaults behind. Preserve
+       them for subsequent draws without its enable/disable churn. */
+    if(!(passes&2u) && (selected_pass<0 || selected_pass==1)) {
+        sceGuAlphaFunc(GU_GREATER,0x20,0xff);
+        sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
     }
     if(uvtex>=0)sceGuTexOffset(0.f,0.f);
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND); sceGuDisable(GU_TEXTURE_2D); sceGuEnable(GU_CULL_FACE);

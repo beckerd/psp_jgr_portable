@@ -24,5 +24,7 @@ void citysky_sector(CitySky *,int sector);
 void citysky_camera(CitySky *,const Zones *,const float eye[3],
                     const float *event_forward,const float *handoff);
 void citysky_draw(CitySky *,const float eye[3],const float planes[6][4],float dt);
+/* Prepare the exact upcoming camera asynchronously; draw never waits. */
+void citysky_begin(CitySky *,const float eye[3],const float planes[6][4]);
 void citysky_step(CitySky *,float dt);
 #endif

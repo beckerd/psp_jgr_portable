@@ -43,6 +43,15 @@ class FpsProfileTests(unittest.TestCase):
     def test_bounded_history_and_cumulative_safe_point_reports(self):
         self.run_case('retention')
 
+    def test_disjoint_cpu_phases_and_latched_scene(self):
+        self.run_case('cpu')
+
+    def test_player_children_ticks_cleanup_and_latching(self):
+        self.run_case('player')
+
+    def test_slowest_full_windows_survive_recent_history_wrap(self):
+        self.run_case('slow')
+
     def test_disabled_collector_has_no_runtime_storage(self):
         obj = Path(self.tmp.name) / 'disabled.o'
         subprocess.run(['cc', '-O2', '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=0',
@@ -50,6 +59,16 @@ class FpsProfileTests(unittest.TestCase):
                        cwd=ROOT, check=True, capture_output=True, text=True)
         symbols = subprocess.check_output(['nm', str(obj)], text=True)
         self.assertNotIn('profile', symbols)
+        source = Path(self.tmp.name) / 'disabled-scope.c'
+        source.write_text('#include "fps_player_scope.h"\n'
+                          'void disabled_scope(void){FPS_PLAYER_SCOPE(x,FPS_PLAYER_WORLD);}\n')
+        # No clock declaration or collector linkage is needed when disabled.
+        subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-DJGR_FPS_LOGGING=0',
+                        '-Ipsp/src', '-c', str(source), '-o', str(obj)],
+                       cwd=ROOT, check=True, capture_output=True, text=True)
+        symbols = subprocess.check_output(['nm', '-u', str(obj)], text=True)
+        self.assertNotIn('fps_profile', symbols)
+        self.assertNotIn('sceKernel', symbols)
 
     def test_real_log_checkpoint_flushes_fps_and_excludes_io(self):
         exe = Path(self.tmp.name) / 'fps-checkpoint'

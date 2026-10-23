@@ -23,16 +23,24 @@ static inline unsigned jgr_me_work_step(volatile JgrMeShared *m,unsigned *retain
            Each ticket publishes independently before the next job starts. */
         if(!m->bg_func) {
             volatile JgrMeQueue *q=JGR_ME_WORK_QUEUE(m->bg_param);
-            if(q->read==q->write)return 0;
-            volatile JgrMeQueueEntry *e=q->entry+(q->read&(JGR_ME_QUEUE_CAPACITY-1u));
-            if(!*retained)JGR_ME_WORK_CACHE();
+            unsigned priority=q->read!=q->write ? 1:2;
+            volatile JgrMeQueueEntry *e=priority==1 ?
+                q->entry+(q->read&(JGR_ME_QUEUE_CAPACITY-1u)):&q->idle;
+            if(priority==2 && e->state!=JGR_ME_QUEUE_PENDING)return 0;
+            if(*retained!=priority)JGR_ME_WORK_CACHE();
+            if(e->cancel) {
+                JGR_ME_WORK_CACHE();*retained=0;
+                if(priority==1)q->read++;
+                JGR_ME_SYNC();
+                e->state=JGR_ME_QUEUE_CANCELLED;return lane;
+            }
             unsigned begin=JGR_ME_WORK_CLOCK();
             int done=JGR_ME_WORK_INVOKE(e->function,e->argument);
             unsigned elapsed=JGR_ME_WORK_CLOCK()-begin;
             e->ticks+=elapsed;if(elapsed>e->maximum)e->maximum=elapsed;
-            e->chunks++;*retained=!done;
+            e->chunks++;*retained=done ? 0:priority;
             if(done) {
-                JGR_ME_WORK_CACHE();q->read++;JGR_ME_SYNC();
+                JGR_ME_WORK_CACHE();if(priority==1)q->read++;JGR_ME_SYNC();
                 e->state=JGR_ME_QUEUE_DONE; /* final access: CPU may retire/reuse this slot */
             }
             return lane;

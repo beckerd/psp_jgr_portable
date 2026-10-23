@@ -96,6 +96,7 @@
 #include "npc_me.h"
 #include "pathmission.h"
 #include "traffic_draw.h"
+#include "traffic_me.h"
 #include "pathaudio.h"
 #include "ctrl.h"
 #include "trial.h"
@@ -149,6 +150,20 @@ static SceUID logfd=-1;
 static int spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors,spike_profile_us;
 #include "fps_profile.h"
+#include "fps_player_scope.h"
+
+/* Profile the gameplay camera without changing the shared native replay
+   implementation or rebinding/resetting its query history every frame. */
+#if JGR_FPS_LOGGING
+static float gameplay_camera_tick(void *context)
+{FPS_PLAYER_SCOPE(camera,FPS_PLAYER_CAMERA);return player_follow_tick(context);}
+static void gameplay_camera_bind(PlayerFollow *f,Player *p,const Collision *col)
+{player_follow_bind(f,p,col);p->camera_tick=gameplay_camera_tick;}
+#else
+#define gameplay_camera_tick player_follow_tick
+#define gameplay_camera_bind player_follow_bind
+#endif
+#include "sky_me.h"
 static void runtime_fps_dump(const char *reason);
 #include "runtime_log.inc"
 #include "runtime_fps.inc"
@@ -907,6 +922,9 @@ static void can_draw(const Can *cn, Chars *bank, Chars *health, const float eye[
 }
 static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float eye[3],const float planes[6][4],const ObjectView *objects)
 {
+    /* Keep authored order while sharing state/palette across can draws.
+       Health-bank and airborne rest-pose draws close the scope as needed. */
+    chars_actor_scope_begin(bank);
     for(int i=0;i<g->ncans;i++)can_draw(&g->cans[i],bank,health,eye,planes,objects);
     for(const CanDrop *d=g->can_drops;d;d=d->next) {
         if(d->flight.state==3) {
@@ -923,6 +941,7 @@ static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float
         /* 0df000 uses slot 18 for BOTH health sizes while airborne. */
         else if(health->h)chars_draw_one_rest(health,1,matrix);
     }
+    chars_actor_scope_end();
 }
 /* Rival paint mist: node 15 of the rival's own draw this frame, and whether
    the rival was drawn at all (a rival off screen sprays off screen). */
@@ -981,7 +1000,7 @@ static void traffic_release(Level *L,int keep_models)
     L->pl.car_pull_query=NULL;L->pl.car_pull_context=NULL;
     memset(&L->pl.car_pull,0,sizeof L->pl.car_pull);
     L->pl.after_tick=NULL;L->pl.after_tick_context=NULL;
-    if(L->traffic){pathmission_detach(L->traffic);free(L->traffic);L->traffic=NULL;}
+    if(L->traffic){traffic_me_forget(&L->traffic->world);pathmission_detach(L->traffic);free(L->traffic);L->traffic=NULL;}
     free(L->traffic_data);L->traffic_data=NULL;
     free(L->traffic_grip_data);L->traffic_grip_data=NULL;
     if(!keep_models){chars_free(&L->traffic_models);L->traffic_models_attempted=0;}
@@ -1215,9 +1234,16 @@ static void level_bind_final_player(Level *L)
 }
 static int traffic_tick(void *ctx)
 {
+    FPS_PLAYER_SCOPE(world_scope,FPS_PLAYER_WORLD);
     /* Ground queries borrow the current moving surfaces until this point. */
-    npcs_update_finish();
+    {FPS_PLAYER_SCOPE(wait,FPS_PLAYER_NPC_WAIT);npcs_update_finish();}
     Level *L=ctx;float feet[3]={L->pl.x,L->pl.y,L->pl.z};
+    /* Consume the prior tick's prefetch after world/audio/prop preparation.
+       Startup/state changes may submit a fresh request here. Scope cleanup
+       fences borrowed banks if a prop returns an error before consumption. */
+    TrafficMeTick traffic_job __attribute__((cleanup(traffic_me_discard)))={0};
+    {FPS_PLAYER_SCOPE(prepare,FPS_PLAYER_TRAFFIC);
+        traffic_job=traffic_me_begin(L->traffic ? &L->traffic->world:NULL,feet,L->cam_eye);}
     L->pl.water_enabled=L->id==2 && !L->zerr;
     L->pl.water_area=L->zerr ? -1:zone_area(&L->zones,L->cur_zone);
     L->pl.water_sector=L->cur_zone;
@@ -1228,7 +1254,7 @@ static int traffic_tick(void *ctx)
         audio_world_stop(L->water_getup_sound);L->water_getup_sound=0;
     }
     if(L->traffic && L->pl.reset_query)L->traffic->player_contacts.valid=0;
-    audio_world_tick();
+    {FPS_PLAYER_SCOPE(audio,FPS_PLAYER_AUDIO);audio_world_tick();}
     street_props_tick(L->street_props,&L->pl,L->zerr ? NULL:&L->zones,L->cur_zone);
     kogane_house_tick(L->house,&L->pl,L->zerr ? NULL:&L->zones,L->cur_zone);
     int gates_error=shibuya_gates_tick(L->gates,&L->pl,L->zerr ? NULL:&L->zones,L->cur_zone);
@@ -1242,11 +1268,13 @@ static int traffic_tick(void *ctx)
     int train_error=benten_train_tick(L->trains,&L->pl,L->cur_zone);
     if(train_error)return train_error;
     const SceneCamera *view=&L->follow.view;
-    if(view->active){int yaw=player_bam_atan2(view->forward[0],view->forward[2]);if(yaw<0)yaw+=65536;
+    if(view->active){FPS_PLAYER_SCOPE(audio,FPS_PLAYER_AUDIO);
+        int yaw=player_bam_atan2(view->forward[0],view->forward[2]);if(yaw<0)yaw+=65536;
         audio_world_listener(view->pos,yaw,player_bam_atan2);}
     if(!L->traffic)return 0;
+    FPS_PLAYER_SCOPE(traffic,FPS_PLAYER_TRAFFIC);
     PathWorld *world=&L->traffic->world;
-    int error=world->error ? world->error:pathworld_tick(world,feet,L->cam_eye);
+    int error=traffic_me_finish(&traffic_job);
     if(L->pl.car_pull.contact.handle && !pathworld_find(world,L->pl.car_pull.contact.handle))
         L->pl.car_pull.contact.handle=0;
     return error;
@@ -1254,6 +1282,7 @@ static int traffic_tick(void *ctx)
 static void level_trial_event(void *,int);
 static void traffic_after_tick(void *ctx)
 {
+    FPS_PLAYER_SCOPE(contacts,FPS_PLAYER_PROP_CONTACTS);
     Level *L=ctx;
     /* Passage wraps relocate the player and contact history together.
        Keep exit samples in that same coordinate space, rather than
@@ -1290,6 +1319,7 @@ static void traffic_after_tick(void *ctx)
     if(!L->traffic)return;
     PathPlayerContacts *s=&L->traffic->player_contacts;
     if(L->pl.damage_invincible || L->pl.reset_query){s->valid=0;return;}
+    FPS_PLAYER_SCOPE(vehicles,FPS_PLAYER_VEHICLE_CONTACTS);
     pathplayer_sample(s,&L->traffic->world,&L->pl);
     int response=s->contacts && player_receive_vehicle(&L->pl,s->mode,s->yaw);
     if(response && !L->gferr) {
@@ -2154,7 +2184,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
        draws: camera_reset is consumed only on the next player update.
        Otherwise the old outdoor view overrides cam_eye for one frame and
        re-creates Kogane's outdoor water after the indoor mission reset. */
-    player_follow_bind(&L->follow,&L->pl,&L->col);
+    gameplay_camera_bind(&L->follow,&L->pl,&L->col);
     /* 015988 / 0422f4: the authored scene at JMDc +d8 precedes control.
        Its final actor and camera poses replace the raw mission spawn. */
     if(!ending_stage_load && !title_stage_load){ int intro=(int)mission_word(&L->ms,0xd8);
@@ -2980,6 +3010,7 @@ int main(int argc,char **argv)
         hang_mark(HANG_PROFILE);
         unsigned t0 = sceKernelGetSystemTimeLow(); float dt = (t0 - t_prev) * 1e-6f; if (dt > 0.1f) dt = 0.1f; t_prev = t0;
         gfx_frame_start(t0);
+        traffic_me_service(); /* retire slots in menus too; charged to LOGIC_OTHER */
         spike_log_start=spike_log_us;spike_bytes_start=spike_log_bytes;spike_calls_start=spike_log_calls;spike_profile_start=spike_profile_us;spike_ram_start=runtime_profile_collect_us;
         { GfxProfile p;if(JGR_DIAGNOSTICS && gfx_profile_read(&p)) {
           if(!runtime_verbose) {
@@ -4911,8 +4942,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                renderer is not sampled until its cleanup. Keep the source
                data/owners; defer only the separate render-bank allocation. */
             if(!sceneplay_resident(&L.scene))traffic_load_models(&L);
-            if(pl->camera_tick!=player_follow_tick || pl->camera_context!=&L.follow)
-                player_follow_bind(&L.follow,pl,&L.col);
+            if(pl->camera_tick!=gameplay_camera_tick || pl->camera_context!=&L.follow)
+                gameplay_camera_bind(&L.follow,pl,&L.col);
             if (!cherr) player_bind_animation(pl,&chars,pchar);
             if (input_play) {   /* recorded input replaces the pad (controller task mode 4): raw stick from dir/mag, 1 = jump, 4 = spray, 8 = dash */
                 float ax, ay; unsigned b; ctrl_play_input(input_play, &ax, &ay, &b); pax = ax; pay = ay;
@@ -5056,6 +5087,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             {const float position[3]={pl->x,pl->y,pl->z};
                 hang_player_context(pl->logic_tick,L.cur_zone,pl->state,position);}
             gfx_profile_logic(LOGIC_PLAYER);
+#if JGR_FPS_LOGGING
+            unsigned player_tick_start=pl->logic_tick;
+#endif
             if(L.demo_on) {
                 if(L.demo_tick_n>=(int)L.title_route.count){L.demo_tick_n=0;memset(&pl->effects,0,sizeof pl->effects);bgm_play(0);}
                 if(pl->before_tick)pl->before_tick(pl->before_tick_context);
@@ -5159,7 +5193,13 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             }
             else if (input_play) player_update_axes(pl, &L.col, pax, pay, ppad.Buttons, ppressed, L.cam_yaw, dt);
             else player_update(pl, &L.col, &ppad, ppressed, L.cam_yaw, dt);
-            player_follow_spray(&L.follow);
+            {FPS_PLAYER_SCOPE(camera,FPS_PLAYER_CAMERA);player_follow_spray(&L.follow);}
+#if JGR_FPS_LOGGING
+            /* At most four fixed steps per ordinary update. Mission/reset
+               counter discontinuities do not masquerade as catch-up work. */
+            unsigned player_ticks=pl->logic_tick-player_tick_start;
+            if(player_ticks<=4)fps_profile_player_ticks(player_ticks);
+#endif
             if(rivalroutetest==3 && L.mrec && !strcmp(L.mrec->name,"S1M07") && frames>=1200 && rivalroute_phase<2) {
                 const SceneCamera *v=&L.follow.view;
                 runtime_log("PASSAGE_CAMERA tick=%u region=%d state=%d xyz=%.9g,%.9g,%.9g ground=%.9g eye=%.9g,%.9g,%.9g forward=%.9g,%.9g,%.9g fov=%d roll=%d writable=%d\n",
@@ -5767,9 +5807,29 @@ render_bench_redraw:
            backdrop becomes black with the sky hidden. Consume the pending
            sector before clearing, not one draw after the sky changes. */
         int sky_previous=L.sky.sector;
+#if JGR_FPS_LOGGING
+        SkyMeProfile fps_sky_before;sky_me_profile(&fps_sky_before);
+#endif
         citysky_step(&L.sky,freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f:dt);
+        float skyproj[16],skyclip[16],skyplanes[6][4];
+        static int nosky=-1;
+        if(nosky<0){SceUID t=fixture_open("nosky",PSP_O_RDONLY,0777);nosky=t>=0;if(t>=0)sceIoClose(t);}
+        if(!L.err) {
+            m_perspective(skyproj,2.f*atanf(240.f/focal),(float)SCR_W/SCR_H,near_clip,fmaxf(far_clip,20000.f));
+            m_mul(skyclip,skyproj,view);frustum_planes(skyclip,skyplanes);
+            /* Separate idle lane: overlap display wait/city preparation,
+               but never put a sky job ahead of pedestrian/actor tickets. */
+            if(!nosky)citysky_begin(&L.sky,eye,skyplanes);
+        }
         stage_water_step(&L.st,freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f:dt);
         int spike_eligible=state==1 && L.loaded && gamemode && !title_mode && !L.demo_on && !recruit_demo_active(&L) && !scene_frozen && !L.pause.active && !L.ms.phase && !L.result.active && !L.campaign_error && !render_bench.active && !freeze;
+        /* Mission commands may have spawned/resumed vehicles since the last
+           tick. Refresh a retired snapshot before the rendering/display gap. */
+        traffic_me_service();
+        if(spike_eligible && L.traffic) {
+            const float next_player[3]={L.pl.x,L.pl.y,L.pl.z};
+            traffic_me_prefetch(&L.traffic->world,next_player);
+        }
         fps_profile_gameplay((unsigned)L.id,spike_eligible);
         if(JGR_DIAGNOSTICS && spike_enabled){
             if(spike_fixture==3 && spike_capture.armed_streak>=SPIKE_CAPTURE_WARMUP) {
@@ -5790,6 +5850,7 @@ render_bench_redraw:
            stage_draw consumes these same masks; no previous-frame occlusion. */
         if(!L.err) {
             gfx_profile_section(GFX_STAGE);
+            FPS_PHASE(FPS_CPU_CITY_PREP);
             stage_city_profile_begin(&L.st,0);
             if(!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT && !L.zerr) {
                 const Scene *scene=&L.scene.vm;
@@ -5816,10 +5877,18 @@ render_bench_redraw:
          traffic_view_setup(&range_view,&objects,ahead,radius);}
         if(!cherr && !scene_frozen) {
             chars_world_frustum(planes);
+            FPS_PHASE(FPS_CPU_PED_PROXIES);
             prepare_ped_proxies(&L,eye,planes,&range_view,
                 autopilot!=5 || lookat_live || frames<700);
+            FPS_PHASE(FPS_CPU_PED_OCCLUSION);
+            /* Occlusion already needs this join. Earlier traffic may finish
+               with it: release that queue slot before occlusion/poses/render
+               wrap the foreground ring, retaining its next-tick result. */
+            npcs_view_finish();
+            traffic_me_service();
             npcs_prepare_occlusion(&L.npcs,people_err ? NULL:&people,L.err ? NULL:&L.st,
                 L.hferr ? NULL:&L.col,eye);
+            FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
             prepare_gang_poses(&chars,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
@@ -5833,6 +5902,7 @@ render_bench_redraw:
         /* A scene without character rendering still retires borrowed view
            inputs before the next frame can update or free them. */
         npcs_view_finish();
+        FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
         if (wire) sceGuDisable(GU_TEXTURE_2D);
         chars_final_lighting(L.final.loaded);
         if(L.final.loaded){
@@ -5848,12 +5918,8 @@ render_bench_redraw:
         }
         gfx_profile_section(GFX_SKY);
         if (!L.err) {   /* Original background roots, before depth-tested architecture. */
-            float skyproj[16],skyclip[16],skyplanes[6][4];
-            m_perspective(skyproj,2.f*atanf(240.f/focal),(float)SCR_W/SCR_H,near_clip,fmaxf(far_clip,20000.f));
-            m_mul(skyclip,skyproj,view);frustum_planes(skyclip,skyplanes);
             gu_set(GU_PROJECTION,skyproj);sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
-            { static int nosky=-1;
-              if(nosky<0){SceUID t=fixture_open("nosky",PSP_O_RDONLY,0777);nosky=t>=0;if(t>=0)sceIoClose(t);}
+            {
               if(!nosky) {
                   if(L.sky.models.h) {
                       int previous=sky_previous;
@@ -5875,6 +5941,7 @@ render_bench_redraw:
             }
             gu_set(GU_PROJECTION,proj);
             if(!cherr && !scene_frozen) {
+                FPS_PHASE(FPS_CPU_PED_QUEUE);
                 chars_world_frustum(planes);
                 npcs_prepare_street_draw(&L.npcs,people_err ? NULL:&people,view,focal);
                 chars_world_frustum(NULL);
@@ -5905,6 +5972,7 @@ render_bench_redraw:
                original tables avoids the old damaged-model shortcut and
                preserves the Dreamcast vehicle/prop LOD transition. */
             { float dx = L.sobrec[i].x - eye[0], dy = L.sobrec[i].y - eye[1], dz = L.sobrec[i].z - eye[2]; if (dx*dx + dy*dy + dz*dz >= 90000.f) oi += nt; }
+            if(!L.sobst.obj[oi].n_batch)continue;
             if (!setobj_visible(&L.sobst, oi, L.sobrec[i].x, L.sobrec[i].y,
                                 L.sobrec[i].z, L.sobrec[i].yaw, planes)) continue;
             if (autopilot == 5 && !lookat_live && frames >= 700) break;   /* self-test: second screenshot without the objects */
@@ -5922,7 +5990,10 @@ render_bench_redraw:
         if (!cherr && !scene_frozen) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl);
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
-        if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0; draw_player(&chars,pchar,pl); npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
+        if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0; draw_player(&chars,pchar,pl);
+            FPS_PHASE(FPS_CPU_NPC_DRAW);
+            npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
+            FPS_PHASE(FPS_CPU_DRAW+GFX_ACTORS);
             CHAR_WORK_BEGIN(other_work);memset(rival_can_valid,0,sizeof rival_can_valid);memset(rival_drawn,0,sizeof rival_drawn);
             if (!cordon_err) police_draw_cordon(&L.police, &cordon);
             for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; if (!g->active) continue;
@@ -6020,7 +6091,9 @@ render_bench_redraw:
                 }
             }
             CHAR_WORK_END(CHAR_WORK_OTHER,other_work);
+            FPS_PHASE(FPS_CPU_PED_SUBMIT);
             chars_ped_me_submit(); /* completed ME pedestrian command lists, after the overlapping actor draws */
+            FPS_PHASE(FPS_CPU_DRAW+GFX_ACTORS);
         }
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);
@@ -6707,7 +6780,12 @@ render_bench_redraw:
 #if JGR_FPS_LOGGING
         {PedestrianMeProfile worker;unsigned render[5];
          pedestrian_me_profile(&worker);chars_ped_me_profile(render);
-         fps_profile_work(worker.wait_us,render[3],worker.batches,worker.fallbacks+render[2]);}
+         fps_profile_work(worker.wait_us,render[3],worker.batches,worker.fallbacks+render[2]);
+         SkyMeProfile sky;sky_me_profile(&sky);
+         const FpsProfileScene scene={.frame=(unsigned)frames,.zone=L.cur_zone,
+             .position={pl->x,pl->y,pl->z},.eye={eye[0],eye[1],eye[2]},.forward_x=fwd[0],.forward_z=fwd[2]};
+         fps_profile_scene(&scene,render[1],L.err ? 0:(unsigned)L.st.drawn_tris,
+             sky.drawn-fps_sky_before.drawn,sky.cpu_draws-fps_sky_before.cpu_draws);}
 #endif
         gfx_end_vsync(vsync);
         if(L.ms.phase==MISSION_PHASE_EXIT && L.exit.alpha>=1.f && !L.exit.black_presented) {

@@ -15,11 +15,13 @@ static void background_cancel(void)
     for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)
         if(background_queue->entry[i].state==JGR_ME_QUEUE_PENDING)
             background_queue->entry[i].state=JGR_ME_QUEUE_CANCELLED;
+    if(background_queue->idle.state==JGR_ME_QUEUE_PENDING)
+        background_queue->idle.state=JGR_ME_QUEUE_CANCELLED;
     background_queue->read=background_queue->write;
 }
-unsigned me_queue_begin(int (*chunk)(int),int argument)
+static int background_prepare(void)
 {
-    if(!chunk || !me_available())return 0;
+    if(!me_available())return 0;
     if(!background_queue) {
         sceKernelDcacheWritebackInvalidateRange(&background_queue_mem,sizeof background_queue_mem);
 #ifdef JGR_ME_HOST_TEST
@@ -34,6 +36,11 @@ unsigned me_queue_begin(int (*chunk)(int),int argument)
         shared->bg_func=0;shared->bg_param=(unsigned)(uintptr_t)background_queue;
         JGR_ME_SYNC();shared->bg_state=JGR_ME_BG_PENDING;
     }
+    return 1;
+}
+unsigned me_queue_begin(int (*chunk)(int),int argument)
+{
+    if(!chunk || !background_prepare())return 0;
     unsigned index=background_queue->write&(JGR_ME_QUEUE_CAPACITY-1u);
     volatile JgrMeQueueEntry *e=background_queue->entry+index;
     if(e->state!=JGR_ME_QUEUE_FREE)return 0;
@@ -43,8 +50,69 @@ unsigned me_queue_begin(int (*chunk)(int),int argument)
     /* Publish assets and the caller's isolated job before the uncached tail. */
     sceKernelDcacheWritebackAll();
     e->ticket=ticket;e->function=(unsigned)(uintptr_t)chunk;e->argument=(unsigned)argument;
-    e->chunks=e->ticks=e->maximum=0;e->state=JGR_ME_QUEUE_PENDING;
+    e->chunks=e->ticks=e->maximum=e->cancel=0;e->state=JGR_ME_QUEUE_PENDING;
     JGR_ME_SYNC();background_queue->write++;return ticket;
+}
+unsigned me_idle_begin(int (*chunk)(int),int argument)
+{
+    if(!chunk || !background_prepare())return 0;
+    volatile JgrMeQueueEntry *e=&background_queue->idle;
+    if(e->state!=JGR_ME_QUEUE_FREE)return 0;
+    background_sequence+=JGR_ME_QUEUE_CAPACITY;
+    if(!background_sequence)background_sequence=JGR_ME_QUEUE_CAPACITY;
+    sceKernelDcacheWritebackAll();
+    e->ticket=background_sequence;e->function=(unsigned)(uintptr_t)chunk;e->argument=(unsigned)argument;
+    e->chunks=e->ticks=e->maximum=e->cancel=0;
+    JGR_ME_SYNC();e->state=JGR_ME_QUEUE_PENDING;return e->ticket;
+}
+int me_idle_poll(unsigned ticket)
+{
+    if(!ticket || !background_queue)return 0;
+    volatile JgrMeQueueEntry *e=&background_queue->idle;
+    if(e->ticket!=ticket || e->state==JGR_ME_QUEUE_FREE)return 0;
+    if(e->state==JGR_ME_QUEUE_PENDING) {
+        if(shared->bg_state==JGR_ME_BG_CANCELLED || shared->stopped)background_cancel();
+        else return -1;
+    }
+    JGR_ME_SYNC();int result=e->state==JGR_ME_QUEUE_DONE;
+    e->state=JGR_ME_QUEUE_FREE;return result;
+}
+void me_idle_cancel(unsigned ticket)
+{
+    if(background_queue && background_queue->idle.ticket==ticket &&
+       background_queue->idle.state==JGR_ME_QUEUE_PENDING) {
+        background_queue->idle.cancel=1;JGR_ME_SYNC();
+    }
+}
+int me_idle_wait(unsigned ticket)
+{
+    unsigned begin=sceKernelGetSystemTimeLow();int result;
+    me_idle_cancel(ticket);
+    while((result=me_idle_poll(ticket))<0) {
+        if(suspended || exiting || sceKernelGetSystemTimeLow()-begin>100000u) {
+            if(!me_stop())return -1;
+        } else sceKernelDelayThread(50);
+    }
+    return result;
+}
+int me_queue_poll(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
+{
+    *chunks=*ticks=*maximum=0;
+    if(!ticket || !background_queue)return 0;
+    volatile JgrMeQueueEntry *e=background_queue->entry+(ticket&(JGR_ME_QUEUE_CAPACITY-1u));
+    if(e->ticket!=ticket || e->state==JGR_ME_QUEUE_FREE)return 0;
+    if(e->state==JGR_ME_QUEUE_PENDING) {
+        if(shared->bg_state==JGR_ME_BG_CANCELLED || shared->stopped)background_cancel();
+        else return -1;
+    }
+    JGR_ME_SYNC();*chunks=e->chunks;*ticks=e->ticks;*maximum=e->maximum;
+    int complete=e->state==JGR_ME_QUEUE_DONE;e->state=JGR_ME_QUEUE_FREE;return complete;
+}
+void me_queue_cancel(unsigned ticket)
+{
+    if(!ticket || !background_queue)return;
+    volatile JgrMeQueueEntry *e=background_queue->entry+(ticket&(JGR_ME_QUEUE_CAPACITY-1u));
+    if(e->ticket==ticket && e->state==JGR_ME_QUEUE_PENDING){e->cancel=1;JGR_ME_SYNC();}
 }
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
 {

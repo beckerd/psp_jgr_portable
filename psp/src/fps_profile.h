@@ -2,6 +2,7 @@
 #define JGR_FPS_PROFILE_H
 #include <stdint.h>
 #include "diagnostics.h"
+#include "gfx.h"
 /* Independent, coarse presentation/FPS capture. No detailed actor clocks,
    fixture probes or periodic disk writes are enabled by this option. */
 #ifndef JGR_FPS_LOGGING
@@ -14,17 +15,54 @@
 #endif
 #define FPS_PROFILE_WINDOWS 16u
 #define FPS_PROFILE_STAGES 7u
-#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 2048u:0u)
+#define FPS_PROFILE_SLOW_WINDOWS 4u
+#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 12288u:0u)
+enum { FPS_CPU_LOGIC=0,FPS_CPU_DRAW=LOGIC_SECTIONS,
+       FPS_CPU_CITY_PREP=FPS_CPU_DRAW+GFX_SECTIONS,FPS_CPU_PED_PROXIES,
+       FPS_CPU_PED_OCCLUSION,FPS_CPU_POSE_PREP,FPS_CPU_PED_QUEUE,
+       FPS_CPU_NPC_DRAW,FPS_CPU_PED_SUBMIT,FPS_CPU_PHASES };
+/* Exclusive children of LOGIC_PLAYER, not additional CPU work. Remainder
+   includes player simulation/input and any work without a child scope. */
+enum { FPS_PLAYER_REMAINDER,FPS_PLAYER_NPC_WAIT,FPS_PLAYER_WORLD,
+       FPS_PLAYER_TRAFFIC,FPS_PLAYER_PROP_CONTACTS,FPS_PLAYER_VEHICLE_CONTACTS,
+       FPS_PLAYER_CAMERA,FPS_PLAYER_AUDIO,FPS_PLAYER_PHASES };
+typedef struct {unsigned previous,epoch;} FpsPlayerScope;
+typedef struct {unsigned frame;int zone;float position[3],eye[3],forward_x,forward_z;} FpsProfileScene;
 typedef struct {
     uint64_t elapsed_us,ge_us,vblank_us,ped_wait_us,render_wait_us;
+    uint64_t cpu_us[FPS_CPU_PHASES];
+    uint64_t player_us[FPS_PLAYER_PHASES];
+    unsigned player_ticks,player_tick_frames,player_zero_tick_frames,player_multi_tick_frames,player_max_ticks;
     unsigned frames,worst_us,over_50ms,over_100ms,ped_jobs,ped_fallbacks;
+    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
+    uint64_t traffic_wait_us;
+    unsigned traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
 } FpsProfileTotal;
-typedef struct {FpsProfileTotal total;unsigned serial,stage;} FpsProfileWindow;
+typedef struct {FpsProfileTotal total;unsigned serial,stage;FpsProfileScene worst_scene;} FpsProfileWindow;
 #if JGR_FPS_LOGGING
+#define FPS_PHASE(section) fps_profile_phase((section),sceKernelGetSystemTimeLow())
+/* Disjoint, coarse main-thread wall times, including thread preemption and
+   ME joins inside a phase. Display waits are outside these phases. CPU work
+   and scene belong to the submitted frame; its presentation interval may
+   also overlap the following frame's logic. Never add wait subsets twice. */
+void fps_profile_frame_begin(uint32_t now);
+void fps_profile_phase(unsigned phase,uint32_t now);
+void fps_profile_stop(uint32_t now);
+int fps_profile_player_active(void);
+FpsPlayerScope fps_profile_player_enter(unsigned phase,uint32_t now);
+void fps_profile_player_leave(const FpsPlayerScope *,uint32_t now);
+/* Completed actor ticks within LOGIC_PLAYER only. Main excludes counter
+   resets; tick_frames is the denominator, not all gameplay frames. */
+void fps_profile_player_ticks(unsigned ticks);
+void fps_profile_scene(const FpsProfileScene *,unsigned pedestrians,unsigned city_triangles,unsigned sky_drawn,unsigned sky_cpu);
 /* Main thread only. Context is latched with its submitted display list,
    never inferred from the next frame's gameplay/menu state. */
 void fps_profile_gameplay(unsigned stage,int active);
 void fps_profile_work(unsigned wait_us,unsigned render_wait_us,unsigned jobs,unsigned fallbacks);
+/* Handoff polling/cache cost is a subset of traffic/player wall time.
+   Jobs are consumed ME results; prefetched is a subset. Late/invalidated
+   counts expose missed preparation rather than hiding work in CPU fallback. */
+void fps_profile_traffic(unsigned wait,unsigned jobs,unsigned fallbacks,unsigned details,unsigned late,unsigned prefetched,unsigned invalidated);
 void fps_profile_submit(void);
 void fps_profile_present(uint32_t now,unsigned ge_us,unsigned vblank_us);
 /* Exclude loading, pause/log I/O and suspend intervals, including a pending
@@ -33,9 +71,13 @@ void fps_profile_break(void);
 void fps_profile_total(unsigned stage,FpsProfileTotal *out); /* 0 = all gameplay */
 unsigned fps_profile_window_count(void);
 int fps_profile_window(unsigned serial,FpsProfileWindow *out);
+int fps_profile_slow_window(unsigned index,FpsProfileWindow *out);
 #else
+#define FPS_PHASE(section) ((void)0)
+static inline void fps_profile_frame_begin(uint32_t n){(void)n;}
 static inline void fps_profile_gameplay(unsigned s,int a){(void)s;(void)a;}
 static inline void fps_profile_work(unsigned w,unsigned r,unsigned j,unsigned f){(void)w;(void)r;(void)j;(void)f;}
+static inline void fps_profile_traffic(unsigned w,unsigned j,unsigned f,unsigned d,unsigned l,unsigned p,unsigned i){(void)w;(void)j;(void)f;(void)d;(void)l;(void)p;(void)i;}
 static inline void fps_profile_submit(void){}
 static inline void fps_profile_present(uint32_t n,unsigned g,unsigned v){(void)n;(void)g;(void)v;}
 static inline void fps_profile_break(void){}

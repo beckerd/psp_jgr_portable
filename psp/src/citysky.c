@@ -3,6 +3,7 @@
 #include <string.h>
 #include "citysky.h"
 #include "player.h"
+#include "sky_me.h"
 typedef struct {
     const char *file;
     int model[3],nmodels,ntextures,world;
@@ -31,7 +32,7 @@ int citysky_bind_stage(Stage *stage,int id)
     return 0;
 }
 void citysky_free(CitySky *sky)
-{chars_free(&sky->models);memset(sky,0,sizeof *sky);}
+{sky_me_forget(&sky->models);chars_free(&sky->models);memset(sky,0,sizeof *sky);}
 int citysky_load(CitySky *sky,int id)
 {
     citysky_free(sky);sky->stage=id;sky->sector=sky->pending_sector=-1;sky->visible=1;
@@ -84,18 +85,31 @@ void citysky_step(CitySky *sky,float dt)
        is NOT advanced by either source draw routine, even if non-null. */
     sky->yaw[entries[sky->stage].world][1]+=10u*ticks;
 }
+static unsigned citysky_roots(const CitySky *sky,const float eye[3],int models[3],float roots[3][16])
+{
+    const CitySkyEntry *e=entries+sky->stage;
+    /* 0c3688 retains view translation; 0c3568 clears it. */
+    int world=e->world;
+    unsigned count=0;
+    const float origin[3]={0,0,0},scale[3]={1,1,1};
+    for(int slot=0;slot<3;slot++)if(e->model[slot]>=0) {
+        int32_t angle[3]={0,(int32_t)(sky->yaw[world][slot]&65535u),0};
+        models[count]=e->model[slot];player_scene_matrix(world ? origin:eye,angle,scale,roots[count++]);
+    }
+    return count;
+}
+void citysky_begin(CitySky *sky,const float eye[3],const float planes[6][4])
+{
+    if(!sky->models.h || !planes || !sky->visible)return;
+    int models[3];float roots[3][16];unsigned count=citysky_roots(sky,eye,models,roots);
+    sky_me_begin(&sky->models,models,roots,count,planes);
+}
 void citysky_draw(CitySky *sky,const float eye[3],const float planes[6][4],float dt)
 {
     if(!sky->models.h || !planes)return;
     citysky_step(sky,dt);
     if(!sky->visible)return;
-    const CitySkyEntry *e=entries+sky->stage;
-    /* 0c3688 retains view translation; 0c3568 clears it. */
-    int world=e->world;
-    const float origin[3]={0,0,0},scale[3]={1,1,1};
-    for(int slot=0;slot<3;slot++)if(e->model[slot]>=0) {
-        int32_t angle[3]={0,(int32_t)(sky->yaw[world][slot]&65535u),0};float root[16];
-        player_scene_matrix(world ? origin:eye,angle,scale,root);
-        chars_draw_background(&sky->models,e->model[slot],root,planes);
-    }
+    int models[3];float roots[3][16];unsigned count=citysky_roots(sky,eye,models,roots);
+    if(sky_me_draw(&sky->models,models,roots,count,planes))return;
+    for(unsigned i=0;i<count;i++)chars_draw_background(&sky->models,models[i],roots[i],planes);
 }

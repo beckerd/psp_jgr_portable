@@ -45,6 +45,7 @@ typedef struct {
 } Level;
 enum {OK,MISSING,SHORT,BAD_BIND,BAD_STAGE,MISSING_GRIP,BAD_GRIP,NO_WORLD};
 static int fault,model_error,reads,model_reads,detach_count,spawn_count,audio_binds;
+static PathWorld *fenced_world;
 static void callback(void *context){assert(context);++*(int *)context;}
 static unsigned char *read_file(const char *path,int *length)
 {
@@ -61,7 +62,9 @@ static int pathworld_bind_grips(PathWorld *w,const void *data,int length)
 {assert(w);return !data || length<32 || fault==BAD_GRIP ? -4:0;}
 static int pathworld_grip_query(void *world){assert(world);return 1;}
 static void pathaudio_bind(PathWorld *w){assert(w);audio_binds++;}
-static void pathmission_detach(PathMission *p){assert(p);detach_count++;}
+static void traffic_me_forget(PathWorld *w){assert(w);fenced_world=w;}
+static void pathmission_detach(PathMission *p)
+{assert(p && fenced_world==&p->world);fenced_world=NULL;detach_count++;}
 static void chars_free(Chars *c){c->h=NULL;}
 static int chars_load(Chars *c,const char *path)
 {assert(strstr(path,"traffic1.jgc"));model_reads++;c->h=model_error ? NULL:c;return model_error;}
@@ -76,7 +79,7 @@ static unsigned pathworld_spawn(PathWorld *w,unsigned event,const unsigned args[
 CHECKS = r'''
 #undef calloc
 static void reset(void)
-{fault=model_error=reads=model_reads=detach_count=spawn_count=audio_binds=0;}
+{fault=model_error=reads=model_reads=detach_count=spawn_count=audio_binds=0;fenced_world=NULL;}
 static void test_failed_optional_load_preserves_world_tail(void)
 {
     for(int fail=MISSING;fail<=NO_WORLD;fail++) {

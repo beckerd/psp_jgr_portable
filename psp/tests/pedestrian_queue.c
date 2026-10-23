@@ -74,6 +74,24 @@ int main(void)
     for(unsigned i=0;i<10;i++)run_one();
     assert(!me_queue_begin(worker,0));
     for(int i=3;i>=0;i--)assert(wait_for(tickets[i],(unsigned)i+1));
+    /* A prepared traffic result can outlive three newer consumers. The
+       producer wraps to its DONE slot even though the other slots are free.
+       Retire that ticket without waiting before dispatching more pedestrians;
+       its private result remains valid after the transport slot is reused. */
+    for(unsigned i=0;i<4;i++) {
+        ram[i]=(Buffer){.count=1,.input=i+2};tickets[i]=me_queue_begin(worker,(int)i);assert(tickets[i]);
+    }
+    for(unsigned i=0;i<4;i++)run_one();
+    for(unsigned i=1;i<4;i++)assert(wait_for(tickets[i],1));
+    unsigned free_slots=0;
+    for(unsigned i=0;i<4;i++)free_slots+=background_queue->entry[i].state==JGR_ME_QUEUE_FREE;
+    assert(free_slots==3 && !me_queue_begin(worker,1));
+    unsigned before_poll=delays;
+    assert(me_queue_poll(tickets[0],&a,&b,&c)==1 && a==1 && delays==before_poll);
+    ram[1]=(Buffer){.count=1,.input=9};unsigned reuse=me_queue_begin(worker,1);
+    assert(reuse);
+    assert(!me_queue_poll(tickets[0],&a,&b,&c)); /* stale ticket cannot free reuse */
+    assert(wait_for(reuse,1) && ram[1].output==9 && ram[0].output==2);
     /* Reuse hot addresses and ring slots without stale inputs/completions. */
     for(unsigned iteration=0;iteration<100;iteration++) {
         ram[0]=(Buffer){.count=2,.input=iteration+1};unsigned ticket=me_queue_begin(worker,0);
@@ -113,5 +131,68 @@ int main(void)
     freeze_worker=fail_fence=1;assert(me_queue_wait(first,&a,&b,&c)==-1);
     assert(background_queue->entry[first&3].state==JGR_ME_QUEUE_PENDING);
     fail_fence=0;assert(!wait_for(first,0));resume();
+    /* Idle sky work yields at each bounded chunk. A foreground wait never
+       runs the rest of the sky, including when it arrives mid-job. */
+    ram[2]=(Buffer){.count=20,.input=13};
+    unsigned idle=me_idle_begin(worker,2);assert(idle);
+    unsigned sleeps=delays;assert(me_idle_poll(idle)==-1 && delays==sleeps);
+    assert(!me_idle_begin(worker,2));run_one();run_one();
+    assert(retained==2 && !ram[2].next);
+    ram[0]=(Buffer){.count=3,.input=7};first=me_queue_begin(worker,0);
+    assert(wait_for(first,3) && ram[0].output==21);
+    assert(ram[2].next==2 && ram[2].output==26); /* published at preemption */
+    assert(me_idle_poll(idle)==-1);
+    ram[4]=(Buffer){.input=17};mailbox.func=1;mailbox.start=1;mailbox.done=0;
+    assert(jgr_me_work_step(shared,&retained)==1 && ram[4].output==51);
+    sleeps=delays;me_idle_cancel(idle);assert(me_idle_poll(idle)==-1 && delays==sleeps);
+    run_one();assert(!me_idle_poll(idle) && ram[2].next==2);
+    /* Cancellation never publishes a partial sky as a successful result. */
+    for(unsigned cut=0;cut<=7;cut++) {
+        ram[2]=(Buffer){.count=7,.input=19};idle=me_idle_begin(worker,2);assert(idle);
+        for(unsigned i=0;i<cut;i++)run_one();
+        me_idle_cancel(idle);run_one();assert(me_idle_poll(idle)==(cut==7));
+        assert(ram[2].next==cut);
+    }
+    /* Nonblocking polling cannot turn a suspend into a fence/wait. The
+       normal power owner must acknowledge physical reset first. */
+    ram[2]=(Buffer){.count=7,.input=19};idle=me_idle_begin(worker,2);run_one();
+    suspended=fail_fence=1;sleeps=delays;
+    me_idle_cancel(idle);assert(me_idle_poll(idle)==-1 && delays==sleeps);
+    fail_fence=0;assert(me_fence());assert(!me_idle_poll(idle));resume();
+    ram[2]=(Buffer){.count=7,.input=19};idle=me_idle_begin(worker,2);
+    assert(!me_idle_wait(idle)); /* teardown cancels and acknowledges ownership */
+    ram[2]=(Buffer){.count=7,.input=19};idle=me_idle_begin(worker,2);
+    freeze_worker=fail_fence=1;assert(me_idle_wait(idle)==-1);
+    assert(background_queue->idle.state==JGR_ME_QUEUE_PENDING);
+    fail_fence=0;assert(!me_idle_wait(idle));resume();
+    /* Foreground cancellation publishes private progress before surrendering
+       the slot, then advances to the next ticket. Poll never waits/fences. */
+    for(unsigned cut=0;cut<=4;cut++) {
+        ram[0]=(Buffer){.count=4,.input=7};ram[1]=(Buffer){.count=2,.input=11};
+        first=me_queue_begin(worker,0);unsigned second=me_queue_begin(worker,1);assert(first && second);
+        for(unsigned i=0;i<cut;i++)run_one();
+        sleeps=delays;me_queue_cancel(first);
+        if(cut<4) {
+            suspended=fail_fence=1;
+            assert(me_queue_poll(first,&a,&b,&c)==-1 && delays==sleeps);
+            suspended=fail_fence=0;
+            mailbox.func=1;mailbox.start=1;mailbox.done=0;
+            assert(jgr_me_work_step(shared,&retained)==1); /* audio still wins */
+            assert(me_queue_poll(first,&a,&b,&c)==-1);
+            run_one();
+        }
+        assert(me_queue_poll(first,&a,&b,&c)==(cut==4) && a==cut && delays==sleeps);
+        assert(ram[0].next==cut && ram[0].output==cut*7);
+        assert(wait_for(second,2) && ram[1].output==22);
+        me_queue_cancel(first);assert(!me_queue_poll(first,&a,&b,&c));
+    }
+    /* A previously cancelled ring slot must clear its cancellation bit. */
+    for(unsigned i=0;i<8;i++) {
+        ram[0]=(Buffer){.count=2,.input=9};first=me_queue_begin(worker,0);
+        assert(first && wait_for(first,2) && ram[0].output==18);
+    }
+    ram[0]=(Buffer){.count=4,.input=7};first=me_queue_begin(worker,0);run_one();
+    assert(me_fence());sleeps=delays;
+    assert(!me_queue_poll(first,&a,&b,&c) && delays==sleeps);resume();
     puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
 }

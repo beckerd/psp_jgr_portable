@@ -14,6 +14,8 @@
 #include "ge_projection.h"
 #include "stage.h"
 #include "pedestrian_memory.h"
+#include "sky_me.h"
+#include "traffic_me.h"
 
 #define BUF_WIDTH 512
 /* 16-bit colour buffers halve the GE's framebuffer traffic and leave 557 KB
@@ -44,7 +46,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES)
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES)
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -101,6 +103,7 @@ int gfx_capture_submitted(GfxFrameSample *out)
 void gfx_frame_start(unsigned now)
 {
     begin_prepared=0;
+    fps_profile_frame_begin(now);
 #if JGR_DIAGNOSTICS
     frame_start=logic_start=now;logic_current=LOGIC_OTHER;
     if(capture_enabled){capture_current=(GfxFrameSample){0};capture_current.serial=++capture_serial;}
@@ -126,6 +129,9 @@ void gfx_note_resume(unsigned now)
 void gfx_profile_logic(int section)
 {
     hang_mark(HANG_LOGIC+(unsigned)section);
+#if JGR_FPS_LOGGING
+    FPS_PHASE(FPS_CPU_LOGIC+(unsigned)section);
+#endif
 #if JGR_DIAGNOSTICS
     if(!logic_start)return;
     unsigned now=sceKernelGetSystemTimeLow();
@@ -137,6 +143,9 @@ void gfx_profile_logic(int section)
 void gfx_profile_section(int section)
 {
     hang_mark(HANG_DRAW+(unsigned)section);
+#if JGR_FPS_LOGGING
+    FPS_PHASE(FPS_CPU_DRAW+(unsigned)section);
+#endif
 #if JGR_DIAGNOSTICS
     unsigned now=sceKernelGetSystemTimeLow();
     profile.section_us[section_current]+=now-section_start;
@@ -266,6 +275,9 @@ void gfx_wait_idle(void)
 void gfx_prepare_frame(void)
 {
     if(begin_prepared)return;
+#if JGR_FPS_LOGGING
+    fps_profile_stop(sceKernelGetSystemTimeLow());
+#endif
 #if JGR_DIAGNOSTICS
     unsigned logic_done=sceKernelGetSystemTimeLow();
     if(logic_start){profile.logic_section_us[logic_current]+=logic_done-logic_start;
@@ -278,6 +290,7 @@ void gfx_prepare_frame(void)
 void gfx_begin(void)
 {
     gfx_prepare_frame();
+    FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
     ge_submit_reset();chars_frame_begin();stage_frame_begin();
 #if JGR_DIAGNOSTICS
     render_start=sceKernelGetSystemTimeLow();
@@ -309,6 +322,9 @@ void gfx_end_vsync(int enabled)
 #endif
     sceGuFinish();
     ge_writeback_end();
+#if JGR_FPS_LOGGING
+    fps_profile_stop(sceKernelGetSystemTimeLow());
+#endif
     pending_present=1;pending_vsync=enabled;
     fps_profile_submit();
 #if JGR_DIAGNOSTICS
