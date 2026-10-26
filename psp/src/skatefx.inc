@@ -161,9 +161,10 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
     SkateEffects *fx=&p->effects;
     if (!p->pose_bank || !p->pose_valid || (unsigned)p->pose_model>=16) return;
     if(p->state==10 || p->state==11){memset(fx,0,sizeof *fx);return;}
+    PlayerBodyScope body_scope;player_body_scope_begin(&body_scope,p);
     SkateInput live;if(!recorded){effect_live_input(p,&live);recorded=&live;}
     const SkateInput *in=recorded;
-    float body[3]={p->x,p->y,p->z},root[16];player_root_matrix(p,root);
+    float body[3]={p->x,p->y,p->z},root[16];player_body_root_matrix(p,root);
     if (!fx->initialized) {
         SkateBurst impact=fx->impact;
         memset(fx,0,sizeof *fx);fx->impact=impact;fx->initialized=1;fx->bubble.kind=-1;
@@ -246,5 +247,6 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
             effect_grind(fx->dash_sparks+j,1,in->speed,m,moving);break;
         }
     }
+    player_body_scope_end(&body_scope);
 }
 static void effects_tick(Player *p){player_effects_tick(p,NULL);}

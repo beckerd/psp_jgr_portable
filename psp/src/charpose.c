@@ -89,7 +89,9 @@ void chars_sample_prepare(const Chars *c,const JgcChar *ch,int motion,float fram
     cursor->channels=(const JgcChan *)chars_data(owner,mo->chan0);
     cursor->keys=chars_data(owner,owner->h->off_keys);
     int n=mo->nframes ? (int)mo->nframes:1;
-    float f=fmodf(frame,(float)n);if(f<0.f)f+=n;
+    /* Most requests already lie inside the animation. Preserve the fmodf
+       path for wrapping, negative and exceptional values. */
+    float f=frame>=0.f && frame<(float)n ? frame:fmodf(frame,(float)n);if(f<0.f)f+=n;
     cursor->k=(int)f;cursor->k1=cursor->k+1<n ? cursor->k+1:0;cursor->t=f-cursor->k;
 }
 

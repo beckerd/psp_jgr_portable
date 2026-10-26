@@ -1,0 +1,10 @@
+#ifndef JGR_GPU_FOCUS_H
+#define JGR_GPU_FOCUS_H
+#include "diagnostics.h"
+enum { GPU_FOCUS_NONE, GPU_FOCUS_PICKUPS, GPU_FOCUS_PLAYER_FX, GPU_FOCUS_PAINT_FX,
+       GPU_FOCUS_WORLD_TAGS, GPU_FOCUS_ARROWS, GPU_FOCUS_ACTOR_TAGS, GPU_FOCUS_GROUPS };
+#define GPU_FOCUS_COUNT (GPU_FOCUS_GROUPS-1u)
+typedef struct {
+    unsigned calls[GPU_FOCUS_COUNT],bytes[GPU_FOCUS_COUNT],visits[GPU_FOCUS_COUNT];
+} GpuFocusWork;
+#endif

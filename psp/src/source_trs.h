@@ -29,11 +29,11 @@ static inline float source_trs_column(const float *m,const float *v,int first,in
             if(sum!=0.)return (float)sum;
         }
         uint32_t negative=0x80000000u;
-        for(int k=0;k<4;k++){uint32_t a,b;memcpy(&a,m+k,4);memcpy(&b,v+k,4);negative&=a^b;}
+        for(int k=0;k<4;k++)negative&=jgr_float_bits(m[k])^jgr_float_bits(v[k]);
         /* Exact cancellation of nonzero products rounds to positive zero.
            Negative zero requires all four original products to be -0. */
         if(m[first]!=0.f && v[first]!=0.f)negative=0;
-        float zero;memcpy(&zero,&negative,4);return zero;
+        return jgr_float_from_bits(negative);
     }
 #endif
     double sum=(double)m[0]*v[0];sum+=(double)m[1]*v[1];

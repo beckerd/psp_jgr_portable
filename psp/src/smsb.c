@@ -333,13 +333,14 @@ void smsb_next_buffer(Smsb *s,int (*out)[3],unsigned frames)
         for(unsigned slot=0;slot<SMSB_VOICES;slot++) {
             SmsbVoice *v=s->voices+slot;
             if(!v->active)continue;
+            SourceAicaGainCache gains={0};
             for(unsigned i=base;i<base+count;i++) {
-                unsigned attenuation=smsb_envelope_tick(&v->envelope),gain[2],tl=(v->total>>8)+attenuation;
-                source_aica_gains(v->level,(tl>255?255:tl)<<8,gain);
+                unsigned attenuation=smsb_envelope_tick(&v->envelope),tl=(v->total>>8)+attenuation;
+                source_aica_cached_gains(&gains,v->level,tl,v->sample.program.dsp);
                 int sample=osb_next(&v->sample);
-                out[i][0]+=(sample*(int)gain[0])>>15;
-                out[i][1]+=(sample*(int)gain[1])>>15;
-                if(!(v->sample.program.dsp&15))out[i][2]+=source_aica_dsp(sample,tl,v->sample.program.dsp>>4);
+                out[i][0]+=(sample*(int)gains.stereo[0])>>15;
+                out[i][1]+=(sample*(int)gains.stereo[1])>>15;
+                if(!(v->sample.program.dsp&15))out[i][2]+=(int)(((int64_t)sample*gains.wet)>>11);
                 if(!v->sample.active || v->envelope.state==4){v->active=0;break;}
             }
         }

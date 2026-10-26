@@ -186,7 +186,7 @@ int audio_me_status(void)
     lock_scene();
 #if JGR_AUDIO_ME
     if(!audio_suspended && !audio_exiting && me_report.enabled)
-        status=me_report.full_callback ? AUDIO_ME_FULL:AUDIO_ME_REVERB;
+        status=me_report.full_callback ? AUDIO_ME_FULL:me_report.mix_retry_frames ? AUDIO_ME_RETRY:AUDIO_ME_REVERB;
 #endif
     unlock_scene();return status;
 }
@@ -203,6 +203,10 @@ static void audio_me_retire_profile(void)
     me_report.full_callback=p.full_callback;me_report.mix_fail_kind=p.mix_fail_kind;me_report.mix_fail_result=p.mix_fail_result;
     me_report.mix_fail_wait_us=p.mix_fail_wait_us;me_report.mix_fail_timeout_us=p.mix_fail_timeout_us;
     me_report.mix_recoveries=p.mix_recoveries;me_report.mix_reference_us=p.mix_reference_us;
+    me_report.mix_retry_frames=p.mix_retry_frames;me_report.mix_retry_attempts=p.mix_retry_attempts;
+    me_report.mix_retry_successes=p.mix_retry_successes;me_report.mix_runtime_timeouts=p.mix_runtime_timeouts;
+    me_report.mix_fail_frames=p.mix_fail_frames;me_report.mix_fail_voices=p.mix_fail_voices;
+    me_report.mix_fail_sequences=p.mix_fail_sequences;me_report.mix_fail_decode_blocks=p.mix_fail_decode_blocks;
     me_report.verify_status=p.verify_status;me_report.verify_samples=p.verify_samples;me_report.verify_us=p.verify_us;
     me_report.suspends=p.suspends;me_report.resumes=p.resumes;me_report.resume_errors=p.resume_errors;
     me_report.jobs+=p.jobs;me_report.samples+=p.samples;me_report.fallbacks+=p.fallbacks;me_report.timeouts+=p.timeouts;
@@ -999,6 +1003,7 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
     audio_callback_active=1;
 #if JGR_AUDIO_ME
     audio_me_service_resume();
+    audio_me_retry_mix(length);
     audio_decode_enable(audio_me_full_mixer());
 #endif
 #ifdef __PSP__

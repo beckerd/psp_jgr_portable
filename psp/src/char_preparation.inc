@@ -12,8 +12,14 @@ static float prepared_matrices[PREP_BONES][16] __attribute__((aligned(16)));
 static CharPose prepared_poses[PREP_BONES];
 static short prepared_parents[PREP_BONES];
 static unsigned preparation_cursor,preparation_victim;
+/* Fixed local pose, live nozzle/root. Compose parents in the original order. */
+static struct {
+    const Chars *bank;unsigned ci,count;int motion;float frame;
+    float local[3][16] __attribute__((aligned(16)));
+} fixed_effect;
+static int fixed_effect_scope;
 typedef char preparation_budget[(sizeof prepared_hierarchies+sizeof prepared_matrices+
-    sizeof prepared_poses+sizeof prepared_parents<=CHAR_PREPARATION_BYTES) ? 1:-1];
+    sizeof prepared_poses+sizeof prepared_parents+sizeof fixed_effect+64<=CHAR_PREPARATION_BYTES) ? 1:-1];
 #ifdef JGR_PREPARATION_REFERENCE
 static int preparation_enabled;
 #else
@@ -25,7 +31,10 @@ static void preparation_begin(void)
     Bank release invalidates ownership. A new frame alone changes none of
     those values, so keep immutable prop transforms in the bounded pool. */}
 static void forget_preparation(const Chars *c)
-{for(unsigned i=0;i<PREP_SLOTS;i++)if(prepared_hierarchies[i].bank==c)prepared_hierarchies[i].bank=NULL;}
+{
+    for(unsigned i=0;i<PREP_SLOTS;i++)if(prepared_hierarchies[i].bank==c)prepared_hierarchies[i].bank=NULL;
+    if(fixed_effect.bank==c)fixed_effect.bank=NULL;
+}
 static PreparedHierarchy *preparation_slot(const Chars *c,unsigned ci,const float *root)
 {
     const JgcChar *ch=c->chars+ci;
@@ -52,15 +61,38 @@ static float (*prepare_hierarchy(const Chars *c,unsigned ci,const float *root,
 {
     const JgcChar *ch=c->chars+ci;
     PreparedHierarchy *entry=allow_cache ? preparation_slot(c,ci,root):NULL;
+    if(fixed_effect_scope && !poses && mi2<0 && overlay<0 && ch->nbones<=3 && isfinite(frame)) {
+        RenderMathState math;render_math_begin(&math);
+        if(fixed_effect.bank!=c || fixed_effect.ci!=ci || fixed_effect.count!=ch->nbones ||
+           fixed_effect.motion!=mi || fixed_effect.frame!=frame) {
+            CharSampleSpan primary;chars_sample_span_begin(c,ch,mi,frame,&primary);
+            for(unsigned b=0;b<ch->nbones;b++) {
+                CharPose pose;chars_sample_span(&primary,b,&pose);
+                node_matrix(fixed_effect.local[b],pose.ev,pose.pos,pose.ang,pose.scl);
+            }
+            fixed_effect.bank=c;fixed_effect.ci=ci;fixed_effect.count=ch->nbones;
+            fixed_effect.motion=mi;fixed_effect.frame=frame;
+        }
+        for(unsigned b=0;b<ch->nbones;b++) {
+            int parent=c->bones[ch->bone0+b].parent-(int)ch->bone0;
+            m_mul(fallback[b],parent>=0 ? fallback[parent]:root,fixed_effect.local[b]);
+        }
+        posed_bones+=ch->nbones;preparation_profile.built_bones+=ch->nbones;
+        render_math_end(&math);return fallback;
+    }
+    CharSampleSpan primary,secondary,over;
+    if(!poses)chars_sample_span_begin(c,ch,mi,frame,&primary);
+    if(mi2>=0)chars_sample_span_begin(c,ch,mi2,frame2,&secondary);
+    if(overlay>=0)chars_sample_span_begin(c,ch,overlay,overlay_frame,&over);
     float (*mats)[16]=entry ? prepared_matrices+entry->first:fallback;
     unsigned char changed[CHAR_RENDER_MAX_BONES];
     RenderMathState math;render_math_begin(&math);
     if(!entry) {
         for(unsigned bi=0;bi<ch->nbones;bi++) {
             CharPose pose;float local[16] __attribute__((aligned(16)));
-            if(poses)pose=poses[bi];else chars_sample_pose(c,ch,mi,frame,bi,&pose);
-            if(mi2>=0){CharPose other;chars_sample_pose(c,ch,mi2,frame2,bi,&other);chars_blend_pose(&pose,&other,weight);}
-            if(overlay>=0)chars_overlay_pose(c,ch,overlay,overlay_frame,bi,overlay_weight,&pose);
+            if(poses)pose=poses[bi];else chars_sample_span(&primary,bi,&pose);
+            if(mi2>=0){CharPose other;chars_sample_span(&secondary,bi,&other);chars_blend_pose(&pose,&other,weight);}
+            if(overlay>=0)chars_overlay_span(&over,bi,overlay_weight,&pose);
             node_matrix(local,pose.ev,pose.pos,pose.ang,pose.scl);
             int parent=c->bones[ch->bone0+bi].parent-(int)ch->bone0;
             m_mul(mats[bi],parent>=0 ? mats[parent]:root,local);
@@ -70,9 +102,9 @@ static float (*prepare_hierarchy(const Chars *c,unsigned ci,const float *root,
     }
     for(unsigned bi=0;bi<ch->nbones;bi++) {
         const JgcBone *b=c->bones+ch->bone0+bi;CharPose pose;
-        if(poses)pose=poses[bi];else chars_sample_pose(c,ch,mi,frame,bi,&pose);
-        if(mi2>=0){CharPose other;chars_sample_pose(c,ch,mi2,frame2,bi,&other);chars_blend_pose(&pose,&other,weight);}
-        if(overlay>=0)chars_overlay_pose(c,ch,overlay,overlay_frame,bi,overlay_weight,&pose);
+        if(poses)pose=poses[bi];else chars_sample_span(&primary,bi,&pose);
+        if(mi2>=0){CharPose other;chars_sample_span(&secondary,bi,&other);chars_blend_pose(&pose,&other,weight);}
+        if(overlay>=0)chars_overlay_span(&over,bi,overlay_weight,&pose);
         int parent=b->parent-(int)ch->bone0;
         unsigned at=entry ? entry->first+bi:0;
         int reuse=entry && entry->valid && prepared_parents[at]==parent &&

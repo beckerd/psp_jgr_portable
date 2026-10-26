@@ -21,9 +21,11 @@ static int fade_active;
 static unsigned fade_colour;
 void chars_hud_depth(float scale,float shift){hud_reciprocal_scale=scale;hud_depth_shift=shift;}
 #include "charpose.h"
+#include "pose_sample.h"
 #include "source_light.h"
 #include "skyclip.h"
 #include "ge_submit.h"
+#include "rival_probe.h"
 static const float (*background_planes)[4];
 static const float (*material_planes)[4];
 static const float (*batch_planes)[4];
@@ -101,7 +103,7 @@ typedef struct {
     unsigned short nvert,nidx;
     unsigned short source_nvert,source_nidx;
 } GePacket;
-enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64 };
+enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128 };
 static CharFinalVertexProfile final_vertex_profile;
 static int final_vertex_enabled=1;
 void chars_final_vertex_mode(int enabled){final_vertex_enabled=!!enabled;}
@@ -142,16 +144,17 @@ static unsigned final_packet_hash(const Chars *c,const JgcBatch *b)
 {return (unsigned)(b-c->batch)*73u+c->h->n_batches*19u+c->h->n_bones*37u;}
 /* Prepared Final banks use 64 sets of eight ways within the same 512
    entries. Other callers retain their existing four-way layout. */
-static GePacket *packet_slot(const Chars *c,const JgcBatch *b,unsigned nbones,int grouped,int compact)
+static GePacket *packet_slot_type(const Chars *c,const JgcBatch *b,unsigned nbones,int grouped,int compact,unsigned type)
 {
     if(!ge_packets_active)return NULL;
     size_t key;unsigned ways;
     if(c->indexed_prepare){key=final_packet_hash(c,b);ways=8;}
     else {key=((size_t)c>>4)^((size_t)b>>4);key^=key>>9;key^=grouped ? 0x6d:0;key^=compact ? 0x39:0;ways=4;}
+    if(type)key^=0x57;
     GePacket *set=ge_packets+((key&(512u/ways-1u))*ways),*victim=NULL;
     for(unsigned i=0;i<ways;i++) {
         GePacket *p=set+i;
-        if(!(p->flags&GE_PACKET_FINAL) && p->bank==c && p->batch==b && p->nbones==nbones && !!p->end==grouped && !!(p->flags&GE_PACKET_PED)==compact)return p;
+        if(!(p->flags&GE_PACKET_FINAL) && (p->flags&GE_PACKET_ACTOR_INDICES)==type && p->bank==c && p->batch==b && p->nbones==nbones && !!p->end==grouped && !!(p->flags&GE_PACKET_PED)==compact)return p;
         if(!p->bank)victim=p;
     }
     if(victim)return victim;
@@ -159,6 +162,8 @@ static GePacket *packet_slot(const Chars *c,const JgcBatch *b,unsigned nbones,in
     /* Even if all ways are live, independent page pins protect their data. */
     return packet_reclaim_cpu(set);
 }
+static GePacket *packet_slot(const Chars *c,const JgcBatch *b,unsigned nbones,int grouped,int compact)
+{return packet_slot_type(c,b,nbones,grouped,compact,0);}
 static void *packet_memory(unsigned bytes,unsigned *page,unsigned *pages,GePacket *owner)
 {
     *pages=0;
@@ -200,9 +205,11 @@ static void forget_material_cache(const Chars *c);
 static void forget_ped_shared(const Chars *c);
 static void forget_traffic_locals(const Chars *c);
 static void ped_me_drain(void);
+static void actor_me_drain(void);
 static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
+    actor_me_drain();
     forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
 }
@@ -283,7 +290,7 @@ void chars_frame_begin(void)
     cel_mixed_frame_bytes=0;final_indexed_reset();
     chars_ped_occlusion_query(NULL,NULL);
     chars_material_cache_scope(NULL,0);
-    ped_me_drain();
+    ped_me_drain();actor_me_drain();
     preparation_begin();chars_pose_frame_begin();
     /* Final's zero-page entries remember immutable no-normal classification;
        unlike transient GE vertices they contain no frame-owned pointer. */
@@ -294,7 +301,7 @@ void chars_frame_begin(void)
 #endif
     ge_packets_active=1;world_planes=NULL;lod_level=0;
 }
-void chars_frame_end(void){ped_me_drain();chars_pose_join();ge_packets_active=0;world_planes=NULL;}
+void chars_frame_end(void){ped_me_drain();actor_me_drain();chars_pose_join();ge_packets_active=0;world_planes=NULL;}
 void chars_world_frustum(const float planes[6][4]){world_planes=planes;}
 void chars_render_profile(unsigned out[4])
 {
@@ -1037,11 +1044,11 @@ void chars_bone_profile(unsigned out[2])
 #endif
 static int ped_transform_packet(unsigned char **,unsigned,unsigned,unsigned,const unsigned *,float [][16]);
 static void ped_transform_draw_profile(unsigned,unsigned,unsigned);
-static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint)
+static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)
 {
 #if CHAR_GE_SKINNING
 #if JGR_FINAL_GE_NORMAL
-    if(!limit && final_ge_normal_draw(c,ch,b,mats,palette))return 1;
+    if(!capture && !limit && final_ge_normal_draw(c,ch,b,mats,palette))return 1;
 #endif
     int final_unlit=final_indexed_ge_unlit(c,b);
     if(c->vert_stride<28 || !b->n_vert || background_planes || material_planes ||
@@ -1061,7 +1068,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
        not. Bone slots retain only THIS actor's current pose; a new actor
        always starts with an empty palette cache. */
     GePacket *cached=packet_slot(c,b,ch->nbones,grouped,compact);
-    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
+    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL|GE_PACKET_ACTOR_INDICES)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
         count=cached->count;vertices=cached->vertices;
         if(grouped)end=cached->end;
         nvert=cached->nvert;nidx=cached->nidx;indices=cached->indices;flags=cached->flags;
@@ -1151,6 +1158,14 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     packet_prepared++;packet_vertices+=nvert;
     if(ped_packet_scope)PED_PACKET_ADD(built,1);
     }
+    if(capture) {
+        *capture=(GePacket){.vertices=vertices,.indices=indices,.count=count,.flags=flags,
+            .nvert=nvert,.nidx=nidx,.source_nvert=source_nvert,.source_nidx=source_nidx};
+        for(unsigned i=0;i<count;i++)capture->bones[i]=bones[i];
+        if(next)*next=end;
+        if(hint)*hint=end;
+        packet_us+=render_clock()-started;return 1;
+    }
     /* Never recolour the cached packet: earlier draws (and other actors)
        may still be using it on GE. Only the short pulse needs a frame-owned
        copy. Weight bytes, positions, UVs, indices and bone palettes stay
@@ -1188,11 +1203,11 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     if(hint)*hint=end;
     return 1;
 #else
-    (void)c;(void)ch;(void)b;(void)mats;(void)palette;(void)limit;(void)next;(void)hint;return 0;
+    (void)c;(void)ch;(void)b;(void)mats;(void)palette;(void)limit;(void)next;(void)hint;(void)capture;return 0;
 #endif
 }
 static int draw_ge_skin(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette)
-{return draw_ge_skin_range(c,ch,b,mats,palette,0,NULL,NULL);}
+{return draw_ge_skin_range(c,ch,b,mats,palette,0,NULL,NULL,NULL);}
 /* Loaded/fragmented banks keep the source hierarchy and batches immutable.
    A group is only a cached GE packet; CPU lighting/clipping still sees each
    original batch. Reject unusual non-contiguous hierarchy ranges. */
@@ -1857,6 +1872,12 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
            Blended/custom poses retain their channel-based path. */
         const float *locals=pose_span_enabled && !g_pose && mi2<0 && overlay<0 ?
             chars_pose_locals(c,ch,mi,frame):NULL;
+        CharSampleSpan primary,secondary,over;
+        if(!locals) {
+            if(!g_pose)chars_sample_span_begin(c,ch,mi,frame,&primary);
+            if(mi2>=0)chars_sample_span_begin(c,ch,mi2,frame2,&secondary);
+            if(overlay>=0)chars_sample_span_begin(c,ch,overlay,overlay_frame,&over);
+        }
         RenderMathScope math;render_math_scope_begin(&math);
         if(locals)for(unsigned bi=0;bi<ch->nbones;bi++) {
             const JgcBone *b=c->bones+ch->bone0+bi;
@@ -1864,9 +1885,9 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
         }
         else for (unsigned bi = 0; bi < ch->nbones; bi++) {
             JgcBone *b = &c->bones[ch->bone0 + bi]; CharPose pose;
-            if (g_pose) pose=g_pose[bi];else chars_sample_pose(c,ch,mi,frame,bi,&pose);
-            if (mi2>=0) { CharPose other; chars_sample_pose(c,ch,mi2,frame2,bi,&other); chars_blend_pose(&pose,&other,weight); }
-            if (overlay>=0) chars_overlay_pose(c,ch,overlay,overlay_frame,bi,overlay_weight,&pose);
+            if (g_pose) pose=g_pose[bi];else chars_sample_span(&primary,bi,&pose);
+            if (mi2>=0) { CharPose other; chars_sample_span(&secondary,bi,&other); chars_blend_pose(&pose,&other,weight); }
+            if (overlay>=0) chars_overlay_span(&over,bi,overlay_weight,&pose);
             float local[16] __attribute__((aligned(16)));
             /* Keep the old path selectable for a frozen hardware A/B.
                A failed span lookup already proves no local is ready. */
@@ -1983,7 +2004,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     unsigned limit=entry && entry->group_end ? entry->group_end:group_limit;
                     if(entry && entry->group_end==bt+1)plan_profile.group_skipped++;
                     {unsigned ge_started=render_clock();
-                     int ge_handled=(!batch_planes && !floor_clip && limit>bt+1 && draw_ge_skin_range(c,ch,B,mats,&palette,limit,&skip,entry ? &entry->group_end:NULL)) ||
+                     int ge_handled=(!batch_planes && !floor_clip && limit>bt+1 && draw_ge_skin_range(c,ch,B,mats,&palette,limit,&skip,entry ? &entry->group_end:NULL,NULL)) ||
                         draw_ge_skin(c,ch,B,mats,&palette);
                      ge_skin_us+=render_clock()-ge_started;
                      if(ge_handled)continue;}
@@ -2000,6 +2021,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
     posed_total_us+=render_clock()-posed_started;
 }
 
+#include "char_actor_me.inc"
 void chars_draw_range(Chars *c, const float planes[6][4], int first, int last)
 {
     state_begin(); cur_tex = -1;
@@ -2131,6 +2153,9 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     float identity[16];m_ident(identity);gu_model(identity);cur_tex=-1;
     if(background_planes)sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
     sceGuDisable(GU_ALPHA_TEST);
+    /* State is owned only by this synchronous material traversal. The
+       skin/clip emitters change matrices and lighting, not these fields. */
+    int blend_state=-2,depth_state=-1,texture_state=-1,cull_state=-1,front_set=0,external_bound=0;
     /* PVR submits opaque geometry before its translucent list, regardless
        of hierarchy order. This applies to rooms as well as HUD masks:
        garage walls must not overwrite the already-drawn chain-link alpha. */
@@ -2159,24 +2184,41 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
                     GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
                 unsigned src=(b->flags&16) ? (b->flags>>5)&7 : 4;
                 unsigned dst=(b->flags&16) ? (b->flags>>8)&7 : 5;
-                sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factors[src],factors[dst],src==1 ? 0xffffff : 0,dst==1 ? 0xffffff : 0);
+                int key=(int)((src<<3)|dst);
+                if(blend_state!=key) {
+                    sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factors[src],factors[dst],src==1 ? 0xffffff : 0,dst==1 ? 0xffffff : 0);
+                    blend_state=key;
+                }
             }
-            else fade_blend();
-            sceGuDepthMask(transparent || background_planes ? GU_TRUE : GU_FALSE);
-            if (b->flags&4) { sceGuDisable(GU_TEXTURE_2D);cur_tex=-1; }
+            else if(blend_state!=-1){fade_blend();blend_state=-1;}
+            int depth=transparent || background_planes ? GU_TRUE:GU_FALSE;
+            if(depth_state!=depth){sceGuDepthMask(depth);depth_state=depth;}
+            if (b->flags&4) {
+                if(texture_state!=0){sceGuDisable(GU_TEXTURE_2D);texture_state=0;}
+                cur_tex=-1;
+            }
             else if(external_pixels) {
-                sceGuEnable(GU_TEXTURE_2D);sceGuTexMode(GU_PSM_4444,0,0,0);
-                sceGuTexImage(0,external_width,external_height,external_width,external_pixels);
-                sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);
-                sceGuTexWrap(GU_CLAMP,GU_CLAMP);cur_tex=-1;
+                if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
+                if(!external_bound) {
+                    sceGuTexMode(GU_PSM_4444,0,0,0);
+                    sceGuTexImage(0,external_width,external_height,external_width,external_pixels);
+                    sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);
+                    sceGuTexWrap(GU_CLAMP,GU_CLAMP);external_bound=1;
+                }
+                cur_tex=-1;
             } else {
                 unsigned t=texture_map ? texture_map[b->tex]:b->tex;
                 if(t>=c->h->n_tex)continue;
-                sceGuEnable(GU_TEXTURE_2D);if (cur_tex!=(int)t) { bind_tex(c,t);cur_tex=t; }
+                if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
+                if(cur_tex!=(int)t){bind_tex(c,t);cur_tex=t;}
             }
-            if (b->flags&2) sceGuDisable(GU_CULL_FACE);
-            else {
-                sceGuEnable(GU_CULL_FACE);sceGuFrontFace(GU_CCW);
+            int cull=!(b->flags&2);
+            if(cull_state!=cull) {
+                if(cull)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
+                cull_state=cull;
+            }
+            if(cull && !front_set) {
+                sceGuFrontFace(GU_CCW);front_set=1;
                 /* JGC flag 8 comes from Ninja strip bit 0 (ignore light),
                    not an instruction to reverse the face. Original mode-2
                    dispatch tables 2ab3f0/2ac3f0 use the same triangle
@@ -2243,6 +2285,11 @@ void chars_draw_material_bind_clipped(Chars *c,int ci,const float *xf,int pass,c
 }
 void chars_draw_effect(Chars *c,int ci,const float *xf,float frame,float alpha)
 { chars_draw_material(c,ci,xf,NULL,0,frame,alpha,NULL); }
+void chars_draw_fixed_effect(Chars *c,int ci,const float *xf,float frame,float alpha)
+{
+    int previous=fixed_effect_scope;fixed_effect_scope=1;
+    chars_draw_effect(c,ci,xf,frame,alpha);fixed_effect_scope=previous;
+}
 #include "char_arrow.inc"
 void chars_draw_background(Chars *c,int ci,const float *xf,const float planes[6][4])
 {

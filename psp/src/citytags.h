@@ -7,6 +7,7 @@ typedef struct {
     unsigned char *image;
     unsigned short *art[3],*mask;
     int worldspace;unsigned mask_index;
+    void *draw_cache; /* Optional CPU-only material runs / reveal indices. */
 } CityTags;
 /* All input data is checked before replacing the currently loaded bank. */
 int citytags_bind(CityTags *,const void *,unsigned,const Graffiti *,unsigned stage);

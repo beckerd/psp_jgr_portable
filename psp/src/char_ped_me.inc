@@ -4,13 +4,16 @@
 #include "fps_profile.h"
 #include "pedestrian_memory.h"
 #include "charanim_scope.h"
-#ifdef __PSP__
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
 #include "me.h"
 #include "me_queue.h"
 #endif
 static PedMeJob ped_me_job;
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
 #ifdef __PSP__
 typedef char PedRenderBudget[(sizeof ped_me_job+128<=PED_RENDER_WORK_BYTES)?1:-1];
+#endif
+static int ped_me_scratch_clean;
 #endif
 static unsigned ped_me_count;
 static int ped_me_collecting,ped_me_pending,ped_me_kicked,ped_me_early;
@@ -24,11 +27,11 @@ void chars_ped_me_profile(unsigned out[5])
 static int ped_me_join(void)
 {
     int complete=1;
-#ifdef __PSP__
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
     if(ped_me_pending) {
         unsigned a=0,b=0,c=0,begin=JGR_WAIT_CLOCK();
         while((complete=me_queue_wait((unsigned)ped_me_pending,&a,&b,&c))<0)sceKernelDelayThread(1000);
-        sceKernelDcacheInvalidateRange(&ped_me_job,sizeof ped_me_job);
+        sceKernelDcacheInvalidateRange(&ped_me_job,ped_render_job_header_bytes(ped_me_count));
         unsigned elapsed=JGR_WAIT_CLOCK()-begin;ped_me_wait_us+=elapsed;
         pedestrian_me_account(a,b,c,elapsed);
     }
@@ -42,7 +45,7 @@ static void ped_me_drain(void)
 }
 int chars_ped_me_supported(const Chars *c)
 {return pedestrian_me_enabled() && ped_shared_enabled && !ped_transform_mode && c && c==ped_native_bank;}
-#ifdef __PSP__
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
 static int ped_me_chunk(int arg){return ped_render_step((PedMeJob *)(uintptr_t)(unsigned)arg);}
 #endif
 static void ped_me_reset_progress(void)
@@ -51,7 +54,13 @@ static void ped_me_reset_progress(void)
     ped_me_job.texture_binds=ped_me_job.source_texels=ped_me_job.lod_texels=ped_me_job.texture_fallbacks=0;
 }
 static void ped_me_replay(void)
-{ped_me_reset_progress();while(!ped_render_step(&ped_me_job)){};ped_me_fallbacks++;}
+{
+    ped_me_reset_progress();while(!ped_render_step(&ped_me_job)){};ped_me_fallbacks++;
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
+    /* CPU replay dirties scratch; retire it before returning ownership. */
+    ped_me_scratch_clean=0;
+#endif
+}
 void chars_ped_me_begin(void){ped_me_drain();ped_me_collecting=pedestrian_me_enabled();}
 void chars_ped_me_early_begin(void){chars_ped_me_begin();ped_me_early=1;}
 void chars_ped_me_continue(void){ped_me_early=0;ped_me_collecting=pedestrian_me_enabled();}
@@ -61,8 +70,10 @@ void chars_ped_me_kick(void)
     /* Queue behind ordinary actor poses without joining them on this CPU.
        Either consumer can retire its own completed ticket independently. */
     ped_me_job.count=ped_me_count;ped_me_reset_progress();ped_me_kicked=1;
-#ifdef __PSP__
-    sceKernelDcacheWritebackInvalidateRange(&ped_me_job,sizeof ped_me_job);
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
+    sceKernelDcacheWritebackInvalidateRange(&ped_me_job,ped_me_scratch_clean ?
+        ped_render_job_header_bytes(ped_me_count):sizeof ped_me_job);
+    ped_me_scratch_clean=1;
     if(pedestrian_me_enabled())ped_me_pending=(int)me_queue_begin(ped_me_chunk,(int)(uintptr_t)&ped_me_job);
     if(ped_me_pending)return;
 #endif
@@ -141,7 +152,7 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
 #endif
     unsigned char *memory=sceGuGetMemory(bytes+63u);if(!memory)return 0;
     memory=(void *)(((uintptr_t)memory+63u)&~(uintptr_t)63u);
-#ifdef __PSP__
+#if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
     /* Full cache lines, including the last line. No GU command or CPU
        vertex allocation can share a dirty line with these ME outputs. */
     sceKernelDcacheWritebackInvalidateRange(memory,bytes);

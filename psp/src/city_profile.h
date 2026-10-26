@@ -16,6 +16,17 @@ typedef enum CityPhase {
     CITY_INACTIVE=255
 } CityPhase;
 
+/* Selective timing folds unwatched work into the outside bucket. Nested
+   submission pauses geometry timing; nested geometry pauses submission.
+   Zero retains the original full profiler. Values match isolation modes. */
+static inline unsigned city_profile_filtered_phase(unsigned filter,unsigned span,unsigned phase)
+{
+    if(!filter)return phase;
+    if((filter==64 && (phase==CITY_GEOMETRY || phase==CITY_INDICES)) ||
+       (filter==128 && (phase==CITY_MATERIAL || phase==CITY_SUBMISSION)))return phase;
+    return span ? CITY_TRAVERSAL:CITY_SETUP;
+}
+
 typedef struct {
     unsigned enabled,prepare_spans,draw_spans,prepare_us,draw_us,clock_reads;
     unsigned phase_us[CITY_PHASE_COUNT],phase_calls[CITY_PHASE_COUNT];

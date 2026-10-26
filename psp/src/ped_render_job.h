@@ -3,6 +3,7 @@
 #include "charpose.h"
 #include "charanim_scope.h"
 #include "char_ped_native.h"
+#include <stddef.h>
 #define PED_NATIVE_MAX_POSITIONS 256u
 #define PED_NATIVE_MAX_VERTICES 512u
 #define PED_NATIVE_MAX_GROUPS 128u
@@ -29,14 +30,19 @@ typedef struct {
     unsigned visible,lod,draws,triangles,indices,vertices,hull_triangles,command_words,occlusion;
 } PedMeEntry;
 typedef struct {
-    PedMeEntry entry[PED_ME_MAX_ACTORS];
-    float mats[PED_ME_MAX_BONES][16];PedNativePoint world[PED_NATIVE_MAX_POSITIONS];
     float root[16],planes[6][4],view[16],focal;
     CharSampleCursor cursor;CharPedOcclusionQuery occlusion;void *occlusion_context;
     unsigned count,next,phase,bone,run,point,vertex,group,words;
     int have_planes,have_view,lod_enabled,nohull,nocull,hullcw;
     int texture_on,cull_on,front_face,last_texture;
     unsigned texture_binds,source_texels,lod_texels,texture_fallbacks;
+    PedMeEntry entry[PED_ME_MAX_ACTORS];
+    /* Private worker scratch starts on a separate cache line. After the
+       first submission only active descriptors/results cross the CPU cache. */
+    float mats[PED_ME_MAX_BONES][16] __attribute__((aligned(64)));
+    PedNativePoint world[PED_NATIVE_MAX_POSITIONS];
 } __attribute__((aligned(64))) PedMeJob;
+static inline unsigned ped_render_job_header_bytes(unsigned count)
+{return (unsigned)(offsetof(PedMeJob,entry)+count*sizeof(PedMeEntry)+63u)&~63u;}
 int ped_render_step(PedMeJob *);
 #endif

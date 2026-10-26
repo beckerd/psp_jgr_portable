@@ -4,6 +4,8 @@ typedef struct {
     int available,load_error,boot_status,ping_error;
     unsigned ping_us,jobs,timeouts,wait_us,max_wait_us,submit_us,polls;
     unsigned suspends,resumes,resume_errors;
+    /* First unexpected stop survives interval reads and normal shutdown. */
+    unsigned stops,stop_caller,stop_us,stop_function;
 } MeProfile;
 void me_init(void);
 void me_boot_log(const char *event,int a,int b); /* startup only, never worker/callback */
@@ -31,4 +33,5 @@ int me_fence(void);
 int me_recover(void);
 int me_shutdown(void);
 void me_profile_read(MeProfile *out);
+void me_profile_snapshot(MeProfile *out); /* no reset */
 #endif

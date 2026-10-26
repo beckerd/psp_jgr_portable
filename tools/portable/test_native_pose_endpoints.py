@@ -1,4 +1,4 @@
-"""Native-only exact endpoint pruning against the unchanged gameplay pose tree.
+"""Exact endpoint pruning for both gameplay and native setup pose samplers.
 
 The synthetic bank is authored test data. JGR_NATIVE_POSE_ASSET may name a local
 converted chars.jgc; no original keys or poses are included here.
@@ -13,10 +13,12 @@ import test_native_pose
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = r'''
+#include <assert.h>
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
 #include "player.h"
+#include "float_bits.h"
 #include "portable_native_pose.h"
 unsigned long long POSE_COUNTER;
 static int locomotion_clip(const Player *p,int ref)
@@ -27,7 +29,14 @@ static int locomotion_clip(const Player *p,int ref)
 }
 static void counted_sample(const Chars *c,const JgcChar *ch,int m,float f,unsigned b,CharPose *out)
 {POSE_COUNTER++;jgr_native_chars_sample_pose(c,ch,m,f,b,out);}
-#define chars_sample_pose counted_sample
+static struct {const Chars *c;const JgcChar *ch;int m;float f;CharSampleSpan *span;} span_inputs[20];
+static unsigned span_count;
+static void test_span_begin(const Chars*c,const JgcChar*ch,int m,float f,CharSampleSpan*span)
+{assert(span_count<20);span_inputs[span_count++]=(typeof(span_inputs[0])){c,ch,m,f,span};}
+static void test_span_sample(CharSampleSpan*span,unsigned bone,CharPose*out)
+{for(unsigned i=0;i<span_count;i++)if(span_inputs[i].span==span){counted_sample(span_inputs[i].c,span_inputs[i].ch,span_inputs[i].m,span_inputs[i].f,bone,out);return;}assert(0);}
+#define chars_sample_span_begin test_span_begin
+#define chars_sample_span test_span_sample
 #define chars_blend_pose jgr_native_chars_blend_pose
 '''
 DRIVER = r'''
@@ -38,6 +47,7 @@ DRIVER = r'''
 #include <stdlib.h>
 #include <string.h>
 #include "player.h"
+#include "float_bits.h"
 #include "portable_native_pose.h"
 void reference_skating(const Player*,unsigned,CharPose*);
 void candidate_skating(const Player*,unsigned,CharPose*);
@@ -98,12 +108,14 @@ int main(int argc,char **argv)
 
 
 class NativePoseEndpoints(unittest.TestCase):
+    gameplay = False
+
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory(prefix='jgr-pose-endpoints-')
         cls.directory = Path(cls.temp.name)
         source = (ROOT/'psp/src/player.c').read_text()
-        block = source[source.index('static void sample_ref('):source.index('static void animation_pose(')]
+        block = source[source.index('/* A skating tree uses refs'):source.index('static void animation_pose(')]
         flags = ['cc', '-O2', '-std=gnu99', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
                  '-Wno-misleading-indentation', '-ffunction-sections', '-fdata-sections',
                  '-fsanitize=address,undefined', '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
@@ -112,9 +124,15 @@ class NativePoseEndpoints(unittest.TestCase):
         objects = []
         for name,enabled in (('reference',0),('candidate',1)):
             path = cls.directory/(name+'.c')
-            path.write_text(PREFIX.replace('POSE_COUNTER',name+'_samples') + block +
-                '\nvoid '+name+'_skating(const Player*p,unsigned b,CharPose*out){skating_pose(p,b,out);}\n' +
-                'void '+name+'_mix(const Player*p,int a,int b,float f,float w,unsigned bone,CharPose*out){mix_ref(p,a,b,f,w,bone,out);}\n')
+            prefix = PREFIX.replace('POSE_COUNTER',name+'_samples')
+            if cls.gameplay:
+                prefix = prefix.replace('jgr_native_chars_sample_pose(c,ch,m,f,b,out)',
+                                        'chars_sample_pose(c,ch,m,f,b,out)')
+                prefix = prefix.replace('#define chars_blend_pose jgr_native_chars_blend_pose', '')
+            setup = 'span_count=0;const Chars*c=p->spray_variant&&p->spray_bank?p->spray_bank:p->pose_bank;PlayerPoseSampler s={.bank=c,.ch=c->chars+(c==p->pose_bank?p->pose_model:0)};'
+            path.write_text(prefix + block +
+                '\nvoid '+name+'_skating(const Player*p,unsigned b,CharPose*out){'+setup+'skating_pose(p,&s,b,out);}\n' +
+                'void '+name+'_mix(const Player*p,int a,int b,float f,float w,unsigned bone,CharPose*out){'+setup+'mix_ref(p,&s,a,b,f,w,bone,out);}\n')
             obj = cls.directory/(name+'.o');objects.append(obj)
             subprocess.run(flags+['-DPLAYER_NATIVE_POSE_ENDPOINTS='+str(enabled),'-c',str(path),'-o',str(obj)],check=True)
         helper = test_native_pose.PROBE
@@ -135,7 +153,8 @@ class NativePoseEndpoints(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('JGR_NATIVE_POSE_ASSET'), 'set JGR_NATIVE_POSE_ASSET for local bank coverage')
     def test_generated_character_bank_pose_trees(self):
         subprocess.run([str(self.exe),'real',os.environ['JGR_NATIVE_POSE_ASSET']],check=True)
-
+class GameplayPoseEndpoints(NativePoseEndpoints):
+    gameplay = True
 
 
 if __name__ == '__main__':

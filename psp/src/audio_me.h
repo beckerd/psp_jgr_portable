@@ -13,6 +13,7 @@ int audio_me_quarantined(void);
 int audio_me_process(const int *sends,int (*wet)[2],unsigned count,int reset);
 AudioMixJob *audio_me_mix_buffer(void);
 int audio_me_full_mixer(void);
+void audio_me_retry_mix(unsigned frames); /* callback boundary, no wait/allocation */
 typedef struct {
     float dry[REVERB_JOB_FRAMES][2];int sends[REVERB_JOB_FRAMES],wet[REVERB_JOB_FRAMES][2];
 } AudioReverbBuffer;

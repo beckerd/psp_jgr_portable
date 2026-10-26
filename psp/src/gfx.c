@@ -4,6 +4,7 @@
 #include <pspge.h>
 #include <stdint.h>
 #include "gfx.h"
+#include "gfx_buffer.h"
 #include "diagnostics.h"
 #include "hang.h"
 #include "fps_counter.h" /* 30-Hz presentation pacing; HUD is opt-in in main. */
@@ -13,22 +14,21 @@
 #include "ge_writeback.h"
 #include "ge_projection.h"
 #include "stage.h"
+#include "object_graffiti.h"
 #include "set_object_render.h"
 #include "pedestrian_memory.h"
 #include "sky_me.h"
 #include "traffic_me.h"
+#include "actor_render_job.h"
+#include "gfx_probe.inc"
 
-#define BUF_WIDTH 512
+#define BUF_WIDTH GFX_BUFFER_WIDTH
 /* 16-bit colour buffers halve the GE's framebuffer traffic and leave 557 KB
    more VRAM for pinned stage textures; measured on hardware this returns about
    1.5 ms per frame across logic and submission because the CPU's memory
    stalls shrink when the GE reads less. Dithering hides most of the banding.
    Build with -DJGR_COLOR_16BIT=0 for the original 8888 buffers. */
-#ifndef JGR_COLOR_16BIT
-#define JGR_COLOR_16BIT 1
-#endif
 #define GFX_COLOR_PSM (JGR_COLOR_16BIT ? GU_PSM_5650:GU_PSM_8888)
-#define GFX_COLOR_BYTES (JGR_COLOR_16BIT ? 2u:4u)
 
 /* sceGuGetMemory() also carves transient CPU-skinned character vertices out
  * of this arena.  The exact vehicle/prop banks add enough draw calls to push
@@ -47,7 +47,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES)
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u))
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -77,6 +77,7 @@ static int capture_enabled;
 static unsigned capture_serial;
 static GfxFrameSample capture_current,capture_pending,capture_completed;
 #endif
+#include "gfx_replay.inc"
 void gfx_capture_mode(int enabled)
 {
 #if JGR_DIAGNOSTICS
@@ -143,6 +144,8 @@ void gfx_profile_logic(int section)
 }
 void gfx_profile_section(int section)
 {
+    gfx_replay_scope(section,0);
+    probe_section(section);
     hang_mark(HANG_DRAW+(unsigned)section);
 #if JGR_FPS_LOGGING
     FPS_PHASE(FPS_CPU_DRAW+(unsigned)section);
@@ -181,11 +184,17 @@ void gfx_init(void)
     sceKernelDcacheWritebackInvalidateAll();
 
     sceGuInit();
+#if JGR_RENDER_ISOLATION || JGR_GPU_REPLAY
+    sceGuSetCallback(GU_CALLBACK_FINISH,probe_finish_callback);
+#endif
+#if JGR_GPU_REPLAY
+    gfx_raster_probe(1,0);
+#endif
     /* Swap only inside our scheduled VBlank; do not defer another blank. */
     guSwapBuffersBehaviour(PSP_DISPLAY_SETBUF_NEXTHSYNC);
     sceGuStart(GU_DIRECT, dlist);
     sceGuDrawBuffer(GFX_COLOR_PSM, (void *)0, BUF_WIDTH);
-    sceGuDispBuffer(SCR_W, SCR_H, (void *)(uintptr_t)(BUF_WIDTH*SCR_H*GFX_COLOR_BYTES), BUF_WIDTH);
+    sceGuDispBuffer(SCR_W, SCR_H, (void *)(uintptr_t)GFX_DISPLAY_OFFSET, BUF_WIDTH);
     sceGuDepthBuffer((void *)(uintptr_t)(2u*BUF_WIDTH*SCR_H*GFX_COLOR_BYTES), BUF_WIDTH);
     if(JGR_COLOR_16BIT)sceGuEnable(GU_DITHER);
     sceGuOffset(2048 - SCR_W / 2, 2048 - SCR_H / 2);
@@ -237,10 +246,18 @@ void gfx_wait_idle(void)
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     unsigned waiting=sceKernelGetSystemTimeLow();
 #endif
-    sceGuSync(0,0);chars_frame_end();
+    sceGuSync(0,0);
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     unsigned done=sceKernelGetSystemTimeLow();
 #endif
+#if JGR_GPU_REPLAY
+    if(replay.recording) {
+        GfxFrameSample normal=capture_pending;probe_complete(&normal,waiting);
+        replay_after_fence(&normal,done-waiting);
+        fps_profile_break(); /* do not queue the diagnostic pause as gameplay FPS */
+    }
+#endif
+    chars_frame_end();
     if(pending_vsync) {
         hang_mark(HANG_VBLANK);
         unsigned now;
@@ -260,6 +277,7 @@ void gfx_wait_idle(void)
     if(elapsed>profile.max_frame_us)profile.max_frame_us=elapsed;
     if(capture_enabled && capture_pending.serial) {
         capture_completed=capture_pending;
+        probe_complete(&capture_completed,waiting);
         capture_completed.ge_us=done-waiting;capture_completed.vblank_us=end-done;
         capture_completed.present_us=elapsed;capture_completed.span_us=end-pending_frame_start;
         if(capture_current.serial!=capture_pending.serial) {
@@ -299,8 +317,11 @@ void gfx_begin(void)
     if(!frame_start)frame_start=render_start;
 #endif
     list_capacity=WORLD_LIST_BYTES;
+    replay_begin_context();
     sceGuStart(GU_DIRECT,dlist);
     ge_writeback_begin(dlist);
+    probe_begin();
+    replay_begin_list();
 }
 
 void gfx_begin_room(void)
@@ -316,13 +337,15 @@ void gfx_end(void)
 }
 void gfx_end_vsync(int enabled)
 {
+    replay_finish_list();
 #if JGR_DIAGNOSTICS
     unsigned submitted=sceKernelGetSystemTimeLow(),bytes=sceGuCheckList();
     profile.section_us[section_current]+=submitted-section_start;
     if(capture_enabled)capture_current.section_us[section_current]+=submitted-section_start;
 #endif
-    sceGuFinish();
+    probe_finish_list();
     ge_writeback_end();
+    replay_submitted(bytes+8u); /* SDK DIRECT FinishId appends FINISH + END. */
 #if JGR_FPS_LOGGING
     fps_profile_stop(sceKernelGetSystemTimeLow());
 #endif
@@ -335,6 +358,7 @@ void gfx_end_vsync(int enabled)
     if(bytes>profile.max_list_bytes){profile.max_list_bytes=bytes;profile.max_list_capacity=list_capacity;}
     if(capture_enabled){capture_current.logic_us=frame_logic_us;capture_current.submit_us=submitted-render_start;
         capture_current.list_bytes=bytes;capture_current.list_capacity=list_capacity;capture_pending=capture_current;}
+    if(capture_enabled)probe_submit(&capture_pending);
     frame_start=0;
 #endif
     begin_prepared=0;

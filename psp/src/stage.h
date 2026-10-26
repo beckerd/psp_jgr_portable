@@ -48,7 +48,15 @@ typedef struct {
     int drawn_obj, drawn_tris, drawn_batches, texswitch;
     int sky_explicit;      /* citysky owns exact roots, not all large objects */
     unsigned ped_proxy_bank; /* load-time verified immutable proxy bank, 0 unavailable */
+    float draw_forward_limit; /* city-only whole-bound rejection; zero disables */
 } Stage;
+
+#define STAGE_CITY_FORWARD_LIMIT 1200.f
+void stage_draw_distance(Stage *,float forward_limit);
+typedef struct {
+    unsigned frames,object_tests,objects_rejected,batch_tests,batches_rejected,avoided_batches,occluders_rejected;
+} StageDistanceProfile;
+void stage_distance_totals(StageDistanceProfile *);
 
 static inline const JgsVert *stage_batch_vertices(const Stage *s,const JgsBatch *b)
 {return s->geometry ? s->geometry[b-s->batch].vertices:s->vert+b->vert_off;}
@@ -86,6 +94,9 @@ typedef struct {
    are exclusive and sum to those spans; get is non-resetting. Frame begin
    resets the record. Disabled profiling performs no clock reads. */
 void stage_city_profile_mode(int enabled);
+#if JGR_CITY_HYPOTHESES
+void stage_city_profile_select(unsigned mode); /* 64 geometry, 128 material/submission, 0 off */
+#endif
 void stage_city_profile_begin(const Stage *,unsigned span);
 void stage_city_profile_end(void);
 void stage_city_profile_get(StageCityProfile *);
@@ -93,10 +104,16 @@ void stage_city_profile_get(StageCityProfile *);
 #define STAGE_COMMAND_BYTES (516u*1024u)
 void stage_forget_commands(void);
 void stage_frame_begin(void); /* after the frame fence: retire full index caches */
+void stage_city_hunt_begin(const Stage *);
+void stage_city_hunt_end(void);
+void stage_city_hunt_select(unsigned kind,unsigned material,unsigned low,unsigned high);
+unsigned stage_city_hunt_partition(unsigned kind,unsigned material,unsigned low,unsigned high,unsigned *cut);
+void stage_city_hunt_frame(unsigned out[4]);
+void stage_city_hunt_dump(const Stage *,FILE *);
 #define STAGE_VISIBILITY_BYTES (144u*1024u)
 /* Current-frame CPU masks and certified actor occlusion cones. Borrowed
    from the same fixed rendering budget; no heap or retained GE pointers. */
-#define STAGE_PREPARED_BYTES (10u*1024u)
+#define STAGE_PREPARED_BYTES (14u*1024u)
 /* Bounded sector-candidate cache and counters, from the fixed GU budget. */
 #define STAGE_PREP_WORK_BYTES (3u*1024u)
 typedef struct {
@@ -158,6 +175,11 @@ void stage_dump_frame(const Stage *s,FILE *out);
    if no valid completed city draw exists. No allocation or GPU pointers. */
 unsigned stage_capture_submit(const Stage *s);
 unsigned stage_capture_bytes(void);
+#if JGR_CITY_SUBMISSION
+#include "city_submission.h"
+void stage_city_submit_select(const Stage *s,unsigned mode); /* NULL disables */
+void stage_city_submit_sample(CitySubmissionSample *out); /* before props alter Stage counters */
+#endif
 
 int  stage_load(Stage *s, const char *path);
 int stage_load_city_vram(Stage *s,const char *path,void *memory,unsigned capacity);

@@ -2,6 +2,8 @@
 #include "ge_projection.h"
 #include "object_graffiti.h"
 #include "object_graffiti_pose.h"
+#include "object_graffiti_bounds.h"
+#include "graffiti_render.h"
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspgum.h>
@@ -20,11 +22,18 @@ unsigned short *gfo_texture_load(const char *path)
     for(int i=0;i<128*128;i++) {unsigned c=p[i];p[i]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);}
     sceKernelDcacheWritebackRange(p,128*128*2);return p;
 }
+#ifdef __PSP__
+typedef char GfoBoundsBudget[((GFO_CAPACITY+5)*sizeof(GfoDrawBounds)<=GFO_DRAW_WORK_BYTES)?1:-1];
+#endif
 typedef struct {float u,v;unsigned color;float x,y,z;} Vertex;
 static void draw_actor(const GfoObject *o,const unsigned short *texture,const Chars *owner,
-                    int character,int motion,float frame,const float root[16],const CharPose *completed)
+                    int character,int motion,float frame,const float root[16],const CharPose *completed,
+                    GfoDrawBounds *bounds,const float planes[6][4])
 {
     if(!texture || !o || !o->handle || !o->progress.started)return;
+    const GfoVertex *src=gfo_vertices(o->tpl);
+    unsigned kept=graffiti_visible_vertices(&o->progress,src,o->tpl->nvertex,0,1);
+    if(!kept)return; /* No pose, allocation or state setup for invisible paint. */
     Chars bank={0};JgcChar ch={0};int mi=-1;
     if(owner) {
         if(character<0 || (unsigned)character>=owner->h->n_chars)return;
@@ -36,9 +45,23 @@ static void draw_actor(const GfoObject *o,const unsigned short *texture,const Ch
        0b8b1c, but with GF+bc's OWN tree. Channels advance once per node.
        Missing channels use the tag's bind TRS, never the actor's bind TRS. */
     bank.bones=(JgcBone *)gfo_bones(o->tpl);ch.bone0=0;ch.nbones=o->tpl->nbones;
+    CharPose pose[64];
+    if(completed && !gfo_completed_pose(o->tpl,completed,pose))return;
+    if(bounds && planes) {
+        if(!(bounds->valid&1)){bounds->vertices=gfo_vertex_radius(o->tpl);bounds->valid=1;}
+        float radius;
+        if(completed)radius=gfo_pose_radius(o->tpl,bounds->vertices,NULL,-1,pose);
+        else {
+            if(!(bounds->valid&2) || bounds->owner!=owner || bounds->character!=character || bounds->motion!=mi) {
+                bounds->radius=gfo_pose_radius(o->tpl,bounds->vertices,owner,mi,NULL);
+                bounds->owner=owner;bounds->character=character;bounds->motion=mi;bounds->valid|=2;
+            }
+            radius=bounds->radius;
+        }
+        if(!gfo_bound_visible(radius,root,planes))return;
+    }
     float mats[64][16];
     if(completed) {
-        CharPose pose[64];if(!gfo_completed_pose(o->tpl,completed,pose))return;
         chars_pose_mesh_matrices(&bank,&ch,pose,root,mats);
     } else chars_mesh_matrices(&bank,&ch,mi,frame,root,mats);
     sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
@@ -51,25 +74,33 @@ static void draw_actor(const GfoObject *o,const unsigned short *texture,const Ch
        as city walls. Keep body/limb occlusion and the original animated mesh. */
     sceGuEnable(GU_DEPTH_TEST);sceGuDepthOffset(GE_DECAL_DEPTH_BIAS);
     {
-        const GfoVertex *src=gfo_vertices(o->tpl);
-        Vertex *v=sceGuGetMemory(o->tpl->nvertex*sizeof *v);
-        for(unsigned j=0;j<o->tpl->nvertex;j++) {
-            const float *p=src[j].pos,*m=mats[src[j].bone];v[j].u=src[j].u;v[j].v=src[j].v;
-            v[j].color=gfo_colour(&o->progress,src[j].reveal,0);
-            v[j].x=m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3];
-            v[j].y=m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7];
-            v[j].z=m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11];
+        Vertex *v=sceGuGetMemory(kept*sizeof *v),*d=v;
+        for(unsigned tri=0;tri<o->tpl->nvertex;tri+=3) {
+          if(!graffiti_triangle_visible(&o->progress,src+tri,0))continue;
+          for(unsigned j=tri;j<tri+3;j++,d++) {
+            const float *p=src[j].pos,*m=mats[src[j].bone];d->u=src[j].u;d->v=src[j].v;
+            d->color=gfo_colour(&o->progress,src[j].reveal,0);
+            d->x=m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3];
+            d->y=m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7];
+            d->z=m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11];
+          }
         }
-        ge_submit_aux(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,o->tpl->nvertex,0,v);
+        ge_submit_aux(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,kept,0,v);
     }
     sceGuDepthOffset(0);
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);sceGuEnable(GU_CULL_FACE);sceGuDisable(GU_TEXTURE_2D);
 }
 void gfo_draw_actor(const GfoObject *o,const unsigned short *texture,const Chars *owner,
                     int character,int motion,float frame,const float root[16])
-{draw_actor(o,texture,owner,character,motion,frame,root,NULL);}
+{draw_actor(o,texture,owner,character,motion,frame,root,NULL,NULL,NULL);}
 void gfo_draw_actor_pose(const GfoObject *o,const unsigned short *texture,const CharPose *pose,const float root[16])
-{draw_actor(o,texture,NULL,0,-1,0,root,pose);}
+{draw_actor(o,texture,NULL,0,-1,0,root,pose,NULL,NULL);}
+void gfo_draw_actor_clipped(GfoObject *o,const unsigned short *texture,const Chars *owner,
+                            int character,int motion,float frame,const float root[16],const float planes[6][4])
+{draw_actor(o,texture,owner,character,motion,frame,root,NULL,o ? &o->draw_bounds:NULL,planes);}
+void gfo_draw_actor_pose_clipped(GfoObject *o,const unsigned short *texture,const CharPose *pose,
+                                 const float root[16],const float planes[6][4])
+{draw_actor(o,texture,NULL,0,-1,0,root,pose,o ? &o->draw_bounds:NULL,planes);}
 void gfo_draw(const GfoWorld *w,const unsigned short *texture)
 {
     for(unsigned i=0;i<GFO_CAPACITY;i++) {

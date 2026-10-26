@@ -7,13 +7,14 @@
 #include <string.h>
 static void mix_osb(AudioJobOsb *m,float dry[][2],int *sends,unsigned n,int enabled)
 {
+    SourceAicaGainCache gains={0};
     for(unsigned i=0;i<n && m->voice.active;i++) {
-        unsigned tl=(m->total>>8)+smsb_envelope_tick(&m->envelope),gain[2];
-        source_aica_gains(m->level,(tl>255?255:tl)<<8,gain);
+        unsigned tl=(m->total>>8)+smsb_envelope_tick(&m->envelope);
+        source_aica_cached_gains(&gains,m->level,tl,m->voice.program.dsp);
         int sample=osb_next(&m->voice);
-        dry[i][0]+=((sample*(int)gain[0])>>15)*(1.f/32768.f);
-        dry[i][1]+=((sample*(int)gain[1])>>15)*(1.f/32768.f);
-        if(enabled && !(m->voice.program.dsp&15))sends[i]+=source_aica_dsp(sample,tl,m->voice.program.dsp>>4);
+        dry[i][0]+=((sample*(int)gains.stereo[0])>>15)*(1.f/32768.f);
+        dry[i][1]+=((sample*(int)gains.stereo[1])>>15)*(1.f/32768.f);
+        if(enabled && !(m->voice.program.dsp&15))sends[i]+=(int)(((int64_t)sample*gains.wet)>>11);
         if(m->envelope.state==4)m->voice.active=0;
     }
 }

@@ -10,6 +10,8 @@
 #undef sceIoRename
 #include <pspiofilemgr.h>
 #include <pspdebug.h>
+#include <pspdisplay.h>
+#include <stdint.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -85,7 +87,21 @@ unsigned sceKernelGetSystemTimeLow(void){return portable_test_clock+=1000000;}
 unsigned long long sceKernelGetSystemTimeWide(void){return portable_test_clock+=1000000;}
 int scePowerTick(int flags){(void)flags;portable_test_power_ticks++;return 0;}
 /* A guarded framebuffer and synthetic font exercise startup UI writes. */
-unsigned portable_test_screen[512*274];
+unsigned portable_test_screen[512*546]; /* Two 8888 buffers plus guard rows. */
+uintptr_t portable_test_display_address;
+int portable_test_display_format,portable_test_display_stride,portable_test_display_sync;
+unsigned portable_test_display_calls,portable_test_display_first,portable_test_display_last;
+int sceDisplaySetMode(int mode,int width,int height)
+{return mode==0 && width==480 && height==272 ? 0:-1;}
+int sceDisplaySetFrameBuf(const void *p,int stride,int format,int sync)
+{
+    portable_test_display_address=(uintptr_t)p;portable_test_display_stride=stride;
+    portable_test_display_format=format;portable_test_display_sync=sync;portable_test_display_calls++;
+    unsigned last=271u*stride+479u;
+    portable_test_display_first=format==0 ? ((const uint16_t *)p)[0]:((const uint32_t *)p)[0];
+    portable_test_display_last=format==0 ? ((const uint16_t *)p)[last]:((const uint32_t *)p)[last];
+    return 0;
+}
 unsigned char msx[256*8];
 int portable_test_background_live,portable_test_background_fail_alloc;
 unsigned portable_test_background_last_size;

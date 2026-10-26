@@ -38,11 +38,13 @@ typedef struct {
     int mix_verify_status;unsigned mix_verify_samples,mix_verify_us,workspace_bytes,sequence_capacity;
     int full_callback,mix_fail_kind,mix_fail_result;
     unsigned mix_fail_wait_us,mix_fail_timeout_us,mix_recoveries,mix_reference_us;
+    unsigned mix_retry_frames,mix_retry_attempts,mix_retry_successes,mix_runtime_timeouts;
+    unsigned mix_fail_frames,mix_fail_voices,mix_fail_sequences,mix_fail_decode_blocks;
     unsigned ping_us,jobs,samples,fallbacks,timeouts,wait_us,max_wait_us,submit_us,polls;
     unsigned suspends,resumes,resume_errors;
 } AudioMeProfile;
 void audio_me_profile_read(AudioMeProfile *out);
-enum { AUDIO_ME_OFF, AUDIO_ME_REVERB, AUDIO_ME_FULL };
+enum { AUDIO_ME_OFF, AUDIO_ME_REVERB, AUDIO_ME_FULL, AUDIO_ME_RETRY };
 int audio_me_status(void); /* last completed callback; does not reset counters */
 void audio_note_suspend(void);
 void audio_note_resume(void);

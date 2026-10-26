@@ -23,6 +23,9 @@ int pathplayer_sample(PathPlayerContacts *s,const PathWorld *w,const Player *p)
     }
     unsigned handles[PATHWORLD_CAPACITY];
     unsigned candidates=pathworld_body_candidates(w,low,high,handles);
+    PathBodyQuery query;pathworld_body_query_begin(&query);
+    unsigned char order_by_slot[PATHWORLD_CAPACITY];
+    for(unsigned i=0;i<w->count;i++)order_by_slot[w->order[i]]=(unsigned char)i;
     for(unsigned bone=0;bone<20;bone++){
         const PlayerBodyNode *node=&PLAYER_BODY[p->pose_model][bone];
         /* All 320 source descriptor +48 contact anchors are zero (asserted
@@ -33,10 +36,10 @@ int pathplayer_sample(PathPlayerContacts *s,const PathWorld *w,const Player *p)
         else for(int k=0;k<3;k++)s->previous[bone][k]+=p->portal_translation[k];
         if(sphere[3]>0){
             PathBodyHit hits[PATHWORLD_CAPACITY];
-            int n=pathworld_candidate_contacts(w,handles,candidates,sphere,center,s->previous[bone],node->attribute,1,0x7ef,hits,PATHWORLD_CAPACITY);
+            int n=pathworld_candidate_contacts_prepared(w,handles,candidates,sphere,center,s->previous[bone],node->attribute,1,0x7ef,hits,PATHWORLD_CAPACITY,&query);
             for(int i=0;i<n;i++){
                 const PathBodyHit *h=hits+i;if(h->contact.other_flags!=24)continue;
-                unsigned order=0;while(order<w->count && w->slots[w->order[order]].task.handle!=h->handle)order++;
+                unsigned order=order_by_slot[h->handle&(PATHWORLD_CAPACITY-1)];
                 if(!s->contacts || h->distance<nearest.distance ||
                    (h->distance==nearest.distance && (order<nearest_order || (order==nearest_order && bone<nearest_bone)))){
                     nearest=*h;nearest_order=order;nearest_bone=bone;

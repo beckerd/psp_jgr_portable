@@ -149,6 +149,17 @@ const float *chars_pose_locals(const Chars *c,const JgcChar *ch,int mi,float fra
     pose_profile.reused_bones+=r->count;
     return pose_job.local[r->first];
 }
+void chars_sample_span_begin(const Chars *c,const JgcChar *ch,int mi,float frame,CharSampleSpan *span)
+{
+    PoseKey key=pose_key(c,ch,mi,frame);int cached=pose_cache_find(&key);
+    span->sampled=0;span->poses=NULL;span->reuse_counter=&pose_profile.cursor_reused;
+    if(cached>=0) {
+        /* The request descriptor belongs to the worker until the join. */
+        chars_pose_join();const PoseRequest *r=pose_job.requests+cached;
+        span->cursor=r->cursor;span->poses=pose_job.poses+r->first;
+        span->reuse_counter=&pose_profile.reused_bones;
+    } else chars_sample_prepare(c,ch,mi,frame,&span->cursor);
+}
 void chars_sample_pose(const Chars *c,const JgcChar *ch,int mi,float frame,unsigned bone,CharPose *pose)
 {
     PoseKey key=pose_key(c,ch,mi,frame);int cached=pose_cache_find(&key);

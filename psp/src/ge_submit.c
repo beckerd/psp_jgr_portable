@@ -1,7 +1,31 @@
 #include <stdint.h>
 #include "ge_submit.h"
-#ifdef __PSP__
+#include "gpu_replay.h"
+#include "rival_probe.h"
+#if defined(__PSP__) || defined(JGR_TEST_GE_COMMANDS)
 #include "ge_list.h"
+#endif
+#if JGR_GPU_REPLAY
+static unsigned replay_nested;
+void __real_sceGuDrawArray(int,int,int,const void *,const void *);
+int __real_sceGuCallList(const void *);
+void __wrap_sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
+{
+    if(!replay_nested)gfx_replay_draw(1,primitive,format,count,indices,vertices);
+    __real_sceGuDrawArray(primitive,format,count,indices,vertices);
+}
+int __wrap_sceGuCallList(const void *list)
+{
+    if(!replay_nested)gfx_replay_draw(2,0,0,0,NULL,list);
+    return __real_sceGuCallList(list);
+}
+#define REPLAY_NEST_BEGIN() (replay_nested++)
+#define REPLAY_NEST_END() (replay_nested--)
+#else
+#define REPLAY_NEST_BEGIN() ((void)0)
+#define REPLAY_NEST_END() ((void)0)
+#endif
+#ifdef __PSP__
 #include "ge_matrix.h"
 void ge_submit_bone(unsigned bone,const float *m)
 {ge_matrix_words(gu_list->current,0x2a,bone*12,m);gu_list->current+=13;}
@@ -18,23 +42,37 @@ void ge_submit_aux(int primitive,int format,int count,const void *indices,const 
     if(aux_batched)ge_submit_draw(primitive,format,count,indices,vertices);
     else sceGuDrawArray(primitive,format,count,indices,vertices);
 }
-void ge_submit_reset(void){pending=0;}
+void ge_submit_reset(void){pending=0;rival_probe_reset();}
 void ge_submit_profile(unsigned out[2])
 {out[0]=draws;out[1]=kicks;draws=kicks=0;}
+unsigned ge_submit_count(void){return draws;}
 void ge_submit_call(const void *list)
 {
+    list=rival_probe_call(list);
+    gfx_replay_draw(2,0,0,0,NULL,list);
     draws++;
 #ifndef JGR_IMMEDIATE_GE_SUBMIT
     if(++pending<32) {
         uintptr_t address=(uintptr_t)list;
+#if defined(__PSP__) || defined(JGR_TEST_GE_COMMANDS)
+        /* Same two SDK command words. Publish the cursor once instead of
+           entering SendCommandi twice; the existing 32-draw fence remains. */
+        unsigned *p=gu_list->current;
+        p[0]=0x10000000u|((address>>8)&0x000f0000u);
+        p[1]=0x0a000000u|(address&0x00ffffffu);gu_list->current=p+2;
+#else
         sceGuSendCommandi(0x10,(address>>8)&0x000f0000u);
-        sceGuSendCommandi(0x0a,address&0x00ffffffu);return;
+        sceGuSendCommandi(0x0a,address&0x00ffffffu);
+#endif
+        return;
     }
 #endif
-    pending=0;kicks++;sceGuCallList(list);
+    pending=0;kicks++;REPLAY_NEST_BEGIN();sceGuCallList(list);REPLAY_NEST_END();
 }
 void ge_submit_draw(int primitive,int format,int count,const void *indices,const void *vertices)
 {
+    count=rival_probe_draw(count);
+    gfx_replay_draw(1,primitive,format,count,indices,vertices);
     draws++;
 #ifndef JGR_IMMEDIATE_GE_SUBMIT
     /* Same VTYPE/BASE/IADDR/VADDR/PRIM words as this SDK's DrawArray.
@@ -43,6 +81,22 @@ void ge_submit_draw(int primitive,int format,int count,const void *indices,const
        GetMemory and the ordinary SDK draws may publish sooner; Finish
        always publishes the tail before the existing GE fence/list reuse. */
     if(++pending<32) {
+#if defined(__PSP__) || defined(JGR_TEST_GE_COMMANDS)
+        unsigned *p=gu_list->current;
+        if(format)*p++=0x12000000u|((unsigned)format&0x00ffffffu);
+        if(indices) {
+            uintptr_t address=(uintptr_t)indices;
+            *p++=0x10000000u|((address>>8)&0x000f0000u);
+            *p++=0x02000000u|(address&0x00ffffffu);
+        }
+        if(vertices) {
+            uintptr_t address=(uintptr_t)vertices;
+            *p++=0x10000000u|((address>>8)&0x000f0000u);
+            *p++=0x01000000u|(address&0x00ffffffu);
+        }
+        *p++=0x04000000u|((((unsigned)primitive<<16)|(unsigned)count)&0x00ffffffu);
+        gu_list->current=p;
+#else
         if(format)sceGuSendCommandi(0x12,format);
         if(indices) {
             uintptr_t address=(uintptr_t)indices;
@@ -55,10 +109,11 @@ void ge_submit_draw(int primitive,int format,int count,const void *indices,const
             sceGuSendCommandi(0x01,address&0x00ffffffu);
         }
         sceGuSendCommandi(0x04,((unsigned)primitive<<16)|(unsigned)count);
+#endif
         return;
     }
 #endif
     pending=0;kicks++;
-    sceGuDrawArray(primitive,format,count,indices,vertices);
+    REPLAY_NEST_BEGIN();sceGuDrawArray(primitive,format,count,indices,vertices);REPLAY_NEST_END();
 }
 #endif

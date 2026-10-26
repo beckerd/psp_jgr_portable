@@ -10,7 +10,7 @@ static inline float render_dot(const float *a,const float *b,unsigned n)
 #ifndef JGR_RENDER_DOT_REFERENCE
     uint64_t product[4]={0};unsigned sign[4];int exponent[4],low=1000,high=-1000;
     for(unsigned i=0;i<n;i++) {
-        uint32_t x,y;memcpy(&x,a+i,4);memcpy(&y,b+i,4);
+        uint32_t x=jgr_float_bits(a[i]),y=jgr_float_bits(b[i]);
         unsigned ex=(x>>23)&255,ey=(y>>23)&255;
         if(ex==255 || ey==255)goto fallback;
         if(!(x&0x7fffffff) || !(y&0x7fffffff))continue;

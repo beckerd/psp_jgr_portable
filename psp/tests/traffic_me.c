@@ -190,6 +190,20 @@ static void exercise(const void *bank,size_t length,const void *grips,size_t gri
             online=1;traffic_me_discard(&t);compare(a,b,&ea,&eb);checked_ticks++;
             assert(!delay_calls); /* no blocking waits, even on misses */
             if(x)break;
+            /* Share exact box terms only inside this immutable limb sample.
+               Exercise lazy materialization against the uncached world. */
+            if(a->count && frame%3==0) {
+                PathBodyQuery query;pathworld_body_query_begin(&query);
+                const PathInstance *first=a->slots+a->order[0];
+                for(unsigned bone=0;bone<20;bone++) {
+                    float sphere[4]={first->body_coarse[0]+bone*.125f,first->body_coarse[1],first->body_coarse[2],3.f};
+                    float previous[3]={sphere[0]-.25f,sphere[1],sphere[2]-.5f};
+                    PathBodyHit ha[64],hb[64];memset(ha,0,sizeof ha);memset(hb,0,sizeof hb);
+                    int na=pathworld_candidate_contacts(a,NULL,0,sphere,sphere,previous,bone,1,0x7ef,ha,64);
+                    int nb=pathworld_candidate_contacts_prepared(b,NULL,0,sphere,sphere,previous,bone,1,0x7ef,hb,64,&query);
+                    assert(na==nb && !memcmp(ha,hb,sizeof ha));
+                }
+            }
             /* Exact lazy actor boxes and towing history must also agree. */
             for(unsigned i=0;i<a->count;i++) {
                 unsigned h=a->slots[a->order[i]].task.handle;

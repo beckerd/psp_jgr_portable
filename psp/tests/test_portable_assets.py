@@ -27,6 +27,8 @@ class Result(C.Structure):
 
 
 class PortableAssets(unittest.TestCase):
+    color_16bit = 1
+
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory(prefix='jgr-portable-build-')
@@ -59,12 +61,13 @@ class PortableAssets(unittest.TestCase):
         implementation.write_text('#include "portable_assets.c"\n'
                                   'int portable_test_finish_install(PortableAssetsResult *r)\n'
                                   '{return assets_init(r,NULL,1);}\n'
-                                  'void portable_test_reset_exit(void){setup_exit_requested=0;}\n')
+                                  'void portable_test_reset_exit(void){setup_exit_requested=0;screen_startup_pending=0;}\n')
         savedata = build / 'savedata_test.c'
         savedata.write_text('#include "savedata.c"\n'
                             'void savedata_test_reset_service(void){save_hash_service=0;}\n')
         command = ['cc', '-shared', '-fPIC', '-O2', '-Wall', '-Wextra', '-Werror',
                    '-Wno-unused-local-typedef',
+                   f'-DJGR_COLOR_16BIT={cls.color_16bit}',
                    '-DJGR_PORTABLE_ASSETS=1', '-D__PSP__=1', f'-DJGR_PORTABLE_IDENTITY_HEADER="{identity}"',
                    '-include', 'psp/src/portable_assets.h', '-Ipsp/src',
                    '-Ipsp/tests/portable_assets_stubs', '-Ipsp/tests/stubs',
@@ -99,7 +102,7 @@ class PortableAssets(unittest.TestCase):
         cls.lib.portable_test_sce_rename.argtypes = [C.c_char_p, C.c_char_p]
         cls.story = (C.c_ubyte * 1024).in_dll(cls.lib, 'story')
         cls.app_root = (C.c_char * 512).in_dll(cls.lib, 'portable_test_app_root')
-        cls.screen = (C.c_uint32 * (512 * 274)).in_dll(cls.lib, 'portable_test_screen')
+        cls.screen = (C.c_uint32 * (512 * 546)).in_dll(cls.lib, 'portable_test_screen')
         cls.background_live=C.c_int.in_dll(cls.lib,'portable_test_background_live')
         cls.background_fail_alloc=C.c_int.in_dll(cls.lib,'portable_test_background_fail_alloc')
         cls.background_size=C.c_uint.in_dll(cls.lib,'portable_test_background_last_size')
@@ -1005,6 +1008,39 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
         for x,y in ((0,0),(479,271),(10,160),(10,202),(10,220)):
             self.assertEqual(self.screen[(y+1)*512+x],color,(x,y))
 
+    def assert_startup_pixels(self,source,guards=True):
+        pixel_type=C.c_uint16 if self.color_16bit else C.c_uint32
+        pixel_bytes=C.sizeof(pixel_type)
+        offset=512*272*pixel_bytes
+        base=C.addressof(self.screen)+512*4
+        front=base+offset
+        pixels=(pixel_type*(512*272)).from_address(front)
+        def expanded(p):
+            r,g,b=p&31,(p>>5)&63,p>>11
+            return 0xff000000|(((b<<3)|(b>>2))<<16)|(((g<<2)|(g>>4))<<8)|((r<<3)|(r>>2))
+        expected=source if self.color_16bit else [expanded(p) for p in source]
+        for y in range(272):
+            self.assertEqual(list(pixels[y*512:y*512+480]),expected[y*480:(y+1)*480])
+        # The old setup screen, future draw buffer, row padding and memory
+        # after the front buffer are untouched by the startup picture.
+        raw=C.string_at(C.addressof(self.screen),C.sizeof(self.screen))
+        sentinel=struct.pack('<I',0x12345678)
+        start=front-C.addressof(self.screen);end=start+offset
+        if guards:
+            self.assertEqual(raw[:start],sentinel*(start//4))
+            self.assertEqual(raw[end:],sentinel*((len(raw)-end)//4))
+            for y in range(272):
+                padding=start+(y*512+480)*pixel_bytes
+                self.assertEqual(raw[padding:padding+32*pixel_bytes],sentinel*(8*pixel_bytes))
+        self.assertEqual(C.c_size_t.in_dll(self.lib,'portable_test_display_address').value,front)
+        self.assertEqual(C.c_int.in_dll(self.lib,'portable_test_display_format').value,0 if self.color_16bit else 3)
+        self.assertEqual(C.c_int.in_dll(self.lib,'portable_test_display_stride').value,512)
+        self.assertEqual(C.c_int.in_dll(self.lib,'portable_test_display_sync').value,1)
+        # Pixel writes complete before the new buffer is published.
+        self.assertEqual(C.c_uint.in_dll(self.lib,'portable_test_display_first').value,expected[0])
+        self.assertEqual(C.c_uint.in_dll(self.lib,'portable_test_display_last').value,expected[-1])
+        return front,offset
+
     def test_startup_picture_needs_no_manifest_scan_or_persistent_heap(self):
         self.assertEqual(self.init().status,0)
         self.write_background(self.background(0xf800)) # PIC1 must not replace the warning.
@@ -1013,11 +1049,7 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
         self.screen[:]=[0x12345678]*len(self.screen)
         self.reset_silent_counters()
         self.lib.portable_assets_show_startup()
-        self.assert_background_pixels(0xff0000ff)
-        for y in range(272):
-            self.assertEqual(list(self.screen[(y+1)*512:(y+1)*512+480]),[0xff0000ff]*480,
-                             'Warning must have full brightness and no heading/text overlay')
-        self.assert_screen_bounds()
+        self.assert_startup_pixels([0x001f]*(480*272))
         self.assertEqual(self.background_live.value,0)
         for name in ('asset_stats','asset_opens','manifest_opens','file_writes','directory_writes'):
             self.assertEqual(C.c_uint.in_dll(self.lib,'portable_test_'+name).value,0,name)
@@ -1035,10 +1067,38 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
                 self.background_fail_alloc.value=background==self.background()
                 self.screen[:]=[0x12345678]*len(self.screen)
                 self.lib.portable_assets_show_startup()
-                self.assert_background_pixels(0xff000000)
-                self.assert_screen_bounds()
+                self.assert_startup_pixels([0]*(480*272))
                 self.assertEqual(self.background_live.value,0)
                 self.assertEqual(self.lib.portable_assets_bootstrap(),0)
+
+    def test_startup_colour_stride_and_first_game_draw_do_not_corrupt_front(self):
+        colors=(0x001f,0x07e0,0xf800,0xffff,0x0000,0x7bef)
+        values=[colors[(x//53+y//29)%len(colors)] for y in range(272) for x in range(480)]
+        payload=struct.pack('<'+'H'*len(values),*values)
+        image=struct.pack('<8s4I',b'JGRBG01\0',480,272,len(payload),zlib.crc32(payload))+payload
+        self.write_background(image,'startup-warning.jbg')
+        self.screen[:]=[0x12345678]*len(self.screen)
+        self.lib.portable_assets_show_startup()
+        front,offset=self.assert_startup_pixels(values)
+        picture=C.string_at(front,offset)
+        # GU starts drawing at VRAM offset zero, with startup still visible.
+        C.memset(C.addressof(self.screen)+512*4,0,offset)
+        self.assertEqual(C.string_at(front,offset),picture)
+
+    def test_startup_restored_after_verification_but_cached_boot_stays_silent(self):
+        self.write_background(self.background(),'startup-warning.jbg')
+        self.screen[:]=[0x12345678]*len(self.screen)
+        self.lib.portable_assets_show_startup()
+        self.reset_silent_counters()
+        self.assertEqual(self.lib.portable_assets_bootstrap(),0)
+        self.assert_startup_pixels([0x001f]*(480*272),guards=False)
+        self.assertEqual(self.background_live.value,0)
+        self.assertGreater(C.c_uint.in_dll(self.lib,'portable_test_debug_calls').value,0)
+        self.lib.portable_assets_show_startup()
+        picture=list(self.screen);self.reset_silent_counters()
+        self.assertEqual(self.lib.portable_assets_bootstrap(),0)
+        self.assertEqual(list(self.screen),picture)
+        self.assert_silent_counters()
 
     def test_optional_background_survives_progress_redraw_and_is_freed_before_return(self):
         self.write_background(self.background())
@@ -1088,6 +1148,20 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
         self.assertEqual(self.lib.portable_assets_bootstrap(),0)
         self.assert_background_pixels(0xff101010)
         self.assertEqual(self.background_live.value,0)
+
+
+class StartupDisplay8888(PortableAssets):
+    color_16bit = 0
+
+
+def load_tests(loader, tests, pattern):
+    suite=loader.loadTestsFromTestCase(PortableAssets)
+    for name in ('test_startup_picture_needs_no_manifest_scan_or_persistent_heap',
+                 'test_startup_picture_fallback_does_not_block_boot',
+                 'test_startup_colour_stride_and_first_game_draw_do_not_corrupt_front',
+                 'test_startup_restored_after_verification_but_cached_boot_stays_silent'):
+        suite.addTest(StartupDisplay8888(name))
+    return suite
 
 
 if __name__ == '__main__':

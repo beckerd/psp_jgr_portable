@@ -25,6 +25,11 @@ typedef struct {char magic[4];unsigned objects,occluders,key;int grid_x,grid_z;u
 static unsigned char visibility_arena[STAGE_VISIBILITY_BYTES] __attribute__((aligned(64)));
 static const unsigned char *visibility_owner;
 static int visibility_early_boxes;
+/* Positive while only the per-batch guard test remains. Occlusion only
+   consumes visibility signs; resolve a supporting batch before publishing
+   its coverage, and leave wholly hidden objects' guard work undone. */
+#define STAGE_GUARD_PENDING 64
+static int stage_resolve_guard_batch(const Stage *,unsigned,signed char *);
 /* Only the first bounded draw-mask entries can use finer occlusion. Store
    three extents per batch; centers already live in the resident bounds.
    Optional, city-owned, at most 48 KiB, and no per-frame allocations. */
@@ -204,6 +209,10 @@ static int visibility_camera(const float clip[16],float eye[3])
 }
 typedef struct {float plane[5][4],far_w,depth[4];unsigned count;} StageOcclusionCone;
 #define STAGE_VISIBLE_OBJECTS 512u
+#define STAGE_DRAW_ENTRIES 1024u
+#define STAGE_DRAW_INSTANCE 1u
+#define STAGE_DRAW_OBJECT 2u
+typedef struct {unsigned short index;unsigned char mask,flags;} StageDrawEntry;
 typedef struct {
     const Stage *owner;const unsigned char *base;
     int cullmode,previous_special;unsigned ready,pending,building;
@@ -213,6 +222,10 @@ typedef struct {
     unsigned cone_ids[STAGE_ACTIVE_OCCLUDERS],cone_count;float depth_offset;
     unsigned short visible_objects[STAGE_VISIBLE_OBJECTS];
     unsigned visible_count,visible_valid;
+    /* Opaque grows from the front, alpha from the back. Both are consumed
+       in authored order; instances retain their pass/state boundaries. */
+    StageDrawEntry draw[STAGE_DRAW_ENTRIES];
+    unsigned draw_count[2],draw_valid;
 } StagePreparedDraw;
 typedef char StagePreparedBudgetFits[(sizeof(StagePreparedDraw)<=STAGE_PREPARED_BYTES) ? 1:-1];
 static unsigned char stage_prepared_arena[STAGE_PREPARED_BYTES] __attribute__((aligned(64)));
@@ -392,7 +405,7 @@ int stage_actor_occluded(const Stage *s,const float center[3],const float extent
 }
 static void visibility_publish_actors(const Stage *s,const StageOccluder *occluders,
     const StageOccluder *const *chosen,const StageOcclusionCone *cones,const unsigned *cone_id,unsigned count,
-    const signed char *visible,unsigned capacity,const signed char *batches,unsigned batch_capacity,float offset)
+    const signed char *visible,unsigned capacity,signed char *batches,unsigned batch_capacity,float offset)
 {
     if(!stage_prepared.building || stage_prepared.owner!=s || !batches)return;
     stage_prepared.cone_count=0;stage_prepared.depth_offset=offset;
@@ -410,7 +423,8 @@ static void visibility_publish_actors(const Stage *s,const StageOccluder *occlud
             if(owner>=capacity || visible[owner]<0)continue;
             const JgsObj *object=s->obj+owner;unsigned b;
             for(b=object->first_batch;b<object->first_batch+object->n_batch;b++)
-                if(!(s->batch[b].flags&JGS_B_ALPHA) && (b>=batch_capacity || batches[b]<0))break;
+                if(!(s->batch[b].flags&JGS_B_ALPHA) &&
+                   (b>=batch_capacity || stage_resolve_guard_batch(s,b,batches)<0))break;
             if(b==object->first_batch+object->n_batch){complete=1;break;}
         }
         if(!complete)continue;
@@ -431,6 +445,12 @@ static int visibility_batch_hidden(const Stage *s,unsigned batch,const StageOccl
 }
 static void visibility_hide_batch(const Stage *s,unsigned batch,signed char *visible)
 {visible[batch]=-1;profile.occlusion_batches++;profile.occlusion_batch_triangles+=s->batch[batch].n_idx/3;}
+static inline float visibility_near_distance(const StageBox *box,const float clip[16])
+{
+    float near_w=visibility_dot(clip+12,box->center)+clip[15]-.2f;
+    for(int k=0;k<3;k++)near_w-=fabsf(clip[12+k])*box->extent[k];
+    return near_w;
+}
 static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4],const float clip[16],
     signed char *visible,unsigned capacity,signed char *batch_visible,unsigned batch_capacity,
     const unsigned short *object_candidates,unsigned candidate_count,int boxes_done)
@@ -450,20 +470,27 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
     unsigned count=h->objects<capacity ? h->objects:capacity;
     unsigned scan_count=object_candidates ? candidate_count:count;
     profile.visibility_frames++;
-    unsigned batches=0,indices=0;
+    unsigned batches=0,indices=0,batch_limit=geometry_occlusion ? 64u:300u;
+    int world_occlusion=0;
     for(unsigned at=0;at<scan_count;at++) {
         unsigned i=object_candidates ? object_candidates[at]:at;if(visible[i]<0)continue;
         if(!boxes_done && !visibility_box_visible(boxes+i,planes)) {
             visible[i]=-1;profile.box_rejected++;
         }
-        if(visible[i]>=0) {
+        if(visible[i]>=0 && !world_occlusion) {
             const JgsObj *o=s->obj+i;batches+=o->n_batch;
-            for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++)indices+=s->batch[b].n_idx;
+            world_occlusion=batches>=batch_limit;
+            if(geometry_occlusion && !world_occlusion) {
+                for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && indices<12288;b++)indices+=s->batch[b].n_idx;
+                world_occlusion=indices>=12288;
+            }
+            /* Only a yes/no workload gate consumes these totals. Once it
+               opens, keep any outstanding box rejection but stop counting. */
+            if(world_occlusion && boxes_done)break;
         }
     }
     /* Kogane's large meshes are expensive even with fewer than 300
        materials. Skip only views light in both batches and geometry. */
-    int world_occlusion=geometry_occlusion ? (batches>=64 || indices>=12288):batches>=300;
     if(!world_occlusion && !stage_prepared.building)goto done;
     float eye[3];if(!visibility_camera(clip,eye))goto done;
     if(world_occlusion && occlusion_backoff) {
@@ -497,6 +524,7 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
             if(candidates[i]==65535)continue;
             const StageOccluder *o=occluders+candidates[i];
             if(visibility_visible_owner(o,visible,count)==count)continue;
+            if(!stage_distance_surface(s,o->point,visibility_corners(o)))continue;
             if(!clip_math_sphere_visible(&candidate_planes,o->center,o->radius))continue;
             float value=visibility_screen_score(o,clip);
             if(!(value>0) || !isfinite(value))continue;
@@ -516,6 +544,9 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
     for(unsigned i=0;i<used;i++) {
         StageOccluder front;
         if(visibility_visible_owner(chosen[i],visible,count)==count)continue;
+        /* Recheck even reused candidates: distance rejection is live on
+           every camera move, and a removed wall cannot hide other draws. */
+        if(!stage_distance_surface(s,chosen[i]->point,visibility_corners(chosen[i])))continue;
         if(plane_occlusion){if(!visibility_front_patch(chosen[i],clip,&front))continue;}
         else {front=*chosen[i];front.count=(unsigned short)visibility_corners(&front);}
         if(!visibility_cone(&front,eye,cones+n))continue;
@@ -534,12 +565,12 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
         visibility_publish_actors(s,occluders,chosen,cones,cone_id,n,visible,capacity,batch_visible,batch_capacity,depth_offset);
         goto done;
     }
-    for(unsigned at=0;at<scan_count;at++) {
+    /* Fresh searches can test an object against several cones. Reused
+       lists need only their recorded candidates, evaluated below against
+       this frame's camera. Nothing here reuses a previous depth result. */
+    if(!reuse && n)for(unsigned at=0;at<scan_count;at++) {
         unsigned i=object_candidates ? object_candidates[at]:at;if(visible[i]<0)continue;
-        const StageBox *box=boxes+i;
-        float near_w=visibility_dot(clip+12,box->center)+clip[15]-.2f;
-        for(int k=0;k<3;k++)near_w-=fabsf(clip[12+k])*box->extent[k];
-        near_distance[i]=near_w;
+        near_distance[i]=visibility_near_distance(boxes+i,clip);
     }
     ClipMathPlanes packed;RenderMathState state;render_math_begin(&state);
     for(unsigned j=0;j<n;j++) {
@@ -554,7 +585,7 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
         if(reuse) {
             for(unsigned m=0;m<visibility_selection.hidden_count[slot];m++) {
                 unsigned i=visibility_selection.hidden[slot][m];if(visible[i]<0)continue;
-                const StageBox *box=boxes+i;float near_w=near_distance[i];
+                const StageBox *box=boxes+i;float near_w=visibility_near_distance(box,clip);
                 if(!visibility_depth_inside(cones+j,box,near_w,depth_offset))continue;
                 profile.occlusion_tests++;
                 float margin=.02f+2e-5f*(fabsf(box->center[0])+fabsf(box->center[1])+fabsf(box->center[2]));
@@ -565,7 +596,8 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
             if(plane_occlusion && batch_visible && visibility_batch_extents)for(unsigned m=0;m<visibility_selection.batch_count[slot];m++) {
                 unsigned i=visibility_selection.batch[slot][m].object,b=visibility_selection.batch[slot][m].batch;
                 if(i>=count || visible[i]<0 || b>=batch_capacity || batch_visible[b]<0)continue;
-                if(visibility_batch_hidden(s,b,cones+j,&packed,clip,depth_offset))visibility_hide_batch(s,b,batch_visible);
+                if(visibility_batch_hidden(s,b,cones+j,&packed,clip,depth_offset) &&
+                   stage_resolve_guard_batch(s,b,batch_visible)>=0)visibility_hide_batch(s,b,batch_visible);
             }
             continue;
         }
@@ -598,6 +630,10 @@ static void stage_visibility_apply_detail(const Stage *s,const float planes[6][4
                        even if their supporting object is partly hidden. */
                     if(b>=batch_capacity || b>=visibility_batch_count || batch_visible[b]<0 || (s->batch[b].flags&JGS_B_ALPHA))continue;
                     if(!visibility_batch_hidden(s,b,cones+j,&packed,clip,depth_offset))continue;
+                    /* Do not cache a guard-rejected batch as occluded. This
+                       keeps bounded candidate history identical to eager
+                       preparation without testing every surviving batch. */
+                    if(stage_resolve_guard_batch(s,b,batch_visible)<0)continue;
                     unsigned at=visibility_selection.batch_count[slot]++;
                     visibility_selection.batch[slot][at].object=i;visibility_selection.batch[slot][at].batch=b;
                     visibility_hide_batch(s,b,batch_visible);

@@ -8,15 +8,16 @@ typedef struct {
     const Chars *bank;int valid;
     ArrowVertex vertices[2][2][14];
     float bounds[2][2][6];
-    ArrowPose poses[16];unsigned next;
+    ArrowPose poses[16];unsigned next,last;
 } ArrowCache;
 static ArrowCache arrow_cache __attribute__((aligned(64)));
-static float arrow_planes[6][4];
+static float arrow_planes[6][4],arrow_plane_pad[6][3];
+static unsigned arrow_plane_axes[6];
 static int arrow_planes_valid,arrow_enabled=1,arrow_state;
 static unsigned arrow_started;
 static CharArrowProfile arrow_totals,arrow_previous;
 typedef char arrow_workspace_budget[(sizeof(ArrowCache)+sizeof arrow_planes+
-    sizeof arrow_totals+sizeof arrow_previous+64<=CHAR_ARROW_BYTES) ? 1:-1];
+    sizeof arrow_plane_pad+sizeof arrow_plane_axes+sizeof arrow_totals+sizeof arrow_previous+64<=CHAR_ARROW_BYTES) ? 1:-1];
 static void forget_arrows(const Chars *c)
 {if(arrow_cache.bank==c){arrow_cache.bank=NULL;arrow_cache.valid=0;}}
 void chars_arrow_mode(int enabled){arrow_enabled=enabled;}
@@ -40,6 +41,16 @@ void chars_arrow_projection(const float *p)
         for(unsigned k=0;k<4;k++)arrow_planes[axis*2+side][k]=
             p[12+k]*(axis==0 ? 1.f+16.f/SCR_W:axis==1 ? 1.f+16.f/SCR_H:1.f)+
             (side ? -p[axis*4+k]:p[axis*4+k]);
+    for(unsigned i=0;i<6;i++) {
+        arrow_plane_axes[i]=0;
+        for(unsigned a=0;a<3;a++) {
+            float q=arrow_planes[i][a];
+            if(!isfinite(q))return;
+            if(q!=0.f)arrow_plane_axes[i]|=1u<<a;
+            arrow_plane_pad[i][a]=fabsf(q)*.25f;
+        }
+        if(!isfinite(arrow_planes[i][3]))return;
+    }
     arrow_planes_valid=1;
 }
 static int arrow_prepare(Chars *c)
@@ -85,11 +96,14 @@ static int arrow_prepare(Chars *c)
 }
 static const ArrowPose *arrow_pose(Chars *c,unsigned model,float frame)
 {
+    const ArrowPose *last=arrow_cache.poses+arrow_cache.last;
+    if(last->valid && last->model==model && last->frame==frame){arrow_totals.pose_reused++;return last;}
     for(unsigned i=0;i<16;i++) {
         const ArrowPose *p=arrow_cache.poses+i;
-        if(p->valid && p->model==model && p->frame==frame){arrow_totals.pose_reused++;return p;}
+        if(p->valid && p->model==model && p->frame==frame){arrow_cache.last=i;arrow_totals.pose_reused++;return p;}
     }
-    ArrowPose *p=arrow_cache.poses+(arrow_cache.next++&15);p->model=model;p->frame=frame;p->valid=1;
+    arrow_cache.last=arrow_cache.next++&15;
+    ArrowPose *p=arrow_cache.poses+arrow_cache.last;p->model=model;p->frame=frame;p->valid=1;
     CharSampleCursor cursor;chars_sample_prepare(c,c->chars+model,model,frame,&cursor);
     for(unsigned i=0;i<2;i++) {
         CharPose pose;float local[16];chars_sample_prepared(&cursor,i,&pose);
@@ -126,9 +140,9 @@ static int arrow_visible(unsigned model,float mats[2][16])
     }
     for(unsigned p=0;p<6;p++) {
         const float *q=arrow_planes[p];float d=q[3],pad=.001f;
-        for(unsigned a=0;a<3;a++) {
+        for(unsigned a=0;a<3;a++)if(arrow_plane_axes[p]&(1u<<a)) {
             float far=q[a]*(q[a]<0 ? lo[a]:hi[a]);d+=far;
-            pad+=fabsf(q[a])*.25f+fabsf(far)*1e-5f;
+            pad+=arrow_plane_pad[p][a]+fabsf(far)*1e-5f;
         }
         if(isfinite(d) && d < -pad)return 0;
     }

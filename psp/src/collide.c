@@ -1433,7 +1433,6 @@ int col_body(const Collision *c,const float *old,const float *a,const float *b,f
 {
     unsigned report=release_report_query_begin(RELEASE_QUERY_BODY,c,mask,capacity>0 ? (unsigned)capacity:0);
     unsigned start=collision_clock();
-    CollisionMathState math;collision_math_begin(&math);
     int result;
 #ifndef JGR_NO_RESULT_REUSE
     ColBodyReuse *reuse=NULL;
@@ -1448,7 +1447,11 @@ int col_body(const Collision *c,const float *old,const float *a,const float *b,f
         }
     }
 #endif
+    /* Exact cached hits do no vector math. Borrow registers only for an
+       actual query, avoiding a full save/restore on every reuse hit. */
+    {CollisionMathState math;collision_math_begin(&math);
     result=body_query(c,old,a,b,radius,mask,hits,capacity);
+    collision_math_end(&math);}
 #ifndef JGR_NO_RESULT_REUSE
     if(reuse && result<=COL_REUSE_HITS) {
         reuse->world=c;reuse->mask=mask;reuse->capacity=capacity;reuse->radius=radius;reuse->count=result;
@@ -1457,7 +1460,6 @@ int col_body(const Collision *c,const float *old,const float *a,const float *b,f
     } else if(reuse)collision_profile.body_reuse_overflow++;
 body_done:
 #endif
-    collision_math_end(&math);
     collision_profile.body_us+=collision_clock()-start;collision_profile.body_queries++;
     release_report_query_end(report,result);
     return result;

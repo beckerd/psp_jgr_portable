@@ -14,6 +14,7 @@
 #include "asset_progress.h"
 #include "hang.h"
 #include "skyclip.h"
+#include "clip_box_math.h"
 #include "ge_submit.h"
 #include "ge_projection.h"
 #include "stage_water.inc"
@@ -238,9 +239,13 @@ void stage_profile_read(StageProfile *out)
 
 #define STAGE_VISIBILITY_CACHE 4096
 static int stage_batch_alpha(const Stage *s,const JgsBatch *b);
+static int stage_distance_surface(const Stage *,const float [][3],unsigned);
+#include "stage_gpu_focus.inc"
+#include "stage_city_hunt.inc"
 #include "stage_instances.inc"
 #include "stage_visibility.inc"
 #include "stage_render.inc"
+#include "stage_distance.inc"
 #include "stage_ped_proxy.inc"
 #include "stage_capture_state.inc"
 static void stage_prepared_forget(void)
@@ -254,6 +259,7 @@ static void stage_prepared_forget(void)
     stage_prepared.ready=stage_prepared.pending=stage_prepared.building=0;
     stage_prepared.cone_count=0;
     stage_prepared.visible_count=stage_prepared.visible_valid=0;
+    stage_prepared.draw_valid=0;
 }
 void stage_set_scenery_mode(int enabled)
 {
@@ -589,6 +595,34 @@ static inline int batch_clip_mask(const float planes[6][4],const StageBatchBound
     return mask;
 }
 
+static int stage_resolve_guard_batch(const Stage *s,unsigned b,signed char *batches)
+{
+    int mask=batches[b];
+    if(mask>=0 && (mask&STAGE_GUARD_PENDING))
+        batches[b]=(signed char)(mask=batch_clip_mask(stage_prepared.guard,s->batch_bounds+b));
+    return mask;
+}
+
+/* Clear only planes whose entire padded box is safely inside. Never add a
+   rejection or make an uncertain/non-finite bound bypass the clipper. The
+   margin covers bound storage and scalar/VFPU plane arithmetic rounding. */
+static unsigned stage_guard_box_inside(const float planes[6][4],const float center[3],
+                                       const float extent[3],unsigned mask)
+{
+    for(unsigned k=0;k<3;k++)
+        if(!isfinite(center[k]) || !isfinite(extent[k]) || extent[k]<0)return mask;
+    for(unsigned p=0;p<6;p++)if(mask&(1u<<p)) {
+        const float *q=planes[p];
+        float ax=q[0]*center[0],ay=q[1]*center[1],az=q[2]*center[2];
+        float radius=fabsf(q[0])*extent[0]+fabsf(q[1])*extent[1]+fabsf(q[2])*extent[2];
+        float distance=ax+ay+az+q[3];
+        float margin=.1f+(32.f*FLT_EPSILON)*(1.f+fabsf(ax)+fabsf(ay)+fabsf(az)+fabsf(q[3])+radius);
+        if(isfinite(distance) && isfinite(radius) && isfinite(margin) && distance-radius>margin)
+            mask&=~(1u<<p);
+    }
+    return mask;
+}
+
 /* Reuse the existing coarse/fine bounds, without more resident metadata.
    A coarse decision replaces two fine tests only when all geometry is
    accepted/rejected. Otherwise retain the original fine masks. Borrow the
@@ -651,7 +685,8 @@ static unsigned vertex_code(ClipCache *cache,unsigned index,const JgsVert *verti
     unsigned slot=index&255;
     if(cache->index[slot]==index && (cache->known[slot]&mask)==mask)return cache->code[slot]&mask;
     const JgsVert *v=vertices+index;unsigned code=0;
-    for(unsigned p=0;p<6;p++)if(mask&(1u<<p)) {
+    for(unsigned remaining=mask&63u;remaining;remaining&=remaining-1) {
+        unsigned p=(unsigned)__builtin_ctz(remaining);
         const float *q=planes[p];
         if(q[0]*v->x+q[1]*v->y+q[2]*v->z+q[3]<0)code|=1u<<p;
     }
@@ -879,6 +914,9 @@ static unsigned stage_clip_triangle(StageClipScope *scope,const JgsVert tri[3],
 }
 static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
 {
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(batch-s->batch),batch->tex,batch->flags);
+    stage_city_hunt_visit(s,batch);
+    GPU_TEXTURE_SCOPE(s,batch);
     CITY_SCOPE(s,CITY_GEOMETRY);
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
@@ -1018,6 +1056,9 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
     unsigned index=(unsigned)(b-s->batch);
     if(command_cache_enabled<2 || mask || cullmode || stage_flat || command_owner!=s || index>=command_count || !b->n_idx || stage_water_texture(s,b->tex))return 0;
+    if(stage_gpu_texture_eligible(s,b))return 0;
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,index,b->tex,b->flags);
+    stage_city_hunt_visit(s,b);
     /* Prefix selection and the cached material+geometry call form one
        submission operation. Splitting this tiny path doubled timer reads
        without separating the GPU work encoded by the resident packet. */
@@ -1064,6 +1105,7 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
     unsigned source_count=count;
     const unsigned short *source=stage_source_objects(s,&source_count);
     const StageBox *boxes=tight_boxes ? stage_visibility_boxes(s):NULL;
+    int defer=boxes && s->h->n_obj<=STAGE_VISIBILITY_CACHE;
     stage_prepared.visible_count=0;stage_prepared.visible_valid=s->h->n_obj<=STAGE_VISIBILITY_CACHE;
     prep_profile.source_candidates+=source_count;
     ClipMathPlanes p;RenderMathState state;render_math_begin(&state);
@@ -1073,9 +1115,10 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
         const JgsObj *o=s->obj+i;
         int sky=s->sky_explicit ? (o->flags&JGS_O_SKY):o->r>=1500.f;
         if(sky || !stage_render_object(s,o)){objects[i]=-1;continue;}
+        if(stage_distance_object(s,i)){objects[i]=-1;continue;}
         objects[i]=clip_math_sphere_visible(&p,o,o->r) ? 0:-1;spheres++;
         if(objects[i]<0)continue;
-        if(boxes && !visibility_box_visible(boxes+i,visible)) {
+        if(boxes && !clip_math_box_visible(&p,boxes[i].center,boxes[i].extent)) {
             objects[i]=-1;profile.box_rejected++;prep_profile.early_rejected++;
             prep_profile.avoided_batches+=o->n_batch;continue;
         }
@@ -1086,6 +1129,7 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
             } else stage_prepared.visible_objects[stage_prepared.visible_count++]=(unsigned short)i;
         }
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
+            if(stage_distance_batch(s,i,b)){batches[b]=-1;continue;}
             batches[b]=0;
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 const StageBatchBound *q=s->batch_bounds+b;
@@ -1106,7 +1150,8 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
             batches[b]=objects[i];
             if(objects[i] && s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 const StageBatchBound *q=s->batch_bounds+b;
-                batches[b]=(signed char)clip_math_sphere_mask(&p,q,q->r);spheres++;
+                if(defer)batches[b]|=STAGE_GUARD_PENDING;
+                else {batches[b]=(signed char)clip_math_sphere_mask(&p,q,q->r);spheres++;}
             }
         }
     }
@@ -1115,6 +1160,44 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
     started=sceKernelGetSystemTimeLow()-started;
 #endif
     vfpu_profile_visibility(started,spheres);
+}
+
+/* Coarse object guards stay ahead of occluder selection. Detailed batch
+   guards run only for surviving objects/batches; certified blocker batches
+   and successful batch-occlusion candidates are resolved on demand above.
+   Tightening afterward only removes clip planes, so it cannot invalidate a
+   published blocker or change which objects occlusion hid this frame. */
+static void stage_finish_guard_masks(const Stage *s)
+{
+    unsigned count=stage_prepared.visible_valid ? stage_prepared.visible_count:
+        (s->h->n_obj<STAGE_VISIBILITY_CACHE ? s->h->n_obj:STAGE_VISIBILITY_CACHE);
+    const StageBox *boxes=!stage_prepared.cullmode ? stage_visibility_boxes(s):NULL;
+    ClipMathPlanes packed;RenderMathState state;int loaded=0;
+    for(unsigned at=0;at<count;at++) {
+        unsigned i=stage_prepared.visible_valid ? stage_prepared.visible_objects[at]:at;
+        int old=stage_prepared.objects[i];if(old<0)continue;
+        unsigned mask=(unsigned)old;
+        if(mask && boxes)mask=stage_guard_box_inside(stage_prepared.guard,boxes[i].center,boxes[i].extent,mask);
+        stage_prepared.objects[i]=(signed char)mask;
+        unsigned cleared=(unsigned)old&~mask;const JgsObj *o=s->obj+i;
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
+            int bm=stage_prepared.batches[b];if(bm<0)continue;
+            if(bm&STAGE_GUARD_PENDING) {
+                if(!loaded){clip_math_prepare(&packed,stage_prepared.guard);render_math_begin(&state);clip_math_load(&packed);loaded=1;}
+                bm=clip_math_sphere_mask(&packed,s->batch_bounds+b,s->batch_bounds[b].r);
+            }
+            if(bm>=0) {
+                bm&=~cleared;
+                if(bm && boxes && !(o->flags&JGS_O_INSTANCE) && visibility_batch_extents && b<visibility_batch_count) {
+                    const StageBatchBound *bound=s->batch_bounds+b;
+                    float center[3]={bound->cx,bound->cy,bound->cz};
+                    bm=(int)stage_guard_box_inside(stage_prepared.guard,center,visibility_batch_extents[b],(unsigned)bm);
+                }
+            }
+            stage_prepared.batches[b]=(signed char)bm;
+        }
+    }
+    if(loaded)render_math_end(&state);
 }
 /* The expensive object preparation is independent of opaque/alpha pass.
    Cache only CPU values; the GE always sees a freshly published model. */
@@ -1244,9 +1327,10 @@ static const unsigned short *stage_visible_objects(const Stage *s,const signed c
 }
 #ifdef JGR_STAGE_GROUPING
 #include "stage_order.inc"
-static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
+static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
 {
     StageOrder order={.tex=-1,.two=-1,.clip=clip};unsigned depth_bias=0;
+    int refined=!cullmode && stage_visibility_boxes(s)!=NULL;
     int grouping=texture_grouping_enabled && !alpha_pass && !stage_flat && s->batch_bounds;
     if(grouping) {
         order.radius_x=sqrtf(clip[0]*clip[0]+clip[1]*clip[1]+clip[2]*clip[2]);
@@ -1271,7 +1355,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
             /* City backgrounds use the original citysky banks; omit only
                baked duplicates, not large architecture. */
             int sky=s->sky_explicit ? (o->flags & JGS_O_SKY) : o->r>=1500.f;
-            mask=sky || !stage_render_object(s,o) || sphere_clip_mask(visible,o)<0 ? -1:sphere_clip_mask(guard,o);
+            mask=sky || !stage_render_object(s,o) || stage_distance_object(s,i) || sphere_clip_mask(visible,o)<0 ? -1:sphere_clip_mask(guard,o);
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
@@ -1286,8 +1370,10 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
+            if((i>=STAGE_VISIBILITY_CACHE || b>=STAGE_VISIBILITY_CACHE) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
+            if(refined && i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE)batch_mask=batch_visibility[b];
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 profile.tested_batches++;
                 if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE)batch_mask=batch_visibility[b];
@@ -1317,9 +1403,10 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
 }
 
 #else
-static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
+static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
 {
     (void)clip;int cur_tex = -1, cur_2s = -1;unsigned depth_bias=0;
+    int refined=!cullmode && stage_visibility_boxes(s)!=NULL;
     /* Each pass has a fresh software texture cache, so give it a matching GU
        state too.  The opaque pass can finish on a JGS_B_NOTEX batch and leave
        GU_TEXTURE_2D disabled.  Without this reset the alpha pass still binds
@@ -1338,7 +1425,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
             /* City backgrounds use the original citysky banks; omit only
                baked duplicates, not large architecture. */
             int sky=s->sky_explicit ? (o->flags & JGS_O_SKY) : o->r>=1500.f;
-            mask=sky || !stage_render_object(s,o) || sphere_clip_mask(visible,o)<0 ? -1:sphere_clip_mask(guard,o);
+            mask=sky || !stage_render_object(s,o) || stage_distance_object(s,i) || sphere_clip_mask(visible,o)<0 ? -1:sphere_clip_mask(guard,o);
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
@@ -1353,8 +1440,10 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
+            if((i>=STAGE_VISIBILITY_CACHE || b>=STAGE_VISIBILITY_CACHE) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
+            if(refined && i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE)batch_mask=batch_visibility[b];
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 profile.tested_batches++;
                 if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE)batch_mask=batch_visibility[b];
@@ -1383,6 +1472,8 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
 }
 
 #endif
+
+#include "stage_draw_list.inc"
 
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
@@ -1544,6 +1635,7 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     stage_prepared.pending=stage_prepared.building=1;
     memcpy(stage_prepared.visible,visible,sizeof stage_prepared.visible);
     memcpy(stage_prepared.clip,clip,sizeof stage_prepared.clip);
+    stage_distance_prepare(s,clip);
     clip_planes(clip,stage_prepared.planes,stage_prepared.guard);
     {CITY_SCOPE(s,CITY_SOURCE);stage_render_prepare(s);}
     /* Unused and source-rejected entries are explicitly invalid, including
@@ -1554,17 +1646,22 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail(s,visible,clip,stage_prepared.objects,STAGE_VISIBILITY_CACHE,
         stage_prepared.batches,STAGE_VISIBILITY_CACHE,
         stage_prepared.visible_valid ? stage_prepared.visible_objects:NULL,stage_prepared.visible_count,stage_visibility_boxes(s)!=NULL);}
-    {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list(s);}
+    /* Final guard refinement also compacts survivors and assembles ordered
+       draw entries. Its fused work is included in the frustum scope. */
+    {CITY_SCOPE(s,CITY_FRUSTUM);stage_finish_preparation(s);}
     stage_prepared.building=0;stage_prepared.ready=1;
 }
 
+#include "stage_city_submission.inc"
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
     stage_prepare_draw(s,visible,clip,cullmode);
     if(!stage_prepared_matches(s,visible,clip,cullmode))return;
+    stage_city_hunt_draw_begin(s);
     /* Consume once: source_render_prepare's transition coverage belongs to
        this draw, while certified actor cones stay valid until frame end. */
     stage_prepared.pending=0;
+    int bypass=stage_city_submit_begin(s);
     signed char *visibility=stage_prepared.objects,*batch_visibility=stage_prepared.batches;
     const float (*planes)[4]=stage_prepared.planes,(*guard)[4]=stage_prepared.guard;
     fragment_index_bytes=0;
@@ -1580,11 +1677,13 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE);
     /* opaque */
     sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST);
-    draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
+    if(!bypass)draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
     /* alpha: punch-through test + blend, no depth write */
     sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-    draw_pass(s,visible,planes,guard,clip,cullmode,1,visibility,batch_visibility);
+    if(!bypass)draw_pass(s,visible,planes,guard,clip,cullmode,1,visibility,batch_visibility);
+    stage_city_submit_end(s);
+    stage_city_hunt_draw_end();
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);

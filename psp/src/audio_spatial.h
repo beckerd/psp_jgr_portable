@@ -96,10 +96,22 @@ static inline void source_aica_gains(unsigned level,unsigned total,unsigned gain
     gains[0]=(level&16)?a:b;gains[1]=(level&16)?b:a;
 }
 /* 16-bit decoded sample -> AICA's 20-bit DSP input, before stereo pan. */
-static inline int source_aica_dsp(int sample,unsigned total,unsigned send)
+static inline unsigned source_aica_dsp_gain(unsigned total,unsigned send)
 {
     static const unsigned attenuation[16]={255,112,104,96,88,80,72,64,56,48,40,32,24,16,8,0};
     unsigned tl=total+attenuation[send&15];
-    return tl>=255?0:(int)(((int64_t)sample*AICA_TL_GAIN[tl])>>11);
+    return tl>=255?0:AICA_TL_GAIN[tl];
+}
+static inline int source_aica_dsp(int sample,unsigned total,unsigned send)
+{return (int)(((int64_t)sample*source_aica_dsp_gain(total,send))>>11);}
+/* Level, base attenuation and DSP routing are fixed inside a voice span.
+   The envelope still ticks for EVERY sample; reuse gains only while its
+   integer attenuation is identical. No persistent voice state or timing. */
+typedef struct {unsigned total,stereo[2],wet,valid;} SourceAicaGainCache;
+static inline void source_aica_cached_gains(SourceAicaGainCache *c,unsigned level,unsigned total,unsigned dsp)
+{
+    if(c->valid && c->total==total)return;
+    source_aica_gains(level,(total>255 ? 255:total)<<8,c->stereo);
+    c->wet=source_aica_dsp_gain(total,dsp>>4);c->total=total;c->valid=1;
 }
 #endif

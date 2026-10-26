@@ -117,8 +117,18 @@ int main(int argc,char **argv)
             spots[i].started=phase!=0;spots[i].stroke=phase==2 ? 7:0;
             spots[i].reveal=phase==1 ? 128:0;spots[i].complete=phase==2;
             reset_capture();calls=matrix_calls;citytags_draw(&tags,&g);assert(matrix_calls==calls);
-            assert(captured_count==t->nvertex && draws==2);
-            assert(textures[0]==tags.mask && textures[1]==tags.art[t->kind-1]);
+            const GfoVertex *source=gfo_vertices(t);
+            const uint32_t *material=(const void *)(source+t->nvertex);
+            GfoProgress progress={spots[i].stroke,spots[i].reveal,spots[i].complete,spots[i].started,0};
+            unsigned expected_vertices=0,expected_draws=0;
+            for(unsigned layer=0;layer<2;layer++) {
+                unsigned visible=0;
+                for(unsigned j=0;j<t->nvertex;j+=3)if(material[j]==1-layer &&
+                    ((gfo_colour(&progress,source[j].reveal,1)|gfo_colour(&progress,source[j+1].reveal,1)|
+                      gfo_colour(&progress,source[j+2].reveal,1))>>24))visible+=3;
+                if(visible){assert(textures[expected_draws++]==(layer ? tags.art[t->kind-1]:tags.mask));expected_vertices+=visible;}
+            }
+            assert(captured_count==expected_vertices && draws==expected_draws);
             assert(!gu_depthoffset && gu.depthmask==GU_FALSE && !gu.enabled[GU_BLEND]);
             CityTagVertex expected[4096];memcpy(expected,captured,captured_count*sizeof *expected);
             unsigned saved=captured_count;reset_capture();citytags_draw(&uncached,&g);
@@ -134,6 +144,6 @@ int main(int argc,char **argv)
         }
         mutable->bank=bank;mutable->chain=chain;mutable->index=index;
     }
-    assert(changed==8);free(spots);free(meshes);free(baseline);free(image);free(original);free(stage);
+    assert(changed==8);free(tags.draw_cache);free(spots);free(meshes);free(baseline);free(image);free(original);free(stage);
     puts("Bus/poster paint: eight variants shifted 0.25; 49 other tags unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
 }

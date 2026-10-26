@@ -19,6 +19,7 @@ void audio_me_init(void)
 AudioMixJob *audio_me_mix_buffer(void){return mix_job;}
 int audio_me_reserve_mix(unsigned count){assert(count<=AUDIO_JOB_SEQUENCES);return 1;}
 int audio_me_full_mixer(void){return transport_active;}
+void audio_me_retry_mix(unsigned frames){(void)frames;}
 int audio_me_owns_state(void){return transport_active;}
 int audio_me_quarantined(void){return 0;}
 void audio_me_service_resume(void){}

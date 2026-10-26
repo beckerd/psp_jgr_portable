@@ -2,6 +2,7 @@
 #define JGR_SOURCE_FLOAT_FAST_H
 #include <stdint.h>
 #include <string.h>
+#include "float_bits.h"
 /* Exact normal-number arithmetic for Allegrex's integer multiplier. Every
    aligned significand fits below bit 63. Return 0 when the original scalar
    path is required; this is numeric dispatch, not an approximate result. */
@@ -22,7 +23,7 @@ static inline int source_round_integer(uint64_t magnitude,int exponent,uint32_t 
         if(remainder>half || (remainder==half && (mantissa&1)))mantissa++;
     }
     uint32_t result=sign|((unsigned)(power+126)*0x800000u+mantissa);
-    memcpy(out,&result,4);return 1;
+    *out=jgr_float_from_bits(result);return 1;
 }
 static inline int source_add_products(uint64_t p,uint64_t q,int exponent,int shift,uint32_t sign,uint32_t signq,float *out,int exact_double)
 {
@@ -35,7 +36,7 @@ static inline int source_add_products(uint64_t p,uint64_t q,int exponent,int shi
 }
 static inline int source_fast_fmac(float x,float y,float z,float *out,int exact_double)
 {
-    uint32_t ix,iy,iz;memcpy(&ix,&x,4);memcpy(&iy,&y,4);memcpy(&iz,&z,4);
+    uint32_t ix=jgr_float_bits(x),iy=jgr_float_bits(y),iz=jgr_float_bits(z);
     unsigned ex=(ix>>23)&255,ey=(iy>>23)&255,ez=(iz>>23)&255;
     int shift=(int)ez-(int)ex-(int)ey+150;
     if(!ex || ex==255 || !ey || ey==255 || !ez || ez==255 || shift< -14 || shift>39)return 0;
@@ -47,7 +48,7 @@ static inline int source_fast_fmac(float x,float y,float z,float *out,int exact_
    This preserves Ninja FTRV's double sum and final float rounding. */
 static inline int source_fast_dot2(float a,float b,float c,float d,float *out)
 {
-    uint32_t ia,ib,ic,id;memcpy(&ia,&a,4);memcpy(&ib,&b,4);memcpy(&ic,&c,4);memcpy(&id,&d,4);
+    uint32_t ia=jgr_float_bits(a),ib=jgr_float_bits(b),ic=jgr_float_bits(c),id=jgr_float_bits(d);
     unsigned ea=(ia>>23)&255,eb=(ib>>23)&255,ec=(ic>>23)&255,ed=(id>>23)&255;
     int shift=(int)ec+(int)ed-(int)ea-(int)eb;
     if(!ea || ea==255 || !eb || eb==255 || !ec || ec==255 || !ed || ed==255 || shift< -5 || shift>5)return 0;
@@ -61,7 +62,7 @@ static inline int source_fast_dot3(const float *a,const float *b,float *out)
 {
     uint64_t product[3];unsigned sign[3];int exponent[3],lowest=1000,highest=-1000;
     for(int k=0;k<3;k++) {
-        uint32_t x,y;memcpy(&x,a+k,4);memcpy(&y,b+k,4);
+        uint32_t x=jgr_float_bits(a[k]),y=jgr_float_bits(b[k]);
         unsigned ex=(x>>23)&255,ey=(y>>23)&255;
         if(!ex || ex==255 || !ey || ey==255)return 0;
         exponent[k]=(int)ex+(int)ey-300;sign[k]=(x^y)>>31;

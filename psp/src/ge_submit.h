@@ -27,6 +27,7 @@ static inline void ge_submit_model(const float *in)
 #if defined(__PSP__) || defined(JGR_TEST_GE_SUBMIT)
 void ge_submit_reset(void);
 void ge_submit_profile(unsigned out[2]);
+unsigned ge_submit_count(void); /* non-resetting diagnostic scope snapshot */
 void ge_submit_draw(int primitive,int format,int count,const void *indices,const void *vertices);
 /* Former SDK-direct HUD/effect calls. The reference switch is diagnostic:
    existing city/actor batching is unchanged for a same-build A/B test. */
@@ -39,6 +40,7 @@ static inline void ge_submit_gum(int primitive,int format,int count,const void *
 #else
 static inline void ge_submit_reset(void){}
 static inline void ge_submit_profile(unsigned out[2]){out[0]=out[1]=0;}
+static inline unsigned ge_submit_count(void){return 0;}
 #define ge_submit_draw sceGuDrawArray
 #define ge_submit_aux sceGuDrawArray
 static inline void ge_submit_aux_mode(int enabled){(void)enabled;}

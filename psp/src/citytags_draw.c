@@ -1,6 +1,8 @@
 #include "ge_submit.h"
+#include "gpu_replay.h"
 #include "ge_projection.h"
 #include "citytags.h"
+#include "graffiti_render.h"
 #include "source_trs.h"
 #include "asset_progress.h"
 #include <pspkernel.h>
@@ -8,7 +10,13 @@
 #include <pspgum.h>
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
+#include "graffiti_material.inc"
 typedef struct {float u,v;unsigned colour;float x,y,z;} CityTagVertex;
+static unsigned wall_totals[8];
+void graffiti_wall_totals(unsigned out[8]){memcpy(out,wall_totals,sizeof wall_totals);}
+static unsigned wall_cache_totals[8];
+void graffiti_wall_cache_totals(unsigned out[8]){memcpy(out,wall_cache_totals,sizeof wall_cache_totals);}
 static void wall_position(const float *,const float [3],float [3]);
 static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][16])
 {
@@ -46,10 +54,11 @@ static void wall_position(const float *m,const float pos[3],float out[3])
        In particular, replacing double with float here changes vertices. */
     for(int k=0;k<3;k++){double x=(double)m[k*4]*pos[0];x+=(double)m[k*4+1]*pos[1];x+=(double)m[k*4+2]*pos[2];x+=m[k*4+3];out[k]=(float)x;}
 }
+#include "citytags_cache.inc"
 void citytags_prepare(CityTags *tags,const Graffiti *g)
 {
-    if(tags->worldspace || !tags->image || tags->count!=(unsigned)g->n)return;
-    for(unsigned i=0;i<tags->count;i++) {
+    if(!tags->image || tags->count!=(unsigned)g->n)return;
+    if(!tags->worldspace)for(unsigned i=0;i<tags->count;i++) {
         const GfoTemplate *t=tags->mesh[i];float matrices[64][16];
         wall_matrices(t,g->spots+i,matrices);
         GfoVertex *v=(GfoVertex *)gfo_vertices(t);
@@ -60,7 +69,9 @@ void citytags_prepare(CityTags *tags,const Graffiti *g)
         asset_progress();
     }
     tags->worldspace=1;
+    if(!tags->draw_cache)tags->draw_cache=wall_cache_create(tags);
 }
+#include "citytags_batch.inc"
 static void citytags_draw_textures(const CityTags *tags,const Graffiti *g,const ObjectView *view,const Tex2dSet *staff)
 {
     if(!g || tags->count!=(unsigned)g->n || !tags->mesh || !tags->mask ||
@@ -72,53 +83,41 @@ static void citytags_draw_textures(const CityTags *tags,const Graffiti *g,const 
        reversed GEQUAL depth test still occludes it behind nearer geometry.
        Keep the original mesh positions and restore the viewport afterward. */
     sceGuDepthOffset(GE_DECAL_DEPTH_BIAS);
+    GraffitiMaterial state={0};WallBatch batch;batch.count=batch.vertices=0;
+    WallCache *cache=tags->draw_cache;
     for(unsigned i=0;i<tags->count;i++) {
         const Spot *s=g->spots+i;if(!s->active || s->attached)continue;
         if(!object_tag_visible(view,s->x,s->y,s->z))continue;
         const GfoTemplate *t=tags->mesh[i];GfoProgress p={s->stroke,s->reveal,s->complete,s->started,0};
-        /* 03e3cc creates mode 0; 03e540's pre-painted variant creates
-           mode 1. Only the latter keeps graph stroke 25 visible. */
-        int mode=s->pretag!=0;
-        if(!s->started && !mode)continue;
-        float matrices[64][16];if(!tags->worldspace)wall_matrices(t,s,matrices);
-        const GfoVertex *src=gfo_vertices(t);const uint32_t *material=(const uint32_t *)(src+t->nvertex);
-        /* Texlist 1 is the rival's underpaint (reveal stroke 25), not a
-           foreground mask. Both layers are translucent and do not write
-           depth: the GE blends in submission order, unlike the source's
-           sorted translucent rendering. Submit underpaint before texlist
-           0 so each revealed stroke covers it, retaining world occlusion. */
-        for(unsigned layer=0;layer<2;layer++)for(unsigned first=0;first<t->nvertex/3;) {
-            unsigned end=first+1;while(end<t->nvertex/3 && !memcmp(material+first*3,material+end*3,12))end++;
-            unsigned tex=material[first*3],flags=material[first*3+1];
-            if(tex!=1-layer){first=end;continue;}
-            unsigned width=tex ? 256:128u<<(t->kind-1),height=tex ? 256:128;
-            const unsigned short *image=tex ? tags->mask:tags->art[t->kind-1];
-            if(staff) {
-                /* Original shared texlists: XL -> buffer 0, M -> 1,
-                   S -> 2. Preserve the mesh UVs, including the final
-                   wall's bottom-half THANKS FOR PLAYING artwork. */
-                const Tex2d *card=&staff[3-t->kind].t[0];
-                image=card->px;width=card->w;height=card->h;
+        /* Prepaint retains stroke 25; all other visibility depends only on
+           stroke/reveal. Camera admission still runs above on every frame. */
+        int mode=s->pretag!=0;if(!s->started && !mode)continue;
+        wall_totals[0]++;
+        if(cache) {
+            WallCacheMesh *mesh=wall_cache_update(cache,i,t,&p,(unsigned)mode);
+            const WallCacheRun *runs=wall_cache_runs(cache)+mesh->first;
+            const unsigned short *indices=wall_cache_indices(cache);
+            for(unsigned r=0;r<mesh->runs;r++) {
+                const WallCacheRun *v=runs+r;
+                WallDrawRun run={t,s,indices+v->index,v->first,v->triangles,v->kept,i};
+                wall_batch_add(&batch,tags,&state,staff,&run,v->texture,v->flags);
             }
-            sceGuEnable(GU_TEXTURE_2D);sceGuTexMode(GU_PSM_4444,0,0,0);sceGuTexImage(0,width,height,width,image);
-            sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
-            static const int factor[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
-            unsigned blend=flags>>8,sf=(blend>>5)&7,df=(blend>>8)&7;
-            if(flags&8){sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factor[sf],factor[df],sf==1?0xffffff:0,df==1?0xffffff:0);}else sceGuDisable(GU_BLEND);
-            sceGuDepthMask(flags&8 ? GU_TRUE:GU_FALSE);
-            if(flags&16)sceGuDisable(GU_CULL_FACE);else{sceGuEnable(GU_CULL_FACE);sceGuFrontFace(GU_CCW);}
-            CityTagVertex *v=sceGuGetMemory((end-first)*3*sizeof *v);
-            for(unsigned j=first*3;j<end*3;j++) {
-                CityTagVertex *d=v+j-first*3;
-                d->u=src[j].u;d->v=src[j].v;d->colour=gfo_colour(&p,src[j].reveal,mode);
-                /* CNK vertex-colour lists (23/2a) use the rewritten
-                   vertex colour, not the chunk's diffuse RGB. */
-                if(tags->worldspace)memcpy(&d->x,src[j].pos,12);
-                else wall_position(matrices[src[j].bone],src[j].pos,&d->x);
+        } else {
+            wall_cache_totals[3]++;
+            const GfoVertex *src=gfo_vertices(t);const unsigned *material=(const void *)(src+t->nvertex);
+            for(unsigned layer=0;layer<2;layer++)for(unsigned first=0;first<t->nvertex/3;) {
+                unsigned end=first+1;while(end<t->nvertex/3 && !memcmp(material+first*3,material+end*3,12))end++;
+                unsigned tex=material[first*3],flags=material[first*3+1];
+                if(tex==1-layer) {
+                    unsigned kept=graffiti_visible_vertices(&p,src+first*3,(end-first)*3,mode,graffiti_zero_alpha_discard(flags))/3;
+                    WallDrawRun run={t,s,NULL,first*3,end-first,kept,i};
+                    wall_batch_add(&batch,tags,&state,staff,&run,tex,flags);
+                }
+                first=end;
             }
-            ge_submit_aux(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,(end-first)*3,0,v);first=end;
         }
     }
+    wall_batch_flush(&batch,tags,&state);
     sceGuDepthOffset(0);
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);sceGuEnable(GU_CULL_FACE);sceGuDisable(GU_TEXTURE_2D);
 }

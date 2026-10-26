@@ -5,6 +5,7 @@
 #include <string.h>
 #include "render_math.h"
 #include "vfpu_profile.h"
+#include "float_bits.h"
 /* Transform independent rows together. A compensated product/sum supplies
    a rounding interval; use it only when that interval lies strictly inside
    one binary32 rounding cell. Boundary/extreme cases retain the ordered
@@ -13,7 +14,7 @@ static inline float source_point_reference(const float *m,const float *p)
 {double d=(double)m[0]*p[0];d+=(double)m[1]*p[1];d+=(double)m[2]*p[2];d+=m[3];return (float)d;}
 static inline int source_point_range(float f)
 {
-    uint32_t b;memcpy(&b,&f,4);unsigned e=(b>>23)&255;
+    uint32_t b=jgr_float_bits(f);unsigned e=(b>>23)&255;
     return !(b&0x7fffffff) || (e>=97 && e<=157);
 }
 static inline void source_point_compensated(const float *m,const float *p,float *h,float *l,float *size)
@@ -86,13 +87,13 @@ static inline unsigned source_point_owned(const float *m,const float *p,float *o
         unsigned exact=0;
         float h[3],l[3],size[3];source_point_compensated(m,p,h,l,size);
         for(int r=0;r<3;r++) {
-            uint32_t bits;memcpy(&bits,h+r,4);unsigned exp=(bits>>23)&255;
+            uint32_t bits=jgr_float_bits(h[r]);unsigned exp=(bits>>23)&255;
             /* 2^-36 of the absolute term sum generously covers compensated
                binary32 arithmetic and the reference's ordered binary64
                rounding. The smaller neighboring ULP handles powers of two. */
             float bound=size[r]*0x1p-36f+0x1p-90f,half=0;
             if(exp>25 && exp<250) {
-                uint32_t u=(exp-24-((bits&0x7fffff)==0))<<23;memcpy(&half,&u,4);
+                uint32_t u=(exp-24-((bits&0x7fffff)==0))<<23;half=jgr_float_from_bits(u);
             }
             if(half>0 && fabsf(l[r])+bound<half)out[r]=h[r];
             else {out[r]=source_point_reference(m+r*4,p);exact++;}
@@ -108,12 +109,21 @@ static inline void source_point_batch(const float *const *matrices,const float *
 #if defined(__PSP__) && !defined(JGR_SCALAR_SOURCE_TRANSFORM)
     RenderMathState saved;render_math_begin(&saved);
 #endif
-    unsigned stamp=vfpu_profile_transform_begin(),exact=0;
+    /* Scalar callers include ME workers. They cannot call the CPU clock
+       or mutate its profiler, even when diagnostic timing is enabled. */
+#ifndef JGR_SCALAR_SOURCE_TRANSFORM
+    unsigned stamp=vfpu_profile_transform_begin();
+#endif
+    unsigned exact=0;
     for(int i=0;i<n;i++)exact+=source_point_owned(matrices[i],points[i],out[i]);
 #if defined(__PSP__) && !defined(JGR_SCALAR_SOURCE_TRANSFORM)
     render_math_end(&saved);
 #endif
+#ifndef JGR_SCALAR_SOURCE_TRANSFORM
     vfpu_profile_transform_end(stamp,n,exact);
+#else
+    (void)exact;
+#endif
 }
 static inline void source_point(const float *m,const float *p,float *out)
 {
@@ -148,12 +158,19 @@ static inline void source_column_points(const float column[16],const float (*poi
 #if defined(__PSP__) && !defined(JGR_SCALAR_SOURCE_TRANSFORM)
     RenderMathState saved;render_math_begin(&saved);
 #endif
-    unsigned stamp=vfpu_profile_transform_begin(),exact=0;
+#ifndef JGR_SCALAR_SOURCE_TRANSFORM
+    unsigned stamp=vfpu_profile_transform_begin();
+#endif
+    unsigned exact=0;
     for(int i=0;i<n;i++,directions>>=1)
         exact+=source_point_owned(rows[directions&1],points[i],out[i]);
 #if defined(__PSP__) && !defined(JGR_SCALAR_SOURCE_TRANSFORM)
     render_math_end(&saved);
 #endif
+#ifndef JGR_SCALAR_SOURCE_TRANSFORM
     vfpu_profile_transform_end(stamp,n,exact);
+#else
+    (void)exact;
+#endif
 }
 #endif

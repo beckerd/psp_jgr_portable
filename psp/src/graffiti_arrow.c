@@ -22,7 +22,9 @@ void graffiti_arrow_billboard(const float descriptor[6],const float parent[16],c
 {
     float combined[16];const float *v=view;
     if(parent) {
-        for(int r=0;r<4;r++)for(int c=0;c<4;c++) {
+        /* Only XYZ rows feed the billboard center; retain each dot's exact
+           operation order and intermediate float rounding. */
+        for(int r=0;r<3;r++)for(int c=0;c<4;c++) {
             double sum=(double)view[r*4]*parent[c];
             for(int k=1;k<4;k++)sum+=(double)view[r*4+k]*parent[k*4+c];
             combined[r*4+c]=(float)sum;
@@ -43,7 +45,8 @@ int graffiti_arrow_model(const Spot *s,const float view[16],const float eye[3],f
 {
     if(!s || !s->source || !s->active || s->attached || s->complete || s->tagged)return -1;
     float dx=s->x-eye[0],dy=s->y-eye[1],dz=s->z-eye[2];
-    if(dx*dx+dy*dy+dz*dz>1440000.f)return -1; /* 03ea30: 1200 squared */
+    /* PSP city-arrow cutoff; 03ea30 originally used 1200 units. */
+    if(dx*dx+dy*dy+dz*dz>800.f*800.f)return -1;
     graffiti_arrow_billboard(s->source->unused,NULL,view,root);
     return s->required ? 1:0; /* effect table 17 (red) / 2 (optional) */
 }
@@ -62,7 +65,7 @@ int graffiti_arrow_draw_object(Chars *bank,const GfoObject *o,const float parent
     if(hidden || !o || !o->handle || !o->tpl || o->progress.complete ||
        (required && o->progress.busy))return 0;
     float descriptor[6];memcpy(descriptor,o->tpl->descriptor+0x3c,sizeof descriptor);
-    /* 06e074 and the final-stage drawers have NO city 1200-unit gate. */
+    /* 06e074 and the final-stage drawers have NO city-arrow distance gate. */
     return graffiti_arrow_draw_at(bank,descriptor,parent,view,required,frame);
 }
 int graffiti_arrows_draw_final(Chars *bank,const GfoObject objects[5],const Graffiti *g,const float view[16],int hidden)

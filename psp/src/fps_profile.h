@@ -79,6 +79,8 @@ void fps_profile_present(uint32_t now,unsigned ge_us,unsigned vblank_us);
    presentation. Retain the partial sample and all cumulative totals. */
 void fps_profile_break(void);
 void fps_profile_total(unsigned stage,FpsProfileTotal *out); /* 0 = all gameplay */
+/* Submitted CPU work, before its future display wait. No counter reset. */
+int fps_profile_pending(FpsProfileTotal *out);
 unsigned fps_profile_window_count(void);
 int fps_profile_window(unsigned serial,FpsProfileWindow *out);
 int fps_profile_slow_window(unsigned index,FpsProfileWindow *out);

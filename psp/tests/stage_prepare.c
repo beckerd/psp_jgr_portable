@@ -7,6 +7,45 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 static unsigned checks,draw_checks;
+static unsigned refined_batches,cleared_planes,skipped_guards,list_checks,list_fallbacks;
+static unsigned triangles_before,triangles_after;
+static void record_city_tail(void)
+{
+    record_bytes(&gu,sizeof gu);record_bytes(gu_alpha,sizeof gu_alpha);
+    record_bytes(&gu_depthoffset,sizeof gu_depthoffset);record_bytes(gu_matrices,sizeof gu_matrices);
+    record_bytes(gu_uv_offset,sizeof gu_uv_offset);record_bytes(gu_clut_mode,sizeof gu_clut_mode);
+    record_bytes(&gu_clut,sizeof gu_clut);record_bytes(&gu_clut_blocks,sizeof gu_clut_blocks);
+}
+/* Prove each removed plane against the actual installed vertices, including
+   world transforms for JGI instances. A changed submission is safe only if
+   every vertex stays on the GE-safe side of every removed plane. */
+static void check_refinement(const Stage *s,const StagePreparedDraw *before)
+{
+    for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++) {
+        int old=before->objects[i],now=stage_prepared.objects[i];
+        assert((old<0)==(now<0));if(old<0)continue;
+        assert(!(now&~old));
+        const JgsObj *o=s->obj+i;const StageInstance *instance=stage_object_instance(s,i);
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
+            int previous=before->batches[b],next=stage_prepared.batches[b];
+            assert((previous<0)==(next<0));if(previous<0)continue;
+            assert(!(next&~previous));
+            unsigned removed=((unsigned)previous&~next)|((unsigned)old&~now);
+            if(!removed)continue;
+            refined_batches++;
+            const JgsBatch *batch=s->batch+b;const JgsVert *vertices=stage_batch_vertices(s,batch);
+            for(unsigned p=0;p<6;p++)if(removed&(1u<<p)) {
+                cleared_planes++;
+                for(unsigned v=0;v<batch->n_vert;v++) {
+                    float point[3];stage_instance_point(instance,vertices+v,point);
+                    const float *q=stage_prepared.guard[p];
+                    float d=q[0]*point[0]+q[1]*point[1]+q[2]*point[2]+q[3];
+                    assert(isfinite(d) && d>=0);
+                }
+            }
+        }
+    }
+}
 static void compare_prepared(const Stage *s,const StagePreparedDraw *before)
 {
     assert(stage_prepared.ready && stage_prepared.pending);
@@ -42,11 +81,20 @@ static void compare(Stage *s,const float planes[6][4],const float clip[16],int c
     int backoff=occlusion_backoff;unsigned idle=occlusion_idle_searches;
     float backoff_eye[3];memcpy(backoff_eye,occlusion_backoff_eye,12);
     stage_prepare_draw_reference(s,planes,clip,cullmode);
+    StagePreparedDraw unrefined=stage_prepared;
+    if(draw) {
+        unsigned before=profile.tested_triangles;
+        stage_draw(s,planes,clip,cullmode);triangles_before+=profile.tested_triangles-before;
+        stage_prepared=unrefined;record_reset();
+    }
+    stage_finish_guard_masks(s);check_refinement(s,&unrefined);
     StagePreparedDraw old=stage_prepared;
     __typeof__(visibility_selection) expected_selection=visibility_selection;
     int expected_previous=source_render.previous_special;
     uint64_t hash=0;unsigned tris=0;
-    if(draw){stage_draw(s,planes,clip,cullmode);hash=draw_hash;tris=draw_triangles;}
+    if(draw){unsigned before=profile.tested_triangles;
+        stage_draw(s,planes,clip,cullmode);record_city_tail();hash=draw_hash;tris=draw_triangles;
+        triangles_after+=profile.tested_triangles-before;}
     /* Each implementation sees exactly the same camera, source-selection
        transaction and prior occluder candidate history. */
     stage_prepared.pending=0;stage_prepared_forget();record_reset();
@@ -54,9 +102,17 @@ static void compare(Stage *s,const float planes[6][4],const float clip[16],int c
     if(source_render.owner==s)memcpy(source_render.choice,records,source_render.h->records*4);
     occlusion_backoff=backoff;occlusion_idle_searches=idle;memcpy(occlusion_backoff_eye,backoff_eye,12);
     stage_prepare_draw(s,planes,clip,cullmode);compare_prepared(s,&old);
+    for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++) {
+        const JgsObj *o=s->obj+i;
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++)
+            if(stage_prepared.batches[b]>=0 && (stage_prepared.batches[b]&STAGE_GUARD_PENDING)) {
+                assert(stage_prepared.objects[i]<0);skipped_guards++;
+            }
+    }
+    if(stage_prepared.draw_valid)list_checks++;else list_fallbacks++;
     assert(!memcmp(&visibility_selection,&expected_selection,sizeof expected_selection));
     assert(source_render.previous_special==expected_previous);
-    if(draw){stage_draw(s,planes,clip,cullmode);assert(hash==draw_hash && tris==draw_triangles);draw_checks++;}
+    if(draw){stage_draw(s,planes,clip,cullmode);record_city_tail();assert(hash==draw_hash && tris==draw_triangles);draw_checks++;}
     else stage_prepared.pending=0; /* consume this frame's transition coverage */
     checks++;
 }
@@ -99,6 +155,65 @@ static void synthetic_checks(void)
     visibility_early_boxes=0;objects[3].first_batch=0;compare(&s,planes,clip,0,0);
     visibility_owner=NULL;stage_prepared_forget();free(bounds);free(batches);free(objects);
 }
+static void guard_box_checks(void)
+{
+    float planes[6][4]={{1,0,0,1000},{-1,0,0,1000},{0,1,0,1000},{0,-1,0,1000},{0,0,1,-5},{0,0,-1,6000}};
+    /* A thin road is entirely past the near plane despite a crossing sphere. */
+    float center[3]={0,0,20},extent[3]={100,1,1};
+    assert(stage_guard_box_inside(planes,center,extent,16)==0);
+    center[2]=6.05f;assert(stage_guard_box_inside(planes,center,extent,16)==16);
+    center[2]=NAN;assert(stage_guard_box_inside(planes,center,extent,63)==63);
+    center[2]=20;extent[0]=INFINITY;assert(stage_guard_box_inside(planes,center,extent,63)==63);
+    extent[0]=-1;assert(stage_guard_box_inside(planes,center,extent,63)==63);
+    unsigned seed=12345;
+    for(unsigned test=0;test<4000;test++) {
+        for(unsigned k=0;k<3;k++) {
+            seed=seed*1664525u+1013904223u;center[k]=(int)(seed>>8)%200000-100000;
+            seed=seed*1664525u+1013904223u;extent[k]=(seed>>16)*.015f;
+        }
+        for(unsigned p=0;p<6;p++) {
+            for(unsigned k=0;k<4;k++){seed=seed*1664525u+1013904223u;planes[p][k]=((int)(seed>>16)-32768)*.0001f;}
+            planes[p][3]*=100000;
+        }
+        unsigned result=stage_guard_box_inside(planes,center,extent,63);
+        for(unsigned p=0;p<6;p++)if(!(result&(1u<<p)))for(unsigned corner=0;corner<8;corner++) {
+            double distance=planes[p][3];
+            for(unsigned k=0;k<3;k++)distance+=(double)planes[p][k]*(center[k]+((corner&(1u<<k)) ? (double)extent[k]:-(double)extent[k]));
+            assert(distance>0);
+        }
+    }
+}
+static void draw_list_checks(void)
+{
+    unsigned char pixels[2048]={0},decals[513];memset(decals,0x88,sizeof decals);
+    JgsHeader h={.n_tex=1,.n_obj=1,.n_batch=4097,.n_vert=3,.n_idx=3};
+    JgsTex tex={.w=32,.h=32,.off_pix=1024};unsigned short indices[3]={0,1,2};
+    JgsVert vertices[3]={{.x=-1,.y=-1,.z=100},{.x=1,.y=-1,.z=100},{.y=1,.z=100}};
+    JgsObj objects[2]={{.cz=100,.r=2,.n_batch=4097},{.cz=100,.r=120,.n_batch=1}};
+    JgsBatch *batches=calloc(h.n_batch,sizeof *batches);assert(batches);
+    for(unsigned b=0;b<h.n_batch;b++)batches[b]=(JgsBatch){.n_vert=3,.n_idx=b%9 ? 3:0,
+        .flags=(b&1 ? JGS_B_ALPHA:0)|(b%3 ? 0:JGS_B_NOTEX)};
+    Stage s={.base=pixels,.h=&h,.tex=&tex,.obj=objects,.batch=batches,.vert=vertices,.idx=indices,.sky_explicit=1};
+    stage_prepare_object_passes(&s);prepare_batch_bounds(&s);stage_decal_bits=decals;
+    float clip[16],planes[6][4],forward[3];view_matrix((float[3]){0},0,clip,planes,forward);
+    const unsigned sizes[]={0,1,1023,1024,1025,4097};
+    for(unsigned k=0;k<sizeof sizes/sizeof *sizes;k++) {
+        h.n_batch=objects[0].n_batch=sizes[k];compare(&s,planes,clip,0,1);
+        assert(stage_prepared.draw_valid==(sizes[k]<=STAGE_DRAW_ENTRIES));
+        if(stage_prepared.draw_valid)assert(stage_prepared.draw_count[0]+stage_prepared.draw_count[1]==sizes[k]);
+    }
+    /* A small visible list can straddle the mask-cache boundary in a large
+       bank. It must retain both cached and uncached material batches. */
+    objects[0].first_batch=4095;objects[0].n_batch=2;objects[0].r=120;
+    compare(&s,planes,clip,0,1);assert(stage_prepared.draw_valid);
+    assert(stage_prepared.draw_count[0]+stage_prepared.draw_count[1]==2);
+    objects[0].first_batch=0;objects[0].r=2;
+    h.n_batch=objects[0].n_batch=3;stage_visible_list_mode(0);compare(&s,planes,clip,0,1);
+    assert(!stage_prepared.draw_valid);stage_visible_list_mode(1);
+    /* Untrusted/shared ranges retain each object's own guard fallback. */
+    free(s.object_passes);s.object_passes=NULL;h.n_obj=2;compare(&s,planes,clip,0,1);
+    stage_decal_bits=NULL;stage_prepared_forget();free(s.batch_bounds);free(batches);
+}
 static void load_numeric(const char *directory,const char *name,void *out,unsigned bytes)
 {
     char path[1024];snprintf(path,sizeof path,"%s/%s",directory,name);FILE *f=fopen(path,"rb");assert(f);
@@ -132,6 +247,20 @@ static void real_checks(const char *path)
         /* Repeated view without a sector change must reuse membership. */
         if(frame==0)compare(&s,planes,clip,0,0);
     }
+    if(source_render.h->stage==1) {
+        /* Logged tree-area eye/heading, with this fixture's fixed FOV and
+           level pitch. Work counts are not a replay of PSP frame timings. */
+        const float eye[3]={959.64f,20,1603.22f};float clip[16],planes[6][4],forward[3];
+        stage_render_sector(&s,24);source_render.special=0;source_render.previous_special=0;
+        source_render.background_visible=1;memset(source_render.prop_hidden,0,source_render.h->records);
+        view_matrix(eye,atan2f(.8392f,-.5358f),clip,planes,forward);
+        stage_render_view(&s,eye,forward,1.f/1.3f,NULL);
+        unsigned before=triangles_before,after=triangles_after;
+        compare(&s,planes,clip,0,1);
+        printf("tree fixture objects=%u opaque=%u alpha=%u list=%u tested_triangles=%u/%u\n",
+            stage_prepared.visible_count,stage_prepared.draw_count[0],stage_prepared.draw_count[1],stage_prepared.draw_valid,
+            triangles_after-after,triangles_before-before);
+    }
     printf("city stage=%u objects=%u cases=%u draw_comparisons=%u early_rejects=%u avoided_batches=%u source_hits=%u source_fallbacks=%u survivor_fallbacks=%u\n",
         source_render.h->stage,s.h->n_obj,checks-initial,draw_checks-initial_draws,
         prep_profile.early_rejected-before.early_rejected,prep_profile.avoided_batches-before.avoided_batches,
@@ -142,7 +271,7 @@ static void real_checks(const char *path)
 }
 int main(int argc,char **argv)
 {
-    synthetic_checks();
+    synthetic_checks();guard_box_checks();draw_list_checks();
     if(argc>1) {
         char directory[1024];assert(strlen(argv[1])<sizeof directory);strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
         load_numeric(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
@@ -150,6 +279,9 @@ int main(int argc,char **argv)
         load_numeric(directory,"source_data_mixed_stage_render_inc__seeds_0.jsd",test_seeds,sizeof test_seeds);
         for(int i=1;i<argc;i++)real_checks(argv[i]);
         assert(prep_profile.source_hits && prep_profile.source_fallbacks);
+        assert(refined_batches && cleared_planes && skipped_guards && list_checks && list_fallbacks);
+        assert(triangles_after<triangles_before);
     }
-    printf("city prep output/masks/order/occlusion checks passed: cases=%u drawn=%u\n",checks,draw_checks);return 0;
+    printf("city prep output/masks/order/occlusion checks passed: cases=%u drawn=%u refined_batches=%u cleared_planes=%u hidden_guard_skips=%u lists=%u fallbacks=%u tested_triangles=%u/%u\n",
+        checks,draw_checks,refined_batches,cleared_planes,skipped_guards,list_checks,list_fallbacks,triangles_after,triangles_before);return 0;
 }

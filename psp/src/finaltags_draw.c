@@ -2,6 +2,7 @@
 #include "ge_projection.h"
 #include "gfx.h"
 #include "finaltags.h"
+#include "graffiti_render.h"
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspgum.h>
@@ -9,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "graffiti_material.inc"
 static unsigned short *pixels(const char *name,unsigned count)
 {
     FILE *f=fopen(name,"rb");
@@ -37,13 +39,11 @@ void finaltags_draw(const FinalTags *tags,const Graffiti *g,const FinalTagArt *a
     if(!g || g->n!=5 || !art->small || !art->large || !art->mask)return;
     sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
     sceGuDepthOffset(GE_DECAL_DEPTH_BIAS);
+    GraffitiMaterial state={0};
     for(unsigned i=0;i<5;i++) {
         const Spot *s=g->spots+i;const GfoObject *o=tags->objects+i;if(!s->active)continue;
         GfoProgress progress={s->stroke,s->reveal,s->complete,s->started,0};
-        float root[16],matrices[64][16];
-        for(int r=0;r<4;r++)for(int c=0;c<4;c++)root[r*4+c]=o->matrix[c*4+r];
-        Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(o->tpl);ch.nbones=o->tpl->nbones;
-        chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);
+        float matrices[64][16];int matrices_ready=0;
         const GfoVertex *src=gfo_vertices(o->tpl);const uint32_t *material=tags->materials[i];
         /* Same translucent underpaint/selected-art ordering as city tags.
            Preserve reveal colours and depth testing against the arena. */
@@ -51,25 +51,30 @@ void finaltags_draw(const FinalTags *tags,const Graffiti *g,const FinalTagArt *a
             unsigned end=first+1;while(end<o->tpl->nvertex/3 && !memcmp(material+first*3,material+end*3,12))end++;
             unsigned tex=material[first*3],flags=material[first*3+1];
             if(tex!=1-layer){first=end;continue;}
+            int discard=graffiti_zero_alpha_discard(flags);
+            unsigned kept=graffiti_visible_vertices(&progress,src+first*3,(end-first)*3,1,discard);
+            if(!kept){first=end;continue;}
+            if(!matrices_ready) {
+                float root[16];
+                for(int r=0;r<4;r++)for(int c=0;c<4;c++)root[r*4+c]=o->matrix[c*4+r];
+                Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(o->tpl);ch.nbones=o->tpl->nbones;
+                chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);matrices_ready=1;
+            }
             unsigned width=tex ? 256:i<4 ? 512:128,height=tex ? 256:128;
             const unsigned short *image=tex ? art->mask:i<4 ? art->large:art->small;
-            sceGuEnable(GU_TEXTURE_2D);sceGuTexMode(GU_PSM_4444,0,0,0);sceGuTexImage(0,width,height,width,image);
-            sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
-            static const int factor[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
-            unsigned blend=flags>>8,sf=(blend>>5)&7,df=(blend>>8)&7;
-            if(flags&8){sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factor[sf],factor[df],sf==1?0xffffff:0,df==1?0xffffff:0);}
-            else sceGuDisable(GU_BLEND);
-            sceGuDepthMask(flags&8 ? GU_TRUE:GU_FALSE);
-            if(flags&16)sceGuDisable(GU_CULL_FACE);else{sceGuEnable(GU_CULL_FACE);sceGuFrontFace(GU_CCW);}
-            TagVertex *v=sceGuGetMemory((end-first)*3*sizeof *v);
-            for(unsigned j=first*3;j<end*3;j++) {
-                TagVertex *d=v+j-first*3;const float *m=matrices[src[j].bone],*p=src[j].pos;
+            graffiti_material(&state,image,width,height,flags);
+            TagVertex *v=sceGuGetMemory(kept*sizeof *v),*d=v;
+            for(unsigned tri=first*3;tri<end*3;tri+=3) {
+              if(discard && !graffiti_triangle_visible(&progress,src+tri,1))continue;
+              for(unsigned j=tri;j<tri+3;j++,d++) {
+                const float *m=matrices[src[j].bone],*p=src[j].pos;
                 d->u=src[j].u;d->v=src[j].v;d->colour=gfo_colour(&progress,src[j].reveal,1);
                 d->x=m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3];
                 d->y=m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7];
                 d->z=m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11];
+              }
             }
-            ge_submit_aux(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,(end-first)*3,0,v);first=end;
+            ge_submit_aux(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,kept,0,v);first=end;
         }
     }
     sceGuDepthOffset(0);

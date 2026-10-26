@@ -144,6 +144,12 @@ static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,
     if(elapsed>t->worst_us)t->worst_us=elapsed;
     t->over_50ms+=elapsed>50000u;t->over_100ms+=elapsed>100000u;
 }
+int fps_profile_pending(FpsProfileTotal *out)
+{
+    *out=(FpsProfileTotal){0};
+    if(!profile.pending.stage)return 0;
+    add(out,0,0,0,&profile.pending);return 1;
+}
 void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
 {
     const FpsProfileFrame *f=&profile.pending;

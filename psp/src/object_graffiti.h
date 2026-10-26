@@ -18,9 +18,17 @@ typedef struct {
 static inline const JgcBone *gfo_bones(const GfoTemplate *t) { return (const JgcBone *)(t+1); }
 static inline const GfoVertex *gfo_vertices(const GfoTemplate *t) { return (const GfoVertex *)(gfo_bones(t)+t->nbones); }
 typedef struct {
+    const Chars *owner;int character,motion;
+    float vertices,radius;unsigned valid;
+} GfoDrawBounds;
+/* Per-owner cache is reset with its GF lifetime; no asset pointers survive
+   deletion, scene replacement or reuse of a GF slot. Charged to GU arena. */
+#define GFO_DRAW_WORK_BYTES 2048u
+typedef struct {
     unsigned handle,parent; const GfoTemplate *tpl;
     GfoProgress progress; int task,registered,visible;
     float matrix[16],center[3],normal[3],volume[36];
+    GfoDrawBounds draw_bounds;
 } GfoObject;
 #define GFO_CAPACITY 64
 typedef struct {
@@ -55,5 +63,9 @@ void gfo_draw_actor(const GfoObject *,const unsigned short *texture,const Chars 
 /* PLAY skaters supply their completed/blended local channels (019cfc). */
 void gfo_draw_actor_pose(const GfoObject *,const unsigned short *texture,
                          const struct CharPose *,const float root[16]);
+void gfo_draw_actor_clipped(GfoObject *,const unsigned short *,const Chars *,
+                            int,int,float,const float root[16],const float planes[6][4]);
+void gfo_draw_actor_pose_clipped(GfoObject *,const unsigned short *,const struct CharPose *,
+                                 const float root[16],const float planes[6][4]);
 
 #endif

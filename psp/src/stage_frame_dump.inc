@@ -52,6 +52,10 @@ void stage_dump_frame(const Stage *s,FILE *out)
         command_cache_enabled,fragment_batching,mesh_clipping,stage_flat,visibility_enabled,geometry_occlusion,plane_occlusion,
         source_sectors,source_lod,source_ranges,s->drawn_obj,s->drawn_batches,s->drawn_tris,s->texswitch,fragment_index_bytes,
         texture_owner==s ? texture_count:0,texture_owner==s ? texture_bytes:0,texture_hits,texture_misses);
+    fprintf(out,"SPIKE_STAGE_RESOURCES clip_groups=%d clip_group_bytes=%u batch_bounds=%d occlusion_batch_bounds=%u geometry_pages=%d split_vertices=%d refined_clipping=%d\n",
+        s->clip_groups!=NULL,s->clip_group_bytes,s->batch_bounds!=NULL,visibility_batch_count,s->geometry!=NULL,s->vertex_data!=NULL,refined_clipping);
+    fprintf(out,"SPIKE_STAGE_DRAW_LIST valid=%u opaque=%u alpha=%u capacity=%u visible_objects=%u source_key=%08x\n",
+        stage_prepared.draw_valid,stage_prepared.draw_count[0],stage_prepared.draw_count[1],STAGE_DRAW_ENTRIES,stage_prepared.visible_count,source ? render->h->key:0);
     if(prepared) {
         stage_dump_floats(out,"SPIKE_STAGE_CLIP",0,stage_prepared.clip,16);
         for(unsigned p=0;p<6;p++) {
@@ -118,6 +122,8 @@ void stage_dump_frame(const Stage *s,FILE *out)
             int effective_mask=cached ? mask:eligible ? guard:-1;
             if(!instance) {
                 if(batch_cached && batch_mask<0)effective_mask=-1;
+                else if(batch_cached && !(captured ? stage_capture.cullmode:stage_prepared.cullmode) &&
+                        stage_visibility_boxes(s))effective_mask=batch_mask;
                 else if(prepared && s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                     if(batch_cached)effective_mask=batch_mask;
                     else if(batch_clip_mask(stage_prepared.visible,s->batch_bounds+b)<0)effective_mask=-1;

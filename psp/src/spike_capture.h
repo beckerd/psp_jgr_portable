@@ -5,8 +5,9 @@
 #include <stdint.h>
 #include <string.h>
 #include "city_profile.h"
+#include "fps_profile.h"
 
-#define SPIKE_CAPTURE_HISTORY 32u
+#define SPIKE_CAPTURE_HISTORY (JGR_VIEW_CAPTURE ? 64u:32u)
 #define SPIKE_CAPTURE_WARMUP 120u
 #define SPIKE_CAPTURE_THRESHOLD_US 50000u
 #define SPIKE_CAPTURE_HOME_BUTTON 0x010000u
@@ -32,6 +33,11 @@ typedef struct {
     unsigned city_us[CITY_PHASE_COUNT],city_clock_reads;
     int stage,mission,zone;
     float player[3],eye[3];
+#if JGR_VIEW_CAPTURE
+    unsigned detail_level,player_ticks,ped_wait_us,render_wait_us,traffic_wait_us;
+    unsigned cpu_us[FPS_CPU_PHASES],player_us[FPS_PLAYER_PHASES],prop_us[FPS_PROP_PHASES];
+    float forward[3];
+#endif
 } SpikeFrame;
 
 typedef struct {
@@ -55,7 +61,7 @@ static inline void spike_capture_init(SpikeCapture *capture,int enabled)
 
 /* Invalid completions break the consecutive gameplay streak and discard
    older scene history. A fired capture remains immutable until init. */
-static inline int spike_capture_observe(SpikeCapture *capture,const SpikeFrame *frame)
+static inline int spike_capture_record(SpikeCapture *capture,const SpikeFrame *frame)
 {
     if(!capture || !frame || !capture->enabled || capture->fired)return 0;
     if(!frame->eligible) {
@@ -70,6 +76,11 @@ static inline int spike_capture_observe(SpikeCapture *capture,const SpikeFrame *
     capture->next=(capture->next+1u)%SPIKE_CAPTURE_HISTORY;
     if(capture->count<SPIKE_CAPTURE_HISTORY)capture->count++;
     if(capture->armed_streak<SPIKE_CAPTURE_WARMUP)capture->armed_streak++;
+    return 1;
+}
+static inline int spike_capture_observe(SpikeCapture *capture,const SpikeFrame *frame)
+{
+    if(!spike_capture_record(capture,frame))return 0;
     if(capture->armed_streak<SPIKE_CAPTURE_WARMUP ||
        frame->present_us<SPIKE_CAPTURE_THRESHOLD_US)return 0;
     capture->fired=1;

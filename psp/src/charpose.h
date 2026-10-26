@@ -13,6 +13,15 @@ typedef struct {
     int k,k1;float t;
 } CharSampleCursor;
 void chars_sample_prepare(const Chars *,const JgcChar *,int,float,CharSampleCursor *);
+/* Synchronous bone loop: resolve the clip/frame or ME result once. The
+   span borrows immutable banks/results until chars_pose_forget(); it must
+   not survive an asset edit/release or call that resets the pose cache. */
+typedef struct {
+    CharSampleCursor cursor;
+    const CharPose *poses;
+    unsigned *reuse_counter,sampled;
+} CharSampleSpan;
+void chars_sample_span_begin(const Chars *,const JgcChar *,int,float,CharSampleSpan *);
 /* Render-frame cache and same-frame asynchronous NPC preparation. */
 void chars_pose_frame_begin(void);
 void chars_pose_forget(void);
@@ -43,6 +52,21 @@ static inline void chars_affine_multiply(float *out,const float *a,const float *
     }
     t[12]=t[13]=t[14]=0.f;t[15]=1.f;
     for(int i=0;i<16;i++)out[i]=t[i];
+}
+/* Worker hierarchy destinations never overlap their parent/root or local
+   matrix. Keep each scalar operation (including the initial +0), but write
+   directly instead of building and copying a 64-byte temporary per bone.
+   The general alias-safe helper above remains for other callers. */
+static inline void chars_affine_multiply_distinct(float *restrict out,const float *a,const float *b)
+{
+    for(unsigned row=0;row<3;row++) {
+        const float x=a[row*4],y=a[row*4+1],z=a[row*4+2],w=a[row*4+3];
+        out[row*4]=((0.f+x*b[0])+y*b[4])+z*b[8];
+        out[row*4+1]=((0.f+x*b[1])+y*b[5])+z*b[9];
+        out[row*4+2]=((0.f+x*b[2])+y*b[6])+z*b[10];
+        out[row*4+3]=(((0.f+x*b[3])+y*b[7])+z*b[11])+w;
+    }
+    out[12]=out[13]=out[14]=0.f;out[15]=1.f;
 }
 void chars_sample_pose(const Chars *c, const JgcChar *ch, int motion,
                        float frame, unsigned bone, CharPose *pose);

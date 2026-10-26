@@ -6,6 +6,9 @@ static StageProfile city_work_before;
 static const Stage *city_owner;
 static unsigned city_enabled,city_span,city_draw_completed;
 static unsigned city_calibration_steps,city_calibration_us;
+#if JGR_CITY_HYPOTHESES
+static unsigned city_filter;
+#endif
 
 static unsigned city_clock(void)
 {
@@ -45,10 +48,20 @@ static void __attribute__((noinline)) city_calibrate(void)
 }
 void stage_city_profile_mode(int enabled)
 {
+#if JGR_CITY_HYPOTHESES
+    city_filter=0;
+#endif
     city_enabled=JGR_DIAGNOSTICS && !!enabled;
     if(city_enabled && !city_calibration_steps)city_calibrate();
     city_frame_begin();
 }
+#if JGR_CITY_HYPOTHESES
+void stage_city_profile_select(unsigned mode)
+{
+    stage_city_profile_mode(mode==64 || mode==128);
+    city_filter=mode;
+}
+#endif
 void stage_city_profile_begin(const Stage *s,unsigned span)
 {
     if(!city_enabled)return;
@@ -90,6 +103,9 @@ static inline CityScope city_scope_begin(const Stage *s,unsigned phase)
 {
     CityScope scope={CITY_INACTIVE};
     if(!city_owner || (s && s!=city_owner))return scope;
+#if JGR_CITY_HYPOTHESES
+    phase=city_profile_filtered_phase(city_filter,city_span,phase);
+#endif
     scope.previous=city_profiler.phase;
     if(scope.previous!=phase)city_profile_switch(&city_profiler,phase,city_clock());
     return scope;

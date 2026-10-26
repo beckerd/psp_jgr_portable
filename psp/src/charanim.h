@@ -288,6 +288,8 @@ struct CharPose;
 void chars_pose_mesh_matrices(const Chars *,const JgcChar *,const struct CharPose *,
                               const float root[16],float mats[64][16]);
 void chars_draw_effect(Chars *c,int ci,const float *xf,float frame,float alpha);
+/* Small fixed-pose effects retain live root transforms and visibility. */
+void chars_draw_fixed_effect(Chars *c,int ci,const float *xf,float frame,float alpha);
 /* Depth-tested room geometry with PSP-safe frustum clipping. Scoped to this
    draw; actors and other scenes retain their existing GE skinning path. */
 void chars_draw_material_alpha_clipped(Chars *,int,const float *,float,const unsigned short *,const float [6][4]);

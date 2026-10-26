@@ -3,6 +3,15 @@
 #include "traffic_bounds.h"
 #include "charpose.h"
 #include <string.h>
+#if JGR_TRAFFIC_TEST
+#include "render_isolation.h"
+#include "ge_submit.h"
+static unsigned traffic_probe_mode;
+static TrafficDrawProbe traffic_probe;
+void traffic_draw_probe_select(unsigned mode){traffic_probe_mode=mode;}
+void traffic_draw_probe_reset(void){traffic_probe=(TrafficDrawProbe){.mode=traffic_probe_mode};}
+void traffic_draw_probe_snapshot(TrafficDrawProbe *out){*out=traffic_probe;}
+#endif
 #ifdef __PSP__
 #include <pspkernel.h>
 #endif
@@ -29,6 +38,16 @@ void traffic_draw_totals(TrafficDrawProfile *out)
 void traffic_draw_world(Chars *models,PathWorld *w,const ObjectView *view,const float planes[6][4])
 {
     if(!w || !models || !models->h)return;
+#if JGR_TRAFFIC_TEST
+    traffic_probe.mode=traffic_probe_mode;traffic_probe.calls++;
+    traffic_probe.world_tick=w->clock;traffic_probe.active=w->count;
+    /* Stop before animation sampling, bounds, local-matrix caches, GU state
+       or geometry work. PathWorld's updates/collision/ME jobs live elsewhere. */
+    if(traffic_probe_mode==ISO_TRAFFIC_BYPASS) {
+        models->drawn_tris=0;traffic_probe.skipped++;return;
+    }
+    unsigned submitted_before=ge_submit_count();
+#endif
     CHAR_WORK_BEGIN(work);
     unsigned started=draw_clock();profile.frames++;int batch_open=0;
     const float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
@@ -93,4 +112,7 @@ void traffic_draw_world(Chars *models,PathWorld *w,const ObjectView *view,const 
     profile.triangles+=models->drawn_tris;
     profile.us+=draw_clock()-started;
     CHAR_WORK_END(CHAR_WORK_TRAFFIC,work);
+#if JGR_TRAFFIC_TEST
+    traffic_probe.submitted_calls+=ge_submit_count()-submitted_before;
+#endif
 }

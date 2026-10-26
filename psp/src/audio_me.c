@@ -10,7 +10,11 @@ ReverbStorage audio_reverb_storage;
 static ReverbJob job;
 static AudioMixJob *mix_job;
 static Smsb *mix_sequences;
-static unsigned mix_sequence_bytes;
+static unsigned mix_sequence_bytes,mix_sequence_capacity;
+/* Reverb fallback aliases the transaction workspace. Keep its layout and
+   retained sequence capacity outside that overwritten memory. */
+static int mix_reverb_workspace,mix_retry_trial;
+static unsigned mix_retry_frames,mix_retry_shift,mix_stable_frames;
 AudioMixJob *audio_me_mix_buffer(void){return mix_job;}
 static unsigned bank,serial;
 static int mode,mix_enabled;
@@ -20,6 +24,22 @@ static void *quarantine_scratch;
 static int verify_worker(void);
 static int verify_mix_worker(void);
 static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout);
+void audio_me_retry_mix(unsigned frames)
+{
+    /* Callback boundary only, after the prior transaction has retired.
+       Count audio frames instead of adding a clock read or wait. */
+    if(!mix_retry_frames || mode<=0 || !mix_job || !me_available() || me_resume_pending())return;
+    if(frames<mix_retry_frames){mix_retry_frames-=frames;return;}
+    mix_retry_frames=0;
+    if(mix_reverb_workspace) {
+        memset(mix_job,0,sizeof *mix_job);
+        mix_job->sequence_capacity=mix_sequence_capacity;
+        mix_job->input.sequences=mix_sequences;
+        mix_job->output.sequences=mix_sequences ? mix_sequences+mix_sequence_capacity:NULL;
+        mix_reverb_workspace=0;
+    }
+    mix_enabled=1;mix_retry_trial=1;profile.mix_retry_attempts++;
+}
 /* Release startup still executes real jobs on both banks, compares PCM/state
    with the CPU, and takes the same timeout/fence paths. Long-tail coverage and
    the complete pause/mono/reset matrix belong to diagnostic builds. */
@@ -31,6 +51,8 @@ enum { VERIFY_REVERB_BLOCKS=2,VERIFY_MIX_BLOCKS=2,VERIFY_FRAMES=64 };
 void audio_me_init(void)
 {
     me_init();mode=me_available();bank=serial=0;mix_enabled=0;
+    profile=(AudioMeProfile){0};mix_reverb_workspace=mix_retry_trial=0;
+    mix_retry_frames=mix_retry_shift=mix_stable_frames=0;
 #ifdef JGR_AUDIO_MIX_CPU_TEST
     /* Isolated integration fixture only: run real transactions on Allegrex
        when PPSSPP has no ME. Never claim these timings as ME performance. */
@@ -126,8 +148,9 @@ int audio_me_process(const int *sends,int (*wet)[2],unsigned count,int reset)
 void audio_me_release_idle_mix(void)
 {
     if(mode || me_resume_pending())return; /* mode 0 implies a confirmed fence */
-    free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=0;
+    free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=mix_sequence_capacity=0;
     free(mix_job);mix_job=NULL;
+    mix_reverb_workspace=mix_retry_trial=0;mix_retry_frames=0;
 }
 AudioReverbBuffer *audio_me_reverb_buffer(void)
 {
@@ -135,22 +158,27 @@ AudioReverbBuffer *audio_me_reverb_buffer(void)
        keep another 20 KiB resident solely for the fallback path. */
     _Static_assert(sizeof(AudioReverbBuffer)<=sizeof(AudioMixJob),"fallback workspace");
     if(mode<=0 || !mix_job)return NULL;
-    mix_enabled=0;free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=0;
+    mix_enabled=0;mix_reverb_workspace=1;
+    /* A scheduled retry reuses the allocation already held by full audio.
+       Permanent fallback still releases it, as before. */
+    if(!mix_retry_frames) {
+        free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=mix_sequence_capacity=0;
+    }
     return (AudioReverbBuffer *)(void *)mix_job;
 }
 int audio_me_reserve_mix(unsigned count)
 {
-    if(!mix_job || count>AUDIO_JOB_SEQUENCES || mode<0)return 0;
+    if(!mix_job || mix_reverb_workspace || count>AUDIO_JOB_SEQUENCES || mode<0)return 0;
     if(!count)count=1;
-    if(mix_job->sequence_capacity==count)return 1;
+    if(mix_sequence_capacity==count)return 1;
     /* No worker is in flight here. Live game cursors already hold the last
        committed result, so obsolete snapshot capacity can be freed BEFORE
        allocation. Never hold both arenas during a fragmented city handoff. */
-    free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=0;
+    free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=mix_sequence_capacity=0;
     mix_job->sequence_capacity=0;mix_job->input.sequences=mix_job->output.sequences=NULL;
     unsigned bytes=(2*count*sizeof(Smsb)+63u)&~63u;
     mix_sequences=memalign(64,bytes);if(!mix_sequences)return 0;
-    memset(mix_sequences,0,bytes);mix_sequence_bytes=bytes;
+    memset(mix_sequences,0,bytes);mix_sequence_bytes=bytes;mix_sequence_capacity=count;
     mix_job->sequence_capacity=count;mix_job->input.sequences=mix_sequences;mix_job->output.sequences=mix_sequences+count;return 1;
 }
 static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
@@ -174,6 +202,13 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
         if(!submitted && waited && reply==(int)(0x4d49584au^serial^count)) {
 #endif
             bank^=1;profile.jobs++;profile.samples+=count;
+            if(mix_retry_trial){profile.mix_retry_successes++;mix_retry_trial=0;}
+            /* Do not erase backoff after just one lucky callback. Two
+               seconds of successful full mixing establish stability. */
+            if(mix_retry_shift) {
+                mix_stable_frames+=count;
+                if(mix_stable_frames>=88200u){mix_retry_shift=0;mix_stable_frames=0;}
+            }
             sceKernelDcacheInvalidateRange(mix_job,sizeof *mix_job);
             sceKernelDcacheInvalidateRange(mix_sequences,mix_sequence_bytes);return 1;
         }
@@ -181,14 +216,28 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
         profile.mix_fail_kind=submitted ? 1:(!waited ? 2:3);
         profile.mix_fail_result=reply;profile.mix_fail_wait_us=JGR_PROFILE_CLOCK()-started;
         profile.mix_fail_timeout_us=timeout;
+        profile.mix_fail_frames=count;profile.mix_fail_voices=mix_job->input.osb_count;
+        profile.mix_fail_sequences=mix_job->input.sequence_count;
+        profile.mix_fail_decode_blocks=mix_job->music_decode.blocks;
+        int retryable=!submitted && !waited && me_available() && profile.mix_verify_status==1;
+        if(retryable)profile.mix_runtime_timeouts++;
+#else
+        int retryable=0;
 #endif
         /* A failed full callback must not throw away verified ME reverb.
            Reset/ping first, then recover only the last committed DSP bank.
            If reset cannot be confirmed, retain the existing quarantine. */
+        mix_retry_frames=0;mix_retry_trial=0;mix_stable_frames=0;
         if(me_available())mix_enabled=0; /* suspend/exit is not a mixer defect */
         if(me_recover()) {
             sceKernelDcacheInvalidateRange(&audio_reverb_storage,sizeof audio_reverb_storage);
             packed_reverb_recover(&audio_reverb_storage,bank);profile.mix_recoveries++;profile.fallbacks++;
+            /* Only a live timeout of an already verified mixer can retry.
+               Bad replies, failed verification or an unfenced reset cannot. */
+            if(retryable) {
+                mix_retry_frames=44100u<<mix_retry_shift;
+                if(mix_retry_shift<3)mix_retry_shift++;
+            }
         } else if(!audio_me_force_cpu())return -1;
         /* Input was never written by ME. Invalidate partially written
            output only after reset, then replay this SAME buffer once. */
@@ -212,6 +261,7 @@ void audio_me_collect(AudioMeProfile *out)
     out->workspace_bytes=mix_job ? sizeof *mix_job+mix_sequence_bytes:0;
     out->sequence_capacity=mix_job && mix_enabled ? mix_job->sequence_capacity:0;
     out->full_callback=out->enabled && mix_enabled;
+    out->mix_retry_frames=mix_retry_frames;
     out->load_error=transport.load_error;out->boot_status=transport.boot_status;
     out->ping_error=transport.ping_error;out->ping_us=transport.ping_us;
     out->suspends=transport.suspends;out->resumes=transport.resumes;out->resume_errors=transport.resume_errors;
@@ -295,7 +345,7 @@ static int verify_mix_worker(void)
 }
 int audio_me_shutdown(void)
 {
-    if(me_shutdown()){free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=0;free(mix_job);mix_job=NULL;free(quarantine_scratch);quarantine_scratch=NULL;mode=0;return 1;}
+    if(me_shutdown()){free(mix_sequences);mix_sequences=NULL;mix_sequence_bytes=mix_sequence_capacity=0;free(mix_job);mix_job=NULL;free(quarantine_scratch);quarantine_scratch=NULL;mix_reverb_workspace=mix_retry_trial=0;mix_retry_frames=0;mode=0;return 1;}
     /* An unacknowledged reset must not release worker-owned scratch. */
     return 0;
 }

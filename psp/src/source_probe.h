@@ -68,7 +68,7 @@ static inline int source_probe_setup(SourceProbe *q,const float *a,const float *
     float dd=probe_fipr(d,d),length=sqrtf(dd);
     if(length==0.f || !isfinite(length))return 0;
     memcpy(q->start,a,12);memcpy(q->end,b,12);q->metadata=65535;
-    q->radius=length*.5f;float inverse=1.f/sqrtf(dd);
+    q->radius=length*.5f;float inverse=1.f/length;
     for(int k=0;k<3;k++){q->center[k]=(b[k]+a[k])*.5f;q->direction[k]=d[k]*inverse;}
     return 1;
 }

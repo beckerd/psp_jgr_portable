@@ -27,6 +27,7 @@
 #include "crash.h"
 #include "hang.h"
 #include "ge_submit.h"
+#include "rival_probe.h"
 #include "ge_writeback.h"
 #include "render_bench.h"
 #include "render_capture.h"
@@ -98,6 +99,7 @@
 #include "pathmission.h"
 #include "traffic_draw.h"
 #include "traffic_me.h"
+#include "me.h"
 #include "pathaudio.h"
 #include "ctrl.h"
 #include "trial.h"
@@ -254,15 +256,21 @@ static unsigned render_bench_pixels(void)
 {
     void *address=NULL;int stride=0,format=0;
     if(sceDisplayGetFrameBuf(&address,&stride,&format,PSP_DISPLAY_SETBUF_IMMEDIATE)<0 ||
-       !address || stride<SCR_W || format!=PSP_DISPLAY_PIXEL_FORMAT_8888)return 0;
+       !address || stride<SCR_W || (format!=PSP_DISPLAY_PIXEL_FORMAT_8888 && format!=PSP_DISPLAY_PIXEL_FORMAT_565))return 0;
     const volatile unsigned *p=(const volatile unsigned *)((uintptr_t)address|0x40000000u);
+    const volatile unsigned short *p16=(const volatile unsigned short *)p;
     unsigned hash=2166136261u;
-    for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++)hash=(hash^p[y*stride+x])*16777619u;
+    for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++)
+        hash=(hash^(format==PSP_DISPLAY_PIXEL_FORMAT_565 ? p16[y*stride+x]:p[y*stride+x]))*16777619u;
     return hash;
 }
 /* Capture the exact displayed surface that render_bench_pixels hashes. This
    runs after timing has ended, without borrowing gameplay heap storage. */
 static unsigned char render_capture_scratch[JGR_CAPTURE_CHUNK_BYTES] __attribute__((aligned(64)));
+static struct {
+    const char *stage;
+    int display,stride,format,open,write,close;
+} render_capture_status;
 static int render_capture_write(int fd,const void *data,unsigned bytes)
 {
     hang_mark(HANG_CAPTURE_WRITE);
@@ -272,19 +280,26 @@ static int render_capture_write(int fd,const void *data,unsigned bytes)
 }
 static int render_bench_dump(const char *name)
 {
-    void *address=NULL;int stride=0,format=0;
-    if(sceDisplayGetFrameBuf(&address,&stride,&format,PSP_DISPLAY_SETBUF_IMMEDIATE)<0 ||
-       !address || stride!=512 || format!=PSP_DISPLAY_PIXEL_FORMAT_8888)return -1;
+    void *address=NULL;
+    render_capture_status.stage="framebuffer";
+    render_capture_status.open=render_capture_status.write=render_capture_status.close=-1;
+    render_capture_status.display=sceDisplayGetFrameBuf(&address,&render_capture_status.stride,&render_capture_status.format,PSP_DISPLAY_SETBUF_IMMEDIATE);
+    if(render_capture_status.display<0)return render_capture_status.display;
+    if(!address || render_capture_status.stride!=512)return -1;
+    if(render_capture_status.format!=PSP_DISPLAY_PIXEL_FORMAT_565 && render_capture_status.format!=PSP_DISPLAY_PIXEL_FORMAT_8888)return -4;
     hang_capture_start(512u*272u*4u);
     unsigned previous=hang_mark(HANG_CAPTURE_OPEN);
-    SceUID fd=sceIoOpen(name,PSP_O_WRONLY|PSP_O_CREAT|PSP_O_TRUNC,0777);
+    render_capture_status.stage="open";
+    SceUID fd=render_capture_status.open=sceIoOpen(name,PSP_O_WRONLY|PSP_O_CREAT|PSP_O_TRUNC,0777);
     if(fd<0){hang_mark(previous);return fd;}
     const unsigned char *pixels=(const unsigned char *)((uintptr_t)address|0x40000000u);
     hang_mark(HANG_CAPTURE_COPY);
-    int result=jgr_capture_write(fd,pixels,512u*272u*4u,render_capture_scratch,
-                                 sizeof render_capture_scratch,render_capture_write);
+    render_capture_status.stage="write";
+    int result=render_capture_status.write=jgr_capture_frame_write(fd,pixels,512u*272u,render_capture_status.format,
+                                 render_capture_scratch,sizeof render_capture_scratch,render_capture_write);
     hang_mark(HANG_CAPTURE_CLOSE);
-    int closed=sceIoClose(fd);hang_mark(previous);
+    int closed=render_capture_status.close=sceIoClose(fd);hang_mark(previous);
+    render_capture_status.stage=result<0 ? "write":closed<0 ? "close":"complete";
     return result<0 ? result:closed<0 ? closed:result;
 }
 static Chars loading_bank;
@@ -422,7 +437,9 @@ static void prepare_gang_poses(Chars *chars,Gang *gangs,int count,const float vi
             } else if(g->mode==7 && m->secondary_anim>=17 && m->secondary_anim<=19) {
                 chars_pose_prefetch_channels(chars,draw_model,motion,frame);
                 chars_pose_prefetch_channels(chars,draw_model,m->secondary_anim-8,m->secondary_frame);
-            } else chars_pose_prefetch(chars,draw_model,motion,frame);
+            } else if(!(g->mode==1 && g->kind>=18 && g->kind<=20 &&
+                        chars_actor_me_prepare(m,chars,draw_model,root,motion,frame)))
+                chars_pose_prefetch(chars,draw_model,motion,frame);
         }
     }
 }
@@ -2607,11 +2624,11 @@ int main(int argc,char **argv)
     int crash_status=crash_init();
     runtime_log("CRASH_HANDLER status=%d installed=%d emulator=%d build=%s\n",
                 crash_status,crash_status==0,crash_status==1,crash_build_id());
-    {FILE *f=fixture_fopen("spikecapture","rb");spike_enabled=JGR_DIAGNOSTICS && f!=NULL;if(f)fclose(f);
+    {FILE *f=fixture_fopen("spikecapture","rb");spike_enabled=JGR_DIAGNOSTICS && (JGR_VIEW_CAPTURE || f!=NULL);if(f)fclose(f);
      spike_capture_init(&spike_capture,spike_enabled);gfx_capture_mode(spike_enabled);
-     stage_city_profile_mode(spike_enabled);
+     stage_city_profile_mode(spike_enabled && !JGR_VIEW_CAPTURE);
      runtime_log("SPIKE_CAPTURE_CONFIG enabled=%d threshold_us=%u warmup_frames=%u history=%u bytes=%u\n",spike_enabled,SPIKE_CAPTURE_THRESHOLD_US,SPIKE_CAPTURE_WARMUP,SPIKE_CAPTURE_HISTORY,(unsigned)(sizeof spike_capture+sizeof spike_pending+sizeof spike_before+sizeof spike_text_buffer+sizeof spike_overlap_collision+sizeof spike_overlap_player+sizeof spike_overlap_traffic+stage_capture_bytes()+3*sizeof(GfxFrameSample)));}
-    runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled);
+    runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d manual_view_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled,JGR_VIEW_CAPTURE);
     if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
     runtime_log("BOOT audio\n");
@@ -2994,6 +3011,23 @@ int main(int argc,char **argv)
         audio_message_collect();
         hang_mark(HANG_PROFILE);
         unsigned t0 = sceKernelGetSystemTimeLow(); float dt = (t0 - t_prev) * 1e-6f; if (dt > 0.1f) dt = 0.1f; t_prev = t0;
+#if JGR_RENDER_ISOLATION
+        /* A transition can bypass the gameplay capture safe point entirely.
+           Restore drawing before menus/another level use this GU context. */
+        if(isolation_run.active && (state!=1 || !L.loaded || !gamemode || title_mode || isolation_run.generation!=spike_generation)) {
+            isolation_cancel(&isolation_run);gfx_raster_probe(0,0);rival_probe_select(0);traffic_draw_probe_select(0);
+#if JGR_CITY_HUNT
+            stage_city_hunt_end();
+#endif
+#if JGR_CITY_SUBMISSION
+            stage_city_submit_select(NULL,0);
+#endif
+#if JGR_CITY_HYPOTHESES
+            stage_city_profile_select(0);
+#endif
+            isolation_stop_requested=isolation_last_slot=isolation_last_ok=0;
+        }
+#endif
         gfx_frame_start(t0);
         traffic_me_service(); /* retire slots in menus too; charged to LOGIC_OTHER */
         spike_log_start=spike_log_us;spike_bytes_start=spike_log_bytes;spike_calls_start=spike_log_calls;spike_profile_start=spike_profile_us;spike_ram_start=runtime_profile_collect_us;
@@ -3460,6 +3494,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                         m_mul(clip,proj,view);frustum_planes(clip,planes);
                         if(!L.err){endingplay_draw_sky(&ending,&camera,planes);
                             if(!L.zerr)stage_render_sector(&L.st,zone_of(&L.zones,camera.pos[0],camera.pos[1],camera.pos[2]));
+                            stage_draw_distance(&L.st,0.f);
                             stage_render_view(&L.st,camera.pos,camera.forward,1.f/proj[0],NULL);stage_draw(&L.st,planes,clip,0);}
                         if(L.sobst_ok)for(int i=0;i<L.nsobrec;i++){
                             int oi=L.sobrec[i].type,nt=L.sobst.h->n_obj/2;if(oi<0 || oi>=nt)continue;
@@ -4525,7 +4560,22 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if(destination==15){save_prompt_init(&save_prompt);save_error=0;save_return=3;state=10;}
             continue;
         } /* Result choreography is still partial. Fixtures never write progress. */
-        int render_bench_request=JGR_DIAGNOSTICS && viewer_select_state.stats && (pressed&PSP_CTRL_TRIANGLE);
+        int render_bench_request=JGR_DIAGNOSTICS && !JGR_VIEW_CAPTURE && viewer_select_state.stats && (pressed&PSP_CTRL_TRIANGLE);
+        if(JGR_VIEW_CAPTURE && viewer_select_state.stats && gamemode && !title_mode && !L.pause.active) {
+            /* Consume held input too: a capture press must never become a
+               spray action on subsequent frames while the button is down. */
+            unsigned held=pad.Buttons;
+#if JGR_GPU_REPLAY
+            if(pressed&PSP_CTRL_TRIANGLE)replay_button();
+            pressed&=~PSP_CTRL_TRIANGLE;held&=~PSP_CTRL_TRIANGLE;
+#elif JGR_RENDER_ISOLATION
+            if(pressed&PSP_CTRL_TRIANGLE)isolation_button();
+            pressed&=~PSP_CTRL_TRIANGLE;held&=~PSP_CTRL_TRIANGLE;
+#else
+            view_capture_button(&view_capture,PSP_CTRL_TRIANGLE,&pressed,&held);
+#endif
+            pad.Buttons=held;
+        }
         if(render_bench_request){pressed&=~PSP_CTRL_TRIANGLE;pad.Buttons&=~PSP_CTRL_TRIANGLE;}
         if (pressed & PSP_CTRL_SELECT) { gamemode ^= 1; if (!gamemode) { eye[0] = L.cam_eye[0]; eye[1] = L.cam_eye[1]; eye[2] = L.cam_eye[2]; yaw = L.cam_yaw; pitch = L.cam_pitch; } }
         viewer_controls(gamemode,pressed,pad.Buttons,&cullmode,&wire,&freeze,&vsync);
@@ -5736,7 +5786,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         float render_saved_cpu=cpu_avg;int render_bench_capture=0,render_bench_completed=0;
         int render_bench_available=gamemode && !title_mode && !scene_frozen && !L.pause.active && !L.ms.phase &&
            L.ms.active && !L.result.active && !L.final.loaded && !L.campaign_error;
-        if(JGR_DIAGNOSTICS && (render_bench_request || (render_bench_auto>0 && frames>=render_bench_auto)) && render_bench_available) {
+        if(JGR_DIAGNOSTICS && !JGR_VIEW_CAPTURE && (render_bench_request || (render_bench_auto>0 && frames>=render_bench_auto)) && render_bench_available) {
             render_bench_capture=render_bench_auto>0;render_bench_auto=0;render_bench_begin(&render_bench,pl->logic_tick);
             render_bench.detail=render_bench_detail_mode>=0 && render_bench_detail_mode<=RENDER_BENCH_PED_OCCLUSION_PROXIES ? render_bench_detail_mode:RENDER_BENCH_PED_OCCLUSION_PROXIES;
             if(render_bench.detail==RENDER_BENCH_PED_SHARED)render_bench.detail=RENDER_BENCH_PED_NATIVE;
@@ -5826,11 +5876,14 @@ render_bench_redraw:
                 runtime_log("SPIKE_FIXTURE phase=clean frame=%u armed_streak=%u delay_us=55000\n",frames,spike_capture.armed_streak);
                 sceKernelDelayThread(55000);
             }
-            gfx_prepare_frame();if(spike_check(&L,frames,spike_eligible,pad.Buttons))break;
+            gfx_prepare_frame();int captured=spike_check(&L,frames,spike_eligible,pad.Buttons);
+            if(captured==1)break;
+            if(captured==2){t_prev=sceKernelGetSystemTimeLow();frames++;continue;}
             if(spike_fixture==4 && (pad.Buttons&PSP_CTRL_HOME))
                 runtime_log("SPIKE_FIXTURE phase=home_rejected frame=%u fired=%u\n",frames,spike_capture.fired);
         }
         gfx_begin(); gfx_clear(L.id==2 && !L.sky.visible ? GCOLOR(0,0,0,255):stage_back_color(L.id)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
+        gfx_raster_scope(ISO_OTHER);
         /* Resolve the current city once, before queuing pedestrian poses.
            stage_draw consumes these same masks; no previous-frame occlusion. */
         if(!L.err) {
@@ -5847,6 +5900,7 @@ render_bench_redraw:
             {const float actor[3]={L.pl.x,L.pl.y,L.pl.z};
              stage_render_view(&L.st,eye,fwd,1.f/proj[0],actor);
              street_props_set_view(L.street_props,eye,fwd,1.f/proj[0]);}
+            stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? STAGE_CITY_FORWARD_LIMIT:0.f);
             stage_render_background(&L.st,L.sky.visible);
             stage_prepare_draw(&L.st,planes,clip,cullmode);
             stage_city_profile_end();
@@ -5877,6 +5931,7 @@ render_bench_redraw:
             unsigned prepare_started=JGR_PROFILE_CLOCK();
             prepare_gang_poses(&chars,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
+            chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
             prepare_started=JGR_PROFILE_CLOCK();
             npcs_prepare_poses(&L.npcs,&chars,people_err ? NULL:&people);
             npc_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
@@ -5973,6 +6028,7 @@ render_bench_redraw:
           stage_object_batch_end(&prop_batch);
         }
         FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
+        traffic_draw_probe_reset();
         if(!scene_frozen && L.traffic)traffic_draw_world(&L.traffic_models,&L.traffic->world,&range_view,planes);
         FPS_PROP_PHASE(FPS_PROP_COMBAT);
         if(!scene_frozen)enemycombat_draw(&L.combat,view,planes);
@@ -5983,7 +6039,9 @@ render_bench_redraw:
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0; draw_player(&chars,pchar,pl);
             FPS_PHASE(FPS_CPU_NPC_DRAW);
+            gfx_raster_scope(ISO_PEDS);
             npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
+            gfx_raster_scope(ISO_OTHER);
             FPS_PHASE(FPS_CPU_DRAW+GFX_ACTORS);
             CHAR_WORK_BEGIN(other_work);memset(rival_can_valid,0,sizeof rival_can_valid);memset(rival_drawn,0,sizeof rival_drawn);
             if (!cordon_err) police_draw_cordon(&L.police, &cordon);
@@ -6070,7 +6128,10 @@ render_bench_redraw:
                         chars_draw_vehicle(&chars,ch,root,motion,frame);
                     } else {
                         unsigned posed_before=chars_posed_serial();
-                        chars_draw_one_xf(&chars,ch,root,motion,frame);
+                        if(g->mode==1 && g->kind>=18 && g->kind<=20)rival_probe_begin(i,j,g->kind,ch);
+                        int actor_handled=chars_actor_me_draw(m,&chars,ch,root,motion,frame);
+                        if(!actor_handled)chars_draw_one_xf(&chars,ch,root,motion,frame);
+                        rival_probe_end(actor_handled);
                         if(i<64 && chars_posed_serial()!=posed_before) {
                             rival_drawn[i]=1; /* posed, so at least its bounds were on screen */
                             /* The paint mist reuses this draw's node 15 instead of posing the hierarchy again. */
@@ -6082,13 +6143,18 @@ render_bench_redraw:
                 }
             }
             CHAR_WORK_END(CHAR_WORK_OTHER,other_work);
+            chars_actor_me_finish();
             FPS_PHASE(FPS_CPU_PED_SUBMIT);
+            gfx_raster_scope(ISO_PEDS);
             chars_ped_me_submit(); /* completed ME pedestrian command lists, after the overlapping actor draws */
+            gfx_raster_scope(ISO_OTHER);
             FPS_PHASE(FPS_CPU_DRAW+GFX_ACTORS);
         }
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);
+        gfx_gpu_scope(GPU_FOCUS_PICKUPS);
         if (!cans_err && !L.gferr) cans_draw(&L.gf, &cans, &L.health_models, eye, planes,&objects);
+        gfx_gpu_scope(GPU_FOCUS_NONE);
         gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);
         gfx_profile_section(GFX_ACTORS);
         if(scene_frozen)sceneplay_draw(&L.scene,cherr ? 0:&chars);
@@ -6111,6 +6177,7 @@ render_bench_redraw:
         /* Effect models have the same conservative, animated owner bounds
            as actors. Keep their simulation/history running offscreen. */
         chars_world_frustum(planes);
+        gfx_gpu_scope(GPU_FOCUS_PLAYER_FX);
         if(!scene_frozen) {
             enemycombat_draw_player_fire(&L.combat,view,planes);
             draw_skate_effects(pl);
@@ -6120,6 +6187,7 @@ render_bench_redraw:
             player_scene_matrix(pl->water.splash_position,angles,scale,matrix);
             chars_draw_effect(&L.water_splash,0,matrix,pl->water.splash_frame,1.f);
         }
+        gfx_gpu_scope(GPU_FOCUS_PAINT_FX);
         if(!scene_frozen && !paintfx_err)for(int i=0;i<L.ngangs;i++) {
             float mist[16];Gang *g=&L.gangs[i];
             /* A rival not drawn this frame (view gate or frustum) sprays off screen:
@@ -6127,14 +6195,16 @@ render_bench_redraw:
             if(i<64 && !rival_drawn[i] && g->active && g->mode==1 && g->state==2 && g->kind>=18 && g->kind<=20)continue;
             if(rival_spray_matrix(g,&chars,gang_model(g->kind),i<64 && rival_can_valid[i] ? rival_can_matrix[i]:NULL,mist))
                 /* 0dfa7c: effect slot 0, fixed frame +130 initialized to 0. */
-                chars_draw_effect(&paintfx,0,mist,0.f,1.f);
+                chars_draw_fixed_effect(&paintfx,0,mist,0.f,1.f);
         }
         if(!scene_frozen && !title_mode && !L.gferr) {
             const unsigned short *art[3]={L.city_tags.art[0],L.city_tags.art[1],L.city_tags.art[2]};
             if(L.final.loaded){art[0]=L.final_art.small;art[1]=NULL;art[2]=L.final_art.large;}
             spray_bubble_draw(&pl->effects.bubble,art,view);
         }
+        gfx_gpu_scope(GPU_FOCUS_PLAYER_FX);
         for (int i=0;i<L.nrv;i++) if (L.rv[i].active) draw_skate_effects(&L.rv[i].pl);
+        gfx_gpu_scope(GPU_FOCUS_NONE);
         chars_world_frustum(NULL);
         /* All arrow owners share this bank, including encounters and Goji.
            Defer until EVENT retirement to preserve the intro allocation. */
@@ -6146,17 +6216,22 @@ render_bench_redraw:
         L.tag_arrows_drawn=0;
         if (!L.gferr) {
             if(L.final.loaded) {
+                gfx_gpu_scope(GPU_FOCUS_WORLD_TAGS);
                 if(!scene_frozen)finaltags_draw(&L.final.tags,&L.gf,&L.final_art);
+                gfx_gpu_scope(GPU_FOCUS_ARROWS);
                 L.tag_arrows_drawn=graffiti_arrows_draw_final(&L.tag_arrows,L.final.tags.objects,&L.gf,view,title_mode || scene_frozen);
             } else {
                 gfx_profile_section(GFX_TAGS);
+                gfx_gpu_scope(GPU_FOCUS_WORLD_TAGS);
                 citytags_draw_view(&L.city_tags,&L.gf,&objects);
                 gfx_profile_section(GFX_EFFECTS);
+                gfx_gpu_scope(GPU_FOCUS_ARROWS);
                 L.tag_arrows_drawn=graffiti_arrows_draw_view(&L.tag_arrows,&L.gf,view,eye,title_mode || scene_frozen,&objects);
             }
         }
         /* 069a7c's source actor flags decide whether an event-0c rival
            has a GF; 019cfc uses that actor's PLAY +74 arrow descriptor. */
+        gfx_gpu_scope(GPU_FOCUS_ACTOR_TAGS);
         if(!title_mode && !scene_frozen && L.mrec)
             for(int i=0;i<L.nrv;i++) {
                 const struct Rival *r=L.rv+i;
@@ -6167,11 +6242,13 @@ render_bench_redraw:
                 if(autopilot && !(frames%60))runtime_log("RIVAL_VIEW frame=%d slot=%d character=%d segment=%d started=%d record=%d position=%.6f,%.6f,%.6f motion=%d stroke=%u reveal=%u digits=%d depth=%.6f\n",
                     frames,r->slot,r->chr,r->seg,r->started,r->play.pos,r->pl.x,r->pl.y,r->pl.z,r->pl.logical_motion,o?o->progress.stroke:0,o?o->progress.reveal:0,digits,
                     view[8]*root[3]+view[9]*root[7]+view[10]*root[11]+view[11]);
+                gfx_gpu_scope(GPU_FOCUS_ARROWS);
                 if(!r->tagged)L.tag_arrows_drawn+=graffiti_arrow_draw_at(&L.tag_arrows,graffiti_arrow_skater(r->chr),root,view,1,r->arrow_frame);
+                gfx_gpu_scope(GPU_FOCUS_ACTOR_TAGS);
                 if(!cherr && o) {
                     if((unsigned)r->table<3 && L.rival_route[r->table].image)
-                        gfo_draw_actor_pose(o,L.object_graffiti_texture,r->started ? r->tag_pose:r->pl.pose,root);
-                    else gfo_draw_actor(o,L.object_graffiti_texture,&chars,MODEL_OF_CHAR[r->chr],r->pl.motion,r->pl.frame,root);
+                        gfo_draw_actor_pose_clipped(o,L.object_graffiti_texture,r->started ? r->tag_pose:r->pl.pose,root,planes);
+                    else gfo_draw_actor_clipped(o,L.object_graffiti_texture,&chars,MODEL_OF_CHAR[r->chr],r->pl.motion,r->pl.frame,root,planes);
                 }
             }
         if(!cherr && !scene_frozen)for(int i=0;i<L.ngangs;i++) {
@@ -6184,7 +6261,9 @@ render_bench_redraw:
                 int arrow=gang_graffiti_arrow(g,member);
                 if(!title_mode && arrow>=0) {
                     {
+                        gfx_gpu_scope(GPU_FOCUS_ARROWS);
                         int drawn=graffiti_arrow_draw_object(&L.tag_arrows,o,root,view,0,g->arrow_frame,0);
+                        gfx_gpu_scope(GPU_FOCUS_ACTOR_TAGS);
                         L.tag_arrows_drawn+=drawn;
                         /* 06e074 advances its shared owner clock AFTER each
                            eligible member draw, unlike the static task. */
@@ -6193,10 +6272,11 @@ render_bench_redraw:
                 }
                 if(!(gang_graffiti_policy(g,member)&GANG_TAG_DRAW))continue;
                 float frame=g->mode==7 && member->secondary_anim>=14 && member->secondary_anim<=16 ? member->secondary_frame:member->frame;
-                gfo_draw_actor(o,L.object_graffiti_texture,&chars,ch,gang_motion(g,member,ch),frame,root);
+                gfo_draw_actor_clipped(o,L.object_graffiti_texture,&chars,ch,gang_motion(g,member,ch),frame,root,planes);
             }
         }
         chars_arrow_projection(NULL);
+        gfx_gpu_scope(GPU_FOCUS_NONE);
         /* Warm the averages during the hold so opening the overlay shows
            current readings. These coarse clocks are independent of the
            detailed per-actor/triangle profiler in every build. */
@@ -6425,15 +6505,64 @@ render_bench_redraw:
         if (dbg) snprintf(buf, sizeof buf, "%4.1f MS %3.0f FPS  CPU %3.1f  OBJ %d TRI %d  %s  BUSTED %d", ms_avg, fps, cpu_avg, L.st.drawn_obj, L.st.drawn_tris, gamemode ? (pl->grinding ? "GRIND" : pl->onground ? "GND" : "AIR") : "FREECAM", L.hits);
         if (dbg) font_draw(8, 26, 1, GCOLOR(220, 220, 220, 255), buf);
         if(dbg) {
-            if(JGR_DIAGNOSTICS && render_bench_available)font_draw(8,80,1,GCOLOR(180,220,255,255),"TRIANGLE: BENCHMARK THIS VIEW");
+            if(JGR_VIEW_CAPTURE && render_bench_available) {
+#if JGR_GPU_REPLAY
+                if(gfx_replay_busy())snprintf(buf,sizeof buf,"GPU REPLAY - BRIEF PAUSE - START CANCELS");
+                else if(replay_requested)snprintf(buf,sizeof buf,"HOLD STILL: WAITING FOR 32 LIVE FRAMES");
+                else snprintf(buf,sizeof buf,"TRIANGLE: COMPARE LIVE / PREPARED GPU");
+                font_draw(8,80,1,GCOLOR(180,220,255,255),buf);
+                if(replay_last_slot)snprintf(buf,sizeof buf,"REPLAY %03u %s (ERROR %u)",replay_last_slot,replay_last_ok ? "SAVED":"INVALID / WRITE FAILED",replay_last_error);
+                else snprintf(buf,sizeof buf,"CAPTURE SLOW SPOT, THEN FAST SPOT");
+                font_draw(8,90,1,GCOLOR(180,220,255,255),buf);
+#elif JGR_RENDER_ISOLATION
+                #if JGR_TRAFFIC_TEST
+                if(isolation_run.active)snprintf(buf,sizeof buf,"TRAFFIC %u/%u %s - HOLD STILL",isolation_run.window+1,ISO_WINDOWS,isolation_mask(isolation_run.window) ? "DRAW OFF":"NORMAL");
+                else snprintf(buf,sizeof buf,"TRIANGLE: TRAFFIC DRAW TEST (~12 SECONDS)");
+#elif JGR_RIVAL_TEST
+                if(isolation_run.active)snprintf(buf,sizeof buf,"RIVAL TEST %u/%u %s - HOLD STILL",isolation_run.window+1,ISO_WINDOWS,isolation_mask(isolation_run.window) ? "DRAW OFF":"NORMAL");
+                else snprintf(buf,sizeof buf,"TRIANGLE: RIVAL DRAW TEST (~12 SECONDS)");
+#elif JGR_CITY_HUNT
+                if(isolation_run.active)snprintf(buf,sizeof buf,"CITY TEST %u/%u MAX - HOLD STILL",isolation_run.window+1,3+HUNT_SPLITS*5+5);
+                else snprintf(buf,sizeof buf,"TRIANGLE: FIND CITY COST (~1 MINUTE)");
+#elif JGR_GPU_FOCUS
+                if(isolation_run.active)snprintf(buf,sizeof buf,"GPU %u/%u %s",isolation_run.window+1,ISO_WINDOWS,isolation_name(isolation_mask(isolation_run.window)));
+                else snprintf(buf,sizeof buf,"TRIANGLE: FULL GPU TEST (~90 SECONDS)");
+#elif JGR_CITY_HYPOTHESES
+                if(isolation_run.active)snprintf(buf,sizeof buf,"CITY CPU %u/%u %s",isolation_run.window+1,ISO_WINDOWS,
+                    isolation_mask(isolation_run.window)==ISO_CITY_CLIP_TIMING ? "CLIPPING":isolation_mask(isolation_run.window) ? "MATERIAL/DRAW":"TIMERS OFF");
+                else snprintf(buf,sizeof buf,"TRIANGLE: TEST CITY CPU (~20 SECONDS)");
+#elif JGR_CITY_SUBMISSION
+                if(isolation_run.active)snprintf(buf,sizeof buf,"CITY TEST %u/%u %s",isolation_run.window+1,ISO_WINDOWS,
+                    isolation_mask(isolation_run.window)==ISO_CITY_BYPASS ? "DRAW OFF":isolation_mask(isolation_run.window) ? "PIXELS OFF":"NORMAL");
+                else snprintf(buf,sizeof buf,"TRIANGLE: TEST CITY DRAW (~20 SECONDS)");
+#else
+                if(isolation_run.active)snprintf(buf,sizeof buf,"TEST %u/%u %s - HOLD STILL",isolation_run.window+1,ISO_WINDOWS,isolation_name(isolation_mask(isolation_run.window)));
+                else snprintf(buf,sizeof buf,"TRIANGLE: TEST THIS VIEW (~20 SECONDS)");
+#endif
+                font_draw(8,80,1,GCOLOR(180,220,255,255),buf);
+                if(isolation_run.active)snprintf(buf,sizeof buf,JGR_CITY_HYPOTHESES ? "HOLD STILL. TRIANGLE: CANCEL":"OBJECTS WILL DISAPPEAR. TRIANGLE: CANCEL");
+                else if(isolation_last_slot)snprintf(buf,sizeof buf,"TEST %03u %s",isolation_last_slot,isolation_last_ok ? (isolation_run.cancelled ? "CANCELLED - PARTIAL LOG SAVED":"SAVED - READY FOR NEXT VIEW"):"WRITE FAILED - RETRY");
+                else snprintf(buf,sizeof buf,isolation_run.cancelled ? "TEST CANCELLED - TRIANGLE TO RETRY":"STAY IN THE SLOW SPOT UNTIL TEST SAVED");
+                font_draw(8,90,1,GCOLOR(180,220,255,255),buf);
+#else
+                if(view_capture.remaining)snprintf(buf,sizeof buf,"RECORDING VIEW - HOLD STILL (%u)",view_capture.remaining);
+                else snprintf(buf,sizeof buf,"TRIANGLE: CAPTURE VIEW - HOLD STILL");
+                font_draw(8,80,1,GCOLOR(180,220,255,255),buf);
+                if(view_capture.cancelled)snprintf(buf,sizeof buf,"WAIT 2 SECONDS IN GAMEPLAY, THEN RETRY");
+                else if(view_capture.last_slot)snprintf(buf,sizeof buf,"VIEW %03u %s",view_capture.last_slot,view_capture.last_ok ? "SAVED - READY FOR NEXT VIEW":"WRITE FAILED - RETRY");
+                else snprintf(buf,sizeof buf,"CAPTURE SLOW VIEW, THEN FAST VIEW");
+                font_draw(8,90,1,GCOLOR(180,220,255,255),buf);
+#endif
+            } else if(JGR_DIAGNOSTICS && render_bench_available)font_draw(8,80,1,GCOLOR(180,220,255,255),"TRIANGLE: BENCHMARK THIS VIEW");
             if(vfpu_scope_valid)snprintf(buf,sizeof buf,"VFPU PATHS ~%.2f MS  %.1f%% OF 30FPS BUDGET",vfpu_scope_ms,vfpu_budget30_pct);
             else snprintf(buf,sizeof buf,"VFPU PATHS: DETAILED TIMING UNAVAILABLE");
             font_draw(8,36,1,GCOLOR(180,220,255,255),buf);
             int me_status=audio_me_status();
-            const char *me_text=me_status==AUDIO_ME_FULL ? "ME ON - FULL AUDIO":
-                me_status==AUDIO_ME_REVERB ? "ME ON - REVERB ONLY":"ME OFF - CPU AUDIO";
+            const char *me_text=me_status==AUDIO_ME_FULL ? "AUDIO: FULL MIX ON ME":
+                me_status==AUDIO_ME_RETRY ? "AUDIO: ME REVERB - MIX RETRY PENDING":
+                me_status==AUDIO_ME_REVERB ? "AUDIO: ME REVERB / CPU MIX":"AUDIO: CPU MIX";
             unsigned me_color=me_status==AUDIO_ME_FULL ? GCOLOR(100,255,140,255):
-                me_status==AUDIO_ME_REVERB ? GCOLOR(255,210,100,255):GCOLOR(255,120,120,255);
+                me_status!=AUDIO_ME_OFF ? GCOLOR(255,210,100,255):GCOLOR(255,120,120,255);
             font_draw(8,46,1,me_color,me_text);
             if(!JGR_DIAGNOSTICS)snprintf(buf,sizeof buf,"ME POSE TIMING UNAVAILABLE");
             else if(pose_me_last)snprintf(buf,sizeof buf,"ME POSES ON  JOIN %.2f MS",pose_wait_last);

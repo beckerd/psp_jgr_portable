@@ -40,8 +40,10 @@
 #ifdef __PSP__
 #include <pspiofilemgr.h>
 #include <pspdebug.h>
+#include <pspdisplay.h>
 #include <pspthreadman.h>
 #include <psppower.h>
+#include "gfx_buffer.h"
 #endif
 
 #define MANIFEST_NAME "data/assets/assets-manifest.txt"
@@ -454,8 +456,8 @@ const char *portable_assets_error(int status)
    the separately prepared original warning without overlays. Neither image
    is embedded in the executable or requires disc access during boot. */
 #define SETUP_WIDTH 480
-#define SETUP_HEIGHT 272
-#define SETUP_STRIDE 512
+#define SETUP_HEIGHT GFX_BUFFER_HEIGHT
+#define SETUP_STRIDE GFX_BUFFER_WIDTH
 #define SETUP_BACKGROUND "data/setup/background.jbg"
 #define STARTUP_WARNING "data/setup/startup-warning.jbg"
 #define SETUP_BACKGROUND_BYTES (SETUP_WIDTH*SETUP_HEIGHT*2u)
@@ -469,6 +471,7 @@ const char *portable_assets_error(int status)
 extern unsigned char msx[]; /* libpspdebug's 8x8 font */
 static uint16_t *screen_background;
 static volatile unsigned screen_active;
+static int screen_startup_pending;
 static const PortableAssetsResult *screen_asset_result;
 static uint64_t screen_started;
 static unsigned screen_tick,screen_log_tick;
@@ -610,14 +613,27 @@ static void screen_bar(unsigned percent)
 void portable_assets_show_startup(void)
 {
     screen_background_load_path(STARTUP_WARNING);
-    pspDebugScreenInit();
-    pspDebugScreenEnableBackColor(0);
+    /* Publish into GU's initial FRONT buffer, in its actual pixel format.
+       The setup debug UI is 8888 at offset zero; displaying those bytes as
+       5650 at GU's smaller front offset enlarged and recoloured the image.
+       The first game frame renders into offset zero without touching this
+       picture, and only replaces it once the normal completed-frame swap runs. */
+    volatile unsigned char *front=(volatile unsigned char *)JGR_PORTABLE_SCREEN_VRAM+GFX_DISPLAY_OFFSET;
     for(int y=0;y<SETUP_HEIGHT;y++)for(int x=0;x<SETUP_WIDTH;x++) {
         unsigned p=screen_background ? screen_background[y*SETUP_WIDTH+x]:0;
+#if JGR_COLOR_16BIT
+        ((volatile uint16_t *)front)[y*SETUP_STRIDE+x]=(uint16_t)p;
+#else
         unsigned r=p&31,g=(p>>5)&63,b=p>>11;
         r=(r<<3)|(r>>2);g=(g<<2)|(g>>4);b=(b<<3)|(b>>2);
-        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=0xff000000u|(b<<16)|(g<<8)|r;
+        ((volatile uint32_t *)front)[y*SETUP_STRIDE+x]=0xff000000u|(b<<16)|(g<<8)|r;
+#endif
     }
+    sceDisplaySetMode(0,SETUP_WIDTH,SETUP_HEIGHT);
+    sceDisplaySetFrameBuf((const void *)front,SETUP_STRIDE,
+        JGR_COLOR_16BIT ? PSP_DISPLAY_PIXEL_FORMAT_565:PSP_DISPLAY_PIXEL_FORMAT_8888,
+        PSP_DISPLAY_SETBUF_NEXTVSYNC);
+    screen_startup_pending=1;
     /* No heading, countdown or minimum display time. The image is in VRAM;
        keep no allocation or callback ownership during table loading. */
     screen_background_free();
@@ -813,6 +829,7 @@ int portable_assets_bootstrap(void)
     assets_ready=0;app_root_length=0;
 #ifdef __PSP__
     save_root_length=0;
+    int restore_startup=screen_startup_pending;screen_startup_pending=0;
 #endif
     if(setup_exit_requested)return PORTABLE_ASSETS_CANCELLED;
     if(getcwd(app_root,sizeof app_root)){
@@ -945,6 +962,10 @@ int portable_assets_bootstrap(void)
     /* Setup pixels already reside in VRAM. Release the temporary 255KiB
        image on both success and failure, before any game loaders run. */
     screen_background_free();
+    /* A game boot that needed verification has overwritten the original
+       warning with the 8888 setup UI. Restore the game-format front buffer.
+       The converter alone never requested the warning and keeps its UI. */
+    if(!status && restore_startup){portable_assets_show_startup();screen_startup_pending=0;}
     return status;
 #else
     return portable_assets_init(&result,NULL);

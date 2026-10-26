@@ -1,9 +1,11 @@
-/* ME call graph: scalar math, immutable assets, private job/output only. */
+/* ME call graphs: scalar math, immutable assets, private job/output only. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 #include "ped_render_job.h"
 #include "pose_sample.h"
+#include "float_bits.h"
+#include "actor_render_job.inc"
 static void command(PedMeJob *j,PedMeEntry *e,unsigned op,unsigned arg)
 {e->commands[j->words++]=(op<<24)|(arg&0xffffffu);}
 static void address(PedMeJob *j,PedMeEntry *e,unsigned op,const void *p)
@@ -44,7 +46,7 @@ static int bounds(PedMeJob *j,PedMeEntry *e,const PedNativePlan *p)
 static void truncate_matrix(float *m)
 {
 #ifdef __PSP__
-    for(unsigned i=0;i<12;i++){unsigned bits;memcpy(&bits,m+i,4);bits&=0xffffff00u;memcpy(m+i,&bits,4);}
+    for(unsigned i=0;i<12;i++)m[i]=jgr_float_from_bits(jgr_float_bits(m[i])&0xffffff00u);
 #else
     (void)m;
 #endif
@@ -86,7 +88,7 @@ int ped_render_step(PedMeJob *j)
             unsigned b=j->bone;CharPose pose;float local[16];chars_sample_prepared(&j->cursor,b,&pose);
             chars_local_matrix(local,pose.ev,pose.pos,pose.ang,pose.scl);
             int parent=j->cursor.bones[b].parent-(int)ch->bone0;
-            chars_affine_multiply(j->mats[b],parent>=0 ? j->mats[parent]:j->root,local);
+            chars_affine_multiply_distinct(j->mats[b],parent>=0 ? j->mats[parent]:j->root,local);
         }
         if(j->bone==p->nbones)j->phase=2;
         return 0;
@@ -100,12 +102,19 @@ int ped_render_step(PedMeJob *j)
     if(j->phase==3) {
         const PedNativePoint *positions=(const void *)(blob+p->positions);
         const PedNativeRun *runs=(const void *)(blob+p->runs);
-        for(unsigned work=0;work<64 && j->run<p->nruns;work++) {
-            const PedNativeRun *r=runs+j->run;unsigned i=r->first+j->point;
-            const float *m=j->mats[r->owner],*v=&positions[i].x;PedNativePoint *w=j->world+i;
-            w->x=m[0]*v[0]+m[1]*v[1]+m[2]*v[2]+m[3];w->y=m[4]*v[0]+m[5]*v[1]+m[6]*v[2]+m[7];
-            w->z=m[8]*v[0]+m[9]*v[1]+m[10]*v[2]+m[11];w->w=0;
-            if(++j->point==r->count){j->run++;j->point=0;}
+        for(unsigned work=0;work<64 && j->run<p->nruns;) {
+            const PedNativeRun *r=runs+j->run;
+            unsigned n=r->count-j->point;if(n>64-work)n=64-work;
+            unsigned first=r->first+j->point;const float *m=j->mats[r->owner];
+            /* A run has one owner. Keep its descriptor/matrix outside the
+               point loop, retaining the same 64-point audio yield bound. */
+            for(unsigned at=first;at<first+n;at++) {
+                const float *v=&positions[at].x;PedNativePoint *w=j->world+at;
+                w->x=m[0]*v[0]+m[1]*v[1]+m[2]*v[2]+m[3];w->y=m[4]*v[0]+m[5]*v[1]+m[6]*v[2]+m[7];
+                w->z=m[8]*v[0]+m[9]*v[1]+m[10]*v[2]+m[11];w->w=0;
+            }
+            work+=n;j->point+=n;
+            if(j->point==r->count){j->run++;j->point=0;}
         }
         if(j->run==p->nruns)j->phase=4;
         return 0;

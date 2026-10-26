@@ -30,7 +30,7 @@ static inline unsigned viewer_select_pressed(ViewerSelect *s,unsigned buttons,
 {
     pressed&=~PSP_CTRL_SELECT;
     if(viewer_select(s,buttons,now))
-        pressed|=JGR_DIAGNOSTICS ? PSP_CTRL_SELECT:PSP_CTRL_START;
+        pressed|=(JGR_DIAGNOSTICS && !JGR_VIEW_CAPTURE) ? PSP_CTRL_SELECT:PSP_CTRL_START;
     return pressed;
 }
 

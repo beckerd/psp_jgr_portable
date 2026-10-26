@@ -167,6 +167,11 @@ fail:
 }
 int me_stop(void)
 {
+    if(!exiting && !suspended && !profile.stops++) {
+        profile.stop_caller=(unsigned)__builtin_return_address(0);
+        profile.stop_us=sceKernelGetSystemTimeLow();
+        profile.stop_function=shared ? shared->func:0;
+    }
     online=0;
     if(!shared || module<0 || shared->boot_status!=1)return 1;
     shared->stop=1;JGR_ME_SYNC();
@@ -234,6 +239,8 @@ int me_shutdown(void)
     }
     return fenced;
 }
+void me_profile_snapshot(MeProfile *out)
+{*out=profile;out->available=me_available();}
 void me_profile_read(MeProfile *out)
 {
     *out=profile;out->available=me_available();

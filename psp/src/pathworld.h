@@ -64,12 +64,25 @@ void pathworld_profile_totals(PathWorldProfile *); /* current interval; does not
 /* Materialize the exact current/prior boxes after a conservative gate. */
 int pathworld_body_prepare(PathWorld *,unsigned handle);
 typedef struct {unsigned handle;float distance;SourceActorContact contact;} PathBodyHit;
+/* One immutable world sample, shared by the player's limb queries. Reset
+   before every sample; never retain across a tick, release or body edit.
+   Direct-map collisions only redo preparation, never discard contacts. */
+#define PATH_BODY_QUERY_SLOTS 8
+typedef struct {
+    unsigned handles[PATH_BODY_QUERY_SLOTS];
+    SourceBodyBoxPrepared boxes[PATH_BODY_QUERY_SLOTS];
+} PathBodyQuery;
+static inline void pathworld_body_query_begin(PathBodyQuery *query)
+{memset(query->handles,0,sizeof query->handles);}
 /* Ordered, generation-checked handles valid for this sample (not a temporal
    cache). Bounds contain all submitted sphere centres +/- twice their radii. */
 unsigned pathworld_body_candidates(const PathWorld *,const float low[3],const float high[3],unsigned handles[PATHWORLD_CAPACITY]);
 int pathworld_candidate_contacts(const PathWorld *,const unsigned *handles,unsigned count,
     const float sphere[4],const float center[3],const float previous[3],unsigned flags,
     unsigned layer,unsigned accepts,PathBodyHit *,unsigned capacity);
+int pathworld_candidate_contacts_prepared(const PathWorld *,const unsigned *handles,unsigned count,
+    const float sphere[4],const float center[3],const float previous[3],unsigned flags,
+    unsigned layer,unsigned accepts,PathBodyHit *,unsigned capacity,PathBodyQuery *);
 /* Original box/sphere dispatch and per-recipient contact payload. The caller
    supplies an actual source actor sphere/center/history; not guessed player
    capsule dimensions. Complete capsule/slip dispatch is a separate consumer. */

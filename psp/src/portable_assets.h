@@ -41,8 +41,8 @@ typedef struct {
 int portable_assets_init(PortableAssetsResult *result,
                         void (*progress)(unsigned,unsigned,const char *));
 int portable_assets_bootstrap(void);
-/* A single pre-GU frame of the user-prepared original warning, without added
-   text or delay. Releases pixels immediately; no verification/logging/disc IO. */
+/* A pre-GU frame in the renderer's front-buffer format/location, without
+   added text or delay. Releases pixels immediately; no verification/logging/disc IO. */
 void portable_assets_show_startup(void);
 /* Setup callback thread: elapsed-time display only, no file I/O. Disabled
    before freeing setup pixels or handing control to the game. */

@@ -24,4 +24,12 @@ void chars_ped_me_submit(void);
 void chars_ped_me_mode(int enabled);
 void chars_ped_me_profile(unsigned out[5]); /* recorded submitted fallbacks wait_us submit_us */
 void chars_ped_occlusion_profile(unsigned out[2]); /* tested hidden; main-thread commit */
+/* Current-frame ordinary encounter actors; draw only polls. An unavailable
+   result returns zero for the normal CPU renderer, never a stale pose. */
+int chars_actor_me_prepare(const void *owner,Chars *,int,const float root[16],int,float);
+void chars_actor_me_kick(void);
+void chars_actor_me_finish(void); /* cancel unused work without joining */
+int chars_actor_me_draw(const void *owner,Chars *,int,const float root[16],int,float);
+void chars_actor_me_totals(unsigned out[8]); /* queued drawn culled late unavailable prepare_us submit_us drain_us */
+void chars_actor_me_vertex_totals(unsigned out[6]); /* actors vertices gpu_weight_slots_avoided draws command_words vertex_bytes */
 #endif

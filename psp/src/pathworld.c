@@ -314,9 +314,9 @@ unsigned pathworld_body_candidates(const PathWorld *w,const float low[3],const f
     return n;
 }
 
-int pathworld_candidate_contacts(const PathWorld *w,const unsigned *handles,unsigned count,const float sphere[4],
+int pathworld_candidate_contacts_prepared(const PathWorld *w,const unsigned *handles,unsigned count,const float sphere[4],
     const float center[3],const float previous[3],unsigned flags,
-    unsigned layer,unsigned accepts,PathBodyHit *hits,unsigned capacity)
+    unsigned layer,unsigned accepts,PathBodyHit *hits,unsigned capacity,PathBodyQuery *query)
 {
     if(!w || !sphere || !center || !previous || !hits || !capacity)return 0;
     for(int j=0;j<4;j++)if(!isfinite(sphere[j]))return 0;
@@ -337,7 +337,17 @@ int pathworld_candidate_contacts(const PathWorld *w,const unsigned *handles,unsi
         float d[3];for(int j=0;j<3;j++)d[j]=p->body_bounds[j]-sphere[j];
         /* 2711a4's bounding-sphere rejection. */
         float radii=p->body_bounds[3]+sphere[3];
-        if(!(radii>body_length(d)) || !source_body_box_sphere(p->body,sphere))continue;
+        if(!(radii>body_length(d)))continue;
+        if(query) {
+            unsigned slot=p->task.handle&(PATH_BODY_QUERY_SLOTS-1);
+            SourceBodyBoxPrepared *box=query->boxes+slot;
+            if(query->handles[slot]!=p->task.handle) {
+                /* Deferred geometry is materialized above, before any
+                   query-independent face/edge terms can be cached. */
+                source_body_box_prepare(box,p->body);query->handles[slot]=p->task.handle;
+            }
+            if(!source_body_box_sphere_prepared(box,sphere))continue;
+        } else if(!source_body_box_sphere(p->body,sphere))continue;
         PathBodyHit hit;hit.handle=p->task.handle;
         hit.distance=source_actor_contact(&hit.contact,center,previous,flags,p->body_center,p->body_old_center,p->body_flags);
         if(n==capacity && !(hits[n-1].distance>hit.distance))continue;
@@ -347,6 +357,11 @@ int pathworld_candidate_contacts(const PathWorld *w,const unsigned *handles,unsi
     }
     return (int)n;
 }
+
+int pathworld_candidate_contacts(const PathWorld *w,const unsigned *handles,unsigned count,const float sphere[4],
+    const float center[3],const float previous[3],unsigned flags,
+    unsigned layer,unsigned accepts,PathBodyHit *hits,unsigned capacity)
+{return pathworld_candidate_contacts_prepared(w,handles,count,sphere,center,previous,flags,layer,accepts,hits,capacity,NULL);}
 
 int pathworld_sphere_contacts(const PathWorld *w,const float sphere[4],
     const float center[3],const float previous[3],unsigned flags,

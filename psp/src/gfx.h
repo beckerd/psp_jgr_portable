@@ -1,5 +1,7 @@
 #ifndef GFX_H
 #define GFX_H
+#include "gpu_focus.h"
+#include "gpu_replay.h"
 
 /* GU bring-up and frame management. 3D state is the default inside a
  * frame; switch to 2D (HUD, sky gradient) with gfx_mode2d(). Adapted
@@ -66,7 +68,24 @@ typedef struct {
     unsigned list_bytes,list_capacity,overlap_logic_us;
     unsigned section_us[GFX_SECTIONS],logic_section_us[LOGIC_SECTIONS];
     unsigned overlap_section_us[LOGIC_SECTIONS];
+    unsigned probe_token,probe_mask,gpu_list_begin_us,gpu_tail_us;
+    unsigned gpu_finish_us,gpu_finish_seen,gpu_fence_begin_us;
+#if JGR_GPU_FOCUS
+    GpuFocusWork gpu_focus;
+#endif
 } GfxFrameSample;
+/* Diagnostic scissor only; never changes simulation/ME scheduling. */
+void gfx_raster_probe(int enabled,unsigned mask);
+void gfx_raster_scope(unsigned category);
+void gfx_raster_override(int masked); /* diagnostic city batch scope */
+void gfx_raster_tag(unsigned tag); /* completed-frame selector identity */
+#if JGR_GPU_FOCUS
+void gfx_gpu_scope(unsigned group); /* ordered effects subpass, no clocks */
+#elif JGR_GPU_REPLAY
+#define gfx_gpu_scope(group) gfx_replay_scope(GFX_EFFECTS,group)
+#else
+#define gfx_gpu_scope(group) ((void)0)
+#endif
 void gfx_capture_mode(int enabled);
 int gfx_capture_latest(GfxFrameSample *out);
 int gfx_capture_submitted(GfxFrameSample *out);

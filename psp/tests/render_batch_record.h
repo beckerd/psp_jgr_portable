@@ -10,6 +10,7 @@ static void record_reset(void)
     memset(&gu,0,sizeof gu);memset(gu_bones,0,sizeof gu_bones);
     memset(gu_matrices,0,sizeof gu_matrices);memset(gu_alpha,0,sizeof gu_alpha);
     memset(gu_clut_mode,0,sizeof gu_clut_mode);gu_clut=NULL;gu_clut_blocks=0;
+    gu_depthoffset=0;
     memset(gu_uv_offset,0,sizeof gu_uv_offset);gu_used=0;
     memset(gum_matrices,0,sizeof gum_matrices);memset(gum_dirty,0,sizeof gum_dirty);
     gum_mode=GU_MODEL;gum_depth=0;sceGumLoadIdentity();sceGumUpdateMatrix();
@@ -20,9 +21,13 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
 {
     assert(primitive==GU_TRIANGLES && count%3==0);
     if(!count)return;
+#ifdef JGR_TEST_DRAW_OBSERVER
+    JGR_TEST_DRAW_OBSERVER(primitive,format,count,indices,vertices);
+#endif
     draw_calls++;draw_triangles+=count/3;
     record_bytes(&primitive,sizeof primitive);record_bytes(&format,sizeof format);record_bytes(&count,sizeof count);
     record_bytes(gu.enabled,sizeof gu.enabled);record_bytes(&gu.depthmask,sizeof gu.depthmask);
+    record_bytes(&gu_depthoffset,sizeof gu_depthoffset);
     if(gu.enabled[GU_CULL_FACE])record_bytes(&gu.frontface,sizeof gu.frontface);
     if(gu.enabled[GU_BLEND]) {
         record_bytes(&gu.op,sizeof gu.op);record_bytes(&gu.src,sizeof gu.src);record_bytes(&gu.dst,sizeof gu.dst);

@@ -9,6 +9,7 @@ OBJS = $(patsubst %.c,%.o,$(GAME_SOURCES))
 OBJS += src/savedata_imports.o
 DIAGNOSTICS ?= 0
 FPS_LOGGING ?= 0
+VIEW_CAPTURE ?= 0
 DEVICE_SETUP ?= 1
 # Incomplete installer plans are permitted only for local converter development.
 INSTALLER_DEVELOPMENT ?= 0
@@ -19,6 +20,7 @@ REPLAY_PROFILE_INPUTS = ../tools/portable/replay_identity.py $(if $(filter nativ
 CFLAGS = -O2 -G0 -Wall -std=gnu99 -ffp-contract=off -g
 CFLAGS += -fstack-usage -Werror=frame-larger-than=24576 -MMD -MP
 CFLAGS += -DJGR_DIAGNOSTICS=$(DIAGNOSTICS) -DJGR_FPS_LOGGING=$(FPS_LOGGING) -DJGR_PORTABLE_ASSETS=1
+CFLAGS += -DJGR_VIEW_CAPTURE=$(VIEW_CAPTURE)
 CFLAGS += -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=$(DEVICE_SETUP)
 CFLAGS += -include src/portable_assets.h $(JGR_EXTRA_CFLAGS)
 src/savedata_imports.o: src/savedata_imports.S
@@ -26,6 +28,9 @@ src/savedata_imports.o: src/savedata_imports.S
 src/main.o: CFLAGS += -Werror=frame-larger-than=12288
 src/audio_job.o src/reverb_job.o: CFLAGS += -fno-builtin
 LDFLAGS += -Wl,--wrap=sceGeListUpdateStallAddr,--wrap=sceGuGetMemory
+ifneq ($(filter -DJGR_GPU_REPLAY=1,$(JGR_EXTRA_CFLAGS)),)
+LDFLAGS += -Wl,--wrap=sceGuDrawArray,--wrap=sceGuCallList
+endif
 LIBS = -lpspgum -lpspgu -lpspaudiolib -lpspaudio -lpsppower -lm
 BUILD_PRX = 1
 PSP_FW_VERSION = 660

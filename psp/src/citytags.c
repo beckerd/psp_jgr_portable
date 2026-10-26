@@ -16,7 +16,7 @@ static unsigned cw_word(const unsigned char *p){unsigned v;memcpy(&v,p,4);return
 static int cw_finite(const void *p,unsigned n)
 {const unsigned char *b=p;for(unsigned i=0;i<n;i++){float f;memcpy(&f,b+i*4,4);if(!isfinite(f))return 0;}return 1;}
 void citytags_free(CityTags *t)
-{gfx_wait_idle();free(t->mesh);free(t->image);for(unsigned i=0;i<3;i++)free(t->art[i]);free(t->mask);memset(t,0,sizeof *t);}
+{gfx_wait_idle();free(t->draw_cache);free(t->mesh);free(t->image);for(unsigned i=0;i<3;i++)free(t->art[i]);free(t->mask);memset(t,0,sizeof *t);}
 int citytags_bind(CityTags *out,const void *image,unsigned size,const Graffiti *g,unsigned stage)
 {
     const unsigned char *b=image;
@@ -46,6 +46,7 @@ int citytags_bind(CityTags *out,const void *image,unsigned size,const Graffiti *
         mesh[i]=t;at+=bytes;
     }
     if(at!=size)goto bad;
+    free(out->draw_cache);out->draw_cache=NULL;
     free(out->mesh);out->mesh=mesh;out->count=g->n;out->worldspace=0;return 0;
 bad:free(mesh);return -1;
 }

@@ -8,8 +8,10 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "player.h"
+#include "pose_sample.h"
+#include "float_bits.h"
 #ifndef PLAYER_NATIVE_POSE_ENDPOINTS
-#define PLAYER_NATIVE_POSE_ENDPOINTS 0
+#define PLAYER_NATIVE_POSE_ENDPOINTS 1
 #endif
 #if PLAYER_SOURCE_MOVEMENT
 #include "source_probe.h"
@@ -261,30 +263,41 @@ static int locomotion_clip(const Player *p,int ref)
 {
     return animation_clip(p,LOCOMOTION_CLIPS[ref][0],LOCOMOTION_CLIPS[ref][1]);
 }
-static void sample_ref(const Player *p,int ref,float frame,unsigned bone,CharPose *out)
+/* A skating tree uses refs 0..8 or mirrored ref 58, at the live frame
+   and/or its integer frame. Prepare each used combination once per pose;
+   no state survives movement, overlay or bank changes. */
+typedef struct {
+    const Chars *bank;const JgcChar *ch;
+    unsigned valid;CharSampleSpan spans[20];
+} PlayerPoseSampler;
+static void sample_ref(const Player *p,PlayerPoseSampler *sampler,int ref,float frame,unsigned bone,CharPose *out)
 {
-    const Chars *c=p->spray_variant && p->spray_bank ? p->spray_bank:p->pose_bank;
-    const JgcChar *ch=&c->chars[c==p->pose_bank ? p->pose_model:0];
-    chars_sample_pose(c,ch,ch->motion0+locomotion_clip(p,ref),frame,bone,out);
+    unsigned at=(ref==58 ? 9u:(unsigned)ref)+(jgr_float_bits(frame)==jgr_float_bits(p->pose_frame) ? 0u:10u);
+    CharSampleSpan *span=sampler->spans+at;
+    if(!(sampler->valid&(1u<<at))) {
+        chars_sample_span_begin(sampler->bank,sampler->ch,sampler->ch->motion0+locomotion_clip(p,ref),frame,span);
+        sampler->valid|=1u<<at;
+    }
+    chars_sample_span(span,bone,out);
 }
-static void mix_ref(const Player *p,int a,int b,float frame,float weight,unsigned bone,CharPose *out)
+static void mix_ref(const Player *p,PlayerPoseSampler *sampler,int a,int b,float frame,float weight,unsigned bone,CharPose *out)
 {
 #if PLAYER_NATIVE_POSE_ENDPOINTS
-    /* Setup uses the same exact endpoint rules as its source-rounded blend.
+    /* Both runtime and setup blends use these exact endpoint rules.
        Do not sample a pose that the blend immediately discards. */
-    if(weight==0.f){sample_ref(p,a,frame,bone,out);return;}
-    if(weight==1.f){sample_ref(p,b,frame,bone,out);return;}
+    if(weight==0.f){sample_ref(p,sampler,a,frame,bone,out);return;}
+    if(weight==1.f){sample_ref(p,sampler,b,frame,bone,out);return;}
 #endif
-    CharPose other;sample_ref(p,a,frame,bone,out);sample_ref(p,b,frame,bone,&other);
+    CharPose other;sample_ref(p,sampler,a,frame,bone,out);sample_ref(p,sampler,b,frame,bone,&other);
     chars_blend_pose(out,&other,weight);
 }
 /* FUN_8c03ffa8 / 040380. Two speed-dependent skating trees, each with
    its own turn poses, followed by the six-tick skate/dash transition.
    Preserve the nested blends: a flat weighted sum changes Ninja angles. */
-static void skating_pose(const Player *p,unsigned bone,CharPose *out)
+static void skating_pose(const Player *p,PlayerPoseSampler *sampler,unsigned bone,CharPose *out)
 {
     float v=p->speed,f=p->pose_frame,w=0.f;int a,b;
-    if (p->mirrored) { sample_ref(p,58,(int)f,bone,out);return; }
+    if (p->mirrored) { sample_ref(p,sampler,58,(int)f,bone,out);return; }
     CharPose normal,dash,turn,other;
 #if PLAYER_NATIVE_POSE_ENDPOINTS
     const int need_normal=p->pose_dash!=1.f,need_dash=p->pose_dash!=0.f;
@@ -295,7 +308,7 @@ static void skating_pose(const Player *p,unsigned bone,CharPose *out)
     else if (v<0x1.da12f6p+0f) { a=1;b=2;w=(v-0x1.da12f6p-1f)/0x1.da12f6p-1f; }
     else if (v<0x1.284bdap+1f) { a=2;b=3;w=(v-0x1.da12f6p+0f)/0x1.da12f8p-2f; }
     else a=b=3;
-    mix_ref(p,a,b,f,w,bone,&normal);
+    mix_ref(p,sampler,a,b,f,w,bone,&normal);
 #if PLAYER_NATIVE_POSE_ENDPOINTS
     }
     if(need_dash){
@@ -303,9 +316,9 @@ static void skating_pose(const Player *p,unsigned bone,CharPose *out)
     if (v<0x1.da12f6p-1f) { a=b=2;w=0.f; }
     else if (v<0x1.284bdap+1f) { a=2;b=3;w=(v-0x1.da12f6p-1f)/0x1.638e38p+0f; }
     else { a=b=3;w=0.f; }
-    mix_ref(p,a,b,f,w,bone,&dash);
+    mix_ref(p,sampler,a,b,f,w,bone,&dash);
     if (p->pose_boost>0.f) {
-        sample_ref(p,8,f,bone,&other);
+        sample_ref(p,sampler,8,f,bone,&other);
         /* 0402b6 writes +5a4, not +5a0; 040380 then rebuilds +5a4.
            Consequently the boost pose affects the dash tree only. */
         chars_blend_pose(&dash,&other,p->pose_boost);
@@ -318,15 +331,15 @@ static void skating_pose(const Player *p,unsigned bone,CharPose *out)
 #if PLAYER_NATIVE_POSE_ENDPOINTS
         if(need_normal){
 #endif
-        if (v<0x1.da12f6p-1f) sample_ref(p,side,(int)f,bone,&turn);
-        else if (v<0x1.da12f6p+0f) mix_ref(p,side,side+1,f,(v-0x1.da12f6p-1f)/0x1.da12f6p-1f,bone,&turn);
-        else sample_ref(p,side+1,(int)f,bone,&turn);
+        if (v<0x1.da12f6p-1f) sample_ref(p,sampler,side,(int)f,bone,&turn);
+        else if (v<0x1.da12f6p+0f) mix_ref(p,sampler,side,side+1,f,(v-0x1.da12f6p-1f)/0x1.da12f6p-1f,bone,&turn);
+        else sample_ref(p,sampler,side+1,(int)f,bone,&turn);
         chars_blend_pose(&normal,&turn,fabsf(p->skate_lean));
 #if PLAYER_NATIVE_POSE_ENDPOINTS
         }
         if(need_dash){
 #endif
-        sample_ref(p,side+1,(int)f,bone,&turn);chars_blend_pose(&dash,&turn,fabsf(p->skate_lean));
+        sample_ref(p,sampler,side+1,(int)f,bone,&turn);chars_blend_pose(&dash,&turn,fabsf(p->skate_lean));
 #if PLAYER_NATIVE_POSE_ENDPOINTS
         }
 #endif
@@ -343,13 +356,19 @@ static void animation_pose(Player *p)
     const Chars *c=p->spray_variant && p->spray_bank ? p->spray_bank:p->pose_bank;
     const JgcChar *ch=&c->chars[c==p->pose_bank ? p->pose_model:0];
     const MotionSpec *s=&MOTION_SPEC[p->logical_motion][!!p->mirrored];
+    PlayerPoseSampler sampler;sampler.bank=c;sampler.ch=ch;sampler.valid=0;
+    CharSampleSpan primary,secondary;
+    if(s->type!=3 && s->type!=4) {
+        chars_sample_span_begin(c,ch,ch->motion0+p->pose_motion,p->pose_frame,&primary);
+        if(p->pose_motion2>=0)chars_sample_span_begin(c,ch,ch->motion0+p->pose_motion2,p->pose_frame2,&secondary);
+    }
     for (unsigned bi=0;bi<ch->nbones && bi<64;bi++) {
         CharPose pose,other;
-        if (s->type==3 || s->type==4) skating_pose(p,bi,&pose);
+        if (s->type==3 || s->type==4) skating_pose(p,&sampler,bi,&pose);
         else {
-            chars_sample_pose(c,ch,ch->motion0+p->pose_motion,p->pose_frame,bi,&pose);
+            chars_sample_span(&primary,bi,&pose);
             if (p->pose_motion2>=0) {
-                chars_sample_pose(c,ch,ch->motion0+p->pose_motion2,p->pose_frame2,bi,&other);
+                chars_sample_span(&secondary,bi,&other);
                 chars_blend_pose(&pose,&other,p->pose_blend);
             }
         }
@@ -1492,7 +1511,7 @@ static int contact_pitch_at(const Collision *col,float yaw,const ColHit *h)
 static float momentum_normalize(float v[3])
 {
     float squared=momentum_dot(v,v),length=sqrtf(squared);
-    if(squared!=0){float reciprocal=1.f/sqrtf(squared);for(int k=0;k<3;k++)v[k]*=reciprocal;}
+    if(squared!=0){float reciprocal=1.f/length;for(int k=0;k<3;k++)v[k]*=reciprocal;}
     return length;
 }
 static void ground_contact_momentum(Player *p)
@@ -2514,7 +2533,12 @@ tick_finish:
     }
     kogane_water_effects_tick(&p->water);
     if(p->turn_lock && p->motion_done)p->turn_lock=0; /* 0198f8, after 03ed98 */
-    unsigned visual_started=player_clock();visual_tick(p);effects_tick(p);
+    unsigned visual_started=player_clock();visual_tick(p);
+    /* Effects and spatial audio only read the completed pose/root. End
+       this scope before trial, damage, camera or contact callbacks can
+       change it; never reuse preparation merely because a tick matches. */
+    PlayerBodyScope body_scope;player_body_scope_begin(&body_scope,p);
+    effects_tick(p);
     player_profile.effects_us+=player_clock()-visual_started;
     if(!p->water.phase && p->state!=7 && p->state!=10 && p->state!=11) {
         /* 056efc: original vertical extent +5.1 / -2, type/mask 8.
@@ -2524,6 +2548,7 @@ tick_finish:
         if(p->shallow_pending)memcpy(p->shallow_point,wet.p,sizeof p->shallow_point);
     }
     if(p->sound_spatial){unsigned t=player_clock();p->sound_spatial(p->sound_context);player_profile.audio_us+=player_clock()-t;}
+    player_body_scope_end(&body_scope);
     trial_event(p,TRIAL_FAIL_VOLUME); /* 0198f8 after its state/pose update */
     damage_clocks(p);
     p->logic_tick++; /* FUN_8c0198f8 advances +0x98 AFTER its state handler */

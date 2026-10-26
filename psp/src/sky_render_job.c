@@ -36,7 +36,7 @@ int sky_render_step(SkyMeJob *j)
             unsigned i=j->bone;CharPose pose;float local[16];chars_sample_prepared(&j->cursor,i,&pose);
             chars_local_matrix(local,pose.ev,pose.pos,pose.ang,pose.scl);
             int parent=j->cursor.bones[i].parent-(int)ch->bone0;
-            chars_affine_multiply(j->mats[i],parent>=0 ? j->mats[parent]:j->roots[j->model],local);
+            chars_affine_multiply_distinct(j->mats[i],parent>=0 ? j->mats[parent]:j->roots[j->model],local);
         }
         if(j->bone==ch->nbones)j->phase=2;
         return 0;

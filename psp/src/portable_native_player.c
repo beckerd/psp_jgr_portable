@@ -3,6 +3,7 @@
 #include "portable_native_namespace.h"
 #include "portable_native_math.h"
 #include "portable_native_pose.h"
+#include "pose_sample.h"
 #include "player.h"
 static void native_follow_input(const Player *,struct FollowInput *);
 static void native_landing_sound(Player *);
@@ -62,6 +63,24 @@ static void native_ground_query(const Player *p,int hit,const ColHit *h)
 #define PLAYER_QUERY_TRACE(p,col,a,b,c,hit,h) native_ground_query((p),(hit),(h))
 #define powf jgr_native_math_power
 #define fmaf source_fmac
+/* player.c also serves the installer. Keep every setup sample/overlay on
+   its source-rounded sampler, whose existing native cursor cache already
+   shares clip preparation. Gameplay spans must not introduce ordinary
+   FMUL/FADD interpolation into native replay or regenerated assets. Load
+   pose_sample.h before these aliases so its gameplay inlines stay private. */
+typedef struct {
+    const Chars *bank;const JgcChar *ch;int motion;float frame;
+} NativePlayerPoseSpan;
+static void native_player_span_begin(const Chars *bank,const JgcChar *ch,int motion,float frame,NativePlayerPoseSpan *span)
+{*span=(NativePlayerPoseSpan){bank,ch,motion,frame};}
+static void native_player_span_sample(NativePlayerPoseSpan *span,unsigned bone,CharPose *pose)
+{jgr_native_chars_sample_pose(span->bank,span->ch,span->motion,span->frame,bone,pose);}
+static void native_player_span_overlay(NativePlayerPoseSpan *span,unsigned bone,float weight,CharPose *pose)
+{jgr_native_chars_overlay_pose(span->bank,span->ch,span->motion,span->frame,bone,weight,pose);}
+#define CharSampleSpan NativePlayerPoseSpan
+#define chars_sample_span_begin native_player_span_begin
+#define chars_sample_span native_player_span_sample
+#define chars_overlay_span native_player_span_overlay
 #define chars_sample_pose jgr_native_chars_sample_pose
 #define chars_blend_pose jgr_native_chars_blend_pose
 #define chars_overlay_pose jgr_native_chars_overlay_pose
