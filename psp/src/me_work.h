@@ -23,14 +23,27 @@ static inline unsigned jgr_me_work_step(volatile JgrMeShared *m,unsigned *retain
            Each ticket publishes independently before the next job starts. */
         if(!m->bg_func) {
             volatile JgrMeQueue *q=JGR_ME_WORK_QUEUE(m->bg_param);
-            unsigned priority=q->read!=q->write ? 1:2;
-            volatile JgrMeQueueEntry *e=priority==1 ?
-                q->entry+(q->read&(JGR_ME_QUEUE_CAPACITY-1u)):&q->idle;
-            if(priority==2 && e->state!=JGR_ME_QUEUE_PENDING)return 0;
-            if(*retained!=priority)JGR_ME_WORK_CACHE();
+            /* Retire holes left by higher-priority jobs, without crossing a
+               pending owner. The producer never advances more than capacity. */
+            while(q->read!=q->write &&
+                  q->entry[q->read&(JGR_ME_QUEUE_CAPACITY-1u)].state!=JGR_ME_QUEUE_PENDING)q->read++;
+            unsigned selected=q->read,rank=0,found=0;
+            for(unsigned at=q->read,end=q->write;at!=end;at++) {
+                volatile JgrMeQueueEntry *candidate=q->entry+(at&(JGR_ME_QUEUE_CAPACITY-1u));
+                if(candidate->state!=JGR_ME_QUEUE_PENDING)continue;
+                unsigned value=candidate->cancel ? 3u:candidate->priority+1u;
+                if(!found || value>rank){found=1;rank=value;selected=at;}
+            }
+            volatile JgrMeQueueEntry *e=found ?
+                q->entry+(selected&(JGR_ME_QUEUE_CAPACITY-1u)):&q->idle;
+            if(!found && e->state!=JGR_ME_QUEUE_PENDING)return 0;
+            /* Track the actual slot: preempting a visual for another queue
+               job must publish its dirty cache, just like an audio switch. */
+            unsigned owner=found ? 3u+(selected&(JGR_ME_QUEUE_CAPACITY-1u)):2u;
+            if(*retained!=owner)JGR_ME_WORK_CACHE();
             if(e->cancel) {
                 JGR_ME_WORK_CACHE();*retained=0;
-                if(priority==1)q->read++;
+                if(found && selected==q->read)q->read++;
                 JGR_ME_SYNC();
                 e->state=JGR_ME_QUEUE_CANCELLED;return lane;
             }
@@ -38,9 +51,9 @@ static inline unsigned jgr_me_work_step(volatile JgrMeShared *m,unsigned *retain
             int done=JGR_ME_WORK_INVOKE(e->function,e->argument);
             unsigned elapsed=JGR_ME_WORK_CLOCK()-begin;
             e->ticks+=elapsed;if(elapsed>e->maximum)e->maximum=elapsed;
-            e->chunks++;*retained=done ? 0:priority;
+            e->chunks++;*retained=done ? 0:owner;
             if(done) {
-                JGR_ME_WORK_CACHE();if(priority==1)q->read++;JGR_ME_SYNC();
+                JGR_ME_WORK_CACHE();if(found && selected==q->read)q->read++;JGR_ME_SYNC();
                 e->state=JGR_ME_QUEUE_DONE; /* final access: CPU may retire/reuse this slot */
             }
             return lane;

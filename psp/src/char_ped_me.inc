@@ -9,13 +9,18 @@
 #include "me_queue.h"
 #endif
 static PedMeJob ped_me_job;
+/* Reserve the same GU fallback space as the old renderer while recording,
+   before city/prop submissions consume the arena. Never allocate a worst-case
+   crowd replay unexpectedly at the late draw deadline. */
+static unsigned char *ped_me_fallback_memory[PED_ME_MAX_ACTORS];
 #if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
 #ifdef __PSP__
-typedef char PedRenderBudget[(sizeof ped_me_job+128<=PED_RENDER_WORK_BYTES)?1:-1];
+typedef char PedRenderBudget[(sizeof ped_me_job+sizeof ped_me_fallback_memory+sizeof(void *)*PED_ME_MAX_ACTORS+128<=PED_RENDER_WORK_BYTES)?1:-1];
 #endif
 static int ped_me_scratch_clean;
 #endif
 static unsigned ped_me_count;
+static const void *ped_me_identities[PED_ME_MAX_ACTORS];
 static int ped_me_collecting,ped_me_pending,ped_me_kicked,ped_me_early;
 static unsigned ped_me_recorded,ped_me_submitted,ped_me_fallbacks,ped_me_wait_us,ped_me_submit_us;
 void chars_ped_me_mode(int enabled){pedestrian_me_mode(enabled);}
@@ -70,6 +75,7 @@ void chars_ped_me_kick(void)
     /* Queue behind ordinary actor poses without joining them on this CPU.
        Either consumer can retire its own completed ticket independently. */
     ped_me_job.count=ped_me_count;ped_me_reset_progress();ped_me_kicked=1;
+    if(me_visual.active){visual_ped_kick(&ped_me_job,ped_me_identities);return;}
 #if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
     sceKernelDcacheWritebackInvalidateRange(&ped_me_job,ped_me_scratch_clean ?
         ped_render_job_header_bytes(ped_me_count):sizeof ped_me_job);
@@ -82,7 +88,7 @@ void chars_ped_me_kick(void)
 void chars_ped_me_submit(void)
 {
     if(!ped_me_count)return;
-    if(!ped_me_join())ped_me_replay();
+    if(!me_visual.active && !ped_me_join())ped_me_replay();
     unsigned started=render_clock();int previous_lod=lod_level,previous_fade=fade_active;unsigned previous_colour=fade_colour;
     actor_scope_break();state_begin();cur_tex=-1;gu_model(ped_identity);
     /* Initialize SDK-owned texture context once. The worker lists only
@@ -90,7 +96,26 @@ void chars_ped_me_submit(void)
     sceGuClutMode(GU_PSM_8888,0,0xff,0);sceGuTexMode(GU_PSM_T8,0,0,1);
     sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
     for(unsigned i=0;i<ped_me_count;i++) {
-        const PedMeEntry *e=ped_me_job.entry+i;Chars *c=(Chars *)e->bank;
+        PedMeEntry result;
+        const PedMeEntry *e=ped_me_job.entry+i;
+        if(me_visual.active) {
+            const PedMeEntry *ready=visual_ped_result(ped_me_identities[i],e);
+            if(ready)e=ready;
+            else {
+                /* CPU fallback owns a fresh GU allocation and the template's
+                   private scratch. Never replay into the live ME snapshot. */
+                const PedNativePlan *plan=(const void *)e->plan;
+                unsigned vertices=visual_round(plan->nvertices*24u);
+                unsigned char *memory=ped_me_fallback_memory[i];
+                result=*e;result.out=memory;result.commands=(void *)(memory+vertices);
+                PedMeEntry first=ped_me_job.entry[0];unsigned count=ped_me_job.count;
+                ped_me_job.entry[0]=result;ped_me_job.count=1;ped_me_reset_progress();
+                while(!ped_render_step(&ped_me_job)){}
+                result=ped_me_job.entry[0];ped_me_job.entry[0]=first;ped_me_job.count=count;
+                e=&result;ped_me_fallbacks++;me_visual.totals[4]++;
+            }
+        }
+        Chars *c=(Chars *)e->bank;
         const PedNativePlan *p=(const void *)e->plan;
         ped_occlusion_tested+=!!(e->occlusion&1);ped_occlusion_hidden+=!!(e->occlusion&2);
         if(!e->visible){actors_culled++;continue;}
@@ -143,6 +168,7 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
        overflow for the ordinary draw phase; resume consumes the completed
        early batch only if another request needs its workspace. */
     if(ped_me_early && ped_me_count==PED_ME_MAX_ACTORS)return 0;
+    if(me_visual.active && (ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS))return 0;
     if(ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS){chars_ped_me_kick();chars_ped_me_submit();ped_me_collecting=1;}
     PedNativePlan *p=ped_native_plan(c,(unsigned)ci);if(!p)return 0;
     unsigned vertices=(p->nvertices*24u+63u)&~63u;
@@ -150,7 +176,8 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
 #if defined(__PSP__) || defined(JGR_TEST_PED_LIST)
     if(bytes+128u+64u*1024u>gfx_list_available())return 0;
 #endif
-    unsigned char *memory=sceGuGetMemory(bytes+63u);if(!memory)return 0;
+    if(me_visual.active){p=(void *)visual_hold(p,p->bytes);if(!p)return 0;}
+    unsigned char *memory=me_visual.active ? visual_allocate(bytes):sceGuGetMemory(bytes+63u);if(!memory)return 0;
     memory=(void *)(((uintptr_t)memory+63u)&~(uintptr_t)63u);
 #if defined(__PSP__) || defined(JGR_TEST_PED_TRANSPORT)
     /* Full cache lines, including the last line. No GU command or CPU
@@ -164,18 +191,24 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
         ped_me_job.nohull=getenv_nohull;ped_me_job.nocull=getenv_nocull;ped_me_job.hullcw=getenv_hullcw;
         ped_me_job.occlusion=ped_occlusion_query;ped_me_job.occlusion_context=ped_occlusion_context;
     }
+    if(me_visual.active) {
+        unsigned char *fallback=sceGuGetMemory(bytes+63u);
+        ped_me_fallback_memory[ped_me_count]=(void *)(((uintptr_t)fallback+63u)&~(uintptr_t)63u);
+    }
+    ped_me_identities[ped_me_count]=NULL;
     ped_me_job.entry[ped_me_count++]=(PedMeEntry){.plan=(const void *)p,.bank=c,.out=memory,
         .commands=(unsigned *)(memory+vertices),.x=x,.y=y,.z=z,.yaw=yaw,.motion=motion,.frame=frame,.opacity=opacity,.model=(unsigned)ci};
     ped_me_recorded++;return 1;
 }
 
-int chars_draw_street_me(Chars *c,int model,float x,float y,float z,float yaw,float frame,float opacity,
+int chars_draw_street_me(const void *identity,Chars *c,int model,float x,float y,float z,float yaw,float frame,float opacity,
                          const CharPedestrianAnimation *animation,const float *view,float focal)
 {
     unsigned before=ped_me_recorded;
     int recorded=ped_me_record(c,model,x,y,z,yaw,0,frame,opacity,view,focal);
     if(recorded && before!=ped_me_recorded) {
         PedMeEntry *e=ped_me_job.entry+ped_me_count-1;e->animation=*animation;e->street=1;
+        ped_me_identities[ped_me_count-1]=identity;
     }
     return recorded;
 }

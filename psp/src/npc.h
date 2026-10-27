@@ -68,6 +68,9 @@ void npcs_wave(Npcs *s, int list, int segment);   /* 0dd540: current route segme
 int  npcs_active(const Npcs *s);
 void npcs_update(Npcs *s, const Collision *col, float dt, float px, float py, float pz, float pspeed);   /* sets s->hits (attacks that connected) and the push direction */
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people);
+void npcs_occlusion_finish(void);
+void npcs_occlusion_begin(Npcs *s,const Chars *people,const Stage *stage,
+                          const Collision *collision,const float eye[3]);
 void npcs_prepare_occlusion(Npcs *s,const Chars *people,const Stage *stage,
                            const Collision *collision,const float eye[3]);
 void npcs_draw(Npcs *s, Chars *actors, Chars *people,const float view[16],float focal);

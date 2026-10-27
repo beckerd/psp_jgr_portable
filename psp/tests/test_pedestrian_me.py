@@ -38,6 +38,9 @@ class PedestrianMeTests(unittest.TestCase):
         self.run_fixture('pedestrian_render', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',
                          'psp/src/pedestrian_me.c'], args)
 
+    def test_consecutive_ticks_preserve_state_sounds_and_ownership(self):
+        self.run_fixture('pedestrian_ticks', ['psp/src/collision_read.c'])
+
     def test_state_and_cancelled_jobs(self):
         self.run_fixture('pedestrian_state', ['psp/src/collision_read.c'])
 
@@ -46,6 +49,17 @@ class PedestrianMeTests(unittest.TestCase):
         args = [Path(assets) / 'chars_compact.jgc'] if assets else []
         self.run_fixture('actor_render', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',
                          'psp/src/pedestrian_me.c'], args)
+
+    def test_persistent_visual_pipeline_ownership_and_latency(self):
+        self.run_fixture('visual_pipeline', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',
+                         'psp/src/pedestrian_me.c'])
+
+    def test_current_pose_nonblocking_fallback(self):
+        self.run_fixture('pose_transport', [])
+
+    def test_pedestrian_visual_pipeline_ownership(self):
+        self.run_fixture('pedestrian_pipeline', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',
+                         'psp/src/pedestrian_me.c'])
 
     def test_encounter_nonblocking_draw_and_teardown_fence(self):
         self.run_fixture('actor_transport', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',

@@ -50,6 +50,12 @@ int pedestrian_me_finish(void)
     pending_count=0;
     return transport==1 && done;
 }
+int pedestrian_me_poll(void)
+{
+    for(unsigned i=0;i<pending_count;i++)if(!pending[i].done)return -1;
+    return pending_count ? pedestrian_me_finish():0;
+}
+void pedestrian_me_cancel(void){} /* acknowledgement deliberately deferred to finish */
 static void legacy_ambient(Npcs *s,Ped *p,unsigned ticks)
 {
     if(!s->sound_event || (unsigned)p->type>=76 || (unsigned)p->route>=25)return;

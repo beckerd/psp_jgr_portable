@@ -148,6 +148,9 @@ static void synthetic(void)
         if(me)assert(ped_me_fallbacks-fallbacks==(count+PED_ME_MAX_ACTORS-1)/PED_ME_MAX_ACTORS);
     }
     }
+#ifdef JGR_TEST_PEDESTRIAN_PIPELINE
+    test_pipeline(&c);
+#endif
     forget_packets(&c);forget_lod(&c);forget_ped_shared(&c);
 }
 static unsigned char *read_file(const char *path)

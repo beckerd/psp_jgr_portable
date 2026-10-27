@@ -24,6 +24,8 @@ typedef struct {
 void chars_sample_span_begin(const Chars *,const JgcChar *,int,float,CharSampleSpan *);
 /* Render-frame cache and same-frame asynchronous NPC preparation. */
 void chars_pose_frame_begin(void);
+void chars_pose_async_open(void);
+void chars_pose_async_close(void);
 void chars_pose_forget(void);
 void chars_pose_prefetch(const Chars *,int,int,float);
 void chars_pose_prefetch_channels(const Chars *,int,int,float);

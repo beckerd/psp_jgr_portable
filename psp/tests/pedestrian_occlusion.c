@@ -6,11 +6,15 @@ static unsigned proxies,cones,dispatches;static int cancelled;
 static int view_testing;static int (*view_step)(void *);static void *view_job;
 static int (*chain_step)(void *);static void *chain_job;static unsigned view_joins;
 int pedestrian_me_begin(int (*step)(void *),void *job,size_t bytes)
-{(void)bytes;assert(view_testing && !view_job);view_step=step;view_job=job;return 1;}
+{(void)bytes;assert(!view_job);view_step=step;view_job=job;
+ if(step==pedestrian_occlusion_step){dispatches++;if(cancelled){step(job);return 1;}while(!step(job)){} }
+ else assert(view_testing);return 1;}
 int pedestrian_me_chain(int (*step)(void *),void *job,size_t bytes)
 {(void)bytes;assert(view_job && !chain_job);chain_step=step;chain_job=job;return 1;}
 int pedestrian_me_finish(void){assert(view_job);view_joins++;while(!view_step(view_job)){}view_job=NULL;
  if(chain_job){while(!chain_step(chain_job)){}chain_job=NULL;}return 1;}
+int pedestrian_me_poll(void){if(view_job && view_step==pedestrian_occlusion_step && !cancelled){view_job=NULL;return 1;}return view_job ? -1:0;}
+void pedestrian_me_cancel(void){}
 void chars_pose_join(void){}
 float player_fsca_sin(int angle){return sinf(angle*(6.283185307f/65536.f));}
 int pedestrian_me_execute(int (*step)(void *),void *job,size_t bytes)
@@ -91,5 +95,39 @@ int main(void)
     float second[16];memcpy(second,view,sizeof second);second[11]=-100;
     npcs_view_begin(&s,second,0x3555,480.f/272.f); /* repeated view drains old ownership */
     assert(view_job && !chain_job);npcs_view_finish();assert(people[0].audio_depth==100-people[0].z);
+    /* Production bracketing includes appended encounter records and keeps
+       their controllers current. A street outside the mask stays on CPU. */
+    s.count=MAX_PED+13;
+    for(unsigned ticks=2;ticks<=4;ticks++) {
+        for(unsigned i=0;i<MAX_PED+13;i++)people[i]=(Ped){.list=2000};
+        for(unsigned i=0;i<62;i++)people[i]=(Ped){.active=1,.seen=1,.visible=1,.near=1,.nwp=2,.dir=1,.speed=1,.z=3};
+        for(unsigned i=0;i<62;i++)people[i].wp[1][2]=-20;
+        people[MAX_PED]=(Ped){.active=1,.list=2000,.atk_timer=10};
+        people[MAX_PED+12]=(Ped){.active=1,.seen=1,.visible=1,.nwp=1};
+        before=view_joins;npcs_ticks_begin(&s,ticks);assert(pedestrian_ticks.owner==&s);
+        for(unsigned tick=0;tick<ticks;tick++) {
+            npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+            assert(!view_job && view_joins==before && people[0].frame==0);
+            assert(people[MAX_PED].frame==tick+1 && people[MAX_PED+12].frame==tick);
+        }
+        npcs_ticks_end();assert(view_job && !chain_job && pedestrian_job.nticks==ticks && pedestrian_job.count==62);
+        npcs_view_begin(&s,second,0x3555,480.f/272.f);
+        assert(chain_job && view_joins==before && people[0].z==3);
+        npcs_view_finish();assert(!view_job && !chain_job && !pedestrian_tail_owner);
+        assert(people[0].frame==ticks && people[0].z==3.f-ticks && people[0].audio_depth==97.f+ticks);
+        assert(people[MAX_PED].frame==ticks && people[MAX_PED+12].frame==ticks);
+        /* Street list edits drain the collector before mutating live inputs. */
+        before=view_joins;npcs_ticks_begin(&s,2);
+        npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+        assert(!view_job);npcs_set_list(&s,0,0);
+        assert(!pedestrian_ticks.owner && !pedestrian_owner && !pedestrian_tail_owner && view_joins==before);
+        assert(people[0].frame==ticks+1 && !people[0].active);
+    }
+    /* Synthetic oversized street populations use the existing bounded jobs. */
+    for(unsigned i=0;i<MAX_PED+13;i++)people[i]=(Ped){.active=1,.seen=1,.nwp=1};
+    npcs_ticks_begin(&s,2);assert(!pedestrian_ticks.owner);
+    for(unsigned tick=0;tick<2;tick++)npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    npcs_ticks_end();npcs_update_finish();
+    for(unsigned i=0;i<MAX_PED+13;i++)assert(people[i].frame==2);
     puts("pedestrian empty/compacted occlusion checks passed");return 0;
 }

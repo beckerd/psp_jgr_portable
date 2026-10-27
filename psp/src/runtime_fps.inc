@@ -70,6 +70,12 @@ static void runtime_fps_dump(const char *reason)
     SkyMeProfile sky;sky_me_profile(&sky);
     runtime_log("SKY_ME reason=%s all_states=1 nonblocking=1 submitted=%u drawn=%u late=%u busy=%u unavailable=%u cancelled=%u overflow=%u cpu_draws=%u\n",
         reason,sky.submitted,sky.drawn,sky.late,sky.busy,sky.unavailable,sky.cancelled,sky.overflow,sky.cpu_draws);
+    unsigned visual[8];chars_me_pipeline_profile(visual);
+    runtime_log("ME_VISUAL_PIPELINE reason=%s bytes=%u ped_queued=%u actor_queued=%u ped_drawn=%u actor_drawn=%u misses=%u cancels=%u busy_frames=%u max_age_frames=1\n",
+        reason,visual[0],visual[1],visual[2],visual[3],visual[4],visual[5],visual[6],visual[7]);
+    unsigned ticks[5];npcs_me_tick_profile(ticks);
+    runtime_log("ME_NPC_TICKS reason=%s batches=%u ticks=%u independent_people_ticks=%u dependent_cpu_people_ticks=%u forced_flushes=%u\n",
+        reason,ticks[0],ticks[1],ticks[2],ticks[3],ticks[4]);
     CharTrafficReuseProfile traffic;chars_traffic_reuse_totals(&traffic);
     runtime_log("TRAFFIC_RENDER_REUSE reason=%s all_states=1 local_built=%u local_reused=%u evictions=%u state_draws=%u\n",
         reason,traffic.built,traffic.reused,traffic.evicted,traffic.state_draws);

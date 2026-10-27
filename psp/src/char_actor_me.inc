@@ -55,7 +55,7 @@ void chars_actor_me_finish(void)
     /* The pedestrian ticket may follow this one. Do not make its consumer
        wait for actor output that the draw deadline has already missed. The
        queue acknowledges cancellation at the next bounded chunk boundary. */
-    if(actor_me_ticket){me_queue_cancel(actor_me_ticket);actor_me_poll();}
+    if(!me_visual.active && actor_me_ticket){me_queue_cancel(actor_me_ticket);actor_me_poll();}
 #endif
 }
 static void actor_me_drain(void)
@@ -169,11 +169,14 @@ int chars_actor_me_prepare(const void *owner,Chars *c,int ci,const float root[16
     unsigned outputs=ch->nbones*64u+vertex_bytes+command_bytes;
 #if defined(__PSP__) || defined(JGR_TEST_ACTOR_LIST)
     /* Include cold-cache transient geometry, even if persistent pages fill. */
-    if(inputs+outputs+geometry_bytes+128u+64u*1024u>gfx_list_available())return 0;
+    unsigned arena_bytes=geometry_bytes+(me_visual.active ? 0:inputs+outputs);
+    if(arena_bytes+128u+64u*1024u>gfx_list_available())return 0;
 #else
     (void)geometry_bytes;
 #endif
-    unsigned char *memory=sceGuGetMemory(inputs+outputs+63u);if(!memory)return 0;
+    MeVisualSlot *slot=me_visual.active ? visual_write():NULL;
+    unsigned reservation=slot ? slot->used:0;
+    unsigned char *memory=me_visual.active ? visual_allocate(inputs+outputs):sceGuGetMemory(inputs+outputs+63u);if(!memory)return 0;
     memory=(void *)(((uintptr_t)memory+63u)&~(uintptr_t)63u);
     ActorMeBatch *out=(void *)memory;unsigned used=0;
     DrawPlan *plan=draw_plan_get(c,ci,0);unsigned group_limit=plan ? plan->group_limit:ge_group_limit(c,ch);
@@ -186,6 +189,7 @@ int chars_actor_me_prepare(const void *owner,Chars *c,int ci,const float root[16
             unsigned limit=entry && entry->group_end ? entry->group_end:group_limit;
             int grouped=limit>bt+1 && draw_ge_skin_range(c,ch,b,NULL,NULL,limit,&skip,entry ? &entry->group_end:NULL,&p);
             if(!grouped && !draw_ge_skin_range(c,ch,b,NULL,NULL,0,NULL,NULL,&p)) {
+                if(slot)slot->used=reservation;
                 actor_me_stats[5]+=render_clock()-started;return 0;
             }
             ActorMeBatch *v=out+used++;
@@ -200,6 +204,12 @@ int chars_actor_me_prepare(const void *owner,Chars *c,int ci,const float root[16
         }
     }
     actor_me_join_draws(c,ch,out,used);
+    if(me_visual.active)for(unsigned n=0;n<used;n++) {
+        ActorMeBatch *b=out+n;
+        b->vertices=visual_hold(b->vertices,b->nvert*(24u+((b->count+3u)&~3u)));
+        b->indices=visual_hold(b->indices,b->draw_nidx*2u);
+        if(!b->vertices || !b->indices){if(slot)slot->used=reservation;return 0;}
+    }
     unsigned i=actor_me_count++;
     ActorMeEntry *e=actor_me_job.entry+i;
     *e=(ActorMeEntry){.bank=c,.batches=out,.mats=(void *)(memory+inputs),
@@ -225,6 +235,11 @@ void chars_actor_me_kick(void)
 {
     if(actor_me_kicked || !actor_me_count)return;
     actor_me_kicked=1;actor_me_job.count=actor_me_count;actor_me_job.next=actor_me_job.phase=0;
+    if(me_visual.active) {
+        const void *identities[ACTOR_ME_MAX_ACTORS];
+        for(unsigned i=0;i<actor_me_count;i++)identities[i]=actor_me_request[i].owner;
+        visual_actor_kick(&actor_me_job,identities);return;
+    }
 #if defined(__PSP__) || defined(JGR_TEST_ACTOR_TRANSPORT)
     sceKernelDcacheWritebackInvalidateRange(&actor_me_job,sizeof actor_me_job);
     actor_me_ticket=me_queue_begin(actor_me_chunk,(int)(uintptr_t)&actor_me_job);
@@ -236,15 +251,23 @@ void chars_actor_me_kick(void)
 }
 int chars_actor_me_draw(const void *owner,Chars *c,int ci,const float root[16],int motion,float frame)
 {
-    unsigned i;
-    for(i=0;i<actor_me_count;i++)if(actor_me_request[i].owner==owner)break;
-    if(i==actor_me_count || actor_me_request[i].consumed || !actor_me_eligible(c,ci) ||
-       actor_me_request[i].bank!=c || actor_me_request[i].model!=ci ||
-       actor_me_request[i].motion!=motion || actor_me_request[i].frame!=frame ||
-       memcmp(actor_me_request[i].root,root,64))return 0;
-    actor_me_request[i].consumed=1;actor_me_poll();
-    if(!actor_me_ready){actor_me_stats[3]++;return 0;}
-    unsigned started=render_clock();const ActorMeEntry *e=actor_me_job.entry+i;
+    const ActorMeEntry *e=NULL;
+    if(me_visual.active) {
+        if(!actor_me_eligible(c,ci))return 0;
+        e=visual_actor_result(owner,c,ci,motion,root);
+        if(!e){actor_me_stats[3]++;me_visual.totals[4]++;return 0;}
+    } else {
+        unsigned i;
+        for(i=0;i<actor_me_count;i++)if(actor_me_request[i].owner==owner)break;
+        if(i==actor_me_count || actor_me_request[i].consumed || !actor_me_eligible(c,ci) ||
+           actor_me_request[i].bank!=c || actor_me_request[i].model!=ci ||
+           actor_me_request[i].motion!=motion || actor_me_request[i].frame!=frame ||
+           memcmp(actor_me_request[i].root,root,64))return 0;
+        actor_me_request[i].consumed=1;actor_me_poll();
+        if(!actor_me_ready){actor_me_stats[3]++;return 0;}
+        e=actor_me_job.entry+i;
+    }
+    unsigned started=render_clock();
     const JgcChar *ch=c->chars+ci;
     memcpy(posed_mats,e->mats,ch->nbones*64u);posed_serial++;posed_serial_bones=ch->nbones;
     posed_bones+=ch->nbones;

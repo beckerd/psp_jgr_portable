@@ -1,6 +1,8 @@
 #include "diagnostics.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
+#include <malloc.h>
 #include "charpose.h"
 #include "pose_sample.h"
 #include "render_math.h"

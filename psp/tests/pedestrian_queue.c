@@ -25,18 +25,18 @@ int me_stop(void)
 {if(!me_fence())return 0;online=0;shared->stop=shared->stopped=1;return 1;}
 #include "../src/me_queue.inc"
 typedef struct {unsigned next,count,input,output;} Buffer;
-static Buffer ram[5],cache[5];static unsigned valid[5],dirty[5];
+static Buffer ram[9],cache[9];static unsigned valid[9],dirty[9];
 static Buffer *buffer(unsigned id)
-{assert(id<5);if(!valid[id]){cache[id]=ram[id];valid[id]=1;}dirty[id]=1;return cache+id;}
+{assert(id<9);if(!valid[id]){cache[id]=ram[id];valid[id]=1;}dirty[id]=1;return cache+id;}
 static int worker(int arg)
 {Buffer *b=buffer((unsigned)arg);b->output+=b->input;b->next++;return b->next==b->count;}
 static void reset_cache(void)
 {memset(valid,0,sizeof valid);memset(dirty,0,sizeof dirty);retained=0;}
 static void flush(void)
-{for(unsigned i=0;i<5;i++){if(dirty[i])ram[i]=cache[i];valid[i]=dirty[i]=0;}flushes++;}
+{for(unsigned i=0;i<9;i++){if(dirty[i])ram[i]=cache[i];valid[i]=dirty[i]=0;}flushes++;}
 static int invoke(unsigned fn,unsigned arg)
 {
-    if(fn==1){Buffer *b=buffer(4);b->output=b->input*3;return (int)b->output;}
+    if(fn==1){Buffer *b=buffer(8);b->output=b->input*3;return (int)b->output;}
     assert(fn==(unsigned)(uintptr_t)worker);return worker((int)arg);
 }
 #define JGR_ME_WORK_CACHE flush
@@ -68,24 +68,24 @@ int main(void)
     unsigned before=flushes;for(unsigned i=0;i<10;i++)assert(!jgr_me_work_step(shared,&retained));
     assert(flushes==before && shared->bg_state==JGR_ME_BG_PENDING);
     /* Completed slots stay reserved until their own consumer joins. */
-    unsigned tickets[4];
-    for(unsigned i=0;i<4;i++){ram[i]=(Buffer){.count=i+1,.input=i+2};tickets[i]=me_queue_begin(worker,(int)i);assert(tickets[i]);}
+    unsigned tickets[JGR_ME_QUEUE_CAPACITY];
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++){ram[i]=(Buffer){.count=i+1,.input=i+2};tickets[i]=me_queue_begin(worker,(int)i);assert(tickets[i]);}
     assert(!me_queue_begin(worker,0));
-    for(unsigned i=0;i<10;i++)run_one();
+    for(unsigned i=0;i<36;i++)run_one();
     assert(!me_queue_begin(worker,0));
-    for(int i=3;i>=0;i--)assert(wait_for(tickets[i],(unsigned)i+1));
+    for(int i=JGR_ME_QUEUE_CAPACITY-1;i>=0;i--)assert(wait_for(tickets[i],(unsigned)i+1));
     /* A prepared traffic result can outlive three newer consumers. The
        producer wraps to its DONE slot even though the other slots are free.
        Retire that ticket without waiting before dispatching more pedestrians;
        its private result remains valid after the transport slot is reused. */
-    for(unsigned i=0;i<4;i++) {
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++) {
         ram[i]=(Buffer){.count=1,.input=i+2};tickets[i]=me_queue_begin(worker,(int)i);assert(tickets[i]);
     }
-    for(unsigned i=0;i<4;i++)run_one();
-    for(unsigned i=1;i<4;i++)assert(wait_for(tickets[i],1));
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)run_one();
+    for(unsigned i=1;i<JGR_ME_QUEUE_CAPACITY;i++)assert(wait_for(tickets[i],1));
     unsigned free_slots=0;
-    for(unsigned i=0;i<4;i++)free_slots+=background_queue->entry[i].state==JGR_ME_QUEUE_FREE;
-    assert(free_slots==3 && !me_queue_begin(worker,1));
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)free_slots+=background_queue->entry[i].state==JGR_ME_QUEUE_FREE;
+    assert(free_slots==JGR_ME_QUEUE_CAPACITY-1 && !me_queue_begin(worker,1));
     unsigned before_poll=delays;
     assert(me_queue_poll(tickets[0],&a,&b,&c)==1 && a==1 && delays==before_poll);
     ram[1]=(Buffer){.count=1,.input=9};unsigned reuse=me_queue_begin(worker,1);
@@ -103,9 +103,9 @@ int main(void)
         unsigned first=me_queue_begin(worker,0),second=me_queue_begin(worker,1);assert(first && second);
         for(unsigned i=0;i<interrupt;i++)run_one();
         unsigned read=background_queue->read;
-        ram[4]=(Buffer){.input=100+interrupt};mailbox.func=1;mailbox.start=1;mailbox.done=0;
+        ram[8]=(Buffer){.input=100+interrupt};mailbox.func=1;mailbox.start=1;mailbox.done=0;
         assert(jgr_me_work_step(shared,&retained)==1);
-        assert(mailbox.done && ram[4].output==3*(100+interrupt) && background_queue->read==read);
+        assert(mailbox.done && ram[8].output==3*(100+interrupt) && background_queue->read==read);
         assert(wait_for(first,3) && wait_for(second,4));
         assert(ram[0].output==15 && ram[1].output==36);
     }
@@ -129,7 +129,7 @@ int main(void)
     /* Timeout needs a real fence; failed stop retains every borrowed slot. */
     ram[0]=(Buffer){.count=3,.input=7};unsigned first=me_queue_begin(worker,0);
     freeze_worker=fail_fence=1;assert(me_queue_wait(first,&a,&b,&c)==-1);
-    assert(background_queue->entry[first&3].state==JGR_ME_QUEUE_PENDING);
+    assert(background_queue->entry[first&(JGR_ME_QUEUE_CAPACITY-1)].state==JGR_ME_QUEUE_PENDING);
     fail_fence=0;assert(!wait_for(first,0));resume();
     /* Idle sky work yields at each bounded chunk. A foreground wait never
        runs the rest of the sky, including when it arrives mid-job. */
@@ -142,8 +142,8 @@ int main(void)
     assert(wait_for(first,3) && ram[0].output==21);
     assert(ram[2].next==2 && ram[2].output==26); /* published at preemption */
     assert(me_idle_poll(idle)==-1);
-    ram[4]=(Buffer){.input=17};mailbox.func=1;mailbox.start=1;mailbox.done=0;
-    assert(jgr_me_work_step(shared,&retained)==1 && ram[4].output==51);
+    ram[8]=(Buffer){.input=17};mailbox.func=1;mailbox.start=1;mailbox.done=0;
+    assert(jgr_me_work_step(shared,&retained)==1 && ram[8].output==51);
     sleeps=delays;me_idle_cancel(idle);assert(me_idle_poll(idle)==-1 && delays==sleeps);
     run_one();assert(!me_idle_poll(idle) && ram[2].next==2);
     /* Cancellation never publishes a partial sky as a successful result. */
@@ -194,5 +194,23 @@ int main(void)
     ram[0]=(Buffer){.count=4,.input=7};first=me_queue_begin(worker,0);run_one();
     assert(me_fence());sleeps=delays;
     assert(!me_queue_poll(first,&a,&b,&c) && delays==sleeps);resume();
+    /* Current-frame jobs preempt next-frame visuals at a chunk boundary.
+       FIFO remains intact within the current-frame tier (movement -> view). */
+    ram[0]=(Buffer){.count=5,.input=7};first=me_queue_begin_visual(worker,0);run_one();
+    ram[1]=(Buffer){.count=2,.input=11};unsigned urgent=me_queue_begin(worker,1);
+    ram[2]=(Buffer){.count=2,.input=13};unsigned successor=me_queue_begin(worker,2);
+    assert(first && urgent && successor);run_one();
+    assert(ram[0].next==1 && ram[0].output==7); /* preempted cache published */
+    run_one();assert(ram[1].output==22 && !ram[2].output);
+    assert(me_queue_poll(urgent,&a,&b,&c)==1 && a==2);
+    run_one();run_one();assert(me_queue_poll(successor,&a,&b,&c)==1 && a==2);
+    assert(ram[2].output==26 && ram[0].next==1);
+    assert(wait_for(first,5) && ram[0].output==35);
+    /* Cancellation is serviced ahead of new work, without invoking a
+       dependent successor after its predecessor has been cancelled. */
+    ram[0]=(Buffer){.count=5,.input=7};first=me_queue_begin_visual(worker,0);run_one();
+    ram[1]=(Buffer){.count=2,.input=11};urgent=me_queue_begin(worker,1);
+    me_queue_cancel(first);run_one();assert(!me_queue_poll(first,&a,&b,&c) && a==1);
+    assert(wait_for(urgent,2) && ram[1].output==22);
     puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
 }

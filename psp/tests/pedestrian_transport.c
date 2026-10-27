@@ -50,6 +50,14 @@ int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *max
     while(queued[ticket-1].state==1){worker_step();(*chunks)++;}
     int done=queued[ticket-1].state==2;queued[ticket-1].state=0;return done;
 }
+int me_queue_poll(unsigned ticket,unsigned *a,unsigned *b,unsigned *c)
+{
+    *a=*b=*c=0;assert(ticket && ticket<=2);
+    if(queued[ticket-1].state==1)return -1;
+    int done=queued[ticket-1].state==2;queued[ticket-1].state=0;return done;
+}
+void me_queue_cancel(unsigned ticket)
+{assert(ticket && ticket<=2);if(queued[ticket-1].state==1)queued[ticket-1].state=3;}
 typedef struct {unsigned next,count,value,sum;} __attribute__((aligned(64))) Job;
 typedef struct {Job *input;unsigned next,count;} __attribute__((aligned(64))) View;
 static int step(void *arg)

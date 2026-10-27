@@ -14,6 +14,10 @@ int pedestrian_me_begin(int (*step)(void *),void *job,size_t bytes);
    No CPU access to either job's mutable fields until finish. If cancelled,
    finish returns zero after fencing BOTH; replay both from immutable inputs. */
 int pedestrian_me_chain(int (*step)(void *),void *job,size_t bytes);
+/* Poll returns -1 while either chained job still owns its buffers. Cancel
+   requests a bounded-chunk stop; it never grants memory ownership. */
+int pedestrian_me_poll(void);
+void pedestrian_me_cancel(void);
 int pedestrian_me_finish(void);
 int pedestrian_me_execute(int (*step)(void *),void *job,size_t bytes);
 typedef struct {unsigned batches,chunks,ticks,max_ticks,wait_us,fallbacks;} PedestrianMeProfile;

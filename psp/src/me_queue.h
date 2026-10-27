@@ -2,13 +2,13 @@
 #define JGR_ME_QUEUE_H
 /* Main-thread producer, ME consumer. Control/descriptors use uncached aliases;
    job buffers retain their existing full-cache-line ownership rules. */
-#define JGR_ME_QUEUE_CAPACITY 4u
+#define JGR_ME_QUEUE_CAPACITY 8u
 #define JGR_ME_QUEUE_FREE 0u
 #define JGR_ME_QUEUE_PENDING 1u
 #define JGR_ME_QUEUE_DONE 2u
 #define JGR_ME_QUEUE_CANCELLED 3u
 typedef struct {
-    volatile unsigned state,ticket,function,argument,chunks,ticks,maximum,cancel;
+    volatile unsigned state,ticket,function,argument,chunks,ticks,maximum,cancel,priority;
 } __attribute__((aligned(64))) JgrMeQueueEntry;
 typedef struct {
     volatile unsigned read,write;
@@ -18,8 +18,11 @@ typedef struct {
 /* A nonzero ticket owns its slot and borrowed inputs until wait returns >=0.
    Full/offline returns zero without taking ownership. Wait returns 1 for
    published results, 0 after reset fencing, -1 while the worker still owns it.
-   Waiting for one ticket never waits for later jobs. Audio has priority. */
+   Tickets retire independently. Current-frame jobs precede visual jobs;
+   audio has priority over both at every bounded chunk boundary. */
 unsigned me_queue_begin(int (*chunk)(int),int argument);
+/* Next-frame visual work yields at every chunk to current-frame work. */
+unsigned me_queue_begin_visual(int (*chunk)(int),int argument);
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum);
 /* Nonblocking retirement/cancellation for speculative foreground work.
    A cancel request does not surrender ownership: poll/wait must acknowledge

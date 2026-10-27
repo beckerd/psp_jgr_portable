@@ -1,8 +1,9 @@
 /* Render-thread-owned keys; worker-owned descriptors/results are isolated
-   on complete cache lines. Input asset banks live until the same-frame join. */
-#ifdef __PSP__
+   on complete cache lines. Asset mutation fences any outstanding worker. */
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
 #include <stdint.h>
 #include "me.h"
+#include "me_queue.h"
 #endif
 #define POSE_REQUESTS 24
 #define POSE_BONES 256
@@ -26,12 +27,17 @@ typedef struct {
     unsigned count,bones,request,bone;
 } __attribute__((aligned(64))) PoseJob;
 static PoseJob pose_job;
+static PoseJob *pose_result=&pose_job;
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+static PoseJob *pose_worker;
+static unsigned pose_ticket;
+#endif
 static PoseKey pose_keys[POSE_REQUESTS],cursor_keys[4];
 static CharSampleCursor pose_cursors[4];
 static unsigned pose_count,cursor_count,cursor_next;
 static int pose_ready,pose_async,pose_last=-1;
 static CharPoseProfile pose_profile;
-#ifdef __PSP__
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
 static int pose_verify_status;
 #endif
 
@@ -50,54 +56,103 @@ static int pose_job_step(PoseJob *job)
     }
     return job->request==job->count;
 }
-#ifdef __PSP__
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
 static int pose_job_worker(int arg){return pose_job_step((PoseJob *)(uintptr_t)(unsigned)arg);}
 #endif
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+static int pose_poll(void)
+{
+    if(!pose_ticket)return 0;
+    unsigned chunks=0,ticks=0,maximum=0;int result=me_queue_poll(pose_ticket,&chunks,&ticks,&maximum);
+    if(result<0)return -1;
+    pose_ticket=0;sceKernelDcacheInvalidateRange(pose_worker,sizeof *pose_worker);
+    pose_profile.chunks+=chunks;pose_profile.me_ticks+=ticks;
+    if(maximum>pose_profile.max_chunk_ticks)pose_profile.max_chunk_ticks=maximum;
+    if(!result){pose_profile.cancelled++;pose_verify_status=0;}
+    return result;
+}
+static void pose_fence(void)
+{
+    if(!pose_ticket)return;
+    unsigned a,b,c;me_queue_cancel(pose_ticket);
+    while(me_queue_wait(pose_ticket,&a,&b,&c)<0)sceKernelDelayThread(1000);
+    pose_ticket=0;sceKernelDcacheInvalidateRange(pose_worker,sizeof *pose_worker);
+}
+#endif
+void chars_pose_async_open(void)
+{
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+    #ifdef JGR_TEST_POSE_TRANSPORT
+    if(!pose_worker)
+#else
+    if(!pose_worker && (unsigned)mallinfo().fordblks>sizeof(PoseJob)+128u*1024u)
+#endif
+    {
+        pose_worker=memalign(64,sizeof(PoseJob));if(pose_worker)memset(pose_worker,0,sizeof *pose_worker);
+    }
+#endif
+}
+void chars_pose_async_close(void)
+{
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+    pose_fence();free(pose_worker);pose_worker=NULL;
+#endif
+    pose_result=&pose_job;pose_ready=pose_async=0;
+}
 void chars_pose_join(void)
 {
     if(pose_ready || !pose_count)return;
-#ifdef __PSP__
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
     if(pose_async) {
-        unsigned chunks=0,ticks=0,maximum=0,begin=JGR_PROFILE_CLOCK();int complete;
-        /* A failed physical fence must never release borrowed asset memory.
-           The kernel watcher continues servicing HOME/sleep while waiting. */
-        while((complete=me_background_wait(&chunks,&ticks,&maximum))<0)sceKernelDelayThread(1000);
-        pose_profile.wait_us+=JGR_PROFILE_CLOCK()-begin;
-        sceKernelDcacheInvalidateRange(&pose_job,sizeof pose_job);
-        pose_profile.chunks+=chunks;pose_profile.me_ticks+=ticks;
-        if(maximum>pose_profile.max_chunk_ticks)pose_profile.max_chunk_ticks=maximum;
-        if(complete && !pose_verify_status) {
-            /* First real-device batch certifies shared-cache publication,
-               sampling and local TRS against this CPU's same input state. */
+        int complete=pose_poll();
+        if(complete==1 && !pose_verify_status) {
             pose_verify_status=1;
-            for(unsigned r=0;r<pose_job.count;r++) {
-                const PoseRequest *request=pose_job.requests+r;
+            for(unsigned r=0;r<pose_worker->count;r++) {
+                const PoseRequest *request=pose_worker->requests+r;
                 for(unsigned b=0;b<request->count;b++) {
                     CharPose expected;float matrix[16];unsigned at=request->first+b;
                     chars_sample_prepared(&request->cursor,b,&expected);
-                    if(memcmp(&expected,pose_job.poses+at,sizeof expected))pose_verify_status=-1;
+                    if(memcmp(&expected,pose_worker->poses+at,sizeof expected))pose_verify_status=-1;
                     if(request->local) {
                         chars_local_matrix(matrix,expected.ev,expected.pos,expected.ang,expected.scl);
-                        if(memcmp(matrix,pose_job.local[at],sizeof matrix))pose_verify_status=-1;
+                        if(memcmp(matrix,pose_worker->local[at],sizeof matrix))pose_verify_status=-1;
                     }
                 }
             }
         }
-        if(complete && pose_verify_status>0){pose_profile.me_bones+=pose_job.bones;pose_ready=1;pose_async=0;return;}
-        /* Only reached after a physical reset (sleep/exit/failure). Restart
-           the immutable batch, never consume a partially written pose. */
-        pose_profile.cancelled++;if(!complete)pose_verify_status=0;pose_job.request=pose_job.bone=0;pose_async=0;
+        if(complete==1 && pose_verify_status>0) {
+            pose_result=pose_worker;pose_profile.me_bones+=pose_worker->bones;
+            pose_ready=1;pose_async=0;return;
+        }
+        if(complete<0)me_queue_cancel(pose_ticket);
+        pose_async=0;
     }
 #endif
+    /* The CPU template is never submitted. It can produce exact current
+       poses while a cancelled worker still owns its separate buffers. */
+    pose_result=&pose_job;pose_job.request=pose_job.bone=0;
     while(!pose_job_step(&pose_job)){}
     pose_profile.cpu_bones+=pose_job.bones;pose_ready=1;
 }
-void chars_pose_forget(void)
+static void pose_frame_clear(void)
 {
-    chars_pose_join();pose_count=cursor_count=cursor_next=0;pose_last=-1;
+    pose_count=cursor_count=cursor_next=0;pose_last=-1;pose_result=&pose_job;
     pose_job.count=pose_job.bones=pose_job.request=pose_job.bone=0;pose_ready=pose_async=0;
 }
-void chars_pose_frame_begin(void){chars_pose_forget();}
+void chars_pose_forget(void)
+{
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+    pose_fence(); /* asset mutation/release only */
+#endif
+    pose_frame_clear();
+}
+void chars_pose_frame_begin(void)
+{
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
+    if(pose_poll()<0)me_queue_cancel(pose_ticket);
+#endif
+    pose_frame_clear();
+}
 static void pose_prefetch(const Chars *c,int ci,int motion,float frame,int local)
 {
     if(!c || !c->h || (unsigned)ci>=c->h->n_chars || pose_ready || pose_async)return;
@@ -116,11 +171,14 @@ void chars_pose_prefetch_channels(const Chars *c,int ci,int motion,float frame){
 void chars_pose_submit(void)
 {
     if(!pose_count || pose_ready || pose_async)return;
-#ifdef __PSP__
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
     /* Outputs must not retain a dirty main-CPU cache line while ME owns
        them. Later audio writeback-all calls cannot overwrite ME results. */
-    sceKernelDcacheWritebackInvalidateRange(&pose_job,sizeof pose_job);
-    if(pose_verify_status>=0)pose_async=me_background_begin(pose_job_worker,(int)(uintptr_t)&pose_job);
+    if(pose_worker && !pose_ticket && pose_verify_status>=0) {
+        memcpy(pose_worker,&pose_job,sizeof pose_job);
+        sceKernelDcacheWritebackInvalidateRange(pose_worker,sizeof *pose_worker);
+        pose_ticket=me_queue_begin(pose_job_worker,(int)(uintptr_t)pose_worker);pose_async=pose_ticket!=0;
+    }
 #endif
     pose_profile.batches++;
     /* Emulators and a deliberately disabled ME use exactly the same kernel
@@ -136,7 +194,7 @@ const float *chars_pose_local(const Chars *c,const JgcChar *ch,int mi,float fram
 {
     PoseKey key=pose_key(c,ch,mi,frame);int i=pose_cache_find(&key);
     if(i<0 || bone>=ch->nbones)return NULL;
-    chars_pose_join();return pose_job.requests[i].local ? pose_job.local[pose_job.requests[i].first+bone]:NULL;
+    chars_pose_join();return pose_result->requests[i].local ? pose_result->local[pose_result->requests[i].first+bone]:NULL;
 }
 const float *chars_pose_locals(const Chars *c,const JgcChar *ch,int mi,float frame)
 {
@@ -144,10 +202,10 @@ const float *chars_pose_locals(const Chars *c,const JgcChar *ch,int mi,float fra
     if(i<0)return NULL;
     /* Request descriptors share the worker-owned cache lines. Join before
        reading them, just as the per-bone accessor does. */
-    chars_pose_join();const PoseRequest *r=pose_job.requests+i;
+    chars_pose_join();const PoseRequest *r=pose_result->requests+i;
     if(!r->local || r->count!=ch->nbones)return NULL;
     pose_profile.reused_bones+=r->count;
-    return pose_job.local[r->first];
+    return pose_result->local[r->first];
 }
 void chars_sample_span_begin(const Chars *c,const JgcChar *ch,int mi,float frame,CharSampleSpan *span)
 {
@@ -155,8 +213,8 @@ void chars_sample_span_begin(const Chars *c,const JgcChar *ch,int mi,float frame
     span->sampled=0;span->poses=NULL;span->reuse_counter=&pose_profile.cursor_reused;
     if(cached>=0) {
         /* The request descriptor belongs to the worker until the join. */
-        chars_pose_join();const PoseRequest *r=pose_job.requests+cached;
-        span->cursor=r->cursor;span->poses=pose_job.poses+r->first;
+        chars_pose_join();const PoseRequest *r=pose_result->requests+cached;
+        span->cursor=r->cursor;span->poses=pose_result->poses+r->first;
         span->reuse_counter=&pose_profile.reused_bones;
     } else chars_sample_prepare(c,ch,mi,frame,&span->cursor);
 }
@@ -164,7 +222,7 @@ void chars_sample_pose(const Chars *c,const JgcChar *ch,int mi,float frame,unsig
 {
     PoseKey key=pose_key(c,ch,mi,frame);int cached=pose_cache_find(&key);
     if(cached>=0 && bone<ch->nbones) {
-        chars_pose_join();*pose=pose_job.poses[pose_job.requests[cached].first+bone];
+        chars_pose_join();*pose=pose_result->poses[pose_result->requests[cached].first+bone];
         pose_profile.reused_bones++;return;
     }
     for(unsigned i=0;i<cursor_count;i++)if(pose_key_equal(cursor_keys+i,&key)) {
@@ -176,8 +234,9 @@ void chars_sample_pose(const Chars *c,const JgcChar *ch,int mi,float frame,unsig
 }
 void chars_pose_profile(CharPoseProfile *out)
 {
-    *out=pose_profile;
-#ifdef __PSP__
+    *out=pose_profile;out->storage_bytes=0;
+#if (defined(__PSP__) && !JGR_DEVICE_SETUP) || defined(JGR_TEST_POSE_TRANSPORT)
     out->verify_status=pose_verify_status;
+    if(pose_worker)out->storage_bytes=sizeof *pose_worker;
 #endif
-    out->storage_bytes=sizeof pose_job+sizeof pose_keys+sizeof cursor_keys+sizeof pose_cursors;pose_profile=(CharPoseProfile){0};}
+    out->storage_bytes+=sizeof pose_job+sizeof pose_keys+sizeof cursor_keys+sizeof pose_cursors;pose_profile=(CharPoseProfile){0};}

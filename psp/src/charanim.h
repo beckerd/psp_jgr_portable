@@ -199,6 +199,9 @@ void chars_plan_totals(CharPlanProfile *out); /* snapshot; no reset */
 void chars_plan_profile(CharPlanProfile *out); /* read/reset */
 /* Begin only after the previous GU list has completed. */
 void chars_frame_begin(void);
+unsigned chars_me_pipeline_open(unsigned bytes);
+void chars_me_pipeline_close(void);
+void chars_me_pipeline_profile(unsigned out[8]);
 void chars_frame_end(void);
 /* Scope only to world-space actors; NULL disables posed frustum rejection. */
 void chars_world_frustum(const float planes[6][4]);

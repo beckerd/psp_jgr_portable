@@ -1009,6 +1009,7 @@ static void traffic_release(Level *L,int keep_models)
 static void traffic_free(Level *L){traffic_release(L,0);}
 static void level_unload(Level *L)
 {
+    chars_me_pipeline_close();chars_pose_async_close();
     npcs_update_finish(); /* retire borrowed geometry and sound owners first */
     gameplay_audio_preload_finish(NULL);
     result_camera_free(&L->result_camera);L->follow.result_tracks=NULL;
@@ -2546,6 +2547,12 @@ static void level_load(Level *L, int id, const Mission *m)
         L->pl.after_tick=traffic_after_tick;L->pl.after_tick_context=L;
     }
     L->cam_yaw = L->pl.yaw;   /* the DC camera starts exactly behind the skater (camyaw == yaw in trace16) */ L->cam_pitch = 0.f; player_cam_reset(&L->pl); L->cam_eye[0] = L->pl.cam_ex; L->cam_eye[1] = L->pl.y + 18; L->cam_eye[2] = L->pl.cam_ez;
+    if(!title_stage_load && !ending_stage_load && id!=4 && !L->campaign_error) {
+        chars_pose_async_open();
+        unsigned heap=(unsigned)mallinfo().fordblks;
+        unsigned bytes=chars_me_pipeline_open(heap>128u*1024u ? heap-128u*1024u:0);
+        runtime_log("ME_VISUAL_PIPELINE bytes=%u latency_frames=1 heap=%u\n",bytes,(unsigned)mallinfo().fordblks);
+    }
     runtime_log("LEVEL_READY stage=%d error=%d heap=%u title=%d\n",id,L->campaign_error,(unsigned)mallinfo().fordblks,title_stage_load);
     loading_end();
 }
@@ -5321,6 +5328,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             /* Original child AI advances at 30 Hz, not once per rendered
                frame. Retain button edges across render-only frames. */
             int group_steps=gang_clock_steps(&L.group_clock,dt,ppressed);
+            npcs_ticks_begin(&L.npcs,(unsigned)group_steps);
             gfx_profile_logic(LOGIC_GANGS);
             while(group_steps--) {
             unsigned group_pressed=gang_clock_pressed(&L.group_clock);
@@ -5481,6 +5489,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 }
             }
             }
+            gfx_profile_logic(LOGIC_NPCS);
+            npcs_ticks_end();
+            gfx_profile_logic(LOGIC_GANGS);
             { extern int gang_force_activate; if (gangtest_rec >= 0 && L.ms.active && frames > 400) { int gr=gangtest_rec,handled=0;
                 /* Reuse an already-created mission record during inspection;
                    spawning it twice masks formation/attack arbitration. */
@@ -5925,14 +5936,15 @@ render_bench_redraw:
                wrap the foreground ring, retaining its next-tick result. */
             npcs_view_finish();
             traffic_me_service();
-            npcs_prepare_occlusion(&L.npcs,people_err ? NULL:&people,L.err ? NULL:&L.st,
+            npcs_occlusion_begin(&L.npcs,people_err ? NULL:&people,L.err ? NULL:&L.st,
                 L.hferr ? NULL:&L.col,eye);
             FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
             prepare_gang_poses(&chars,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
-            prepare_started=JGR_PROFILE_CLOCK();
+            FPS_PHASE(FPS_CPU_PED_OCCLUSION);npcs_occlusion_finish();
+            FPS_PHASE(FPS_CPU_POSE_PREP);prepare_started=JGR_PROFILE_CLOCK();
             npcs_prepare_poses(&L.npcs,&chars,people_err ? NULL:&people);
             npc_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             prepare_started=JGR_PROFILE_CLOCK();chars_pose_submit();

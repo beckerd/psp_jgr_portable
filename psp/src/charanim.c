@@ -197,6 +197,7 @@ static void *packet_memory(unsigned bytes,unsigned *page,unsigned *pages,GePacke
 static void final_indexed_reset(void);
 static void chars_final_ge_normal_frame_begin(void);
 static void final_cel_packet_frame_begin(void);
+#include "char_me_pipeline.inc"
 static void forget_preparation(const Chars *c);
 static void preparation_begin(void);
 static void forget_draw_plans(const Chars *c);
@@ -209,6 +210,7 @@ static void actor_me_drain(void);
 static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
+    if(me_visual.active)visual_fence();
     actor_me_drain();
     forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
@@ -297,11 +299,12 @@ void chars_frame_begin(void)
     for(unsigned i=0;i<512;i++)if(!ge_packets[i].pages && !(ge_packets[i].flags&GE_PACKET_FINAL))ge_packets[i].bank=NULL;
 #if CHAR_GE_SKINNING
     memset(ge_packet_pinned,0,sizeof ge_packet_pinned);
+    visual_frame_begin();
     final_vertex_search_budget=FINAL_VERTEX_SEARCH_STEPS;
 #endif
     ge_packets_active=1;world_planes=NULL;lod_level=0;
 }
-void chars_frame_end(void){ped_me_drain();actor_me_drain();chars_pose_join();ge_packets_active=0;world_planes=NULL;}
+void chars_frame_end(void){ped_me_drain();actor_me_drain();ge_packets_active=0;world_planes=NULL;}
 void chars_world_frustum(const float planes[6][4]){world_planes=planes;}
 void chars_render_profile(unsigned out[4])
 {

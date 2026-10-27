@@ -46,8 +46,10 @@ typedef struct {
     unsigned short indices[MAX_PED];
     NpcOcclusionProfile profile;
 } __attribute__((aligned(64))) PedestrianOcclusionJob;
-static PedestrianOcclusionJob pedestrian_occlusion_job;
-typedef char PedOcclusionBudget[(sizeof pedestrian_occlusion_job<=PED_OCCLUSION_WORK_BYTES)?1:-1];
+static PedestrianOcclusionJob pedestrian_occlusion_job,pedestrian_occlusion_replay;
+static Npcs *pedestrian_occlusion_owner;
+static int pedestrian_occlusion_async;
+typedef char PedOcclusionBudget[(sizeof pedestrian_occlusion_job+sizeof pedestrian_occlusion_replay+64<=PED_OCCLUSION_WORK_BYTES)?1:-1];
 #define PED_OCC_ADD(field,value) (j->profile.field+=(value))
 static int pedestrian_occlusion_one(void *arg)
 {
@@ -111,9 +113,10 @@ static int pedestrian_occlusion_step(void *arg)
     return 0;
 }
 #undef PED_OCC_ADD
-void npcs_prepare_occlusion(Npcs *s,const Chars *people,const Stage *stage,
+void npcs_occlusion_begin(Npcs *s,const Chars *people,const Stage *stage,
                            const Collision *collision,const float eye[3])
 {
+    npcs_occlusion_finish();
     if(!s)return;
     npcs_view_finish();
     PedestrianOcclusionJob *j=&pedestrian_occlusion_job;
@@ -133,14 +136,28 @@ void npcs_prepare_occlusion(Npcs *s,const Chars *people,const Stage *stage,
         j->profile.candidates++;
         if(i<MAX_PED && (j->aggressive || j->ready || (j->proxies && j->cones)))j->indices[j->count++]=(unsigned short)i;
     }
-    j->profile.kept=j->profile.candidates;unsigned candidates=j->profile.candidates;
-    if(j->count && !pedestrian_me_execute(pedestrian_occlusion_step,j,sizeof *j)) {
-        j->next=0;j->profile=(NpcOcclusionProfile){.candidates=candidates,.kept=candidates};
-        memset(j->state.occluded,0,sizeof j->state.occluded);
+    j->profile.kept=j->profile.candidates;
+    pedestrian_occlusion_replay=*j;pedestrian_occlusion_owner=s;s->occlusion_count=0;
+    pedestrian_occlusion_async=j->count && pedestrian_me_begin(pedestrian_occlusion_step,j,sizeof *j);
+    NPC_OCC_ADD(query_us,JGR_PROFILE_CLOCK()-started);
+}
+void npcs_occlusion_finish(void)
+{
+    Npcs *s=pedestrian_occlusion_owner;if(!s)return;
+    unsigned started=JGR_PROFILE_CLOCK();
+    PedestrianOcclusionJob *j=&pedestrian_occlusion_job;
+    int complete=pedestrian_occlusion_async ? pedestrian_me_poll():0;
+    if(complete!=1) {
+        if(complete<0)pedestrian_me_cancel();
+        j=&pedestrian_occlusion_replay;
         while(!pedestrian_occlusion_step(j)){}
+        /* Proxies and pedestrians remain borrowed until the bounded worker
+           chunk acknowledges cancellation; CPU replay overlaps that chunk. */
+        if(complete<0)pedestrian_me_finish();
     }
+    pedestrian_occlusion_owner=NULL;pedestrian_occlusion_async=0;
     memcpy(s->occluded,j->state.occluded,sizeof s->occluded);
-    s->occlusion_people=s->p;s->occlusion_bank=people;s->occlusion_stage=stage;s->occlusion_count=s->count;
+    s->occlusion_people=s->p;s->occlusion_bank=j->people;s->occlusion_stage=j->stage;s->occlusion_count=s->count;
     /* Commit counters on the main thread, never into cache lines shared by
        the worker and renderer. */
 #define PED_OCC_COMMIT(field) NPC_OCC_ADD(field,j->profile.field)
@@ -153,6 +170,9 @@ void npcs_prepare_occlusion(Npcs *s,const Chars *people,const Stage *stage,
     NPC_OCC_ADD(aggressive_frames,j->aggressive);NPC_OCC_ADD(proxy_frames,j->proxies);
     NPC_OCC_ADD(occluders,j->cones);NPC_OCC_ADD(query_us,JGR_PROFILE_CLOCK()-started);
 }
+void npcs_prepare_occlusion(Npcs *s,const Chars *people,const Stage *stage,
+                           const Collision *collision,const float eye[3])
+{npcs_occlusion_begin(s,people,stage,collision,eye);npcs_occlusion_finish();}
 static int pedestrian_hidden(const Npcs *s,const Chars *people,int index)
 {
     return pedestrian_occlusion_enabled && (unsigned)index<MAX_PED &&
@@ -544,12 +564,13 @@ static void squads_tick(Npcs *s,float px,float pz)
 void npcs_audio_view(Npcs *s,const float view[16])
 {
     if(!s || !view)return;
-    pedestrian_finish();
-    pedestrian_job.mode=2;memcpy(pedestrian_job.view,view,64);pedestrian_run(s);
+    npcs_update_finish();
+    pedestrian_job.nticks=0;pedestrian_job.mode=2;memcpy(pedestrian_job.view,view,64);pedestrian_run(s);
 }
 void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
 {
     if(!s || !view)return;
+    pedestrian_ticks_end(1);
     NpcVisibility v=npc_visibility_params(fov,player_fsca_sin);
     npc_visibility_aspect(&v,aspect);
     pedestrian_begin_view(s,view,v);
@@ -575,7 +596,7 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
         }
     }
 }
-void npcs_view_finish(void){pedestrian_finish();}
+void npcs_view_finish(void){pedestrian_ticks_end(0);pedestrian_finish();}
 void npcs_view(Npcs *s,const float view[16],int fov,float aspect)
 {npcs_view_begin(s,view,fov,aspect);npcs_view_finish();}
 
@@ -615,7 +636,7 @@ void npcs_wave(Npcs *s, int list, int segment)
 }
 void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float py, float pz, float pspeed)
 {
-    pedestrian_finish();
+    npcs_occlusion_finish();pedestrian_finish();
     unsigned audio_ticks=0;
     if(isfinite(dt) && dt>0){s->audio_accumulator+=dt;while(s->audio_accumulator>=1.f/30.f){s->audio_accumulator-=1.f/30.f;audio_ticks++;}}
     g_tick++; int police_attack = s->police_attack; s->hits = 0; s->px = px; s->pz = pz;
@@ -626,7 +647,8 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
         Ped *p=s->p+i;
         if(p->list<1000 && p->sound && s->sound_event)s->sound_event(s->sound_context,p,p->active?NPC_SOUND_UPDATE:NPC_SOUND_DELETE);
     }
-    pedestrian_job.mode=0;pedestrian_job.collision=col;pedestrian_job.dt=dt;
+    pedestrian_tick_collect(s,col,dt,px,pz,pspeed,(unsigned)g_tick);
+    pedestrian_job.nticks=0;pedestrian_job.mode=0;pedestrian_job.collision=col;pedestrian_job.dt=dt;
     pedestrian_job.px=px;pedestrian_job.pz=pz;pedestrian_job.speed=pspeed;
     pedestrian_job.audio_ticks=audio_ticks;pedestrian_job.tick=(unsigned)g_tick;
     pedestrian_job.sound_enabled=s->sound_event!=NULL;pedestrian_start(s);
@@ -744,7 +766,10 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
         }
     }
 }
-void npcs_update_finish(void){pedestrian_finish();}
+void npcs_update_finish(void){npcs_occlusion_finish();pedestrian_ticks_end(0);pedestrian_finish();}
+void npcs_ticks_begin(Npcs *s,unsigned steps)
+{npcs_update_finish();pedestrian_ticks_begin(s,steps);}
+void npcs_ticks_end(void){pedestrian_ticks_end(1);}
 void npcs_update(Npcs *s,const Collision *col,float dt,float px,float py,float pz,float pspeed)
 {npcs_update_begin(s,col,dt,px,py,pz,pspeed);npcs_update_finish();}
 
@@ -829,7 +854,7 @@ float center[3];
             if(!prepare) {
                 CharPedestrianAnimation animation={p->route,p->type,p->flags,p->knock_motion,p->knocked};
                 CHAR_WORK_BEGIN(work);
-                int queued=chars_draw_street_me(people,p->pmodel,p->x,p->y,p->z,p->yaw,p->frame,p->opacity,&animation,view,focal);
+                int queued=chars_draw_street_me(p,people,p->pmodel,p->x,p->y,p->z,p->yaw,p->frame,p->opacity,&animation,view,focal);
                 CHAR_WORK_END(CHAR_WORK_PEDESTRIANS,work);
                 if(queued)continue;
             }
@@ -907,7 +932,7 @@ void npcs_prepare_street_draw(Npcs *s,Chars *people,const float view[16],float f
            (p->squad && !p->seen) || pedestrian_hidden(s,people,i))continue;
         CharPedestrianAnimation animation={p->route,p->type,p->flags,p->knock_motion,p->knocked};
         CHAR_WORK_BEGIN(work);
-        int queued=chars_draw_street_me(people,p->pmodel,p->x,p->y,p->z,p->yaw,p->frame,p->opacity,&animation,view,focal);
+        int queued=chars_draw_street_me(p,people,p->pmodel,p->x,p->y,p->z,p->yaw,p->frame,p->opacity,&animation,view,focal);
         CHAR_WORK_END(CHAR_WORK_PEDESTRIANS,work);
         if(queued)pedestrian_early_mask[i>>3]|=(unsigned char)(1u<<(i&7));
     }
@@ -926,7 +951,7 @@ void npcs_draw(Npcs *s,Chars *actors,Chars *people,const float view[16],float fo
 }
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people){npcs_render(s,actors,people,1,NULL,0);}
 void npcs_free(Npcs *s) {
-    npcs_view_finish();if(pedestrian_early_owner==s)pedestrian_early_owner=NULL;
+    npcs_occlusion_finish();npcs_view_finish();if(pedestrian_early_owner==s)pedestrian_early_owner=NULL;
     if(s->sound_event)for(int i=0;i<s->count;i++)if(s->p[i].sound)s->sound_event(s->sound_context,s->p+i,NPC_SOUND_DELETE);
     chars_free(&s->police_vehicles);free(s->squads);if (s->p) free(s->p); memset(s, 0, sizeof *s);
 }

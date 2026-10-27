@@ -3,9 +3,16 @@
 #include "npc.h"
 /* Encounters and hit reporting complete immediately. Street inputs stay
    borrowed until finish: drain before changing lists/collision/audio owners,
-   freeing the level, or starting another street tick. View may chain below. */
+   freeing the level, or starting another street tick outside the bracket
+   below. View may chain after movement. */
 void npcs_update_begin(Npcs *,const Collision *,float dt,float px,float py,float pz,float speed);
 void npcs_update_finish(void);
+/* Bracket the existing fixed-tick loop. Independent street actors run all
+   collected ticks on the ME in order; voice/reaction-dependent actors keep
+   exact per-tick CPU commits. List/collision mutations flush before editing. */
+void npcs_ticks_begin(Npcs *,unsigned steps);
+void npcs_ticks_end(void);
+void npcs_me_tick_profile(unsigned out[5]);
 /* Same-frame overlap only. Queue visibility after outstanding movement
    without a CPU join, letting both overlap display wait/city preparation.
    Finish before consuming near/opacity or changing/freeing the actor array.

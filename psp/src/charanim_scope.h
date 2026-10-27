@@ -14,7 +14,7 @@ int chars_posed_matrix(unsigned bone,float out[16]);
    after it, submit the recorded pedestrians once the other actors are drawn. */
 typedef struct {int route,type,flags,knock_motion;float knocked;} CharPedestrianAnimation;
 int chars_ped_me_supported(const Chars *);
-int chars_draw_street_me(Chars *,int,float,float,float,float,float,float,
+int chars_draw_street_me(const void *,Chars *,int,float,float,float,float,float,float,
     const CharPedestrianAnimation *,const float *,float);
 void chars_ped_me_begin(void);
 void chars_ped_me_early_begin(void); /* reserve only; capacity never forces an early GU draw */
