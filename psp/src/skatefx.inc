@@ -158,6 +158,7 @@ static void effect_impact_position(Player *p)
 }
 void player_effects_tick(Player *p,const SkateInput *recorded)
 {
+    FPS_PLAYER_DETAIL(effects,FPS_DETAIL_EFFECTS);
     SkateEffects *fx=&p->effects;
     if (!p->pose_bank || !p->pose_valid || (unsigned)p->pose_model>=16) return;
     if(p->state==10 || p->state==11){memset(fx,0,sizeof *fx);return;}

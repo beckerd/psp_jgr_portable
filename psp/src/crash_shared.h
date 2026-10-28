@@ -2,13 +2,14 @@
 #define JGR_CRASH_SHARED_H
 #include <stddef.h>
 #include <stdint.h>
+#include "geometry_probe_shared.h"
 
 /* Fixed-width ABI between the user game and the kernel exception helper. */
 #define JGR_CRASH_MAGIC0 0x4352474au
 #define JGR_CRASH_MAGIC1 0x48534152u
 #define JGR_CRASH_MAGIC2 0x31504143u
 #define JGR_CRASH_MAGIC3 0x91a7e50bu
-#define JGR_CRASH_ABI 1u
+#define JGR_CRASH_ABI 2u
 #define JGR_CRASH_PENDING 0x7fffffffu
 #define JGR_CRASH_STACK_WORDS 64u
 #define JGR_CRASH_READY 1u
@@ -36,6 +37,7 @@ typedef struct {
     uint32_t heap_free,system_free,system_largest;
     JgrCrashRegs regs;
     uint32_t stack_count,stack[JGR_CRASH_STACK_WORDS];
+    JgrHwShared hw;
 } JgrCrashShared;
 
 static inline int jgr_crash_user_range(uint32_t address,uint32_t bytes)

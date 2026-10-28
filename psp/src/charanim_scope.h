@@ -6,6 +6,11 @@
 /* One GU state setup for a run of draws from one bank (the pedestrian loop). */
 void chars_actor_scope_begin(const Chars *bank);
 void chars_actor_scope_end(void);
+/* Uninterrupted, ordered pickup draws: exact local poses and material state
+   are shared; live placement, lighting and geometry remain per pickup. */
+void chars_pickups_begin(void);
+void chars_pickups_end(void);
+void chars_draw_pickup(Chars *,int,const float root[16],float frame,int rest);
 /* The node matrices of the most recent posed draw: serial advances once per
    draw that passed culling; the matrix copy fails for bones it did not pose. */
 unsigned chars_posed_serial(void);

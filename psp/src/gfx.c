@@ -6,6 +6,8 @@
 #include "gfx.h"
 #include "gfx_buffer.h"
 #include "diagnostics.h"
+#include "geometry_probe.h"
+#include "ge_schedule_probe.h"
 #include "hang.h"
 #include "fps_counter.h" /* 30-Hz presentation pacing; HUD is opt-in in main. */
 #include "fps_profile.h"
@@ -47,7 +49,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u))
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u)-GEOMETRY_PROBE_BYTES-GE_SCHEDULE_PROBE_BYTES)
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -65,6 +67,9 @@ static unsigned title_target;
 static int present_started;
 static int pending_present,pending_vsync;
 static int begin_prepared;
+#if JGR_GE_SCHEDULE_PROBE
+static int schedule_player_open;
+#endif
 #if JGR_DIAGNOSTICS
 static GfxProfile profile;
 static unsigned frame_start,render_start;
@@ -105,6 +110,9 @@ int gfx_capture_submitted(GfxFrameSample *out)
 void gfx_frame_start(unsigned now)
 {
     begin_prepared=0;
+#if JGR_GE_SCHEDULE_PROBE
+    schedule_player_open=0;ge_schedule_logic_begin();
+#endif
     fps_profile_frame_begin(now);
 #if JGR_DIAGNOSTICS
     frame_start=logic_start=now;logic_current=LOGIC_OTHER;
@@ -131,6 +139,16 @@ void gfx_note_resume(unsigned now)
 void gfx_profile_logic(int section)
 {
     hang_mark(HANG_LOGIC+(unsigned)section);
+#if JGR_GE_SCHEDULE_PROBE
+    if(ge_schedule_running()) {
+        if(schedule_player_open && section!=LOGIC_PLAYER) {
+            ge_schedule_player_gpu(1,sceGeDrawSync(1));schedule_player_open=0;
+        }
+        if(!schedule_player_open && section==LOGIC_PLAYER) {
+            ge_schedule_player_gpu(0,sceGeDrawSync(1));schedule_player_open=1;
+        }
+    }
+#endif
 #if JGR_FPS_LOGGING
     FPS_PHASE(FPS_CPU_LOGIC+(unsigned)section);
 #endif
@@ -318,6 +336,9 @@ void gfx_begin(void)
 #endif
     list_capacity=WORLD_LIST_BYTES;
     replay_begin_context();
+#if JGR_GEOMETRY_PROBE
+    ge_writeback_defer(geometry_probe_begin_frame(),dlist);
+#endif
     sceGuStart(GU_DIRECT,dlist);
     ge_writeback_begin(dlist);
     probe_begin();
@@ -344,6 +365,9 @@ void gfx_end_vsync(int enabled)
     if(capture_enabled)capture_current.section_us[section_current]+=submitted-section_start;
 #endif
     probe_finish_list();
+#if JGR_GEOMETRY_PROBE
+    geometry_probe_end_frame(ge_writeback_release());
+#endif
     ge_writeback_end();
     replay_submitted(bytes+8u); /* SDK DIRECT FinishId appends FINISH + END. */
 #if JGR_FPS_LOGGING
@@ -351,6 +375,9 @@ void gfx_end_vsync(int enabled)
 #endif
     pending_present=1;pending_vsync=enabled;
     fps_profile_submit();
+#if JGR_GE_SCHEDULE_PROBE
+    ge_schedule_submit();
+#endif
 #if JGR_DIAGNOSTICS
     pending_frame_start=frame_start;
     profile.logic_us+=frame_logic_us;

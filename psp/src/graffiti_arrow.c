@@ -1,5 +1,7 @@
 #include "graffiti_arrow.h"
 #include <pspgu.h>
+#include <pspkernel.h>
+#include "fps_render_detail.h"
 #include <math.h>
 #include <string.h>
 #if JGR_PORTABLE_ASSETS
@@ -70,6 +72,7 @@ int graffiti_arrow_draw_object(Chars *bank,const GfoObject *o,const float parent
 }
 int graffiti_arrows_draw_final(Chars *bank,const GfoObject objects[5],const Graffiti *g,const float view[16],int hidden)
 {
+    FPS_RENDER_DETAIL(detail,FPS_RENDER_WORLD_ARROWS);
     if(hidden || !g || g->n!=5)return 0;
     int drawn=0;
     for(int i=0;i<5;i++) {
@@ -91,6 +94,7 @@ static void set_view(const float v[16])
 }
 int graffiti_arrows_draw_view(Chars *bank,const Graffiti *g,const float view[16],const float eye[3],int hidden,const ObjectView *objects)
 {
+    FPS_RENDER_DETAIL(detail,FPS_RENDER_WORLD_ARROWS);
     if(hidden || !bank || !bank->h || !g)return 0;
     const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
     int drawn=0;chars_arrows_begin();set_view(identity);

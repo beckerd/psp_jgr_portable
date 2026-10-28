@@ -1,9 +1,17 @@
 #include "fps_profile.h"
+#include "ge_schedule_probe.h"
+#if JGR_GE_SCHEDULE_PROBE
+#include <pspkernel.h>
+#endif
 #if JGR_FPS_LOGGING
 typedef struct {
     unsigned stage,wait_us,render_wait_us,jobs,fallbacks,cpu_us[FPS_CPU_PHASES];
     unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
     unsigned player_us[FPS_PLAYER_PHASES],player_ticks,player_tick_valid;
+    unsigned player_detail_us[FPS_PLAYER_DETAILS],player_detail_calls[FPS_PLAYER_DETAILS];
+    unsigned render_detail_us[FPS_RENDER_DETAILS],render_detail_calls[FPS_RENDER_DETAILS];
+    unsigned city_work[FPS_CITY_WORK];
+    unsigned city_span_us[2],city_clock_reads,city_profile_frames,city_profile_errors;
     unsigned prop_us[FPS_PROP_PHASES];
     unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
     FpsProfileScene scene;
@@ -17,6 +25,8 @@ static struct {
     unsigned previous_stage,serial;
     unsigned phase,phase_active;uint32_t phase_time;
     unsigned player_phase,player_epoch;uint32_t player_time;
+    unsigned player_detail;
+    unsigned render_detail;
     unsigned prop_phase;
 } profile;
 typedef char FpsProfileBudget[(sizeof profile+64<=FPS_PROFILE_BYTES)?1:-1];
@@ -46,13 +56,22 @@ void fps_profile_frame_begin(uint32_t now)
 {
     profile.frame=(FpsProfileFrame){0};profile.phase=FPS_CPU_LOGIC+LOGIC_OTHER;
     profile.phase_time=now;profile.phase_active=1;
+    profile.player_detail=FPS_PLAYER_DETAILS;
+    profile.render_detail=FPS_RENDER_DETAILS;
     profile.player_epoch++;
 }
 int fps_profile_player_active(void)
 {return profile.phase_active && profile.phase==FPS_CPU_LOGIC+LOGIC_PLAYER;}
+int fps_profile_player_detail_active(unsigned detail)
+{
+    unsigned parent=detail<FPS_DETAIL_CAMERA_BODY ? FPS_PLAYER_REMAINDER:FPS_PLAYER_CAMERA;
+    return detail<FPS_PLAYER_DETAILS && fps_profile_player_active() && profile.player_phase==parent;
+}
 static void player_account(uint32_t now)
 {
     profile.frame.player_us[profile.player_phase]+=now-profile.player_time;
+    if(fps_profile_player_detail_active(profile.player_detail))
+        profile.frame.player_detail_us[profile.player_detail]+=now-profile.player_time;
     profile.player_time=now;
 }
 static void phase_account(uint32_t now)
@@ -61,6 +80,8 @@ static void phase_account(uint32_t now)
     profile.frame.cpu_us[profile.phase]+=elapsed;
     if(profile.phase==FPS_CPU_DRAW+GFX_PROPS)
         profile.frame.prop_us[profile.prop_phase]+=elapsed;
+    if(fps_profile_render_detail_active(profile.render_detail))
+        profile.frame.render_detail_us[profile.render_detail]+=elapsed;
     profile.phase_time=now;
 }
 void fps_profile_stop(uint32_t now)
@@ -76,7 +97,41 @@ void fps_profile_phase(unsigned phase,uint32_t now)
     if(phase>=FPS_CPU_PHASES)return;
     profile.phase=phase;profile.phase_time=now;profile.phase_active=1;
     profile.player_phase=FPS_PLAYER_REMAINDER;profile.player_time=now;
+    profile.player_detail=FPS_PLAYER_DETAILS;
+    profile.render_detail=FPS_RENDER_DETAILS;
     profile.prop_phase=FPS_PROP_REMAINDER;
+}
+int fps_profile_render_detail_active(unsigned detail)
+{
+    return detail<FPS_RENDER_CITY_BASE && profile.phase_active && profile.phase==FPS_CPU_DRAW+GFX_EFFECTS;
+}
+FpsPlayerScope fps_profile_render_detail_enter(unsigned detail,uint32_t now)
+{
+    if(!fps_profile_render_detail_active(detail))return (FpsPlayerScope){0};
+    FpsPlayerScope scope={profile.render_detail,profile.player_epoch};
+    phase_account(now);profile.render_detail=detail;profile.frame.render_detail_calls[detail]++;
+    return scope;
+}
+void fps_profile_render_detail_leave(const FpsPlayerScope *scope,uint32_t now)
+{
+    if(!scope->epoch || scope->epoch!=profile.player_epoch || !profile.phase_active)return;
+    phase_account(now);profile.render_detail=scope->previous;
+}
+void fps_profile_city_detail(const CityTiming *timing,const unsigned work[FPS_CITY_WORK])
+{
+    if(!profile.phase_active || profile.phase!=FPS_CPU_DRAW+GFX_STAGE || !timing || !timing->enabled)return;
+    uint64_t sum=0;for(unsigned i=0;i<CITY_PHASE_COUNT;i++)sum+=timing->phase_us[i];
+    if(profile.frame.city_profile_frames || timing->errors || timing->prepare_spans!=1 || timing->draw_spans!=1 ||
+       sum!=(uint64_t)timing->prepare_us+timing->draw_us) {
+        profile.frame.city_profile_errors++;return;
+    }
+    profile.frame.city_profile_frames=1;profile.frame.city_clock_reads=timing->clock_reads;
+    profile.frame.city_span_us[0]=timing->prepare_us;profile.frame.city_span_us[1]=timing->draw_us;
+    for(unsigned i=0;i<CITY_PHASE_COUNT;i++) {
+        profile.frame.render_detail_us[FPS_RENDER_CITY_BASE+i]=timing->phase_us[i];
+        profile.frame.render_detail_calls[FPS_RENDER_CITY_BASE+i]=timing->phase_calls[i];
+    }
+    for(unsigned i=0;i<FPS_CITY_WORK;i++)profile.frame.city_work[i]=work[i];
 }
 void fps_profile_prop_phase(unsigned phase,uint32_t now)
 {
@@ -93,6 +148,18 @@ void fps_profile_player_leave(const FpsPlayerScope *scope,uint32_t now)
 {
     if(!scope->epoch || scope->epoch!=profile.player_epoch || !fps_profile_player_active())return;
     player_account(now);profile.player_phase=scope->previous;
+}
+FpsPlayerScope fps_profile_player_detail_enter(unsigned detail,uint32_t now)
+{
+    if(!fps_profile_player_detail_active(detail))return (FpsPlayerScope){0};
+    FpsPlayerScope scope={profile.player_detail,profile.player_epoch};
+    player_account(now);profile.player_detail=detail;profile.frame.player_detail_calls[detail]++;
+    return scope;
+}
+void fps_profile_player_detail_leave(const FpsPlayerScope *scope,uint32_t now)
+{
+    if(!scope->epoch || scope->epoch!=profile.player_epoch || !fps_profile_player_active())return;
+    player_account(now);profile.player_detail=scope->previous;
 }
 void fps_profile_player_ticks(unsigned ticks)
 {
@@ -133,6 +200,18 @@ static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,
     t->traffic_late+=f->traffic_late;t->traffic_prefetched+=f->traffic_prefetched;t->traffic_invalidated+=f->traffic_invalidated;
     for(unsigned i=0;i<FPS_CPU_PHASES;i++)t->cpu_us[i]+=f->cpu_us[i];
     for(unsigned i=0;i<FPS_PLAYER_PHASES;i++)t->player_us[i]+=f->player_us[i];
+    for(unsigned i=0;i<FPS_PLAYER_DETAILS;i++) {
+        t->player_detail_us[i]+=f->player_detail_us[i];
+        t->player_detail_calls[i]+=f->player_detail_calls[i];
+    }
+    for(unsigned i=0;i<FPS_RENDER_DETAILS;i++) {
+        t->render_detail_us[i]+=f->render_detail_us[i];
+        t->render_detail_calls[i]+=f->render_detail_calls[i];
+    }
+    for(unsigned i=0;i<FPS_CITY_WORK;i++)t->city_work[i]+=f->city_work[i];
+    for(unsigned i=0;i<2;i++)t->city_span_us[i]+=f->city_span_us[i];
+    t->city_clock_reads+=f->city_clock_reads;t->city_profile_frames+=f->city_profile_frames;
+    t->city_profile_errors+=f->city_profile_errors;
     for(unsigned i=0;i<FPS_PROP_PHASES;i++)t->prop_us[i]+=f->prop_us[i];
     if(f->player_tick_valid) {
         t->player_ticks+=f->player_ticks;t->player_tick_frames++;
@@ -155,12 +234,22 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
     const FpsProfileFrame *f=&profile.pending;
     unsigned elapsed=now-profile.previous_time;
     if(f->stage && f->stage==profile.previous_stage && elapsed) {
-        add(profile.total,elapsed,ge,vblank,f);
-        add(profile.total+f->stage,elapsed,ge,vblank,f);
-        profile.current.stage=f->stage;
-        if(elapsed>profile.current.total.worst_us)profile.current.worst_scene=f->scene;
-        add(&profile.current.total,elapsed,ge,vblank,f);
-        if(profile.current.total.frames==60)seal();
+#if JGR_GE_SCHEDULE_PROBE
+        if(ge_schedule_running()) {
+            unsigned observer_started=sceKernelGetSystemTimeLow();
+            FpsProfileTotal sample={0};add(&sample,elapsed,ge,vblank,f);
+            ge_schedule_sample(&sample,&f->scene,observer_started);
+            seal(); /* Never mix alternate schedules into normal-play FPS. */
+        } else
+#endif
+        {
+            add(profile.total,elapsed,ge,vblank,f);
+            add(profile.total+f->stage,elapsed,ge,vblank,f);
+            profile.current.stage=f->stage;
+            if(elapsed>profile.current.total.worst_us)profile.current.worst_scene=f->scene;
+            add(&profile.current.total,elapsed,ge,vblank,f);
+            if(profile.current.total.frames==60)seal();
+        }
     } else seal();
     profile.previous_time=now;profile.previous_stage=f->stage;
     profile.pending=(FpsProfileFrame){0};

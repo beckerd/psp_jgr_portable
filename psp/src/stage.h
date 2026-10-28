@@ -42,8 +42,9 @@ typedef struct {
     unsigned char *object_passes; /* low bits: prop passes; bits 2-3: conservative city passes */
     void *prop_draw_cache; /* bounded view/clip preparation, allocated at load */
     unsigned *clip_groups; /* batch -> first group; owns group_bounds allocation */
-    unsigned clip_group_bytes; /* includes reference groups, cap 64 KiB */
+    unsigned clip_group_bytes; /* spheres/directory <=64 KiB, optional packed boxes <=16 KiB */
     StageBatchBound *group_bounds; /* conservative bounds for consecutive triangles */
+    unsigned *group_boxes; /* optional outward-rounded extents, owned by clip_groups */
     /* stats from last draw */
     int drawn_obj, drawn_tris, drawn_batches, texswitch;
     int sky_explicit;      /* citysky owns exact roots, not all large objects */

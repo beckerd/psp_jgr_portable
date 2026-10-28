@@ -1,6 +1,40 @@
 /* Invoked only by safe log checkpoints. Gameplay only updates numeric RAM
    counters; neither formatting nor Memory Stick I/O happens per window. */
 #if JGR_FPS_LOGGING
+static void runtime_fps_render_line(const char *kind,const char *reason,unsigned stage,unsigned serial,const FpsProfileTotal *t)
+{
+    double scale=t->frames ? .001/t->frames:0;
+    const uint64_t *d=t->render_detail_us;const unsigned *n=t->render_detail_calls;
+    uint64_t effects=0,city=0;
+    for(unsigned i=0;i<FPS_RENDER_CITY_BASE;i++)effects+=d[i];
+    for(unsigned i=0;i<CITY_PHASE_COUNT;i++)city+=d[FPS_RENDER_CITY_BASE+i];
+    uint64_t effect_parent=t->cpu_us[FPS_CPU_DRAW+GFX_EFFECTS];
+    uint64_t prep_parent=t->cpu_us[FPS_CPU_CITY_PREP],draw_parent=t->cpu_us[FPS_CPU_DRAW+GFX_STAGE];
+    int effect_valid=effects<=effect_parent;
+    int city_valid=t->city_profile_frames==t->frames && !t->city_profile_errors &&
+        city==t->city_span_us[0]+t->city_span_us[1] && t->city_span_us[0]<=prep_parent && t->city_span_us[1]<=draw_parent;
+    runtime_log("FPS_EFFECT_DRAW kind=%s reason=%s stage=%u serial=%u pickups_ms=%.3f player_fx_ms=%.3f rival_mist_ms=%.3f bubble_ms=%.3f world_arrows_ms=%.3f attached_arrows_ms=%.3f attached_paint_ms=%.3f other_ms=%.3f subset_of=effects_ms disjoint=1 valid=%d\n",
+        kind,reason,stage,serial,d[0]*scale,d[1]*scale,d[2]*scale,d[3]*scale,d[4]*scale,d[5]*scale,d[6]*scale,
+        (effect_valid ? effect_parent-effects:0)*scale,effect_valid);
+    runtime_log("FPS_EFFECT_CALLS kind=%s reason=%s stage=%u serial=%u pickups=%u player_fx=%u rival_mist=%u bubble=%u world_arrows=%u attached_arrows=%u attached_paint=%u unit=scope_entries\n",
+        kind,reason,stage,serial,n[0],n[1],n[2],n[3],n[4],n[5],n[6]);
+    d+=FPS_RENDER_CITY_BASE;n+=FPS_RENDER_CITY_BASE;
+    runtime_log("FPS_CITY_DETAIL kind=%s reason=%s stage=%u serial=%u setup_ms=%.3f source_ms=%.3f frustum_ms=%.3f occlusion_ms=%.3f traversal_ms=%.3f material_ms=%.3f geometry_ms=%.3f indices_ms=%.3f submission_ms=%.3f instance_ms=%.3f outside_ms=%.3f subset_of=city_prepare_ms+city_ms disjoint=1 valid=%d\n",
+        kind,reason,stage,serial,d[CITY_SETUP]*scale,d[CITY_SOURCE]*scale,d[CITY_FRUSTUM]*scale,
+        d[CITY_OCCLUSION]*scale,d[CITY_TRAVERSAL]*scale,d[CITY_MATERIAL]*scale,d[CITY_GEOMETRY]*scale,
+        d[CITY_INDICES]*scale,d[CITY_SUBMISSION]*scale,d[CITY_INSTANCE]*scale,
+        (city<=prep_parent+draw_parent ? prep_parent+draw_parent-city:0)*scale,city_valid);
+    runtime_log("FPS_CITY_PROFILE kind=%s reason=%s stage=%u serial=%u prepare_ms=%.3f draw_ms=%.3f clock_reads=%llu profiled_frames=%u errors=%u\n",
+        kind,reason,stage,serial,t->city_span_us[0]*scale,t->city_span_us[1]*scale,
+        (unsigned long long)t->city_clock_reads,t->city_profile_frames,t->city_profile_errors);
+    runtime_log("FPS_CITY_CALLS kind=%s reason=%s stage=%u serial=%u setup=%u source=%u frustum=%u occlusion=%u traversal=%u material=%u geometry=%u indices=%u submission=%u instance=%u unit=phase_entries\n",
+        kind,reason,stage,serial,n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7],n[8],n[9]);
+    const uint64_t *w=t->city_work;
+    runtime_log("FPS_CITY_WORK kind=%s reason=%s stage=%u serial=%u draws=%llu texture_switches=%llu fast_triangles=%llu tested_triangles=%llu clipped_vertices=%llu classified_vertices=%llu cached_calls=%llu joined_draws=%llu unit=window_totals\n",
+        kind,reason,stage,serial,(unsigned long long)w[0],(unsigned long long)w[1],
+        (unsigned long long)w[2],(unsigned long long)w[3],(unsigned long long)w[4],
+        (unsigned long long)w[5],(unsigned long long)w[6],(unsigned long long)w[7]);
+}
 static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,unsigned serial,const FpsProfileTotal *t)
 {
     double fps=t->elapsed_us ? (double)t->frames*1000000./t->elapsed_us:0;
@@ -22,6 +56,26 @@ static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,
         p[FPS_PLAYER_VEHICLE_CONTACTS]*per_frame,p[FPS_PLAYER_CAMERA]*per_frame,p[FPS_PLAYER_AUDIO]*per_frame,
         t->player_ticks,t->player_tick_frames,t->player_tick_frames ? (double)t->player_ticks/t->player_tick_frames:0.,
         t->player_zero_tick_frames,t->player_multi_tick_frames,t->player_max_ticks);
+    const uint64_t *detail=t->player_detail_us;
+    uint64_t core=0,camera=0;
+    for(unsigned i=0;i<FPS_DETAIL_CAMERA_BODY;i++)core+=detail[i];
+    for(unsigned i=FPS_DETAIL_CAMERA_BODY;i<FPS_PLAYER_DETAILS;i++)camera+=detail[i];
+    int core_valid=core<=p[FPS_PLAYER_REMAINDER],camera_valid=camera<=p[FPS_PLAYER_CAMERA];
+    runtime_log("FPS_PLAYER_CORE kind=%s reason=%s stage=%u serial=%u animation_ms=%.3f body_ms=%.3f ground_ms=%.3f effects_ms=%.3f water_ms=%.3f sound_ms=%.3f other_ms=%.3f subset_of=remainder_ms disjoint=1 valid=%d\n",
+        kind,reason,stage,serial,detail[FPS_DETAIL_ANIMATION]*per_frame,detail[FPS_DETAIL_BODY]*per_frame,
+        detail[FPS_DETAIL_GROUND]*per_frame,detail[FPS_DETAIL_EFFECTS]*per_frame,
+        detail[FPS_DETAIL_WATER]*per_frame,detail[FPS_DETAIL_SOUND]*per_frame,
+        (core_valid ? p[FPS_PLAYER_REMAINDER]-core:0)*per_frame,core_valid);
+    runtime_log("FPS_PLAYER_CAMERA kind=%s reason=%s stage=%u serial=%u body_ray_ms=%.3f eye_ray_ms=%.3f ground_ray_ms=%.3f other_ms=%.3f subset_of=camera_ms disjoint=1 valid=%d\n",
+        kind,reason,stage,serial,detail[FPS_DETAIL_CAMERA_BODY]*per_frame,
+        detail[FPS_DETAIL_CAMERA_EYE]*per_frame,detail[FPS_DETAIL_CAMERA_GROUND]*per_frame,
+        (camera_valid ? p[FPS_PLAYER_CAMERA]-camera:0)*per_frame,camera_valid);
+    const unsigned *calls=t->player_detail_calls;
+    runtime_log("FPS_PLAYER_CALLS kind=%s reason=%s stage=%u serial=%u animation=%u body=%u ground=%u effects=%u water=%u sound=%u camera_body=%u camera_eye=%u camera_ground=%u player_scope_ms_per_tick=%.3f ticks=%u\n",
+        kind,reason,stage,serial,calls[FPS_DETAIL_ANIMATION],calls[FPS_DETAIL_BODY],calls[FPS_DETAIL_GROUND],
+        calls[FPS_DETAIL_EFFECTS],calls[FPS_DETAIL_WATER],calls[FPS_DETAIL_SOUND],
+        calls[FPS_DETAIL_CAMERA_BODY],calls[FPS_DETAIL_CAMERA_EYE],calls[FPS_DETAIL_CAMERA_GROUND],
+        t->player_ticks ? t->cpu_us[LOGIC_PLAYER]*.001/t->player_ticks:0.,t->player_ticks);
     c+=FPS_CPU_DRAW;
     runtime_log("FPS_CPU_DRAW kind=%s reason=%s stage=%u serial=%u other_ms=%.3f sky_ms=%.3f city_ms=%.3f props_ms=%.3f actors_ms=%.3f effects_ms=%.3f hud_ms=%.3f tags_ms=%.3f\n",
         kind,reason,stage,serial,c[GFX_OTHER]*per_frame,c[GFX_SKY]*per_frame,c[GFX_STAGE]*per_frame,c[GFX_PROPS]*per_frame,
@@ -36,6 +90,7 @@ static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,
         kind,reason,stage,serial,c[FPS_CPU_CITY_PREP]*per_frame,c[FPS_CPU_PED_PROXIES]*per_frame,
         c[FPS_CPU_PED_OCCLUSION]*per_frame,c[FPS_CPU_POSE_PREP]*per_frame,c[FPS_CPU_PED_QUEUE]*per_frame,
         c[FPS_CPU_NPC_DRAW]*per_frame,c[FPS_CPU_PED_SUBMIT]*per_frame,t->ped_drawn,t->city_triangles,t->sky_drawn,t->sky_cpu);
+    runtime_fps_render_line(kind,reason,stage,serial,t);
 }
 static void runtime_fps_window(const char *kind,const char *reason,const FpsProfileWindow *w)
 {
@@ -67,6 +122,9 @@ static void runtime_fps_dump(const char *reason)
         if(fps_profile_slow_window(i,&w) && w.serial<first)runtime_fps_window("SLOW_WINDOW",reason,&w);
     }
     fps_profile_total(0,&t);dumped_frames=t.frames;dumped_serial=count;
+    StageCityProfile city_timing;stage_city_profile_get(&city_timing);
+    runtime_log("FPS_CITY_CALIBRATION reason=%s steps=%u elapsed_us=%u scope=empty_transitions minimum_of=5 exact_overhead_deduction=0\n",
+        reason,city_timing.calibration_steps,city_timing.calibration_us);
     SkyMeProfile sky;sky_me_profile(&sky);
     runtime_log("SKY_ME reason=%s all_states=1 nonblocking=1 submitted=%u drawn=%u late=%u busy=%u unavailable=%u cancelled=%u overflow=%u cpu_draws=%u\n",
         reason,sky.submitted,sky.drawn,sky.late,sky.busy,sky.unavailable,sky.cancelled,sky.overflow,sky.cpu_draws);

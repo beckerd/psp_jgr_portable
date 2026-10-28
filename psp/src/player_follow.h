@@ -5,6 +5,7 @@
 #include "follow_camera.h"
 #include "stage_camera.h"
 #include "spray_tracks.h"
+#include "fps_player_detail.h"
 
 /* 01dc40 world adapter: consume last tick's queries after the player has
    updated, then register the three 01e29c/01e320 lines for the NEXT tick.
@@ -57,12 +58,15 @@ static inline float player_follow_tick(void *context)
     ColHit hit;const Collision *col=f->collision;FollowCamera *c=&f->camera;
     memset(&f->query,0,sizeof f->query);
     if(col){
-        f->query.body_hit=col_probe(col,in.body,c->next_eye,3,&hit);
+        {FPS_PLAYER_DETAIL(body,FPS_DETAIL_CAMERA_BODY);
+         f->query.body_hit=col_probe(col,in.body,c->next_eye,3,&hit);}
         if(f->query.body_hit){memcpy(f->query.point,hit.p,12);memcpy(f->query.normal,hit.n,12);}
-        f->query.eye_hit=col_probe(col,c->eye,c->next_eye,3,&hit);
+        {FPS_PLAYER_DETAIL(eye,FPS_DETAIL_CAMERA_EYE);
+         f->query.eye_hit=col_probe(col,c->eye,c->next_eye,3,&hit);}
         float d[3]={in.body[0]-c->next_eye[0],0,in.body[2]-c->next_eye[2]};follow_normalize(d);
         float end[3]={in.pos[0]+d[0]*30,in.pos[1]-5,in.pos[2]+d[2]*30};
-        f->query.ground_hit=col_probe(col,in.body,end,3,&hit);
+        {FPS_PLAYER_DETAIL(ground,FPS_DETAIL_CAMERA_GROUND);
+         f->query.ground_hit=col_probe(col,in.body,end,3,&hit);}
     }
     p->cam_ex=c->next_eye[0];p->cam_ez=c->next_eye[2];f->ticks++;
     return (c->yaw+32768)*(6.283185307f/65536.f);

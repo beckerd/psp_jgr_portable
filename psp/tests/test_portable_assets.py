@@ -963,6 +963,14 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
         self.assertTrue(Path('data/log/jgr_log_prev.txt').exists())
         self.assertEqual(self.lib.portable_test_sce_remove(b'jgr_log_prev.txt'), 0)
         self.assertFalse(Path('data/log/jgr_log_prev.txt').exists())
+        # Geometry capture's slot check and writer must resolve to the same
+        # writable log directory (never the immutable asset directory).
+        self.assertGreaterEqual(self.lib.portable_test_sce_write_open(b'jgr_geometry_001.txt', 0x602), 0)
+        self.assertEqual(self.lib.portable_test_sce_stat(b'jgr_geometry_001.txt'), 0)
+        self.assertTrue(Path('data/log/jgr_geometry_001.txt').exists())
+        self.assertGreaterEqual(self.lib.portable_test_sce_write_open(b'jgr_schedule_001.txt', 0x602), 0)
+        self.assertEqual(self.lib.portable_test_sce_stat(b'jgr_schedule_001.txt'), 0)
+        self.assertTrue(Path('data/log/jgr_schedule_001.txt').exists())
 
     def assert_screen_bounds(self):
         untouched = 0x12345678

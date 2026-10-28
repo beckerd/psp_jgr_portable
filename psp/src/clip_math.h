@@ -104,6 +104,28 @@ static inline unsigned clip_math_point_code(const ClipMathPlanes *p,const void *
 #undef POINT_CODE
     return ((a&15)|((b&3)<<4))&mask;
 }
+/* Outcodes plus per-plane uncertainty in one position fetch. The first six
+   bits are ordinary guard codes; the next six flag distances <= margin.
+   The point cache only reuses a certain bit after a current-plane proof. */
+static inline unsigned clip_math_point_certificate(const ClipMathPlanes *p,const void *xyz,float margin,unsigned mask)
+{
+    (void)p;typedef struct {float v[3];} Point;
+    unsigned a=0,b=0,ua=0,ub=0;
+    __asm__ volatile("lv.s S200, 0 + %0\nlv.s S201, 4 + %0\nlv.s S202, 8 + %0\nlv.s S203, %1\n"
+                     : : "m"(*(const Point *)xyz),"m"(margin) : "memory");
+#define POINT_CERT(X,Y,Z,W,CODE,UNCERTAIN) \
+    __asm__ volatile("vscl.q C210, " X ", S200\nvscl.q C220, " Y ", S201\n" \
+        "vadd.q C210, C210, C220\nvscl.q C220, " Z ", S202\n" \
+        "vadd.q C210, C210, C220\nvadd.q C210, C210, " W "\n" \
+        "vzero.q C230\nvcmp.q LT, C210, C230\nvnop\nmfvc %0, $131\n" \
+        "vabs.q C220, C210\nvone.q C230\nvscl.q C230, C230, S203\n" \
+        "vcmp.q LE, C220, C230\nvnop\nmfvc %1, $131\n" \
+        : "=r"(CODE),"=r"(UNCERTAIN) : : "memory")
+    if(mask&15)POINT_CERT("C000","C010","C020","C030",a,ua);
+    if(mask&48)POINT_CERT("C100","C110","C120","C130",b,ub);
+#undef POINT_CERT
+    return ((a&15)|((b&3)<<4)|((ua&15)<<6)|((ub&3)<<10))&(mask|(mask<<6));
+}
 /* input points must have initialized padding through the next four vertices.
    skyclip owns a 12-vertex initialized array, so no load crosses its storage. */
 static inline void clip_math_polygon_distances(const JgsVert input[12],unsigned count,
@@ -167,6 +189,15 @@ static inline unsigned clip_math_point_code(const ClipMathPlanes *p,const void *
 {
     float distances[8];clip_math_distances(p,xyz,distances);unsigned code=0;
     for(unsigned i=0;i<6;i++)if((mask&(1u<<i)) && distances[i]<0)code|=1u<<i;
+    return code;
+}
+static inline unsigned clip_math_point_certificate(const ClipMathPlanes *p,const void *xyz,float margin,unsigned mask)
+{
+    float distances[8];clip_math_distances(p,xyz,distances);unsigned code=0;
+    for(unsigned i=0;i<6;i++)if(mask&(1u<<i)) {
+        if(distances[i]<0)code|=1u<<i;
+        if(fabsf(distances[i])<=margin)code|=1u<<(6+i);
+    }
     return code;
 }
 #endif

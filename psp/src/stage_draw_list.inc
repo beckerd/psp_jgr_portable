@@ -142,7 +142,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         const JgsBatch *b=s->batch+entry->index;
         if(entry->flags&STAGE_DRAW_OBJECT)s->drawn_obj++;
         if(pass)stage_decal_apply(s,b,&depth_bias);
-        if(draw_cached_material(s,b,entry->mask,cullmode,&texture,&two))continue;
+        if(draw_cached_material(s,b,entry->mask,cullmode,&texture,&two,planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
         if((b->flags&JGS_B_NOTEX) || stage_flat) {if(texture!=-2){sceGuDisable(GU_TEXTURE_2D);texture=-2;}}
         else {if(texture==-2)sceGuEnable(GU_TEXTURE_2D);if(b->tex!=texture){bind_tex(s,b->tex);texture=b->tex;}}

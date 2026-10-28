@@ -1834,6 +1834,9 @@ static const Chars *pose_batch_bank;
 static int pose_batch_reuse_enabled=1;
 typedef struct {int texture_on,cull_on,front_face,texture_setup,identity;} PoseBatchState;
 static PoseBatchState pose_batch_state;
+/* Owned only by the uninterrupted pickup loop; bank switches reset state. */
+static PoseBatchState pickup_state;
+static int pickup_scope,pickup_draw_active;
 #include "char_traffic_local.inc"
 static int pose_span_enabled=1;
 void chars_pose_span_mode(int enabled){pose_span_enabled=!!enabled;}
@@ -1873,15 +1876,17 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
            directly. ME already built these locals: acquire the whole span
            once, without copying unused channels or looking up every bone.
            Blended/custom poses retain their channel-based path. */
-        const float *locals=pose_span_enabled && !g_pose && mi2<0 && overlay<0 ?
-            chars_pose_locals(c,ch,mi,frame):NULL;
+        RenderMathScope math;render_math_scope_begin(&math);
+        const float *locals=pickup_draw_active && !g_pose && mi2<0 && overlay<0 ?
+            pickup_local_matrix(c,ci,mi,frame):NULL;
+        if(!locals && pose_span_enabled && !g_pose && mi2<0 && overlay<0)
+            locals=chars_pose_locals(c,ch,mi,frame);
         CharSampleSpan primary,secondary,over;
         if(!locals) {
             if(!g_pose)chars_sample_span_begin(c,ch,mi,frame,&primary);
             if(mi2>=0)chars_sample_span_begin(c,ch,mi2,frame2,&secondary);
             if(overlay>=0)chars_sample_span_begin(c,ch,overlay,overlay_frame,&over);
         }
-        RenderMathScope math;render_math_scope_begin(&math);
         if(locals)for(unsigned bi=0;bi<ch->nbones;bi++) {
             const JgcBone *b=c->bones+ch->bone0+bi;
             m_mul(mats[bi],b->parent>=0 ? mats[b->parent-(int)ch->bone0]:base,locals+bi*16);
@@ -1932,14 +1937,17 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
         DrawPlan *plan=draw_plan_get(c,ci,plan_kind);
         unsigned group_limit=plan ? plan->group_limit:ge_group_limit(c,ch);
         int texture_on=-1,cull_on=-1,front_face=-1,event_flags=-1,texture_setup=0;
-        /* The traffic caller owns a contiguous ordinary posed batch. No
-           external draw changes GU state between these vehicles. Geometry,
+        /* Traffic and pickup scopes own uninterrupted ordinary draws. No
+           external draw changes GU state inside a bank run. Geometry,
            pass order and each actor's bone palette remain independent. */
-        int reuse_state=pose_batch_reuse_enabled && pose_batch_bank==c && g_pose &&
-            !event_actor_material && !floor_clip && c->vert_stride>=28;
-        if(reuse_state){texture_on=pose_batch_state.texture_on;cull_on=pose_batch_state.cull_on;
-            front_face=pose_batch_state.front_face;texture_setup=pose_batch_state.texture_setup;
-            traffic_reuse_profile.state_draws++;}
+        PoseBatchState *reuse=NULL;
+        if(!event_actor_material && !floor_clip && c->vert_stride>=28) {
+            if(pose_batch_reuse_enabled && pose_batch_bank==c && g_pose) {
+                reuse=&pose_batch_state;traffic_reuse_profile.state_draws++;
+            } else if(pickup_draw_active)reuse=&pickup_state;
+        }
+        if(reuse){texture_on=reuse->texture_on;cull_on=reuse->cull_on;
+            front_face=reuse->front_face;texture_setup=reuse->texture_setup;}
         for (int pass = 0; pass < (event_actor_material ? 3:2); pass++) {
             int want_hull = pass == 0;
             unsigned skip=0;
@@ -1950,8 +1958,8 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                 while(draw_plan_next(&hulls,c,ch,&bi,&bt,&entry))lod_profile.hull_triangles+=c->batch[bt].n_idx/3;
                 continue;
             }
-            float ident[16]; if (c->vert_stride >= 28 && (!reuse_state || !pose_batch_state.identity)) {
-                m_ident(ident);gu_model(ident);if(reuse_state)pose_batch_state.identity=1;
+            float ident[16]; if (c->vert_stride >= 28 && (!reuse || !reuse->identity)) {
+                m_ident(ident);gu_model(ident);if(reuse)reuse->identity=1;
             }
             DrawPlanCursor it=draw_plan_begin(plan,plan_kind,pass);
             unsigned bi,bt,last_bone=~0u;DrawPlanEntry *entry;
@@ -2016,8 +2024,8 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     else {ge_submit_draw(GU_TRIANGLES,VFMT,B->n_idx,chars_batch_indices(c,B),v);c->drawn_tris+=B->n_idx/3;}
             }
         }
-        if(reuse_state){pose_batch_state.texture_on=texture_on;pose_batch_state.cull_on=cull_on;
-            pose_batch_state.front_face=front_face;pose_batch_state.texture_setup=texture_setup;}
+        if(reuse){reuse->texture_on=texture_on;reuse->cull_on=cull_on;
+            reuse->front_face=front_face;reuse->texture_setup=texture_setup;}
     }
     material_planes=saved_material_planes;
     ped_transform_active=0;
@@ -2336,6 +2344,28 @@ void chars_draw_one_rest(Chars *c,int ci,const float *xf)
     actor_scope_break();g_xf=xf;state_begin();cur_tex=-1;
     draw_posed(c,ci,0,0,0,0,-1,0,-1,0,0,-1,0,0);
     state_end();g_xf=NULL;
+}
+void chars_pickups_begin(void){chars_actor_scope_end();pickup_scope=1;}
+void chars_pickups_end(void){chars_actor_scope_end();pickup_scope=0;}
+void chars_draw_pickup(Chars *c,int ci,const float xf[16],float frame,int rest)
+{
+    if(!c || !c->h || (unsigned)ci>=c->h->n_chars)return;
+    const JgcChar *ch=c->chars+ci;
+    if(!pickup_scope || event_actor_material || c==final_floor_bank || c->vert_stride<28 ||
+       ch->nbones!=1 || c->bones[ch->bone0].parent>=0 || c->motion_owner) {
+        chars_actor_scope_end();
+        if(rest)chars_draw_one_rest(c,ci,xf);else chars_draw_one_xf(c,ci,xf,0,frame);
+        return;
+    }
+    if(actor_scope_bank!=c)chars_actor_scope_begin(c);
+    if(!actor_scope_open) {
+        state_begin();cur_tex=-1;actor_scope_open=1;
+        pickup_state=(PoseBatchState){.texture_on=-1,.cull_on=-1,.front_face=-1};
+    } else fade_blend();
+    g_xf=xf;pickup_draw_active=1;
+    int mi=!rest && ch->nmotions ? (int)ch->motion0:-1;
+    draw_posed(c,ci,0,0,0,0,mi,rest ? 0:frame,-1,0,0,-1,0,0);
+    pickup_draw_active=0;g_xf=NULL;
 }
 void chars_draw_one_xf_blend(Chars *c,int ci,const float *xf,int motion,float frame,
                            int motion2,float frame2,float weight,int overlay,float overlay_frame,float overlay_weight)

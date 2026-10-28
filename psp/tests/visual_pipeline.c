@@ -2,6 +2,8 @@
 #define JGR_TEST_ACTOR_TRANSPORT 1
 #include <assert.h>
 #include <stdint.h>
+static unsigned allocation_limit=160u*1024u;
+#define JGR_CHAR_ALLOC_LIMIT allocation_limit
 static unsigned polls,waits,delays,cancels;
 static int online=1,full;
 static void sceKernelDcacheWritebackRange(const void *p,unsigned n){assert(!((uintptr_t)p&63) && !(n&63));}
@@ -66,6 +68,24 @@ int main(void)
     /* No optional memory means current CPU rendering, no job or blocking. */
     assert(!chars_me_pipeline_open(0));chars_frame_begin();record_reset();
     assert(!chars_actor_me_prepare(&c,&c,0,root,0,0));chars_frame_end();chars_me_pipeline_close();
+    /* Fragmented heap: retain useful paired slots below the requested size.
+       No per-frame allocation retry; the ordinary queue still draws them. */
+    char_limit_active=1;
+    unsigned bytes=chars_me_pipeline_open(384u*1024u);
+    assert(bytes && bytes<=allocation_limit);
+    chars_frame_begin();record_reset();
+    assert(chars_actor_me_prepare(&c,&c,0,root,0,0));chars_actor_me_kick();
+    complete(visual_write());chars_frame_end();chars_frame_begin();record_reset();
+    assert(chars_actor_me_draw(&c,&c,0,root,0,0));chars_frame_end();chars_me_pipeline_close();
+    /* Total allocation failure retains CPU rendering and no stale slots. */
+    allocation_limit=0;
+    assert(!chars_me_pipeline_open(384u*1024u));
+    assert(!me_visual.slot[0] && !me_visual.slot[1] && !me_visual.allocation);
+    unsigned previous_sequence=sequence;
+    chars_frame_begin();record_reset();
+    assert(!chars_actor_me_prepare(&c,&c,0,root,0,0));
+    assert(sequence==previous_sequence);chars_frame_end();chars_me_pipeline_close();
+    char_limit_active=0;
     forget_packets(&c);
     printf("visual pipeline checks passed: frame latency, pinned inputs, late/cancel ownership, no frame-path waits (%u polls)\n",polls);
 }

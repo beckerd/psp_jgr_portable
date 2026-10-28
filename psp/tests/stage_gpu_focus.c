@@ -39,9 +39,9 @@ static void observe_draw(int primitive,int format,int count,const void *indices,
    host adapter; +16 is geometry-only, +0 also applies its cached material. */
 static void ge_submit_call(const void *address)
 {
-    const unsigned *p=address;unsigned index=(unsigned)(p-&command_packets[0][0])/24;
-    unsigned offset=(unsigned)(p-&command_packets[0][0])%24;
-    assert(index<command_count && (offset==0 || offset==16));
+    const unsigned *p=address;unsigned index=(unsigned)(p-&command_packets[0][0])/STAGE_COMMAND_WORDS;
+    unsigned offset=(unsigned)(p-&command_packets[0][0])%STAGE_COMMAND_WORDS;
+    assert(index<command_count && (offset==0 || offset==STAGE_COMMAND_PREFIX_WORDS));
     Stage *s=(Stage *)command_owner;const JgsBatch *b=s->batch+index;
     if(!offset) {
         sceGuDisable(GU_CULL_FACE);

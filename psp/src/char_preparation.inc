@@ -18,8 +18,18 @@ static struct {
     float local[3][16] __attribute__((aligned(16)));
 } fixed_effect;
 static int fixed_effect_scope;
+/* Pickups share one-bone animation phases, but each keeps its live root.
+   CPU-only storage: never referenced by a submitted GE packet. */
+#define PICKUP_LOCAL_SLOTS 8u
+static struct {
+    float matrix[16] __attribute__((aligned(16)));
+    const Chars *bank;
+    unsigned ci;int motion;float frame;
+} pickup_locals[PICKUP_LOCAL_SLOTS];
+static unsigned pickup_local_victim;
 typedef char preparation_budget[(sizeof prepared_hierarchies+sizeof prepared_matrices+
-    sizeof prepared_poses+sizeof prepared_parents+sizeof fixed_effect+64<=CHAR_PREPARATION_BYTES) ? 1:-1];
+    sizeof prepared_poses+sizeof prepared_parents+sizeof fixed_effect+sizeof pickup_locals+
+    128<=CHAR_PREPARATION_BYTES) ? 1:-1];
 #ifdef JGR_PREPARATION_REFERENCE
 static int preparation_enabled;
 #else
@@ -34,6 +44,27 @@ static void forget_preparation(const Chars *c)
 {
     for(unsigned i=0;i<PREP_SLOTS;i++)if(prepared_hierarchies[i].bank==c)prepared_hierarchies[i].bank=NULL;
     if(fixed_effect.bank==c)fixed_effect.bank=NULL;
+    for(unsigned i=0;i<PICKUP_LOCAL_SLOTS;i++)if(pickup_locals[i].bank==c)pickup_locals[i].bank=NULL;
+}
+static const float *pickup_local_matrix(const Chars *c,unsigned ci,int mi,float frame)
+{
+    const JgcChar *ch=c->chars+ci;
+    if(ch->nbones!=1 || c->bones[ch->bone0].parent>=0 || c->motion_owner || !isfinite(frame))return NULL;
+    unsigned slot=PICKUP_LOCAL_SLOTS;
+    for(unsigned i=0;i<PICKUP_LOCAL_SLOTS;i++) {
+        if(pickup_locals[i].bank==c && pickup_locals[i].ci==ci &&
+           pickup_locals[i].motion==mi && pickup_locals[i].frame==frame)return pickup_locals[i].matrix;
+        if(!pickup_locals[i].bank)slot=i;
+    }
+    if(slot==PICKUP_LOCAL_SLOTS)slot=pickup_local_victim++%PICKUP_LOCAL_SLOTS;
+    /* This one-bone cache owns its sampling: no search/join of ME actor jobs. */
+    CharSampleCursor sample;CharPose pose;
+    chars_sample_prepare(c,ch,mi,frame,&sample);chars_sample_prepared(&sample,0,&pose);
+    /* draw_posed already owns the render math registers. */
+    node_matrix(pickup_locals[slot].matrix,pose.ev,pose.pos,pose.ang,pose.scl);
+    pickup_locals[slot].bank=c;pickup_locals[slot].ci=ci;
+    pickup_locals[slot].motion=mi;pickup_locals[slot].frame=frame;
+    return pickup_locals[slot].matrix;
 }
 static PreparedHierarchy *preparation_slot(const Chars *c,unsigned ci,const float *root)
 {

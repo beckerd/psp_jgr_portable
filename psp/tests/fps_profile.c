@@ -9,15 +9,20 @@
 #include "traffic_draw_profile.h"
 #include "stage.h"
 void stage_prepare_totals(StagePrepareProfile *out){*out=(StagePrepareProfile){0};}
+void stage_city_profile_get(StageCityProfile *out){*out=(StageCityProfile){0};}
 void chars_traffic_reuse_totals(CharTrafficReuseProfile *out){*out=(CharTrafficReuseProfile){0};}
 void traffic_draw_totals(TrafficDrawProfile *out){*out=(TrafficDrawProfile){0};}
 void sky_me_profile(SkyMeProfile *out){*out=(SkyMeProfile){0};}
+void chars_me_pipeline_profile(unsigned out[8]){memset(out,0,8*sizeof *out);}
+void npcs_me_tick_profile(unsigned out[5]){memset(out,0,5*sizeof *out);}
 
-static char output[65536];
+static char output[262144];
 static unsigned used;
 static unsigned test_time,test_clock_reads;
 static unsigned sceKernelGetSystemTimeLow(void){test_clock_reads++;return test_time;}
 #include "fps_player_scope.h"
+#include "fps_player_detail.h"
+#include "fps_render_detail.h"
 #ifdef TEST_LOG_CHECKPOINT
 static int logfd=1,spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors;
@@ -209,6 +214,131 @@ static void player_split(void)
     assert(strstr(output,"FPS_TRAFFIC_ME kind=SUMMARY reason=pause stage=1"));
     assert(strstr(output,"jobs=1 fallbacks=1 detail_fallbacks=2 late=1 prefetched=1 invalidated=2 blocking=0 wait_scope=poll_cache wait_subset_of_traffic=1"));
 }
+static void player_detail_split(void)
+{
+    present(1,100);fps_profile_frame_begin(1000);fps_profile_phase(LOGIC_PLAYER,1000);
+    test_time=1010;{FPS_PLAYER_DETAIL(animation,FPS_DETAIL_ANIMATION);
+        test_time=1020;{FPS_PLAYER_DETAIL(sound,FPS_DETAIL_SOUND);test_time=1030;}
+        test_time=1040;}
+    test_time=1050;{FPS_PLAYER_DETAIL(body,FPS_DETAIL_BODY);
+        test_time=1060;{FPS_PLAYER_SCOPE(world,FPS_PLAYER_WORLD);
+            unsigned reads=test_clock_reads;
+            {FPS_PLAYER_DETAIL(ignored,FPS_DETAIL_SOUND);test_time=1070;}
+            assert(test_clock_reads==reads);}
+        test_time=1080;}
+    test_time=1090;{FPS_PLAYER_DETAIL(ground,FPS_DETAIL_GROUND);test_time=1100;}
+    test_time=1110;{FPS_PLAYER_DETAIL(effects,FPS_DETAIL_EFFECTS);
+        test_time=1115;{FPS_PLAYER_DETAIL(sound,FPS_DETAIL_SOUND);test_time=1120;}
+        test_time=1130;}
+    test_time=1140;{FPS_PLAYER_DETAIL(water,FPS_DETAIL_WATER);test_time=1150;}
+    test_time=1160;{FPS_PLAYER_SCOPE(camera,FPS_PLAYER_CAMERA);
+        test_time=1170;{FPS_PLAYER_DETAIL(body,FPS_DETAIL_CAMERA_BODY);test_time=1190;}
+        test_time=1200;{FPS_PLAYER_DETAIL(eye,FPS_DETAIL_CAMERA_EYE);test_time=1210;}
+        test_time=1220;{FPS_PLAYER_DETAIL(ground,FPS_DETAIL_CAMERA_GROUND);test_time=1250;}
+        unsigned reads=test_clock_reads;{FPS_PLAYER_DETAIL(ignored,FPS_DETAIL_BODY);}
+        assert(reads==test_clock_reads);test_time=1280;}
+    fps_profile_player_ticks(2);fps_profile_stop(1300);fps_profile_gameplay(1,1);fps_profile_submit();
+    FpsProfileTotal pending;assert(fps_profile_pending(&pending));
+    assert(pending.player_detail_us[FPS_DETAIL_SOUND]==15);
+    /* Following rival/menu work must neither read a clock nor alter details. */
+    fps_profile_frame_begin(2000);fps_profile_phase(LOGIC_RIVALS,2000);
+    unsigned reads=test_clock_reads;{FPS_PLAYER_DETAIL(ignored,FPS_DETAIL_BODY);}
+    assert(reads==test_clock_reads);fps_profile_present(40100,0,0);
+    FpsProfileTotal t=total(0);
+    const unsigned wanted[]={20,20,10,15,10,15,20,10,30};
+    for(unsigned i=0;i<FPS_PLAYER_DETAILS;i++) {
+        assert(t.player_detail_us[i]==wanted[i]);
+        assert(t.player_detail_calls[i]==(i==FPS_DETAIL_SOUND ? 2u:1u));
+    }
+    assert(t.cpu_us[LOGIC_PLAYER]==300 && t.player_us[FPS_PLAYER_REMAINDER]==170);
+    assert(t.player_us[FPS_PLAYER_WORLD]==10 && t.player_us[FPS_PLAYER_CAMERA]==120);
+    fps_profile_break();runtime_fps_dump("pause");
+    assert(strstr(output,"animation_ms=0.020 body_ms=0.020 ground_ms=0.010 effects_ms=0.015 water_ms=0.010 sound_ms=0.015 other_ms=0.080 subset_of=remainder_ms disjoint=1 valid=1"));
+    assert(strstr(output,"body_ray_ms=0.020 eye_ray_ms=0.010 ground_ray_ms=0.030 other_ms=0.060 subset_of=camera_ms disjoint=1 valid=1"));
+    assert(strstr(output,"animation=1 body=1 ground=1 effects=1 water=1 sound=2 camera_body=1 camera_eye=1 camera_ground=1 player_scope_ms_per_tick=0.150 ticks=2"));
+    /* Wrapping clocks and stale scope cleanup cannot corrupt a new frame. */
+    present(1,50100);fps_profile_frame_begin(UINT32_MAX-20);fps_profile_phase(LOGIC_PLAYER,UINT32_MAX-20);
+    test_time=UINT32_MAX-5;{FPS_PLAYER_DETAIL(animation,FPS_DETAIL_ANIMATION);test_time=5;}
+    fps_profile_stop(10);fps_profile_gameplay(1,1);fps_profile_submit();fps_profile_present(80100,0,0);
+    assert(total(0).player_detail_us[FPS_DETAIL_ANIMATION]==31);
+    fps_profile_frame_begin(1000);fps_profile_phase(LOGIC_PLAYER,1000);
+    FpsPlayerScope stale=fps_profile_player_detail_enter(FPS_DETAIL_BODY,1010);
+    fps_profile_break();fps_profile_frame_begin(2000);fps_profile_phase(LOGIC_PLAYER,2000);
+    fps_profile_player_detail_leave(&stale,2100);fps_profile_stop(2200);fps_profile_break();
+    assert(total(0).player_detail_us[FPS_DETAIL_BODY]==20 && total(0).player_detail_calls[FPS_DETAIL_BODY]==1);
+    /* Every formatter line must fit the production logger's 512-byte buffer. */
+    for(const char *line=output;*line;) {
+        const char *end=strchr(line,'\n');assert(end && end-line<511);line=end+1;
+    }
+}
+static CityTiming city_sample(void)
+{
+    CityTiming t={.enabled=1,.prepare_spans=1,.draw_spans=1,
+        .prepare_us=30,.draw_us=70,.clock_reads=24};
+    t.phase_us[CITY_SOURCE]=10;t.phase_us[CITY_FRUSTUM]=20;
+    t.phase_us[CITY_MATERIAL]=25;t.phase_us[CITY_GEOMETRY]=35;t.phase_us[CITY_SUBMISSION]=10;
+    for(unsigned i=0;i<CITY_PHASE_COUNT;i++)t.phase_calls[i]=t.phase_us[i] ? 1:0;
+    return t;
+}
+static void render_detail_split(void)
+{
+    CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={10,4,30,12,3,18,2,1};
+    present(1,100);fps_profile_frame_begin(1000);
+    /* The profiler only imports complete city spans in their parent phase. */
+    fps_profile_city_detail(&city,work);
+    fps_profile_phase(FPS_CPU_CITY_PREP,1000);fps_profile_stop(1040);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,1100);
+    fps_profile_city_detail(&city,work);fps_profile_stop(1180);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_EFFECTS,1200);
+    test_time=1210;{FPS_RENDER_DETAIL(player,FPS_RENDER_PLAYER_FX);
+        test_time=1220;{FPS_RENDER_DETAIL(nested,FPS_RENDER_PLAYER_FX);test_time=1230;}
+        test_time=1240;{FPS_RENDER_DETAIL(paint,FPS_RENDER_ATTACHED_PAINT);test_time=1250;}
+        test_time=1260;}
+    test_time=1270;{FPS_RENDER_DETAIL(arrows,FPS_RENDER_WORLD_ARROWS);test_time=1290;}
+    fps_profile_stop(1300);fps_profile_gameplay(1,1);fps_profile_submit();
+    FpsProfileTotal pending;assert(fps_profile_pending(&pending));
+    assert(pending.render_detail_us[FPS_RENDER_PLAYER_FX]==40);
+    assert(pending.render_detail_us[FPS_RENDER_ATTACHED_PAINT]==10);
+    assert(pending.render_detail_us[FPS_RENDER_WORLD_ARROWS]==20);
+    assert(pending.render_detail_calls[FPS_RENDER_PLAYER_FX]==2);
+    assert(pending.city_profile_frames==1 && !pending.city_profile_errors && pending.city_clock_reads==24);
+    /* A later frame must not relabel, overwrite, or charge these samples. */
+    fps_profile_frame_begin(2000);fps_profile_phase(FPS_CPU_DRAW+GFX_ACTORS,2000);
+    unsigned reads=test_clock_reads;{FPS_RENDER_DETAIL(ignored,FPS_RENDER_ATTACHED_PAINT);}
+    assert(test_clock_reads==reads);fps_profile_city_detail(&city,work);
+    fps_profile_present(40100,0,0);fps_profile_break();
+    FpsProfileTotal t=total(1);assert(t.frames==1);
+    assert(!memcmp(t.render_detail_us,pending.render_detail_us,sizeof t.render_detail_us));
+    for(unsigned i=0;i<FPS_CITY_WORK;i++)assert(t.city_work[i]==work[i]);
+    runtime_fps_dump("pause");
+    assert(strstr(output,"player_fx_ms=0.040 rival_mist_ms=0.000 bubble_ms=0.000 world_arrows_ms=0.020 attached_arrows_ms=0.000 attached_paint_ms=0.010 other_ms=0.030 subset_of=effects_ms disjoint=1 valid=1"));
+    assert(strstr(output,"material_ms=0.025 geometry_ms=0.035 indices_ms=0.000 submission_ms=0.010 instance_ms=0.000 outside_ms=0.020 subset_of=city_prepare_ms+city_ms disjoint=1 valid=1"));
+    assert(strstr(output,"prepare_ms=0.030 draw_ms=0.070 clock_reads=24 profiled_frames=1 errors=0"));
+    assert(strstr(output,"draws=10 texture_switches=4 fast_triangles=30 tested_triangles=12 clipped_vertices=3 classified_vertices=18 cached_calls=2 joined_draws=1 unit=window_totals"));
+    /* Repeated / incomplete / non-conserving records are visible errors,
+       never extra work added to a valid sample. */
+    present(1,50100);fps_profile_frame_begin(3000);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,3000);
+    CityTiming bad=city;bad.draw_spans=0;fps_profile_city_detail(&bad,work);
+    bad=city;bad.phase_us[CITY_GEOMETRY]++;fps_profile_city_detail(&bad,work);
+    fps_profile_city_detail(&city,work);fps_profile_city_detail(&city,work);
+    fps_profile_stop(3100);fps_profile_gameplay(1,1);fps_profile_submit();fps_profile_present(90100,0,0);
+    t=total(1);assert(t.city_profile_frames==2 && t.city_profile_errors==3 && t.city_clock_reads==48);
+    assert(t.city_work[FPS_CITY_DRAWS]==20);
+    /* Timer rollover and a stale cleanup cannot charge a different phase. */
+    fps_profile_frame_begin(UINT32_MAX-20);fps_profile_phase(FPS_CPU_DRAW+GFX_EFFECTS,UINT32_MAX-20);
+    FpsPlayerScope stale=fps_profile_render_detail_enter(FPS_RENDER_PICKUPS,UINT32_MAX-10);
+    fps_profile_stop(9);fps_profile_phase(FPS_CPU_DRAW+GFX_EFFECTS,20);
+    fps_profile_render_detail_leave(&stale,30);fps_profile_stop(40);
+    fps_profile_gameplay(1,1);fps_profile_submit();fps_profile_present(130100,0,0);
+    t=total(1);assert(t.render_detail_us[FPS_RENDER_PICKUPS]==20 && t.cpu_us[FPS_CPU_DRAW+GFX_EFFECTS]==150);
+    fps_profile_break();runtime_fps_dump("exit");
+    assert(strstr(output,"outside_ms=0.007 subset_of=city_prepare_ms+city_ms disjoint=1 valid=0"));
+    /* Every emitted row fits the real logger, including the new city row. */
+    for(const char *line=output;*line;) {
+        const char *end=strchr(line,'\n');assert(end && end-line<511);line=end+1;
+    }
+}
 static void prop_split(void)
 {
     present(1,100);fps_profile_frame_begin(1000);
@@ -260,9 +390,18 @@ static void slow_windows(void)
         now+=window==1 ? 55000:window==2 ? 60000:window==3 ? 50000:33333;
         fps_profile_frame_begin(now-100);fps_profile_phase(LOGIC_PLAYER,now-90);
         FpsPlayerScope scope=fps_profile_player_enter(FPS_PLAYER_VEHICLE_CONTACTS,now-80);
-        fps_profile_player_leave(&scope,now-60);fps_profile_player_ticks(2);fps_profile_stop(now-10);
+        fps_profile_player_leave(&scope,now-60);
+        FpsPlayerScope detail=fps_profile_player_detail_enter(FPS_DETAIL_BODY,now-50);
+        fps_profile_player_detail_leave(&detail,now-30);
+        fps_profile_player_ticks(2);fps_profile_stop(now-10);
         fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,now-10);
         fps_profile_prop_phase(FPS_PROP_TRAFFIC,now-8);fps_profile_stop(now-3);
+        fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,now-3);
+        CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={3};
+        fps_profile_city_detail(&city,work);fps_profile_stop(now-2);
+        fps_profile_phase(FPS_CPU_DRAW+GFX_EFFECTS,now-2);
+        FpsPlayerScope fx=fps_profile_render_detail_enter(FPS_RENDER_ATTACHED_PAINT,now-2);
+        fps_profile_render_detail_leave(&fx,now);fps_profile_stop(now);
         fps_profile_gameplay(1,1);
         FpsProfileScene scene={.frame=window*60+frame,.zone=(int)window,.position={window,0,0}};
         fps_profile_scene(&scene,window,1000,1,0);
@@ -273,7 +412,11 @@ static void slow_windows(void)
     assert(fps_profile_slow_window(0,&w) && w.serial==2 && w.total.frames==60 && w.worst_scene.zone==2);
     assert(w.total.player_ticks==120 && w.total.player_multi_tick_frames==60 && w.total.player_max_ticks==2);
     assert(w.total.player_us[FPS_PLAYER_VEHICLE_CONTACTS]==1200);
+    assert(w.total.player_detail_us[FPS_DETAIL_BODY]==1200 && w.total.player_detail_calls[FPS_DETAIL_BODY]==60);
     assert(w.total.prop_us[FPS_PROP_TRAFFIC]==300 && w.total.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==420);
+    assert(w.total.city_profile_frames==60 && w.total.city_work[FPS_CITY_DRAWS]==180);
+    assert(w.total.render_detail_us[FPS_RENDER_CITY_BASE+CITY_GEOMETRY]==2100);
+    assert(w.total.render_detail_us[FPS_RENDER_ATTACHED_PAINT]==120);
     assert(fps_profile_slow_window(1,&w) && w.serial==1);
     assert(fps_profile_slow_window(2,&w) && w.serial==3);
     assert(fps_profile_slow_window(3,&w) && w.serial==4);
@@ -321,6 +464,9 @@ static void checkpoint(void)
     runtime_log_checkpoint("pause");
     assert(strstr(output,"gameplay event\n"));
     assert(strstr(output,"FPS_SUMMARY reason=pause stage=0 serial=1 frames=60 elapsed_us=2400000 fps=25.000"));
+    assert(strstr(output,"FPS_EFFECT_DRAW kind=WINDOW reason=pause stage=1 serial=1"));
+    assert(strstr(output,"FPS_CITY_DETAIL kind=WINDOW reason=pause stage=1 serial=1"));
+    assert(strstr(output,"FPS_CITY_WORK kind=WINDOW reason=pause stage=1 serial=1"));
     assert(!runtime_log_queue.used && !log_batch_used);
     unsigned end=used;
     runtime_log_deferred=1;
@@ -344,6 +490,8 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"latching"))latching();
     else if(!strcmp(argv[1],"wrap"))wrap_and_hitches();
     else if(!strcmp(argv[1],"player"))player_split();
+    else if(!strcmp(argv[1],"player_detail"))player_detail_split();
+    else if(!strcmp(argv[1],"render_detail"))render_detail_split();
     else if(!strcmp(argv[1],"props"))prop_split();
     else if(!strcmp(argv[1],"retention"))retention_and_dump();
     else if(!strcmp(argv[1],"cpu"))cpu_phases_and_scene();

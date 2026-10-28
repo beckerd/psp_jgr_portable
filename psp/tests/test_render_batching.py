@@ -19,18 +19,15 @@ class RenderBatchingTests(unittest.TestCase):
                                 'static unsigned test_gu_calls,test_clut_loads;\nstatic struct { int enabled')
             stub = re.sub(r'(static inline [^{;]+\b(sceGu\w+)\([^;{]*\)\s*\{)',
                           lambda m: m[1] + 'test_gu_calls++;' +
+                          ('assert(!point_prepass_active);' if name == 'stage_point_cache' else '') +
                           ('test_clut_loads++;' if m[2] == 'sceGuClutLoad' else ''), stub)
             (tmp / 'pspgu.h').write_text(stub)
             main = (ROOT / 'psp/src/main.c').read_text()
             start = main.index('static void can_draw(')
             end = main.index('/* Rival paint mist:', start)
             loop = main[start:end]
-            reference = loop[loop.index('static void cans_draw('):]
-            self.assertEqual(reference.count('chars_actor_scope_begin(bank);'), 1)
-            self.assertEqual(reference.count('chars_actor_scope_end();'), 1)
-            reference = reference.replace('static void cans_draw(', 'static void cans_draw_reference(')
-            reference = reference.replace('chars_actor_scope_begin(bank);', '').replace('chars_actor_scope_end();', '')
-            (tmp / 'pickup_loop.inc').write_text(loop + reference)
+            reference = (ROOT / 'psp/tests/pickup_reference.inc').read_text()
+            (tmp / 'pickup_loop.inc').write_text('#include "fps_render_detail.h"\n' + loop + reference)
             if name == 'stage_prepare':
                 # Compare identical current-frame inputs to the frozen old
                 # finalizer, including deferred guards and overflow paths.
@@ -74,6 +71,57 @@ class RenderBatchingTests(unittest.TestCase):
                 stage = (ROOT / 'psp/src/stage.c').read_text()
                 (tmp / 'stage.c').write_text(stage.replace('#include "stage_visibility.inc"',
                                                           '#include "stage_visibility_work.inc"'))
+            if name in ('stage_clip_rejection', 'stage_screen_cached', 'stage_point_cache'):
+                stage = (ROOT / 'psp/src/stage.c').read_text()
+                gate = 'if(clip_reject_enabled && visible && crossing) {'
+                self.assertEqual(stage.count(gate), 1)
+                stage = stage.replace(gate, 'if(test_group_rejection && clip_reject_enabled && visible && crossing) {')
+                reject = 'if(!clip_math_sphere_visible(&packed,&b->cx,radius))out[i]=-1;'
+                self.assertEqual(stage.count(reject), 1)
+                stage = stage.replace(reject, 'if(!clip_math_sphere_visible(&packed,&b->cx,radius))'
+                                      '{test_rejected_group(visible,b);out[i]=-1;}')
+                if name == 'stage_point_cache':
+                    needle = 'unsigned stamp=vfpu_profile_vertices_begin(),tested=0;'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'assert(!point_prepass_active && !point_prepass_math);point_prepass_active=1;point_prepass_calls++;memset(out,0xff,count*sizeof *out);' + needle)
+                    needle = 'if(!math.active){render_math_scope_begin(&math);clip_math_load(packed);}'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'if(!math.active){assert(!point_prepass_math);point_prepass_math=1;point_prepass_borrows++;render_math_scope_begin(&math);clip_math_load(packed);}')
+                    needle = 'render_math_scope_end(&math);vfpu_profile_vertices_end(stamp,tested);'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'assert(point_prepass_active && !!math.active==!!point_prepass_math);point_prepass_ends+=!!math.active;point_prepass_math=point_prepass_active=0;' + needle)
+                    needle = 'a=codes[j-codes_start];b=codes[j-codes_start+1];c=codes[j-codes_start+2];'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, needle + 'assert((a|b|c)<4096u);')
+                    needle = 'cache->index[slot]=index;cache->code[slot]=code;cache->known[slot]=mask;'
+                    self.assertEqual(stage.count(needle), 2)
+                    stage = stage.replace(needle, 'assert(code==point_oracle(vertices+index,point_current_guard,mask));' + needle)
+                    needle = 'unsigned index=indices[i],slot=index&255;'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'point_index_reads++;' + needle)
+                    needle = 'unsigned count=(run&STAGE_RUN_LENGTH)*3;'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, needle + 'run_skips++;run_skipped_triangles+=count/3;')
+                    needle = 'unsigned slot=index&255;'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'point_index_reads++;' + needle)
+                    needle = 'cache.reuse=point_cache_batch(s,batch,vertices,planes,guard,mask);'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'point_current_guard=guard;' + needle)
+                    needle = 'point_cache_record(reuse,triangle,STAGE_RUN_SCREEN);return 1;'
+                    self.assertEqual(stage.count(needle), 1)
+                    stage = stage.replace(needle, 'point_reject_hits++;assert(point_reject_oracle(a,b,c,planes));' + needle)
+                    needle = 'for(unsigned p=0;p<4;p++) {'
+                    begin = stage.index('static inline int stage_triangle_trivially_outside(')
+                    at = stage.index(needle, begin)
+                    stage = stage[:at] + 'point_reject_math++;' + stage[at:]
+                    runs = (ROOT / 'psp/src/stage_point_cache.inc').read_text()
+                    needle = 'return (run&STAGE_RUN_KIND)|count;'
+                    self.assertEqual(runs.count(needle), 1)
+                    runs = runs.replace(needle, 'point_run_oracle(point_owner,e->batch,triangle,count,run&STAGE_RUN_KIND,view);' + needle)
+                    (tmp / 'stage_point_cache_work.inc').write_text(runs)
+                    stage = stage.replace('#include "stage_point_cache.inc"', '#include "stage_point_cache_work.inc"')
+                (tmp / 'stage.c').write_text(stage)
             if name == 'animated_props':
                 source = (ROOT / 'psp/src/charanim.c').read_text()
                 begin = source.index('void chars_draw_material_pass(')
@@ -145,6 +193,15 @@ class RenderBatchingTests(unittest.TestCase):
     def test_city_forward_distance_bounds_and_saved_views(self):
         self.fixture('stage_distance', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 
+    def test_city_group_rejection_preserves_visible_triangles_while_moving(self):
+        self.fixture('stage_clip_rejection', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
+
+    def test_city_screen_groups_preserve_cached_materials_and_moving_views(self):
+        self.fixture('stage_screen_cached', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
+
+    def test_city_point_cache_preserves_moving_geometry_and_boundaries(self):
+        self.fixture('stage_point_cache', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
+
     def test_occlusion_work_preserves_moving_camera_visibility(self):
         self.fixture('stage_occlusion', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 
@@ -153,6 +210,10 @@ class RenderBatchingTests(unittest.TestCase):
 
     def test_city_cpu_selective_scopes_preserve_rendering(self):
         self.fixture('stage_city_submission', [], defines=['-DJGR_CITY_HYPOTHESES=1'])
+
+    def test_city_fps_scopes_without_full_diagnostics_preserve_rendering(self):
+        self.fixture('stage_city_timing', [], defines=['-DJGR_DIAGNOSTICS=0',
+                     '-DJGR_FPS_LOGGING=1', '-DJGR_CITY_TIMING=1'])
 
     def test_gpu_texture_override_preserves_geometry_depth_and_other_passes(self):
         self.fixture('stage_gpu_focus', [])

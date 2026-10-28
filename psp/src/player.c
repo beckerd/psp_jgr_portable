@@ -31,6 +31,7 @@
 #ifdef __PSP__
 #include <pspkernel.h>
 #endif
+#include "fps_player_detail.h"
 static PlayerProfile player_profile;
 static unsigned player_clock(void)
 {
@@ -253,7 +254,7 @@ float player_recorded_spray_reveal_step(const Player *p)
     return frames ? 1.f/frames:0.f;
 }
 static void player_sound(Player *p,int kind,int program)
-{if(!p->sound_blocked && p->sound_event){unsigned started=player_clock();p->sound_event(p->sound_context,kind,program);player_profile.audio_us+=player_clock()-started;}}
+{if(!p->sound_blocked && p->sound_event){FPS_PLAYER_DETAIL(sound,FPS_DETAIL_SOUND);unsigned started=player_clock();p->sound_event(p->sound_context,kind,program);player_profile.audio_us+=player_clock()-started;}}
 static void player_voice(Player *p,int kind)
 {
     int program=source_player_voice(kind,&p->rnd,p->speed,p->logic_tick,&p->grind_voice_ticks);
@@ -535,6 +536,7 @@ static void animation_tick_impl(Player *p)
 }
 static void animation_tick(Player *p)
 {
+    FPS_PLAYER_DETAIL(animation,FPS_DETAIL_ANIMATION);
 #ifdef PLAYER_ANIMATION_OBSERVER
     PLAYER_ANIMATION_OBSERVER(p,0);
 #endif
@@ -1653,7 +1655,7 @@ static int body_sweep_impl(Player *p,const Collision *col,int airborne,const flo
 }
 static int body_sweep(Player *p,const Collision *col,int airborne,const float *old_pos,
                       const float *new_pos,const float *up,ColBodyHit *hits)
-{unsigned t=player_clock();int n=body_sweep_impl(p,col,airborne,old_pos,new_pos,up,hits);player_profile.body_us+=player_clock()-t;return n;}
+{FPS_PLAYER_DETAIL(body,FPS_DETAIL_BODY);unsigned t=player_clock();int n=body_sweep_impl(p,col,airborne,old_pos,new_pos,up,hits);player_profile.body_us+=player_clock()-t;return n;}
 
 static void recovery_brake(Player *p)
 {
@@ -2063,10 +2065,11 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         for (int k=0;k<3;k++) { probe_b[k]=new_pos[k]+(k==1 ? T->rail_up:0.f);probe_c[k]=new_pos[k]+(k==1 ? T->rail_down:0.f); }
     }
     if (wall_riding) probe_mask=0x81;
-    unsigned ground_started=player_clock();
-    int hit = !reset_query && ((!wall_riding && col_probe_filtered(col,probe_a,probe_b,probe_mask,contact_accept,p,&g)) ||
+    int hit;
+    {FPS_PLAYER_DETAIL(ground,FPS_DETAIL_GROUND);unsigned ground_started=player_clock();
+    hit = !reset_query && ((!wall_riding && col_probe_filtered(col,probe_a,probe_b,probe_mask,contact_accept,p,&g)) ||
               col_probe_filtered(col,probe_b,probe_c,probe_mask,contact_accept,p,&g));
-    player_profile.ground_us+=player_clock()-ground_started;
+    player_profile.ground_us+=player_clock()-ground_started;}
 #ifdef PLAYER_QUERY_TRACE
     PLAYER_QUERY_TRACE(p,col,probe_a,probe_b,probe_c,hit,&g);
 #endif
@@ -2541,13 +2544,14 @@ tick_finish:
     effects_tick(p);
     player_profile.effects_us+=player_clock()-visual_started;
     if(!p->water.phase && p->state!=7 && p->state!=10 && p->state!=11) {
+        FPS_PLAYER_DETAIL(water_scope,FPS_DETAIL_WATER);
         /* 056efc: original vertical extent +5.1 / -2, type/mask 8.
            Keep the point for next tick's splash and skate sound. */
         float a[3]={p->x,p->y+5.1f,p->z},b[3]={p->x,p->y-2.f,p->z};ColHit wet;int water=0;
         p->shallow_pending=col_probe_filtered(col,a,b,8,shallow_contact,&water,&wet) && water;
         if(p->shallow_pending)memcpy(p->shallow_point,wet.p,sizeof p->shallow_point);
     }
-    if(p->sound_spatial){unsigned t=player_clock();p->sound_spatial(p->sound_context);player_profile.audio_us+=player_clock()-t;}
+    if(p->sound_spatial){FPS_PLAYER_DETAIL(sound,FPS_DETAIL_SOUND);unsigned t=player_clock();p->sound_spatial(p->sound_context);player_profile.audio_us+=player_clock()-t;}
     player_body_scope_end(&body_scope);
     trial_event(p,TRIAL_FAIL_VOLUME); /* 0198f8 after its state/pose update */
     damage_clocks(p);

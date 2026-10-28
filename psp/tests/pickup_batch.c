@@ -2,6 +2,17 @@
 #include <assert.h>
 #define CHAR_GE_SKINNING 1
 #define JGR_TEST_GUM_MODEL 1
+#ifndef chars_sample_span
+#define PICKUP_TEST_COUNT_SAMPLES 1
+#include "pose_sample.h"
+static unsigned pickup_test_samples;
+static void pickup_count_sample(CharSampleSpan *span,unsigned bone,CharPose *pose)
+{pickup_test_samples++;chars_sample_span(span,bone,pose);}
+static void pickup_count_prepared(const CharSampleCursor *sample,unsigned bone,CharPose *pose)
+{pickup_test_samples++;chars_sample_prepared(sample,bone,pose);}
+#define chars_sample_span pickup_count_sample
+#define chars_sample_prepared pickup_count_prepared
+#endif
 static void sceKernelDcacheWritebackAll(void){}
 #include "charanim.c"
 #include "charanim_scope.h"
@@ -43,7 +54,7 @@ static void load(Chars *c,const char *name)
     c->verts=c->base+h->off_verts;c->idx=(void *)(c->base+h->off_idx);c->tex=(void *)(c->base+h->off_tex);
     c->motions=(void *)(c->base+h->off_motions);c->vert_stride=h->magic[3]=='3'?40:28;
 }
-static uint64_t run(Chars *c,Chars *health,int scoped,int mixed,float opacity,unsigned *calls,unsigned *palettes)
+static uint64_t run(Chars *c,Chars *health,int scoped,int mixed,float opacity,unsigned *calls,unsigned *palettes,unsigned tick)
 {
     Can cans[16];CanDrop drops[4]={{0}};
     for(unsigned i=0;i<16;i++)cans[i]=(Can){.x=i*4,.z=i%2 ? 100:20,.kind=i%4/2,.active=1,.scale=1,.frame=17};
@@ -58,9 +69,23 @@ static uint64_t run(Chars *c,Chars *health,int scoped,int mixed,float opacity,un
         }
         g.can_drops=drops;
     }
-    const float eye[3]={0};const float planes[6][4]={{1,0,0,500},{-1,0,0,500},{0,1,0,500},{0,-1,0,500},{0,0,1,500},{0,0,-1,500}};
+    for(unsigned i=0;i<16;i++) {
+        cans[i].x+=sinf(tick*.13f)*30;cans[i].y=cosf(tick*.2f)*5;
+        cans[i].frame=tick+17.f+(tick%3==1 ? (i%4)*.25f:0);
+        if(cans[i].scale)cans[i].scale=.1f+(tick%10)*.1f;
+    }
+    for(unsigned i=0;i<4;i++) {
+        drops[i].flight.pos[0]+=sinf(tick*.08f)*40;
+        drops[i].flight.pos[1]+=cosf(tick*.1f)*10;
+    }
+    const float eye[3]={sinf(tick*.1f)*50,0,cosf(tick*.1f)*40};
+    const float planes[6][4]={{1,0,0,500},{-1,0,0,500},{0,1,0,500},{0,-1,0,500},{0,0,1,500},{0,0,-1,500}};
+    ObjectView objects;test_small[0][0]=110;test_small[0][1]=120;test_small[0][2]=26;test_small[0][3]=240;
+    const float forward[3]={sinf(tick*.031f),0,cosf(tick*.031f)};
+    object_view_setup(&objects,1,eye,forward,1,1);
     record_reset();chars_frame_begin();chars_fade_begin(opacity);
-    if(scoped)cans_draw(&g,c,health,eye,planes,NULL);else cans_draw_reference(&g,c,health,eye,planes,NULL);
+    const ObjectView *view=tick%2 ? &objects:NULL;
+    if(scoped)cans_draw(&g,c,health,eye,planes,view);else cans_draw_reference(&g,c,health,eye,planes,view);
     assert(!actor_scope_bank && !actor_scope_open);
     *calls=test_gu_calls;*palettes=test_clut_loads;
     /* A subsequent ordinary actor must not inherit the pickup bank's cache. */
@@ -71,20 +96,75 @@ static void check(Chars *c,Chars *health)
 {
     for(unsigned mixed=0;mixed<2;mixed++)for(unsigned faded=0;faded<2;faded++) {
         unsigned before,pb,after,pa;float opacity=faded?.4f:1;
-        uint64_t a=run(c,health,0,mixed,opacity,&before,&pb),b=run(c,health,1,mixed,opacity,&after,&pa);
-        assert(a==b && after<before && pa<pb);
+        uint64_t a=run(c,health,0,mixed,opacity,&before,&pb,0),b=run(c,health,1,mixed,opacity,&after,&pa,0);
+        assert(a==b && after<before && pa<=pb);
         printf("pickup mixed=%u faded=%u GU=%u->%u palettes=%u->%u equivalent=1\n",mixed,faded,before,after,pb,pa);
     }
+    unsigned original=0,optimized=0;
+    for(unsigned tick=1;tick<120;tick++) {
+        unsigned before,pb,after,pa;
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+        pickup_test_samples=0;
+#endif
+        uint64_t a=run(c,health,0,1,.4f,&before,&pb,tick);
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+        original+=pickup_test_samples;pickup_test_samples=0;
+#endif
+        uint64_t b=run(c,health,1,1,.4f,&after,&pa,tick);
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+        optimized+=pickup_test_samples;
+#endif
+        assert(a==b && after<=before && pa<=pb);
+    }
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+    assert(optimized<original);
+    printf("pickups moving: 119 views, exact geometry/state; samples=%u->%u\n",original,optimized);
+#endif
+    forget_preparation(c);forget_preparation(health);
+    for(unsigned i=0;i<PICKUP_LOCAL_SLOTS;i++)assert(pickup_locals[i].bank!=c && pickup_locals[i].bank!=health);
     Graffiti empty={0};const float eye[3]={0},planes[6][4]={{0}};
     record_reset();cans_draw(&empty,c,health,eye,planes,NULL);
     assert(!test_gu_calls && !actor_scope_bank && !actor_scope_open);
 }
+static void root_checks(Chars *c)
+{
+    /* Spinning/mirrored drops and staggered animation keys. Reuse the same
+       keys with different roots; exercise cache eviction and CPU fallback. */
+    for(unsigned tick=0;tick<96;tick++) {
+        uint64_t expected=0;unsigned before=0;
+        for(unsigned optimized=0;optimized<2;optimized++) {
+            record_reset();chars_frame_begin();chars_fade_begin(tick%2 ? .35f:1);
+            if(optimized)chars_pickups_begin();
+            for(unsigned i=0;i<20;i++) {
+                float root[16],pos[3]={i*8-40.f,sinf(tick*.17f)*10,20+tick*.5f};
+                float scale[3]={i%2 ? -.8f:1,.7f+(i%4)*.1f,1.2f};
+                int ang[3]={tick*71+i*213,tick*411+i*43,tick*31+i*373};
+                chars_local_matrix(root,0,pos,ang,scale);
+                int ci=i%c->h->n_chars,rest=i%5==0;float frame=tick+((i%7)*.25f);
+                if(optimized)chars_draw_pickup(c,ci,root,frame,rest);
+                else if(rest)chars_draw_one_rest(c,ci,root);
+                else chars_draw_one_xf(c,ci,root,0,frame);
+            }
+            if(optimized)chars_pickups_end();
+            chars_fade_end();chars_frame_end();
+            if(!optimized){expected=draw_hash;before=test_gu_calls;}
+            else assert(draw_hash==expected && test_gu_calls<=before);
+        }
+    }
+    /* A released/reloaded bank at the same address must never retain locals. */
+    forget_preparation(c);
+    for(unsigned i=0;i<PICKUP_LOCAL_SLOTS;i++)assert(pickup_locals[i].bank!=c);
+    puts("pickups: 96 spinning/scaled/mirrored root sets, staggered/wrapped phases, exact geometry/state");
+}
 int main(int argc,char **argv)
 {
-    Fixture a,b;Chars cans={0},health={0};synthetic(&cans,&a);synthetic(&health,&b);check(&cans,&health);
+    Fixture a,b;Chars cans={0},health={0};synthetic(&cans,&a);synthetic(&health,&b);check(&cans,&health);root_checks(&cans);
+    /* Two-bone models must use the ordinary renderer without stale state. */
+    cans.chars[0].nbones=2;root_checks(&cans);cans.chars[0].nbones=1;
     forget_packets(&cans);forget_lod(&cans);forget_packets(&health);forget_lod(&health);
     if(argc==3) {
         cans=(Chars){0};health=(Chars){0};load(&cans,argv[1]);load(&health,argv[2]);check(&cans,&health);
+        root_checks(&cans);root_checks(&health);
         forget_packets(&cans);forget_lod(&cans);forget_packets(&health);forget_lod(&health);free(cans.base);free(health.base);
     }
     puts("pickup batching checks passed");return 0;

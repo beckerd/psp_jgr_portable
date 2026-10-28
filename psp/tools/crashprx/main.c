@@ -13,6 +13,7 @@ unsigned char jgr_crash_stack[4096] __attribute__((aligned(16)));
 volatile unsigned jgr_crash_latched;
 static volatile JgrCrashShared *shared;
 static int installed;
+#include "profile.inc"
 
 void __attribute__((noreturn)) jgr_crash_trap(void)
 {
@@ -54,6 +55,8 @@ int module_start(SceSize args,void *argp)
         shared=s;break;
     }
     if(!shared)return -1;
+    shared->hw.syscall_number=-1;
+    if(shared->hw.requested)shared->hw.syscall_number=sceKernelQuerySystemCall(jgr_geometry_counter);
     int result=sceKernelRegisterDefaultExceptionHandler((void *)jgr_crash_exception);
     shared->installed=result;
     installed=result>=0;
@@ -65,6 +68,7 @@ int module_stop(SceSize args,void *argp)
     (void)args;(void)argp;
     /* Do not unload code while a faulting thread is parked inside it. */
     if(jgr_crash_latched)return -1;
+    hw_release();
     if(installed) {
         int result=sceKernelReleaseDefaultExceptionHandler(jgr_crash_exception);
         if(result<0)return result;

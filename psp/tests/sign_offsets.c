@@ -12,6 +12,8 @@ static float (*visibility_batch_extents)[3];
 static unsigned visibility_batch_count;
 static struct {unsigned valid;} visibility_selection;
 static unsigned fences,writebacks,invalidations;
+static unsigned point_invalidations;
+static void point_cache_clear(const Stage *s){assert(s);point_invalidations++;}
 static void gfx_wait_idle(void){fences++;}
 static void sceKernelDcacheWritebackAll(void){writebacks++;}
 static void stage_prepared_forget(void){invalidations++;}
@@ -190,16 +192,16 @@ int main(int argc,char **argv)
                 s.geometry[b].indices=s.idx+p->idx_off;
             }
         }
-        bounds(&s);unsigned oldf=fences,oldw=writebacks,oldi=invalidations;
+        bounds(&s);unsigned oldf=fences,oldw=writebacks,oldi=invalidations,oldp=point_invalidations;
         unsigned char *clip_before=NULL;
         if(s.clip_groups){clip_before=malloc(s.clip_group_bytes);assert(clip_before);memcpy(clip_before,s.clip_groups,s.clip_group_bytes);}
         StageBatchBound *batch_before=malloc(h->n_batch*sizeof *batch_before);assert(batch_before);
         memcpy(batch_before,s.batch_bounds,h->n_batch*sizeof *batch_before);
         assert(stage_apply_sign_offsets(&s)==(int)count);
-        assert(fences==oldf+1 && writebacks==oldw+1 && invalidations==oldi+1);
+        assert(fences==oldf+1 && writebacks==oldw+1 && invalidations==oldi+1 && point_invalidations==oldp+1);
         verify(&s,original,paged);
         for(unsigned repeat=0;repeat<100;repeat++)assert(stage_apply_sign_offsets(&s)==(int)count);
-        assert(fences==oldf+1 && writebacks==oldw+1);verify(&s,original,paged);
+        assert(fences==oldf+1 && writebacks==oldw+1 && point_invalidations==oldp+1);verify(&s,original,paged);
         /* In bank metadata, only selected object radii may grow. */
         unsigned char *header=malloc(h->off_vert);assert(header);memcpy(header,original,h->off_vert);
         JgsObj *expected=(void *)(header+h->off_obj);
@@ -217,7 +219,7 @@ int main(int argc,char **argv)
             unsigned table=h->n_batch*sizeof(unsigned);
             assert(!memcmp(clip_before,s.clip_groups,table));
             StageBatchBound *old=(void *)(clip_before+table);
-            unsigned groups=(s.clip_group_bytes-table)/sizeof *old;
+            unsigned groups=s.group_boxes ? (StageBatchBound *)s.group_boxes-s.group_bounds:(s.clip_group_bytes-table)/sizeof *old;
             for(unsigned i=0;i<groups;i++){assert(!memcmp(old+i,s.group_bounds+i,12));assert(s.group_bounds[i].r>=old[i].r);}
             free(clip_before);
         }

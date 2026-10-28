@@ -17,6 +17,12 @@ import test_native_pose
 
 class PlayerBodyScopeTests(unittest.TestCase):
     def test_effects_audio_mutation_eviction_and_nested_lifetimes(self):
+        self.run_fixture(False)
+
+    def test_effects_state_with_player_detail_timing_enabled(self):
+        self.run_fixture(True)
+
+    def run_fixture(self, timing):
         with tempfile.TemporaryDirectory(prefix='jgr-player-body-') as tmp:
             temp = Path(tmp)
             source = (ROOT/'psp/src/player.c').read_text()
@@ -39,19 +45,37 @@ static void test_scope_end(PlayerBodyScope *s)
 ''')
             helper = test_native_pose.PROBE
             helper = helper[helper.index('static void bind('):helper.index('static void all_synthetic(')]
+            fixture = (ROOT/'psp/tests/player_body_scope.c').read_text()
+            clocks = ''
+            if timing:
+                clocks = 'static unsigned profile_time; static unsigned sceKernelGetSystemTimeLow(void){return ++profile_time;}\n'
+                fixture = fixture.replace('fixture_tables();effects(&bank);lifetimes(&bank);', '''
+    fps_profile_frame_begin(0);fps_profile_phase(LOGIC_PLAYER,0);
+    fixture_tables();effects(&bank);
+    fps_profile_stop(profile_time);fps_profile_gameplay(1,1);fps_profile_submit();
+    FpsProfileTotal measured;assert(fps_profile_pending(&measured));
+    assert(measured.player_detail_calls[FPS_DETAIL_EFFECTS]==3072);
+    assert(measured.player_detail_us[FPS_DETAIL_EFFECTS]>0);
+    assert(measured.player_detail_us[FPS_DETAIL_EFFECTS]<=measured.player_us[FPS_PLAYER_REMAINDER]);
+    fps_profile_frame_begin(profile_time);fps_profile_phase(LOGIC_RIVALS,profile_time);
+    unsigned before=profile_time;effects(&bank);assert(profile_time==before);
+    lifetimes(&bank);
+''')
             probe = temp/'probe.c'
-            probe.write_text('static unsigned root_calls,snapshot_calls;static int scopes_enabled=1;\n' +
+            probe.write_text(clocks + 'static unsigned root_calls,snapshot_calls;static int scopes_enabled=1;\n' +
                              source + '\n' + helper + '\n' +
-                             (ROOT/'psp/tests/player_body_scope.c').read_text())
+                             fixture)
             executable = temp/'probe'
             command = ['cc', '-O1', '-g', '-std=gnu99', '-ffp-contract=off', '-Wall',
                        '-Werror', '-Wno-unused-function', '-Wno-unused-local-typedefs',
                        '-Wno-misleading-indentation', '-ffunction-sections', '-fdata-sections',
                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                        '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
+                       '-DJGR_FPS_LOGGING='+str(int(timing)),
                        '-include', str(ROOT/'psp/tests/host_hud_tables.h'), '-include', 'assert.h',
                        '-I'+str(ROOT/'psp/src'), '-I'+str(ROOT/'psp/tests/render_stubs'),
                        '-I'+str(ROOT/'psp/tests/stubs'), str(probe), str(ROOT/'psp/src/charpose.c'),
+                       str(ROOT/'psp/src/fps_profile.c'),
                        '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections',
                        '-lm', '-o', str(executable)]
             result = subprocess.run(command, capture_output=True, text=True)

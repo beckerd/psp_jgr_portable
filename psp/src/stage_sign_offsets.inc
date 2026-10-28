@@ -66,6 +66,9 @@ static void stage_sign_grow_clip(Stage *s,const StageSignOffset *r,const JgsVert
         for(unsigned g=r->index/step;g<=(r->index+5u)/step;g++) {
             StageBatchBound *bound=s->group_bounds+base+g;
             stage_sign_grow_sphere(&bound->r,bound->cx,bound->cy,bound->cz,v);
+            /* Offsets are load-time render edits. Invalidate the optional
+               tight box and use the expanded sphere for these few groups. */
+            if(s->group_boxes)s->group_boxes[base+g]=~0u;
         }
     }
 }
@@ -97,6 +100,7 @@ int stage_apply_sign_offsets(Stage *s)
         float normal[3];if(!stage_sign_normal(s,r,normal))return -1;
     }
     gfx_wait_idle();
+    point_cache_clear(s);
     StageBox *boxes=(void *)(visibility_arena+sizeof(StageVisibilityHeader));
     for(unsigned i=0;i<count;i++) {
         const StageSignOffset *r=records+i;const JgsBatch *b=s->batch+r->batch;

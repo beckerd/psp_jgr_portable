@@ -5,6 +5,7 @@
 #include "object_graffiti_bounds.h"
 #include "graffiti_render.h"
 #include <pspkernel.h>
+#include "fps_render_detail.h"
 #include <pspgu.h>
 #include <pspgum.h>
 #include <malloc.h>
@@ -30,6 +31,7 @@ static void draw_actor(const GfoObject *o,const unsigned short *texture,const Ch
                     int character,int motion,float frame,const float root[16],const CharPose *completed,
                     GfoDrawBounds *bounds,const float planes[6][4])
 {
+    FPS_RENDER_DETAIL(detail,FPS_RENDER_ATTACHED_PAINT);
     if(!texture || !o || !o->handle || !o->progress.started)return;
     const GfoVertex *src=gfo_vertices(o->tpl);
     unsigned kept=graffiti_visible_vertices(&o->progress,src,o->tpl->nvertex,0,1);

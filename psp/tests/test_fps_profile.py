@@ -49,8 +49,14 @@ class FpsProfileTests(unittest.TestCase):
     def test_player_children_ticks_cleanup_and_latching(self):
         self.run_case('player')
 
+    def test_player_details_preserve_parents_nesting_calls_and_frame_ownership(self):
+        self.run_case('player_detail')
+
     def test_prop_children_both_passes_latching_and_clock_wrap(self):
         self.run_case('props')
+
+    def test_city_and_effect_details_reconcile_latch_and_reject_invalid_samples(self):
+        self.run_case('render_detail')
 
     def test_slowest_full_windows_survive_recent_history_wrap(self):
         self.run_case('slow')
@@ -63,12 +69,24 @@ class FpsProfileTests(unittest.TestCase):
         symbols = subprocess.check_output(['nm', str(obj)], text=True)
         self.assertNotIn('profile', symbols)
         source = Path(self.tmp.name) / 'disabled-scope.c'
-        source.write_text('#include "fps_player_scope.h"\n'
+        source.write_text('#include "fps_player_scope.h"\n#include "fps_player_detail.h"\n#include "fps_render_detail.h"\n'
                           'void disabled_scope(void){FPS_PLAYER_SCOPE(x,FPS_PLAYER_WORLD);'
+                          'FPS_PLAYER_DETAIL(y,FPS_DETAIL_ANIMATION);'
+                          'FPS_RENDER_DETAIL(z,FPS_RENDER_PICKUPS);'
                           'FPS_PROP_PHASE(FPS_PROP_TRAFFIC);}\n')
         # No clock declaration or collector linkage is needed when disabled.
         subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-DJGR_FPS_LOGGING=0',
                         '-Ipsp/src', '-c', str(source), '-o', str(obj)],
+                       cwd=ROOT, check=True, capture_output=True, text=True)
+        symbols = subprocess.check_output(['nm', '-u', str(obj)], text=True)
+        self.assertNotIn('fps_profile', symbols)
+        self.assertNotIn('sceKernel', symbols)
+        # Installer replay must stay independent even if a caller enables FPS.
+        source.write_text('#include "fps_player_detail.h"\n#include "fps_render_detail.h"\n'
+                          'void installer(void){FPS_PLAYER_DETAIL(x,FPS_DETAIL_BODY);'
+                          'FPS_RENDER_DETAIL(y,FPS_RENDER_ATTACHED_PAINT);}\n')
+        subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-DJGR_FPS_LOGGING=1',
+                        '-DJGR_DEVICE_SETUP=1', '-Ipsp/src', '-c', str(source), '-o', str(obj)],
                        cwd=ROOT, check=True, capture_output=True, text=True)
         symbols = subprocess.check_output(['nm', '-u', str(obj)], text=True)
         self.assertNotIn('fps_profile', symbols)

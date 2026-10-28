@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "crash.h"
+#include "geometry_probe.h"
 #include "crash_report.h"
 #include "release_report.h"
 #include "crash_build.inc"
@@ -30,6 +31,29 @@ static int module=-1,reporter=-1,report_fd=-1;
 static char report[4096];
 static char report_path[512];
 const char *crash_build_id(void){return jgr_crash_build;}
+
+#if JGR_GEOMETRY_PROBE
+static unsigned hw_stub[16] __attribute__((aligned(64)));
+int crash_hw_counter(unsigned command,JgrHwStamp *out)
+{
+    if(!shared || !shared->hw.requested || shared->hw.syscall_number<0)return -100;
+    if(!hw_stub[0]) {
+        unsigned id=(unsigned)shared->hw.syscall_number;
+        if(id>0xfffffu)return -101;
+        hw_stub[0]=0x03e00008u;hw_stub[1]=(id<<6)|0x0cu; /* jr ra; syscall */
+        sceKernelDcacheWritebackRange(hw_stub,sizeof hw_stub);
+        sceKernelIcacheInvalidateRange(hw_stub,sizeof hw_stub);
+    }
+    int result=((int (*)(unsigned))(void *)hw_stub)(command);
+    if(result>=0 && out) {
+        for(unsigned i=0;i<JGR_HW_COUNTERS;i++)out->raw[i]=shared->hw.stamp.raw[i];
+        out->time_us=shared->hw.stamp.time_us;
+        out->preempt_intr=shared->hw.stamp.preempt_intr;
+        out->preempt_thread=shared->hw.stamp.preempt_thread;
+    }
+    return result;
+}
+#endif
 
 static int report_thread(SceSize args,void *argp)
 {
@@ -105,6 +129,8 @@ int crash_init(void)
     storage.abi=JGR_CRASH_ABI;storage.bytes=sizeof storage;
     storage.installed=JGR_CRASH_PENDING;
     storage.main_thread=sceKernelGetThreadId();
+    storage.hw.requested=JGR_GEOMETRY_PROBE;
+    storage.hw.syscall_number=-1;
     storage.anchor=(uint32_t)(uintptr_t)crash_init;
     SceKernelModuleInfo info={.size=sizeof info};
     if(sceKernelQueryModuleInfo(sceKernelGetModuleIdByAddress(crash_init),&info)>=0) {
@@ -158,6 +184,9 @@ void crash_memory_sample(unsigned frame,int stage,int state,unsigned heap,
 
 int crash_shutdown(void)
 {
+#if JGR_GEOMETRY_PROBE
+    crash_hw_counter(JGR_HW_RELEASE,NULL);hw_stub[0]=0;
+#endif
     if(module>=0) {
         int status=0;
         int result=sceKernelStopModule(module,0,0,&status,0);

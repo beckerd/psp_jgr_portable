@@ -6,6 +6,11 @@ static StageProfile city_work_before;
 static const Stage *city_owner;
 static unsigned city_enabled,city_span,city_draw_completed;
 static unsigned city_calibration_steps,city_calibration_us;
+#if JGR_DIAGNOSTICS || (JGR_CITY_TIMING && JGR_FPS_LOGGING && !JGR_DEVICE_SETUP)
+#define CITY_TIMING_COMPILED 1
+#else
+#define CITY_TIMING_COMPILED 0
+#endif
 #if JGR_CITY_HYPOTHESES
 static unsigned city_filter;
 #endif
@@ -14,7 +19,7 @@ static unsigned city_clock(void)
 {
 #ifdef JGR_TEST_CITY_CLOCK
     return JGR_TEST_CITY_CLOCK();
-#elif defined(__PSP__) && JGR_DIAGNOSTICS
+#elif defined(__PSP__) && CITY_TIMING_COMPILED
     return sceKernelGetSystemTimeLow();
 #else
     return 0;
@@ -51,7 +56,7 @@ void stage_city_profile_mode(int enabled)
 #if JGR_CITY_HYPOTHESES
     city_filter=0;
 #endif
-    city_enabled=JGR_DIAGNOSTICS && !!enabled;
+    city_enabled=CITY_TIMING_COMPILED && !!enabled;
     if(city_enabled && !city_calibration_steps)city_calibrate();
     city_frame_begin();
 }
@@ -69,12 +74,15 @@ void stage_city_profile_begin(const Stage *s,unsigned span)
     city_owner=s;city_span=span;city_draw_completed=0;
     city_work_before=profile;
     city_profile_open(&city_profiler,span,city_clock());
+    geometry_probe_phase(city_profiler.phase);
 }
 void stage_city_profile_end(void)
 {
     if(!city_enabled)return;
     if(!city_owner){city_profiler.timing.errors++;return;}
+    geometry_probe_phase(CITY_INACTIVE);
     city_profile_close(&city_profiler,city_clock());
+    geometry_probe_timing(&city_profiler.timing);
     /* Unsigned field deltas preserve the existing non-resetting counters.
        memcpy avoids aliasing a struct through an unsigned pointer. */
     for(unsigned i=0;i<sizeof(StageProfile);i+=sizeof(unsigned)) {
@@ -89,6 +97,8 @@ void stage_city_profile_end(void)
         city_record.drawn_batches+=city_owner->drawn_batches;
         city_record.drawn_triangles+=city_owner->drawn_tris;
         city_record.texture_switches+=city_owner->texswitch;
+        geometry_probe_work(city_record.work.tested_triangles,city_record.work.classified_vertices,
+            city_record.work.clipped_vertices,city_record.drawn_batches);
     }
     city_owner=NULL;
 }
@@ -97,7 +107,7 @@ void stage_city_profile_get(StageCityProfile *out)
     *out=city_record;out->timing=city_profiler.timing;
     if(city_owner)out->timing.errors++; /* caller requested an incomplete span */
 }
-#if JGR_DIAGNOSTICS
+#if CITY_TIMING_COMPILED
 typedef struct {unsigned previous;} CityScope;
 static inline CityScope city_scope_begin(const Stage *s,unsigned phase)
 {
@@ -107,13 +117,13 @@ static inline CityScope city_scope_begin(const Stage *s,unsigned phase)
     phase=city_profile_filtered_phase(city_filter,city_span,phase);
 #endif
     scope.previous=city_profiler.phase;
-    if(scope.previous!=phase)city_profile_switch(&city_profiler,phase,city_clock());
+    if(scope.previous!=phase){geometry_probe_phase(phase);city_profile_switch(&city_profiler,phase,city_clock());}
     return scope;
 }
 static inline void city_scope_end(CityScope *scope)
 {
     if(scope->previous!=CITY_INACTIVE && city_owner && city_profiler.phase!=scope->previous)
-        city_profile_switch(&city_profiler,scope->previous,city_clock());
+        {geometry_probe_phase(scope->previous);city_profile_switch(&city_profiler,scope->previous,city_clock());}
 }
 /* GCC cleanup closes every early return while preserving the parent's
    bucket. Same-phase nesting is free of clock reads. No per-triangle hooks. */

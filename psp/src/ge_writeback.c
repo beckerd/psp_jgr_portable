@@ -9,10 +9,93 @@
 #include "ge_list.h"
 static int active;
 static int allocating;
+static unsigned batch_depth;
+static int publication_id=-1;
+static void *published_cursor;
+static unsigned city_mode=GE_CITY_CHUNKS,city_batched,city_kicks,city_kick_limit;
 static unsigned publications,writeback_us,frames;
+#if JGR_GEOMETRY_PROBE
+static int deferred,deferred_id=-1;
+static void *deferred_start,*deferred_end;
+#endif
+void ge_writeback_defer(int enabled,void *arena)
+{
+#if JGR_GEOMETRY_PROBE
+    deferred=enabled;deferred_id=-1;deferred_start=arena;deferred_end=NULL;
+#else
+    (void)enabled;(void)arena;
+#endif
+}
+int __real_sceGeListUpdateStallAddr(int id,void *address);
+static int publish(int id,void *address)
+{
+    if(active) {
+        unsigned started=JGR_PROFILE_CLOCK();
+        /* GetMemory's callers can fill allocations older than the last
+           published command. Flush all dirty cache lines at the boundary,
+           rather than just an advancing command/vertex range. */
+        sceKernelDcacheWritebackAll();
+        writeback_us+=JGR_PROFILE_CLOCK()-started;publications++;
+    }
+#if JGR_GEOMETRY_PROBE
+    if(deferred) {
+        deferred_id=id;deferred_end=address;
+        /* The diagnostic alone retains the normal syscall/flush counts. */
+        return __real_sceGeListUpdateStallAddr(id,deferred_start);
+    }
+#endif
+    return __real_sceGeListUpdateStallAddr(id,address);
+}
+static void publish_cursor(void)
+{
+    /* The first SDK draw supplies the DIRECT list id. If an empty prefix
+       has not published yet, Finish still releases the list normally. */
+    if(publication_id>=0 && gu_list->current!=published_cursor &&
+       publish(publication_id,gu_list->current)>=0)
+        published_cursor=gu_list->current;
+}
+void ge_writeback_batch_begin(void)
+{
+    if(!active)return;
+    if(!batch_depth)publish_cursor();
+    batch_depth++;
+}
+void ge_writeback_batch_end(void)
+{
+    if(!active || !batch_depth)return;
+    if(!--batch_depth)publish_cursor();
+}
+void ge_writeback_city_mode(unsigned mode)
+{
+    if(!city_batched && mode<GE_CITY_MODES)city_mode=mode;
+}
+void ge_writeback_city_begin(void)
+{
+    if(!active || city_mode==GE_CITY_STREAMED)return;
+    ge_writeback_batch_begin();city_batched=1;city_kicks=0;
+    /* ge_submit normally requests publication every 32 draws. Release at
+       every second request (~64 draws), not in one late city-sized burst.
+       SDK-direct draws may request sooner; each request is a safe boundary. */
+    city_kick_limit=city_mode==GE_CITY_CHUNKS ? 2:0;
+}
+void ge_writeback_city_end(void)
+{
+    if(!city_batched)return;
+    ge_writeback_batch_end();city_batched=city_kicks=city_kick_limit=0;
+}
+int ge_writeback_release(void)
+{
+#if JGR_GEOMETRY_PROBE
+    int held=deferred;deferred=0;
+    if(held)return deferred_id<0 ? -1:__real_sceGeListUpdateStallAddr(deferred_id,deferred_end);
+#endif
+    return 0;
+}
 
 void ge_writeback_begin(void *arena)
 {
+    batch_depth=0;publication_id=-1;published_cursor=NULL;
+    city_batched=city_kicks=city_kick_limit=0;
 #ifndef JGR_UNCACHED_GE_LIST
     /* Start writes a small prefix through the SDK's uncached alias. The
        previous list is fenced and its final writeback is complete. Discard
@@ -26,13 +109,18 @@ void ge_writeback_begin(void *arena)
     (void)arena;
 #endif
 }
-void ge_writeback_end(void){active=0;}
+void ge_writeback_end(void)
+{
+    /* Finish must remain live even if a caller leaves a scope open. */
+    if(batch_depth){batch_depth=1;ge_writeback_batch_end();}
+    city_batched=city_kicks=city_kick_limit=0;
+    active=0;
+}
 void ge_writeback_profile(unsigned out[3])
 {out[0]=publications;out[1]=writeback_us;out[2]=frames;publications=writeback_us=frames=0;}
 void ge_writeback_totals(unsigned out[3])
 {out[0]=publications;out[1]=writeback_us;out[2]=frames;}
 
-int __real_sceGeListUpdateStallAddr(int id,void *address);
 void *__real_sceGuGetMemory(int size);
 void *__wrap_sceGuGetMemory(int size)
 {
@@ -49,15 +137,13 @@ int __wrap_sceGeListUpdateStallAddr(int id,void *address)
 {
     if(active && allocating)return 0;
     if(active) {
-        unsigned started=JGR_PROFILE_CLOCK();
-        /* GetMemory publishes its jump BEFORE the caller fills vertices.
-           A monotonically advancing range would miss those later writes.
-           Flush the fixed-size CPU data cache at EVERY publication instead:
-           commands, older allocations, and their final vertices all become
-           visible before GE can read the newly published draw command.
-           Clean lines are retained; no per-draw cache invalidation. */
-        sceKernelDcacheWritebackAll();
-        writeback_us+=JGR_PROFILE_CLOCK()-started;publications++;
+        publication_id=id;
+        if(batch_depth) {
+            if(!city_kick_limit || batch_depth>1 || ++city_kicks<city_kick_limit)return 0;
+            city_kicks=0;
+        }
     }
-    return __real_sceGeListUpdateStallAddr(id,address);
+    int result=publish(id,address);
+    if(active && result>=0)published_cursor=address;
+    return result;
 }

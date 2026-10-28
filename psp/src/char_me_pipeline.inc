@@ -87,8 +87,16 @@ unsigned chars_me_pipeline_open(unsigned bytes)
     memset(me_visual.totals,0,sizeof me_visual.totals);
     if(bytes>384u*1024u)bytes=384u*1024u;
     bytes&=~127u;
-    if(bytes<2u*(sizeof(MeVisualSlot)+32768u))return 0;
-    void *memory=memalign(64,bytes);if(!memory)return 0;
+    const unsigned minimum=2u*(sizeof(MeVisualSlot)+32768u);
+    if(bytes<minimum)return 0;
+    /* Free heap may be split after loading the mission's banks. Try smaller
+       paired slots at this resource boundary, always within the caller's
+       reserve, rather than disabling all visual offload on one large miss. */
+    void *memory;
+    while(!(memory=memalign(64,bytes))) {
+        if(bytes==minimum)return 0;
+        bytes=bytes-minimum>32768u ? bytes-32768u:minimum;
+    }
     memset(memory,0,bytes);me_visual.allocation=memory;me_visual.bytes=bytes;
     for(unsigned i=0;i<2;i++) {
         MeVisualSlot *s=(void *)((unsigned char *)memory+i*(bytes/2));me_visual.slot[i]=s;

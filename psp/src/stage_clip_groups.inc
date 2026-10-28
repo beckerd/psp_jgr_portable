@@ -20,10 +20,31 @@ static int group_batch_valid(const Stage *s,const JgsBatch *b)
 {return b->n_idx>=2*STAGE_CLIP_GROUP_INDICES && group_batch_indices_valid(s,b);}
 static unsigned reference_group_count(const Stage *s,const JgsBatch *b)
 {return group_batch_valid(s,b) ? (b->n_idx+STAGE_CLIP_GROUP_INDICES-1)/STAGE_CLIP_GROUP_INDICES:0;}
-static StageBatchBound clip_group_bound(const Stage *s,const JgsBatch *b,unsigned start,unsigned end)
+/* Three outward-rounded 10-bit extents and a shared two-bit scale.
+   Centers remain the existing floats; no vertex format or position changes.
+   The all-ones value is unknown and retains the original sphere path. */
+static unsigned stage_group_pack(const float extent[3])
+{
+    static const float step[4]={.25f,2.f,16.f,128.f};
+    for(unsigned k=0;k<3;k++)if(!isfinite(extent[k]) || extent[k]<0)return ~0u;
+    for(unsigned scale=0;scale<4;scale++) {
+        unsigned q[3];int fits=1;
+        for(unsigned k=0;k<3;k++) {
+            float v=ceilf(extent[k]/step[scale]);if(v>1023){fits=0;break;}q[k]=(unsigned)v;
+        }
+        if(fits)return (scale<<30)|q[0]|(q[1]<<10)|(q[2]<<20);
+    }
+    return ~0u;
+}
+static void stage_group_unpack(unsigned box,float extent[3])
+{
+    static const float step[4]={.25f,2.f,16.f,128.f};float scale=step[box>>30];
+    for(unsigned k=0;k<3;k++)extent[k]=(float)((box>>(10*k))&1023u)*scale;
+}
+static StageBatchBound clip_group_bound(const Stage *s,const JgsBatch *b,unsigned start,unsigned end,unsigned *box)
 {
     const JgsVert *vertices=stage_batch_vertices(s,b);const unsigned short *indices=stage_batch_indices(s,b);
-    StageBatchBound unknown={0,0,0,INFINITY};
+    StageBatchBound unknown={0,0,0,INFINITY};if(box)*box=~0u;
     float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
     for(unsigned j=start;j<end;j++) {
         unsigned index=indices[j];if(index>=b->n_vert)return unknown;
@@ -35,6 +56,12 @@ static StageBatchBound clip_group_bound(const Stage *s,const JgsBatch *b,unsigne
     float r=sqrtf(dx*dx+dy*dy+dz*dz)*.5f;
     r+=.05f+(fabsf(cx)+fabsf(cy)+fabsf(cz)+r)*1e-5f;
     if(!isfinite(cx) || !isfinite(cy) || !isfinite(cz) || !isfinite(r))return unknown;
+    if(box) {
+        float pad=.25f+2e-4f*(fabsf(cx)+fabsf(cy)+fabsf(cz)+r);
+        float extent[3]={fmaxf(high[0]-cx,cx-low[0])+pad,fmaxf(high[1]-cy,cy-low[1])+pad,
+                         fmaxf(high[2]-cz,cz-low[2])+pad};
+        *box=stage_group_pack(extent);
+    }
     return (StageBatchBound){cx,cy,cz,r};
 }
 static unsigned select_refined_groups(Stage *s,unsigned count,int store)
@@ -52,13 +79,17 @@ static unsigned select_refined_groups(Stage *s,unsigned count,int store)
 }
 static void prepare_clip_groups(Stage *s)
 {
+    s->group_boxes=NULL;
     if(!s->h->n_batch || s->h->n_batch>16384)return;
     unsigned table_bytes=s->h->n_batch*sizeof(unsigned),base_count=0;
     for(unsigned i=0;i<s->h->n_batch;i++)base_count+=reference_group_count(s,s->batch+i);
     if(table_bytes+base_count*sizeof(StageBatchBound)>STAGE_CLIP_GROUP_BUDGET)return;
     unsigned count=select_refined_groups(s,base_count,0);
     unsigned bytes=table_bytes+count*sizeof(StageBatchBound);
-    if(!count || !(s->clip_groups=malloc(bytes)))return;
+    if(!count)return;
+    s->clip_groups=malloc(bytes+count*sizeof(unsigned));
+    if(s->clip_groups){s->group_boxes=(unsigned *)((unsigned char *)s->clip_groups+bytes);bytes+=count*sizeof(unsigned);}
+    else if(!(s->clip_groups=malloc(bytes)))return;
     s->clip_group_bytes=bytes;s->group_bounds=(StageBatchBound *)(s->clip_groups+s->h->n_batch);
     for(unsigned i=0;i<s->h->n_batch;i++)s->clip_groups[i]=~0u;
     select_refined_groups(s,base_count,1);
@@ -73,7 +104,7 @@ static void prepare_clip_groups(Stage *s)
             unsigned step=level ? 96:STAGE_CLIP_GROUP_INDICES;
             for(unsigned start=0;start<b->n_idx;start+=step) {
                 unsigned end=start+step;if(end>b->n_idx)end=b->n_idx;
-                s->group_bounds[count++]=clip_group_bound(s,b,start,end);
+                s->group_bounds[count]=clip_group_bound(s,b,start,end,s->group_boxes ? s->group_boxes+count:NULL);count++;
             }
         }
     }

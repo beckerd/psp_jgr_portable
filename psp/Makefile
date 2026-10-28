@@ -67,7 +67,7 @@ all: jgr_me.prx jgr_crash.prx
 jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/Makefile src/me_shared.h src/me_protocol.h src/me_handoff.h src/me_work.h src/me_queue.h
 	$(MAKE) -C tools/meprx
 	cp tools/meprx/jgr_me.prx $@
-jgr_crash.prx: tools/crashprx/main.c tools/crashprx/exception.S tools/crashprx/Makefile src/crash_shared.h
+jgr_crash.prx: tools/crashprx/main.c tools/crashprx/profile.inc tools/crashprx/exports.exp tools/crashprx/exception.S tools/crashprx/Makefile src/crash_shared.h src/geometry_probe_shared.h
 	$(MAKE) -C tools/crashprx
 	cp tools/crashprx/jgr_crash.prx $@
 .PHONY: crash_build_force

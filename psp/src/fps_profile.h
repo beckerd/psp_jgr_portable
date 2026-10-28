@@ -3,8 +3,10 @@
 #include <stdint.h>
 #include "diagnostics.h"
 #include "gfx.h"
-/* Independent, coarse presentation/FPS capture. No detailed actor clocks,
-   fixture probes or periodic disk writes are enabled by this option. */
+#include "city_profile.h"
+/* Bounded presentation/FPS capture with player and effects categories.
+   JGR_CITY_TIMING adds exclusive city scopes. Fixture probes and periodic
+   disk writes remain disabled. */
 #ifndef JGR_FPS_LOGGING
 #define JGR_FPS_LOGGING 0
 #endif
@@ -16,7 +18,7 @@
 #define FPS_PROFILE_WINDOWS 16u
 #define FPS_PROFILE_STAGES 7u
 #define FPS_PROFILE_SLOW_WINDOWS 4u
-#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 13824u:0u)
+#define FPS_PROFILE_BYTES (JGR_FPS_LOGGING ? 26624u:0u)
 enum { FPS_CPU_LOGIC=0,FPS_CPU_DRAW=LOGIC_SECTIONS,
        FPS_CPU_CITY_PREP=FPS_CPU_DRAW+GFX_SECTIONS,FPS_CPU_PED_PROXIES,
        FPS_CPU_PED_OCCLUSION,FPS_CPU_POSE_PREP,FPS_CPU_PED_QUEUE,
@@ -26,6 +28,21 @@ enum { FPS_CPU_LOGIC=0,FPS_CPU_DRAW=LOGIC_SECTIONS,
 enum { FPS_PLAYER_REMAINDER,FPS_PLAYER_NPC_WAIT,FPS_PLAYER_WORLD,
        FPS_PLAYER_TRAFFIC,FPS_PLAYER_PROP_CONTACTS,FPS_PLAYER_VEHICLE_CONTACTS,
        FPS_PLAYER_CAMERA,FPS_PLAYER_AUDIO,FPS_PLAYER_PHASES };
+/* Nested details preserve the original player buckets. The first six are
+   exclusive children of remainder; the last three subdivide camera. */
+enum { FPS_DETAIL_ANIMATION,FPS_DETAIL_BODY,FPS_DETAIL_GROUND,
+       FPS_DETAIL_EFFECTS,FPS_DETAIL_WATER,FPS_DETAIL_SOUND,
+       FPS_DETAIL_CAMERA_BODY,FPS_DETAIL_CAMERA_EYE,FPS_DETAIL_CAMERA_GROUND,
+       FPS_PLAYER_DETAILS };
+/* Effect groups are exclusive children of GFX_EFFECTS. City details come
+   from the existing exclusive CityProfiler, latched after both city spans. */
+enum { FPS_RENDER_PICKUPS,FPS_RENDER_PLAYER_FX,FPS_RENDER_RIVAL_MIST,
+       FPS_RENDER_BUBBLE,FPS_RENDER_WORLD_ARROWS,FPS_RENDER_ATTACHED_ARROWS,
+       FPS_RENDER_ATTACHED_PAINT,FPS_RENDER_CITY_BASE,
+       FPS_RENDER_DETAILS=FPS_RENDER_CITY_BASE+CITY_PHASE_COUNT };
+enum { FPS_CITY_DRAWS,FPS_CITY_TEXTURES,FPS_CITY_FAST_TRIANGLES,FPS_CITY_TESTED_TRIANGLES,
+       FPS_CITY_CLIPPED_VERTICES,FPS_CITY_CLASSIFIED_VERTICES,FPS_CITY_CACHED_CALLS,
+       FPS_CITY_JOINED_DRAWS,FPS_CITY_WORK };
 /* Exclusive children of GFX_PROPS. Preserve its historical total, which
    includes vehicle rendering and combat visuals as well as scenery. */
 enum { FPS_PROP_REMAINDER,FPS_PROP_PLACED,FPS_PROP_TRAFFIC,
@@ -37,6 +54,12 @@ typedef struct {
     uint64_t elapsed_us,ge_us,vblank_us,ped_wait_us,render_wait_us;
     uint64_t cpu_us[FPS_CPU_PHASES];
     uint64_t player_us[FPS_PLAYER_PHASES];
+    uint64_t player_detail_us[FPS_PLAYER_DETAILS];
+    unsigned player_detail_calls[FPS_PLAYER_DETAILS];
+    uint64_t render_detail_us[FPS_RENDER_DETAILS],city_work[FPS_CITY_WORK];
+    unsigned render_detail_calls[FPS_RENDER_DETAILS];
+    uint64_t city_span_us[2],city_clock_reads;
+    unsigned city_profile_frames,city_profile_errors;
     uint64_t prop_us[FPS_PROP_PHASES];
     unsigned player_ticks,player_tick_frames,player_zero_tick_frames,player_multi_tick_frames,player_max_ticks;
     unsigned frames,worst_us,over_50ms,over_100ms,ped_jobs,ped_fallbacks;
@@ -61,6 +84,17 @@ void fps_profile_prop_phase(unsigned phase,uint32_t now);
 int fps_profile_player_active(void);
 FpsPlayerScope fps_profile_player_enter(unsigned phase,uint32_t now);
 void fps_profile_player_leave(const FpsPlayerScope *,uint32_t now);
+/* Detail clocks are active only inside their original player parent. Nested
+   details exclude each other; a world/audio child suspends remainder detail. */
+int fps_profile_player_detail_active(unsigned detail);
+FpsPlayerScope fps_profile_player_detail_enter(unsigned detail,uint32_t now);
+void fps_profile_player_detail_leave(const FpsPlayerScope *,uint32_t now);
+int fps_profile_render_detail_active(unsigned detail);
+FpsPlayerScope fps_profile_render_detail_enter(unsigned detail,uint32_t now);
+void fps_profile_render_detail_leave(const FpsPlayerScope *,uint32_t now);
+/* At most once per submitted frame, after both city spans close. The
+   counters and times exclude props sharing the same Stage allocation. */
+void fps_profile_city_detail(const CityTiming *,const unsigned work[FPS_CITY_WORK]);
 /* Completed actor ticks within LOGIC_PLAYER only. Main excludes counter
    resets; tick_frames is the denominator, not all gameplay frames. */
 void fps_profile_player_ticks(unsigned ticks);
