@@ -89,6 +89,7 @@ typedef struct {
     StageProfile work;
     unsigned drawn_objects,drawn_batches,drawn_triangles,texture_switches;
     unsigned calibration_steps,calibration_us;
+    unsigned plan_work[6]; /* city-scope deltas: queries, hits, builds, vertices, indices, failures */
 } StageCityProfile;
 /* Capture-only, elapsed CPU scopes (including preemption), never GPU time.
    Begin/end must bracket each actual city section, excluding all later prop

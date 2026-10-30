@@ -14,6 +14,7 @@ void chars_traffic_reuse_totals(CharTrafficReuseProfile *out){*out=(CharTrafficR
 void traffic_draw_totals(TrafficDrawProfile *out){*out=(TrafficDrawProfile){0};}
 void sky_me_profile(SkyMeProfile *out){*out=(SkyMeProfile){0};}
 void chars_me_pipeline_profile(unsigned out[8]){memset(out,0,8*sizeof *out);}
+void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
 void npcs_me_tick_profile(unsigned out[5]){memset(out,0,5*sizeof *out);}
 
 static char output[262144];
@@ -282,7 +283,7 @@ static CityTiming city_sample(void)
 }
 static void render_detail_split(void)
 {
-    CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={10,4,30,12,3,18,2,1};
+    CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={10,4,30,12,3,18,2,1,7,5,2,20,90,1};
     present(1,100);fps_profile_frame_begin(1000);
     /* The profiler only imports complete city spans in their parent phase. */
     fps_profile_city_detail(&city,work);
@@ -467,6 +468,7 @@ static void checkpoint(void)
     assert(strstr(output,"FPS_EFFECT_DRAW kind=WINDOW reason=pause stage=1 serial=1"));
     assert(strstr(output,"FPS_CITY_DETAIL kind=WINDOW reason=pause stage=1 serial=1"));
     assert(strstr(output,"FPS_CITY_WORK kind=WINDOW reason=pause stage=1 serial=1"));
+    assert(strstr(output,"FPS_CITY_PLAN kind=WINDOW reason=pause stage=1 serial=1"));
     assert(!runtime_log_queue.used && !log_batch_used);
     unsigned end=used;
     runtime_log_deferred=1;

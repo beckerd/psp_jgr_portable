@@ -34,6 +34,10 @@ static void runtime_fps_render_line(const char *kind,const char *reason,unsigned
         kind,reason,stage,serial,(unsigned long long)w[0],(unsigned long long)w[1],
         (unsigned long long)w[2],(unsigned long long)w[3],(unsigned long long)w[4],
         (unsigned long long)w[5],(unsigned long long)w[6],(unsigned long long)w[7]);
+    runtime_log("FPS_CITY_PLAN kind=%s reason=%s stage=%u serial=%u queries=%llu hits=%llu builds=%llu build_classifications=%llu indices=%llu failures=%llu unit=window_totals\n",
+        kind,reason,stage,serial,(unsigned long long)w[FPS_CITY_PLAN_QUERIES],(unsigned long long)w[FPS_CITY_PLAN_HITS],
+        (unsigned long long)w[FPS_CITY_PLAN_BUILDS],(unsigned long long)w[FPS_CITY_PLAN_VERTICES],
+        (unsigned long long)w[FPS_CITY_PLAN_INDICES],(unsigned long long)w[FPS_CITY_PLAN_FAILURES]);
 }
 static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,unsigned serial,const FpsProfileTotal *t)
 {

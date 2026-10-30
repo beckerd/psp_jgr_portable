@@ -109,7 +109,7 @@ typedef struct {
     unsigned observer_max_us;
     uint64_t elapsed_us,ge_us,vblank_us,observer_us;
     uint64_t cpu_us[FPS_CPU_PHASES],player_us[FPS_PLAYER_PHASES];
-    uint64_t render_us[FPS_RENDER_DETAILS],work[FPS_CITY_WORK];
+    uint64_t render_us[FPS_RENDER_DETAILS],work[FPS_CITY_BASE_WORK];
     FpsProfileScene scene;
     float clip[16],eye_drift2,forward_drift2;
 #if JGR_WORKLOAD_PROBE
@@ -520,7 +520,7 @@ void ge_schedule_sample(const FpsProfileTotal *f,const FpsProfileScene *scene,un
     for(unsigned i=0;i<FPS_CPU_PHASES;i++)b->cpu_us[i]+=f->cpu_us[i];
     for(unsigned i=0;i<FPS_PLAYER_PHASES;i++)b->player_us[i]+=f->player_us[i];
     for(unsigned i=0;i<FPS_RENDER_DETAILS;i++)b->render_us[i]+=f->render_detail_us[i];
-    for(unsigned i=0;i<FPS_CITY_WORK;i++)b->work[i]+=f->city_work[i];
+    for(unsigned i=0;i<FPS_CITY_BASE_WORK;i++)b->work[i]+=f->city_work[i];
 #if JGR_WORKLOAD_PROBE
     for(unsigned i=0;i<4;i++)b->mesh[i]+=schedule.pending_mesh[i];
 #if (JGR_CITY_PREP_PROBE || JGR_CITY_REPLAY_PROBE)
@@ -700,7 +700,7 @@ int ge_schedule_save(void)
             fputs(" cpu_us=",out);values(out,b->cpu_us,FPS_CPU_PHASES);
             fputs(" player_us=",out);values(out,b->player_us,FPS_PLAYER_PHASES);
             fputs(" render_us=",out);values(out,b->render_us,FPS_RENDER_DETAILS);
-            fputs(" city_work=",out);values(out,b->work,FPS_CITY_WORK);
+            fputs(" city_work=",out);values(out,b->work,FPS_CITY_BASE_WORK);
 #if JGR_WORKLOAD_PROBE
             fputs(" mesh=",out);values(out,b->mesh,4);
 #if (JGR_CITY_PREP_PROBE || JGR_CITY_REPLAY_PROBE)

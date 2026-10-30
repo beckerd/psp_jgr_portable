@@ -53,6 +53,9 @@ static unsigned timeline(FILE *out,Stage *s,int reuse)
         float eye[3]={884.493103f,67.856689f,-935.413574f},yaw=.134225f;
         if(frame>=8){eye[0]=907.985107f;eye[2]=-924.453979f;yaw=.331f;}
         if(frame>=16 && frame<24)yaw+=(frame-15)*.03f;
+#ifdef JGR_TEST_CITY_CAMERA
+        JGR_TEST_CITY_CAMERA(frame,eye,&yaw);
+#endif
         float clip[16],planes[6][4],forward[3];camera(eye,yaw,clip,planes,forward);
         stage_frame_begin();assert(!stage_prepared.ready);
         stage_render_sector(s,frame>=40 && frame<44 ? 40:38);
@@ -133,6 +136,9 @@ int main(void)
     stage_apply_sign_offsets(&s);unsigned mesh[6];stage_reduce_city_mesh(&s,mesh);
     stage_cache_textures(&s,NULL,0);stage_city_plan_mode(1);stage_partial_mode(1);stage_palette_mode(1);stage_material_order_mode(1);stage_draw_distance(&s,1200);
     unsigned errors=timeline(out,&s,0);errors+=timeline(out,&s,1);
+    unsigned plans[6],partial[6];stage_city_plan_totals(plans);stage_partial_totals(partial);
+    fprintf(out,"PLANS queries=%u hits=%u builds=%u classified=%u indices=%u failures=%u partial_batches=%u partial_live=%u\n",
+        plans[0],plans[1],plans[2],plans[3],plans[4],plans[5],partial[0],partial[3]);
     fprintf(out,"END frames=%u errors=%u\n",2*FRAMES,errors);fclose(out);
     stage_free(&s);sceGuTerm();sceKernelExitGame();return errors!=0;
 }

@@ -53,6 +53,14 @@ static void plan_stage(const char *path)
             clip_camera(eye,-.1365f+t*(sequence&2 ? .018f:.001f),-.09f+.06f*sinf(t*.02f),1.0f,8,60000,clip,f);
             plan_view(&s,eye,f,clip,38,frame==95);
         }
+        /* Moving through the slow hardware capture, then stopping without
+           changing modes. Exercise higher terrain and the opposite facing. */
+        for(unsigned frame=0;frame<96;frame++) {
+            float t=(float)(frame<48 ? frame:47);
+            float eye[3]={915.51f+t*.5f,77.56f+4.f*sinf(t*.15f),-549.80f-t},clip[16],f[3];
+            clip_camera(eye,-2.718f+t*.025f,-.09f,1.0f,8,60000,clip,f);
+            plan_view(&s,eye,f,clip,41,frame==0 || frame==47 || frame==95);
+        }
     }
     for(unsigned sector=0;sector<source_render.h->sectors;sector+=12) {
         const StageRenderRecord *r=source_render.record+(sector*7)%source_render.h->records;

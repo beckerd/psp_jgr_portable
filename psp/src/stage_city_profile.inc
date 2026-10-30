@@ -1,6 +1,7 @@
 /* City-only timing lives at the caller's two GFX_STAGE boundaries, not at
    Stage ownership: moving props reuse the city bank outside those scopes. */
 static CityProfiler city_profiler;
+static unsigned city_plan_before[6];
 static StageCityProfile city_record;
 static StageProfile city_work_before;
 static const Stage *city_owner;
@@ -75,6 +76,7 @@ void stage_city_profile_begin(const Stage *s,unsigned span)
     if(!s || span>1 || city_owner){city_profiler.timing.errors++;return;}
     city_owner=s;city_span=span;city_draw_completed=0;
     city_work_before=profile;
+    stage_city_plan_totals(city_plan_before);
     city_profile_open(&city_profiler,span,city_clock());
     geometry_probe_phase(city_profiler.phase);
 }
@@ -84,6 +86,8 @@ void stage_city_profile_end(void)
     if(!city_owner){city_profiler.timing.errors++;return;}
     geometry_probe_phase(CITY_INACTIVE);
     city_profile_close(&city_profiler,city_clock());
+    unsigned plans[6];stage_city_plan_totals(plans);
+    for(unsigned i=0;i<6;i++)city_record.plan_work[i]+=plans[i]-city_plan_before[i];
     geometry_probe_timing(&city_profiler.timing);
     /* Unsigned field deltas preserve the existing non-resetting counters.
        memcpy avoids aliasing a struct through an unsigned pointer. */

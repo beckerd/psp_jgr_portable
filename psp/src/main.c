@@ -6081,7 +6081,8 @@ render_bench_redraw:
             {StageCityProfile city;stage_city_profile_get(&city);
              const unsigned work[FPS_CITY_WORK]={city.drawn_batches,city.texture_switches,
                  city.work.fast_triangles,city.work.tested_triangles,city.work.clipped_vertices,
-                 city.work.classified_vertices,city.work.cached_calls,city.work.joined_draws};
+                 city.work.classified_vertices,city.work.cached_calls,city.work.joined_draws,
+                 city.plan_work[0],city.plan_work[1],city.plan_work[2],city.plan_work[3],city.plan_work[4],city.plan_work[5]};
              fps_profile_city_detail(&city.timing,work);}
 #endif
             if (poltest && frames == 500) for (int k = 1278; k <= 1279; k++) { JgsObj *o = &L.st.obj[k]; printf("obj %d c %.0f,%.0f,%.0f r %.0f:", k, o->cx, o->cy, o->cz, o->r); for (int i = 0; i < 6; i++) printf(" %.0f", planes[i][0] * o->cx + planes[i][1] * o->cy + planes[i][2] * o->cz + planes[i][3]); for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) printf(" | b%u n%u off%u v%u", b, L.st.batch[b].n_idx, L.st.batch[b].idx_off, L.st.batch[b].vert_off); printf(" drawn_obj %d\n", L.st.drawn_obj); } }
