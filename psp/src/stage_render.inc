@@ -202,13 +202,10 @@ int stage_render_medium_circle(const Stage *s,float *ahead,float *radius)
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],float tangent,const float player[3])
 {
     if(source_render.owner!=s)return;
-    stage_prepared_forget();
-    source_render.view_valid=0;
-    for(unsigned k=0;k<3;k++)if(!isfinite(eye[k]) || !isfinite(forward[k]))return;
+    for(unsigned k=0;k<3;k++)if(!isfinite(eye[k]) || !isfinite(forward[k]))goto invalid;
     float length=sqrtf(forward[0]*forward[0]+forward[1]*forward[1]+forward[2]*forward[2]);
-    if(!(length>.001f) || !isfinite(tangent) || !(tangent>0))return;
-    memcpy(source_render.eye,eye,12);for(unsigned k=0;k<3;k++)source_render.forward[k]=forward[k]/length;
-    source_render.horizontal_tangent=tangent;source_render.view_valid=1;
+    if(!(length>.001f) || !isfinite(length) || !isfinite(tangent) || !(tangent>0))goto invalid;
+    float normalized[3];for(unsigned k=0;k<3;k++)normalized[k]=forward[k]/length;
     /* 02fb6c registers 175a40; 0c6f9c/0c7048 test the player's position
        against its six original planes. 030dc8 then selects sector 3. */
     
@@ -220,11 +217,23 @@ void stage_render_view(Stage *s,const float eye[3],const float forward[3],float 
 
 #endif
 
-    source_render.special=source_render.h->stage==1 && player!=NULL;
-    if(source_render.special)for(unsigned p=0;p<6;p++) {
+    int special=source_render.h->stage==1 && player!=NULL;
+    if(special)for(unsigned p=0;p<6;p++) {
         float d=0;for(unsigned k=0;k<3;k++)d+=(player[k]-volume[p*3+k])*volume[18+p*3+k];
-        if(!isfinite(d) || d>0){source_render.special=0;break;}
+        if(!isfinite(d) || d>0){special=0;break;}
     }
+    /* Camera and source membership are separate inputs. A stationary
+       camera must still observe the player crossing the special volume.
+       Invalidate before changing values so abandoned draws roll back. */
+    if(!source_render.view_valid || memcmp(source_render.eye,eye,12) ||
+       memcmp(source_render.forward,normalized,12) ||
+       memcmp(&source_render.horizontal_tangent,&tangent,4) || source_render.special!=special)
+        stage_prepared_forget();
+    memcpy(source_render.eye,eye,12);memcpy(source_render.forward,normalized,12);
+    source_render.horizontal_tangent=tangent;source_render.special=special;source_render.view_valid=1;
+    return;
+invalid:
+    stage_prepared_forget();source_render.view_valid=0;
 }
 static int source_circle(const StageRenderRecord *r,const float eye[3],float fx,float fz,float offset,float radius)
 {

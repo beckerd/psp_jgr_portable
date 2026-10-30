@@ -38,7 +38,7 @@ static int point_cache_enabled=1;
 static void point_cache_forget(void)
 {point_entries=NULL;point_payload=NULL;point_owner=NULL;point_pages=point_cursor=point_serial=0;}
 static void point_cache_clear(const Stage *s)
-{if(point_owner==s){memset(point_entries,0,STAGE_POINT_CACHE_SLOTS*sizeof *point_entries);point_cursor=0;}}
+{stage_plan_clear(s);if(point_owner==s){memset(point_entries,0,STAGE_POINT_CACHE_SLOTS*sizeof *point_entries);point_cursor=0;}}
 static void point_cache_bind(const Stage *s,void *memory,unsigned bytes)
 {
     point_cache_forget();

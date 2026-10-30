@@ -45,6 +45,18 @@ void gfx_title_smoothing(int enabled);
 unsigned gfx_title_tiles(void);
 void gfx_title_tile_begin(unsigned tile);
 void gfx_title_tile_end(unsigned tile);
+/* World-only internal resolution, in quarters (2, 3, or 4). Begin after
+   gfx_begin and before clear; resolve before any native-resolution HUD. */
+#ifndef JGR_WORLD_RESOLUTION
+#define JGR_WORLD_RESOLUTION 4
+#endif
+#if JGR_WORLD_RESOLUTION < 2 || JGR_WORLD_RESOLUTION > 4
+#error "WORLD_RESOLUTION must be 2, 3, or 4 quarters"
+#endif
+void gfx_world_resolution(unsigned quarters);
+void gfx_world_begin(int enabled);
+void gfx_world_dimensions(unsigned out[2]);
+void gfx_world_resolve(void);
 void gfx_end(void);
 void gfx_end_vsync(int enabled);
 /* Wall-clock measurements on the PSP, including audio-thread preemption.

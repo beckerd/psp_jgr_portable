@@ -51,6 +51,7 @@ static void check_passes(Chars *c)
 static uint64_t barrier_run(ShibuyaGates *g,unsigned frame,int cached)
 {
     record_reset();chars_frame_begin();chars_material_cache_mode(cached);
+    chars_static_props_mode(cached);
     const float eye[3]={0,0,-100},forward[3]={frame&1 ? 1.f:-1.f,0,1};
     float planes[6][4]={{1,0,0,500},{-1,0,0,500},{0,1,0,500},{0,-1,0,500},{0,0,1,500},{0,0,-1,500}};
     if(frame%3==0)planes[0][3]=0; /* view changes must not cache clipped output */
@@ -82,14 +83,77 @@ static void check_barriers(Chars *models)
     printf("idle barrier cache hits=%u; 70 reaction/reset/view frames equivalent\n",material_cache_profile.hits-hits);
     forget_packets(&g->model);free(g);chars_material_cache_mode(1);
 }
+static void check_resident_lifetime(void)
+{
+    /* A submitted pointer must survive arena exhaustion, owner invalidation,
+       and a new revision until the simulated GE completion fence. */
+    memset(material_cache_entries,0,sizeof material_cache_entries);
+    memset(material_cache_buckets,0,sizeof material_cache_buckets);
+    memset(material_cache_flags,0,sizeof material_cache_flags);
+    material_cache_cursor=material_cache_victim=0;material_cache_frame_end();
+    JgcHeader h={.n_batches=1};JgcBatch b={.n_vert=128,.n_idx=3,.flags=0x1000};
+    Chars c={.h=&h,.batch=&b,.vert_stride=40};unsigned owners[10]={0};
+    const unsigned counts[8]={62,10,4,137,221,350,113,127}; /* exactly 1024, unaligned spans */
+    DrawVert data[350],saved[8][350];const DrawVert *submitted[8];
+    const CharLight light={{-1,-.71f,-1},.95f,.47f,{0xffffffffu,0},0};
+    chars_scene_lighting(&light,NULL);chars_material_cache_mode(1);chars_static_props_mode(1);
+    chars_frame_begin();material_cache_readonly=1;
+    for(unsigned i=0;i<8;i++) {
+        b.n_vert=counts[i];
+        for(unsigned k=0;k<350;k++)data[k]=(DrawVert){.color=0xff000000u+i,.x=(float)k};
+        chars_material_cache_scope(owners+i,1);MaterialCacheEntry *e=material_cache_lookup(&c,&b);
+        assert(e && !e->bank && material_cache_store(e,&c,&b,data));
+        submitted[i]=material_cache_resident(e,0);assert(submitted[i]);memcpy(saved[i],submitted[i],counts[i]*sizeof *data);
+    }
+    b.n_vert=counts[0];
+    chars_material_cache_scope(owners,2);MaterialCacheEntry *next=material_cache_lookup(&c,&b);
+    assert(next && !next->bank && !material_cache_store(next,&c,&b,data));
+    chars_material_cache_scope(owners,1);MaterialCacheEntry *original=material_cache_lookup(&c,&b);
+    assert(original && original->bank && material_cache_resident(original,1)==submitted[0]);
+    forget_material_cache(&c);
+    chars_material_cache_scope(owners+8,1);next=material_cache_lookup(&c,&b);
+    assert(next && !material_cache_store(next,&c,&b,data));
+    for(unsigned i=0;i<8;i++)assert(!memcmp(submitted[i],saved[i],counts[i]*sizeof *data));
+    chars_frame_end(); /* only this fence makes those ranges writable */
+    next=material_cache_lookup(&c,&b);assert(next && material_cache_store(next,&c,&b,data));
+    material_cache_readonly=0;chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);forget_material_cache(&c);
+    puts("resident vertices survived capacity pressure, revision changes and invalidation until the GE fence");
+}
+static void check_resident_revisions(Chars *c)
+{
+    unsigned owners[16]={0};assert(c->h->n_chars<=16);
+    for(unsigned frame=0;frame<12;frame++) {
+        unsigned revision=frame/3+1;
+        CharLight light={{-1,-.71f,-1},.95f,.3f+revision*.04f,{0xffffffffu,0},0};
+        uint64_t reference=0;
+        for(unsigned mode=0;mode<2;mode++) {
+            record_reset();chars_frame_begin();chars_world_frustum(NULL);chars_scene_lighting(&light,NULL);
+            chars_material_cache_mode(mode);chars_static_props_mode(mode);
+            for(unsigned ci=0;ci<c->h->n_chars;ci++) {
+                float root[16];m_ident(root);root[3]=ci*13.f+revision*3.f;root[10]=revision&1 ? 1:-1;
+                CharPose pose[64];const JgcChar *ch=c->chars+ci;assert(ch->nbones<=64);
+                for(unsigned k=0;k<ch->nbones;k++)chars_sample_pose(c,ch,-1,0,k,pose+k);
+                chars_material_cache_scope(mode ? owners+ci:NULL,revision);
+                /* A fade must modify scratch, leaving the retained opaque
+                   colours intact when the following frame returns to alpha 1. */
+                chars_draw_material_pass(c,ci,root,pose,-1,0,frame%3==1 ? .4f:1.f,NULL,-1);
+            }
+            chars_frame_end();chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);
+            if(!mode)reference=draw_hash;else assert(draw_hash==reference);
+        }
+    }
+    forget_material_cache(c);chars_material_cache_mode(1);chars_static_props_mode(1);
+}
 int main(int argc,char **argv)
 {
+    check_resident_lifetime();
     Fixture f;Chars c={0};synthetic(&c,&f);
     f.batch[1].flags=1;f.batch[2].n_idx=0;f.bone[3].nbatch=0;
     check_passes(&c);forget_packets(&c);
     for(int i=1;i<argc;i++) {
         c=(Chars){0};load(&c,argv[i]);check_passes(&c);
         if(i==1)check_barriers(&c);
+        if(i==1 || i==argc-1)check_resident_revisions(&c);
         forget_packets(&c);free(c.base);
     }
     assert(empty_cases && empty_bones);

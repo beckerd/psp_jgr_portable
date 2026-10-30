@@ -5,6 +5,7 @@
    existing path. Bounds are the already resident, load-time clip groups. */
 static int stage_screen_runs(Stage *s,const JgsBatch *b,const float planes[6][4],StageIndexRuns *runs)
 {
+    if(ge_schedule_city_direct() || city_plan_active(s,planes))return 0;
     if(!screen_group_reject || !clip_reject_enabled || !mesh_clipping ||
        stage_prepared.owner!=s || planes!=stage_prepared.planes || !s->clip_groups)return 0;
     unsigned bi=(unsigned)(b-s->batch),entry=s->clip_groups[bi];if(entry==~0u)return 0;

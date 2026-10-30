@@ -360,7 +360,11 @@ static void loading_end(void)
 }
 static void draw_player(Chars *chars,int model,const Player *p)
 {
+#if JGR_WORKLOAD_PROBE
+    if(ge_schedule_workload()==WORKLOAD_NO_PLAYER)return;
+#endif
     CHAR_WORK_BEGIN(work);
+    chars_player_mesh_scope(1);
     float root[16];player_root_matrix(p,root);
     chars_recovery_flash(player_recovery_flash(p));
     if (p->pose_valid && p->pose_bank==chars && p->pose_model==model) {
@@ -374,6 +378,7 @@ static void draw_player(Chars *chars,int model,const Player *p)
                                p->pose_blend,p->overlay_motion,p->overlay_frame,p->overlay_blend);
     }
     chars_recovery_flash(0.f);
+    chars_player_mesh_scope(0);
     CHAR_WORK_END(CHAR_WORK_PLAYER,work);
 }
 /* CPU queue construction precedes the actor draw pass. Keep it visible
@@ -2578,6 +2583,13 @@ static void level_load(Level *L, int id, const Mission *m)
         L->pl.after_tick=traffic_after_tick;L->pl.after_tick_context=L;
     }
     L->cam_yaw = L->pl.yaw;   /* the DC camera starts exactly behind the skater (camyaw == yaw in trace16) */ L->cam_pitch = 0.f; player_cam_reset(&L->pl); L->cam_eye[0] = L->pl.cam_ex; L->cam_eye[1] = L->pl.y + 18; L->cam_eye[2] = L->pl.cam_ez;
+#if JGR_CITY_MESH_REDUCE
+    if(!L->err && id!=4) {
+        unsigned mesh[6],started=sceKernelGetSystemTimeLow();stage_reduce_city_mesh(&L->st,mesh);
+        runtime_log("CITY_MESH stage=%d triangles=%u/%u vertices=%u/%u changed_batches=%u skipped_aliases=%u load_us=%u passes=8 edge=480\n",
+            id,mesh[0],mesh[1],mesh[2],mesh[3],mesh[4],mesh[5],sceKernelGetSystemTimeLow()-started);
+    }
+#endif
     runtime_log("LEVEL_READY stage=%d error=%d heap=%u title=%d\n",id,L->campaign_error,(unsigned)mallinfo().fordblks,title_stage_load);
     loading_end();
 }
@@ -2662,7 +2674,7 @@ int main(int argc,char **argv)
      runtime_log("SPIKE_CAPTURE_CONFIG enabled=%d threshold_us=%u warmup_frames=%u history=%u bytes=%u\n",spike_enabled,SPIKE_CAPTURE_THRESHOLD_US,SPIKE_CAPTURE_WARMUP,SPIKE_CAPTURE_HISTORY,(unsigned)(sizeof spike_capture+sizeof spike_pending+sizeof spike_before+sizeof spike_text_buffer+sizeof spike_overlap_collision+sizeof spike_overlap_player+sizeof spike_overlap_traffic+stage_capture_bytes()+3*sizeof(GfxFrameSample)));}
     runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d manual_view_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled,JGR_VIEW_CAPTURE);
     if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
-    if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE);
+    if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d material_probe=%d material_order=%d palette_trim=%d world_resolution_quarters=%d resolution_probe=%d city_chains=%d city_chain_probe=%d city_partial=%d partial_probe=%d static_props=%d prop_probe=%d material_classify=%d classify_probe=%d prop_bounds=%d bounds_probe=%d vehicle_near=%d vehicle_near_probe=%d arrow_early=%d arrow_early_probe=%d arrow_center=%d arrow_center_probe=%d arrow_compare_probe=%d prop_work_probe=%d city_prep_reuse=%d city_prep_probe=%d city_replay=%d city_replay_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE,JGR_CITY_MATERIAL_PROBE,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,JGR_WORLD_RESOLUTION,JGR_WORLD_RES_PROBE,JGR_CITY_CHAIN,JGR_CITY_CHAIN_PROBE,JGR_CITY_PARTIAL,JGR_CITY_PARTIAL_PROBE,JGR_STATIC_PROPS,JGR_STATIC_PROP_PROBE,JGR_MATERIAL_CLASSIFY,JGR_MATERIAL_CLASSIFY_PROBE,JGR_PROP_BOUNDS,JGR_PROP_BOUNDS_PROBE,JGR_VEHICLE_NEAR,JGR_VEHICLE_NEAR_PROBE,JGR_ARROW_EARLY,JGR_ARROW_EARLY_PROBE,JGR_ARROW_CENTER,JGR_ARROW_CENTER_PROBE,JGR_ARROW_COMPARE_PROBE,JGR_PROP_WORK_PROBE,JGR_CITY_PREP_REUSE,JGR_CITY_PREP_PROBE,JGR_CITY_REPLAY,JGR_CITY_REPLAY_PROBE);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
     runtime_log("BOOT audio\n");
     /* Original compressed common/PLAY banks stay resident through gameplay.
@@ -5947,6 +5959,7 @@ render_bench_redraw:
 #if JGR_GE_SCHEDULE_PROBE
         ge_schedule_scene((unsigned)frames,(unsigned)L.id,spike_eligible && !L.err && viewer_select_state.stats,clip);
 #endif
+        gfx_world_begin(!title_mode);
         gfx_clear(L.id==2 && !L.sky.visible ? GCOLOR(0,0,0,255):stage_back_color(L.id)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
         gfx_raster_scope(ISO_OTHER);
         /* Resolve the current city once, before queuing pedestrian poses.
@@ -6054,7 +6067,15 @@ render_bench_redraw:
             }
             gfx_profile_section(GFX_STAGE);
             stage_city_profile_begin(&L.st,1);
+            ge_schedule_city_scope(1);
+#if JGR_WORKLOAD_PROBE
+            if(ge_schedule_workload()!=WORKLOAD_NO_CITY)
+#endif
             stage_draw(&L.st, planes, clip, cullmode);
+#if JGR_WORKLOAD_PROBE
+            else L.st.drawn_obj=L.st.drawn_tris=L.st.drawn_batches=L.st.texswitch=0;
+#endif
+            ge_schedule_city_scope(0);
             stage_city_profile_end();
 #if JGR_FPS_LOGGING && JGR_CITY_TIMING
             {StageCityProfile city;stage_city_profile_get(&city);
@@ -6069,8 +6090,10 @@ render_bench_redraw:
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,0);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,0);
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
+        chars_prop_work_scope(1);
         shibuya_gates_draw(L.gates,eye,fwd,planes,0);
         city_openings_draw(L.openings,eye,fwd,planes,0);
+        chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,0);benten_crane_draw(L.crane,planes,&range_view,0);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
@@ -6236,8 +6259,10 @@ render_bench_redraw:
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,1);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,1);
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
+        chars_prop_work_scope(1);
         shibuya_gates_draw(L.gates,eye,fwd,planes,1);
         city_openings_draw(L.openings,eye,fwd,planes,1);
+        chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
@@ -6359,6 +6384,8 @@ render_bench_redraw:
         }
         chars_arrow_projection(NULL);
         gfx_gpu_scope(GPU_FOCUS_NONE);
+        gfx_profile_section(GFX_OTHER);
+        gfx_world_resolve();
         /* Warm the averages during the hold so opening the overlay shows
            current readings. These coarse clocks are independent of the
            detailed per-actor/triangle profiler in every build. */

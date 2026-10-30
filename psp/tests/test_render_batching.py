@@ -157,8 +157,34 @@ class RenderBatchingTests(unittest.TestCase):
                      'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
+    def test_material_classification_preserves_exact_clipped_stream(self):
+        self.fixture('material_classify', ['shibuya_gates.jgc', 'shibuya_doors.jgc',
+                     'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
+    def test_prop_bind_bounds_reject_before_preparation(self):
+        self.fixture('prop_bounds', ['shibuya_gates.jgc','shibuya_doors.jgc',
+                     'source_data_shibuya_gate_data.jsd','source_data_ptr_shibuya_door_data.jsd',
+                     'zones1.bin','shibuya_doors.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/scene.c'])
+
+    def test_door_work_probe_preserves_draws_and_counts_scopes(self):
+        self.fixture('prop_bounds', ['shibuya_gates.jgc','shibuya_doors.jgc',
+                     'source_data_shibuya_gate_data.jsd','source_data_ptr_shibuya_door_data.jsd',
+                     'zones1.bin','shibuya_doors.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/scene.c'],
+                     ['-DJGR_PROP_WORK_PROBE=1'])
+
     def test_effects_fixed_pose_and_arrow_moving_view_equivalence(self):
         self.fixture('effects_preparation', ['paintspray.jgc', 'tagarrows.jgc'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
+    def test_arrow_rejection_precedes_billboard_and_pose(self):
+        self.fixture('arrow_early', ['tagarrows.jgc', *[f'spots{i}.bin' for i in (1,2,3,5,6)]],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
+    def test_arrow_centers_match_after_camera_position_and_mode_changes(self):
+        self.fixture('arrow_center', ['tagarrows.jgc', *[f'spots{i}.bin' for i in (1,2,3,5,6)]],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
     def test_pickup_order_materials_mixed_banks_drops_and_fade(self):

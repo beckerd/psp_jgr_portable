@@ -74,6 +74,11 @@ void chars_free(Chars *c);
 void chars_update(Chars *c, float dt);
 /* Read/reset submission counters: GE batches/vertices, CPU batches/vertices. */
 void chars_skin_profile(unsigned out[4]);
+/* PLAY/rival meshes: immutable ordered strips in the existing packet arena.
+   Preserves triangle corner order, pose, animation and material state. */
+void chars_player_mesh_mode(int enabled);
+void chars_player_mesh_scope(int active);
+void chars_player_mesh_totals(unsigned out[4]); /* draws, source indices, GE indices, builds */
 void chars_material_profile(unsigned out[2]);
 /* Borrow 416 KiB from the existing GU arena for immutable vertex packets.
    A crowded street needs the player, rival, police and traffic packets at
@@ -127,7 +132,13 @@ typedef struct {unsigned built,reused,evicted,state_draws;} CharTrafficReuseProf
 void chars_traffic_reuse_totals(CharTrafficReuseProfile *);
 /* Exact CPU-skinned prop results; borrowed from the GU arena, not heap. */
 #define CHAR_MATERIAL_CACHE_BYTES (32u*1024u)
+void chars_static_props_mode(int enabled);
+int chars_static_props_enabled(void);
+/* Direct draws/vertices, avoided readback/submission copies, published bytes, full-cache fallbacks. */
+void chars_static_props_totals(unsigned out[6]);
 typedef struct {unsigned hits,misses,vertices,evictions;} CharMaterialCacheProfile;
+void chars_material_classify_mode(int enabled);
+void chars_material_classify_totals(unsigned out[6]);
 /* Opt-in immutable placement scope. Increment revision whenever the root,
    model, pose or scene light changes. Close the scope with NULL. Bank
    teardown invalidates its entries; cached vertices are never GE-owned. */
@@ -189,6 +200,16 @@ void chars_arrow_mode(int enabled); /* same-view diagnostic; default on */
 void chars_arrow_projection(const float *projection); /* camera-space bounds, NULL disables */
 void chars_arrow_totals(CharArrowProfile *);
 void chars_arrow_profile(CharArrowProfile *); /* read/reset window, totals remain monotonic */
+/* Conservative all-animation gate for static world billboards. No view
+   result is retained. A rejected request is counted but never submitted. */
+void chars_arrow_early_mode(int enabled);
+void chars_arrow_early_totals(unsigned out[6]);
+int chars_arrow_world_visible(Chars *,int,const float descriptor[6],const float view[16],float frame);
+/* Exact static-world center reuse; zero asks the caller for its reference
+   billboard. All view/position inputs are checked on every call. */
+void chars_arrow_center_mode(int enabled);
+void chars_arrow_center_totals(unsigned out[6]);
+int chars_arrow_world_billboard(const float descriptor[6],const float view[16],float root[16]);
 void chars_arrows_begin(void);
 void chars_draw_arrow(Chars *,int,const float *root,float frame);
 void chars_arrows_end(void);
@@ -228,6 +249,21 @@ void chars_final_clip_profile(CharFinalClipProfile *out);
 int chars_actor_visible(const Chars *,int,const float root[16]);
 /* Complete all-motion world AABB; zero means unknown and must remain visible. */
 int chars_actor_bounds(const Chars *,int,const float root[16],float center[3],float extent[3]);
+/* Owner-held bounds for an immutable single-bone bind pose. Animated draws
+   must bypass this gate. Invalid/unsupported inputs always remain visible. */
+typedef struct {float low[3],high[3];unsigned valid,vertices[2],triangles[2];} CharBindBound;
+void chars_bind_bound_prepare(const Chars *,int,const float root[16],CharBindBound *);
+int chars_bind_bound_visible(const CharBindBound *,const float planes[6][4],unsigned pass);
+void chars_prop_bounds_mode(int enabled);
+void chars_prop_bounds_totals(unsigned out[6]);
+#if JGR_PROP_WORK_PROBE
+void chars_prop_work_scope(int active);
+/* scopes, built/reused bones, vertex-cache hits/misses, skinned vertices,
+   clip batches/input triangles/output triangles, draw calls, pose/clip us */
+void chars_prop_work_totals(unsigned out[12]);
+#else
+#define chars_prop_work_scope(active) ((void)0)
+#endif
 int chars_sphere_visible(const float center[3],float radius);
 void chars_render_profile(unsigned out[4]); /* prepared/reused packets, vertices, culled actors */
 void chars_draw_phase_profile(unsigned out[3]); /* posed draw total, GE skin, CPU-skinned submission (us) */

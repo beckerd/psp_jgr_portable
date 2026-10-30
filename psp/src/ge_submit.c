@@ -46,13 +46,14 @@ void ge_submit_reset(void){pending=0;rival_probe_reset();}
 void ge_submit_profile(unsigned out[2])
 {out[0]=draws;out[1]=kicks;draws=kicks=0;}
 unsigned ge_submit_count(void){return draws;}
-void ge_submit_call(const void *list)
+static void submit_call(const void *list,unsigned batches)
 {
     list=rival_probe_call(list);
     gfx_replay_draw(2,0,0,0,NULL,list);
     draws++;
 #ifndef JGR_IMMEDIATE_GE_SUBMIT
-    if(++pending<32) {
+    pending+=batches;
+    if(pending<32) {
         uintptr_t address=(uintptr_t)list;
 #if defined(__PSP__) || defined(JGR_TEST_GE_COMMANDS)
         /* Same two SDK command words. Publish the cursor once instead of
@@ -67,8 +68,10 @@ void ge_submit_call(const void *list)
         return;
     }
 #endif
-    pending=0;kicks++;REPLAY_NEST_BEGIN();sceGuCallList(list);REPLAY_NEST_END();
+    pending%=32;kicks++;REPLAY_NEST_BEGIN();sceGuCallList(list);REPLAY_NEST_END();
 }
+void ge_submit_call(const void *list){submit_call(list,1);}
+void ge_submit_city_chain(const void *list,unsigned batches){submit_call(list,batches);}
 void ge_submit_draw(int primitive,int format,int count,const void *indices,const void *vertices)
 {
     count=rival_probe_draw(count);

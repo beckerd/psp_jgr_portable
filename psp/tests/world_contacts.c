@@ -16,6 +16,10 @@ static void counted_prepare(SourceBodyBoxPrepared *p,const float *box)
 PlayerBodyNode PLAYER_BODY[16][20];
 unsigned char test_groups[20] __asm__("jgr_data_mixed_traffic_contact_h__groups_0_groups")={1,2,3,1,2,3,1,2,3,1,2,3,1,2,3,1,2,3,1,2};
 static PlayerBodyGeometry geometry;
+/* This fixture isolates the preexisting narrow phase; full real-pose
+   deferred-history coverage lives in test_vehicle_contacts.py. */
+int player_body_snapshot_capture(const Player *p,PlayerBodySnapshot *s){(void)p;(void)s;assert(0);return -1;}
+int player_body_snapshot_origins(const PlayerBodySnapshot *s,unsigned mask,float out[20][3]){(void)s;(void)mask;(void)out;assert(0);return -1;}
 const PlayerBodyGeometry *player_body_geometry(const Player *p,unsigned mask)
 {assert(mask==0xfffff);return p->pose_valid ? &geometry:NULL;}
 void player_motion_angles(const Player *p,int32_t a[3]){a[0]=0;a[1]=(int32_t)(p->yaw*1000);a[2]=0;}
@@ -44,6 +48,7 @@ static void boxes(PathWorld *w,unsigned tick)
 }
 int main(void)
 {
+    pathplayer_near_mode(0);
     PathWorld *w=calloc(1,sizeof *w);assert(w);Player p={.pose_valid=1};
     PathPlayerContacts a={0},b={0};unsigned contacts=0,checks=0;
     for(unsigned bone=0;bone<20;bone++)PLAYER_BODY[0][bone].attribute=bone;

@@ -1,5 +1,6 @@
 #include "diagnostics.h"
 #include "geometry_probe.h"
+#include "ge_schedule_probe.h"
 #include "gfx.h"
 #include <pspkernel.h>
 #include <pspgu.h>
@@ -19,6 +20,9 @@
 #include "ge_submit.h"
 #include "ge_writeback.h"
 #include "ge_projection.h"
+#ifdef __PSP__
+#include "ge_list.h"
+#endif
 #include "stage_water.inc"
 
 /* View-safe grouping saved ~2% of binds but added CPU work in the native
@@ -36,6 +40,11 @@ static void fragment_cache_forget(void);
 static void stage_prepared_forget(void);
 static void stage_capture_forget(void);
 static void point_cache_clear(const Stage *s);
+static void stage_plan_clear(const Stage *s);
+static void stage_chain_forget(void);
+static void stage_chain_frame_begin(void);
+static void stage_replay_forget(void);
+static unsigned prepare_generation;
 void stage_set_fragment_batching(int enabled){fragment_batching=enabled;}
 void stage_clip_reject_mode(int enabled){clip_reject_enabled=!!enabled;}
 void stage_visible_list_mode(int enabled)
@@ -66,10 +75,18 @@ static unsigned command_packets[STAGE_COMMAND_BYTES/(STAGE_COMMAND_WORDS*4u)][ST
 static const Stage *command_owner;
 static unsigned command_count;
 static int command_material_valid=1;
+static unsigned *stage_command_writable(unsigned index)
+{
+#ifdef __PSP__
+    return (void *)((uintptr_t)command_packets[index]|0x40000000u);
+#else
+    return command_packets[index];
+#endif
+}
 static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet);
 static void cache_commands(Stage *s)
 {
-    gfx_wait_idle();command_owner=NULL;command_count=0;command_material_valid=1;
+    gfx_wait_idle();stage_chain_forget();command_owner=NULL;command_count=0;command_material_valid=1;
     if(!s || !s->base)return;
     command_count=s->h->n_batch;
     if(command_count>sizeof command_packets/sizeof command_packets[0])command_count=sizeof command_packets/sizeof command_packets[0];
@@ -78,7 +95,7 @@ static void cache_commands(Stage *s)
        or a later dirty-line eviction can overwrite real hardware commands. */
     sceKernelDcacheWritebackInvalidateRange(command_packets,sizeof command_packets);
     for(unsigned i=0;i<command_count;i++) {
-        unsigned *packet=(void *)((uintptr_t)command_packets[i]|0x40000000u);
+        unsigned *packet=stage_command_writable(i);
         const JgsBatch *b=s->batch+i;unsigned *p=packet+STAGE_COMMAND_PREFIX_WORDS;
         cache_material(s,b,packet);
         uintptr_t idx=(uintptr_t)stage_batch_indices(s,b),v=(uintptr_t)stage_batch_vertices(s,b);
@@ -113,6 +130,7 @@ static const unsigned char *texture_address(const Stage *s,const JgsTex *t,unsig
 static const unsigned char *texture_pixels[STAGE_TEXTURE_CACHE_SLOTS];
 static unsigned texture_count,texture_bytes,texture_hits,texture_misses;
 #include "stage_mips.inc"
+#include "stage_palette.inc"
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
 static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
 {
@@ -129,7 +147,7 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
         const unsigned char *pixels=texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[b->tex]:NULL;
         sceGuEnable(GU_TEXTURE_2D);
         if(stage_mips.owner==s){sceGuTexMode(GU_PSM_T8,0,0,1);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
-        sceGuClutLoad(32,pixels ? pixels-1024:texture_address(s,t,t->off_clut));
+        sceGuClutLoad(stage_palette_count(s,b->tex),pixels ? pixels-1024:texture_address(s,t,t->off_clut));
         sceGuTexImage(0,t->w,t->h,t->w,pixels ? pixels:texture_address(s,t,t->off_pix));
     }
     unsigned bytes=(unsigned)sceGuFinish();
@@ -142,6 +160,7 @@ static void stage_render_forget(const Stage *s);
 static void stage_sign_offsets_forget(const Stage *s);
 static void forget_textures(const Stage *s)
 {
+    if(palette_owner==s)palette_owner=NULL;
     stage_sign_offsets_forget(s);
     stage_capture_forget();
     stage_mip_forget(s);
@@ -213,6 +232,7 @@ void stage_cache_textures(Stage *s,void *memory,unsigned capacity)
     /* Direct-loaded pins are the only copy. Their addresses stay fixed
        until stage_free; just rebuild the geometry/material packets. */
     if(texture_owner && texture_owner!=s && texture_owner->texture_vram)return;
+    stage_palette_prepare(s);
     if(!s->texture_vram) {
         select_texture_pins(s,memory,capacity);
         if(!s->base || !memory || ((uintptr_t)memory&15))return;
@@ -244,6 +264,11 @@ unsigned stage_release_pinned_texture_copies(Stage *s)
 }
 static StageProfile profile;
 static StagePrepareProfile prep_profile;
+static int prepare_reuse_enabled=JGR_CITY_PREP_REUSE;
+static unsigned prepare_reuse_work[6];
+void stage_prepare_reuse_totals(unsigned out[6]){memcpy(out,prepare_reuse_work,sizeof prepare_reuse_work);}
+void stage_prepare_reuse_mode(int enabled)
+{if(prepare_reuse_enabled!=!!enabled){stage_prepared_forget();prepare_reuse_enabled=!!enabled;}}
 void stage_prepare_totals(StagePrepareProfile *out){*out=prep_profile;}
 void stage_profile_totals(StageProfile *out){*out=profile;}
 void stage_profile_read(StageProfile *out)
@@ -263,13 +288,15 @@ static int stage_distance_surface(const Stage *,const float [][3],unsigned);
 #include "stage_capture_state.inc"
 static void stage_prepared_forget(void)
 {
+    prepare_generation++;
     stage_ped_proxy_forget();
+    prepare_reuse_work[3]+=stage_prepared.retained!=0;
     /* Early preparation is a single draw's source-selection transaction.
        An abandoned preparation must not consume one-draw transition coverage. */
     if(stage_prepared.pending && source_render.owner==stage_prepared.owner)
         source_render.previous_special=stage_prepared.previous_special;
     stage_prepared.owner=NULL;stage_prepared.base=NULL;
-    stage_prepared.ready=stage_prepared.pending=stage_prepared.building=0;
+    stage_prepared.ready=stage_prepared.pending=stage_prepared.building=stage_prepared.retained=0;
     stage_prepared.cone_count=0;
     stage_prepared.visible_count=stage_prepared.visible_valid=0;
     stage_prepared.draw_valid=0;
@@ -347,6 +374,7 @@ next_bound:;
 
 #include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
+#include "stage_mesh_reduce.inc"
 #include "stage_parked_shadows.inc"
 
 struct StageGeometryPage {StageGeometryPage *next;};
@@ -876,7 +904,8 @@ static void draw_clipped(Stage *s,const JgsVert *vertices,unsigned count)
    stay resident; real clipped geometry remains an ordering barrier. A lone
    span uses its original pointer with no copy. Bound transient list use. */
 typedef struct {unsigned first,count;} StageIndexSpan;
-typedef struct {StageIndexSpan span[32];unsigned count,indices;} StageIndexRuns;
+typedef struct {StageIndexSpan span[32];unsigned count,indices,live_spans;} StageIndexRuns;
+#include "stage_city_plan.inc"
 /* Use only the otherwise unused command-arena tail, after all material
    packets and borrowed batch bounds. No new heap or vertex copy. Entries
    used by the current GE list stay pinned until gfx_begin's existing fence. */
@@ -890,15 +919,23 @@ static StageFragmentEntry *fragment_entry(unsigned i)
 {return (StageFragmentEntry *)fragment_cache+i;}
 void stage_frame_begin(void)
 {
+    stage_chain_frame_begin();
+    stage_palette_frame_begin();
+    city_plan_frame++;city_plan_budget=CITY_PLAN_VERTICES;
     city_frame_begin();
     stage_capture_forget();
-    stage_prepared_forget();
+    /* Retain CPU masks only after a completed, stable source transaction.
+       Actors cannot consume the previous view until prepare_draw validates
+       this frame's exact inputs. Moving bus proxies always start afresh. */
+    if(prepare_reuse_enabled && stage_prepared.ready && !stage_prepared.pending && stage_prepared.retained) {
+        stage_prepared.ready=0;stage_ped_proxy_forget();
+    } else stage_prepared_forget();
     /* Append-only between fences: a later draw can never overwrite indices
        already referenced by an in-flight GE command, even on cache overflow. */
-    if(fragment_full)fragment_entries=fragment_used=fragment_full=0;
+    if(fragment_full){stage_replay_forget();fragment_entries=fragment_used=fragment_full=0;}
 }
 static void fragment_cache_forget(void)
-{point_cache_forget();fragment_owner=NULL;fragment_cache=fragment_payload=NULL;fragment_slots=fragment_entries=fragment_used=fragment_capacity=fragment_full=0;}
+{stage_chain_forget();stage_plan_clear(NULL);point_cache_forget();fragment_owner=NULL;fragment_cache=fragment_payload=NULL;fragment_slots=fragment_entries=fragment_used=fragment_capacity=fragment_full=0;}
 static void fragment_cache_bind(const Stage *s,void *memory,unsigned bytes)
 {
     fragment_cache_forget();
@@ -1065,31 +1102,11 @@ static unsigned stage_clip_triangle(StageClipScope *scope,const JgsVert tri[3],
     return emitted;
 #endif
 }
-static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
+static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch *batch,
+    const float planes[6][4],const float guard[6][4],unsigned mask)
 {
-    if(city_owner==s)geometry_probe_batch((unsigned)(batch-s->batch),mask);
-    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(batch-s->batch),batch->tex,batch->flags);
-    stage_city_hunt_visit(s,batch);
-    GPU_TEXTURE_SCOPE(s,batch);
-    CITY_SCOPE(s,CITY_GEOMETRY);
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
-    if(!mask) {
-        StageIndexRuns screen;
-        if(stage_screen_runs(s,batch,planes,&screen)) {
-            profile.fast_triangles+=screen.indices/3;
-            flush_index_runs(s,vertices,indices,&screen);return;
-        }
-        profile.fast_triangles+=batch->n_idx/3;
-#if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
-        if(command_cache_enabled && command_owner==s && (unsigned)(batch-s->batch)<command_count && batch->n_idx) {
-            CITY_SCOPE(s,CITY_SUBMISSION);
-            sceGumUpdateMatrix();ge_submit_call(command_packets[batch-s->batch]+STAGE_COMMAND_PREFIX_WORDS);
-            s->drawn_tris+=batch->n_idx/3;s->drawn_batches++;profile.draw_calls++;profile.cached_calls++;return;
-        }
-#endif
-        draw_indexed(s,vertices,indices,batch->n_idx);return;
-    }
     ClipCache cache;
     cache.reuse=point_cache_batch(s,batch,vertices,planes,guard,mask);
     unsigned short codes[192];unsigned codes_start=0,codes_end=0;
@@ -1208,6 +1225,45 @@ static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],c
     draw_clipped(s,clipped,used);
 }
 
+#include "stage_partial_draw.inc"
+static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
+{
+    if(ge_schedule_city_direct())mask=0;
+    if(city_owner==s)geometry_probe_batch((unsigned)(batch-s->batch),mask);
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(batch-s->batch),batch->tex,batch->flags);
+    stage_city_hunt_visit(s,batch);
+    GPU_TEXTURE_SCOPE(s,batch);
+    CITY_SCOPE(s,CITY_GEOMETRY);
+    const JgsVert *vertices=stage_batch_vertices(s,batch);
+    const unsigned short *indices=stage_batch_indices(s,batch);
+    StageIndexRuns screen;
+    int planned=city_plan_runs(s,batch,planes,mask,&screen);
+    if(planned==2){draw_city_partial(s,batch,planes,guard,mask,&screen);return;}
+    if(planned) {
+        if(screen.indices!=batch->n_idx) {
+            profile.fast_triangles+=screen.indices/3;
+            flush_index_runs(s,vertices,indices,&screen);return;
+        }
+        mask=0;
+    }
+    if(!mask) {
+        if(stage_screen_runs(s,batch,planes,&screen)) {
+            profile.fast_triangles+=screen.indices/3;
+            flush_index_runs(s,vertices,indices,&screen);return;
+        }
+        profile.fast_triangles+=batch->n_idx/3;
+#if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
+        if(command_cache_enabled && command_owner==s && (unsigned)(batch-s->batch)<command_count && batch->n_idx) {
+            CITY_SCOPE(s,CITY_SUBMISSION);
+            sceGumUpdateMatrix();ge_submit_call(command_packets[batch-s->batch]+STAGE_COMMAND_PREFIX_WORDS);
+            s->drawn_tris+=batch->n_idx/3;s->drawn_batches++;profile.draw_calls++;profile.cached_calls++;return;
+        }
+#endif
+        draw_indexed(s,vertices,indices,batch->n_idx);return;
+    }
+    draw_batch_clipped(s,batch,planes,guard,mask);
+}
+
 /* Invariant within each stage draw: keep palette/pixel uploads per texture,
    but emit filtering/format/wrap commands only once for the draw invocation. */
 static void stage_texture_state(void)
@@ -1226,13 +1282,15 @@ static void bind_tex(Stage *s, int t)
     JgsTex *tx = &s->tex[t];
     stage_mip_state(s,(unsigned)t);
     if(stage_water_texture(s,(unsigned)t)) {
-        sceGuClutLoad(32,water_surface.data+64);
+        sceGuClutLoad(stage_palette_count(s,(unsigned)t),water_surface.data+64);
+        stage_palette_record(s,(unsigned)t);
         sceGuTexImage(0,64,64,64,water_surface.data+1088+water_surface.frame*4096);
         s->texswitch++;return;
     }
     const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
     if(cached)texture_hits++;else texture_misses++;
-    sceGuClutLoad(32, cached ? cached-1024:texture_address(s,tx,tx->off_clut));
+    sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-1024:texture_address(s,tx,tx->off_clut));
+    stage_palette_record(s,(unsigned)t);
     sceGuTexImage(0, tx->w, tx->h, tx->w, cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
 }
@@ -1240,15 +1298,18 @@ static void bind_tex(Stage *s, int t)
 extern int stage_flat;
 static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode,int *tex,int *two,const float planes[6][4])
 {
+    if(ge_schedule_city_direct())mask=0;
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
     unsigned index=(unsigned)(b-s->batch);
-    if(command_cache_enabled<2 || !command_material_valid || mask || cullmode || stage_flat || command_owner!=s || index>=command_count || !b->n_idx || stage_water_texture(s,b->tex))return 0;
+    if(command_cache_enabled<2 || !command_material_valid || cullmode || stage_flat || command_owner!=s || index>=command_count || !b->n_idx || stage_water_texture(s,b->tex))return 0;
     if(stage_gpu_texture_eligible(s,b))return 0;
+    StageIndexRuns screen;
+    int planned=city_plan_runs(s,b,planes,(unsigned)mask,&screen);
+    if(mask && !planned)return 0;
     if(city_owner==s)geometry_probe_batch(index,0);
     GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,index,b->tex,b->flags);
     stage_city_hunt_visit(s,b);
-    StageIndexRuns screen;
-    if(stage_screen_runs(s,b,planes,&screen)) {
+    if(planned==2 || (planned ? screen.indices!=b->n_idx:stage_screen_runs(s,b,planes,&screen))) {
         if(!screen.indices)return 1;
         {CITY_SCOPE(s,CITY_MATERIAL);
         int target=b->flags&JGS_B_NOTEX ? -2:b->tex;
@@ -1258,6 +1319,10 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
             *tex=target;
         }
         if(*two!=1){sceGuDisable(GU_CULL_FACE);*two=1;}
+        }
+        if(planned==2) {
+            CITY_SCOPE(s,CITY_GEOMETRY);
+            draw_city_partial(s,b,planes,stage_prepared.guard,(unsigned)mask,&screen);return 1;
         }
         profile.fast_triangles+=screen.indices/3;
         flush_index_runs(s,stage_batch_vertices(s,b),stage_batch_indices(s,b),&screen);return 1;
@@ -1277,6 +1342,7 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
         } else {
             offset=0;
             if(target!=-2) {
+                stage_palette_record(s,(unsigned)target);
                 if(texture_owner==s && (unsigned)target<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[target])texture_hits++;else texture_misses++;
                 s->texswitch++;
             }
@@ -1676,7 +1742,9 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
 
 #endif
 
+#include "stage_command_chain.inc"
 #include "stage_draw_list.inc"
+#include "stage_material_order.inc"
 
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
@@ -1819,22 +1887,47 @@ int stage_draw_prop_part(Stage *s,int handle,unsigned part,const float delta[16]
                          const float eye[3],const float forward[3],float tangent,const float clip[16],int pass)
 {return stage_draw_prop_range(s,handle,part,delta,position,eye,forward,tangent,clip,pass);}
 
-static int stage_prepared_matches(const Stage *s,const float visible[6][4],const float clip[16],int cullmode)
+static unsigned stage_prepare_settings(void)
 {
-    return s && s->base && visible && clip && stage_prepared.ready && stage_prepared.pending &&
+    unsigned flags=(!!stage_flat)|((!!visibility_enabled)<<1)|((!!geometry_occlusion)<<2)|
+        ((!!plane_occlusion)<<3)|((!!visible_list_enabled)<<4)|((!!source_sectors)<<5)|
+        ((!!source_lod)<<6)|((!!source_ranges)<<7)|((!!material_order_enabled)<<8);
+#ifdef JGR_STAGE_GROUPING
+    flags|=(!!texture_grouping_enabled)<<9;
+#endif
+    return flags;
+}
+static int stage_prepared_inputs(const Stage *s,const float visible[6][4],const float clip[16],int cullmode)
+{
+    return s && s->base && visible && clip &&
         stage_prepared.owner==s && stage_prepared.base==s->base && stage_prepared.cullmode==cullmode &&
         !memcmp(stage_prepared.visible,visible,sizeof stage_prepared.visible) &&
         !memcmp(stage_prepared.clip,clip,sizeof stage_prepared.clip);
 }
+static int stage_prepared_matches(const Stage *s,const float visible[6][4],const float clip[16],int cullmode)
+{return stage_prepared.ready && stage_prepared.pending && stage_prepared_inputs(s,visible,clip,cullmode);}
 void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
     if(stage_prepared_matches(s,visible,clip,cullmode))return;
+    if(s && s->base && s->h && visible && clip)prepare_reuse_work[0]++;
+    if(prepare_reuse_enabled && stage_prepared.retained && !stage_prepared.pending &&
+       stage_prepared.settings==stage_prepare_settings() &&
+       stage_prepared_inputs(s,visible,clip,cullmode)) {
+        stage_capture_forget();stage_prepared.ready=stage_prepared.pending=stage_prepared.reused=1;
+        prepare_reuse_work[1]++;
+        prepare_reuse_work[4]+=stage_prepared.visible_count;
+        prepare_reuse_work[5]+=stage_prepared.draw_count[0]+stage_prepared.draw_count[1];
+        return;
+    }
     stage_capture_forget();
     stage_prepared_forget();
     if(!s || !s->base || !s->h || !visible || !clip)return;
+    prepare_reuse_work[2]++;
     prep_profile.frames++;
     stage_prepared.owner=s;stage_prepared.base=s->base;stage_prepared.cullmode=cullmode;
     stage_prepared.previous_special=source_render.previous_special;
+    stage_prepared.settings=stage_prepare_settings();
+    stage_prepared.reused=0;
     stage_prepared.pending=stage_prepared.building=1;
     memcpy(stage_prepared.visible,visible,sizeof stage_prepared.visible);
     memcpy(stage_prepared.clip,clip,sizeof stage_prepared.clip);
@@ -1852,10 +1945,16 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
     /* Final guard refinement also compacts survivors and assembles ordered
        draw entries. Its fused work is included in the frustum scope. */
     {CITY_SCOPE(s,CITY_FRUSTUM);stage_finish_preparation(s);}
+    stage_material_order_prepare(s);
     stage_prepared.building=0;stage_prepared.ready=1;
+    /* Leaving Shibuya's special volume expands selection for ONE draw.
+       That transition must run again with ordinary coverage next frame. */
+    stage_prepared.retained=prepare_reuse_enabled && source_render.owner==s &&
+        source_render.view_valid && stage_prepared.previous_special==source_render.special;
 }
 
 #include "stage_city_submission.inc"
+#include "stage_replay.inc"
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
     stage_prepare_draw(s,visible,clip,cullmode);
@@ -1882,6 +1981,8 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuEnable(GU_TEXTURE_2D);
     sceGuFrontFace(cullmode == 2 ? GU_CCW : GU_CW);
     sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE);
+    StageReplayCapture replay=stage_replay_begin(s,bypass);
+    if(!replay.hit) {
     /* opaque */
     sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST);
     if(!bypass)draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
@@ -1889,6 +1990,8 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     if(!bypass)draw_pass(s,visible,planes,guard,clip,cullmode,1,visibility,batch_visibility);
+    stage_replay_end(s,&replay);
+    }
     stage_city_submit_end(s);
     stage_city_hunt_draw_end();
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);

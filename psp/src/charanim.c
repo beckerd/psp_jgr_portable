@@ -88,6 +88,11 @@ void chars_final_admission_retry_mode(int enabled){final_vertex_admission_retry_
 void chars_final_admission_retry_mode(int enabled){(void)enabled;}
 #endif
 static unsigned ge_skin_batches,ge_skin_vertices,cpu_skin_batches,cpu_skin_vertices;
+static int player_mesh_enabled=1,player_mesh_scope;
+static unsigned player_mesh_work[4];
+void chars_player_mesh_mode(int enabled){player_mesh_enabled=!!enabled;}
+void chars_player_mesh_scope(int active){player_mesh_scope=!!active;}
+void chars_player_mesh_totals(unsigned out[4]){memcpy(out,player_mesh_work,sizeof player_mesh_work);}
 /* Cumulative unweighted submissions augment caller-scoped actor work;
    the legacy GE-vs-CPU skin profile keeps its original categorization. */
 static unsigned ped_shared_skin_draws,ped_shared_skin_vertices;
@@ -203,6 +208,7 @@ static void preparation_begin(void);
 static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
 static void forget_material_cache(const Chars *c);
+static void material_cache_frame_end(void);
 static void forget_ped_shared(const Chars *c);
 static void forget_traffic_locals(const Chars *c);
 static void ped_me_drain(void);
@@ -304,7 +310,7 @@ void chars_frame_begin(void)
 #endif
     ge_packets_active=1;world_planes=NULL;lod_level=0;
 }
-void chars_frame_end(void){ped_me_drain();actor_me_drain();ge_packets_active=0;world_planes=NULL;}
+void chars_frame_end(void){ped_me_drain();actor_me_drain();material_cache_frame_end();ge_packets_active=0;world_planes=NULL;}
 void chars_world_frustum(const float planes[6][4]){world_planes=planes;}
 void chars_render_profile(unsigned out[4])
 {
@@ -736,6 +742,7 @@ void chars_spray_hud_lighting(int enabled){spray_hud_lighting=enabled;}
 void chars_environment_view(const float *view){memcpy(environment_view,view,sizeof environment_view);}
 
 #include "char_material_cache.inc"
+#include "char_prop_work.inc"
 #include "char_final_vertex.inc"
 #include "char_final_indexed.inc"
 #include "char_final_cel_packet.inc"
@@ -839,6 +846,8 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
     }
     MaterialCacheEntry *cache=material_cache_lookup(c,b);
     if(cache && cache->bank) {
+        DrawVert *resident=material_cache_resident(cache,1);
+        if(resident){cel_values=NULL;return resident;}
         memcpy(cached_skin_vertices,material_cache_vertices+cache->first,b->n_vert*sizeof(DrawVert));
         cel_values=NULL;
         return cached_skin_vertices;
@@ -978,7 +987,10 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
         final_indexed_profile.prepared_vertices+=b->n_vert-indexed_reused;
     }
     if(final_cache)final_vertex_store(final_cache,c,ch,b,mats,dst);
-    if(cache)material_cache_store(cache,c,b,dst);
+    if(cache && material_cache_store(cache,c,b,dst)) {
+        DrawVert *resident=material_cache_resident(cache,0);
+        if(resident){cpu_skin_us+=render_clock()-started;return resident;}
+    }
     if(static_slot>=0 && !cel_values && static_cache_used+b->n_vert<=static_cache_capacity) {
         DrawVert *keep=static_cache_vertices+static_cache_used;
         memcpy(keep,dst,b->n_vert*sizeof *keep);
@@ -1064,7 +1076,8 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     unsigned first=(unsigned)(b-c->batch),end=first+1,nvert=b->n_vert,nidx=b->n_idx;
     const unsigned short *indices=chars_batch_indices(c,b);
     int grouped=limit>first+1;
-    int compact=ped_packet_scope && ped_packet_enabled;
+    int player_compact=player_mesh_scope && player_mesh_enabled;
+    int compact=(ped_packet_scope && ped_packet_enabled) || player_compact;
     unsigned flags=(compact ? GE_PACKET_PED:0)|(final_unlit ? GE_PACKET_FINAL_UNLIT:0),source_nvert=nvert,source_nidx=nidx;
     /* Local owners/UVs/colours are immutable for the bank's lifetime.
        Persistent pages survive list reuse; fallback list allocations do
@@ -1159,6 +1172,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         for(unsigned i=0;i<count;i++)cached->bones[i]=bones[i];
     }
     packet_prepared++;packet_vertices+=nvert;
+    if(player_compact)player_mesh_work[3]++;
     if(ped_packet_scope)PED_PACKET_ADD(built,1);
     }
     if(capture) {
@@ -1193,6 +1207,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         ge_submit_bone(i,transformed ? ped_identity:mats[bones[i]]);
     }
     ge_submit_draw(flags&GE_PACKET_STRIP ? GU_TRIANGLE_STRIP:GU_TRIANGLES,VFMT|GU_WEIGHT_8BIT|GU_WEIGHTS(count),nidx,indices,vertices);
+    if(player_mesh_scope){player_mesh_work[0]++;player_mesh_work[1]+=source_nidx;player_mesh_work[2]+=nidx;}
     c->drawn_tris+=source_nidx/3;ge_skin_batches++;ge_skin_vertices+=nvert;
     if(transformed)ped_transform_draw_profile(nidx,source_nidx/3,render_clock()-transform_submit_started);
     grouped_draws+=grouped;weighted_vertices+=nvert*count;if(count>max_weights)max_weights=count;
@@ -1388,11 +1403,14 @@ static unsigned draw_floor_material(const DrawVert *v,const unsigned short *idx,
     if(profile_active)vfpu_profile_clip_end(stamp,vectors);
     final_clip_profile.output_triangles+=total/3;return total/3;
 }
+#include "char_material_clip.inc"
 static unsigned draw_selected_material(const DrawVert *v,const unsigned short *idx,unsigned count,
                                       unsigned vertices,const float planes[6][4],unsigned mask)
 {
     if(planes==final_floor_view)return draw_floor_material(v,idx,count,vertices);
-    return draw_clipped_material(v,idx,count,planes,mask);
+    unsigned started=prop_work_clock();
+    unsigned triangles=draw_classified_material(v,idx,count,vertices,planes,mask);
+    return prop_work_clip_end(started,count,triangles);
 }
 typedef struct {float depth;unsigned triangle;} MaterialDepth;
 static int material_depth_compare(const void *a,const void *b)
@@ -1829,6 +1847,7 @@ static int posed_batch_visible(const Chars *c,const JgcChar *ch,const JgcBatch *
 }
 int chars_actor_visible(const Chars *c,int ci,const float root[16])
 {return !c || !c->h || (unsigned)ci>=c->h->n_chars ? 1:unposed_actor_visible(c,(unsigned)ci,root);}
+#include "char_bind_bound.inc"
 static const CharPose *g_pose;
 static const Chars *pose_batch_bank;
 static int pose_batch_reuse_enabled=1;
@@ -2149,12 +2168,15 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     unsigned started=render_clock();
     if(!poses && !unposed_actor_visible(c,(unsigned)ci,xf)){bounds_us+=render_clock()-started;actors_culled++;return;}
     int mi=!material_bind_pose && ch->nmotions ? (int)ch->motion0+((motion%(int)ch->nmotions)+(int)ch->nmotions)%(int)ch->nmotions : -1;
+    unsigned prop_pose_started=prop_work_clock();
     mats=prepare_hierarchy(c,(unsigned)ci,xf,poses,mi,frame,-1,0,0,-1,0,0,material_matrices,only_pass>=0);
+    prop_work_pose_end(prop_pose_started);
     pose_us+=render_clock()-started;
     started=render_clock();int visible=posed_actor_visible(c,ch,mats,0);
     bounds_us+=render_clock()-started;
     if(!visible){actors_culled++;return;}
     const float (*saved_clip_planes)[4]=material_planes;
+    int saved_readonly=material_cache_readonly;material_cache_readonly=alpha==1.f;
     int floor_clip=final_floor_bank==c && ci<5 && !material_planes;
     const float (*clip_planes)[4]=floor_clip ? final_floor_view:material_planes;
     unsigned char cross[CHAR_RENDER_MAX_BONES],outside[CHAR_RENDER_MAX_BONES];
@@ -2263,6 +2285,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
         }
     }
     material_planes=saved_clip_planes;
+    material_cache_readonly=saved_readonly;
     material_clip_mask=63;
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();
 }

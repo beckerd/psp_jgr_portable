@@ -57,5 +57,17 @@ int main(void)
         }
         total+=n;
     }
+    for(unsigned round=0;round<32;round++) {
+        list=(JgrGuList){storage,storage,0};reference=expected;ge_submit_reset();
+        unsigned prior=publishes,seen=observed,weight=0;
+        for(unsigned j=0;j<100;j++) {
+            unsigned batches=1+(j*17+round)%32;
+            const void *p=(void *)(uintptr_t)(0x08810000u+j*128);
+            ge_submit_city_chain(p,batches);ref_call(p);weight+=batches;
+            assert(publishes-prior==weight/32 && observed-seen==j+1 && !replay_nested);
+            assert(list.current-storage==reference-expected);
+            assert(!memcmp(storage,expected,(reference-expected)*sizeof *storage));
+        }
+    }
     printf("GE command checks passed: %u mixed submissions, identical words and 32-draw kicks\n",total);
 }

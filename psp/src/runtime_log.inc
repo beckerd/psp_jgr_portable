@@ -71,5 +71,30 @@ static void runtime_log_checkpoint(const char *reason)
     if(log_batch_used)runtime_log_flush();
     if(!runtime_log_queue.used)deferred_log_ack_drops(&runtime_log_queue,bytes,messages);
     runtime_fps_dump(reason);
+#if JGR_CITY_PLAN_PROBE
+    {unsigned work[6];stage_city_plan_totals(work);
+     runtime_log("CITY_PLAN_TOTALS reason=%s lookups=%u hits=%u builds=%u build_classifications=%u indices=%u failures=%u lifetime=1 includes_probe=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+#endif
+#if JGR_CITY_CHAIN_PROBE
+    {unsigned chain[6];stage_chain_totals(chain);
+     runtime_log("CITY_CHAIN_TOTALS reason=%s lookups=%u hits=%u builds=%u calls=%u batches=%u compiled_words=%u lifetime=1 includes_probe=1\n",
+         reason,chain[0],chain[1],chain[2],chain[3],chain[4],chain[5]);}
+#endif
+#if JGR_CITY_PARTIAL
+    {unsigned work[6];stage_partial_totals(work);
+     runtime_log("CITY_PARTIAL_TOTALS reason=%s batches=%u source=%u certified=%u live=%u clips=%u vertices=%u lifetime=1 includes_probe=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+#endif
+#if JGR_STATIC_PROPS || JGR_STATIC_PROP_PROBE
+    {unsigned work[6];chars_static_props_totals(work);
+     runtime_log("STATIC_PROP_TOTALS reason=%s direct_draws=%u vertices=%u readback_copy_bytes_saved=%u submission_copy_bytes_saved=%u published_bytes=%u allocation_fallbacks=%u lifetime=1 includes_probe=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+#endif
+#if JGR_CITY_MATERIAL_PROBE || JGR_WORLD_RES_PROBE || JGR_CITY_CHAIN_PROBE
+    {unsigned order[4],palette[2];stage_material_order_totals(order);stage_palette_totals(palette);
+     runtime_log("MATERIAL_TOTALS reason=%s sorted_frames=%u entries=%u runs_before=%u runs_after=%u bank_palette_uploads=%u bank_palette_bytes=%u lifetime=1 includes_probe=1\n",
+         reason,order[0],order[1],order[2],order[3],palette[0],palette[1]);}
+#endif
     runtime_log_flush(); /* a checkpoint must also drain FPS text in a batch */
 }

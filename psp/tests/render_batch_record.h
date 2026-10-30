@@ -21,6 +21,9 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
 {
     assert(primitive==GU_TRIANGLES && count%3==0);
     if(!count)return;
+#ifdef JGR_TEST_DRAW_CAPTURE
+    JGR_TEST_DRAW_CAPTURE(primitive,format,count,indices,vertices);
+#endif
 #ifdef JGR_TEST_DRAW_OBSERVER
     JGR_TEST_DRAW_OBSERVER(primitive,format,count,indices,vertices);
 #endif

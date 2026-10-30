@@ -43,14 +43,19 @@ void graffiti_arrow_billboard(const float descriptor[6],const float parent[16],c
     }
 }
 
-int graffiti_arrow_model(const Spot *s,const float view[16],const float eye[3],float root[16])
+static int arrow_model_candidate(const Spot *s,const float eye[3])
 {
     if(!s || !s->source || !s->active || s->attached || s->complete || s->tagged)return -1;
     float dx=s->x-eye[0],dy=s->y-eye[1],dz=s->z-eye[2];
     /* PSP city-arrow cutoff; 03ea30 originally used 1200 units. */
     if(dx*dx+dy*dy+dz*dz>800.f*800.f)return -1;
-    graffiti_arrow_billboard(s->source->unused,NULL,view,root);
     return s->required ? 1:0; /* effect table 17 (red) / 2 (optional) */
+}
+int graffiti_arrow_model(const Spot *s,const float view[16],const float eye[3],float root[16])
+{
+    int model=arrow_model_candidate(s,eye);
+    if(model>=0)graffiti_arrow_billboard(s->source->unused,NULL,view,root);
+    return model;
 }
 int graffiti_arrow_draw_at(Chars *bank,const float descriptor[6],const float parent[16],
                           const float view[16],int required,float frame)
@@ -103,9 +108,16 @@ int graffiti_arrows_draw_view(Chars *bank,const Graffiti *g,const float view[16]
         if(g->mg_active && g->near==i)continue;
         const Spot *s=g->spots+i;
         if(!object_tag_visible(objects,s->x,s->y,s->z))continue;
-        float root[16];int model=graffiti_arrow_model(g->spots+i,view,eye,root);
-        if(model<0)continue;
-        chars_draw_arrow(bank,model,root,g->spots[i].arrow_frame);drawn++;
+        int model=arrow_model_candidate(s,eye);if(model<0)continue;
+        /* Preserve admitted-owner counts and source clocks even when the
+           draw is provably invisible. Attached/moving owners use their
+           unchanged path; this cheap gate handles static world billboards. */
+        drawn++;
+        if(!chars_arrow_world_visible(bank,model,s->source->unused,view,s->arrow_frame))continue;
+        float root[16];
+        if(!chars_arrow_world_billboard(s->source->unused,view,root))
+            graffiti_arrow_billboard(s->source->unused,NULL,view,root);
+        chars_draw_arrow(bank,model,root,s->arrow_frame);
     }
     chars_arrows_end();set_view(view);return drawn;
 }

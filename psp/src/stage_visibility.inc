@@ -215,7 +215,7 @@ typedef struct {float plane[5][4],far_w,depth[4];unsigned count;} StageOcclusion
 typedef struct {unsigned short index;unsigned char mask,flags;} StageDrawEntry;
 typedef struct {
     const Stage *owner;const unsigned char *base;
-    int cullmode,previous_special;unsigned ready,pending,building;
+    int cullmode,previous_special;unsigned ready,pending,building,retained,settings,reused;
     float visible[6][4],clip[16],planes[6][4],guard[6][4];
     signed char objects[STAGE_VISIBILITY_CACHE],batches[STAGE_VISIBILITY_CACHE];
     StageOcclusionCone cones[STAGE_ACTIVE_OCCLUDERS];

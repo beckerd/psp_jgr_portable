@@ -50,6 +50,7 @@ typedef struct {
     int sky_explicit;      /* citysky owns exact roots, not all large objects */
     unsigned ped_proxy_bank; /* load-time verified immutable proxy bank, 0 unavailable */
     float draw_forward_limit; /* city-only whole-bound rejection; zero disables */
+    unsigned mesh_reduced; /* one load-time reduction per resident bank */
 } Stage;
 
 #define STAGE_CITY_FORWARD_LIMIT 1200.f
@@ -95,6 +96,7 @@ typedef struct {
    are exclusive and sum to those spans; get is non-resetting. Frame begin
    resets the record. Disabled profiling performs no clock reads. */
 void stage_city_profile_mode(int enabled);
+void stage_city_profile_detail(int enabled); /* coarse spans/work counts remain active */
 #if JGR_CITY_HYPOTHESES
 void stage_city_profile_select(unsigned mode); /* 64 geometry, 128 material/submission, 0 off */
 #endif
@@ -103,7 +105,27 @@ void stage_city_profile_end(void);
 void stage_city_profile_get(StageCityProfile *);
 /* Fixed resident commands borrow space from gfx's existing 2 MiB arena. */
 #define STAGE_COMMAND_BYTES (516u*1024u)
+#define STAGE_CITY_PLAN_BYTES (32u*1024u)
+#define STAGE_CHAIN_BYTES (24u*1024u)
+void stage_chain_mode(int enabled);
+void stage_partial_mode(int enabled);
+void stage_partial_totals(unsigned out[6]);
+/* lookups, hits, builds, submitted chains, covered batches, compiled words */
+void stage_chain_totals(unsigned out[6]);
+/* Diagnostic lease after gfx_begin's fence. Chains stay disabled until
+   release; the probe can retain its data through the following save. */
+void *stage_chain_probe_memory(unsigned *bytes);
+void stage_chain_probe_release(void);
+#define STAGE_MATERIAL_ORDER_BYTES (6u*1024u)
+#define STAGE_PALETTE_BYTES 1024u
+void stage_material_order_mode(int enabled);
+void stage_material_order_totals(unsigned out[4]); /* frames, entries, material runs before/after */
+/* Mode requests take effect at the next frame fence; cached GE packets
+   must never change while an earlier list can still call them. */
+void stage_palette_mode(int enabled);
+void stage_palette_totals(unsigned out[2]); /* stage-bank uploads, bytes */
 void stage_forget_commands(void);
+void stage_reduce_city_mesh(Stage *,unsigned out[6]); /* load-time triangles/vertices before/after, batches, skipped aliases */
 void stage_frame_begin(void); /* after the frame fence: retire full index caches */
 void stage_city_hunt_begin(const Stage *);
 void stage_city_hunt_end(void);
@@ -122,6 +144,13 @@ typedef struct {
     unsigned source_fallbacks,survivor_fallbacks,early_rejected,avoided_batches;
 } StagePrepareProfile;
 void stage_prepare_totals(StagePrepareProfile *);
+void stage_prepare_reuse_mode(int enabled);
+/* requests, hits, builds, invalidations, reused visible objects/draw entries */
+void stage_prepare_reuse_totals(unsigned out[6]);
+void stage_replay_mode(int enabled);
+/* lookups, hits, captures, rejected captures, stored bytes, avoided entries,
+   avoided triangle tests, avoided clipping candidates */
+void stage_replay_totals(unsigned out[8]);
 /* Includes compiled geometry metadata and current camera cones; no heap. */
 #define STAGE_PED_PROXY_BYTES (8u*1024u)
 #define STAGE_PED_PROXY_MAX 16u
@@ -161,6 +190,8 @@ void stage_set_visibility(int enabled); /* diagnostic A/B; default enabled */
 void stage_set_plane_occlusion(int enabled); /* diagnostic conservative depth comparison */
 void stage_set_fragment_batching(int enabled); /* ordered clip spans; default on */
 void stage_clip_reject_mode(int enabled); /* position-only actual-frustum rejection; default on */
+void stage_city_plan_mode(int enabled); /* conservative moving-camera draw recipes */
+void stage_city_plan_totals(unsigned out[6]); /* lookups, hits, builds, build vertices, indices, failures */
 void stage_visible_list_mode(int enabled); /* ordered visible city objects and pass gates; default on */
 void stage_set_scenery_mode(int enabled); /* scalar fine groups vs hierarchical VFPU groups */
 void stage_set_optimizations(int commands,int grouping); /* 0 SDK, 1 geometry, 2 material+geometry; default 2,0 */

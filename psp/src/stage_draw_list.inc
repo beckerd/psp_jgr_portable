@@ -133,8 +133,19 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
     int texture=-1,two=-1;unsigned depth_bias=0;
     sceGuEnable(GU_TEXTURE_2D);
     profile.city_object_visits+=stage_prepared.visible_count;
+    const StageChainCache *chains=stage_chain_prepare(s,pass,cullmode,planes);unsigned chain_cursor=0;
+#if JGR_CITY_CHAIN_PROBE
+    const unsigned sample_batches=ge_schedule_hotspot_active;
+#endif
     for(unsigned at=0;at<stage_prepared.draw_count[pass];at++) {
+        unsigned covered=stage_chain_draw(s,chains,&chain_cursor,at,&texture,&two);
+        if(covered){at+=covered-1;continue;}
         const StageDrawEntry *entry=stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-at:at);
+#if JGR_CITY_CHAIN_PROBE
+        GeCityBatchSample batch_sample __attribute__((cleanup(ge_schedule_batch_close)))=sample_batches ?
+            ge_schedule_batch_begin(entry->index|((unsigned)pass<<16)|((!!(entry->flags&STAGE_DRAW_INSTANCE))<<17),
+                entry->mask,(entry->flags&STAGE_DRAW_INSTANCE) ? 0:s->batch[entry->index].n_idx/3):(GeCityBatchSample){0};
+#endif
         if(entry->flags&STAGE_DRAW_INSTANCE) {
             stage_decal_end(depth_bias);depth_bias=0;
             stage_draw_shared_object(s,entry->index,clip,entry->mask,pass,cullmode,&texture,&two);continue;

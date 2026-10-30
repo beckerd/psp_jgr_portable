@@ -35,6 +35,9 @@ void ge_submit_aux(int primitive,int format,int count,const void *indices,const 
 void ge_submit_aux_mode(int enabled);
 int ge_submit_aux_batched(void);
 void ge_submit_call(const void *list);
+/* One flattened city list covers up to 32 original batches. Preserve the
+   existing publication cadence while issuing only one CPU draw call. */
+void ge_submit_city_chain(const void *list,unsigned batches);
 static inline void ge_submit_gum(int primitive,int format,int count,const void *indices,const void *vertices)
 {sceGumUpdateMatrix();ge_submit_draw(primitive,format,count,indices,vertices);}
 #else
@@ -46,5 +49,6 @@ static inline unsigned ge_submit_count(void){return 0;}
 static inline void ge_submit_aux_mode(int enabled){(void)enabled;}
 static inline int ge_submit_aux_batched(void){return 1;}
 #define ge_submit_gum sceGumDrawArray
+#define ge_submit_city_chain(list,batches) ge_submit_call(list)
 #endif
 #endif

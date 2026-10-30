@@ -14,7 +14,7 @@ typedef struct {unsigned sector,object;float position[3];int32_t angles[3];JgsOb
 #endif
 #define BARRIER_COUNT (sizeof barrier_placements/sizeof *barrier_placements)
 #define BARRIER_TRIANGLES (sizeof barrier_collision/sizeof *barrier_collision)
-typedef struct {float root[16],frame;unsigned active,phase,contact;int handle;ColTri triangles[BARRIER_TRIANGLES];} Barrier;
+typedef struct {float root[16],frame;unsigned active,phase,contact;int handle;ColTri triangles[BARRIER_TRIANGLES];CharBindBound bind_bound;} Barrier;
 struct ShibuyaGates {Chars model;Barrier barriers[BARRIER_COUNT];unsigned reactions,contacts,ticks;Stage *stage;Collision *collision;};
 static int barrier_tick(Barrier *b,float speed,float perpendicular,float threshold)
 {
@@ -60,6 +60,7 @@ int shibuya_gates_load(ShibuyaGates **owner,Stage *stage,Collision *collision)
         const BarrierPlacement *p=barrier_placements+i;Barrier *b=g->barriers+i;const float scale[3]={1,1,1};
         for(int k=0;k<16;k++)b->root[k]=(k%5)==0;
         source_trs_apply(p->position,p->angles,scale,b->root,player_fsca_sin);
+        chars_bind_bound_prepare(&g->model,0,b->root,&b->bind_bound);
         memcpy(b->triangles,barrier_collision,sizeof b->triangles);
         for(unsigned t=0;t<BARRIER_TRIANGLES;t++)for(int v=0;v<3;v++)
             source_point(b->root,barrier_collision[t].v+v*3,b->triangles[t].v+v*3);
@@ -111,22 +112,25 @@ void shibuya_gates_draw(ShibuyaGates *g,const float eye[3],const float forward[3
     if(!g)return;
     unsigned order[BARRIER_COUNT],count=0;float depth[BARRIER_COUNT];
     for(unsigned i=0;i<BARRIER_COUNT;i++)if(g->barriers[i].active){
+        if(!chars_material_pass_present(&g->model,0,pass))continue;
+        if(!g->barriers[i].phase && !chars_bind_bound_visible(&g->barriers[i].bind_bound,planes,(unsigned)pass))continue;
         const float *p=barrier_placements[i].position;float d=0;for(int k=0;k<3;k++)d+=(p[k]-eye[k])*forward[k];
         unsigned at=count++;
         if(pass==1)while(at && depth[at-1]<d){order[at]=order[at-1];depth[at]=depth[at-1];at--;}
         order[at]=i;depth[at]=d;
     }
+    if(!count)return;
     /* 02f748..02f764 -> 0c3828: original Shibuya normal light. */
     const CharLight light={{-1.f,-.71f,-1.f},.95f,.47f,{0xffffffffu,0},0};
     chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
     for(unsigned j=0;j<count;j++){
         Barrier *b=g->barriers+order[j];
-        if(!chars_material_pass_present(&g->model,0,pass))continue;
         /* Idle bind pose, root and light are immutable for this owner.
            Reactions bypass the cache; returning to idle restores identical
            inputs. Bank release invalidates entries before owner reuse. */
         chars_material_cache_scope(!b->phase ? b:NULL,1);
         if(b->phase)chars_draw_material_pass_clipped(&g->model,0,b->root,0,b->frame,pass,planes);
+        else if(chars_static_props_enabled())chars_draw_material_bind_clipped(&g->model,0,b->root,pass,planes);
         else {CharPose bind;chars_sample_pose(&g->model,g->model.chars,-1,0,0,&bind);
             chars_draw_material_pose_clipped(&g->model,0,b->root,&bind,pass,planes);}
     }

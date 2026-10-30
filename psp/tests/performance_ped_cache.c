@@ -1,6 +1,7 @@
 /* Separate CPU-cache/RAM copies exercise actual transport publication ranges.
    Worker scratch may stay stale on the CPU; reset replay must reclaim it. */
 #define JGR_TEST_PED_TRANSPORT 1
+#define CHAR_GE_SKINNING 1
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>

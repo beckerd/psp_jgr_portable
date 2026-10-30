@@ -5,6 +5,8 @@ static StageCityProfile city_record;
 static StageProfile city_work_before;
 static const Stage *city_owner;
 static unsigned city_enabled,city_span,city_draw_completed;
+static int city_detail_enabled=!JGR_CITY_PLAN_PROBE;
+void stage_city_profile_detail(int enabled){city_detail_enabled=!!enabled;}
 static unsigned city_calibration_steps,city_calibration_us;
 #if JGR_DIAGNOSTICS || (JGR_CITY_TIMING && JGR_FPS_LOGGING && !JGR_DEVICE_SETUP)
 #define CITY_TIMING_COMPILED 1
@@ -112,7 +114,11 @@ typedef struct {unsigned previous;} CityScope;
 static inline CityScope city_scope_begin(const Stage *s,unsigned phase)
 {
     CityScope scope={CITY_INACTIVE};
-    if(!city_owner || (s && s!=city_owner))return scope;
+    int detail=city_detail_enabled;
+#if JGR_CITY_CHAIN_PROBE
+    if(ge_schedule_hotspot_active && !city_span)detail=1;
+#endif
+    if(!detail || !city_owner || (s && s!=city_owner))return scope;
 #if JGR_CITY_HYPOTHESES
     phase=city_profile_filtered_phase(city_filter,city_span,phase);
 #endif

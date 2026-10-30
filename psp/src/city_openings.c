@@ -30,6 +30,7 @@ typedef struct {unsigned object;JgsObj original;} OpeningBaked;
 typedef struct {
     OpeningState state;float root[16],box[24],center[3],low[3],high[3];
     ColTri floors[4];int handle,active;unsigned sound;float player_distance2;
+    CharBindBound bind_bound[2];
 } OpeningObject;
 struct CityOpenings {
     Chars models;Collision *collision;const OpeningType *types;const OpeningPlacement *placements;
@@ -110,6 +111,11 @@ int city_openings_load(CityOpenings **owner,int stage,Collision *collision,Stage
         for(int k=0;k<3;k++)scale[k]=fabsf(p->scale[k]);
         for(int k=0;k<16;k++)o->root[k]=(k%5)==0;
         source_trs_apply(p->position,p->angles,scale,o->root,player_fsca_sin);
+        if(stage==1)for(unsigned mirror=0;mirror<2;mirror++) {
+            float root[16];memcpy(root,o->root,sizeof root);
+            if(mirror)for(unsigned k=0;k<3;k++)root[k*4+2]=-root[k*4+2];
+            chars_bind_bound_prepare(&h->models,(int)p->type,root,&o->bind_bound[mirror]);
+        }
         const OpeningBox *box=h->boxes+t->first_box;source_point(o->root,box->center,o->center);
         for(int k=0;k<3;k++){o->low[k]=INFINITY;o->high[k]=-INFINITY;}
         for(int v=0;v<8;v++){
@@ -214,11 +220,12 @@ static int opening_window_visible(unsigned sector)
 void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3],const float planes[6][4],int pass)
 {
     if(!h)return;
-    const float *v=h->lights[h->sector];
-    CharLight light={{v[3],v[4],v[5]},v[6],v[7],{0xff000000u|((unsigned)(v[0]*255)<<16)|((unsigned)(v[1]*255)<<8)|(unsigned)(v[2]*255),0},0};
-    chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
     unsigned order[12],count=0;float depth[12];
     for(unsigned i=0;i<h->count;i++)if(h->objects[i].active && h->objects[i].state.phase!=5){
+        const OpeningObject *o=h->objects+i;
+        if(!chars_material_pass_present(&h->models,h->placements[i].type,pass))continue;
+        if(h->stage==1 && o->state.phase<2 && (o->state.mirror==1.f || o->state.mirror==-1.f) &&
+           !chars_bind_bound_visible(&o->bind_bound[o->state.mirror<0],planes,(unsigned)pass))continue;
         if(h->types[h->placements[i].type].kind==OPENING_WINDOW && !opening_window_visible(h->sector))continue;
         const float *p=h->placements[i].position;float d=0;
         for(int k=0;k<3;k++){float delta=p[k]-eye[k];d+=delta*forward[k];}
@@ -227,12 +234,21 @@ void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3
         unsigned at=count++;if(pass==1)while(at && depth[at-1]<d){order[at]=order[at-1];depth[at]=depth[at-1];at--;}
         order[at]=i;depth[at]=d;
     }
+    if(!count)return;
+    const float *v=h->lights[h->sector];
+    CharLight light={{v[3],v[4],v[5]},v[6],v[7],{0xff000000u|((unsigned)(v[0]*255)<<16)|((unsigned)(v[1]*255)<<8)|(unsigned)(v[2]*255),0},0};
+    chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
     for(unsigned j=0;j<count;j++){
         unsigned i=order[j],ci=h->placements[i].type;
-        if(!chars_material_pass_present(&h->models,ci,pass))continue;
         OpeningObject *o=h->objects+i;float root[16];memcpy(root,o->root,sizeof root);
         for(int k=0;k<3;k++)root[k*4+2]*=o->state.mirror;
-        if(h->stage==1 || ((h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE) && o->state.phase<2)){
+        int idle=o->state.phase<2 && (h->stage==1 || h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE);
+        int retained=chars_static_props_enabled() && idle;
+        /* The bind pose/root are immutable; sector light and mirror are
+           explicit cache revisions. Every animated phase bypasses this. */
+        chars_material_cache_scope(retained ? o:NULL,1+(h->sector<<1)+(o->state.mirror<0));
+        if(retained)chars_draw_material_bind_clipped(&h->models,ci,root,pass,planes);
+        else if(h->stage==1 || ((h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE) && o->state.phase<2)){
             const JgcChar *ch=h->models.chars+ci;CharPose pose[28];
             for(unsigned b=0;b<ch->nbones;b++){
                 chars_sample_pose(&h->models,ch,-1,0,b,pose+b);
@@ -241,6 +257,7 @@ void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3
             chars_draw_material_pose_clipped(&h->models,ci,root,pose,pass,planes);
         }else chars_draw_material_pass_clipped(&h->models,ci,root,0,o->state.frame,pass,planes);
     }
+    chars_material_cache_scope(NULL,0);
     chars_world_frustum(NULL);chars_scene_lighting(NULL,NULL);
 }
 void city_openings_info(const CityOpenings *h,unsigned out[4])

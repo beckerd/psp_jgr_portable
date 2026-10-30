@@ -7,7 +7,7 @@ typedef struct {float frame,local[2][6];unsigned model,valid;} ArrowPose;
 typedef struct {
     const Chars *bank;int valid;
     ArrowVertex vertices[2][2][14];
-    float bounds[2][2][6];
+    float bounds[2][2][6],envelope[2][3];int envelope_status;
     ArrowPose poses[16];unsigned next,last;
 } ArrowCache;
 static ArrowCache arrow_cache __attribute__((aligned(64)));
@@ -16,8 +16,11 @@ static unsigned arrow_plane_axes[6];
 static int arrow_planes_valid,arrow_enabled=1,arrow_state;
 static unsigned arrow_started;
 static CharArrowProfile arrow_totals,arrow_previous;
+#include "char_arrow_center.inc"
 typedef char arrow_workspace_budget[(sizeof(ArrowCache)+sizeof arrow_planes+
-    sizeof arrow_plane_pad+sizeof arrow_plane_axes+sizeof arrow_totals+sizeof arrow_previous+64<=CHAR_ARROW_BYTES) ? 1:-1];
+    sizeof arrow_plane_pad+sizeof arrow_plane_axes+sizeof arrow_totals+sizeof arrow_previous+
+    sizeof arrow_centers+sizeof arrow_center_view+sizeof arrow_center_epoch+
+    sizeof arrow_center_work+sizeof arrow_center_enabled+7*sizeof(unsigned)+64<=CHAR_ARROW_BYTES) ? 1:-1];
 static void forget_arrows(const Chars *c)
 {if(arrow_cache.bank==c){arrow_cache.bank=NULL;arrow_cache.valid=0;}}
 void chars_arrow_mode(int enabled){arrow_enabled=enabled;}
@@ -126,6 +129,7 @@ static void arrow_matrices(float mats[2][16],const float *root,const ArrowPose *
         }
     }
 }
+#include "char_arrow_early.inc"
 static int arrow_visible(unsigned model,float mats[2][16])
 {
     if(!arrow_planes_valid)return 1;
