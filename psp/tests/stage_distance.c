@@ -7,7 +7,7 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 #include "distance_views.inc"
-static unsigned distance_cases,proved_vertices,removed_batches;
+static unsigned distance_cases,proved_vertices,removed_batches,inside_vertices,inside_batches,parent_views;
 static void camera(const float eye[3],float yaw,float clip[16],float planes[6][4],float forward[3])
 {
     float c=cosf(yaw),s=sinf(yaw),view[16]={c,0,-s,0,0,1,0,0,-s,0,-c,0,0,0,0,1};
@@ -30,6 +30,14 @@ static void boundaries(void)
     assert(!stage_distance_bound((float[3]){NAN,0,2000},1,NULL));
     assert(!stage_distance_bound((float[3]){0,0,2000},1,(float[3]){1,INFINITY,1}));
     assert(!stage_distance_bound((float[3]){0,0,2000},1,(float[3]){1,-1,1}));
+    assert(stage_distance_bound_result((float[3]){0,0,1000},100,(float[3]){20,30,100},1)<0);
+    assert(stage_distance_bound_result((float[3]){0,0,1100},100,(float[3]){20,30,100},1)==0);
+    assert(stage_distance_bound_result((float[3]){0,0,1199.99f},0,NULL,1)==0);
+    assert(stage_distance_bound_result((float[3]){0,0,1200.01f},0,NULL,1)==0);
+    assert(stage_distance_bound_result((float[3]){0,0,2000},NAN,NULL,1)==0);
+    assert(stage_distance_bound_result((float[3]){NAN,0,1000},1,NULL,1)==0);
+    assert(stage_distance_bound_result((float[3]){0,0,1000},1,(float[3]){1,INFINITY,1},1)==0);
+    assert(stage_distance_bound_result((float[3]){0,0,1000},1,(float[3]){1,-1,1},1)==0);
     float patch[4][3]={{-10,0,1000},{10,0,1000},{10,10,1000},{-10,10,1000}};
     assert(stage_distance_surface(&s,patch,4));patch[2][2]=1201;assert(!stage_distance_surface(&s,patch,4));
     stage_draw_distance(&s,0);assert(stage_distance_surface(&s,patch,4));
@@ -85,6 +93,21 @@ static void prove_batch(const Stage *s,unsigned o,unsigned b,const float clip[16
     }
     removed_batches++;
 }
+static void prove_inside_batch(const Stage *s,unsigned o,unsigned b,const float clip[16])
+{
+    /* Independent double-precision check of the actual world vertices,
+       not a second use of the parent/child bounding equations. */
+    double length=sqrt((double)clip[12]*clip[12]+(double)clip[13]*clip[13]+(double)clip[14]*clip[14]);
+    const StageInstance *instance=stage_object_instance(s,o);const JgsBatch *batch=s->batch+b;
+    const JgsVert *v=stage_batch_vertices(s,batch);
+    assert(!stage_distance_batch(s,o,b));
+    for(unsigned j=0;j<batch->n_vert;j++) {
+        float p[3];stage_instance_point(instance,v+j,p);
+        double depth=((double)clip[12]*p[0]+(double)clip[13]*p[1]+(double)clip[14]*p[2]+clip[15])/length;
+        assert(depth<1200);inside_vertices++;
+    }
+    inside_batches++;
+}
 static void check_view(Stage *s,const float eye[3],const float forward[3],const float clip[16],int sector,const char *label)
 {
     float planes[6][4],guard[6][4];clip_planes(clip,planes,guard);
@@ -93,14 +116,30 @@ static void check_view(Stage *s,const float eye[3],const float forward[3],const 
     stage_draw_distance(s,0);visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
     render(s,planes,clip,1);unsigned old_draws=draw_calls,old_triangles=draw_triangles;
     stage_draw_distance(s,1200);visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
+#ifdef JGR_TEST_PARENT_PROOFS
+    test_parent_proofs=0;stage_prepared_forget();
+#endif
     uint64_t hash=render(s,planes,clip,1);unsigned new_draws=draw_calls,new_triangles=draw_triangles;
+#ifdef JGR_TEST_PARENT_PROOFS
+    StagePreparedDraw reference=stage_prepared;
+    test_parent_proofs=1;stage_prepared_forget();
+    visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
+    assert(hash==render(s,planes,clip,1) && new_draws==draw_calls && new_triangles==draw_triangles);
+    assert(!memcmp(reference.objects,stage_prepared.objects,sizeof reference.objects));
+    assert(!memcmp(reference.batches,stage_prepared.batches,sizeof reference.batches));
+    assert(!memcmp(reference.draw_count,stage_prepared.draw_count,sizeof reference.draw_count));
+    parent_views++;
+#endif
     /* Compact-list and overflow/scan paths agree on geometry and state. */
     visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
     assert(hash==render(s,planes,clip,0) && new_draws==draw_calls && new_triangles==draw_triangles);
     for(unsigned o=0;o<s->h->n_obj;o++) {
-        int all=stage_distance_object(s,o);const JgsObj *object=s->obj+o;
-        for(unsigned b=object->first_batch;b<object->first_batch+object->n_batch;b++)
+        int all=stage_distance_object(s,o),inside=stage_distance_object_result(s,o,1)<0;
+        const JgsObj *object=s->obj+o;
+        for(unsigned b=object->first_batch;b<object->first_batch+object->n_batch;b++) {
             if(all || stage_distance_batch(s,o,b))prove_batch(s,o,b,clip);
+            if(inside)prove_inside_batch(s,o,b,clip);
+        }
     }
     if(label)printf("saved_view=%s draws=%u->%u triangles=%u->%u forward_limit=1200\n",label,old_draws,new_draws,old_triangles,new_triangles);
     distance_cases++;
@@ -137,8 +176,12 @@ int main(int argc,char **argv)
         load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
         load_numbers(directory,"source_data_mixed_stage_render_inc__volume_0.jsd",test_volume,sizeof test_volume);
         load_numbers(directory,"source_data_mixed_stage_render_inc__seeds_0.jsd",test_seeds,sizeof test_seeds);
-        for(int i=1;i<argc;i++)real_stage(argv[i]);assert(proved_vertices && removed_batches);
+        for(int i=1;i<argc;i++)real_stage(argv[i]);assert(proved_vertices && removed_batches && inside_vertices && inside_batches);
+#ifdef JGR_TEST_PARENT_PROOFS
+        assert(parent_views>100);
+#endif
     }
     printf("city distance checks passed: cases=%u rejected_vertex_proofs=%u rejected_batches=%u\n",distance_cases,proved_vertices,removed_batches);
+    printf("parent containment checks passed: views=%u inside_vertex_proofs=%u inside_batches=%u\n",parent_views,inside_vertices,inside_batches);
 }
 #endif

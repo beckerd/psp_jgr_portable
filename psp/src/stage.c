@@ -1399,7 +1399,8 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
         const JgsObj *o=s->obj+i;
         int sky=s->sky_explicit ? (o->flags&JGS_O_SKY):o->r>=1500.f;
         if(sky || !stage_render_object(s,o)){objects[i]=-1;continue;}
-        if(stage_distance_object(s,i)){objects[i]=-1;continue;}
+        int distance=stage_distance_object_result(s,i,1);
+        if(distance>0){objects[i]=-1;continue;}
         objects[i]=clip_math_sphere_visible(&p,o,o->r) ? 0:-1;spheres++;
         if(objects[i]<0)continue;
         if(boxes && !clip_math_box_visible(&p,boxes[i].center,boxes[i].extent)) {
@@ -1413,7 +1414,10 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
             } else stage_prepared.visible_objects[stage_prepared.visible_count++]=(unsigned short)i;
         }
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
-            if(stage_distance_batch(s,i,b)){batches[b]=-1;continue;}
+            /* A current-camera proof over the complete object also covers
+               every contained batch. Crossings retain their individual
+               tests; no old camera, LOD or occlusion result is reused. */
+            if(distance>=0 && stage_distance_batch(s,i,b)){batches[b]=-1;continue;}
             batches[b]=0;
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 const StageBatchBound *q=s->batch_bounds+b;

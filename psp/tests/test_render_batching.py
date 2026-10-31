@@ -28,6 +28,16 @@ class RenderBatchingTests(unittest.TestCase):
             loop = main[start:end]
             reference = (ROOT / 'psp/tests/pickup_reference.inc').read_text()
             (tmp / 'pickup_loop.inc').write_text('#include "fps_render_detail.h"\n' + loop + reference)
+            if name == 'stage_distance':
+                # Test-only switch: compare the old per-batch walk with
+                # inherited current-frame containment on identical views.
+                stage = (ROOT / 'psp/src/stage.c').read_text()
+                needle = 'int distance=stage_distance_object_result(s,i,1);'
+                self.assertEqual(stage.count(needle), 1)
+                stage = stage.replace(needle,
+                    'int distance=stage_distance_object_result(s,i,test_parent_proofs);')
+                (tmp / 'stage.c').write_text('#define JGR_TEST_PARENT_PROOFS 1\n'
+                    'static int test_parent_proofs=1;\n' + stage)
             if name == 'stage_prepare':
                 # Compare identical current-frame inputs to the frozen old
                 # finalizer, including deferred guards and overflow paths.

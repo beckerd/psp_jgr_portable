@@ -101,6 +101,10 @@ static void runtime_log_checkpoint(const char *reason)
      runtime_log("CITY_PREP_TOTALS reason=%s frames=%u source_builds=%u source_hits=%u source_candidates=%u survivors=%u source_fallbacks=%u survivor_fallbacks=%u early_rejected=%u avoided_batches=%u all_states=1 lifetime=1\n",
          reason,work.frames,work.source_builds,work.source_hits,work.source_candidates,work.survivors,
          work.source_fallbacks,work.survivor_fallbacks,work.early_rejected,work.avoided_batches);}
+    {StageDistanceProfile work;stage_distance_totals(&work);
+     runtime_log("CITY_DISTANCE_TOTALS reason=%s frames=%u object_tests=%u object_rejects=%u batch_tests=%u batch_rejects=%u avoided_batches=%u occluder_rejects=%u all_states=1 lifetime=1\n",
+         reason,work.frames,work.object_tests,work.objects_rejected,work.batch_tests,
+         work.batches_rejected,work.avoided_batches,work.occluders_rejected);}
     {unsigned work[6];stage_prepare_reuse_totals(work);
      runtime_log("CITY_PREP_REUSE_TOTALS reason=%s requests=%u hits=%u builds=%u invalidations=%u reused_objects=%u reused_entries=%u all_states=1 lifetime=1\n",
          reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
