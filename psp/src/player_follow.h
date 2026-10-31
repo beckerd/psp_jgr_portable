@@ -62,11 +62,11 @@ static inline float player_follow_tick(void *context)
          f->query.body_hit=col_probe(col,in.body,c->next_eye,3,&hit);}
         if(f->query.body_hit){memcpy(f->query.point,hit.p,12);memcpy(f->query.normal,hit.n,12);}
         {FPS_PLAYER_DETAIL(eye,FPS_DETAIL_CAMERA_EYE);
-         f->query.eye_hit=col_probe(col,c->eye,c->next_eye,3,&hit);}
+         f->query.eye_hit=col_probe_any(col,c->eye,c->next_eye,3);}
         float d[3]={in.body[0]-c->next_eye[0],0,in.body[2]-c->next_eye[2]};follow_normalize(d);
         float end[3]={in.pos[0]+d[0]*30,in.pos[1]-5,in.pos[2]+d[2]*30};
         {FPS_PLAYER_DETAIL(ground,FPS_DETAIL_CAMERA_GROUND);
-         f->query.ground_hit=col_probe(col,in.body,end,3,&hit);}
+         f->query.ground_hit=col_probe_any(col,in.body,end,3);}
     }
     p->cam_ex=c->next_eye[0];p->cam_ez=c->next_eye[2];f->ticks++;
     return (c->yaw+32768)*(6.283185307f/65536.f);

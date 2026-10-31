@@ -26,6 +26,17 @@
 #ifndef JGR_CITY_TIMING
 #define JGR_CITY_TIMING 0
 #endif
+#ifndef JGR_CITY_MOVEMENT_SAMPLES
+#define JGR_CITY_MOVEMENT_SAMPLES 0
+#endif
+/* Presentation counters only, without CPU scopes, windows or periodic city
+   sampling. Keep this separate from the detailed profiling build. */
+#ifndef JGR_FPS_SUMMARY
+#define JGR_FPS_SUMMARY 0
+#endif
+#if JGR_FPS_SUMMARY && JGR_FPS_LOGGING
+#error "FPS_SUMMARY and detailed FPS_LOGGING are separate capture modes"
+#endif
 #ifndef JGR_GEOMETRY_PROBE
 #define JGR_GEOMETRY_PROBE 0
 #endif
@@ -37,6 +48,10 @@
 #endif
 #ifndef JGR_CITY_PLAN_PROBE
 #define JGR_CITY_PLAN_PROBE 0
+#endif
+/* The clipping optimization must survive removal of the A/B probe. */
+#ifndef JGR_CITY_PLAN
+#define JGR_CITY_PLAN JGR_CITY_PLAN_PROBE
 #endif
 #ifndef JGR_CITY_MESH_REDUCE
 #define JGR_CITY_MESH_REDUCE 0

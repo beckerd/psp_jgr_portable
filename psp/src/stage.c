@@ -921,7 +921,7 @@ void stage_frame_begin(void)
 {
     stage_chain_frame_begin();
     stage_palette_frame_begin();
-    city_plan_frame++;city_plan_budget=CITY_PLAN_VERTICES;
+    city_plan_frame++;city_plan_budget=CITY_PLAN_VERTICES;city_plan_fresh_batch=NULL;
     city_frame_begin();
     stage_capture_forget();
     /* Retain CPU masks only after a completed, stable source transaction.
@@ -1226,18 +1226,12 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
 }
 
 #include "stage_partial_draw.inc"
-static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
+static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask,int plan_checked)
 {
-    if(ge_schedule_city_direct())mask=0;
-    if(city_owner==s)geometry_probe_batch((unsigned)(batch-s->batch),mask);
-    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(batch-s->batch),batch->tex,batch->flags);
-    stage_city_hunt_visit(s,batch);
-    GPU_TEXTURE_SCOPE(s,batch);
-    CITY_SCOPE(s,CITY_GEOMETRY);
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
     StageIndexRuns screen;
-    int planned=city_plan_runs(s,batch,planes,mask,&screen);
+    int planned=plan_checked ? 0:city_plan_runs(s,batch,planes,mask,&screen);
     if(planned==2){draw_city_partial(s,batch,planes,guard,mask,&screen);return;}
     if(planned) {
         if(screen.indices!=batch->n_idx) {
@@ -1262,6 +1256,16 @@ static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],c
         draw_indexed(s,vertices,indices,batch->n_idx);return;
     }
     draw_batch_clipped(s,batch,planes,guard,mask);
+}
+static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
+{
+    if(ge_schedule_city_direct())mask=0;
+    if(city_owner==s)geometry_probe_batch((unsigned)(batch-s->batch),mask);
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(batch-s->batch),batch->tex,batch->flags);
+    stage_city_hunt_visit(s,batch);
+    GPU_TEXTURE_SCOPE(s,batch);
+    CITY_SCOPE(s,CITY_GEOMETRY);
+    draw_batch_geometry(s,batch,planes,guard,mask,0);
 }
 
 /* Invariant within each stage draw: keep palette/pixel uploads per texture,
@@ -1305,12 +1309,15 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
     if(stage_gpu_texture_eligible(s,b))return 0;
     StageIndexRuns screen;
     int planned=city_plan_runs(s,b,planes,(unsigned)mask,&screen);
-    if(mask && !planned)return 0;
-    if(city_owner==s)geometry_probe_batch(index,0);
+    int fallback=mask && !planned;
+    /* Instanced props have their own local guard planes; their caller owns
+       that fallback. Only the active city uses stage_prepared.guard. */
+    if(fallback && !city_plan_active(s,planes))return 0;
+    if(city_owner==s)geometry_probe_batch(index,fallback ? (unsigned)mask:0);
     GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,index,b->tex,b->flags);
     stage_city_hunt_visit(s,b);
-    if(planned==2 || (planned ? screen.indices!=b->n_idx:stage_screen_runs(s,b,planes,&screen))) {
-        if(!screen.indices)return 1;
+    if(fallback || planned==2 || (planned ? screen.indices!=b->n_idx:stage_screen_runs(s,b,planes,&screen))) {
+        if(!fallback && !screen.indices)return 1;
         {CITY_SCOPE(s,CITY_MATERIAL);
         int target=b->flags&JGS_B_NOTEX ? -2:b->tex;
         if(*tex!=target) {
@@ -1319,6 +1326,14 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
             *tex=target;
         }
         if(*two!=1){sceGuDisable(GU_CULL_FACE);*two=1;}
+        }
+        if(fallback) {
+            /* Material eligibility already fixed culling and texture state.
+               Finish the ordinary draw here instead of repeating the same
+               failed plan lookup through the caller's fallback path. */
+            GPU_TEXTURE_SCOPE(s,b);
+            CITY_SCOPE(s,CITY_GEOMETRY);
+            draw_batch_geometry(s,b,planes,stage_prepared.guard,(unsigned)mask,1);return 1;
         }
         if(planned==2) {
             CITY_SCOPE(s,CITY_GEOMETRY);

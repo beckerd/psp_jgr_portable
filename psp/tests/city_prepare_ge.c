@@ -45,11 +45,14 @@ static unsigned timeline(FILE *out,Stage *s,int reuse)
     visibility_selection.valid=0;occlusion_idle_searches=occlusion_backoff=0;
     source_render.previous_special=source_render.special=0;
     stage_render_background(s,1);stage_render_mission(s,38,0);
+    point_cache_clear(s);fragment_entries=fragment_used=fragment_full=0;
     stage_plan_clear(NULL);city_plan_frame=0;
+    unsigned point_before=point_serial;
     int prop=0;for(unsigned i=0;i<source_render.h->records;i++)if(source_render.record[i].kind>=9){prop=(int)i+1;break;}
     stage_prop_hide(s,prop,0);unsigned before[6],replay_before[8];stage_prepare_reuse_totals(before);stage_replay_totals(replay_before);
     unsigned errors=0;
     for(unsigned frame=0;frame<FRAMES;frame++) {
+        unsigned replay_hits_before=city_replay_work[1];
         float eye[3]={884.493103f,67.856689f,-935.413574f},yaw=.134225f;
         if(frame>=8){eye[0]=907.985107f;eye[2]=-924.453979f;yaw=.331f;}
         if(frame>=16 && frame<24)yaw+=(frame-15)*.03f;
@@ -79,6 +82,11 @@ static unsigned timeline(FILE *out,Stage *s,int reuse)
         sceGumMatrixMode(GU_PROJECTION);sceGumLoadMatrix(&projection);
         sceGumMatrixMode(GU_VIEW);sceGumLoadMatrix(&id);sceGumMatrixMode(GU_MODEL);sceGumLoadMatrix(&id);sceGumUpdateMatrix();
         stage_draw(s,planes,clip,0);
+        /* Check reuse at settled views, rather than a total tied to an
+           empty fragment arena. Real cache overflow legitimately retires
+           commands that reference its old index payloads. */
+        if(reuse && (frame==7 || frame==15 || frame==63 || frame==71 || frame==77))
+            assert(city_replay_work[1]==replay_hits_before+1);
         if(frame==78) {
             /* A second city draw changes admission while the first retained
                list is still in flight. Neither recapture nor chain building
@@ -109,8 +117,11 @@ static unsigned timeline(FILE *out,Stage *s,int reuse)
         fprintf(out,"FRAME reuse=%u frame=%u mismatch=%u visible=%u pixels=%016llx admission=%016llx\n",reuse,frame,mismatch,result.visible,result.pixels,result.admission);fflush(out);
     }
     unsigned work[6];stage_prepare_reuse_totals(work);
+    assert(point_owner==s && point_serial>point_before);
+    fprintf(out,"POINT_CACHE reuse=%u visits=%u pages=%u fragment_bytes=%u\n",
+        reuse,point_serial-point_before,point_pages,fragment_capacity);
     unsigned replay_work[8];stage_replay_totals(replay_work);
-    errors+=reuse && replay_work[1]-replay_before[1]<20;
+    errors+=reuse && ! (replay_work[1]-replay_before[1]);
     fprintf(out,"REPLAY enabled=%u queries=%u hits=%u captures=%u rejected=%u bytes=%u entries=%u tests=%u clip_candidates=%u\n",reuse,
         replay_work[0]-replay_before[0],replay_work[1]-replay_before[1],replay_work[2]-replay_before[2],replay_work[3]-replay_before[3],
         replay_work[4]-replay_before[4],replay_work[5]-replay_before[5],replay_work[6]-replay_before[6],replay_work[7]-replay_before[7]);
@@ -135,6 +146,14 @@ int main(void)
     assert(!stage_visibility_load(&s,"stage1.jvo"));assert(!citysky_bind_stage(&s,1));
     stage_apply_sign_offsets(&s);unsigned mesh[6];stage_reduce_city_mesh(&s,mesh);
     stage_cache_textures(&s,NULL,0);stage_city_plan_mode(1);stage_partial_mode(1);stage_palette_mode(1);stage_material_order_mode(1);stage_draw_distance(&s,1200);
+    /* This fixture loads textures in RAM. Production borrows its city
+       bounds and CPU caches from the command arena only with VRAM textures.
+       Reserve the same packet/bound prefix explicitly: otherwise the native
+       test silently runs without either the point or joined-index cache. */
+    unsigned reserved=(s.h->n_batch*(sizeof command_packets[0]+sizeof(StageBatchBound))+63u)&~63u;
+    assert(reserved<sizeof packets);
+    fragment_cache_bind(&s,(unsigned char *)packets+reserved,sizeof packets-reserved);
+    assert(point_owner==&s && fragment_owner==&s);
     unsigned errors=timeline(out,&s,0);errors+=timeline(out,&s,1);
     unsigned plans[6],partial[6];stage_city_plan_totals(plans);stage_partial_totals(partial);
     fprintf(out,"PLANS queries=%u hits=%u builds=%u classified=%u indices=%u failures=%u partial_batches=%u partial_live=%u\n",

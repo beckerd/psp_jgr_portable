@@ -8,10 +8,11 @@
 #define COL_REUSE_RAYS 32
 #define COL_REUSE_BODY 16
 #define COL_REUSE_HITS 8
+enum {COL_RAY_ALL, COL_RAY_NEAREST, COL_RAY_ANY};
 typedef struct {
     const Collision *world;
     float ends[6];unsigned mask;
-    int count,nearest_only;
+    int count,result_kind;
     struct {SourceProbeHit hit;int id;} contact[COL_REUSE_HITS];
 } ColRayReuse;
 typedef struct {
@@ -41,10 +42,13 @@ static unsigned reuse_hash(const void *data,unsigned words,unsigned hash)
 }
 static unsigned ray_reuse_slot(const float *a,const float *b,unsigned mask)
 {return reuse_hash(b,3,reuse_hash(a,3,mask))&(COL_REUSE_RAYS-1);}
-static int ray_reuse_read(const Collision *c,const float *a,const float *b,unsigned mask,int filtered,ColRayReuse *out)
+static int ray_reuse_read(const Collision *c,const float *a,const float *b,unsigned mask,int filtered,int any_hit,ColRayReuse *out)
 {
     const ColRayReuse *q=ray_reuse+ray_reuse_slot(a,b,mask);
-    if(q->world!=c || q->mask!=mask || (filtered && q->nearest_only) ||
+    /* A first hit proves obstruction, but cannot answer nearest-hit or
+       filtered queries. Complete/nearest results can answer any-hit. */
+    if(q->world!=c || q->mask!=mask || (filtered && q->result_kind!=COL_RAY_ALL) ||
+       (!any_hit && q->result_kind==COL_RAY_ANY) ||
        memcmp(q->ends,a,12) || memcmp(q->ends+3,b,12))return 0;
     *out=*q;return 1;
 }

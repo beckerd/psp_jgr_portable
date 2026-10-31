@@ -8,6 +8,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FpsProfileTests(unittest.TestCase):
+    def test_summary_only_latching_boundaries_wrap_and_safe_point_reporting(self):
+        exe = Path(self.tmp.name) / 'fps-summary'
+        subprocess.run(['cc', '-O1', '-g', '-std=gnu99', '-Wall', '-Wextra', '-Werror',
+                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                        '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=0', '-DJGR_FPS_SUMMARY=1',
+                        '-Ipsp/src', 'psp/tests/fps_summary.c', 'psp/src/fps_profile.c',
+                        '-o', str(exe)], cwd=ROOT, check=True, capture_output=True, text=True)
+        subprocess.run([str(exe)], check=True, timeout=30)
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='jgr-fps-')
@@ -61,13 +70,32 @@ class FpsProfileTests(unittest.TestCase):
     def test_slowest_full_windows_survive_recent_history_wrap(self):
         self.run_case('slow')
 
+    def test_periodic_city_samples_latch_scene_retain_slow_frames_and_log_only_at_checkpoints(self):
+        (Path(self.tmp.name) / 'pspkernel.h').write_text('unsigned sceKernelGetSystemTimeLow(void);\n')
+        for schedule in (0, 1):
+            with self.subTest(schedule_probe=schedule):
+                exe = Path(self.tmp.name) / f'city-movement-samples-{schedule}'
+                subprocess.run([
+                    'cc', '-O1', '-g', '-std=gnu99', '-Wall', '-Wextra', '-Werror',
+                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                    '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=1', '-DJGR_CITY_MOVEMENT_SAMPLES=1',
+                    '-DJGR_CITY_TIMING=1', f'-DJGR_GE_SCHEDULE_PROBE={schedule}',
+                    '-I'+self.tmp.name, '-Ipsp/src', 'psp/tests/fps_profile.c', 'psp/src/fps_profile.c', '-o', str(exe),
+                ], cwd=ROOT, check=True, capture_output=True, text=True)
+                ran = subprocess.run([str(exe), 'city_samples'], cwd=ROOT,
+                                     capture_output=True, text=True, timeout=30)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertIn('FPS checks passed', ran.stdout)
+
     def test_disabled_collector_has_no_runtime_storage(self):
         obj = Path(self.tmp.name) / 'disabled.o'
         subprocess.run(['cc', '-O2', '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=0',
+                        '-DJGR_CITY_MOVEMENT_SAMPLES=1',
                         '-Ipsp/src', '-c', 'psp/src/fps_profile.c', '-o', str(obj)],
                        cwd=ROOT, check=True, capture_output=True, text=True)
         symbols = subprocess.check_output(['nm', str(obj)], text=True)
         self.assertNotIn('profile', symbols)
+        self.assertNotIn('city_samples', symbols)
         source = Path(self.tmp.name) / 'disabled-scope.c'
         source.write_text('#include "fps_player_scope.h"\n#include "fps_player_detail.h"\n#include "fps_render_detail.h"\n'
                           'void disabled_scope(void){FPS_PLAYER_SCOPE(x,FPS_PLAYER_WORLD);'

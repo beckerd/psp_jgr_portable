@@ -93,16 +93,18 @@ static void effect_ribbon_retire(SkateEffects *fx,SkateRibbon *r)
     if(r->count>1)for(int i=0;i<20;i++)if(!fx->trail_tails[i].count){fx->trail_tails[i]=*r;break;}
     memset(r,0,sizeof *r);
 }
-static void effect_ribbons(SkateEffects *fx,const SkateInput *in,int long_enabled)
+static void effect_ribbons(SkateEffects *fx,const SkateInput *in,int long_enabled,int dash_history)
 {
     for(int i=0;i<20;i++)if(fx->trail_tails[i].count){
         SkateRibbon *r=fx->trail_tails+i;r->count--;r->uv_shift+=1.f/9.f;
         if(r->count<2)r->count=0;
     }
     for(int side=0;side<2;side++){
-        for(int j=2;j>0;j--)for(int e=0;e<2;e++)for(int k=0;k<3;k++)
-            fx->dash_points[side][j][e][k]=fx->dash_points[side][j-1][e][k]+in->external[k];
-        memcpy(fx->dash_points[side][0],in->points+side*2,24);
+        if(dash_history) {
+            for(int j=2;j>0;j--)for(int e=0;e<2;e++)for(int k=0;k<3;k++)
+                fx->dash_points[side][j][e][k]=fx->dash_points[side][j-1][e][k]+in->external[k];
+            memcpy(fx->dash_points[side][0],in->points+side*2,24);
+        }
         SkateRibbon *r=fx->trail+side;
         if(long_enabled){
             if(r->count<10)r->count++;
@@ -113,7 +115,7 @@ static void effect_ribbons(SkateEffects *fx,const SkateInput *in,int long_enable
     if((in->flags&64) && in->dash){if(fx->dash_age<3)fx->dash_age++;}
     else if(fx->dash_age)fx->dash_age--;
 }
-static void effect_live_input(const Player *p,SkateInput *in)
+static void effect_live_input_masked(const Player *p,SkateInput *in,int dash_history)
 {
     memset(in,0,sizeof *in);in->flags=p->motion_flags;in->motion=p->logical_motion;
     in->mirrored=p->mirrored;in->grind_pose=p->grind_pose;in->dash=p->dash_held;
@@ -123,10 +125,10 @@ static void effect_live_input(const Player *p,SkateInput *in)
     for(int k=0;k<3;k++)in->travel_angles[k]=angles[k];
     /* Original +684 anchors come from the collision hierarchy, including
        overlays, not the mesh's display/eval-flag hierarchy. */
-    /* Short dash history and moving feet must advance even when hidden.
-       Long ribbons and stationary grind sparks read their anchors only
-       while enabled; avoid transforming those unused points. */
-    unsigned used=0xc0f;
+    /* A dash at age zero has no history that a later frame can display.
+       Its first active tick seeds age one; each later tick adds exactly one
+       displayed sample. Preserve moving feet and all enabled long effects. */
+    unsigned used=0xc00|(dash_history ? 0xf:0);
     if(effect_trail_enabled(p,in))used|=0xf0;
     if((in->flags&1) && (unsigned)in->grind_pose<6 &&
        SKATE_GRIND_MASK[p->pose_model][!!in->mirrored][in->grind_pose])used|=0x300;
@@ -143,6 +145,10 @@ static void effect_live_input(const Player *p,SkateInput *in)
     source_point_batch(matrices,points,result,n);
     n=0;for(int j=0;j<12;j++)if(used&(1u<<j))memcpy(in->points[j],result[n++],12);
 }
+/* Native replay/export needs the complete source inputs independently of
+   whether this live actor currently displays its short dash ribbon. */
+static void effect_live_input(const Player *p,SkateInput *in)
+{effect_live_input_masked(p,in,1);}
 static void effect_impact_position(Player *p)
 {
     SkateBurst *b=&p->effects.impact;
@@ -163,7 +169,11 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
     if (!p->pose_bank || !p->pose_valid || (unsigned)p->pose_model>=16) return;
     if(p->state==10 || p->state==11){memset(fx,0,sizeof *fx);return;}
     PlayerBodyScope body_scope;player_body_scope_begin(&body_scope,p);
-    SkateInput live;if(!recorded){effect_live_input(p,&live);recorded=&live;}
+    /* On stop, age two needs one last sample: restarting from age one can
+       display it. Age one -> zero retires every old sample. Recorded inputs
+       retain their complete history for native playback/export. */
+    int dash_history=recorded || ((p->motion_flags&64) && p->dash_held) || fx->dash_age>1;
+    SkateInput live;if(!recorded){effect_live_input_masked(p,&live,dash_history);recorded=&live;}
     const SkateInput *in=recorded;
     float body[3]={p->x,p->y,p->z},root[16];player_body_root_matrix(p,root);
     if (!fx->initialized) {
@@ -227,7 +237,7 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
         scale[2]=1;int32_t angle[3]={0,dc_yaw(p->yaw)+32768,0};
         source_trs(p->shallow_point,angle,scale,b->matrix);b->frame=1;b->active=1;break;
     }
-    effect_ribbons(fx,in,effect_trail_enabled(p,in));
+    effect_ribbons(fx,in,effect_trail_enabled(p,in),dash_history);
     unsigned mask=(in->flags&1) && (unsigned)in->grind_pose<6 ? SKATE_GRIND_MASK[p->pose_model][!!in->mirrored][in->grind_pose] : 0;
     for (int side=0;side<2;side++) {
         const float *foot=in->points[8+side],*moving=in->points[10+side];

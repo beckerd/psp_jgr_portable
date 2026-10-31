@@ -1,4 +1,5 @@
 #include "fps_profile.h"
+#include <string.h>
 #include "ge_schedule_probe.h"
 #if JGR_GE_SCHEDULE_PROBE
 #include <pspkernel.h>
@@ -12,6 +13,9 @@ typedef struct {
     unsigned render_detail_us[FPS_RENDER_DETAILS],render_detail_calls[FPS_RENDER_DETAILS];
     unsigned city_work[FPS_CITY_WORK];
     unsigned city_span_us[2],city_clock_reads,city_profile_frames,city_profile_errors;
+#if JGR_CITY_MOVEMENT_SAMPLES
+    unsigned city_sampled,city_sample_clip[16];
+#endif
     unsigned prop_us[FPS_PROP_PHASES];
     unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
     FpsProfileScene scene;
@@ -30,6 +34,56 @@ static struct {
     unsigned prop_phase;
 } profile;
 typedef char FpsProfileBudget[(sizeof profile+64<=FPS_PROFILE_BYTES)?1:-1];
+#if JGR_CITY_MOVEMENT_SAMPLES
+static struct {
+    FpsCitySample recent[FPS_CITY_SAMPLE_RECENT],slow[FPS_CITY_SAMPLE_SLOW];
+    unsigned count,cadence;
+} city_samples;
+typedef char FpsCitySampleBudget[(sizeof city_samples+64<=FPS_CITY_SAMPLE_BYTES)?1:-1];
+int fps_profile_city_sample_begin(int eligible,const float clip[16])
+{
+    profile.frame.city_sampled=0;
+    if(!eligible || !clip || !profile.frame.stage || !profile.phase_active)return 0;
+#if JGR_GE_SCHEDULE_PROBE
+    if(ge_schedule_running())return 0;
+#endif
+    if(++city_samples.cadence<FPS_CITY_SAMPLE_PERIOD)return 0;
+    city_samples.cadence=0;
+    memcpy(profile.frame.city_sample_clip,clip,sizeof profile.frame.city_sample_clip);
+    return profile.frame.city_sampled=1;
+}
+static void city_sample_present(const FpsProfileFrame *f,unsigned elapsed,unsigned ge,unsigned vblank)
+{
+    if(!f->city_sampled || f->city_profile_frames!=1 || f->city_profile_errors ||
+       f->city_span_us[0]>f->cpu_us[FPS_CPU_CITY_PREP] ||
+       f->city_span_us[1]>f->cpu_us[FPS_CPU_DRAW+GFX_STAGE])return;
+    FpsCitySample sample={.serial=++city_samples.count,.stage=f->stage,.scene=f->scene,
+        .elapsed_us=elapsed,.player_us=f->cpu_us[LOGIC_PLAYER],.prepare_us=f->city_span_us[0],
+        .draw_us=f->city_span_us[1],.ge_us=ge,.vblank_us=vblank,.clock_reads=f->city_clock_reads};
+    for(unsigned i=0;i<FPS_CPU_PHASES;i++)sample.cpu_us+=f->cpu_us[i];
+    memcpy(sample.phase_us,f->render_detail_us+FPS_RENDER_CITY_BASE,sizeof sample.phase_us);
+    memcpy(sample.phase_calls,f->render_detail_calls+FPS_RENDER_CITY_BASE,sizeof sample.phase_calls);
+    memcpy(sample.work,f->city_work,sizeof sample.work);
+    memcpy(sample.clip,f->city_sample_clip,sizeof sample.clip);
+    city_samples.recent[(sample.serial-1)%FPS_CITY_SAMPLE_RECENT]=sample;
+    for(unsigned i=0;i<FPS_CITY_SAMPLE_SLOW;i++)
+        if(sample.prepare_us+sample.draw_us>city_samples.slow[i].prepare_us+city_samples.slow[i].draw_us) {
+            for(unsigned j=FPS_CITY_SAMPLE_SLOW-1;j>i;j--)city_samples.slow[j]=city_samples.slow[j-1];
+            city_samples.slow[i]=sample;break;
+        }
+}
+unsigned fps_profile_city_sample_count(void){return city_samples.count;}
+int fps_profile_city_sample(unsigned serial,FpsCitySample *out)
+{
+    if(!serial || serial>city_samples.count || city_samples.count-serial>=FPS_CITY_SAMPLE_RECENT)return 0;
+    *out=city_samples.recent[(serial-1)%FPS_CITY_SAMPLE_RECENT];return 1;
+}
+int fps_profile_city_sample_slow(unsigned index,FpsCitySample *out)
+{
+    if(index>=FPS_CITY_SAMPLE_SLOW || !city_samples.slow[index].serial)return 0;
+    *out=city_samples.slow[index];return 1;
+}
+#endif
 static void seal(void)
 {
     if(!profile.current.total.frames)return;
@@ -243,6 +297,9 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
         } else
 #endif
         {
+#if JGR_CITY_MOVEMENT_SAMPLES
+            city_sample_present(f,elapsed,ge,vblank);
+#endif
             add(profile.total,elapsed,ge,vblank,f);
             add(profile.total+f->stage,elapsed,ge,vblank,f);
             profile.current.stage=f->stage;
@@ -267,4 +324,42 @@ int fps_profile_slow_window(unsigned index,FpsProfileWindow *out)
     if(index>=FPS_PROFILE_SLOW_WINDOWS || !profile.slow[index].serial)return 0;
     *out=profile.slow[index];return 1;
 }
+#elif JGR_FPS_SUMMARY
+/* One timestamp arrives from presentation. No per-phase clocks, 60-frame
+   sealing, sample sorting, heap queries, formatting or I/O in these calls.
+   Submitted ownership is separate from the next frame's overlapping logic. */
+static struct {
+    FpsFrameSummary total[FPS_PROFILE_STAGES];
+    uint32_t previous_time;
+    unsigned frame_stage,pending_stage,previous_stage;
+} summary;
+typedef char FpsSummaryBudget[(sizeof summary<=256u)?1:-1];
+void fps_profile_frame_begin(uint32_t now)
+{(void)now;summary.frame_stage=0;}
+void fps_profile_break(void)
+{summary.frame_stage=summary.pending_stage=summary.previous_stage=0;}
+void fps_profile_gameplay(unsigned stage,int active)
+{
+    if(!active || !stage || stage>=FPS_PROFILE_STAGES){fps_profile_break();return;}
+    summary.frame_stage=stage;
+}
+void fps_profile_submit(void)
+{summary.pending_stage=summary.frame_stage;summary.frame_stage=0;}
+static void summary_add(FpsFrameSummary *s,unsigned elapsed)
+{
+    s->frames++;s->elapsed_us+=elapsed;
+    if(elapsed>s->worst_us)s->worst_us=elapsed;
+    s->over_50ms+=elapsed>50000u;s->over_100ms+=elapsed>100000u;
+}
+void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
+{
+    (void)ge;(void)vblank;
+    unsigned stage=summary.pending_stage,elapsed=now-summary.previous_time;
+    if(stage && stage==summary.previous_stage && elapsed) {
+        summary_add(summary.total,elapsed);summary_add(summary.total+stage,elapsed);
+    }
+    summary.previous_time=now;summary.previous_stage=stage;summary.pending_stage=0;
+}
+void fps_profile_summary(unsigned stage,FpsFrameSummary *out)
+{*out=stage<FPS_PROFILE_STAGES ? summary.total[stage]:(FpsFrameSummary){0};}
 #endif

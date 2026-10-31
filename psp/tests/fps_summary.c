@@ -1,0 +1,97 @@
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <limits.h>
+#include "fps_profile.h"
+#include "fps_player_scope.h"
+#include "fps_player_detail.h"
+#include "fps_render_detail.h"
+#include "stage.h"
+#include "charanim.h"
+static char output[32768];static unsigned used,clock_reads,snapshots;
+static StageProfile stage_work;
+static StagePrepareProfile prepare_work;
+static unsigned plan_work[6],prepare_reuse[6],replay_work[8];
+void stage_profile_totals(StageProfile *out){*out=stage_work;snapshots++;}
+void stage_prepare_totals(StagePrepareProfile *out){*out=prepare_work;snapshots++;}
+void stage_city_plan_totals(unsigned out[6]){memcpy(out,plan_work,sizeof plan_work);snapshots++;}
+void stage_prepare_reuse_totals(unsigned out[6]){memcpy(out,prepare_reuse,sizeof prepare_reuse);snapshots++;}
+void stage_replay_totals(unsigned out[8]){memcpy(out,replay_work,sizeof replay_work);snapshots++;}
+void stage_partial_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+static unsigned sceKernelGetSystemTimeLow(void){clock_reads++;return 0;}
+static int logfd=1,spike_enabled;
+static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors;
+enum {HANG_LOG_IO=1};
+static unsigned hang_mark(unsigned phase){return phase;}
+static int sceIoWrite(int fd,const void *data,unsigned bytes)
+{
+    assert(fd==1 && bytes<sizeof output-used);
+    memcpy(output+used,data,bytes);used+=bytes;output[used]=0;return bytes;
+}
+static void runtime_fps_dump(const char *reason);
+#include "runtime_log.inc"
+#include "runtime_fps.inc"
+static void present(unsigned stage,uint32_t now)
+{fps_profile_frame_begin(now);fps_profile_gameplay(stage,1);fps_profile_submit();fps_profile_present(now,0,0);}
+int main(void)
+{
+    /* Disabled scopes and safe-point counter snapshots must read no clock. */
+    FPS_PHASE(FPS_CPU_LOGIC);FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
+    FPS_PLAYER_SCOPE(a,FPS_PLAYER_WORLD);FPS_PLAYER_DETAIL(b,FPS_DETAIL_BODY);
+    FPS_RENDER_DETAIL(c,FPS_RENDER_PICKUPS);
+    FpsFrameSummary s;fps_profile_summary(0,&s);assert(!s.frames);
+    uint32_t now=UINT32_MAX-10000u;present(1,now);
+    for(unsigned i=0;i<120;i++){now+=33333;present(1,now);}
+    fps_profile_summary(0,&s);assert(s.frames==120 && s.elapsed_us==120ull*33333 && s.worst_us==33333);
+    assert(!s.over_50ms && !s.over_100ms && !used && !snapshots && !clock_reads);
+    /* Next-frame logic must not relabel the pending presentation. */
+    fps_profile_frame_begin(now);fps_profile_gameplay(1,1);fps_profile_submit();
+    fps_profile_frame_begin(now);fps_profile_gameplay(2,1);now+=50001;fps_profile_present(now,0,0);
+    fps_profile_summary(1,&s);assert(s.frames==121 && s.over_50ms==1 && !s.over_100ms);
+    fps_profile_submit();now+=1000000;fps_profile_present(now,0,0);
+    fps_profile_summary(2,&s);assert(!s.frames); /* changed stage excludes the boundary */
+    now+=100001;present(2,now);fps_profile_summary(2,&s);assert(s.frames==1 && s.over_100ms==1);
+    fps_profile_break();now+=2000000;present(2,now);now+=40000;present(2,now);
+    fps_profile_summary(2,&s);assert(s.frames==2 && s.elapsed_us==140001);
+    fps_profile_gameplay(0,0);now+=2000000;present(1,now);now+=33333;present(1,now);
+    fps_profile_summary(0,&s);assert(s.frames==124 && s.over_50ms==2 && s.over_100ms==1);
+    assert(s.worst_us==100001);
+    fps_profile_summary(99,&s);assert(!s.frames && !s.elapsed_us);
+    /* Exercise the real checkpoint and its 512-byte line buffer with the
+       largest counters. Snapshots must not reset render work or add clocks. */
+    memset(&stage_work,0xff,sizeof stage_work);memset(&prepare_work,0xff,sizeof prepare_work);
+    memset(plan_work,0xff,sizeof plan_work);memset(prepare_reuse,0xff,sizeof prepare_reuse);
+    memset(replay_work,0xff,sizeof replay_work);
+    StageProfile before_stage=stage_work;StagePrepareProfile before_prepare=prepare_work;
+    assert(!runtime_verbose);runtime_log_deferred=1;runtime_log("gameplay event\n");
+    assert(!used && !snapshots && !clock_reads);
+    char batch[LOG_BATCH_SIZE];log_batch=batch;runtime_log_checkpoint("pause");
+    assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
+    assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==5);
+    const char *tags[]={"CITY_PLAN_TOTALS","STAGE_RENDER_TOTALS","STAGE_VERTEX_TOTALS","STAGE_CULL_TOTALS",
+        "STAGE_PROP_TOTALS","CITY_PREP_TOTALS","CITY_PREP_REUSE_TOTALS","CITY_REPLAY_TOTALS"};
+    for(unsigned i=0;i<sizeof tags/sizeof *tags;i++) {
+        const char *line=strstr(output,tags[i]);assert(line);
+        const char *end=strchr(line,'\n');assert(end && end-line<512);
+        const char *tail=strstr(line,i>=1 && i<=4 ? "since_reset=1":"lifetime=1");
+        assert(tail && tail<end); /* Every record survived without truncation. */
+    }
+    assert(strstr(output,"draws=4294967295") && strstr(output,"guard_classifications=4294967295"));
+    assert(strstr(output,"build_classifications=4294967295") && strstr(output,"avoided_clip_candidates=4294967295"));
+    assert(!memcmp(&stage_work,&before_stage,sizeof stage_work));
+    assert(!memcmp(&prepare_work,&before_prepare,sizeof prepare_work));
+    for(unsigned i=0;i<6;i++)assert(plan_work[i]==UINT_MAX && prepare_reuse[i]==UINT_MAX);
+    for(unsigned i=0;i<8;i++)assert(replay_work[i]==UINT_MAX);
+    assert(!runtime_log_queue.used && !log_batch_used && !clock_reads);
+    unsigned before=used;runtime_log_checkpoint("exit");
+    assert(!strstr(output+before,"FPS_FRAME_SUMMARY") && snapshots==10);
+    before=used;logfd=-1;runtime_log_checkpoint("unavailable");
+    assert(used==before && snapshots==10);logfd=1;
+    /* Safe-point time and the first resumed presentation remain excluded. */
+    runtime_log_deferred=1;now+=2000000;present(1,now);now+=40000;present(1,now);
+    fps_profile_summary(0,&s);assert(s.frames==125 && s.worst_us==100001);
+    assert(used==before && snapshots==10 && !clock_reads);log_batch=NULL;
+    puts("summary-only FPS checks passed");return 0;
+}

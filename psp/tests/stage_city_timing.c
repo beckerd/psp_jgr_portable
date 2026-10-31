@@ -36,15 +36,17 @@ int main(void)
     for(unsigned variant=0;variant<3;variant++) {
         command_owner=&s;command_count=3;command_cache_enabled=variant==1 ? 2:0;
         uint64_t baseline=0;StageCityProfile expected={0};
-        for(unsigned enabled=0;enabled<2;enabled++) {
-            stage_city_profile_mode(enabled);stage_frame_begin();
+        for(unsigned mode=0;mode<5;mode++) {
+            unsigned enabled=mode!=0,detail=mode==1 || mode==3;
+            stage_city_profile_mode(enabled);stage_city_profile_detail(mode==1);stage_frame_begin();
+            if(mode==3)stage_city_profile_sample(1);
             unsigned reads=test_city_clock_reads;
             stage_city_profile_begin(&s,0);stage_prepare_draw(&s,planes,clip,0);stage_city_profile_end();
             if(variant==2)for(unsigned pass=0;pass<2;pass++)
                 for(unsigned i=0;i<stage_prepared.draw_count[pass];i++)
                     stage_prepared.draw[pass ? STAGE_DRAW_ENTRIES-1-i:i].mask=1;
             record_reset();stage_city_profile_begin(&s,1);stage_draw(&s,planes,clip,0);stage_city_profile_end();
-            assert(!city_batch_open && city_batches==variant*2+enabled+1);
+            assert(!city_batch_open && city_batches==variant*5+mode+1);
             record_bytes(&gu,sizeof gu);record_bytes(gu_alpha,sizeof gu_alpha);
             record_bytes(gu_uv_offset,sizeof gu_uv_offset);record_bytes(gu_clut_mode,sizeof gu_clut_mode);
             StageCityProfile timed;stage_city_profile_get(&timed);
@@ -55,13 +57,14 @@ int main(void)
             if(!enabled){baseline=draw_hash;assert(!sum && !timed.drawn_batches);}
             else {
                 assert(draw_hash==baseline && timed.timing.prepare_spans==1 && timed.timing.draw_spans==1);
-                assert(timed.timing.phase_us[CITY_SOURCE]>0 && timed.timing.phase_us[CITY_FRUSTUM]>0);
-                assert(timed.timing.phase_us[CITY_OCCLUSION]>0 && timed.timing.phase_us[CITY_SUBMISSION]>0);
+                assert((timed.timing.phase_us[CITY_SOURCE]>0)==detail && (timed.timing.phase_us[CITY_FRUSTUM]>0)==detail);
+                assert((timed.timing.phase_us[CITY_OCCLUSION]>0)==detail && (timed.timing.phase_us[CITY_SUBMISSION]>0)==detail);
+                if(!detail)assert(timed.timing.clock_reads==4);
                 assert(timed.drawn_batches==3 && timed.drawn_triangles==3);
                 assert(timed.calibration_steps==1025 && timed.calibration_us==1025);
                 if(variant==1)assert(timed.work.cached_calls==3);
-                else assert(timed.timing.phase_us[CITY_MATERIAL]>0);
-                if(variant==2)assert(timed.work.tested_triangles>0 && timed.timing.phase_us[CITY_GEOMETRY]>0);
+                else assert((timed.timing.phase_us[CITY_MATERIAL]>0)==detail);
+                if(variant==2)assert(timed.work.tested_triangles>0 && (timed.timing.phase_us[CITY_GEOMETRY]>0)==detail);
             }
             expected=timed;reads=test_city_clock_reads;
             /* A prop uses the same bank after city close; it cannot pollute

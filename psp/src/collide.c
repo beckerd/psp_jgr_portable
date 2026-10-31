@@ -838,21 +838,21 @@ int col_set_world_indexed_stable(Collision *c,const ColWorldIndexedPart *parts,u
 void col_free(Collision *c) { source_free(c->source);items_free(c->items);geometry_forget(c);world_grid_release(c);world_indexed_release(c);if (c->cellidx) free(c->cellidx); if (c->cellstart) free(c->cellstart); if (c->base) free(c->base); if (c->tri) free(c->tri);free(c->alias);free(c->surfaces);memset(c, 0, sizeof *c); }
 
 static int probe_filtered(const Collision *c, const float *p0, const float *p1, unsigned mask,
-                          ColAccept accept, const void *context, ColHit *hit)
+                          ColAccept accept, const void *context, ColHit *hit,int any_hit)
 {
     SourceProbe query;
-    if (!c || !hit || !source_probe_setup(&query,p0,p1)) return 0;
+    if (!c || (!hit && !any_hit) || !source_probe_setup(&query,p0,p1)) return 0;
     float best=INFINITY;int bt=-1;SourceProbeHit nearest;
 #ifndef JGR_NO_RESULT_REUSE
     ColRayReuse reuse={0};
-    if(ray_reuse_read(c,p0,p1,mask,accept!=NULL,&reuse)) {
+    if(ray_reuse_read(c,p0,p1,mask,accept!=NULL,any_hit,&reuse)) {
         collision_profile.ray_query_reuse++;
         release_report_query_candidates(RELEASE_QUERY_RESULT_REUSE,(unsigned)reuse.count);
         for(int i=0;i<reuse.count;i++) {
             const ColTri *t=static_triangle(c,reuse.contact[i].id);
             const SourceProbeHit *h=&reuse.contact[i].hit;
             if(accept && !accept(t,h->normal,context))continue;
-            if(h->distance<best){best=h->distance;bt=reuse.contact[i].id;nearest=*h;}
+            if(h->distance<best){if(any_hit)return 1;best=h->distance;bt=reuse.contact[i].id;nearest=*h;}
         }
         goto moving_surfaces;
     }
@@ -940,6 +940,17 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
             if(reuse.count<=COL_REUSE_HITS)reuse.count++;
 #endif
             if(accept && !accept(t,h.normal,context))continue;
+            if(any_hit && h.distance<best) {
+#ifndef JGR_NO_RESULT_REUSE
+                /* Never publish this incomplete walk as a nearest hit or
+                   a complete callback list. Static hits survive surface
+                   movement; all owned-world edits invalidate the cache. */
+                reuse.result_kind=COL_RAY_ANY;reuse.count=1;
+                reuse.contact[0].id=i;reuse.contact[0].hit=h;
+                ray_reuse_write(c,p0,p1,mask,&reuse);
+#endif
+                return 1;
+            }
             if(h.distance<best){best=h.distance;bt=i;nearest=h;}
     }
 #ifndef JGR_NO_RESULT_REUSE
@@ -948,7 +959,7 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
         /* Unfiltered callers need only the nearest static hit. Filtered
            callers must keep the complete ordered list or do a fresh walk. */
         if(!accept) {
-            reuse.nearest_only=1;reuse.count=bt>=0;
+            reuse.result_kind=COL_RAY_NEAREST;reuse.count=bt>=0;
             if(bt>=0){reuse.contact[0].id=bt;reuse.contact[0].hit=nearest;}
             ray_reuse_write(c,p0,p1,mask,&reuse);
         }
@@ -962,7 +973,7 @@ moving_surfaces:
         for(int i=0;i<s->n;i++) {
             const ColTri *t=s->current+i;if(mask && !(t->mask&mask))continue;
             SourceProbeHit h;if(!triangle_probe(&query,t,&h) || (accept && !accept(t,h.normal,context)))continue;
-            if(h.distance<best){best=h.distance;bt=(int)(COL_SURFACE_ID|(s->generation<<16)|((unsigned)slot<<10)|(unsigned)i);nearest=h;}
+            if(h.distance<best){if(any_hit)return 1;best=h.distance;bt=(int)(COL_SURFACE_ID|(s->generation<<16)|((unsigned)slot<<10)|(unsigned)i);nearest=h;}
         }
     }
     if (bt < 0) return 0;
@@ -974,22 +985,27 @@ moving_surfaces:
     memcpy(hit->p,nearest.point,12);memcpy(hit->n,nearest.normal,12);
     return 1;
 }
-int col_probe_filtered(const Collision *c,const float *p0,const float *p1,unsigned mask,
-                       ColAccept accept,const void *context,ColHit *hit)
+static int probe_query(const Collision *c,const float *p0,const float *p1,unsigned mask,
+                       ColAccept accept,const void *context,ColHit *hit,int any_hit)
 {
     unsigned report=release_report_query_begin(RELEASE_QUERY_RAY,c,mask,1);
     unsigned start=collision_clock();
     CollisionMathState math;collision_math_begin(&math);
-    int result=probe_filtered(c,p0,p1,mask,accept,context,hit);
+    int result=probe_filtered(c,p0,p1,mask,accept,context,hit,any_hit);
     collision_math_end(&math);
     collision_profile.ray_us+=collision_clock()-start;collision_profile.ray_queries++;
     release_report_query_end(report,result);
     return result;
 }
+int col_probe_filtered(const Collision *c,const float *p0,const float *p1,unsigned mask,
+                       ColAccept accept,const void *context,ColHit *hit)
+{return probe_query(c,p0,p1,mask,accept,context,hit,0);}
 int col_probe(const Collision *c, const float *p0, const float *p1, unsigned mask, ColHit *hit)
 {
     return col_probe_filtered(c, p0, p1, mask, 0, 0, hit);
 }
+int col_probe_any(const Collision *c,const float *p0,const float *p1,unsigned mask)
+{return probe_query(c,p0,p1,mask,NULL,NULL,NULL,1);}
 typedef struct {
     const Collision *world;float start[3],delta[3];ColRenderOcclusionStats stats;
 } ColRenderRay;

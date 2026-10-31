@@ -69,6 +69,30 @@ typedef struct {
     unsigned traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
 } FpsProfileTotal;
 typedef struct {FpsProfileTotal total;unsigned serial,stage;FpsProfileScene worst_scene;} FpsProfileWindow;
+#define FPS_CITY_SAMPLE_PERIOD 61u
+#define FPS_CITY_SAMPLE_RECENT 16u
+#define FPS_CITY_SAMPLE_SLOW 4u
+#define FPS_CITY_SAMPLE_BYTES ((JGR_FPS_LOGGING && JGR_CITY_MOVEMENT_SAMPLES) ? 6144u:0u)
+typedef struct {
+    unsigned serial,stage;
+    FpsProfileScene scene;
+    unsigned elapsed_us,cpu_us,player_us,prepare_us,draw_us,ge_us,vblank_us,clock_reads;
+    unsigned phase_us[CITY_PHASE_COUNT],phase_calls[CITY_PHASE_COUNT],work[FPS_CITY_WORK];
+    unsigned clip[16]; /* exact float bits, for replaying the sampled view */
+} FpsCitySample;
+#if JGR_FPS_LOGGING && JGR_CITY_MOVEMENT_SAMPLES
+/* Called once before the two city spans. Only eligible gameplay advances
+   the cadence. No clocks, formatting or allocation in this collector. */
+int fps_profile_city_sample_begin(int eligible,const float clip[16]);
+unsigned fps_profile_city_sample_count(void);
+int fps_profile_city_sample(unsigned serial,FpsCitySample *out);
+int fps_profile_city_sample_slow(unsigned index,FpsCitySample *out);
+#else
+static inline int fps_profile_city_sample_begin(int eligible,const float clip[16]){(void)eligible;(void)clip;return 0;}
+static inline unsigned fps_profile_city_sample_count(void){return 0;}
+static inline int fps_profile_city_sample(unsigned serial,FpsCitySample *out){(void)serial;(void)out;return 0;}
+static inline int fps_profile_city_sample_slow(unsigned index,FpsCitySample *out){(void)index;(void)out;return 0;}
+#endif
 #if JGR_FPS_LOGGING
 #define FPS_PHASE(section) fps_profile_phase((section),sceKernelGetSystemTimeLow())
 #define FPS_PROP_PHASE(section) fps_profile_prop_phase((section),sceKernelGetSystemTimeLow())
@@ -122,12 +146,25 @@ int fps_profile_slow_window(unsigned index,FpsProfileWindow *out);
 #else
 #define FPS_PHASE(section) ((void)0)
 #define FPS_PROP_PHASE(section) ((void)0)
+#if JGR_FPS_SUMMARY
+typedef struct {
+    uint64_t elapsed_us;
+    unsigned frames,worst_us,over_50ms,over_100ms;
+} FpsFrameSummary;
+void fps_profile_frame_begin(uint32_t now);
+void fps_profile_gameplay(unsigned stage,int active);
+void fps_profile_submit(void);
+void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank);
+void fps_profile_break(void);
+void fps_profile_summary(unsigned stage,FpsFrameSummary *out);
+#else
 static inline void fps_profile_frame_begin(uint32_t n){(void)n;}
 static inline void fps_profile_gameplay(unsigned s,int a){(void)s;(void)a;}
-static inline void fps_profile_work(unsigned w,unsigned r,unsigned j,unsigned f){(void)w;(void)r;(void)j;(void)f;}
-static inline void fps_profile_traffic(unsigned w,unsigned j,unsigned f,unsigned d,unsigned l,unsigned p,unsigned i){(void)w;(void)j;(void)f;(void)d;(void)l;(void)p;(void)i;}
 static inline void fps_profile_submit(void){}
 static inline void fps_profile_present(uint32_t n,unsigned g,unsigned v){(void)n;(void)g;(void)v;}
 static inline void fps_profile_break(void){}
+#endif
+static inline void fps_profile_work(unsigned w,unsigned r,unsigned j,unsigned f){(void)w;(void)r;(void)j;(void)f;}
+static inline void fps_profile_traffic(unsigned w,unsigned j,unsigned f,unsigned d,unsigned l,unsigned p,unsigned i){(void)w;(void)j;(void)f;(void)d;(void)l;(void)p;(void)i;}
 #endif
 #endif

@@ -98,6 +98,7 @@ typedef struct {
    resets the record. Disabled profiling performs no clock reads. */
 void stage_city_profile_mode(int enabled);
 void stage_city_profile_detail(int enabled); /* coarse spans/work counts remain active */
+void stage_city_profile_sample(int enabled); /* one-frame override; frame begin clears it */
 #if JGR_CITY_HYPOTHESES
 void stage_city_profile_select(unsigned mode); /* 64 geometry, 128 material/submission, 0 off */
 #endif

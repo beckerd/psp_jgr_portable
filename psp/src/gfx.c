@@ -284,9 +284,13 @@ void gfx_wait_idle(void)
         present_vblank=now;present_started=1;
     } else present_started=0;
     draw_buffer=sceGuSwapBuffers();
-#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
+#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING || JGR_FPS_SUMMARY
     unsigned end=sceKernelGetSystemTimeLow();
+#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
     fps_profile_present(end,done-waiting,end-done);
+#else
+    fps_profile_present(end,0,0);
+#endif
 #endif
 #if JGR_DIAGNOSTICS
     unsigned elapsed=end-(last_present ? last_present:pending_frame_start);

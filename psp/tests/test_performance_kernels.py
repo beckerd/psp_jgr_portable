@@ -40,6 +40,9 @@ class PerformanceKernelTests(unittest.TestCase):
     def test_collision_reuse_and_register_ownership(self):
         self.run_fixture('performance_collision')
 
+    def test_camera_obstruction_and_nearest_cache_isolation(self):
+        self.run_fixture('collision_any')
+
     def test_pedestrian_cache_ownership(self):
         self.run_fixture('performance_ped_cache', ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 

@@ -20,7 +20,13 @@ void npcs_me_tick_profile(unsigned out[5]){memset(out,0,5*sizeof *out);}
 static char output[262144];
 static unsigned used;
 static unsigned test_time,test_clock_reads;
-static unsigned sceKernelGetSystemTimeLow(void){test_clock_reads++;return test_time;}
+unsigned sceKernelGetSystemTimeLow(void){test_clock_reads++;return test_time;}
+#if JGR_GE_SCHEDULE_PROBE
+static unsigned test_schedule_running,test_schedule_samples;
+int ge_schedule_running(void){return test_schedule_running;}
+void ge_schedule_sample(const FpsProfileTotal *f,const FpsProfileScene *s,unsigned started)
+{(void)s;(void)started;assert(f->frames==1);test_schedule_samples++;}
+#endif
 #include "fps_player_scope.h"
 #include "fps_player_detail.h"
 #include "fps_render_detail.h"
@@ -281,6 +287,92 @@ static CityTiming city_sample(void)
     for(unsigned i=0;i<CITY_PHASE_COUNT;i++)t.phase_calls[i]=t.phase_us[i] ? 1:0;
     return t;
 }
+#if JGR_CITY_MOVEMENT_SAMPLES
+static void city_movement_samples(void)
+{
+    unsigned now=100,armed=0;present(1,now);
+    float clip[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    assert(FPS_CITY_SAMPLE_BYTES==6144 && !fps_profile_city_sample_count());
+    /* Ineligible and non-gameplay calls never consume the cadence. */
+    for(unsigned i=0;i<200;i++) {
+        fps_profile_frame_begin(now);assert(!fps_profile_city_sample_begin(1,clip));
+        fps_profile_gameplay(1,1);assert(!fps_profile_city_sample_begin(0,clip));
+#if JGR_GE_SCHEDULE_PROBE
+        test_schedule_running=1;assert(!fps_profile_city_sample_begin(1,clip));test_schedule_running=0;
+#endif
+    }
+    for(unsigned frame=1;frame<=25*FPS_CITY_SAMPLE_PERIOD;frame++) {
+        now+=33333;unsigned start=now-1000;
+        fps_profile_frame_begin(start);fps_profile_gameplay(1,1);
+        clip[3]=(float)frame;
+        int sampled=fps_profile_city_sample_begin(1,clip);
+        assert(sampled==(frame%FPS_CITY_SAMPLE_PERIOD==0));
+        armed+=sampled;
+        CityTiming city=city_sample();
+        /* The first sampled city is intentionally slow, so it must survive
+           after the recent ring wraps. */
+        if(armed==1 && sampled){city.draw_us+=200;city.phase_us[CITY_GEOMETRY]+=200;}
+        unsigned work[FPS_CITY_WORK]={0};for(unsigned k=0;k<FPS_CITY_WORK;k++)work[k]=frame+k;
+        fps_profile_phase(LOGIC_PLAYER,start);fps_profile_phase(FPS_CPU_CITY_PREP,start+100);
+        fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,start+130);
+        fps_profile_city_detail(&city,work);fps_profile_stop(start+130+city.draw_us);
+        FpsProfileScene scene={.frame=frame,.zone=17,.position={frame,2,3},.eye={4,5,6},.forward_x=.5f,.forward_z=-.5f};
+        fps_profile_scene(&scene,0,1000,0,0);fps_profile_submit();
+        /* The next frame's metadata must never leak into this submitted one. */
+        fps_profile_frame_begin(start+900);scene.frame=99999;scene.zone=99;clip[3]=-999;
+        fps_profile_scene(&scene,0,0,0,0);
+        fps_profile_present(now,11,22);
+        assert(fps_profile_city_sample_count()==armed && used==0 && test_clock_reads==0);
+    }
+    FpsCitySample s;
+    assert(armed==25 && !fps_profile_city_sample(9,&s));
+    assert(fps_profile_city_sample(10,&s) && s.scene.frame==610 && s.scene.zone==17 && s.work[0]==610);
+    float saved[16];memcpy(saved,s.clip,sizeof saved);assert(saved[0]==1 && saved[3]==610);
+    assert(s.prepare_us==30 && s.draw_us==70 && s.cpu_us==200 && s.player_us==100);
+    assert(s.elapsed_us==33333 && s.ge_us==11 && s.vblank_us==22 && s.clock_reads==24);
+    unsigned sum=0;for(unsigned i=0;i<CITY_PHASE_COUNT;i++)sum+=s.phase_us[i];
+    assert(sum==s.prepare_us+s.draw_us);
+    assert(fps_profile_city_sample_slow(0,&s) && s.serial==1 && s.scene.frame==61 && s.draw_us==270);
+    assert(!fps_profile_city_sample_slow(FPS_CITY_SAMPLE_SLOW,&s));
+    assert(!fps_profile_city_sample(26,&s));
+    /* An armed frame with invalid city spans cannot enter either history. */
+    for(unsigned frame=1;frame<=FPS_CITY_SAMPLE_PERIOD;frame++) {
+        now+=33333;fps_profile_frame_begin(now-100);fps_profile_gameplay(1,1);
+        assert(fps_profile_city_sample_begin(1,clip)==(frame==FPS_CITY_SAMPLE_PERIOD));
+        fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,now-100);
+        CityTiming bad=city_sample();bad.draw_spans=0;
+        const unsigned work[FPS_CITY_WORK]={0};fps_profile_city_detail(&bad,work);
+        fps_profile_stop(now);fps_profile_submit();fps_profile_present(now,0,0);
+    }
+    assert(fps_profile_city_sample_count()==25);
+#if JGR_GE_SCHEDULE_PROBE
+    /* A Triangle test starting after sampling was armed must still exclude
+       that submitted frame from the normal-play sample history. */
+    for(unsigned frame=1;frame<=FPS_CITY_SAMPLE_PERIOD;frame++) {
+        now+=33333;unsigned start=now-1000;
+        fps_profile_frame_begin(start);fps_profile_gameplay(1,1);
+        assert(fps_profile_city_sample_begin(1,clip)==(frame==FPS_CITY_SAMPLE_PERIOD));
+        fps_profile_phase(FPS_CPU_CITY_PREP,start);
+        fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,start+30);
+        CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={0};
+        fps_profile_city_detail(&city,work);fps_profile_stop(start+100);fps_profile_submit();
+        test_schedule_running=frame==FPS_CITY_SAMPLE_PERIOD;
+        fps_profile_present(now,0,0);test_schedule_running=0;
+    }
+    assert(fps_profile_city_sample_count()==25 && test_schedule_samples==1);
+#endif
+    fps_profile_break();runtime_fps_dump("pause");
+    assert(strstr(output,"FPS_CITY_SAMPLE_CAPTURE reason=pause count=25 period_frames=61"));
+    assert(strstr(output,"FPS_CITY_SAMPLE kind=SLOW reason=pause serial=1 stage=1 frame=61 zone=17"));
+    assert(strstr(output,"FPS_CITY_SAMPLE kind=RECENT reason=pause serial=25 stage=1 frame=1525 zone=17"));
+    assert(strstr(output,"FPS_CITY_SAMPLE_PHASE serial=1") && strstr(output,"geometry_us=235"));
+    assert(strstr(output,"FPS_CITY_SAMPLE_CLIP serial=1 f32_hex=3f800000,00000000,00000000,42740000,"));
+    for(const char *line=output;*line;) {
+        const char *end=strchr(line,'\n');assert(end && end-line<511);line=end+1;
+    }
+    unsigned end=used;runtime_fps_dump("pause");assert(used==end);
+}
+#endif
 static void render_detail_split(void)
 {
     CityTiming city=city_sample();const unsigned work[FPS_CITY_WORK]={10,4,30,12,3,18,2,1,7,5,2,20,90,1};
@@ -494,6 +586,9 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"player"))player_split();
     else if(!strcmp(argv[1],"player_detail"))player_detail_split();
     else if(!strcmp(argv[1],"render_detail"))render_detail_split();
+#if JGR_CITY_MOVEMENT_SAMPLES
+    else if(!strcmp(argv[1],"city_samples"))city_movement_samples();
+#endif
     else if(!strcmp(argv[1],"props"))prop_split();
     else if(!strcmp(argv[1],"retention"))retention_and_dump();
     else if(!strcmp(argv[1],"cpu"))cpu_phases_and_scene();

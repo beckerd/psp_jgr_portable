@@ -1,6 +1,71 @@
 #define CITY_MESH_TEST_NO_MAIN 1
 #define STAGE_COMMAND_TEST_CAPTURE 1
 #include "stage_screen_cached.c"
+static unsigned screen_random_state=672904;
+static float screen_random(void)
+{screen_random_state=1664525u*screen_random_state+1013904223u;return (float)(screen_random_state>>8)*(2.f/16777216.f)-1.f;}
+static void screen_certificate_bounds(void)
+{
+    unsigned rejected=0;
+    for(unsigned n=0;n<24000;n++) {
+        float scale=powf(10.f,(float)(n%11)-3.f);
+        StageBatchBound bound={screen_random()*scale,screen_random()*scale,screen_random()*scale,
+            (.01f+.1f*fabsf(screen_random()))*scale};
+        JgsVert v[3]={{0}};float planes[6][4];
+        for(unsigned i=0;i<3;i++) {
+            v[i].x=bound.cx+screen_random()*bound.r*.5f;
+            v[i].y=bound.cy+screen_random()*bound.r*.5f;
+            v[i].z=bound.cz+screen_random()*bound.r*.5f;
+        }
+        for(unsigned p=0;p<6;p++) {
+            for(unsigned k=0;k<3;k++)planes[p][k]=screen_random();
+            planes[p][3]=screen_random()*scale;
+            if(n%3) {
+                const float *q=planes[p];
+                planes[p][3]=-(q[0]*v[0].x+q[1]*v[0].y+q[2]*v[0].z);
+                if(n%3==1)planes[p][3]=nextafterf(planes[p][3],n&1 ? INFINITY:-INFINITY);
+            }
+        }
+        float margin=city_partial_screen_margin(&bound,planes);
+        /* Independent scalar arithmetic, in the original rejector's
+           order, must never need a larger rounding allowance. */
+        for(unsigned p=0;p<4;p++) {
+            const float *q=planes[p];float old_scale=1.f+fabsf(q[3]);
+            for(unsigned i=0;i<3;i++)old_scale=old_scale+fabsf(q[0]*v[i].x)+fabsf(q[1]*v[i].y)+fabsf(q[2]*v[i].z);
+            assert(margin>=(32.f*FLT_EPSILON)*old_scale);
+        }
+        ClipMathPlanes packed;clip_math_prepare(&packed,planes);
+        RenderMathState saved;render_math_begin(&saved);clip_math_load(&packed);
+        unsigned common=15;
+        for(unsigned i=0;i<3;i++) {
+            unsigned code=clip_math_point_certificate(&packed,&v[i].x,margin,15);
+            common&=(code&15u)&~(code>>6);
+        }
+        render_math_end(&saved);
+        StagePointReuse none={0};
+        if(common){assert(stage_triangle_trivially_outside(v,v+1,v+2,planes,&none,0));rejected++;}
+    }
+    assert(rejected>1000);
+    StageBatchBound huge={FLT_MAX,FLT_MAX,FLT_MAX,FLT_MAX};float planes[6][4]={{1,1,1,0}};
+    assert(isinf(city_partial_screen_margin(&huge,planes)));
+}
+static void invalid_static_vertices(void)
+{
+    JgsHeader h={.n_batch=1,.n_vert=3,.n_idx=3};JgsBatch b={.n_vert=3,.n_idx=3};
+    JgsVert v[3]={{0}};unsigned short ix[3]={0,1,2};
+    Stage s={.h=&h,.batch=&b,.vert=v,.idx=ix};
+    const float invalid[]={NAN,INFINITY,-INFINITY};
+    for(unsigned value=0;value<3;value++)for(unsigned vertex=0;vertex<3;vertex++)for(unsigned axis=0;axis<3;axis++) {
+        memset(v,0,sizeof v);(&v[vertex].x)[axis]=invalid[value];
+        prepare_batch_bounds(&s);assert(s.batch_bounds && !isfinite(s.batch_bounds[0].r));
+        stage_plan_clear(NULL);stage_prepared.owner=&s;city_plan_budget=1024;
+        unsigned builds=city_plan_work[2];StageIndexRuns runs={0};
+        assert(!city_plan_runs(&s,&b,stage_prepared.planes,1,&runs));
+        assert(city_plan_work[2]==builds && !city_plan_fresh_batch);
+        free(s.batch_bounds);s.batch_bounds=NULL;
+    }
+    stage_plan_clear(NULL);stage_prepared_forget();
+}
 static void retry_nearby_failed_plan(void)
 {
     StageBatchBound bound={0,0,0,1};Stage s={0};
@@ -59,6 +124,7 @@ static void settle_at_recorded_view(Stage *s)
 }
 int main(int argc,char **argv)
 {
+    screen_certificate_bounds();invalid_static_vertices();
     retry_nearby_failed_plan();
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);

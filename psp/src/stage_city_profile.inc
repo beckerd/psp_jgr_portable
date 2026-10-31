@@ -6,8 +6,10 @@ static StageCityProfile city_record;
 static StageProfile city_work_before;
 static const Stage *city_owner;
 static unsigned city_enabled,city_span,city_draw_completed;
-static int city_detail_enabled=!JGR_CITY_PLAN_PROBE;
+static int city_detail_enabled=!JGR_CITY_PLAN;
+static int city_sample_frame;
 void stage_city_profile_detail(int enabled){city_detail_enabled=!!enabled;}
+void stage_city_profile_sample(int enabled){city_sample_frame=!!enabled;}
 static unsigned city_calibration_steps,city_calibration_us;
 #if JGR_DIAGNOSTICS || (JGR_CITY_TIMING && JGR_FPS_LOGGING && !JGR_DEVICE_SETUP)
 #define CITY_TIMING_COMPILED 1
@@ -34,7 +36,7 @@ static void city_frame_begin(void)
     memset(&city_record,0,sizeof city_record);
     city_record.calibration_steps=city_calibration_steps;
     city_record.calibration_us=city_calibration_us;
-    city_owner=NULL;city_draw_completed=0;
+    city_owner=NULL;city_draw_completed=0;city_sample_frame=0;
 }
 /* Empty transitions measure clock/accounting cost on the running machine.
    Keep the minimum of five trials to limit scheduling contamination. This
@@ -118,7 +120,7 @@ typedef struct {unsigned previous;} CityScope;
 static inline CityScope city_scope_begin(const Stage *s,unsigned phase)
 {
     CityScope scope={CITY_INACTIVE};
-    int detail=city_detail_enabled;
+    int detail=city_detail_enabled || city_sample_frame;
 #if JGR_CITY_CHAIN_PROBE
     if(ge_schedule_hotspot_active && !city_span)detail=1;
 #endif

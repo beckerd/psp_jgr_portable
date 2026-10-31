@@ -36,6 +36,16 @@ static int stage_resolve_guard_batch(const Stage *,unsigned,signed char *);
 #define STAGE_OCCLUSION_BATCHES 4096u
 static float (*visibility_batch_extents)[3];
 static unsigned visibility_batch_count;
+/* Reuse the already prepared world-space boxes for moving-view cache
+   proofs. Missing, foreign or unbounded boxes retain the sphere fallback. */
+static const float *stage_batch_proof_extent(const Stage *s,const JgsBatch *b)
+{
+    unsigned index=(unsigned)(b-s->batch);
+    if(!s->base || visibility_owner!=s->base || !visibility_batch_extents || index>=visibility_batch_count)return NULL;
+    const float *e=visibility_batch_extents[index];
+    for(unsigned k=0;k<3;k++)if(!isfinite(e[k]) || e[k]<0)return NULL;
+    return e;
+}
 typedef struct {unsigned key,bytes;const unsigned char *bits;} StageDecalBank;
 #include "stage_depth_data.inc"
 static const unsigned char *stage_decal_bits;

@@ -1,3 +1,4 @@
+#include "stage_plane_proof.h"
 /* Reuse immutable city vertex half-space decisions across moving views.
    An entry keeps its original planes and marks vertices near each plane as
    uncertain. A batch-bound proof limits how far any plane equation can have
@@ -68,18 +69,8 @@ static StagePointReuse point_cache_batch(const Stage *s,const JgsBatch *b,const 
     if(entry) {
         entry->last=++point_serial;
         if(!(mask&~entry->mask) && !memcmp(entry->planes,guard,sizeof entry->planes))return (StagePointReuse){entry,1};
-        int valid=!(mask&~entry->mask);
-        for(unsigned p=0;valid && p<6;p++)if(mask&(1u<<p)) {
-            const float *a=entry->planes[p],*q=guard[p];
-            float x=q[0]-a[0],y=q[1]-a[1],z=q[2]-a[2];
-            float change=fabsf(x*bound->cx+y*bound->cy+z*bound->cz+(q[3]-a[3]))+
-                bound->r*(fabsf(x)+fabsf(y)+fabsf(z));
-            /* Covers equation/subtraction/GE rounding, including large
-               world coordinates. Half the stored margin is still reserved. */
-            float error=.25f+2e-4f*(fabsf(bound->cx)+fabsf(bound->cy)+fabsf(bound->cz)+
-                3.f*bound->r+fabsf(q[3])+fabsf(a[3]));
-            if(!(change+error<entry->margin*.5f)){valid=0;break;}
-        }
+        int valid=!(mask&~entry->mask) && stage_plane_proof(bound,entry->planes,guard,mask,
+            entry->margin,0,stage_batch_proof_extent(s,b));
         if(valid)return (StagePointReuse){entry,0};
     } else {
         entry=victim;
@@ -113,16 +104,10 @@ static unsigned short *point_cache_rejects(StagePointReuse *reuse,const float vi
     if(e->view_valid) {
         if(!memcmp(e->view,view,sizeof e->view)){reuse->view_exact=1;return rejects;}
         const StageBatchBound *bound=point_owner->batch_bounds+(e->batch-point_owner->batch);
-        int valid=1;
-        for(unsigned p=0;p<4;p++) {
-            const float *a=e->view[p],*q=view[p];
-            float x=q[0]-a[0],y=q[1]-a[1],z=q[2]-a[2];
-            float change=fabsf(x*bound->cx+y*bound->cy+z*bound->cz+(q[3]-a[3]))+
-                bound->r*(fabsf(x)+fabsf(y)+fabsf(z));
-            float error=.25f+2e-4f*(fabsf(bound->cx)+fabsf(bound->cy)+fabsf(bound->cz)+
-                3.f*bound->r+fabsf(q[3])+fabsf(a[3]));
-            if(!(change+error<e->margin*.5f)){valid=0;break;}
-        }
+        /* Every saved screen run is outside at least one of these planes.
+           Only motion toward their visible half-spaces can invalidate it. */
+        int valid=stage_plane_proof(bound,e->view,view,15,e->margin,1,
+            stage_batch_proof_extent(point_owner,e->batch));
         if(valid)return rejects;
     }
     /* The triangle certificate has a separate camera anchor: rotating the

@@ -71,10 +71,42 @@ static void runtime_log_checkpoint(const char *reason)
     if(log_batch_used)runtime_log_flush();
     if(!runtime_log_queue.used)deferred_log_ack_drops(&runtime_log_queue,bytes,messages);
     runtime_fps_dump(reason);
-#if JGR_CITY_PLAN_PROBE
+#if JGR_FPS_SUMMARY || JGR_CITY_PLAN_PROBE
     {unsigned work[6];stage_city_plan_totals(work);
      runtime_log("CITY_PLAN_TOTALS reason=%s lookups=%u hits=%u builds=%u build_classifications=%u indices=%u failures=%u lifetime=1 includes_probe=1\n",
          reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+#endif
+#if JGR_FPS_SUMMARY
+    /* Snapshot existing counters only after gameplay timing stops. Include
+       every Stage draw path (city and scenery), so partial-plan work cannot
+       hide work shifted to/from the full fallback. These are counts, not
+       timings: no new clocks, per-frame sampling, counter updates or resets.
+       clip_candidates includes screen rejects; clipped_vertices also counts
+       GPU vertices replayed without CPU clipping. Keep each line below the
+       logger's 512-byte buffer even with ten-digit unsigned counters. */
+    {StageProfile work;stage_profile_totals(&work);
+     runtime_log("STAGE_RENDER_TOTALS reason=%s fast_triangles=%u tested_triangles=%u rejected_triangles=%u clip_candidates=%u clipped_vertices=%u draws=%u scope=stage_renderer all_states=1 since_reset=1\n",
+         reason,work.fast_triangles,work.tested_triangles,work.rejected_triangles,
+         work.clipped_triangles,work.clipped_vertices,work.draw_calls);
+     runtime_log("STAGE_VERTEX_TOTALS reason=%s guard_classifications=%u scalar_subset=%u clip_reject_tests=%u clip_reject_hits=%u cached_calls=%u joined_draws=%u material_calls=%u scope=stage_renderer all_states=1 since_reset=1\n",
+         reason,work.classified_vertices,work.scalar_vertices,work.clip_reject_tests,work.clip_reject_hits,
+         work.cached_calls,work.joined_draws,work.material_calls);
+     runtime_log("STAGE_CULL_TOTALS reason=%s batch_tests=%u batch_rejects=%u group_tests=%u groups_inside=%u groups_outside=%u box_rejects=%u occlusion_tests=%u occlusion_rejects=%u scope=stage_renderer all_states=1 since_reset=1\n",
+         reason,work.tested_batches,work.rejected_batches,work.tested_groups,work.accepted_groups,
+         work.rejected_groups,work.box_rejected,work.occlusion_tests,work.occlusion_rejected);
+     runtime_log("STAGE_PROP_TOTALS reason=%s candidates=%u sector_rejects=%u range_rejects=%u selected=%u prepared=%u prepare_hits=%u empty_passes=%u instance_draws=%u scope=stage_renderer all_states=1 since_reset=1\n",
+         reason,work.prop_candidates,work.prop_sector_rejected,work.prop_range_rejected,work.prop_selected,
+         work.prop_prepared,work.prop_prepare_hits,work.prop_empty_passes,work.prop_instance_draws);}
+    {StagePrepareProfile work;stage_prepare_totals(&work);
+     runtime_log("CITY_PREP_TOTALS reason=%s frames=%u source_builds=%u source_hits=%u source_candidates=%u survivors=%u source_fallbacks=%u survivor_fallbacks=%u early_rejected=%u avoided_batches=%u all_states=1 lifetime=1\n",
+         reason,work.frames,work.source_builds,work.source_hits,work.source_candidates,work.survivors,
+         work.source_fallbacks,work.survivor_fallbacks,work.early_rejected,work.avoided_batches);}
+    {unsigned work[6];stage_prepare_reuse_totals(work);
+     runtime_log("CITY_PREP_REUSE_TOTALS reason=%s requests=%u hits=%u builds=%u invalidations=%u reused_objects=%u reused_entries=%u all_states=1 lifetime=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+    {unsigned work[8];stage_replay_totals(work);
+     runtime_log("CITY_REPLAY_TOTALS reason=%s lookups=%u hits=%u captures=%u rejected_captures=%u stored_bytes=%u avoided_entries=%u avoided_triangle_tests=%u avoided_clip_candidates=%u all_states=1 lifetime=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5],work[6],work[7]);}
 #endif
 #if JGR_CITY_CHAIN_PROBE
     {unsigned chain[6];stage_chain_totals(chain);

@@ -1,6 +1,44 @@
 /* Invoked only by safe log checkpoints. Gameplay only updates numeric RAM
    counters; neither formatting nor Memory Stick I/O happens per window. */
 #if JGR_FPS_LOGGING
+#if JGR_CITY_MOVEMENT_SAMPLES
+static void runtime_fps_city_sample_line(const char *kind,const char *reason,const FpsCitySample *s)
+{
+    runtime_log("FPS_CITY_SAMPLE kind=%s reason=%s serial=%u stage=%u frame=%u zone=%d frame_us=%u cpu_us=%u player_us=%u prepare_us=%u draw_us=%u ge_wait_us=%u vblank_us=%u clock_reads=%u instrumentation_included=1\n",
+        kind,reason,s->serial,s->stage,s->scene.frame,s->scene.zone,s->elapsed_us,s->cpu_us,s->player_us,
+        s->prepare_us,s->draw_us,s->ge_us,s->vblank_us,s->clock_reads);
+    const unsigned *d=s->phase_us,*n=s->phase_calls,*w=s->work;
+    runtime_log("FPS_CITY_SAMPLE_PHASE serial=%u setup_us=%u source_us=%u frustum_us=%u occlusion_us=%u traversal_us=%u material_us=%u geometry_us=%u indices_us=%u submission_us=%u instance_us=%u exclusive=1\n",
+        s->serial,d[0],d[1],d[2],d[3],d[4],d[5],d[6],d[7],d[8],d[9]);
+    runtime_log("FPS_CITY_SAMPLE_CALLS serial=%u setup=%u source=%u frustum=%u occlusion=%u traversal=%u material=%u geometry=%u indices=%u submission=%u instance=%u\n",
+        s->serial,n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7],n[8],n[9]);
+    runtime_log("FPS_CITY_SAMPLE_WORK serial=%u draws=%u textures=%u fast_triangles=%u tested_triangles=%u clipped_vertices=%u classified_vertices=%u cached_calls=%u joined_draws=%u plan_queries=%u plan_hits=%u plan_builds=%u build_vertices=%u plan_indices=%u plan_failures=%u\n",
+        s->serial,w[0],w[1],w[2],w[3],w[4],w[5],w[6],w[7],w[8],w[9],w[10],w[11],w[12],w[13]);
+    runtime_log("FPS_CITY_SAMPLE_SCENE serial=%u pos=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f forward_xz=%.4f,%.4f\n",
+        s->serial,s->scene.position[0],s->scene.position[1],s->scene.position[2],
+        s->scene.eye[0],s->scene.eye[1],s->scene.eye[2],s->scene.forward_x,s->scene.forward_z);
+    const unsigned *m=s->clip;
+    runtime_log("FPS_CITY_SAMPLE_CLIP serial=%u f32_hex=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x\n",
+        s->serial,m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11],m[12],m[13],m[14],m[15]);
+}
+static void runtime_fps_city_samples(const char *reason)
+{
+    static unsigned dumped;
+    unsigned count=fps_profile_city_sample_count();if(count==dumped)return;
+    unsigned first=count>FPS_CITY_SAMPLE_RECENT ? count-FPS_CITY_SAMPLE_RECENT+1:1;
+    unsigned omitted=first>dumped+1 ? first-dumped-1:0;
+    runtime_log("FPS_CITY_SAMPLE_CAPTURE reason=%s count=%u period_frames=%u recent=%u slow=%u omitted=%u bytes=%u selection=periodic_gameplay slow_rank=city_prepare_plus_draw instrumentation_included=1\n",
+        reason,count,FPS_CITY_SAMPLE_PERIOD,FPS_CITY_SAMPLE_RECENT,FPS_CITY_SAMPLE_SLOW,omitted,FPS_CITY_SAMPLE_BYTES);
+    for(unsigned serial=first>dumped ? first:dumped+1;serial<=count;serial++) {
+        FpsCitySample s;if(fps_profile_city_sample(serial,&s))runtime_fps_city_sample_line("RECENT",reason,&s);
+    }
+    for(unsigned i=0;i<FPS_CITY_SAMPLE_SLOW;i++) {
+        FpsCitySample s;if(fps_profile_city_sample_slow(i,&s) && s.serial<first && s.serial>dumped)
+            runtime_fps_city_sample_line("SLOW",reason,&s);
+    }
+    dumped=count;
+}
+#endif
 static void runtime_fps_render_line(const char *kind,const char *reason,unsigned stage,unsigned serial,const FpsProfileTotal *t)
 {
     double scale=t->frames ? .001/t->frames:0;
@@ -126,6 +164,9 @@ static void runtime_fps_dump(const char *reason)
         if(fps_profile_slow_window(i,&w) && w.serial<first)runtime_fps_window("SLOW_WINDOW",reason,&w);
     }
     fps_profile_total(0,&t);dumped_frames=t.frames;dumped_serial=count;
+#if JGR_CITY_MOVEMENT_SAMPLES
+    runtime_fps_city_samples(reason);
+#endif
     StageCityProfile city_timing;stage_city_profile_get(&city_timing);
     runtime_log("FPS_CITY_CALIBRATION reason=%s steps=%u elapsed_us=%u scope=empty_transitions minimum_of=5 exact_overhead_deduction=0\n",
         reason,city_timing.calibration_steps,city_timing.calibration_us);
@@ -150,6 +191,19 @@ static void runtime_fps_dump(const char *reason)
     runtime_log("CITY_PREP reason=%s all_states=1 frames=%u source_builds=%u source_hits=%u source_candidates=%u survivors=%u source_fallbacks=%u survivor_fallbacks=%u early_rejected=%u avoided_batches=%u\n",
         reason,city.frames,city.source_builds,city.source_hits,city.source_candidates,city.survivors,
         city.source_fallbacks,city.survivor_fallbacks,city.early_rejected,city.avoided_batches);
+#elif JGR_FPS_SUMMARY
+    static unsigned dumped_frames;
+    FpsFrameSummary t;fps_profile_summary(0,&t);
+    if(t.frames==dumped_frames)return;
+    dumped_frames=t.frames;
+    for(unsigned stage=0;stage<FPS_PROFILE_STAGES;stage++) {
+        fps_profile_summary(stage,&t);if(!t.frames)continue;
+        double elapsed=(double)t.elapsed_us;
+        runtime_log("FPS_FRAME_SUMMARY reason=%s stage=%u frames=%u elapsed_us=%llu fps=%.3f frame_ms=%.3f worst_ms=%.3f over_50ms=%u over_100ms=%u cpu_scopes=0 city_samples=0 boundary_intervals_excluded=1\n",
+            reason,stage,t.frames,(unsigned long long)t.elapsed_us,
+            elapsed>0 ? (double)t.frames*1000000./elapsed:0.,elapsed/(1000.*t.frames),
+            t.worst_us*.001,t.over_50ms,t.over_100ms);
+    }
 #else
     (void)reason;
 #endif

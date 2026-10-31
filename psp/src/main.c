@@ -2660,7 +2660,7 @@ int main(int argc,char **argv)
     boot_time[3]=sceKernelGetSystemTimeLow();
     runtime_log_deferred=1; /* One batch after startup, not one write per phase. */
     logfd = runtime_log_open_session();
-    runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300\n",runtime_log_rotation);
+    runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300 health_gameplay=0 health_safe_points=1\n",runtime_log_rotation);
     /* Firmware-reported clocks, not an independent frequency measurement.
        Publish before audio/ME startup so a later failure retains this sample. */
     runtime_log(JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS("startup",startup_clock));
@@ -2674,6 +2674,7 @@ int main(int argc,char **argv)
      runtime_log("SPIKE_CAPTURE_CONFIG enabled=%d threshold_us=%u warmup_frames=%u history=%u bytes=%u\n",spike_enabled,SPIKE_CAPTURE_THRESHOLD_US,SPIKE_CAPTURE_WARMUP,SPIKE_CAPTURE_HISTORY,(unsigned)(sizeof spike_capture+sizeof spike_pending+sizeof spike_before+sizeof spike_text_buffer+sizeof spike_overlap_collision+sizeof spike_overlap_player+sizeof spike_overlap_traffic+stage_capture_bytes()+3*sizeof(GfxFrameSample)));}
     runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d manual_view_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled,JGR_VIEW_CAPTURE);
     if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
+    if(JGR_FPS_SUMMARY)runtime_log("FPS_SUMMARY_CONFIG enabled=1 cpu_scopes=0 city_samples=0 windows=0 clock_reads_per_present=1 gameplay_only=1 flush=pause_load_exit city_plans=%d city_partial=%d\n",JGR_CITY_PLAN,JGR_CITY_PARTIAL);
     if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d material_probe=%d material_order=%d palette_trim=%d world_resolution_quarters=%d resolution_probe=%d city_chains=%d city_chain_probe=%d city_partial=%d partial_probe=%d static_props=%d prop_probe=%d material_classify=%d classify_probe=%d prop_bounds=%d bounds_probe=%d vehicle_near=%d vehicle_near_probe=%d arrow_early=%d arrow_early_probe=%d arrow_center=%d arrow_center_probe=%d arrow_compare_probe=%d prop_work_probe=%d city_prep_reuse=%d city_prep_probe=%d city_replay=%d city_replay_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE,JGR_CITY_MATERIAL_PROBE,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,JGR_WORLD_RESOLUTION,JGR_WORLD_RES_PROBE,JGR_CITY_CHAIN,JGR_CITY_CHAIN_PROBE,JGR_CITY_PARTIAL,JGR_CITY_PARTIAL_PROBE,JGR_STATIC_PROPS,JGR_STATIC_PROP_PROBE,JGR_MATERIAL_CLASSIFY,JGR_MATERIAL_CLASSIFY_PROBE,JGR_PROP_BOUNDS,JGR_PROP_BOUNDS_PROBE,JGR_VEHICLE_NEAR,JGR_VEHICLE_NEAR_PROBE,JGR_ARROW_EARLY,JGR_ARROW_EARLY_PROBE,JGR_ARROW_CENTER,JGR_ARROW_CENTER_PROBE,JGR_ARROW_COMPARE_PROBE,JGR_PROP_WORK_PROBE,JGR_CITY_PREP_REUSE,JGR_CITY_PREP_PROBE,JGR_CITY_REPLAY,JGR_CITY_REPLAY_PROBE);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
     runtime_log("BOOT audio\n");
@@ -3026,7 +3027,9 @@ int main(int argc,char **argv)
             } else if(frames%60u==0) {
                 release_report_event(RELEASE_EVENT_HEARTBEAT,(unsigned)L.id,(unsigned)state,(unsigned)L.cur_zone);
             }
-            if(frames%300u==0)runtime_release_health();
+            /* Allocator/kernel surveys belong to menus and explicit safe
+               points, not the active gameplay frame every ten seconds. */
+            if(frames%300u==0 && (state!=1 || !L.loaded || title_mode || L.pause.active))runtime_release_health();
         }
         if(power_resumed) {
             spike_generation++;
@@ -5964,6 +5967,9 @@ render_bench_redraw:
         gfx_raster_scope(ISO_OTHER);
         /* Resolve the current city once, before queuing pedestrian poses.
            stage_draw consumes these same masks; no previous-frame occlusion. */
+#if JGR_FPS_LOGGING && JGR_CITY_MOVEMENT_SAMPLES
+        stage_city_profile_sample(fps_profile_city_sample_begin(spike_eligible && !L.err,clip));
+#endif
         if(!L.err) {
             gfx_profile_section(GFX_STAGE);
             FPS_PHASE(FPS_CPU_CITY_PREP);
