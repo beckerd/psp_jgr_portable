@@ -39,7 +39,7 @@ static inline void clip_math_distances(const ClipMathPlanes *p,const void *xyz,f
 #undef CLIP_DISTANCE
         : "=m"(*(Distances *)out) : "m"(*(const Point *)xyz) : "memory");
 }
-static inline int clip_math_sphere_impl(const ClipMathPlanes *p,const void *xyz,float radius,int full_mask)
+static inline int clip_math_sphere_impl_margin(const ClipMathPlanes *p,const void *xyz,float radius,int full_mask,float *outside)
 {
     (void)p;typedef struct {float v[3];} Point;
     unsigned reject,mask0=0,mask1=0;
@@ -51,7 +51,12 @@ static inline int clip_math_sphere_impl(const ClipMathPlanes *p,const void *xyz,
         "vadd.q C210, C210, C220\nvadd.q C210, C210, C030\n"
         "vcmp.q LT, C210, C230\nvnop\nmfvc %0, $131\n"
         : "=r"(reject) : "m"(*(const Point *)xyz),"m"(radius) : "memory");
-    if(reject&15)return -1;
+    if(reject&15) {
+        if(outside)__asm__ volatile("vsub.q C210, C210, C230\n"
+            "vmin.q C210, C210, C210[y,x,w,z]\nvmin.q C210, C210, C210[z,w,x,y]\n"
+            "vneg.s S210, S210\nsv.s S210, %0\n" : "=m"(*outside) : : "memory");
+        return -1;
+    }
     if(full_mask)__asm__ volatile("vneg.q C220, C230\nvcmp.q LT, C210, C220\nvnop\nmfvc %0, $131\n"
                                   : "=r"(mask0) : : "memory");
     __asm__ volatile(
@@ -60,15 +65,21 @@ static inline int clip_math_sphere_impl(const ClipMathPlanes *p,const void *xyz,
         "vadd.q C210, C210, C220\nvadd.q C210, C210, C130\n"
         "vcmp.q LT, C210, C230\nvnop\nmfvc %0, $131\n"
         : "=r"(reject) : : "memory");
-    if(reject&3)return -1;
+    if(reject&3) {
+        if(outside)__asm__ volatile("vsub.q C210, C210, C230\nvmin.s S210, S210, S211\n"
+            "vneg.s S210, S210\nsv.s S210, %0\n" : "=m"(*outside) : : "memory");
+        return -1;
+    }
     if(full_mask)__asm__ volatile("vneg.q C220, C230\nvcmp.q LT, C210, C220\nvnop\nmfvc %0, $131\n"
                                   : "=r"(mask1) : : "memory");
     return (int)((mask0&15)|((mask1&3)<<4));
 }
 static inline int clip_math_sphere_mask(const ClipMathPlanes *p,const void *xyz,float radius)
-{return clip_math_sphere_impl(p,xyz,radius,1);}
+{return clip_math_sphere_impl_margin(p,xyz,radius,1,NULL);}
 static inline int clip_math_sphere_visible(const ClipMathPlanes *p,const void *xyz,float radius)
-{return clip_math_sphere_impl(p,xyz,radius,0)>=0;}
+{return clip_math_sphere_impl_margin(p,xyz,radius,0,NULL)>=0;}
+static inline int clip_math_sphere_reject_margin(const ClipMathPlanes *p,const void *xyz,float radius,float *outside)
+{return clip_math_sphere_impl_margin(p,xyz,radius,0,outside)>=0;}
 /* Entire AABB inside up to four inward planes. M0..M2 remain borrowed
    from the caller; load scalars because packed boxes have 24-byte stride. */
 static inline int clip_math_box_inside4(const ClipMathPlanes *p,const float center[3],const float extent[3],float margin,unsigned mask)
@@ -175,6 +186,12 @@ static inline int clip_math_sphere_mask(const ClipMathPlanes *p,const void *xyz,
 }
 static inline int clip_math_sphere_visible(const ClipMathPlanes *p,const void *xyz,float radius)
 {return clip_math_sphere_mask(p,xyz,radius)>=0;}
+static inline int clip_math_sphere_reject_margin(const ClipMathPlanes *p,const void *xyz,float radius,float *outside)
+{
+    float distances[8];clip_math_distances(p,xyz,distances);
+    for(unsigned i=0;i<6;i++)if(distances[i]<-radius){*outside=-distances[i]-radius;return 0;}
+    return 1;
+}
 static inline int clip_math_box_inside4(const ClipMathPlanes *p,const float center[3],const float extent[3],float margin,unsigned mask)
 {
     const float (*c)[4]=p->coefficient[0];

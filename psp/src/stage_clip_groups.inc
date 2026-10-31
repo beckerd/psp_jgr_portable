@@ -79,6 +79,7 @@ static unsigned select_refined_groups(Stage *s,unsigned count,int store)
 }
 static void prepare_clip_groups(Stage *s)
 {
+    stage_frustum_forget();
     s->group_boxes=NULL;
     if(!s->h->n_batch || s->h->n_batch>16384)return;
     unsigned table_bytes=s->h->n_batch*sizeof(unsigned),base_count=0;

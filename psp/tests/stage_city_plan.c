@@ -96,8 +96,14 @@ static void plan_limits(void)
     assert(!city_plan_runs(&s,&batch,stage_prepared.planes,1,&runs)); /* unsafe current camera */
     stage_plan_clear(NULL);stage_prepared_forget();
 }
+#ifdef JGR_TEST_CURRENT_COUNTS
+static void current_limits(void);
+#endif
 int main(int argc,char **argv)
 {
+#ifdef JGR_TEST_CURRENT_COUNTS
+    current_limits();
+#endif
     plan_limits();assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
     load_numbers(directory,"source_data_mixed_stage_render_inc__volume_0.jsd",test_volume,sizeof test_volume);
@@ -115,4 +121,10 @@ int main(int argc,char **argv)
         (unsigned long long)plan_draws[0],(unsigned long long)plan_draws[1],(unsigned long long)plan_triangles[0],(unsigned long long)plan_triangles[1]);
     printf("classification including plan builds=%llu/%llu build_classifications=%u\n",
         (unsigned long long)plan_classified[0],(unsigned long long)plan_classified[1],city_plan_work[3]);
+#ifdef JGR_TEST_CURRENT_COUNTS
+    assert(current_calls && current_grouped && current_plain && current_live);
+    printf("current-view fallback calls=%u grouped=%u plain=%u uncertain=%u\n",
+        current_calls,current_grouped,current_plain,current_live);
+#endif
+    return 0;
 }

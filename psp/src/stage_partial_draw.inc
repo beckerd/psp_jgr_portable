@@ -121,3 +121,55 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
     flush_index_runs(s,vertices,indices,&runs);draw_clipped(s,clipped,used);
     profile.rejected_triangles+=batch->n_idx/3-visited;
 }
+
+/* A missing camera plan does not require the general prop/point-cache
+   clipper. For bounded city batches, reuse the current-view partial drawer:
+   one dense vertex-code pass, then the surviving index spans. This avoids
+   allocating/refreshing point-cache pages, proving old planes, and recording
+   future triangle runs while a turn keeps invalidating those decisions.
+   Keep group rejection before classification, including the coarse bounds;
+   neither hidden triangles nor their vertices need reach the dense pass.
+   No result survives this draw and all uncertain triangles still clip. */
+static int draw_city_current(Stage *s,const JgsBatch *batch,
+    const float planes[6][4],const float guard[6][4],unsigned mask)
+{
+    /* Finite load-time batch bounds also certify every source index and
+       position. Larger/unvalidated batches and local-space props retain
+       the general clipper. The finest group contains 96 indices, so this
+       limit fits even alternating decisions in the 32-span scratch. */
+    if(!city_partial_enabled || !city_plan_active(s,planes) || !batch->n_vert ||
+       batch->n_vert>CITY_PLAN_VERTICES || batch->n_idx>32u*96u ||
+       !s->batch_bounds || !isfinite(s->batch_bounds[batch-s->batch].r) ||
+       !group_batch_indices_valid(s,batch))return 0;
+    StageIndexRuns direct={0};
+    const StageBatchBound *groups=NULL,*coarse=NULL;
+    unsigned step=STAGE_CLIP_GROUP_INDICES;
+    if(s->clip_groups && s->clip_groups[batch-s->batch]!=~0u) {
+        unsigned entry=s->clip_groups[batch-s->batch],ref=reference_group_count(s,batch);
+        if(refined_clipping && (entry&STAGE_CLIP_REFINED)) {
+            groups=s->group_bounds+(entry&~STAGE_CLIP_REFINED)+ref;step=96;
+            if(ref)coarse=s->group_bounds+(entry&~STAGE_CLIP_REFINED);
+        } else if(ref)groups=s->group_bounds+(entry&~STAGE_CLIP_REFINED);
+    }
+    if(!groups)direct=(StageIndexRuns){.span={{0,batch->n_idx}},.count=1,
+        .indices=batch->n_idx,.live_spans=1};
+    else {
+        signed char masks[32];unsigned count=(batch->n_idx+step-1)/step;
+        mesh_group_masks(s,guard,planes,groups,coarse,count,mask,masks);
+        for(unsigned g=0;g<count;g++) {
+            unsigned first=g*step,n=step;if(n>batch->n_idx-first)n=batch->n_idx-first;
+            profile.tested_groups++;
+            if(masks[g]<0){profile.rejected_groups++;continue;}
+            unsigned live=(mask&(unsigned)masks[g])!=0,index=direct.count;
+            if(!live)profile.accepted_groups++;
+            if(index && direct.span[index-1].first+direct.span[index-1].count==first &&
+               ((direct.live_spans>>(index-1))&1u)==live)direct.span[index-1].count+=n;
+            else {
+                direct.span[index]=(StageIndexSpan){first,n};direct.count++;
+                direct.live_spans|=live<<index;
+            }
+            direct.indices+=n;
+        }
+    }
+    draw_city_partial(s,batch,planes,guard,mask,&direct);return 1;
+}

@@ -38,6 +38,36 @@ class RenderBatchingTests(unittest.TestCase):
                     'int distance=stage_distance_object_result(s,i,test_parent_proofs);')
                 (tmp / 'stage.c').write_text('#define JGR_TEST_PARENT_PROOFS 1\n'
                     'static int test_parent_proofs=1;\n' + stage)
+            if name == 'stage_frustum':
+                stage = (ROOT / 'psp/src/stage.c').read_text()
+                needle = 'unsigned reused=stage_frustum_rejected(i,boxes!=NULL);'
+                self.assertEqual(stage.count(needle), 1)
+                stage = stage.replace(needle, needle +
+                    'if(reused==1)assert(!clip_math_sphere_visible(&p,o,o->r));'
+                    'if(reused==2)assert(boxes && !clip_math_box_visible(&p,boxes[i].center,boxes[i].extent));')
+                (tmp / 'stage.c').write_text('static int test_frustum_enabled=1;\n' + stage)
+                proof = (ROOT / 'psp/src/stage_frustum.inc').read_text()
+                needle = 'frustum_motion.active=0;'
+                self.assertEqual(proof.count(needle), 1)
+                proof = proof.replace(needle, needle + 'if(!test_frustum_enabled)return;')
+                needle = 'frustum_work[4]++;return stage_frustum_result(entry);'
+                self.assertEqual(proof.count(needle), 1)
+                proof = proof.replace(needle,
+                    'assert(stage_frustum_result(entry)==(!clip_math_box_visible(planes,center,extent) ? -1:'
+                    '(int)clip_math_box_guard(planes,center,extent,63)));' + needle)
+                (tmp / 'stage_frustum.inc').write_text(proof)
+            if name == 'stage_current_motion':
+                # Count the new path only in the host copy. The normal
+                # renderer remains the ordered visible-geometry oracle.
+                partial = (ROOT / 'psp/src/stage_partial_draw.inc').read_text()
+                needle = '    draw_city_partial(s,batch,planes,guard,mask,&direct);return 1;'
+                self.assertEqual(partial.count(needle), 1)
+                partial = partial.replace(needle,
+                    '    current_calls++;current_grouped+=groups!=NULL;'
+                    'current_plain+=groups==NULL;current_live+=direct.live_spans!=0;\n' + needle)
+                (tmp / 'stage_partial_draw.inc').write_text(
+                    'static unsigned current_calls,current_grouped,current_plain,current_live;\n' + partial)
+                (tmp / 'stage.c').write_text((ROOT / 'psp/src/stage.c').read_text())
             if name == 'stage_prepare':
                 # Compare identical current-frame inputs to the frozen old
                 # finalizer, including deferred guards and overflow paths.
@@ -228,6 +258,9 @@ class RenderBatchingTests(unittest.TestCase):
 
     def test_city_forward_distance_bounds_and_saved_views(self):
         self.fixture('stage_distance', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
+
+    def test_city_frustum_certificates_during_motion_and_transitions(self):
+        self.fixture('stage_frustum', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
 
     def test_city_group_rejection_preserves_visible_triangles_while_moving(self):
         self.fixture('stage_clip_rejection', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])

@@ -13,3 +13,8 @@ class CityPartialTests(unittest.TestCase):
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS for converted city banks')
         self.fixture('stage_partial_motion',[f'stage{i}.jgs' for i in (1,2,3)],['psp/src/citysky.c'])
+
+    def test_current_view_fallback_limits_and_moving_geometry(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS for converted city banks')
+        self.fixture('stage_current_motion',[f'stage{i}.jgs' for i in (1,2,3,5,6)],['psp/src/citysky.c'])

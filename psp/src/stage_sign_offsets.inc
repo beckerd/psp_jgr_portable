@@ -100,6 +100,7 @@ int stage_apply_sign_offsets(Stage *s)
         float normal[3];if(!stage_sign_normal(s,r,normal))return -1;
     }
     gfx_wait_idle();
+    stage_frustum_forget();
     point_cache_clear(s);
     StageBox *boxes=(void *)(visibility_arena+sizeof(StageVisibilityHeader));
     for(unsigned i=0;i<count;i++) {

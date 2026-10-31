@@ -108,6 +108,9 @@ static void runtime_log_checkpoint(const char *reason)
     {unsigned work[6];stage_prepare_reuse_totals(work);
      runtime_log("CITY_PREP_REUSE_TOTALS reason=%s requests=%u hits=%u builds=%u invalidations=%u reused_objects=%u reused_entries=%u all_states=1 lifetime=1\n",
          reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+    {unsigned work[6];stage_frustum_totals(work);
+     runtime_log("CITY_FRUSTUM_TOTALS reason=%s frames=%u object_queries=%u object_reject_hits=%u group_queries=%u group_hits=%u invalidations=%u all_states=1 lifetime=1\n",
+         reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
     {unsigned work[8];stage_replay_totals(work);
      runtime_log("CITY_REPLAY_TOTALS reason=%s lookups=%u hits=%u captures=%u rejected_captures=%u stored_bytes=%u avoided_entries=%u avoided_triangle_tests=%u avoided_clip_candidates=%u all_states=1 lifetime=1\n",
          reason,work[0],work[1],work[2],work[3],work[4],work[5],work[6],work[7]);}

@@ -141,6 +141,10 @@ void stage_city_hunt_dump(const Stage *,FILE *);
 #define STAGE_PREPARED_BYTES (14u*1024u)
 /* Bounded sector-candidate cache and counters, from the fixed GU budget. */
 #define STAGE_PREP_WORK_BYTES (3u*1024u)
+/* Conservative motion proofs share the fixed GU allocation budget. */
+#define STAGE_FRUSTUM_BYTES (16u*1024u)
+/* Frames, object queries/rejection hits, group queries/hits, invalidations. */
+void stage_frustum_totals(unsigned out[6]);
 typedef struct {
     unsigned frames,source_builds,source_hits,source_candidates,survivors;
     unsigned source_fallbacks,survivor_fallbacks,early_rejected,avoided_batches;

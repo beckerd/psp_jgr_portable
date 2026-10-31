@@ -27,7 +27,13 @@ static uint64_t admission_hash(void)
 }
 static void timeline(Stage *s,int enabled)
 {
+#ifdef JGR_TEST_FRUSTUM_TIMELINE
+    test_frustum_enabled=enabled;stage_frustum_forget();
+    stage_prepare_reuse_mode(0);stage_prepared_forget();
+    unsigned frustum_hits=frustum_work[2];
+#else
     stage_prepare_reuse_mode(enabled);stage_prepared_forget();
+#endif
     visibility_selection.valid=0;occlusion_idle_searches=occlusion_backoff=0;
     source_render.previous_special=source_render.special=0;
     stage_render_background(s,1);stage_set_visibility(1);stage_set_plane_occlusion(1);
@@ -40,6 +46,10 @@ static void timeline(Stage *s,int enabled)
     for(unsigned frame=0;frame<PREP_FRAMES;frame++) {
         float eye[3]={871.466553f,67.856567f,-907.988098f};float yaw=.296f;
         if(frame>=16){eye[0]=907.985107f;eye[2]=-924.453979f;yaw=.331f;}
+#ifdef JGR_TEST_FRUSTUM_TIMELINE
+        eye[0]+=.7f*frame;eye[2]-=.4f*frame;eye[1]+=sinf(frame*.04f)*2;
+        yaw+=frame>=24 && frame<40 ? sinf(frame*.3f)*.8f:frame*.004f;
+#endif
         float clip[16],planes[6][4],forward[3];camera(eye,yaw,clip,planes,forward);
         if(frame>=116){clip[0]=nextafterf(clip[0],INFINITY);float guard[6][4];clip_planes(clip,planes,guard);}
         unsigned sector=(frame>=40 ? 40:38)%source_render.h->sectors;
@@ -89,12 +99,21 @@ static void timeline(Stage *s,int enabled)
         }
     }
     unsigned work[6];stage_prepare_reuse_totals(work);
+#ifdef JGR_TEST_FRUSTUM_TIMELINE
+    assert(work[1]==before[1]);
+    if(enabled){assert(frustum_work[2]>frustum_hits);hits+=frustum_work[2]-frustum_hits;builds+=work[2]-before[2];}
+#else
     if(enabled){assert(work[1]-before[1]>70);hits+=work[1]-before[1];builds+=work[2]-before[2];}
     else assert(work[1]==before[1] && work[2]-before[2]>=PREP_FRAMES);
+#endif
     printf("prepare stage=%u reuse=%d requests=%u hits=%u builds=%u\n",source_render.h->stage,enabled,
         work[0]-before[0],work[1]-before[1],work[2]-before[2]);
 }
+#ifdef JGR_TEST_FRUSTUM_TIMELINE
+static int frustum_timeline_main(int argc,char **argv)
+#else
 int main(int argc,char **argv)
+#endif
 {
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
@@ -115,4 +134,5 @@ int main(int argc,char **argv)
         free(s.clip_groups);free(s.object_passes);if(!s.batch_bounds_borrowed)free(s.batch_bounds);free(s.prop_draw_cache);free(s.base);
     }
     printf("city preparation reuse checks passed: compared_frames=%u hits=%u builds=%u; geometry, materials, masks and actor cones exact\n",cases,hits,builds);
+    return 0;
 }

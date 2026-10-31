@@ -74,7 +74,7 @@ static int occlusion_backoff;
 static unsigned occlusion_idle_searches;
 static float occlusion_backoff_eye[3];
 static void stage_visibility_forget(const Stage *s)
-{stage_capture_forget();stage_prepared_forget();occlusion_backoff=0;occlusion_idle_searches=0;if(s && visibility_owner==s->base){visibility_owner=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;}}
+{stage_capture_forget();stage_prepared_forget();stage_frustum_forget();occlusion_backoff=0;occlusion_idle_searches=0;if(s && visibility_owner==s->base){visibility_owner=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;}}
 static void visibility_prepare_batches(const Stage *s)
 {
     if(!s->batch_bounds)return;
@@ -110,6 +110,7 @@ static unsigned visibility_hash(unsigned hash,const void *data,unsigned bytes)
 }
 int stage_visibility_load(Stage *s,const char *path)
 {
+    stage_frustum_forget();
     stage_prepared_forget();
     gfx_wait_idle();visibility_owner=NULL;visibility_early_boxes=0;stage_decal_bits=NULL;visibility_selection.valid=0;
     free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;

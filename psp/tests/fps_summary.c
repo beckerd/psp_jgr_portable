@@ -13,12 +13,13 @@ static char output[32768];static unsigned used,clock_reads,snapshots;
 static StageProfile stage_work;
 static StagePrepareProfile prepare_work;
 static StageDistanceProfile distance_work;
-static unsigned plan_work[6],prepare_reuse[6],replay_work[8];
+static unsigned plan_work[6],prepare_reuse[6],replay_work[8],frustum_work[6];
 void stage_profile_totals(StageProfile *out){*out=stage_work;snapshots++;}
 void stage_prepare_totals(StagePrepareProfile *out){*out=prepare_work;snapshots++;}
 void stage_distance_totals(StageDistanceProfile *out){*out=distance_work;snapshots++;}
 void stage_city_plan_totals(unsigned out[6]){memcpy(out,plan_work,sizeof plan_work);snapshots++;}
 void stage_prepare_reuse_totals(unsigned out[6]){memcpy(out,prepare_reuse,sizeof prepare_reuse);snapshots++;}
+void stage_frustum_totals(unsigned out[6]){memcpy(out,frustum_work,sizeof frustum_work);snapshots++;}
 void stage_replay_totals(unsigned out[8]){memcpy(out,replay_work,sizeof replay_work);snapshots++;}
 void stage_partial_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
 void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
@@ -66,6 +67,7 @@ int main(void)
     memset(&stage_work,0xff,sizeof stage_work);memset(&prepare_work,0xff,sizeof prepare_work);
     memset(plan_work,0xff,sizeof plan_work);memset(prepare_reuse,0xff,sizeof prepare_reuse);
     memset(replay_work,0xff,sizeof replay_work);
+    memset(frustum_work,0xff,sizeof frustum_work);
     memset(&distance_work,0xff,sizeof distance_work);
     StageProfile before_stage=stage_work;StagePrepareProfile before_prepare=prepare_work;
     StageDistanceProfile before_distance=distance_work;
@@ -73,9 +75,9 @@ int main(void)
     assert(!used && !snapshots && !clock_reads);
     char batch[LOG_BATCH_SIZE];log_batch=batch;runtime_log_checkpoint("pause");
     assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
-    assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==6);
+    assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
     const char *tags[]={"CITY_PLAN_TOTALS","STAGE_RENDER_TOTALS","STAGE_VERTEX_TOTALS","STAGE_CULL_TOTALS",
-        "STAGE_PROP_TOTALS","CITY_PREP_TOTALS","CITY_PREP_REUSE_TOTALS","CITY_REPLAY_TOTALS","CITY_DISTANCE_TOTALS"};
+        "STAGE_PROP_TOTALS","CITY_PREP_TOTALS","CITY_PREP_REUSE_TOTALS","CITY_REPLAY_TOTALS","CITY_DISTANCE_TOTALS","CITY_FRUSTUM_TOTALS"};
     for(unsigned i=0;i<sizeof tags/sizeof *tags;i++) {
         const char *line=strstr(output,tags[i]);assert(line);
         const char *end=strchr(line,'\n');assert(end && end-line<512);
@@ -88,16 +90,17 @@ int main(void)
     assert(!memcmp(&prepare_work,&before_prepare,sizeof prepare_work));
     assert(!memcmp(&distance_work,&before_distance,sizeof distance_work));
     assert(strstr(output,"object_tests=4294967295") && strstr(output,"batch_tests=4294967295"));
-    for(unsigned i=0;i<6;i++)assert(plan_work[i]==UINT_MAX && prepare_reuse[i]==UINT_MAX);
+    assert(strstr(output,"object_reject_hits=4294967295") && strstr(output,"group_hits=4294967295"));
+    for(unsigned i=0;i<6;i++)assert(plan_work[i]==UINT_MAX && prepare_reuse[i]==UINT_MAX && frustum_work[i]==UINT_MAX);
     for(unsigned i=0;i<8;i++)assert(replay_work[i]==UINT_MAX);
     assert(!runtime_log_queue.used && !log_batch_used && !clock_reads);
     unsigned before=used;runtime_log_checkpoint("exit");
-    assert(!strstr(output+before,"FPS_FRAME_SUMMARY") && snapshots==12);
+    assert(!strstr(output+before,"FPS_FRAME_SUMMARY") && snapshots==14);
     before=used;logfd=-1;runtime_log_checkpoint("unavailable");
-    assert(used==before && snapshots==12);logfd=1;
+    assert(used==before && snapshots==14);logfd=1;
     /* Safe-point time and the first resumed presentation remain excluded. */
     runtime_log_deferred=1;now+=2000000;present(1,now);now+=40000;present(1,now);
     fps_profile_summary(0,&s);assert(s.frames==125 && s.worst_us==100001);
-    assert(used==before && snapshots==12 && !clock_reads);log_batch=NULL;
+    assert(used==before && snapshots==14 && !clock_reads);log_batch=NULL;
     puts("summary-only FPS checks passed");return 0;
 }

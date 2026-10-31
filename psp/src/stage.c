@@ -38,6 +38,7 @@ static const Stage *fragment_owner;
 static void fragment_cache_init(const Stage *s);
 static void fragment_cache_forget(void);
 static void stage_prepared_forget(void);
+static void stage_frustum_forget(void);
 static void stage_capture_forget(void);
 static void point_cache_clear(const Stage *s);
 static void stage_plan_clear(const Stage *s);
@@ -284,6 +285,7 @@ static int stage_distance_surface(const Stage *,const float [][3],unsigned);
 #include "stage_visibility.inc"
 #include "stage_render.inc"
 #include "stage_distance.inc"
+#include "stage_frustum.inc"
 #include "stage_ped_proxy.inc"
 #include "stage_capture_state.inc"
 static void stage_prepared_forget(void)
@@ -322,6 +324,7 @@ static void stage_decal_end(unsigned current)
 
 static void prepare_batch_bounds(Stage *s)
 {
+    stage_frustum_forget();
     if(!s->h->n_batch || s->h->n_batch>16384)return;
     /* The unused tail of the resident command arena can own city bounds.
        It is outside every cached packet and lives until the city retires.
@@ -338,7 +341,12 @@ static void prepare_batch_bounds(Stage *s)
     for(unsigned i=0;i<s->h->n_batch;i++) {
         const JgsBatch *b=s->batch+i;StageBatchBound *bound=s->batch_bounds+i;
         *bound=(StageBatchBound){0,0,0,INFINITY};
-        if(!b->n_vert || b->vert_off>s->h->n_vert || b->n_vert>s->h->n_vert-b->vert_off)continue;
+        if(!b->n_vert || b->vert_off>s->h->n_vert || b->n_vert>s->h->n_vert-b->vert_off ||
+           b->idx_off>s->h->n_idx || b->n_idx>s->h->n_idx-b->idx_off)continue;
+        /* Dense current-view scratch uses local indices directly. Certify
+           them once while loading, before publishing a finite bound. */
+        const unsigned short *indices=stage_batch_indices(s,b);
+        for(unsigned j=0;j<b->n_idx;j++)if(indices[j]>=b->n_vert)goto next_bound;
         const JgsVert *vertices=stage_batch_vertices(s,b);
         float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
         for(unsigned j=0;j<b->n_vert;j++) {
@@ -681,6 +689,8 @@ static int stage_screen_group_mask(const Stage *s,const ClipMathPlanes *planes,c
     unsigned box=s->group_boxes ? s->group_boxes[b-s->group_bounds]:~0u;
     if(box==~0u)return stage_screen_bound_mask(planes,b);
     float center[3]={b->cx,b->cy,b->cz},extent[3];stage_group_unpack(box,extent);profile.mesh_bound_tests++;
+    if(frustum_motion.owner==s && frustum_motion.base==s->base)
+        return stage_frustum_group(1u+(unsigned)(b-s->group_bounds),planes,center,extent);
     if(!clip_math_box_visible(planes,center,extent))return -1;
     return (int)clip_math_box_guard(planes,center,extent,63);
 }
@@ -1255,6 +1265,7 @@ static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float plane
 #endif
         draw_indexed(s,vertices,indices,batch->n_idx);return;
     }
+    if(draw_city_current(s,batch,planes,guard,mask))return;
     draw_batch_clipped(s,batch,planes,guard,mask);
 }
 static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
@@ -1392,6 +1403,7 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
     int defer=boxes && s->h->n_obj<=STAGE_VISIBILITY_CACHE;
     stage_prepared.visible_count=0;stage_prepared.visible_valid=s->h->n_obj<=STAGE_VISIBILITY_CACHE;
     prep_profile.source_candidates+=source_count;
+    stage_frustum_begin(s,visible);
     ClipMathPlanes p;RenderMathState state;render_math_begin(&state);
     clip_math_prepare(&p,visible);clip_math_load(&p);
     for(unsigned at=0;at<source_count;at++) {
@@ -1399,11 +1411,17 @@ static void prepare_visibility(const Stage *s,const float visible[6][4],const fl
         const JgsObj *o=s->obj+i;
         int sky=s->sky_explicit ? (o->flags&JGS_O_SKY):o->r>=1500.f;
         if(sky || !stage_render_object(s,o)){objects[i]=-1;continue;}
+        unsigned reused=stage_frustum_rejected(i,boxes!=NULL);
+        if(reused) {
+            objects[i]=-1;
+            if(reused==2){profile.box_rejected++;prep_profile.early_rejected++;prep_profile.avoided_batches+=o->n_batch;}
+            continue;
+        }
         int distance=stage_distance_object_result(s,i,1);
         if(distance>0){objects[i]=-1;continue;}
-        objects[i]=clip_math_sphere_visible(&p,o,o->r) ? 0:-1;spheres++;
+        objects[i]=stage_frustum_object_sphere(i,&p,o,o->r) ? 0:-1;spheres++;
         if(objects[i]<0)continue;
-        if(boxes && !clip_math_box_visible(&p,boxes[i].center,boxes[i].extent)) {
+        if(boxes && !stage_frustum_object_box(i,&p,boxes+i)) {
             objects[i]=-1;profile.box_rejected++;prep_profile.early_rejected++;
             prep_profile.avoided_batches+=o->n_batch;continue;
         }
