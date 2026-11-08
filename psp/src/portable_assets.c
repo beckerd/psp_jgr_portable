@@ -68,6 +68,12 @@ static void save_root_init(void)
 static int save_directory_prepare(void);
 #endif
 static int assets_ready;
+static int setup_beta1_upgrade;
+/* Beta1's native-v1 manifest (main, 55f265f). This only selects setup copy;
+ * it never makes an older file or completion record valid for this build. */
+static int setup_is_beta1_upgrade(uint32_t crc)
+{return crc==0xb1827734u && crc!=JGR_ASSET_MANIFEST_CRC32;}
+#include "portable_setup_error.inc"
 static volatile int setup_exit_requested;
 void portable_assets_setup_request_exit(void)
 {
@@ -389,7 +395,7 @@ static int assets_init(PortableAssetsResult *r,
                        void (*progress)(unsigned,unsigned,const char *),int verified_install)
 {
     if(!r)return PORTABLE_ASSETS_IO;
-    memset(r,0,sizeof *r);assets_ready=0;app_root_length=0;
+    memset(r,0,sizeof *r);assets_ready=0;app_root_length=0;setup_beta1_upgrade=0;
 #ifdef __PSP__
     save_root_length=0;
 #endif
@@ -408,6 +414,7 @@ static int assets_init(PortableAssetsResult *r,
     uint32_t crc=0,metadata=0;unsigned bytes=0;
     int result=manifest_header(f,r);
     if(!result && (fseek(f,0,SEEK_SET) || crc_file(f,&crc,&bytes,MAX_MANIFEST_BYTES)))result=failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
+    if(!result)setup_beta1_upgrade=setup_is_beta1_upgrade(crc);
     if(!result && crc!=JGR_ASSET_MANIFEST_CRC32)result=failure(r,PORTABLE_ASSETS_IDENTITY,MANIFEST_NAME);
     /* The installer publishes this record only after successful validation.
        Rechecking 1,892 Memory Stick entries here costs over a minute and is
@@ -575,7 +582,7 @@ static const char *screen_content_label(const char *file)
     return "Graphics and level data";
 }
 static void screen_operation(const char *phase,const char *file,unsigned current,unsigned total,
-                             const char *unit,const char *label,const uint64_t *prepared_bytes)
+                             const char *unit,const char *label,const char *summary)
 {
     unsigned now=sceKernelGetSystemTimeLow();
     int changed=strcmp(screen_log_phase,phase)!=0;
@@ -589,8 +596,7 @@ static void screen_operation(const char *phase,const char *file,unsigned current
     if(total)snprintf(count,sizeof count,"%u / %u %s",current,total,unit);
     else snprintf(count,sizeof count,"Working...");
     screen_text(176,count);screen_bar(pct);
-    if(prepared_bytes)snprintf(count,sizeof count,"%llu MB prepared | %u%% of files",
-        (unsigned long long)(*prepared_bytes/1000000u),pct);
+    if(summary)snprintf(count,sizeof count,"%s",summary);
     else if(total)snprintf(count,sizeof count,"%u%% of %s",pct,unit);
     else snprintf(count,sizeof count,"This step has no time estimate.");
     screen_text(216,count);
@@ -774,11 +780,16 @@ static int screen_install_progress(const JgrInstallResult *r,void *user)
         "Preparing game assets","Verifying prepared assets","Finishing installation","Installation complete"};
     const char *phase=r->phase<sizeof phases/sizeof *phases?phases[r->phase]:"Preparing game assets";
     int converting=r->phase==JGR_INSTALL_PHASE_CONVERT;
+    char summary[64];
+    if(converting){
+        if(setup_beta1_upgrade)phase="Updating game assets";
+        snprintf(summary,sizeof summary,"%u existing files reused",r->reused);
+    }
     const char *label=(converting || r->phase==JGR_INSTALL_PHASE_SCAN ||
                       r->phase==JGR_INSTALL_PHASE_VERIFY)?screen_content_label(r->file):NULL;
     screen_operation(phase,r->file,r->phase_current,r->phase_total,
-                     converting?"files prepared":"files checked",label,
-                     converting?&r->completed_bytes:NULL);
+                     converting?(setup_beta1_upgrade?"files updated":"files prepared"):"files checked",label,
+                     converting?summary:NULL);
     return 1;
 }
 static void screen_install_error(int status)
@@ -823,6 +834,8 @@ void portable_assets_data_error(void)
 int portable_assets_bootstrap(void)
 {
     PortableAssetsResult result;
+    memset(&setup_error,0,sizeof setup_error);
+    setup_beta1_upgrade=0;
     /* Completed installs enter the game before touching the setup display,
        manifest, asset inventory, or setup log. The receipt already identifies
        the verified pack; removing it requests the full check below. */
@@ -849,6 +862,7 @@ int portable_assets_bootstrap(void)
             bundle_status=portable_bundle_prepare(app_root,&bundle);
         if(setup_exit_requested)return PORTABLE_ASSETS_CANCELLED;
         if(bundle_status<0){
+            setup_bundle_error(bundle_status);
 #ifdef __PSP__
             FILE *log=fopen("data/log/setup.log","a");
             if(log){fprintf(log,"APPLICATION status=%d detail=%s\n",bundle_status,
@@ -887,6 +901,7 @@ int portable_assets_bootstrap(void)
     PortableBundleResult bundle;
     int bundle_status=portable_bundle_prepare_progress(app_root,&bundle,screen_bundle_progress,NULL);
     if(bundle_status<0) {
+        setup_bundle_error(bundle_status);
         screen_log(portable_bundle_error(bundle_status),"EBOOT.PBP",0,0,1);
         screen_error("The application could not be prepared");
         screen_band(150,193);
@@ -908,12 +923,24 @@ int portable_assets_bootstrap(void)
         /* Never leave a trusted completion record behind while repair can
            replace files, even if power is lost before it finishes. */
         if(seal_invalidate()<0){
+            jgr_setup_error_set(&setup_error,PORTABLE_ASSETS_IO,"Cannot restart asset verification",
+                "Could not remove the previous verification record.",SEAL_NAME,
+                "Check that the Memory Stick is writable. Remove only data/cache/assets.checked, "
+                "then restart JGR to check and repair the game data.");
             screen_error("Could not reset asset verification");
             screen_background_free();return PORTABLE_ASSETS_IO;
         }
         char recipe[JGR_PORTABLE_PATH_MAX];JgrInstallResult installation;
-        screen_band(88,128);screen_text(96,"One-time game preparation");
-        screen_text(112,"File progress is not a time estimate.");
+        screen_band(88,128);
+        if(setup_beta1_upgrade){
+            screen_text(88,"Updating game data for Beta2");
+            screen_text(104,"Your existing files will be reused where possible.");
+            screen_text(120,"Your saved progress will be kept.");
+            screen_log("Beta1 to Beta2 upgrade",MANIFEST_NAME,0,0,1);
+        } else {
+            screen_text(96,"Preparing game data");
+            screen_text(112,"File progress is not a time estimate.");
+        }
         int install_status=portable_bundle_path(PORTABLE_BUNDLE_RECIPE,recipe,sizeof recipe);
         if(!install_status){
 #if JGR_SETUP_ME
@@ -929,6 +956,9 @@ int portable_assets_bootstrap(void)
             /* Installer has drained its CPU worker. The ME transport must
              * physically fence and unload before any executable handoff. */
             if(!jgr_setup_me_shutdown()){
+                jgr_setup_error_set(&setup_error,PORTABLE_ASSETS_IO,"Setup worker could not stop",
+                    NULL,NULL,"Restart the PSP and retry. If this continues, use the matching "
+                    "Prepare HTML on a computer and copy its generated data folder beside EBOOT.PBP.");
                 screen_worker_log(&installation,1);
                 screen_error("Waiting for the setup worker to stop");
                 screen_background_free();return PORTABLE_ASSETS_IO;
@@ -939,6 +969,7 @@ int portable_assets_bootstrap(void)
         else {memset(&installation,0,sizeof installation);install_status=JGR_INSTALL_PLAN;}
         if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}
         if(install_status<0) {
+            setup_install_error(install_status,&installation);
             char log_path[JGR_PORTABLE_PATH_MAX];
             if(!app_path(log_path,"data/log/setup.log")){
                 FILE *log=fopen(log_path,"a");if(log){fprintf(log,"SETUP status=%d file=%s detail=%s\n",install_status,installation.file,installation.detail);fclose(log);}
@@ -951,7 +982,12 @@ int portable_assets_bootstrap(void)
     }
 #endif
     if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}
-    if(status<0)screen_error(portable_assets_error(status));
+    if(status<0){
+        jgr_setup_error_set(&setup_error,status,portable_assets_error(status),NULL,result.file,
+            "Restart JGR to check and repair the game data. If preparation keeps failing, "
+            "use the matching Prepare HTML on a computer, then copy the generated data folder beside EBOOT.PBP.");
+        screen_error(portable_assets_error(status));
+    }
     else {
         screen_log("Assets ready",NULL,result.files,result.files,1);
         screen_band(150,232);

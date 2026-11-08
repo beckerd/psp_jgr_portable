@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GraffitiRender(unittest.TestCase):
-    def fixture(self, name, use_assets=False):
+    def fixture(self, name, use_assets=False, asset_names=None):
         with tempfile.TemporaryDirectory(prefix="jgr-paint-") as tmp:
             tmp = Path(tmp)
             stub = (ROOT / "psp/tests/render_stubs/pspgu.h").read_text()
@@ -28,6 +28,8 @@ class GraffitiRender(unittest.TestCase):
             subprocess.run(cmd, cwd=ROOT, check=True)
             assets = os.environ.get("JGR_TEST_ASSETS")
             args = [str(Path(assets) / f"walltags{i}.bin") for i in (1, 2, 3, 5, 6)] if assets and use_assets else []
+            if asset_names:
+                args = [str(Path(assets) / n) for n in asset_names]
             subprocess.run([str(exe), *args], cwd=ROOT, check=True, timeout=120)
 
 
@@ -36,6 +38,12 @@ class GraffitiRender(unittest.TestCase):
 
     def test_attached_paint_moving_camera_and_animation_bounds(self):
         self.fixture('graffiti_bounds')
+
+    def test_actual_attached_and_final_templates(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared game assets')
+        names = ['objectgraffiti.bin'] + [f'skatergraffiti{i:02d}.bin' for i in range(16)]
+        self.fixture('graffiti_special', asset_names=names + ['finalgraffiti.bin'])
 
 
 if __name__ == "__main__":

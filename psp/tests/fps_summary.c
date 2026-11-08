@@ -23,6 +23,11 @@ void stage_frustum_totals(unsigned out[6]){memcpy(out,frustum_work,sizeof frustu
 void stage_replay_totals(unsigned out[8]){memcpy(out,replay_work,sizeof replay_work);snapshots++;}
 void stage_partial_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
 void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+void chars_material_fast_totals(unsigned out[4]){memset(out,0,4*sizeof *out);}
+void chars_material_me_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+void ge_writeback_range_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
+void audio_player_spatial_totals(unsigned out[2]){memset(out,0,2*sizeof *out);}
+void kogane_house_visual_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
 static unsigned sceKernelGetSystemTimeLow(void){clock_reads++;return 0;}
 static int logfd=1,spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors;

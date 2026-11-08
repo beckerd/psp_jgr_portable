@@ -168,6 +168,7 @@ int main(int argc,char **argv)
         c.batch=(void *)(c.base+h->off_batches);c.verts=c.base+h->off_verts;c.idx=(void *)(c.base+h->off_idx);
         c.tex=(void *)(c.base+h->off_tex);c.motions=(void *)(c.base+h->off_motions);c.vert_stride=28;
         load_ped_native(&c,argv[file]);assert(ped_native_bank==&c);
+        assert(ped_native_validate(&c,ped_native_bytes));
         for(unsigned model=0;model<h->n_chars;model++) {
             chars_prepare_lod(&c,model);
             for(unsigned motion=0;motion<c.chars[model].nmotions;motion++)for(unsigned variant=0;variant<3;variant++) {

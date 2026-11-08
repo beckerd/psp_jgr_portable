@@ -1,0 +1,208 @@
+#include "savings_probe.h"
+#if JGR_SAVINGS_PROBE
+#include "audio.h"
+#include "me.h"
+#include "pedestrian_me.h"
+#include "crash.h"
+#include <pspkernel.h>
+#include <pspiofilemgr.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static const char *const names[SAVINGS_MODES]={
+    "normal","city_1000","city_800","city_600","existing_LOD_75pct",
+    "existing_LOD_50pct","city800_LOD50","hide_buildings","hide_city_scenery",
+    "hide_animated_houses","hide_pedestrian_visuals","hide_pickups",
+    "hide_world_arrows","hide_skate_mist_bubble","hide_city_draw_keep_prep",
+    "hide_actor_draw_keep_pose","hide_wall_graffiti"
+};
+typedef struct {
+    unsigned frames,first,last,elapsed,ge,vblank,ticks,peds,fallbacks,sky_cpu;
+    unsigned ped_wait,render_wait,traffic_wait,city_triangles;
+    unsigned cpu[FPS_CPU_PHASES],player[FPS_PLAYER_PHASES],detail[FPS_PLAYER_DETAILS];
+    unsigned render[FPS_RENDER_DETAILS],props[FPS_PROP_PHASES],work[FPS_CITY_WORK];
+    unsigned cpu_samples[SAVINGS_SAMPLES],elapsed_samples[SAVINGS_SAMPLES];
+    unsigned observer,observer_max;
+    float eye_drift2,clip_drift;
+    FpsProfileScene scene;
+} SavingsBlock;
+static struct {
+    SavingsBlock blocks[SAVINGS_BLOCKS];
+    unsigned requested,running,ready,saved,slot,error,at,age,stage;
+    unsigned frame,pending_block,pending_valid,reference_valid;
+    unsigned stops,timeouts,fallbacks,me_available,audio_enabled,ped_enabled;
+    float clip[16],reference_clip[16];
+    FpsProfileScene reference;
+    int io_error;
+} probe;
+typedef char SavingsBudget[(sizeof probe+sizeof names+256<=SAVINGS_PROBE_BYTES)?1:-1];
+
+/* Baseline, A, baseline, B ... baseline, B, baseline, A, baseline.
+   Each candidate has two independent, locally bracketed measurements. */
+static unsigned mode_at(unsigned block)
+{
+    if(!(block&1))return SAVINGS_NORMAL;
+    unsigned trial=block/2,n=SAVINGS_MODES-1;
+    return trial<n ? trial+1:2*n-trial;
+}
+unsigned savings_probe_mode(void){return probe.running ? mode_at(probe.at):SAVINGS_NORMAL;}
+int savings_probe_active(void){return probe.running || probe.requested;}
+int savings_probe_ready(void){return probe.ready;}
+int savings_probe_owns_frame(unsigned frame){return probe.pending_valid && probe.frame==frame;}
+static int health(int initial)
+{
+    MeProfile m;AudioMeProfile a;me_profile_snapshot(&m);audio_me_profile_read(&a);
+    if(initial) {
+        probe.stops=m.stops;probe.timeouts=a.timeouts;probe.fallbacks=a.fallbacks;
+        probe.me_available=m.available;probe.audio_enabled=a.enabled;
+        probe.ped_enabled=pedestrian_me_enabled();
+    }
+    return m.available && a.enabled && pedestrian_me_enabled() && m.stops==probe.stops &&
+        a.timeouts==probe.timeouts && a.fallbacks==probe.fallbacks;
+}
+void savings_probe_cancel(unsigned reason)
+{
+    if(!savings_probe_active())return;
+    probe.error=reason;probe.requested=probe.running=0;probe.ready=1;
+    /* Policies are getters, so every exit immediately restores normal rendering. */
+}
+void savings_probe_button(void)
+{
+    if(savings_probe_active()){savings_probe_cancel(1);return;}
+    if(probe.ready)return;
+    if(probe.saved==2){probe.ready=1;return;} /* retain failed capture for retry */
+    memset(&probe,0,sizeof probe);probe.requested=1;
+}
+void savings_probe_scene(unsigned frame,unsigned stage,int eligible,const float clip[16])
+{
+    probe.pending_valid=0;
+    if(!savings_probe_active())return;
+    /* The family mappings were audited for Kogane; don't silently apply
+       its category names to another city's different render records. */
+    if(!eligible || stage!=2 || (probe.stage && probe.stage!=stage)) {
+        savings_probe_cancel(4);return;
+    }
+    if(probe.requested) {
+        probe.stage=stage;
+        if(!health(1)){savings_probe_cancel(3);return;}
+        probe.requested=0;probe.running=1;
+    }
+    memcpy(probe.clip,clip,sizeof probe.clip);probe.frame=frame;
+    probe.pending_block=probe.at;probe.pending_valid=1;
+}
+void savings_probe_sample(const FpsProfileTotal *f,const FpsProfileScene *scene)
+{
+    if(!probe.running || !savings_probe_owns_frame(scene->frame) || probe.pending_block!=probe.at)return;
+    unsigned started=sceKernelGetSystemTimeLow();
+    /* Duplicate presentation callbacks must never count twice. */
+    probe.pending_valid=0;
+    if(f->frames!=1 || f->elapsed_us>2500000 || f->city_profile_frames!=1 || f->city_profile_errors) {
+        savings_probe_cancel(5);return;
+    }
+    if(!probe.reference_valid) {
+        probe.reference=*scene;memcpy(probe.reference_clip,probe.clip,sizeof probe.clip);probe.reference_valid=1;
+    }
+    float eye2=0,clip_drift=0;
+    for(unsigned k=0;k<3;k++){float d=scene->eye[k]-probe.reference.eye[k];eye2+=d*d;}
+    /* Clip matrix's rotational terms include camera pitch and lens changes.
+       Translation has its own world-space eye tolerance. */
+    for(unsigned k=0;k<12;k++)if((k&3)!=3) {
+        float d=fabsf(probe.clip[k]-probe.reference_clip[k]);if(d>clip_drift)clip_drift=d;
+    }
+    if(!isfinite(eye2) || !isfinite(clip_drift) || eye2>16.f || clip_drift>.02f || scene->zone!=probe.reference.zone) {
+        savings_probe_cancel(2);return;
+    }
+    if(++probe.age<=SAVINGS_WARMUP)return;
+    SavingsBlock *b=probe.blocks+probe.at;
+    if(!b->frames){b->first=scene->frame;b->scene=*scene;}
+    b->last=scene->frame;
+    b->elapsed+=f->elapsed_us;b->ge+=f->ge_us;b->vblank+=f->vblank_us;
+    b->ticks+=f->player_ticks;b->peds+=f->ped_drawn;b->fallbacks+=f->ped_fallbacks;b->sky_cpu+=f->sky_cpu;
+    b->ped_wait+=f->ped_wait_us;b->render_wait+=f->render_wait_us;b->traffic_wait+=f->traffic_wait_us;
+    b->city_triangles+=f->city_triangles;
+    unsigned cpu=0;
+    for(unsigned i=0;i<FPS_CPU_PHASES;i++){b->cpu[i]+=f->cpu_us[i];cpu+=f->cpu_us[i];}
+    for(unsigned i=0;i<FPS_PLAYER_PHASES;i++)b->player[i]+=f->player_us[i];
+    for(unsigned i=0;i<FPS_PLAYER_DETAILS;i++)b->detail[i]+=f->player_detail_us[i];
+    for(unsigned i=0;i<FPS_RENDER_DETAILS;i++)b->render[i]+=f->render_detail_us[i];
+    for(unsigned i=0;i<FPS_PROP_PHASES;i++)b->props[i]+=f->prop_us[i];
+    for(unsigned i=0;i<FPS_CITY_WORK;i++)b->work[i]+=f->city_work[i];
+    b->cpu_samples[b->frames]=cpu;b->elapsed_samples[b->frames]=f->elapsed_us;b->frames++;
+    if(eye2>b->eye_drift2)b->eye_drift2=eye2;
+    if(clip_drift>b->clip_drift)b->clip_drift=clip_drift;
+    if(b->frames==SAVINGS_SAMPLES) {
+        if(!health(0)){savings_probe_cancel(3);return;}
+        probe.age=0;if(++probe.at==SAVINGS_BLOCKS)savings_probe_cancel(0);
+    }
+    unsigned observer=sceKernelGetSystemTimeLow()-started;
+    b->observer+=observer;if(observer>b->observer_max)b->observer_max=observer;
+}
+static void values(FILE *out,const unsigned *v,unsigned count)
+{for(unsigned i=0;i<count;i++)fprintf(out,"%s%u",i?",":"",v[i]);}
+static double cpu_ms(const SavingsBlock *b)
+{double v=0;for(unsigned i=0;i<FPS_CPU_PHASES;i++)v+=b->cpu[i];return b->frames ? v/(1000.*b->frames):0;}
+int savings_probe_save(void)
+{
+    if(!probe.ready)return 0;
+    char path[80],temporary[88];struct stat info;unsigned slot;
+    probe.io_error=0;int ok=1;
+    for(slot=1;slot<1000;slot++) {
+        snprintf(path,sizeof path,"data/log/savings_%03u.txt",slot);
+        if(stat(path,&info)<0){if(errno!=ENOENT){ok=0;probe.io_error=errno;}break;}
+    }
+    if(slot==1000){ok=0;probe.io_error=ENOSPC;}
+    snprintf(temporary,sizeof temporary,"%s.tmp",path);
+    FILE *out=ok ? fopen(temporary,"wb"):NULL;
+    if(!out){ok=0;if(!probe.io_error)probe.io_error=errno;}
+    if(out) {
+        fprintf(out,"JGR_SAVINGS version=1 build=%s stage=%u\n",crash_build_id(),probe.stage);
+        fprintf(out,"METHOD blocks=%u warmup=%u samples=%u live_simulation=1 ME_unchanged=1 reverse_repeat=1 bracketed_baseline=1 io_after_test=1\n",SAVINGS_BLOCKS,SAVINGS_WARMUP,SAVINGS_SAMPLES);
+        fputs("LIMITS fixed_camera_live_actors=1 visual_removal_is_upper_bound=1 ranges_are_forward_whole_bounds=1 lod_uses_existing_pairs=1 empty_far_models_may_disappear=1 no_building_LOD_generated=1 city_draw_test_retains_preparation=1 no_world_arrows_keeps_attached_arrows=1 effect_test_keeps_arrows_pickups_attached_paint=1 cpu_wall_includes_preemption_and_ME_waits=1 presentation_can_overlap_next_logic=1 no_additive_savings_assumption=1\n",out);
+        fprintf(out,"LAYOUT cpu=%u player=%u player_detail=%u render=%u props=%u city_work=%u\n",FPS_CPU_PHASES,FPS_PLAYER_PHASES,FPS_PLAYER_DETAILS,FPS_RENDER_DETAILS,FPS_PROP_PHASES,FPS_CITY_WORK);
+        fprintf(out,"HEALTH available=%u audio=%u pedestrian_ME=%u initial_stops=%u initial_timeouts=%u initial_fallbacks=%u\n",probe.me_available,probe.audio_enabled,probe.ped_enabled,probe.stops,probe.timeouts,probe.fallbacks);
+        fprintf(out,"VIEW zone=%d player=%.9g,%.9g,%.9g eye=%.9g,%.9g,%.9g clip=",probe.reference.zone,probe.reference.position[0],probe.reference.position[1],probe.reference.position[2],probe.reference.eye[0],probe.reference.eye[1],probe.reference.eye[2]);
+        for(unsigned i=0;i<16;i++)fprintf(out,"%s%.9g",i?",":"",probe.reference_clip[i]);
+        fputc('\n',out);
+        for(unsigned i=0;i<SAVINGS_MODES;i++)fprintf(out,"MODE id=%u name=%s kind=%s\n",i,names[i],i==0?"baseline":i<=SAVINGS_COMBINED?"candidate":"ceiling");
+        for(unsigned i=0;i<SAVINGS_BLOCKS;i++) {
+            const SavingsBlock *b=probe.blocks+i;if(!b->frames)continue;
+            fprintf(out,"BLOCK index=%u mode=%u frames=%u first=%u last=%u elapsed_us=%u ge_us=%u vblank_us=%u ticks=%u peds=%u fallbacks=%u sky_cpu=%u ped_wait_us=%u render_wait_us=%u traffic_wait_us=%u city_triangles=%u observer_us=%u observer_max_us=%u eye_drift2=%.9g clip_drift=%.9g cpu_us=",i,mode_at(i),b->frames,b->first,b->last,b->elapsed,b->ge,b->vblank,b->ticks,b->peds,b->fallbacks,b->sky_cpu,b->ped_wait,b->render_wait,b->traffic_wait,b->city_triangles,b->observer,b->observer_max,b->eye_drift2,b->clip_drift);
+            values(out,b->cpu,FPS_CPU_PHASES);fputs(" player_us=",out);values(out,b->player,FPS_PLAYER_PHASES);
+            fputs(" player_detail_us=",out);values(out,b->detail,FPS_PLAYER_DETAILS);
+            fputs(" render_us=",out);values(out,b->render,FPS_RENDER_DETAILS);
+            fputs(" props_us=",out);values(out,b->props,FPS_PROP_PHASES);fputs(" city_work=",out);values(out,b->work,FPS_CITY_WORK);
+            fputs(" cpu_samples_us=",out);values(out,b->cpu_samples,b->frames);
+            fputs(" elapsed_samples_us=",out);values(out,b->elapsed_samples,b->frames);fputc('\n',out);
+        }
+        /* These local deltas are evidence, not a confidence claim. The host
+           report checks both repeats and neighboring baseline instability. */
+        for(unsigned i=1;i+1<SAVINGS_BLOCKS;i+=2) {
+            const SavingsBlock *a=probe.blocks+i-1,*b=probe.blocks+i,*c=probe.blocks+i+1;
+            if(a->frames!=SAVINGS_SAMPLES || b->frames!=SAVINGS_SAMPLES || c->frames!=SAVINGS_SAMPLES)continue;
+            fprintf(out,"PAIR block=%u mode=%u cpu_saved_ms=%.6f baseline_drift_ms=%.6f baseline_cpu_ms=%.6f test_cpu_ms=%.6f\n",i,mode_at(i),.5*(cpu_ms(a)+cpu_ms(c))-cpu_ms(b),fabs(cpu_ms(a)-cpu_ms(c)),.5*(cpu_ms(a)+cpu_ms(c)),cpu_ms(b));
+        }
+        fprintf(out,"END complete=%u error=%u completed_blocks=%u errors=0_complete,1_cancelled,2_view_moved,3_ME_changed,4_gameplay_changed,5_bad_sample\n",!probe.error && probe.at==SAVINGS_BLOCKS,probe.error,probe.at);
+        if(fflush(out) || ferror(out)){ok=0;probe.io_error=errno;}
+        if(fclose(out)){ok=0;probe.io_error=errno;}
+        if(ok && rename(temporary,path)){ok=0;probe.io_error=errno;}
+        char cwd[256];const char *drive=getcwd(cwd,sizeof cwd) && !strncmp(cwd,"ef0:",4) ? "ef0:":"ms0:";
+        if(ok && sceIoSync(drive,0)<0){ok=0;probe.io_error=EIO;}
+    }
+    probe.slot=slot;probe.saved=ok?1:2;probe.ready=0;return ok;
+}
+void savings_probe_status(char *out,unsigned bytes)
+{
+    if(probe.running)snprintf(out,bytes,"TEST %u/%u %s",probe.at+1,SAVINGS_BLOCKS,names[mode_at(probe.at)]);
+    else if(probe.requested)snprintf(out,bytes,"TEST STARTING - HOLD STILL");
+    else if(probe.saved==2)snprintf(out,bytes,"TEST WRITE FAILED (%d) - TRIANGLE RETRIES",probe.io_error);
+    else if(probe.saved)snprintf(out,bytes,"TEST %03u %s - TRIANGLE: AGAIN",probe.slot,
+        probe.error==2?"MOVED / SAVED":probe.error==3?"ME OFF/CHANGED / SAVED":
+        probe.error==4?"GAMEPLAY CHANGED / SAVED":probe.error==5?"BAD SAMPLE / SAVED":
+        probe.error?"STOPPED / SAVED":"SAVED");
+    else snprintf(out,bytes,"TRIANGLE: SAVINGS TEST (~2 MIN) - KOGANE");
+}
+#endif

@@ -82,6 +82,48 @@ bytes. The EBOOT includes the game, on-device installer, project helper modules,
 conversion instructions and required runtime notices. No separate PRX files
 or disc-extracted game assets belong in the public release folder.
 
+The game Makefile includes `psp/src/runtime_optimizations.h` in ordinary and
+profiling builds. It enables city mesh reduction, cached and partial clipping,
+opaque material ordering and palette upload trimming alongside the existing
+prop, visibility and rendering caches. These settings no longer require a
+private `JGR_EXTRA_CFLAGS` command. Explicit `-DJGR_...=0` flags can still select
+reference paths for testing. World rendering remains native 480x272; diagnostic
+probes and detailed timing remain off by default. Startup records the effective
+settings in `RENDER_OPTIMIZATIONS` in `data/log/jgr_log.txt`.
+
+City loading also reverses converter subdivision for 2,398 source-verified
+objects across the five city banks, plus nine Grind Square light strips.
+This restores authored triangles without changing LOD selection, materials,
+animation, graffiti offsets or the moving-camera guard clipper. Reconstruction
+runs once during loading, reuses owned geometry storage (including fragmented
+pages), and protects shared vertex/index ranges. Unexpected geometry is left
+intact; each streamed object commits only after its whole result validates.
+`NATIVE_STREAM` and `LIGHT_MESH` record completion at load time. Existing
+prepared data works without conversion; Kogane's separate eight-triangle
+water restoration remains enabled.
+
+Pedestrian bank loading also repacks strip joins in memory, keeping each
+visible triangle's order, winding and last vertex. Each material group retains
+its original indices or uses a shorter strip/triangle list. The CPU and ME
+renderers share the resulting immutable plans, with no per-frame repacking or
+additional draw calls. Existing JPN1 files remain compatible; temporary
+workspace allocation failure leaves the validated original geometry intact.
+
+Independent source references and the sanitizer regression suite can be run
+with locally extracted game data:
+
+```sh
+python3 decompile/tools/native_mesh_reference.py --source /path/to/extracted \
+  --assets /path/to/data/assets --out build/native-reference
+JGR_TEST_ASSETS=/path/to/data/assets JGR_NATIVE_REFERENCE=build/native-reference \
+  python3 -m unittest psp.tests.test_native_mesh psp.tests.test_water_mesh
+```
+
+These check source positions, UVs and winding, intentional sign offsets,
+unchanged neighboring geometry, allocation failures, both memory layouts,
+and moving-camera clipping. Geometry totals include near/far alternatives;
+they are not per-frame triangle counts or a substitute for hardware FPS tests.
+
 ### Game executable and temporary converter
 
 The application packages the game in EBOOT's `DATA.PSP` section. When the prepared

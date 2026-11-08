@@ -67,6 +67,9 @@ class FpsProfileTests(unittest.TestCase):
     def test_city_and_effect_details_reconcile_latch_and_reject_invalid_samples(self):
         self.run_case('render_detail')
 
+    def test_house_details_sample_one_in_eight_frames_and_preserve_both_passes(self):
+        self.run_case('house_detail')
+
     def test_slowest_full_windows_survive_recent_history_wrap(self):
         self.run_case('slow')
 

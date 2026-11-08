@@ -24,6 +24,7 @@ void stage_reduce_city_mesh(Stage *s,unsigned out[6])
     for(unsigned i=0;i<s->h->n_batch;i++) {
         const JgsBatch *b=s->batch+i;
         if(stage_batch_alpha(s,b) || stage_water_texture(s,b->tex))admit[i]|=2;
+        if(s->native_mesh_batches && (s->native_mesh_batches[i>>3]&(1u<<(i&7))))admit[i]|=2;
         out[0]+=b->n_idx/3;out[2]+=b->n_vert;
     }
     gfx_wait_idle();stage_forget_commands();stage_prepared_forget();visibility_selection.valid=0;

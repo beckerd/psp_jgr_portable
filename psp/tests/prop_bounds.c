@@ -98,7 +98,7 @@ static void check_unknown(void)
     CharBindBound b={0};chars_prop_bounds_mode(1);float p[6][4]={{0,0,0,-100}};
     assert(chars_bind_bound_visible(&b,p,0));
     Fixture f;Chars c={0};synthetic(&c,&f);float root[16];m_ident(root);
-    c.chars[0].nbones=2;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
+    c.chars[0].nbones=c.h->n_bones+1;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
     c.chars[0].nbones=1;root[12]=1;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
     root[12]=0;f.vertices[0].x=INFINITY;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
 }

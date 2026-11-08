@@ -177,6 +177,14 @@ static int notify(Installer *s)
 {
     if(s->result->status)return s->result->status;
     if(audio_poll(s))return s->result->status;
+    /* SCAN/VERIFY count the whole inventory. CONVERT counts only outputs
+     * that need writing, including repairs and asynchronously copied audio.
+     * Recompute after polling so companions and newly reused dependencies
+     * cannot leave the displayed count stale. */
+    if(s->result->phase==JGR_INSTALL_PHASE_CONVERT){
+        s->result->phase_current=s->result->written;
+        s->result->phase_total=s->result->total-s->result->reused-s->result->missing;
+    }
     return !s->progress || s->progress(s->result,s->user)?0:fail(s,JGR_INSTALL_CANCELLED,NULL);
 }
 static int phase(Installer *s,unsigned value,unsigned current,unsigned total)
@@ -577,7 +585,6 @@ static int audio_poll(Installer *s)
         s->verified_files[task->tag/8]|=(unsigned char)(1u<<(task->tag%8));
         s->audio_pending[task->tag/8]&=(unsigned char)~(1u<<(task->tag%8));
         s->result->written++;s->result->completed_bytes+=task->bytes;
-        s->result->phase_current=s->result->written+s->result->reused;
         s->result->pipeline.published++;s->audio_published++;
     }
     /* Once the batch is published there is no reason to pin the clone,
@@ -1063,6 +1070,8 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
     result->required_bytes=required;
     if(result->missing && !allow_incomplete){status=fail(&s,JGR_INSTALL_INCOMPLETE,"This build does not yet convert every required asset");goto done;}
     if(needed) {
+        /* Preflight failures must not name the last asset from the scan. */
+        result->file[0]=0;
         if(phase(&s,JGR_INSTALL_PHASE_SPACE,0,1)){status=result->status;goto done;}
         int space=capacity(&s,required);
         if(space){status=fail(&s,space>0?JGR_INSTALL_SPACE:JGR_INSTALL_IO,"Cannot reserve space for generated assets");goto done;}
@@ -1073,6 +1082,8 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             if(found){status=fail(&s,JGR_INSTALL_DISC,found==2?"Keep only one supported GDI beside EBOOT.PBP":"Place the supported GDI and its tracks beside EBOOT.PBP");goto done;}
             gdi=selected;
         }
+        const char *disc_name=strrchr(gdi,'/');disc_name=disc_name?disc_name+1:gdi;
+        snprintf(result->file,sizeof result->file,"%s",disc_name);
         if(jgr_disc_open(&s.disc,gdi,result->detail,sizeof result->detail)<0){status=fail(&s,JGR_INSTALL_DISC,NULL);goto done;}
         jgr_stage_mips_cache_begin(s.disc);
         jgr_stage_texture_capture(s.disc,jgr_stage_mips_capture,NULL);
@@ -1090,7 +1101,6 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             jgr_models_cache_begin(s.disc);
             if(s.audio_worker){
                 result->phase=JGR_INSTALL_PHASE_CONVERT;
-                result->phase_current=result->written+result->reused;result->phase_total=result->total;
                 jgr_copy_worker_pause(s.audio_worker,0);
             }
         }
@@ -1103,7 +1113,6 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             if(s.audio_pending && (s.audio_pending[i/8]&(1u<<(i%8))))continue;
             strcpy(result->file,r.name);
             result->phase=JGR_INSTALL_PHASE_CONVERT;
-            result->phase_current=result->written+result->reused;result->phase_total=result->total;
             if(notify(&s)){status=result->status;goto done;}
             /* This run has already hashed every byte. Later same-size media
              * changes are an accepted installer trade-off; a repair run
@@ -1231,7 +1240,7 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             if(publish_failed){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             if(r.op==JGR_INSTALL_COPY){result->copy.publish_us+=(uint32_t)(copy_clock()-copy_finished);result->copy.files++;}
             s.verified_files[i/8]|=(unsigned char)(1u<<(i%8));
-            result->written++;result->completed_bytes+=r.bytes;result->phase_current=result->written+result->reused;
+            result->written++;result->completed_bytes+=r.bytes;
             if(s.work){s.work->completed++;s.work->bytes+=r.bytes;s.work=NULL;}
             if(notify(&s)){status=result->status;goto done;}
         }

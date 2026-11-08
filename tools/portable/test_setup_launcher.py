@@ -86,13 +86,18 @@ static int scenario,exit_requested,me_stops,crash_stops,waited,deleted,heap_live
 static int deleted_callbacks,unregistered,power_ticks,setup_started,setup_joined,in_start;
 static int (*setup_entry)(SceSize,void*);
 static JgrSetupModuleArgs setup_args;
+static JgrSetupError converter_error;
 void __libcglue_init(int argc,char **argv){assert(argc==1&&!strcmp(argv[0],"ms0:/PSP/GAME/JGR/EBOOT.PBP"));heap_live=1;init_calls++;}
-void __libcglue_deinit(void){assert(heap_live&&me_stops==3&&crash_stops==3);assert(scenario==3||scenario==4||scenario==5||waited);heap_live=0;}
+void __libcglue_deinit(void){assert(heap_live&&me_stops==3&&crash_stops==3);assert(scenario==3||scenario==4||scenario==5||waited);memset(&converter_error,0xee,sizeof converter_error);heap_live=0;}
 void portable_assets_setup_request_exit(void){exit_requested=1;}
 int portable_assets_setup_exiting(void){return exit_requested;}
 void portable_assets_setup_tick(void){}
 int portable_assets_chdir_application(const char *p){assert(!strcmp(p,"ms0:/PSP/GAME/JGR"));return scenario==5?-5:0;}
-int portable_assets_bootstrap(void){assert(heap_live&&!in_start);if(scenario==2)exit_requested=1;return scenario==1?-8:0;}
+int portable_assets_bootstrap(void){assert(heap_live&&!in_start);if(scenario==2)exit_requested=1;
+ jgr_setup_error_set(&converter_error,-3,"Unsupported or modified disc image",
+ "Unsupported game revision; expected USA V1.005","track03.bin","Use Jet Grind Radio USA, MK-51058, V1.005.");
+ return scenario==1?-8:0;}
+const JgrSetupError *portable_assets_setup_error(void){assert(heap_live);return &converter_error;}
 int jgr_setup_me_shutdown(void){assert(heap_live&&module_stop(0,0)<0);return ++me_stops>=3;}
 unsigned jgr_setup_me_handoff(void){assert(heap_live&&me_stops==3&&crash_stops==3&&!callbacks_running);return JGR_ME_POWER_RETIRED;}
 int crash_shutdown(void){assert(me_stops==3&&heap_live);return ++crash_stops>=3?0:-1;}
@@ -125,7 +130,8 @@ int main(int argc,char **argv){
  if(scenario==6){power_event(0,PSP_POWER_CB_RESUME_COMPLETE,0);assert(clock_resumed);callbacks_running=1;callbacks(0,0);assert(!clock_resumed&&callbacks_ready&&deleted_callbacks==2&&unregistered==1&&power_ticks==1);return 0;}
  volatile int result=JGR_SETUP_PENDING;
  volatile unsigned handoff=0;
- JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,"ms0:/PSP/GAME/JGR",&result,&handoff};
+ JgrSetupError error={0};
+ JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,"ms0:/PSP/GAME/JGR",&result,&handoff,&error};
  if(scenario==7){args.abi=0;assert(module_start(sizeof args,&args)<0&&!init_calls);return 0;}
  in_start=1;assert(module_start(sizeof args,&args)==0);in_start=0;
  assert(!heap_live&&!init_calls);
@@ -133,6 +139,8 @@ int main(int argc,char **argv){
  assert(setup_started==1&&active&&result==JGR_SETUP_PENDING&&module_stop(0,0)<0);
  assert(setup_entry(sizeof setup_args,&setup_args)==0);
  assert(handoff==JGR_ME_POWER_RETIRED);
+ if(scenario==1){assert(error.code==-3&&!strcmp(error.detail,"Unsupported game revision; expected USA V1.005"));assert(!strcmp(error.file,"track03.bin"));}
+ else assert(!error.title[0]);
  if(scenario==10||scenario==11){assert(module_stop(0,0)==(scenario==10?-20:-21)&&setup_thread==8);return 0;}
  assert(!heap_live&&!active&&module_stop(0,0)==0);
  assert(result==(scenario==0?0:scenario==1?-8:scenario==2?PORTABLE_ASSETS_CANCELLED:scenario==3?-3:scenario==4?-4:-5));

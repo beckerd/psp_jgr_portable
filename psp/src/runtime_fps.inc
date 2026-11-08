@@ -126,7 +126,15 @@ static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,
     runtime_log("FPS_CPU_PROPS kind=%s reason=%s stage=%u serial=%u remainder_ms=%.3f placed_ms=%.3f traffic_draw_ms=%.3f doors_barriers_ms=%.3f other_scenery_ms=%.3f combat_ms=%.3f subset_of=props_ms\n",
         kind,reason,stage,serial,o[FPS_PROP_REMAINDER]*per_frame,o[FPS_PROP_PLACED]*per_frame,
         o[FPS_PROP_TRAFFIC]*per_frame,o[FPS_PROP_DOORS_BARRIERS]*per_frame,
-        o[FPS_PROP_OTHER_SCENERY]*per_frame,o[FPS_PROP_COMBAT]*per_frame);
+        (o[FPS_PROP_OTHER_SCENERY]+o[FPS_PROP_KOGANE_HOUSE]+o[FPS_PROP_KOGANE_COVER]+o[FPS_PROP_STREET])*per_frame,o[FPS_PROP_COMBAT]*per_frame);
+    runtime_log("FPS_SCENERY kind=%s reason=%s stage=%u serial=%u kogane_house_ms=%.3f kogane_cover_ms=%.3f street_props_ms=%.3f other_ms=%.3f subset_of=other_scenery_ms disjoint=1 house_includes_prefetch=1\n",
+        kind,reason,stage,serial,o[FPS_PROP_KOGANE_HOUSE]*per_frame,o[FPS_PROP_KOGANE_COVER]*per_frame,
+        o[FPS_PROP_STREET]*per_frame,o[FPS_PROP_OTHER_SCENERY]*per_frame);
+    {const uint64_t *h=t->render_detail_us+FPS_RENDER_HOUSE_BASE;
+     double scale=t->house_profile_frames ? .001/t->house_profile_frames:0.;unsigned reads=0;
+     for(unsigned i=FPS_RENDER_HOUSE_BASE;i<FPS_RENDER_DETAILS;i++)reads+=2*t->render_detail_calls[i];
+     runtime_log("FPS_HOUSE_DETAIL kind=%s reason=%s stage=%u serial=%u sampled_frames=%u period=%u other_ms=%.3f pose_ms=%.3f bounds_ms=%.3f material_ms=%.3f skin_ms=%.3f sort_ms=%.3f clip_submit_ms=%.3f cache_ms=%.3f clock_reads=%u unit=ms_per_sampled_frame disjoint=1\n",
+        kind,reason,stage,serial,t->house_profile_frames,FPS_HOUSE_SAMPLE_PERIOD,h[0]*scale,h[1]*scale,h[2]*scale,h[3]*scale,h[4]*scale,h[5]*scale,h[6]*scale,h[7]*scale,reads);}
     c=t->cpu_us;
     runtime_log("FPS_CPU_CROWD kind=%s reason=%s stage=%u serial=%u city_prepare_ms=%.3f proxies_ms=%.3f occlusion_ms=%.3f pose_prepare_ms=%.3f ped_queue_ms=%.3f npc_draw_ms=%.3f ped_submit_ms=%.3f ped_drawn=%u city_triangles=%u sky_me=%u sky_cpu=%u\n",
         kind,reason,stage,serial,c[FPS_CPU_CITY_PREP]*per_frame,c[FPS_CPU_PED_PROXIES]*per_frame,

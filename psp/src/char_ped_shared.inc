@@ -1,5 +1,5 @@
-/* Native pedestrian adapter: source cache definitions and authored strips
-   survive conversion. Only the GE's interleaved output format is adapted.
+/* Native pedestrian adapter: source cache definitions and ordered triangles
+   survive conversion. GE vertex format and strip joins are adapted once.
    Model plans/indices occupy pinned existing GE pages; posed output belongs
    to this frame. No sidecar access or allocation from the heap during play. */
 #include "char_ped_native.h"
@@ -131,6 +131,7 @@ static int ped_native_sibling(char *out,unsigned capacity,const char *path)
     if(!suffix || (strcmp(suffix,"_compact.jgc") && strcmp(suffix,".jgc")))return 0;
     unsigned prefix=suffix-path;memcpy(out,path,prefix);strcpy(out+prefix,"_native.jpn");return 1;
 }
+#include "char_ped_repack.inc"
 static void load_ped_native(Chars *c,const char *path)
 {
     char sidecar[512];if(!ped_native_sibling(sidecar,sizeof sidecar,path))return;
@@ -144,6 +145,7 @@ static void load_ped_native(Chars *c,const char *path)
     if(!fseek(f,0,SEEK_END))length=ftell(f);
     if(length>0 && length<=PED_NATIVE_FILE_BYTES && !fseek(f,0,SEEK_SET) &&
        fread(ped_native_file,1,(unsigned)length,f)==(unsigned)length && ped_native_validate(c,(unsigned)length)) {
+        ped_native_repack();
         ped_native_bank=c;ped_native_bytes=(unsigned)length;ped_native_status=2;
     }
     fclose(f);

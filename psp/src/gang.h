@@ -95,6 +95,7 @@ typedef struct {
         RivalTerrain terrain;
     } sniper;
     struct {int delay,arc[3],yaw[3];float scale,frame;unsigned texture;} denki;
+    struct {int turn_action;float start_yaw;} patcar;
     }; /* Mutually exclusive actor controllers; no larger member pool. */
     float off[3], pos[3], yaw, frame;
     int flags, motion;

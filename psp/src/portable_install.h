@@ -39,6 +39,8 @@ typedef struct {
     unsigned total,available,written,reused,missing;
     uint64_t completed_bytes,required_bytes;
     char file[192],detail[192];
+    /* CONVERT counts newly written outputs / outputs needing preparation;
+     * SCAN and VERIFY count all entries, including reused files. */
     unsigned phase,phase_current,phase_total;
     JgrInstallCopyStats copy;
     JgrInstallPipelineStats pipeline;

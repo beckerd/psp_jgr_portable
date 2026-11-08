@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "charanim.h"
+#include "fps_render_detail.h"
 #include "asset_progress.h"
 #ifdef JGR_CHAR_ALLOC_LIMIT
 static int char_limit_active;
@@ -208,6 +209,7 @@ static void preparation_begin(void);
 static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
 static void forget_material_cache(const Chars *c);
+static void forget_prop_me(const Chars *c);
 static void material_cache_frame_end(void);
 static void forget_ped_shared(const Chars *c);
 static void forget_traffic_locals(const Chars *c);
@@ -217,6 +219,7 @@ static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
     if(me_visual.active)visual_fence();
+    forget_prop_me(c);
     actor_me_drain();
     forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
@@ -290,8 +293,11 @@ void chars_cel_mixed_profile(unsigned out[3])
 void chars_cel_shared_profile(unsigned out[3])
 {out[0]=cel_shared_cut_triangles;out[1]=cel_shared_cut_triangles*5u;out[2]=cel_shared_cut_triangles*2u;
  cel_shared_cut_triangles=0;}
+static unsigned render_frame_serial;
+unsigned chars_frame_serial(void){return render_frame_serial;}
 void chars_frame_begin(void)
 {
+    if(!++render_frame_serial)++render_frame_serial;
     chars_final_ge_normal_frame_begin();
     final_cel_packet_frame_begin();
     chars_final_floor_clip(NULL,NULL);
@@ -742,6 +748,7 @@ void chars_spray_hud_lighting(int enabled){spray_hud_lighting=enabled;}
 void chars_environment_view(const float *view){memcpy(environment_view,view,sizeof environment_view);}
 
 #include "char_material_cache.inc"
+#include "char_prop_me.inc"
 #include "char_prop_work.inc"
 #include "char_final_vertex.inc"
 #include "char_final_indexed.inc"
@@ -2165,24 +2172,38 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     const JgcChar *ch=&c->chars[ci];float (*mats)[16]=material_matrices;
     final_indexed_begin(c,ch);
     if (ch->nbones>CHAR_RENDER_MAX_BONES || c->vert_stride<28) return;
+    int cached;
+    {FPS_RENDER_DETAIL(cache_detail,FPS_RENDER_HOUSE_CACHE);
+    cached=material_fast_enabled && material_fast_active && material_resident_enabled && ge_packets_active && only_pass>=0 && alpha==1.f &&
+        !poses && !batch_planes && !background_planes && !final_floor_bank &&
+        (!world_planes || world_planes==material_planes) && material_cached_pass(c,ch,plan,(unsigned)only_pass);
+    }
+    if(cached){material_fast_work[0]++;material_fast_work[1]+=ch->nbones;}
+    else {
     unsigned started=render_clock();
-    if(!poses && !unposed_actor_visible(c,(unsigned)ci,xf)){bounds_us+=render_clock()-started;actors_culled++;return;}
+    {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);
+     if(!poses && !unposed_actor_visible(c,(unsigned)ci,xf)){bounds_us+=render_clock()-started;actors_culled++;return;}}
     int mi=!material_bind_pose && ch->nmotions ? (int)ch->motion0+((motion%(int)ch->nmotions)+(int)ch->nmotions)%(int)ch->nmotions : -1;
     unsigned prop_pose_started=prop_work_clock();
-    mats=prepare_hierarchy(c,(unsigned)ci,xf,poses,mi,frame,-1,0,0,-1,0,0,material_matrices,only_pass>=0);
+    {FPS_RENDER_DETAIL(pose_detail,FPS_RENDER_HOUSE_POSE);
+     mats=prepare_hierarchy(c,(unsigned)ci,xf,poses,mi,frame,-1,0,0,-1,0,0,material_matrices,only_pass>=0);}
     prop_work_pose_end(prop_pose_started);
     pose_us+=render_clock()-started;
-    started=render_clock();int visible=posed_actor_visible(c,ch,mats,0);
+    started=render_clock();int visible;
+    {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);visible=posed_actor_visible(c,ch,mats,0);}
     bounds_us+=render_clock()-started;
     if(!visible){actors_culled++;return;}
+    }
     const float (*saved_clip_planes)[4]=material_planes;
     int saved_readonly=material_cache_readonly;material_cache_readonly=alpha==1.f;
     int floor_clip=final_floor_bank==c && ci<5 && !material_planes;
     const float (*clip_planes)[4]=floor_clip ? final_floor_view:material_planes;
     unsigned char cross[CHAR_RENDER_MAX_BONES],outside[CHAR_RENDER_MAX_BONES];
-    if(clip_planes && (material_selective || floor_clip))material_guard_codes(c,ch,mats,floor_clip ? final_floor_guard:clip_planes,cross,outside);
     unsigned char visible_cross[CHAR_RENDER_MAX_BONES],visible_outside[CHAR_RENDER_MAX_BONES];
+    {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);
+    if(!cached && clip_planes && (material_selective || floor_clip))material_guard_codes(c,ch,mats,floor_clip ? final_floor_guard:clip_planes,cross,outside);
     if(batch_planes)material_guard_codes(c,ch,mats,batch_planes,visible_cross,visible_outside);
+    }
     float identity[16];m_ident(identity);gu_model(identity);cur_tex=-1;
     if(background_planes)sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
     sceGuDisable(GU_ALPHA_TEST);
@@ -2199,19 +2220,25 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
         unsigned i,j;DrawPlanEntry *entry;
         while(draw_plan_next(&it,c,ch,&i,&j,&entry)) {
             const JgcBatch *b=&c->batch[j];skin_batch_bone=i;
-            if(batch_planes && !posed_batch_visible(c,ch,b,visible_outside))continue;
+            MaterialCacheEntry *resident=cached ? material_cache_peek(c,b):NULL;
             int transparent=pass;
+            {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);
+            if(batch_planes && !posed_batch_visible(c,ch,b,visible_outside))continue;
             material_planes=clip_planes;
             material_clip_mask=63;
             if(floor_clip)final_clip_profile.batches++;
             if(clip_planes && (material_selective || floor_clip)){
-                unsigned any,all;batch_owner_codes(c,ch,b,cross,outside,&any,&all);
+                unsigned any,all;
+                if(cached)material_cached_codes(resident,clip_planes,&any,&all);
+                else batch_owner_codes(c,ch,b,cross,outside,&any,&all);
                 if(floor_clip)final_floor_batch_codes(c,ch,b,mats,&any,&all);
-                if(all){if(floor_clip)final_clip_profile.outside_batches++;continue;}
+                if(all){if(cached)material_fast_work[3]++;if(floor_clip)final_clip_profile.outside_batches++;continue;}
                 if(!any)material_planes=NULL;
                 else material_clip_mask=floor_clip ? 63:any;
                 if(floor_clip){if(any)final_clip_profile.clipped_batches++;else final_clip_profile.safe_batches++;}
             }
+            }
+            {FPS_RENDER_DETAIL(material_detail,FPS_RENDER_HOUSE_MATERIAL);
             if (transparent) {
                 static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
                     GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
@@ -2259,25 +2286,32 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
                    selects their two-sided emitters. The generic material
                    pass must not apply the character hull debug heuristic. */
             }
+            }
             int sorted=transparent && material_sort_forward;
 #if JGR_ACTOR_TIMING_FORCE
             unsigned ge_started=render_clock();
-            int ge_handled=!sorted && alpha==1.f && draw_ge_skin(c,ch,b,mats,&palette);
+            int ge_handled=!cached && !sorted && alpha==1.f && draw_ge_skin(c,ch,b,mats,&palette);
             ge_skin_us+=render_clock()-ge_started;
             if(ge_handled)continue;
 #else
-            if(!sorted && alpha==1.f && draw_ge_skin(c,ch,b,mats,&palette))continue;
+            if(!cached && !sorted && alpha==1.f && draw_ge_skin(c,ch,b,mats,&palette))continue;
 #endif
-            if(final_cel_packet_draw(c,ch,b,mats,alpha,sorted))continue;
-            DrawVert *v=skin_batch(c,ch,b,mats);
+            if(!cached && final_cel_packet_draw(c,ch,b,mats,alpha,sorted))continue;
+            DrawVert *v;
+            {FPS_RENDER_DETAIL(skin_detail,FPS_RENDER_HOUSE_SKIN);
+            if(cached) {
+                material_fast_work[2]++;material_cache_profile.hits++;material_cache_profile.vertices+=b->n_vert;
+                cel_values=NULL;v=material_cache_resident(resident,1);
+            } else v=skin_batch(c,ch,b,mats);
+            }
             if (alpha<1.f) for (unsigned k=0;k<b->n_vert;k++)
                 v[k].color=(v[k].color&0xffffffu)|((unsigned)((v[k].color>>24)*alpha)<<24);
             const unsigned short *indices=chars_batch_indices(c,b);
-            if(sorted)indices=material_depth_indices(v,indices,b->n_idx);
+            if(sorted){FPS_RENDER_DETAIL(sort_detail,FPS_RENDER_HOUSE_SORT);indices=material_depth_indices(v,indices,b->n_idx);}
 #if JGR_ACTOR_TIMING_FORCE
             unsigned skin_started=render_clock();
 #endif
-            draw_skin(c,b,v,indices);
+            {FPS_RENDER_DETAIL(clip_detail,FPS_RENDER_HOUSE_CLIP);draw_skin(c,b,v,indices);}
             final_cel_packet_end();
 #if JGR_ACTOR_TIMING_FORCE
             draw_skin_us+=render_clock()-skin_started;
@@ -2439,3 +2473,4 @@ void chars_free(Chars *c)
     release_char_pages(c);
     chars_free_lighting(c);free(c->lighting_source);free(c->render_radius);free(c->motion_radius);free(c->texture_data);free(c->motion_data);free(c->index_data);free(c->vertex_data);free(c->base);memset(c,0,sizeof *c);
 }
+#include "char_material_merge.inc"

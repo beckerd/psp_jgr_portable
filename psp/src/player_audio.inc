@@ -48,6 +48,32 @@ static int player_audio_character=-1;
 static int player_audio_suspended;
 static unsigned player_audio_starts[5],player_audio_errors;
 static SourceSoundPosition player_audio_position[2];
+static unsigned player_spatial_checks,player_spatial_skipped;
+int audio_player_spatial_needed(int kind,int program)
+{
+    player_spatial_checks++;
+    /* Stops and direct system cues never need an anchor or the mixer lock. */
+    if(kind>=0 && (kind<PLAYER_SOUND_VOICE || kind>PLAYER_SOUND_SPRAY || program<0)) {
+        player_spatial_skipped++;return 0;
+    }
+    /* Only the game thread creates owners. The mixer can finish a one-shot
+       between this check and the update, which merely permits extra work.
+       Retained loop wrappers need current positions even between samples. */
+    int needed=0;lock_scene();
+    if(kind<0) {
+        if(!player_audio_suspended)for(unsigned i=0;i<PLAYER_AUDIO_HANDLES;i++) {
+            const PlayerAudioHandle *h=player_audio+i;
+            if(h->used && (h->kind>=PLAYER_SOUND_GRIND || h->voice.active)){needed=1;break;}
+        }
+    } else if(kind>=PLAYER_SOUND_VOICE && kind<=PLAYER_SOUND_SPRAY && program>=0 && !player_audio_suspended) {
+        needed=1;
+        if(kind>=PLAYER_SOUND_GRIND)for(unsigned i=0;i<PLAYER_AUDIO_HANDLES;i++)
+            if(player_audio[i].used && player_audio[i].kind==kind){needed=0;break;}
+    }
+    unlock_scene();player_spatial_skipped+=!needed;return needed;
+}
+void audio_player_spatial_totals(unsigned out[2])
+{out[0]=player_spatial_checks;out[1]=player_spatial_skipped;}
 static void player_audio_levels(PlayerAudioHandle *h)
 {
     unsigned bank=h->kind==PLAYER_SOUND_VOICE;

@@ -1,6 +1,7 @@
 #include "diagnostics.h"
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
+#include "savings_probe.h"
 #include "gfx.h"
 #include <pspkernel.h>
 #include <pspgu.h>
@@ -383,9 +384,10 @@ next_bound:;
 #include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
 #include "stage_mesh_reduce.inc"
+#include "stage_water_mesh.inc"
+#include "stage_native_mesh.inc"
 #include "stage_parked_shadows.inc"
 
-struct StageGeometryPage {StageGeometryPage *next;};
 static void release_stage_data(Stage *s)
 {
     if(s->texture_parts){for(unsigned i=0;i<s->h->n_tex;i++) {
@@ -394,6 +396,8 @@ static void release_stage_data(Stage *s)
     }free(s->texture_parts);}
     while(s->geometry_pages){StageGeometryPage *next=s->geometry_pages->next;free(s->geometry_pages);s->geometry_pages=next;}
     free(s->geometry);
+    free(s->native_mesh_batches);
+    free(s->native_mesh_indices);
     free(s->object_passes);free(s->prop_draw_cache);
     free(s->vertex_data);free(s->index_data);free(s->texture_data);
     if(!s->batch_bounds_borrowed)free(s->batch_bounds);
@@ -517,6 +521,7 @@ static int read_stage_geometry_pages(Stage *s,SceUID fd,const JgsHeader *h,unsig
             unsigned bytes=(end-start)*stride;
             StageGeometryPage *page=memalign(64,64+((bytes+63)&~63u));if(!page){result=-2;break;}
             page->next=s->geometry_pages;s->geometry_pages=page;
+            page->offset=start;page->count=end-start;page->kind=kind;
             unsigned char *data=(unsigned char *)page+64;
             if(sceIoLseek(fd,offset+start*stride,PSP_SEEK_SET)<0 || read_stage_part(fd,data,bytes)){result=-3;break;}
             for(unsigned i=first;i<last;i++) {
@@ -1901,9 +1906,10 @@ static int stage_draw_prop_range(Stage *s,int handle,unsigned part,const float d
     if(!r || !source_render.prop_hidden[handle-1] || !delta || !position || !eye || !forward || !clip || (unsigned)pass>1)return 0;
     if(part!=~0u && part>=r->near_count)return 0;
     for(unsigned k=0;k<16;k++)if(!isfinite(delta[k]) || !isfinite(clip[k]))return 0;
+    if(!savings_probe_city_record(r->kind))return 0;
     if(!stage_prop_visible(s,handle,position,eye,forward,tangent))return 0;
     float dx=position[0]-eye[0],dy=position[1]-eye[1],dz=position[2]-eye[2];
-    int far=source_lod && r->lod2>0.f && (dx*dx+dy*dy)+dz*dz>=r->lod2;
+    int far=source_lod && r->lod2>0.f && (dx*dx+dy*dy)+dz*dz>=savings_probe_lod2(r->lod2);
     /* Kogane's animated sign has a single rigid far root, with no child.
        Its root pass owns that far mesh; the child pass must emit nothing. */
     if(far && part!=~0u && part!=0)return 0;
@@ -1945,6 +1951,11 @@ static int stage_prepared_matches(const Stage *s,const float visible[6][4],const
 {return stage_prepared.ready && stage_prepared.pending && stage_prepared_inputs(s,visible,clip,cullmode);}
 void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
+#if JGR_SAVINGS_PROBE
+    static unsigned probe_mode;
+    unsigned mode=savings_probe_mode();
+    if(mode!=probe_mode){stage_prepared_forget();probe_mode=mode;}
+#endif
     if(stage_prepared_matches(s,visible,clip,cullmode))return;
     if(s && s->base && s->h && visible && clip)prepare_reuse_work[0]++;
     if(prepare_reuse_enabled && stage_prepared.retained && !stage_prepared.pending &&
@@ -1999,7 +2010,7 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     /* Publish the preceding sky, then release city work in bounded groups.
        This amortizes flushes without holding the entire city until later
        CPU draw/next-frame player work. No GE wait or draw reordering. */
-    {CITY_SCOPE(s,CITY_SUBMISSION);ge_writeback_city_begin();}
+    {CITY_SCOPE(s,CITY_SUBMISSION);ge_writeback_city_append_begin();}
     stage_city_hunt_draw_begin(s);
     /* Consume once: source_render_prepare's transition coverage belongs to
        this draw, while certified actor cones stay valid until frame end. */

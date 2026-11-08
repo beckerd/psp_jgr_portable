@@ -9,6 +9,7 @@ typedef struct {
     const JgcBatch *batch;
     unsigned revision;
     unsigned short first,count,next,bucket;
+    float low[3],high[3];
 } MaterialCacheEntry;
 static MaterialCacheEntry material_cache_entries[MATERIAL_CACHE_SLOTS];
 static unsigned short material_cache_buckets[64]; /* index + 1, zero = end */
@@ -22,6 +23,12 @@ static const void *material_cache_instance;
 static unsigned material_cache_revision,material_cache_cursor,material_cache_victim;
 static CharMaterialCacheProfile material_cache_profile;
 static int material_cache_enabled=1;
+static int material_fast_active;
+static int material_fast_enabled=1;
+static unsigned material_fast_work[4];
+void chars_material_fast_scope(int active){material_fast_active=!!active;}
+void chars_material_fast_mode(int enabled){material_fast_enabled=!!enabled;}
+void chars_material_fast_totals(unsigned out[4]){memcpy(out,material_fast_work,sizeof material_fast_work);}
 #ifdef __PSP__
 typedef char material_cache_budget[(sizeof material_cache_entries+sizeof material_cache_vertices+
     sizeof material_cache_buckets+sizeof material_cache_profile+sizeof material_cache_flags+
@@ -79,7 +86,7 @@ static void material_cache_remove(MaterialCacheEntry *entry)
 }
 static void forget_material_cache(const Chars *c)
 {for(unsigned i=0;i<MATERIAL_CACHE_SLOTS;i++)if(material_cache_entries[i].bank==c)material_cache_remove(material_cache_entries+i);}
-static MaterialCacheEntry *material_cache_lookup(const Chars *c,const JgcBatch *b)
+static int material_cache_supported(const Chars *c,const JgcBatch *b)
 {
     /* Recovery pulses, environment UVs, cel splits and retained player
        lighting have extra mutable inputs and keep the original path. */
@@ -87,10 +94,29 @@ static MaterialCacheEntry *material_cache_lookup(const Chars *c,const JgcBatch *
        c->vert_stride!=40 || c->lighting || ((b->flags>>12)&3)!=1 ||
        (b->flags&(8|2048)) || recovery_active || event_actor_material ||
        spray_hud_lighting || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
-       !b->n_vert || b->n_vert>MATERIAL_CACHE_VERTICES || b->n_vert>CHAR_CPU_SKIN_VERTICES)return NULL;
+       !b->n_vert || b->n_vert>MATERIAL_CACHE_VERTICES || b->n_vert>CHAR_CPU_SKIN_VERTICES)return 0;
+    return 1;
+}
+static unsigned material_cache_bucket(const Chars *c,const JgcBatch *b)
+{
     size_t hash=((size_t)material_cache_instance>>4)^((size_t)c>>4);
     hash^=(size_t)(b-c->batch)*2654435761u;hash^=hash>>16;
-    unsigned bucket=hash&63u;
+    return hash&63u;
+}
+static MaterialCacheEntry *material_cache_peek(const Chars *c,const JgcBatch *b)
+{
+    if(!material_cache_supported(c,b))return NULL;
+    for(unsigned at=material_cache_buckets[material_cache_bucket(c,b)];at;at=material_cache_entries[at-1].next) {
+        MaterialCacheEntry *p=material_cache_entries+at-1;
+        if(p->bank==c && p->batch==b && p->instance==material_cache_instance &&
+           p->revision==material_cache_revision && p->count==b->n_vert)return p;
+    }
+    return NULL;
+}
+static MaterialCacheEntry *material_cache_lookup(const Chars *c,const JgcBatch *b)
+{
+    if(!material_cache_supported(c,b))return NULL;
+    unsigned bucket=material_cache_bucket(c,b);
     MaterialCacheEntry *slot=NULL;
     for(unsigned at=material_cache_buckets[bucket];at;at=material_cache_entries[at-1].next) {
         MaterialCacheEntry *p=material_cache_entries+at-1;
@@ -152,10 +178,43 @@ static int material_cache_store(MaterialCacheEntry *slot,const Chars *c,const Jg
     }
     memcpy(material_cache_vertices+first,v,b->n_vert*sizeof *v);
     unsigned bucket=slot->bucket;
-    *slot=(MaterialCacheEntry){c,material_cache_instance,b,material_cache_revision,first,b->n_vert,
-        material_cache_buckets[bucket],bucket};
+    *slot=(MaterialCacheEntry){.bank=c,.instance=material_cache_instance,.batch=b,.revision=material_cache_revision,
+        .first=first,.count=b->n_vert,.next=material_cache_buckets[bucket],.bucket=bucket,
+        .low={INFINITY,INFINITY,INFINITY},.high={-INFINITY,-INFINITY,-INFINITY}};
+    for(unsigned i=0;i<b->n_vert;i++)for(unsigned k=0;k<3;k++) {
+        const float xyz[3]={v[i].x,v[i].y,v[i].z};float value=xyz[k];
+        if(!isfinite(value)){slot->low[0]=NAN;goto bound_done;}
+        if(value<slot->low[k])slot->low[k]=value;
+        if(value>slot->high[k])slot->high[k]=value;
+    }
+bound_done:
     material_cache_buckets[bucket]=(unsigned short)(slot-material_cache_entries+1);
     material_cache_flags[slot-material_cache_entries]=MATERIAL_CACHE_DIRTY;
     material_cache_cursor=first+b->n_vert;
     return 1;
+}
+static int material_cached_pass(const Chars *c,const JgcChar *ch,DrawPlan *plan,unsigned pass)
+{
+    DrawPlanCursor it=draw_plan_begin(plan,2,pass);unsigned bone,batch;DrawPlanEntry *entry;int found=0;
+    while(draw_plan_next(&it,c,ch,&bone,&batch,&entry)) {
+        MaterialCacheEntry *p=material_cache_peek(c,c->batch+batch);
+        if(!p || !isfinite(p->low[0]))return 0;
+        found=1;
+    }
+    return found;
+}
+static void material_cached_codes(const MaterialCacheEntry *entry,const float planes[6][4],unsigned *cross,unsigned *outside)
+{
+    *cross=*outside=0;if(!planes)return;
+    for(unsigned p=0;p<6;p++) {
+        const float *q=planes[p];float low=q[3],high=q[3],magnitude=fabsf(q[3]);
+        for(unsigned k=0;k<3;k++) {
+            float a=q[k]*entry->low[k],b=q[k]*entry->high[k];
+            low+=q[k]<0 ? b:a;high+=q[k]<0 ? a:b;magnitude+=fabsf(a)+fabsf(b);
+        }
+        if(!isfinite(low) || !isfinite(high) || !isfinite(magnitude)){*cross=63;*outside=0;return;}
+        float pad=.05f+magnitude*2e-5f;
+        if(low<=pad)*cross|=1u<<p;
+        if(high < -pad)*outside|=1u<<p;
+    }
 }

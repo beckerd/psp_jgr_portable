@@ -1,6 +1,7 @@
 #include "diagnostics.h"
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
+#include "savings_probe.h"
 #include "portable_assets.h"
 #include "savedata.h"
 #include "source_data_bubble.h"
@@ -18,6 +19,9 @@
 #include <pspgum.h>
 #if JGR_PORTABLE_ASSETS
 #include <pspdebug.h>
+#if JGR_BUNDLED_RUNTIME
+#include "setup_error_screen.inc"
+#endif
 #endif
 #include <stdio.h>
 #include <errno.h>
@@ -121,6 +125,7 @@
 #include "police_hud.h"
 #include "bgm.h"
 #include "gang.h"
+#include "patcar_animation.h"
 #include "onishima_draw.h"
 #include "enemycombat.h"
 #include "group_data.h"
@@ -360,6 +365,7 @@ static void loading_end(void)
 }
 static void draw_player(Chars *chars,int model,const Player *p)
 {
+    if(savings_probe_hide(SAVINGS_NO_ACTORS))return;
 #if JGR_WORKLOAD_PROBE
     if(ge_schedule_workload()==WORKLOAD_NO_PLAYER)return;
 #endif
@@ -384,13 +390,14 @@ static void draw_player(Chars *chars,int model,const Player *p)
 /* CPU queue construction precedes the actor draw pass. Keep it visible
    separately; the ME's asynchronous execution is not this timer. */
 static unsigned npc_prepare_us,gang_prepare_us,pose_submit_us;
-/* Shared frame selection for preparation and drawing. Only draw commits
-   an authored motion change; preparation never advances enemy state. */
-static float gang_render_frame(const Gang *g,const GangMember *m,int motion)
+/* Shared frame selection for preparation and drawing. Preparation never
+   advances enemy state; source-owned clocks also survive skipped draws. */
+static float gang_render_frame(const Gang *g,const GangMember *m,int motion,const Chars *bank,int model)
 {
     if(g->kind==4)return gang_riot_frame(m);
     float frame=(g->mode==7 && m->secondary_anim>=14 && m->secondary_anim<=16) ? m->secondary_frame:m->frame;
-    if(m->motion!=motion && !gang_source_member(g) && g->mode!=1 && g->mode!=2 && g->mode!=7 && g->mode!=8 && g->mode!=4 && g->mode!=9 && g->mode!=6 && g->mode!=5)frame=0.f;
+    if(gang_is_patcar(g))return patcar_render_frame(g,m,bank,model,motion,frame);
+    if(m->motion!=motion && gang_render_resets_motion(g))frame=0.f;
     return frame;
 }
 static int gang_model(int kind);
@@ -432,7 +439,7 @@ static void prepare_gang_poses(Chars *chars,Gang *gangs,int count,const float vi
             const JgcChar *model=chars->chars+draw_model;
             int visible=chars_actor_visible(chars,draw_model,root);
             if(!visible || (g->mode==7 && (m->flags&0x200000)))continue;
-            int motion=gang_motion(g,m,ch);float frame=gang_render_frame(g,m,motion);
+            int motion=gang_motion(g,m,ch);float frame=gang_render_frame(g,m,motion,chars,ch);
             if((gang_source_member(g) && model->nbones<=20) || g->mode==8) {
                 chars_pose_prefetch_channels(chars,draw_model,motion,frame);
                 if(gang_source_member(g)) {
@@ -831,9 +838,7 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
         return binding_rivals[g->kind - 18][state];
     }
     if (g->mode == 3 && g->kind == 11) {   /* state table 0x8c1b8c28; semantic table 0x8c1b620c */
-        static const signed char state_semantic[17] = { 11,11,0,1,2,3,4,5,6,7,8,9,10,11,12,13,11 };
-        int state = g->unit_state >= 0 && g->unit_state < 17 ? state_semantic[g->unit_state] : 11;
-        return binding_patcar[state];
+        return patcar_motion(g->unit_state,binding_patcar);
     }
     if (g->mode == 3 && g->kind == 12) {   /* state table 0x8c1b8f30; semantic table 0x8c1b62bc */
         static const signed char state_motion[17] = { 8,8,0,1,2,3,4,5,6,7,8,10,11,12,13,14,15 };
@@ -961,7 +966,7 @@ static float rival_can_matrix[64][16];static unsigned char rival_can_valid[64],r
 static int probe_pedme_alt,probe_pedme_mode=1; /* ped_me measurement: which pedestrian path the current verbose interval uses */
 static int player_audio_selection=-1;
 static int world_audio_selection=-1;
-static void level_player_spatial(void *context)
+static void level_player_spatial_update(void *context)
 {
     Level *l=context;const SceneCamera *view=&l->follow.view;float points[2][3];
     if(!l->demo_on && l->play.active && l->title_route.image)view=&l->title_sample.camera;
@@ -969,12 +974,16 @@ static void level_player_spatial(void *context)
     int yaw=player_bam_atan2(view->forward[0],view->forward[2]);if(yaw<0)yaw+=65536;
     audio_player_position(points[0],points[1],view->pos,yaw,player_bam_atan2);
 }
+static void level_player_spatial(void *context)
+{
+    if(audio_player_spatial_needed(-1,0))level_player_spatial_update(context);
+}
 static void level_player_sound(void *context,int kind,int program)
 {
     Level *level=context;
     /* Stop requests and direct SYS cues need no new bone sample. The
        per-tick callback still refreshes every surviving spatial owner. */
-    if(kind!=PLAYER_SOUND_RESET && kind!=PLAYER_SOUND_SYSTEM && program>=0)level_player_spatial(context);
+    if(audio_player_spatial_needed(kind,program))level_player_spatial_update(context);
     int error=kind==PLAYER_SOUND_SYSTEM?audio_menu_sound(program):audio_player_sound(kind,program);
     /* Event-only diagnostics: loops update every animation tick, so do not
        flood the PSP filesystem with their steady-state requests. */
@@ -2583,6 +2592,11 @@ static void level_load(Level *L, int id, const Mission *m)
         L->pl.after_tick=traffic_after_tick;L->pl.after_tick_context=L;
     }
     L->cam_yaw = L->pl.yaw;   /* the DC camera starts exactly behind the skater (camyaw == yaw in trace16) */ L->cam_pitch = 0.f; player_cam_reset(&L->pl); L->cam_eye[0] = L->pl.cam_ex; L->cam_eye[1] = L->pl.y + 18; L->cam_eye[2] = L->pl.cam_ez;
+    if(!L->err && id!=4) {
+        unsigned mesh[6],started=sceKernelGetSystemTimeLow();int restored=stage_restore_native_mesh(&L->st,mesh);
+        runtime_log("NATIVE_MESH stage=%d restored=%d triangles=%u/%u vertices=%u/%u objects=%u batches=%u load_us=%u\n",
+            id,restored,mesh[0],mesh[1],mesh[2],mesh[3],mesh[4],mesh[5],sceKernelGetSystemTimeLow()-started);
+    }
 #if JGR_CITY_MESH_REDUCE
     if(!L->err && id!=4) {
         unsigned mesh[6],started=sceKernelGetSystemTimeLow();stage_reduce_city_mesh(&L->st,mesh);
@@ -2590,6 +2604,11 @@ static void level_load(Level *L, int id, const Mission *m)
             id,mesh[0],mesh[1],mesh[2],mesh[3],mesh[4],mesh[5],sceKernelGetSystemTimeLow()-started);
     }
 #endif
+    if(!L->err && id==2) {
+        unsigned water[4],started=sceKernelGetSystemTimeLow();int restored=stage_reduce_water_mesh(&L->st,water);
+        runtime_log("WATER_MESH restored=%d triangles=%u/%u vertices=%u/%u load_us=%u\n",
+            restored,water[0],water[1],water[2],water[3],sceKernelGetSystemTimeLow()-started);
+    }
     runtime_log("LEVEL_READY stage=%d error=%d heap=%u title=%d\n",id,L->campaign_error,(unsigned)mallinfo().fordblks,title_stage_load);
     loading_end();
 }
@@ -2619,11 +2638,11 @@ int main(int argc,char **argv)
     (void)argc;(void)argv;
 #if JGR_PORTABLE_ASSETS && JGR_BUNDLED_RUNTIME
     extern int startup_module_status(void);
+    extern const JgrSetupError *startup_module_error(void);
     int setup_status=startup_module_status();
     if(setup_status<0){
         if(setup_status!=PORTABLE_ASSETS_CANCELLED){
-            pspDebugScreenInit();
-            pspDebugScreenPrintf("JGR Portable\n\nCould not prepare game data: %08x\nSee data/log/setup.log and startup-module.log.\n\nPress START to return to the XMB.\n",(unsigned)setup_status);
+            setup_error_screen(setup_status,startup_module_error());
             SceCtrlData buttons;
             do{sceCtrlReadBufferPositive(&buttons,1);sceKernelDelayThread(50000);}while(!(buttons.Buttons&PSP_CTRL_START));
         }
@@ -2673,6 +2692,10 @@ int main(int argc,char **argv)
      stage_city_profile_mode((JGR_CITY_TIMING && JGR_FPS_LOGGING) || (spike_enabled && !JGR_VIEW_CAPTURE));
      runtime_log("SPIKE_CAPTURE_CONFIG enabled=%d threshold_us=%u warmup_frames=%u history=%u bytes=%u\n",spike_enabled,SPIKE_CAPTURE_THRESHOLD_US,SPIKE_CAPTURE_WARMUP,SPIKE_CAPTURE_HISTORY,(unsigned)(sizeof spike_capture+sizeof spike_pending+sizeof spike_before+sizeof spike_text_buffer+sizeof spike_overlap_collision+sizeof spike_overlap_player+sizeof spike_overlap_traffic+stage_capture_bytes()+3*sizeof(GfxFrameSample)));}
     runtime_log("PERFORMANCE_DIAGNOSTICS enabled=%d spike_capture=%d manual_view_capture=%d\n",JGR_DIAGNOSTICS,spike_enabled,JGR_VIEW_CAPTURE);
+    runtime_log("RENDER_OPTIMIZATIONS version=1 city_mesh=%d city_plans=%d partial_clip=%d material_order=%d palette_trim=%d static_props=%d prop_bounds=%d vehicle_near=%d arrow_early=%d arrow_center=%d prep_reuse=%d city_replay=%d city_chain=%d material_classify=%d resolution_quarters=%d\n",
+        JGR_CITY_MESH_REDUCE,JGR_CITY_PLAN,JGR_CITY_PARTIAL,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,
+        JGR_STATIC_PROPS,JGR_PROP_BOUNDS,JGR_VEHICLE_NEAR,JGR_ARROW_EARLY,JGR_ARROW_CENTER,
+        JGR_CITY_PREP_REUSE,JGR_CITY_REPLAY,JGR_CITY_CHAIN,JGR_MATERIAL_CLASSIFY,JGR_WORLD_RESOLUTION);
     if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
     if(JGR_FPS_SUMMARY)runtime_log("FPS_SUMMARY_CONFIG enabled=1 cpu_scopes=0 city_samples=0 windows=0 clock_reads_per_present=1 gameplay_only=1 flush=pause_load_exit city_plans=%d city_partial=%d\n",JGR_CITY_PLAN,JGR_CITY_PARTIAL);
     if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d material_probe=%d material_order=%d palette_trim=%d world_resolution_quarters=%d resolution_probe=%d city_chains=%d city_chain_probe=%d city_partial=%d partial_probe=%d static_props=%d prop_probe=%d material_classify=%d classify_probe=%d prop_bounds=%d bounds_probe=%d vehicle_near=%d vehicle_near_probe=%d arrow_early=%d arrow_early_probe=%d arrow_center=%d arrow_center_probe=%d arrow_compare_probe=%d prop_work_probe=%d city_prep_reuse=%d city_prep_probe=%d city_replay=%d city_replay_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE,JGR_CITY_MATERIAL_PROBE,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,JGR_WORLD_RESOLUTION,JGR_WORLD_RES_PROBE,JGR_CITY_CHAIN,JGR_CITY_CHAIN_PROBE,JGR_CITY_PARTIAL,JGR_CITY_PARTIAL_PROBE,JGR_STATIC_PROPS,JGR_STATIC_PROP_PROBE,JGR_MATERIAL_CLASSIFY,JGR_MATERIAL_CLASSIFY_PROBE,JGR_PROP_BOUNDS,JGR_PROP_BOUNDS_PROBE,JGR_VEHICLE_NEAR,JGR_VEHICLE_NEAR_PROBE,JGR_ARROW_EARLY,JGR_ARROW_EARLY_PROBE,JGR_ARROW_CENTER,JGR_ARROW_CENTER_PROBE,JGR_ARROW_COMPARE_PROBE,JGR_PROP_WORK_PROBE,JGR_CITY_PREP_REUSE,JGR_CITY_PREP_PROBE,JGR_CITY_REPLAY,JGR_CITY_REPLAY_PROBE);
@@ -3032,6 +3055,9 @@ int main(int argc,char **argv)
             if(frames%300u==0 && (state!=1 || !L.loaded || title_mode || L.pause.active))runtime_release_health();
         }
         if(power_resumed) {
+#if JGR_SAVINGS_PROBE
+            savings_probe_cancel(4);
+#endif
             spike_generation++;
             hang_mark(HANG_RESUME);
             power_resumed=0;
@@ -3057,6 +3083,15 @@ int main(int argc,char **argv)
             t_prev=sceKernelGetSystemTimeLow();gfx_note_resume(t_prev);
         }
         audio_message_collect();
+#if JGR_SAVINGS_PROBE
+        if(state!=1 || !L.loaded || !gamemode || title_mode || L.pause.active || power_resumed)
+            savings_probe_cancel(4);
+        if(savings_probe_ready()) {
+            gfx_wait_idle();fps_profile_break();audio_pause_music(1);hang_mark(HANG_DIAGNOSTIC);
+            int saved=savings_probe_save();runtime_log("SAVINGS_CAPTURE saved=%d\n",saved);runtime_log_flush();
+            audio_pause_music(0);t_prev=sceKernelGetSystemTimeLow();gfx_note_resume(t_prev);
+        }
+#endif
 #if JGR_GE_SCHEDULE_PROBE
         if(state!=1 || !L.loaded || !gamemode || title_mode || L.pause.active)ge_schedule_cancel();
         if(ge_schedule_ready()) {
@@ -4628,6 +4663,12 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             pressed&=~PSP_CTRL_TRIANGLE;pad.Buttons&=~PSP_CTRL_TRIANGLE;
         }
 #endif
+#if JGR_SAVINGS_PROBE
+        if(gamemode && !title_mode && !L.pause.active && !L.ms.phase) {
+            if(pressed&PSP_CTRL_TRIANGLE)savings_probe_button();
+            pressed&=~PSP_CTRL_TRIANGLE;pad.Buttons&=~PSP_CTRL_TRIANGLE;
+        }
+#endif
         int render_bench_request=JGR_DIAGNOSTICS && !JGR_VIEW_CAPTURE && viewer_select_state.stats && (pressed&PSP_CTRL_TRIANGLE);
         if(JGR_VIEW_CAPTURE && viewer_select_state.stats && gamemode && !title_mode && !L.pause.active) {
             /* Consume held input too: a capture press must never become a
@@ -5959,6 +6000,9 @@ render_bench_redraw:
         geometry_probe_scene((unsigned)frames,(unsigned)L.id,spike_eligible && !L.err,eye,clip);
 #endif
         gfx_begin();
+#if JGR_SAVINGS_PROBE
+        savings_probe_scene((unsigned)frames,(unsigned)L.id,spike_eligible && !L.err,clip);
+#endif
 #if JGR_GE_SCHEDULE_PROBE
         ge_schedule_scene((unsigned)frames,(unsigned)L.id,spike_eligible && !L.err && viewer_select_state.stats,clip);
 #endif
@@ -5984,7 +6028,7 @@ render_bench_redraw:
             {const float actor[3]={L.pl.x,L.pl.y,L.pl.z};
              stage_render_view(&L.st,eye,fwd,1.f/proj[0],actor);
              street_props_set_view(L.street_props,eye,fwd,1.f/proj[0]);}
-            stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? STAGE_CITY_FORWARD_LIMIT:0.f);
+            stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? savings_probe_city_distance(STAGE_CITY_FORWARD_LIMIT):0.f);
             stage_render_background(&L.st,L.sky.visible);
             stage_prepare_draw(&L.st,planes,clip,cullmode);
             stage_city_profile_end();
@@ -5998,10 +6042,17 @@ render_bench_redraw:
         ObjectView range_view;
         {float ahead=INFINITY,radius=INFINITY;stage_render_medium_circle(&L.st,&ahead,&radius);
          traffic_view_setup(&range_view,&objects,ahead,radius);}
+        if(L.house) {
+            /* Charge preparation to its prop family too, so moving work
+               ahead of city drawing cannot look like a timing saving. */
+            FPS_PHASE(FPS_CPU_DRAW+GFX_PROPS);FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
+            kogane_house_prefetch(L.house,eye,fwd,planes,&objects,&range_view);
+            FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
+        }
         if(!cherr && !scene_frozen) {
             chars_world_frustum(planes);
             FPS_PHASE(FPS_CPU_PED_PROXIES);
-            prepare_ped_proxies(&L,eye,planes,&range_view,
+            if(!savings_probe_hide(SAVINGS_NO_PEDS))prepare_ped_proxies(&L,eye,planes,&range_view,
                 autopilot!=5 || lookat_live || frames<700);
             FPS_PHASE(FPS_CPU_PED_OCCLUSION);
             /* Occlusion already needs this join. Earlier traffic may finish
@@ -6009,16 +6060,16 @@ render_bench_redraw:
                wrap the foreground ring, retaining its next-tick result. */
             npcs_view_finish();
             traffic_me_service();
-            npcs_occlusion_begin(&L.npcs,people_err ? NULL:&people,L.err ? NULL:&L.st,
+            if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_occlusion_begin(&L.npcs,people_err ? NULL:&people,L.err ? NULL:&L.st,
                 L.hferr ? NULL:&L.col,eye);
             FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
             prepare_gang_poses(&chars,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
-            FPS_PHASE(FPS_CPU_PED_OCCLUSION);npcs_occlusion_finish();
+            FPS_PHASE(FPS_CPU_PED_OCCLUSION);if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_occlusion_finish();
             FPS_PHASE(FPS_CPU_POSE_PREP);prepare_started=JGR_PROFILE_CLOCK();
-            npcs_prepare_poses(&L.npcs,&chars,people_err ? NULL:&people);
+            if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_prepare_poses(&L.npcs,&chars,people_err ? NULL:&people);
             npc_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             prepare_started=JGR_PROFILE_CLOCK();chars_pose_submit();
             pose_submit_us+=JGR_PROFILE_CLOCK()-prepare_started;
@@ -6068,7 +6119,7 @@ render_bench_redraw:
             if(!cherr && !scene_frozen) {
                 FPS_PHASE(FPS_CPU_PED_QUEUE);
                 chars_world_frustum(planes);
-                npcs_prepare_street_draw(&L.npcs,people_err ? NULL:&people,view,focal);
+                if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_prepare_street_draw(&L.npcs,people_err ? NULL:&people,view,focal);
                 chars_world_frustum(NULL);
             }
             gfx_profile_section(GFX_STAGE);
@@ -6077,7 +6128,8 @@ render_bench_redraw:
 #if JGR_WORKLOAD_PROBE
             if(ge_schedule_workload()!=WORKLOAD_NO_CITY)
 #endif
-            stage_draw(&L.st, planes, clip, cullmode);
+            if(!savings_probe_hide(SAVINGS_NO_CITY_DRAW))stage_draw(&L.st, planes, clip, cullmode);
+            else L.st.drawn_obj=L.st.drawn_tris=L.st.drawn_batches=L.st.texswitch=0;
 #if JGR_WORKLOAD_PROBE
             else L.st.drawn_obj=L.st.drawn_tris=L.st.drawn_batches=L.st.texswitch=0;
 #endif
@@ -6093,8 +6145,9 @@ render_bench_redraw:
 #endif
             if (poltest && frames == 500) for (int k = 1278; k <= 1279; k++) { JgsObj *o = &L.st.obj[k]; printf("obj %d c %.0f,%.0f,%.0f r %.0f:", k, o->cx, o->cy, o->cz, o->r); for (int i = 0; i < 6; i++) printf(" %.0f", planes[i][0] * o->cx + planes[i][1] * o->cy + planes[i][2] * o->cz + planes[i][3]); for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) printf(" | b%u n%u off%u v%u", b, L.st.batch[b].n_idx, L.st.batch[b].idx_off, L.st.batch[b].vert_off); printf(" drawn_obj %d\n", L.st.drawn_obj); } }
         gfx_profile_section(GFX_PROPS);
-        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
+        FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,0);
+        FPS_PROP_PHASE(FPS_PROP_KOGANE_COVER);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,0);
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         chars_prop_work_scope(1);
@@ -6104,9 +6157,10 @@ render_bench_redraw:
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,0);benten_crane_draw(L.crane,planes,&range_view,0);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        FPS_PROP_PHASE(FPS_PROP_STREET);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,0);
         FPS_PROP_PHASE(FPS_PROP_PLACED);
-        if (L.sobst_ok) {
+        if (L.sobst_ok && !savings_probe_hide(SAVINGS_NO_SCENERY)) {
           StageObjectBatch prop_batch;stage_object_batch_begin(&prop_batch,&L.sobst);
           for (int i = 0; i < L.nsobrec; i++) {   /* set-placed objects (task 0x8a9): near models first, matching far LODs second */
             int nt = (int)L.sobst.h->n_obj / 2, oi = L.sobrec[i].type;
@@ -6120,7 +6174,7 @@ render_bench_redraw:
                distance reaches 90000 (300 world units).  Keeping both
                original tables avoids the old damaged-model shortcut and
                preserves the Dreamcast vehicle/prop LOD transition. */
-            { float dx = L.sobrec[i].x - eye[0], dy = L.sobrec[i].y - eye[1], dz = L.sobrec[i].z - eye[2]; if (dx*dx + dy*dy + dz*dz >= 90000.f) oi += nt; }
+            { float dx = L.sobrec[i].x - eye[0], dy = L.sobrec[i].y - eye[1], dz = L.sobrec[i].z - eye[2]; if (dx*dx + dy*dy + dz*dz >= savings_probe_lod2(90000.f)) oi += nt; }
             if(!L.sobst.obj[oi].n_batch)continue;
             if (!set_object_visible(&L.sobst,oi,L.sobrec+i,planes)) continue;
             if (autopilot == 5 && !lookat_live && frames >= 700) break;   /* self-test: second screenshot without the objects */
@@ -6143,12 +6197,13 @@ render_bench_redraw:
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0; draw_player(&chars,pchar,pl);
             FPS_PHASE(FPS_CPU_NPC_DRAW);
             gfx_raster_scope(ISO_PEDS);
-            npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
+            if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
             gfx_raster_scope(ISO_OTHER);
             FPS_PHASE(FPS_CPU_DRAW+GFX_ACTORS);
             CHAR_WORK_BEGIN(other_work);memset(rival_can_valid,0,sizeof rival_can_valid);memset(rival_drawn,0,sizeof rival_drawn);
-            if (!cordon_err) police_draw_cordon(&L.police, &cordon);
+            if (!cordon_err && !savings_probe_hide(SAVINGS_NO_ACTORS)) police_draw_cordon(&L.police, &cordon);
             for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; if (!g->active) continue;
+                if(savings_probe_hide(SAVINGS_NO_ACTORS))continue;
                 if(g->mode==9)enemycombat_draw_taban(&L.combat,g,view,planes);
                 if(g->mode==6)enemycombat_draw_denki(&L.combat,g,planes,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
                 if(g->mode==5) {
@@ -6172,8 +6227,8 @@ render_bench_redraw:
                         enemycombat_draw_bomb(&L.combat,g,m,planes);continue;
                     }
                     int motion = gang_motion(g, m, ch);
-                    float frame = gang_render_frame(g,m,motion);
-                    if (m->motion != motion) { m->motion = motion; if (!gang_source_member(g) && g->mode != 1 && g->mode != 2 && g->mode != 7 && g->mode != 8 && g->mode != 4 && g->mode != 9 && g->mode != 6 && g->mode != 5) m->frame = frame = 0.f; }
+                    float frame = gang_render_frame(g,m,motion,&chars,ch);
+                    if (m->motion != motion) { m->motion = motion; if (gang_render_resets_motion(g)) m->frame = frame = 0.f; }
                     float root[16];gang_member_matrix(g,m,root);
                     /* Source draw gate on the camera depth of the actor's
                        bound centre: 06dd7c fades or 0c9d50 cuts. The frustum
@@ -6256,14 +6311,15 @@ render_bench_redraw:
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);
         gfx_gpu_scope(GPU_FOCUS_PICKUPS);
-        if (!cans_err && !L.gferr) cans_draw(&L.gf, &cans, &L.health_models, eye, planes,&objects);
+        if (!cans_err && !L.gferr && !savings_probe_hide(SAVINGS_NO_PICKUPS)) cans_draw(&L.gf, &cans, &L.health_models, eye, planes,&objects);
         gfx_gpu_scope(GPU_FOCUS_NONE);
         gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);
         gfx_profile_section(GFX_ACTORS);
         if(scene_frozen)sceneplay_draw(&L.scene,cherr ? 0:&chars);
         gfx_profile_section(GFX_PROPS);
-        FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
+        FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
         kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,1);
+        FPS_PROP_PHASE(FPS_PROP_KOGANE_COVER);
         kogane_cover_draw(&L.cover,L.zerr ? NULL:&L.zones,L.cur_zone,eye,planes,1);
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         chars_prop_work_scope(1);
@@ -6273,6 +6329,7 @@ render_bench_redraw:
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);
         grind_props_draw(L.grind_props,eye,planes,clip,&range_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        FPS_PROP_PHASE(FPS_PROP_STREET);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,1);
         gfx_profile_section(GFX_EFFECTS);
         if(!scene_frozen && paintfx_err==1) {
@@ -6283,12 +6340,12 @@ render_bench_redraw:
            as actors. Keep their simulation/history running offscreen. */
         chars_world_frustum(planes);
         gfx_gpu_scope(GPU_FOCUS_PLAYER_FX);
-        if(!scene_frozen) {
+        if(!scene_frozen && !savings_probe_hide(SAVINGS_NO_EFFECTS)) {
             FPS_RENDER_DETAIL(detail,FPS_RENDER_PLAYER_FX);
             enemycombat_draw_player_fire(&L.combat,view,planes);
             draw_skate_effects(pl);
         }
-        if(!scene_frozen && L.water_splash.h && pl->water.splash) {
+        if(!scene_frozen && L.water_splash.h && pl->water.splash && !savings_probe_hide(SAVINGS_NO_EFFECTS)) {
             FPS_RENDER_DETAIL(detail,FPS_RENDER_PLAYER_FX);
             float matrix[16];const int32_t angles[3]={0};const float scale[3]={2,2,2};
             player_scene_matrix(pl->water.splash_position,angles,scale,matrix);
@@ -6296,7 +6353,7 @@ render_bench_redraw:
         }
         gfx_gpu_scope(GPU_FOCUS_PAINT_FX);
         {FPS_RENDER_DETAIL(detail,FPS_RENDER_RIVAL_MIST);
-        if(!scene_frozen && !paintfx_err)for(int i=0;i<L.ngangs;i++) {
+        if(!scene_frozen && !paintfx_err && !savings_probe_hide(SAVINGS_NO_EFFECTS))for(int i=0;i<L.ngangs;i++) {
             float mist[16];Gang *g=&L.gangs[i];
             /* A rival not drawn this frame (view gate or frustum) sprays off screen:
                skip the 64-bone hierarchy walk and the effect draw. */
@@ -6306,14 +6363,14 @@ render_bench_redraw:
                 chars_draw_fixed_effect(&paintfx,0,mist,0.f,1.f);
         }
         }
-        if(!scene_frozen && !title_mode && !L.gferr) {
+        if(!scene_frozen && !title_mode && !L.gferr && !savings_probe_hide(SAVINGS_NO_EFFECTS)) {
             FPS_RENDER_DETAIL(detail,FPS_RENDER_BUBBLE);
             const unsigned short *art[3]={L.city_tags.art[0],L.city_tags.art[1],L.city_tags.art[2]};
             if(L.final.loaded){art[0]=L.final_art.small;art[1]=NULL;art[2]=L.final_art.large;}
             spray_bubble_draw(&pl->effects.bubble,art,view);
         }
         gfx_gpu_scope(GPU_FOCUS_PLAYER_FX);
-        for (int i=0;i<L.nrv;i++) if (L.rv[i].active) draw_skate_effects(&L.rv[i].pl);
+        for (int i=0;i<L.nrv;i++) if (L.rv[i].active && !savings_probe_hide(SAVINGS_NO_EFFECTS)) draw_skate_effects(&L.rv[i].pl);
         gfx_gpu_scope(GPU_FOCUS_NONE);
         chars_world_frustum(NULL);
         /* All arrow owners share this bank, including encounters and Goji.
@@ -6329,14 +6386,14 @@ render_bench_redraw:
                 gfx_gpu_scope(GPU_FOCUS_WORLD_TAGS);
                 if(!scene_frozen)finaltags_draw(&L.final.tags,&L.gf,&L.final_art);
                 gfx_gpu_scope(GPU_FOCUS_ARROWS);
-                L.tag_arrows_drawn=graffiti_arrows_draw_final(&L.tag_arrows,L.final.tags.objects,&L.gf,view,title_mode || scene_frozen);
+                if(!savings_probe_hide(SAVINGS_NO_ARROWS))L.tag_arrows_drawn=graffiti_arrows_draw_final(&L.tag_arrows,L.final.tags.objects,&L.gf,view,title_mode || scene_frozen);
             } else {
                 gfx_profile_section(GFX_TAGS);
                 gfx_gpu_scope(GPU_FOCUS_WORLD_TAGS);
-                citytags_draw_view(&L.city_tags,&L.gf,&objects);
+                if(!savings_probe_hide(SAVINGS_NO_TAGS))citytags_draw_view(&L.city_tags,&L.gf,&objects);
                 gfx_profile_section(GFX_EFFECTS);
                 gfx_gpu_scope(GPU_FOCUS_ARROWS);
-                L.tag_arrows_drawn=graffiti_arrows_draw_view(&L.tag_arrows,&L.gf,view,eye,title_mode || scene_frozen,&objects);
+                if(!savings_probe_hide(SAVINGS_NO_ARROWS))L.tag_arrows_drawn=graffiti_arrows_draw_view(&L.tag_arrows,&L.gf,view,eye,title_mode || scene_frozen,&objects);
             }
         }
         /* 069a7c's source actor flags decide whether an event-0c rival
@@ -6491,6 +6548,17 @@ render_bench_redraw:
         if(viewer_select_state.stats) {
             geometry_probe_status(buf,sizeof buf);
             font_draw(8,240,1,GCOLOR(255,230,80,255),buf);
+        }
+#endif
+#if JGR_SAVINGS_PROBE
+        if(!title_mode) {
+            savings_probe_status(buf,sizeof buf);
+            gfx_quad(4,236,472,32,GCOLOR(0,0,0,180));
+            font_draw(8,238,1,GCOLOR(255,230,80,255),buf);
+            if(savings_probe_active()) {
+                snprintf(buf,sizeof buf,"%.1f FPS - HOLD STILL - TRIANGLE: STOP",fps);
+                font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
+            }
         }
 #endif
         int dbg=!render_bench.active && viewer_select_state.stats;

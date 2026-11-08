@@ -72,6 +72,7 @@ static unsigned writes,calls;static void *last;static unsigned list[64];
 static struct {unsigned *start,*current;} state,*gu_list=&state;
 static void sceKernelDcacheInvalidateRange(void *p,unsigned n){(void)p;(void)n;}
 static void sceKernelDcacheWritebackAll(void){writes++;}
+static void sceKernelDcacheWritebackRange(void *p,unsigned n){(void)p;(void)n;assert(!"generic publication must flush older allocations");}
 int __real_sceGeListUpdateStallAddr(int id,void *p){assert(id==7);calls++;last=p;return 0;}
 void *__real_sceGuGetMemory(int n){(void)n;return list;}
 ''' + source + r'''
@@ -103,6 +104,7 @@ static void *last;static int fail;
 static struct {unsigned *start,*current;} state,*gu_list=&state;
 static void sceKernelDcacheInvalidateRange(void *p,unsigned n){(void)p;(void)n;}
 static void sceKernelDcacheWritebackAll(void){writes++;memcpy(visible,list,sizeof list);}
+static void sceKernelDcacheWritebackRange(void *p,unsigned n){(void)p;(void)n;assert(!"generic publication must flush older allocations");}
 int __real_sceGeListUpdateStallAddr(int id,void *p){assert(id==7);calls++;last=p;return fail ? -1:0;}
 int __wrap_sceGeListUpdateStallAddr(int,void *);
 void *__real_sceGuGetMemory(int n){

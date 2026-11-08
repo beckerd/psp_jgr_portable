@@ -46,6 +46,8 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     if(!error && (h->models.h->n_chars!=2 || h->models.chars[0].nbones!=6 || h->models.chars[1].nbones!=6 || h->models.motions[0].nframes!=226))error=-3;
     if(!error){error=stage_load(&h->lights,"grind_lights.jgs");}
     if(error){grind_props_free(&h);return error;}
+    unsigned mesh[6];int restored=stage_restore_light_mesh(&h->lights,mesh);
+    printf("LIGHT_MESH restored=%d triangles=%u/%u objects=%u\n",restored,mesh[0],mesh[1],mesh[4]);
     for(unsigned i=0;i<2;i++){const GrindPlacement *p=grind_placements+i;source_trs(p->pos,p->ang,p->scale,h->lift[i].root);}
     grind_props_reset(h);*owner=h;return 0;
 }

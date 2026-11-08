@@ -26,6 +26,7 @@ class PedestrianMeTests(unittest.TestCase):
                                  capture_output=True, text=True, timeout=120)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             self.assertIn('checks passed', ran.stdout)
+            return ran.stdout
 
     def test_ground_matches_cpu(self):
         assets = os.environ.get('JGR_TEST_ASSETS')
@@ -37,6 +38,13 @@ class PedestrianMeTests(unittest.TestCase):
         args = [Path(assets) / f'people{n}_compact.jgc' for n in (1, 2, 3, 5)] if assets else []
         self.run_fixture('pedestrian_render', ['psp/src/charpose.c', 'psp/src/ped_render_job.c',
                          'psp/src/pedestrian_me.c'], args)
+
+    def test_load_time_strip_packing_preserves_ordered_triangles(self):
+        assets = os.environ.get('JGR_TEST_ASSETS')
+        args = [Path(assets) / f'people{n}_native.jpn' for n in (1, 2, 3, 5)] if assets else []
+        output = self.run_fixture('pedestrian_packing', [], args)
+        if os.environ.get('JGR_PED_PACK_REPORT'):
+            Path(os.environ['JGR_PED_PACK_REPORT']).write_text(output)
 
     def test_consecutive_ticks_preserve_state_sounds_and_ownership(self):
         self.run_fixture('pedestrian_ticks', ['psp/src/collision_read.c'])

@@ -12,12 +12,17 @@ void ge_writeback_end(void);
 void ge_writeback_batch_begin(void);
 void ge_writeback_batch_end(void);
 void ge_writeback_city_begin(void);
+/* City-only contract: commands/transients append to the current list and
+   are filled before submission; retained payloads publish their own writes.
+   Other renderers retain the full-cache publication contract above. */
+void ge_writeback_city_append_begin(void);
 void ge_writeback_city_end(void);
 void ge_writeback_city_mode(unsigned mode);
 #else
 static inline void ge_writeback_batch_begin(void){}
 static inline void ge_writeback_batch_end(void){}
 static inline void ge_writeback_city_begin(void){}
+static inline void ge_writeback_city_append_begin(void){}
 static inline void ge_writeback_city_end(void){}
 static inline void ge_writeback_city_mode(unsigned mode){(void)mode;}
 #endif
@@ -28,4 +33,5 @@ void ge_writeback_defer(int enabled,void *arena);
 int ge_writeback_release(void);
 void ge_writeback_profile(unsigned out[3]); /* publications, writeback us, active frames */
 void ge_writeback_totals(unsigned out[3]);
+void ge_writeback_range_totals(unsigned out[3]); /* range flushes, bytes, full flushes */
 #endif

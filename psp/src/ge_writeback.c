@@ -14,6 +14,8 @@ static int publication_id=-1;
 static void *published_cursor;
 static unsigned city_mode=GE_CITY_CHUNKS,city_batched,city_kicks,city_kick_limit;
 static unsigned publications,writeback_us,frames;
+static uintptr_t city_append_cursor;
+static unsigned range_publications,range_bytes,full_publications;
 #if JGR_GEOMETRY_PROBE
 static int deferred,deferred_id=-1;
 static void *deferred_start,*deferred_end;
@@ -34,7 +36,18 @@ static int publish(int id,void *address)
         /* GetMemory's callers can fill allocations older than the last
            published command. Flush all dirty cache lines at the boundary,
            rather than just an advancing command/vertex range. */
-        sceKernelDcacheWritebackAll();
+        uintptr_t end=(uintptr_t)address,first=city_append_cursor&~(uintptr_t)63u;
+        uintptr_t last=(end+63u)&~(uintptr_t)63u;
+        /* A bounded city chunk owns its newly appended bytes. Limit range
+           walking to half the 16 KiB cache; larger chunks retain the fixed
+           whole-cache operation. Never narrow generic/older-allocation
+           publication or accept a different SDK list/alias. */
+        if(city_append_cursor && end>=city_append_cursor &&
+           address==(void *)gu_list->current && last>=first && last-first<=8192u) {
+            if(last>first)sceKernelDcacheWritebackRange((void *)first,(unsigned)(last-first));
+            range_publications++;range_bytes+=(unsigned)(last-first);
+        } else {sceKernelDcacheWritebackAll();full_publications++;}
+        if(city_append_cursor)city_append_cursor=end;
         writeback_us+=JGR_PROFILE_CLOCK()-started;publications++;
     }
 #if JGR_GEOMETRY_PROBE
@@ -57,6 +70,7 @@ static void publish_cursor(void)
 void ge_writeback_batch_begin(void)
 {
     if(!active)return;
+    if(batch_depth)city_append_cursor=0; /* nested generic writers may revisit old allocations */
     if(!batch_depth)publish_cursor();
     batch_depth++;
 }
@@ -78,10 +92,19 @@ void ge_writeback_city_begin(void)
        SDK-direct draws may request sooner; each request is a safe boundary. */
     city_kick_limit=city_mode==GE_CITY_CHUNKS ? 2:0;
 }
+void ge_writeback_city_append_begin(void)
+{
+    ge_writeback_city_begin();
+    /* Only the outer, batched city owns this promise. Streamed reference
+       draws and unexpected nested callers keep the general publication. */
+    if(active && city_batched && batch_depth==1 && publication_id>=0 &&
+       published_cursor==(void *)gu_list->current)
+        city_append_cursor=(uintptr_t)gu_list->current;
+}
 void ge_writeback_city_end(void)
 {
     if(!city_batched)return;
-    ge_writeback_batch_end();city_batched=city_kicks=city_kick_limit=0;
+    ge_writeback_batch_end();city_append_cursor=0;city_batched=city_kicks=city_kick_limit=0;
 }
 int ge_writeback_release(void)
 {
@@ -95,6 +118,7 @@ int ge_writeback_release(void)
 void ge_writeback_begin(void *arena)
 {
     batch_depth=0;publication_id=-1;published_cursor=NULL;
+    city_append_cursor=0;
     city_batched=city_kicks=city_kick_limit=0;
 #ifndef JGR_UNCACHED_GE_LIST
     /* Start writes a small prefix through the SDK's uncached alias. The
@@ -114,12 +138,15 @@ void ge_writeback_end(void)
     /* Finish must remain live even if a caller leaves a scope open. */
     if(batch_depth){batch_depth=1;ge_writeback_batch_end();}
     city_batched=city_kicks=city_kick_limit=0;
+    city_append_cursor=0;
     active=0;
 }
 void ge_writeback_profile(unsigned out[3])
 {out[0]=publications;out[1]=writeback_us;out[2]=frames;publications=writeback_us=frames=0;}
 void ge_writeback_totals(unsigned out[3])
 {out[0]=publications;out[1]=writeback_us;out[2]=frames;}
+void ge_writeback_range_totals(unsigned out[3])
+{out[0]=range_publications;out[1]=range_bytes;out[2]=full_publications;}
 
 void *__real_sceGuGetMemory(int size);
 void *__wrap_sceGuGetMemory(int size)

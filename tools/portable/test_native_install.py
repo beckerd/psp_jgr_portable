@@ -168,7 +168,15 @@ int convert_file(const char *gdi,const char *source,unsigned op,unsigned a,unsig
  }
  jgr_disc_close(d);return status;
 }
+/* Synthetic transactions use the test-only reader entry point; all normal
+   tests retain strict executable identity validation. */
+static int fixture_disc;
+void test_fixture_disc(int enabled){fixture_disc=enabled;}
+static int install_disc_open(JgrDisc **out,const char *gdi,char *error,size_t size)
+{return fixture_disc?jgr_disc_open_fixture(out,gdi,error,size):jgr_disc_open(out,gdi,error,size);}
+#define jgr_disc_open install_disc_open
 #include "portable_install.c"
+#undef jgr_disc_open
 int test_locate_disc(const char *root,char *out) {
  Installer s={0};if(strlen(root)>=sizeof s.root)return -1;
  strcpy(s.root,root);return locate_disc(&s,out);
@@ -195,7 +203,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         sources=['portable_startup_cache','portable_startup_warning','portable_copy_worker','portable_disc','portable_convert','portable_resources','portable_misc','portable_hardware','portable_mission_convert','portable_tables','portable_tables_cached','portable_mission_cast','portable_scene_convert','portable_graffiti_convert','portable_grind_convert','portable_roster_convert','portable_bubble','portable_people_convert',
                  'portable_models','portable_models_jobs','portable_models_colors','portable_models_pack','portable_scratch','portable_indexed','portable_world_convert','portable_stage','portable_stage_pack','portable_stage_derived','portable_stage_props']
         sources.extend(p.stem for p in sorted((ROOT/'psp/src').glob('portable_replay*.c')))
-        command=['cc','-shared','-pthread','-fPIC','-O2','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off','-DJGR_INSTALL_TESTING','-DJGR_MODELS_STATS=1','-DJGR_INSTALL_WORK_STATS=1','-Ipsp/src',str(bridge)]
+        command=['cc','-shared','-pthread','-fPIC','-O2','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off','-DJGR_INSTALL_TESTING','-DJGR_DISC_TESTING','-DJGR_MODELS_STATS=1','-DJGR_INSTALL_WORK_STATS=1','-Ipsp/src',str(bridge)]
         command += ['psp/src/'+s+'.c' for s in sources]+['-lm','-o',str(path/'native.so')]
         subprocess.run(command,cwd=ROOT,check=True)
         cls.lib=C.CDLL(str(path/'native.so'))
@@ -223,6 +231,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.lib.jgr_install_test_bulk_disabled(0)
         self.lib.jgr_install_test_audio_disabled(0)
         self.lib.jgr_install_test_small_disabled(0)
+        self.lib.test_fixture_disc(0)
     def tearDown(self):self.temp.cleanup()
     def plan(self,files,raw=None):
         p=self.root/'install.recipe'
@@ -495,6 +504,47 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual((result.status,result.written,result.reused),(0,1,1),result.detail.decode())
         self.assertEqual((result.pipeline.queued,result.pipeline.published),(1,1))
         self.assertEqual(target.read_bytes(),original)
+    def test_partial_upgrade_counts_only_rebuilt_files_and_preserves_saves(self):
+        from tools.portable.tests.test_native_disc import fixture
+        base=self.root;source=base/'disc';source.mkdir()
+        supplied,original=fixture(source,raw=True)
+        self.lib.test_fixture_disc(1)
+        for serial in (False,True):
+            with self.subTest(serial=serial):
+                self.root=base/str(serial);self.root.mkdir()
+                saved=self.root/'PSP/SAVEDATA/JGR_PORTABLE/jgr_story.sav'
+                saved.parent.mkdir(parents=True);saved.write_bytes(b'my progress')
+                files={f'adx/audio{i}.adx':original for i in range(8)}
+                self.cached(dict(list(files.items())[:2]))
+                # One old-sized file, one same-size damaged file, four absent.
+                self.cached({'adx/audio2.adx':b'old version',
+                             'adx/audio3.adx':bytes([original[0]^1])+original[1:]})
+                p=self.plan(files,{name:'decompile/extracted/BIG.BIN' for name in files})
+                self.lib.jgr_install_test_audio_disabled(serial)
+                events=[]
+                def progress(pointer,user):
+                    r=pointer.contents
+                    events.append((r.phase,r.phase_current,r.phase_total))
+                    return 1
+                result=self.install(p,disc=supplied,callback=CALLBACK(progress))
+                self.assertEqual((result.status,result.reused,result.written),(0,2,6),result.detail.decode())
+                self.assertEqual(result.pipeline.published,0 if serial else 6)
+                updates=[(current,total) for phase,current,total in events if phase==5]
+                self.assertTrue(updates)
+                self.assertEqual({total for current,total in updates},{6})
+                self.assertEqual(updates[-1],(6,6))
+                self.assertEqual([current for current,total in updates],
+                                 sorted(current for current,total in updates))
+                self.assertIn((2,8,8),events);self.assertIn((6,8,8),events)
+                self.assertEqual(saved.read_bytes(),b'my progress')
+                for name,data in files.items():
+                    self.assertEqual((self.root/'data/assets'/name).read_bytes(),data)
+                # The completed update needs neither the disc nor conversion.
+                events.clear();result=self.install(p,callback=CALLBACK(progress))
+                self.assertEqual((result.status,result.reused,result.written),(0,8,0))
+                self.assertNotIn(5,[phase for phase,current,total in events])
+                self.assertEqual(saved.read_bytes(),b'my progress')
+        self.root=base
     def test_background_audio_finishes_during_real_character_conversion(self):
         supplied,original=self.audio_fixture()
         metadata=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
@@ -847,6 +897,8 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         files={'ui.bin':b'expected'};self.cached({'ui.bin':b'damaged!'})
         result=self.install(self.plan(files))
         self.assertEqual(result.status,-3);self.assertEqual(saved.read_bytes(),b'my progress')
+        self.assertEqual(result.file,b'REMOVED.gdi')
+        self.assertEqual(result.detail,b'Cannot open GDI')
         self.assertEqual((self.root/'data/assets/ui.bin').read_bytes(),b'damaged!')
         self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
     def test_corrupt_plan_refused_before_creating_data(self):
@@ -1262,7 +1314,9 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertTrue(all(not (self.root/name).exists() for name in scratch))
         self.assertEqual((self.root/'data/assets/keep.bin').read_bytes(),files['keep.bin'])
         self.lib.test_capacity_budget(required-1)
-        self.assertEqual(self.install(plan).status,-5)
+        result=self.install(plan)
+        self.assertEqual(result.status,-5)
+        self.assertEqual(result.file,b'', 'Storage failure must not blame the last scanned asset')
     def test_reclaim_only_recognized_scratch_preserves_user_and_completed_files(self):
         saved=self.root/'PSP/SAVEDATA/JGR_PORTABLE/jgr_story.sav.tmp'
         saved.parent.mkdir(parents=True);saved.write_bytes(b'pending progress')

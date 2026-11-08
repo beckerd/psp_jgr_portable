@@ -1,6 +1,7 @@
 #include "fps_profile.h"
 #include <string.h>
 #include "ge_schedule_probe.h"
+#include "savings_probe.h"
 #if JGR_GE_SCHEDULE_PROBE
 #include <pspkernel.h>
 #endif
@@ -11,6 +12,7 @@ typedef struct {
     unsigned player_us[FPS_PLAYER_PHASES],player_ticks,player_tick_valid;
     unsigned player_detail_us[FPS_PLAYER_DETAILS],player_detail_calls[FPS_PLAYER_DETAILS];
     unsigned render_detail_us[FPS_RENDER_DETAILS],render_detail_calls[FPS_RENDER_DETAILS];
+    unsigned house_sampled,house_profiled;
     unsigned city_work[FPS_CITY_WORK];
     unsigned city_span_us[2],city_clock_reads,city_profile_frames,city_profile_errors;
 #if JGR_CITY_MOVEMENT_SAMPLES
@@ -32,6 +34,7 @@ static struct {
     unsigned player_detail;
     unsigned render_detail;
     unsigned prop_phase;
+    unsigned house_cadence;
 } profile;
 typedef char FpsProfileBudget[(sizeof profile+64<=FPS_PROFILE_BYTES)?1:-1];
 #if JGR_CITY_MOVEMENT_SAMPLES
@@ -47,6 +50,7 @@ int fps_profile_city_sample_begin(int eligible,const float clip[16])
 #if JGR_GE_SCHEDULE_PROBE
     if(ge_schedule_running())return 0;
 #endif
+    if(savings_probe_active())return 0;
     if(++city_samples.cadence<FPS_CITY_SAMPLE_PERIOD)return 0;
     city_samples.cadence=0;
     memcpy(profile.frame.city_sample_clip,clip,sizeof profile.frame.city_sample_clip);
@@ -112,6 +116,7 @@ void fps_profile_frame_begin(uint32_t now)
     profile.phase_time=now;profile.phase_active=1;
     profile.player_detail=FPS_PLAYER_DETAILS;
     profile.render_detail=FPS_RENDER_DETAILS;
+    profile.frame.house_sampled=!(profile.house_cadence++%FPS_HOUSE_SAMPLE_PERIOD);
     profile.player_epoch++;
 }
 int fps_profile_player_active(void)
@@ -157,13 +162,17 @@ void fps_profile_phase(unsigned phase,uint32_t now)
 }
 int fps_profile_render_detail_active(unsigned detail)
 {
-    return detail<FPS_RENDER_CITY_BASE && profile.phase_active && profile.phase==FPS_CPU_DRAW+GFX_EFFECTS;
+    if(!profile.phase_active)return 0;
+    if(detail<FPS_RENDER_CITY_BASE)return profile.phase==FPS_CPU_DRAW+GFX_EFFECTS;
+    return detail>=FPS_RENDER_HOUSE_BASE && detail<FPS_RENDER_DETAILS && profile.frame.house_sampled &&
+        profile.phase==FPS_CPU_DRAW+GFX_PROPS && profile.prop_phase==FPS_PROP_KOGANE_HOUSE;
 }
 FpsPlayerScope fps_profile_render_detail_enter(unsigned detail,uint32_t now)
 {
     if(!fps_profile_render_detail_active(detail))return (FpsPlayerScope){0};
     FpsPlayerScope scope={profile.render_detail,profile.player_epoch};
     phase_account(now);profile.render_detail=detail;profile.frame.render_detail_calls[detail]++;
+    if(detail>=FPS_RENDER_HOUSE_BASE)profile.frame.house_profiled=1;
     return scope;
 }
 void fps_profile_render_detail_leave(const FpsPlayerScope *scope,uint32_t now)
@@ -262,6 +271,7 @@ static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,
         t->render_detail_us[i]+=f->render_detail_us[i];
         t->render_detail_calls[i]+=f->render_detail_calls[i];
     }
+    t->house_profile_frames+=f->house_profiled;
     for(unsigned i=0;i<FPS_CITY_WORK;i++)t->city_work[i]+=f->city_work[i];
     for(unsigned i=0;i<2;i++)t->city_span_us[i]+=f->city_span_us[i];
     t->city_clock_reads+=f->city_clock_reads;t->city_profile_frames+=f->city_profile_frames;
@@ -288,6 +298,12 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
     const FpsProfileFrame *f=&profile.pending;
     unsigned elapsed=now-profile.previous_time;
     if(f->stage && f->stage==profile.previous_stage && elapsed) {
+#if JGR_SAVINGS_PROBE
+        if(savings_probe_owns_frame(f->scene.frame)) {
+            FpsProfileTotal sample={0};add(&sample,elapsed,ge,vblank,f);
+            savings_probe_sample(&sample,&f->scene);seal();
+        } else
+#endif
 #if JGR_GE_SCHEDULE_PROBE
         if(ge_schedule_running()) {
             unsigned observer_started=sceKernelGetSystemTimeLow();

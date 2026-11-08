@@ -8,6 +8,7 @@
 #include "generated/source_data/kogane_tunnel_materials.inc"
 #endif
 #include "object_view.h"
+#include "stage_graffiti_lod.h"
 typedef struct {char magic[4];unsigned stage,sectors,records,near_objects,objects,batches,key;} StageRenderHeader;
 typedef struct {
     unsigned short near_first,near_count,far_first,far_count;
@@ -134,6 +135,8 @@ int stage_render_load(Stage *s,const char *path)
             goto done;
         }
     }
+    for(unsigned i=0;i<header.records;i++)if(stage_graffiti_keep_near(header.stage,header.key,i+1))
+        ((StageRenderRecord *)records)[i].lod2=0.f;
     source_render.owner=s;source_render.data=data;source_render.h=(const void *)data;
     source_render.neighbours=(const void *)(data+sizeof header);source_render.record=records;
     source_render.choice=data+size;memset(source_render.choice,1,header.records);
@@ -309,6 +312,7 @@ static void stage_render_prepare(Stage *s)
     for(unsigned q=0;q<source_render.qualified_count;q++) {
         unsigned i=source_render.qualified[q];
         const StageRenderRecord *r=source_render.record+i;unsigned char selected=1;
+        if(!savings_probe_city_record(r->kind)){source_render.choice[i]=0;continue;}
         if(r->kind==8) {
             source_render.choice[i]=source_render.background_visible ? 2:0;
             continue; /* 0392f8 has no sector/distance gate; normal frustum culling still applies. */
@@ -342,7 +346,7 @@ static void stage_render_prepare(Stage *s)
                 }
                 if(!visible){profile.range_rejected++;if(r->kind>=9)profile.prop_range_rejected++;selected=0;}
             }
-            if(selected && source_lod && r->lod2>0 && distance>=r->lod2)selected=2;
+            if(selected && source_lod && r->lod2>0 && distance>=savings_probe_lod2(r->lod2))selected=2;
         }
         source_render.choice[i]=selected;
         if(r->kind>=9 && selected)profile.prop_selected++;

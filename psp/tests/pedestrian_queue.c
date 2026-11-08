@@ -10,14 +10,14 @@
 static JgrMeShared mailbox;
 static volatile JgrMeShared *shared=&mailbox;
 static int online=1,suspended,exiting,fail_fence,freeze_worker;
-static unsigned now,delays,retained,flushes;
+static unsigned now,delays,retained,flushes,cpu_flushes;
 static void run_one(void);
 static void reset_cache(void);
 static unsigned sceKernelGetSystemTimeLow(void){return now;}
 static void sceKernelDelayThread(unsigned us){now+=us;delays++;if(!freeze_worker)run_one();}
 static void sceKernelDcacheWritebackInvalidateRange(void *p,unsigned n)
 {assert(!((uintptr_t)p&63) && !(n&63));}
-static void sceKernelDcacheWritebackAll(void){}
+static void sceKernelDcacheWritebackAll(void){cpu_flushes++;}
 int me_available(void){return online && !suspended && !exiting && !shared->stop;}
 int me_fence(void)
 {if(fail_fence)return 0;reset_cache();shared->bg_state=JGR_ME_BG_CANCELLED;return 1;}
@@ -212,5 +212,13 @@ int main(void)
     ram[1]=(Buffer){.count=2,.input=11};urgent=me_queue_begin(worker,1);
     me_queue_cancel(first);run_one();assert(!me_queue_poll(first,&a,&b,&c) && a==1);
     assert(wait_for(urgent,2) && ram[1].output==22);
+    /* Explicitly published props retain visual priority and the same
+       ownership protocol without flushing unrelated CPU cache lines. */
+    unsigned published_before=cpu_flushes;
+    ram[0]=(Buffer){.count=2,.input=17};first=me_queue_begin_visual_published(worker,0);
+    assert(first && cpu_flushes==published_before && !background_queue->entry[first&7].priority);
+    assert(wait_for(first,2) && ram[0].output==34);
+    first=me_queue_begin_visual(worker,0);assert(first && cpu_flushes==published_before+1);
+    me_queue_cancel(first);run_one();assert(!me_queue_poll(first,&a,&b,&c));
     puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
 }

@@ -6,6 +6,7 @@
 #include "pose_sample.h"
 #include "float_bits.h"
 #include "actor_render_job.inc"
+#include "prop_render_job.inc"
 static void command(PedMeJob *j,PedMeEntry *e,unsigned op,unsigned arg)
 {e->commands[j->words++]=(op<<24)|(arg&0xffffffu);}
 static void address(PedMeJob *j,PedMeEntry *e,unsigned op,const void *p)

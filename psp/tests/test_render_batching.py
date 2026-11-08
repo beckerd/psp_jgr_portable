@@ -174,6 +174,25 @@ class RenderBatchingTests(unittest.TestCase):
 '''
                 self.assertEqual(reference.count(gate), 1)
                 (tmp / 'material_reference.inc').write_text(reference.replace(gate, ''))
+            if name in ('kogane_bounds', 'kogane_batch', 'kogane_prepared', 'kogane_cadence'):
+                (tmp / 'kogane_bounds_reference.inc').write_text(
+                    (ROOT / 'psp/tests/kogane_draw_reference.inc').read_text())
+            if name in ('stage_native_mesh', 'stage_native_mesh_all'):
+                stage = (ROOT / 'psp/src/stage.c').read_text()
+                hooks = '''
+static int native_fail_allocation=-1,native_allocation_count;
+static void *native_test_malloc(size_t bytes)
+{return native_allocation_count++==native_fail_allocation ? NULL:malloc(bytes);}
+static void *native_test_calloc(size_t count,size_t bytes)
+{return native_allocation_count++==native_fail_allocation ? NULL:calloc(count,bytes);}
+#define JGR_TEST_NATIVE_ALLOCATION 1
+#define malloc native_test_malloc
+#define calloc native_test_calloc
+#include "stage_native_mesh.inc"
+#undef malloc
+#undef calloc
+'''
+                (tmp / 'stage.c').write_text(stage.replace('#include "stage_native_mesh.inc"', hooks))
             exe = tmp / name
             dead = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
             command = ['cc', '-O1', '-g', '-std=gnu99', '-ffp-contract=off',
@@ -187,7 +206,7 @@ class RenderBatchingTests(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             directory = os.environ.get('JGR_TEST_ASSETS')
             args = [str(Path(directory) / n) for n in assets] if directory else []
-            ran = subprocess.run([str(exe), *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+            ran = subprocess.run([str(exe), *args], cwd=ROOT, capture_output=True, text=True, timeout=240 if name == 'stage_native_mesh_all' else 120)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             self.assertIn('checks passed', ran.stdout)
             print(ran.stdout.strip())
@@ -207,6 +226,22 @@ class RenderBatchingTests(unittest.TestCase):
                      'source_data_shibuya_gate_data.jsd','source_data_ptr_shibuya_door_data.jsd',
                      'zones1.bin','shibuya_doors.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/scene.c'])
+
+    def test_kogane_closed_bounds_preserve_moving_and_breaking_geometry(self):
+        self.fixture('kogane_bounds', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_kogane_material_batching_preserves_every_animation_frame(self):
+        self.fixture('kogane_batch', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_kogane_prepared_cache_and_nonblocking_me_ownership(self):
+        self.fixture('kogane_prepared', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_kogane_staggered_snapshots_and_current_camera_shared_passes(self):
+        self.fixture('kogane_cadence', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
     def test_door_work_probe_preserves_draws_and_counts_scopes(self):
         self.fixture('prop_bounds', ['shibuya_gates.jgc','shibuya_doors.jgc',
@@ -255,6 +290,11 @@ class RenderBatchingTests(unittest.TestCase):
 
     def test_city_preparation_early_boxes_and_candidate_lists(self):
         self.fixture('stage_prepare', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
+
+    def test_graffiti_backing_keeps_only_certified_detailed_meshes(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
+        self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs')])
 
     def test_city_forward_distance_bounds_and_saved_views(self):
         self.fixture('stage_distance', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])

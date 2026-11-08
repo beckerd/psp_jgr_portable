@@ -694,7 +694,7 @@ static int open_disc(JgrDisc **out,const char *gdi,char *error,size_t error_size
         if(track_path(base,fields[4],path) || stat(path,&st) || !S_ISREG(st.st_mode) ||
            st.st_size<0 || st.st_size>INT32_MAX || (uint64_t)st.st_size<=offset ||
            ((uint64_t)st.st_size-offset)%sector) {
-            fail(d,"Missing, unsafe, oversized or unaligned GDI track");goto done;
+            fail(d,"Missing, unsafe, oversized or unaligned GDI track: %.120s",fields[4]);goto done;
         }
         if(kind==4 && lba>=45000) {
             chosen++;strcpy(selected,path);d->lba=lba;d->sector_size=sector;

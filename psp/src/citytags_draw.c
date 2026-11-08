@@ -2,6 +2,7 @@
 #include "gpu_replay.h"
 #include "ge_projection.h"
 #include "citytags.h"
+#include "stage_sign_offsets.h"
 #include "graffiti_render.h"
 #include "source_trs.h"
 #include "asset_progress.h"
@@ -18,6 +19,44 @@ void graffiti_wall_totals(unsigned out[8]){memcpy(out,wall_totals,sizeof wall_to
 static unsigned wall_cache_totals[8];
 void graffiti_wall_cache_totals(unsigned out[8]){memcpy(out,wall_cache_totals,sizeof wall_cache_totals);}
 static void wall_position(const float *,const float [3],float [3]);
+#include "citytags_backing_offsets.inc"
+static float wall_surface_offset(const GfoTemplate *t)
+{
+    if(t->nbones!=1)return 0;
+    for(unsigned i=0;i<sizeof wall_backing_offsets/sizeof *wall_backing_offsets;i++) {
+        const WallBackingOffset *o=wall_backing_offsets+i;
+        if(t->bank==o->bank && t->chain==o->chain && t->index==o->index &&
+           t->kind==o->kind && t->nvertex==o->vertices)return o->offset;
+    }
+    int small=t->kind==1 && t->nvertex==24;
+    int medium=t->kind==2 && t->nvertex==42;
+    int large=t->kind==3 && t->nvertex==258;
+    /* The uphill construction fence's large tag crosses raised trim, not
+       just a flat sign. Its near mesh protrudes .950 units through the
+       authored paint; the far mesh protrudes .351. Move the complete stack
+       1.25 units along its normal, leaving at least .300 units of clearance
+       to both meshes. The backing audit includes the sloping trim faces. */
+    if(t->bank==1 && t->chain==3 && t->index==17 && large)return 1.25f;
+    /* Only paint on corrected city faces, plus the existing parked-bus
+       correction. The offline surface audit checks all 302 city targets
+       against every selected sign, including its alternate LOD geometry. */
+    switch(t->bank) {
+    case 1:
+        return STAGE_SIGN_OFFSET*((t->chain==1 && small && t->index==8) || /* restaurant menu */
+            (t->chain==2 && ((medium && (t->index<3 || t->index==13)) ||
+             (small && (t->index==10 || t->index==11)) ||
+             (large && (t->index==5 || t->index==16)))) || /* buses/bridge */
+            (t->chain==3 && small && t->index<4)); /* playground */
+    case 2:
+        return STAGE_SIGN_OFFSET*((t->chain==0 && small && t->index==4) || /* election posters */
+            (t->chain==2 && large && (t->index==19 || t->index==20))); /* factory */
+    case 3:
+        return STAGE_SIGN_OFFSET*((t->chain==1 && ((small && (t->index==1 || t->index==2 || t->index==6)) ||
+             (large && t->index==20))) || /* shop nameplates/sign */
+            (t->chain==3 && small && t->index==0)); /* shop advertisements */
+    default:return 0;
+    }
+}
 static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][16])
 {
     /* 03e8a4 -> 235a72 draws the CNK tree in world space. The descriptor
@@ -27,25 +66,22 @@ static void wall_matrices(const GfoTemplate *t,const Spot *s,float matrices[64][
     const float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};(void)s;
     Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(t);ch.nbones=t->nbones;
     chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);
-    /* Shibuya area 2: three parked-bus paint meshes and their alternate
-       mission variants, plus the bridge's red display and white poster.
-       The latter surfaces receive the same 0.25 shift at stage load.
+    /* Corrected city faces already receive STAGE_SIGN_OFFSET at stage load;
+       leaving the paint behind lets depth bias expose it intermittently.
        Move the entire paint stack, including stroke 25's
        existing artwork, away from its backing. Preserve the authored gap to the
        replacement strokes and their existing underpaint-first draw order.
        Normal builds bake this matrix once in citytags_prepare; no extra
        vertices, draw calls, allocations, or per-frame offset calculation. */
-    if(t->bank==1 && t->chain==2 && t->nbones==1 &&
-       ((t->kind==2 && t->nvertex==42 && (t->index<3 || t->index==13)) ||
-        (t->kind==1 && t->nvertex==24 && (t->index==10 || t->index==11)) ||
-        (t->kind==3 && t->nvertex==258 && (t->index==5 || t->index==16)))) {
+    float offset=wall_surface_offset(t);
+    if(offset>0.f) {
         const GfoVertex *v=gfo_vertices(t);float p[3][3],a[3],b[3],n[3];
         for(unsigned j=0;j<3;j++)wall_position(matrices[0],v[j].pos,p[j]);
         for(unsigned k=0;k<3;k++){a[k]=p[1][k]-p[0][k];b[k]=p[2][k]-p[0][k];}
         n[0]=a[1]*b[2]-a[2]*b[1];n[1]=a[2]*b[0]-a[0]*b[2];n[2]=a[0]*b[1]-a[1]*b[0];
         float length=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
         if(isfinite(length) && length>1e-5f)
-            for(unsigned k=0;k<3;k++)matrices[0][k*4+3]+=.25f*n[k]/length;
+            for(unsigned k=0;k<3;k++)matrices[0][k*4+3]+=offset*n[k]/length;
     }
 }
 static void wall_position(const float *m,const float pos[3],float out[3])

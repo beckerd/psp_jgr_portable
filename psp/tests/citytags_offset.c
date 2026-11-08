@@ -64,8 +64,10 @@ int main(int argc,char **argv)
     for(unsigned i=0;i<count;i++) {
         const GfoTemplate *t=baseline[i];const GfoVertex *old=gfo_vertices(t),*v=gfo_vertices(meshes[i]);
         const JgcBone *b=gfo_bones(t);float matrix[16];chars_local_matrix(matrix,b->ev,b->pos,b->ang,b->scl);
-        int target=i==17 || i==18 || i==19 || i==28 || i==30 ||
-                   i==22 || i==27 || i==33;changed+=(unsigned)target;
+        int playground=i>=37 && i<=40;
+        int target=i==0 || i==2 || i==8 || i==17 || i==18 || i==19 || i==28 || i==30 ||
+                   i==22 || i==27 || i==33 || i==44 || i==45 || i==54 || playground;changed+=(unsigned)target;
+        float offset=i==54 ? 1.25f:(i==0 || i==2 || i==45) ? .5f:.25f;
         float tri[3][3],a[3],c[3],normal[3],delta0[3]={0};
         for(unsigned j=0;j<3;j++)wall_position(matrix,old[j].pos,tri[j]);
         for(unsigned k=0;k<3;k++){a[k]=tri[1][k]-tri[0][k];c[k]=tri[2][k]-tri[0][k];}
@@ -76,19 +78,26 @@ int main(int argc,char **argv)
             assert(!memcmp(old+j,v+j,12) && old[j].bone==v[j].bone);
             for(unsigned k=0;k<3;k++)delta[k]=v[j].pos[k]-pos[k];
             if(!target){assert(!memcmp(pos,v[j].pos,12));continue;}
-            assert(fabsf(sqrtf(dot(delta,delta))-.25f)<.0004f);
-            assert(fabsf(dot(delta,normal)-.25f)<.0004f);
+            assert(fabsf(sqrtf(dot(delta,delta))-offset)<.0004f);
+            assert(fabsf(dot(delta,normal)-offset)<.0004f);
             if(!j)memcpy(delta0,delta,12);
             for(unsigned k=0;k<3;k++)assert(fabsf(delta[k]-delta0[k])<.0003f);
             /* Every layer receives the same translation, preserving the
                original foreground/underpaint plane separation. */
             assert(fabsf((dot(v[j].pos,normal)-dot(v[0].pos,normal))-
                          (dot(pos,normal)-dot(tri[0],normal)))<.0006f);
-            if(i==22 || i==27 || i==33) {
+            if(i==8 || i==22 || i==27 || i==33 || playground) {
                 /* Poster fronts receive their own geometric normal shift.
                    Both prepaint and replacement strokes must retain their
                    positive authored gap to that moved surface. */
-                const JgsBatch *sb=stage_b+(i==27 ? 1661:1919);
+                /* Both pairs of playground placards are already moved by
+                   the stage sign correction. The old paint positions sat
+                   behind these shifted faces despite positive source gaps. */
+                static const unsigned playground_batches[]={400,399,2646,2647};
+                unsigned batch=playground ? playground_batches[i-37]:(i==8 ? 476:i==27 ? 1661:1919);
+                assert(batch<stage_h->n_batch);
+                const JgsBatch *sb=stage_b+batch;
+                if(playground)assert(sb->tex==224);
                 const unsigned short *sx=stage_ix+sb->idx_off;
                 const JgsVert *sv=stage_v+sb->vert_off;
                 float pa[3],pb[3],sn[3],surface[3],after[3];
@@ -104,7 +113,14 @@ int main(int argc,char **argv)
                 }
                 float before_gap=dot(pos,sn)-dot(surface,sn);
                 float after_gap=dot(v[j].pos,sn)-dot(after,sn);
-                assert(before_gap>.05f && after_gap>.05f && fabsf(after_gap-before_gap)<.001f);
+                if(playground)assert(before_gap<.25f);
+                /* Menu paint extends past the narrow sign; its outside
+                   corner is .022 units from the infinite sign plane. The
+                   polygon-overlap audit separately checks the visible gap. */
+                float minimum=i==8 ? .02f:.05f;
+                if(!(before_gap>minimum && after_gap>minimum && fabsf(after_gap-before_gap)<.001f))
+                    fprintf(stderr,"Paint %u vertex %u: gap %.9g -> %.9g, surface batch %u\n",i,j,before_gap,after_gap,batch);
+                assert(before_gap>minimum && after_gap>minimum && fabsf(after_gap-before_gap)<.001f);
             }
         }
         assert(!memcmp(t,meshes[i],sizeof *t+t->nbones*sizeof *b));
@@ -139,11 +155,12 @@ int main(int argc,char **argv)
            descriptors must not inherit the correction. */
         GfoTemplate *mutable=(void *)t;unsigned bank=mutable->bank,chain=mutable->chain,index=mutable->index;
         for(unsigned miss=0;miss<3;miss++) {
-            mutable->bank=miss==0 ? 2:bank;mutable->chain=miss==1 ? 1:chain;mutable->index=miss==2 ? 12:index;
+            mutable->bank=miss==0 ? 6:bank;mutable->chain=miss==1 ? 5:chain;mutable->index=miss==2 ? 12:index;
             float matrices[64][16];wall_matrices(t,spots+i,matrices);assert(!memcmp(matrix,matrices[0],64));
         }
         mutable->bank=bank;mutable->chain=chain;mutable->index=index;
     }
-    assert(changed==8);free(tags.draw_cache);free(spots);free(meshes);free(baseline);free(image);free(original);free(stage);
-    puts("Bus/poster paint: eight variants shifted 0.25; 49 other tags unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
+    assert(changed==18);free(tags.draw_cache);free(spots);free(meshes);free(baseline);free(image);free(original);free(stage);
+    puts("Shibuya paint: 18 corrected, 39 unchanged; relative layer gaps, reveal draws, cached/fallback equivalence and idempotence passed.");
+    return 0;
 }

@@ -14,4 +14,8 @@ void kogane_house_draw(KoganeHouse *,const float eye[3],const float forward[3],c
                        const ObjectView *small,const ObjectView *medium,int pass);
 /* Read-only fixture observations; no state/progress injection. */
 void kogane_house_info(const KoganeHouse *,unsigned out[4]);
+/* Lifetime visual changes, one-frame holds and shared frame preparations. */
+void kogane_house_visual_totals(unsigned out[3]);
+void kogane_house_prefetch(KoganeHouse *,const float eye[3],const float forward[3],const float planes[6][4],
+                           const ObjectView *small,const ObjectView *medium);
 #endif

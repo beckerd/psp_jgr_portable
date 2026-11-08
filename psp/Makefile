@@ -22,9 +22,9 @@ CFLAGS += -fstack-usage -Werror=frame-larger-than=24576 -MMD -MP
 CFLAGS += -DJGR_DIAGNOSTICS=$(DIAGNOSTICS) -DJGR_FPS_LOGGING=$(FPS_LOGGING) -DJGR_PORTABLE_ASSETS=1
 CFLAGS += -DJGR_VIEW_CAPTURE=$(VIEW_CAPTURE)
 CFLAGS += -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=$(DEVICE_SETUP)
-CFLAGS += -include src/portable_assets.h $(JGR_EXTRA_CFLAGS)
+CFLAGS += -include src/portable_assets.h -include src/runtime_optimizations.h $(JGR_EXTRA_CFLAGS)
 src/savedata_imports.o: src/savedata_imports.S
-	$(CC) $(filter-out -include src/portable_assets.h,$(CFLAGS)) -c $< -o $@
+	$(CC) $(filter-out -include src/portable_assets.h src/runtime_optimizations.h,$(CFLAGS)) -c $< -o $@
 src/main.o: CFLAGS += -Werror=frame-larger-than=12288
 src/audio_job.o src/reverb_job.o: CFLAGS += -fno-builtin
 LDFLAGS += -Wl,--wrap=sceGeListUpdateStallAddr,--wrap=sceGuGetMemory
@@ -56,7 +56,7 @@ EBOOT.PBP: jgrview.prx PARAM.SFO portable_helpers.psar ../tools/portable/build_d
 endif
 # Leave XMB artwork unset until separately reviewed project artwork is added.
 PSPSDK = $(shell psp-config --pspsdk-path)
-$(OBJS): Makefile src/portable_asset_identity.h .portable-config
+$(OBJS): Makefile src/portable_asset_identity.h src/runtime_optimizations.h .portable-config
 src/portable_asset_identity.h: ../tools/portable/package.py ../tools/portable/asset_catalog.json $(REPLAY_PROFILE_INPUTS) .portable-config
 	python3 ../tools/portable/package.py identity --catalog ../tools/portable/asset_catalog.json --out $@ $(REPLAY_PROFILE_ARGS)
 install.recipe: ../tools/portable/package.py $(REPLAY_PROFILE_INPUTS)

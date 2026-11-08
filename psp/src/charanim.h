@@ -67,6 +67,10 @@ static inline unsigned char *chars_texture_address(const Chars *c,const JgcTex *
 {return c->texture_parts ? c->texture_parts[t-c->tex]+(offset-t->off_clut):chars_data(c,offset);}
 
 int  chars_load(Chars *c, const char *path);
+/* Load-time opt-in for banks using separate opaque/translucent material
+   passes (no combined fade), before their first draw. Joins consecutive
+   opaque strips without changing vertices or bone ownership. */
+unsigned chars_merge_material_batches(Chars *c);
 int  chars_load_sections(Chars *c,const char *path);
 int  chars_load_roster(Chars *,const char *path,unsigned long long mask);
 int  chars_share_motions(Chars *variant,const Chars *owner,int model);
@@ -131,7 +135,21 @@ void chars_final_indexed_profile(CharFinalIndexedProfile *out);
 typedef struct {unsigned built,reused,evicted,state_draws;} CharTrafficReuseProfile;
 void chars_traffic_reuse_totals(CharTrafficReuseProfile *);
 /* Exact CPU-skinned prop results; borrowed from the GU arena, not heap. */
-#define CHAR_MATERIAL_CACHE_BYTES (32u*1024u)
+#define CHAR_MATERIAL_CACHE_BYTES (40u*1024u)
+/* Revision-scoped, immutable normal-lit props may draw their retained world
+   vertices directly, with live tight bounds, without preparing bones again. */
+void chars_material_fast_scope(int active);
+void chars_material_fast_mode(int enabled); /* exact CPU reference for fixtures */
+void chars_material_fast_totals(unsigned out[4]); /* passes, avoided bones, batches, rejected */
+unsigned chars_frame_serial(void); /* Render cadence; never a simulation clock. */
+#define CHAR_PROP_ME_BYTES (64u*1024u)
+/* Optional bank-lifetime workspace; allocate while loading, never drawing.
+   Failure preserves CPU rendering. chars_free fences and releases it. */
+int chars_material_prefetch_open(const Chars *);
+/* Requires a current material-cache instance/revision and scene light.
+   Queue ahead of drawing; receive only exact-state results, never wait. */
+int chars_material_prefetch(Chars *,int,const float root[16],int motion,float frame,int submit);
+void chars_material_me_totals(unsigned out[6]); /* queued, imported, late polls, busy, unavailable, cancelled */
 void chars_static_props_mode(int enabled);
 int chars_static_props_enabled(void);
 /* Direct draws/vertices, avoided readback/submission copies, published bytes, full-cache fallbacks. */
@@ -249,7 +267,7 @@ void chars_final_clip_profile(CharFinalClipProfile *out);
 int chars_actor_visible(const Chars *,int,const float root[16]);
 /* Complete all-motion world AABB; zero means unknown and must remain visible. */
 int chars_actor_bounds(const Chars *,int,const float root[16],float center[3],float extent[3]);
-/* Owner-held bounds for an immutable single-bone bind pose. Animated draws
+/* Owner-held bounds for an immutable bind hierarchy. Animated draws
    must bypass this gate. Invalid/unsupported inputs always remain visible. */
 typedef struct {float low[3],high[3];unsigned valid,vertices[2],triangles[2];} CharBindBound;
 void chars_bind_bound_prepare(const Chars *,int,const float root[16],CharBindBound *);

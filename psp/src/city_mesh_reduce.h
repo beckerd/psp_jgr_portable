@@ -12,8 +12,8 @@
    This is load-time work; the ordinary clipper handles the larger faces. */
 #define CITY_MESH_PASSES 8u
 #define CITY_MESH_EDGE 480.f
-static int city_mesh_merge(const JgsVert *v,const unsigned short a[3],
-    const unsigned short b[3],unsigned short out[3])
+static int city_mesh_merge_limits(const JgsVert *v,const unsigned short a[3],
+    const unsigned short b[3],unsigned short out[3],double edge_limit,double uv_error)
 {
     for(unsigned i=0;i<3;i++)for(unsigned j=0;j<3;j++) {
         unsigned x=a[i],y=a[(i+1)%3],u=a[(i+2)%3],w=b[(j+2)%3];
@@ -24,8 +24,8 @@ static int city_mesh_merge(const JgsVert *v,const unsigned short a[3],
             double distance[3]={(double)p->x-((double)l->x+r->x)*.5,
                 (double)p->y-((double)l->y+r->y)*.5,(double)p->z-((double)l->z+r->z)*.5};
             if(fabs(distance[0])>1./1024 || fabs(distance[1])>1./1024 || fabs(distance[2])>1./1024 ||
-               fabs((double)p->u-((double)l->u+r->u)*.5)>1e-6 ||
-               fabs((double)p->v-((double)l->v+r->v)*.5)>1e-6)continue;
+               fabs((double)p->u-((double)l->u+r->u)*.5)>uv_error ||
+               fabs((double)p->v-((double)l->v+r->v)*.5)>uv_error)continue;
             unsigned channel;
             for(channel=0;channel<32;channel+=8)
                 if(2*((p->color>>channel)&255)!=((l->color>>channel)&255)+((r->color>>channel)&255))break;
@@ -35,7 +35,7 @@ static int city_mesh_merge(const JgsVert *v,const unsigned short a[3],
             for(edge=0;edge<3;edge++) {
                 const JgsVert *s=v+t[edge],*e=v+t[(edge+1)%3];
                 double dx=(double)s->x-e->x,dy=(double)s->y-e->y,dz=(double)s->z-e->z;
-                if(dx*dx+dy*dy+dz*dz>(double)CITY_MESH_EDGE*CITY_MESH_EDGE)break;
+                if(dx*dx+dy*dy+dz*dz>edge_limit*edge_limit)break;
             }
             if(edge!=3)continue;
             /* A rounding-tolerant midpoint must not fold a thin face. */
@@ -54,6 +54,9 @@ static int city_mesh_merge(const JgsVert *v,const unsigned short a[3],
     }
     return 0;
 }
+static int city_mesh_merge(const JgsVert *v,const unsigned short a[3],
+    const unsigned short b[3],unsigned short out[3])
+{return city_mesh_merge_limits(v,a,b,out,CITY_MESH_EDGE,1e-6);}
 static unsigned city_mesh_reduce_indices(const JgsVert *v,unsigned nvert,unsigned short *indices,unsigned count)
 {
     if(count%3 || !nvert)return count;

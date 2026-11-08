@@ -38,7 +38,7 @@ static int background_prepare(void)
     }
     return 1;
 }
-static unsigned queue_begin(int (*chunk)(int),int argument,unsigned priority)
+static unsigned queue_begin(int (*chunk)(int),int argument,unsigned priority,int published)
 {
     if(!chunk || !background_prepare())return 0;
     if(background_queue->write-background_queue->read>=JGR_ME_QUEUE_CAPACITY)return 0;
@@ -49,15 +49,17 @@ static unsigned queue_begin(int (*chunk)(int),int argument,unsigned priority)
     if(!background_sequence)background_sequence=JGR_ME_QUEUE_CAPACITY;
     unsigned ticket=background_sequence|index;
     /* Publish assets and the caller's isolated job before the uncached tail. */
-    sceKernelDcacheWritebackAll();
+    if(!published)sceKernelDcacheWritebackAll();
     e->ticket=ticket;e->function=(unsigned)(uintptr_t)chunk;e->argument=(unsigned)argument;
     e->chunks=e->ticks=e->maximum=e->cancel=0;e->priority=priority;e->state=JGR_ME_QUEUE_PENDING;
     JGR_ME_SYNC();background_queue->write++;return ticket;
 }
 unsigned me_queue_begin(int (*chunk)(int),int argument)
-{return queue_begin(chunk,argument,1);}
+{return queue_begin(chunk,argument,1,0);}
 unsigned me_queue_begin_visual(int (*chunk)(int),int argument)
-{return queue_begin(chunk,argument,0);}
+{return queue_begin(chunk,argument,0,0);}
+unsigned me_queue_begin_visual_published(int (*chunk)(int),int argument)
+{return queue_begin(chunk,argument,0,1);}
 unsigned me_idle_begin(int (*chunk)(int),int argument)
 {
     if(!chunk || !background_prepare())return 0;

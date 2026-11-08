@@ -1,9 +1,12 @@
 #include "kogane_house.h"
+#include "savings_probe.h"
 #include "house_state.h"
 #include "player_body.h"
 #include "source_body.h"
 #include "charpose.h"
 #include "audio.h"
+#include "fps_render_detail.h"
+#include "prop_cadence.h"
 #include <stdlib.h>
 #include <string.h>
 typedef struct {unsigned type,frames,first_box,boxes,sound;} HouseType;
@@ -21,19 +24,29 @@ typedef struct {
     unsigned sound;int active;
     unsigned render_revision,render_phase;int render_model,render_sector;
     float render_frame,render_mirror;
+    PropCadence cadence;
+    float draw_root[16];unsigned draw_passes,draw_prepared;
+    CharBindBound bind_bound[2];
 } HouseObject;
 struct KoganeHouse {
     Chars models;HouseObject objects[HOUSE_COUNT];float previous[20][3];
     unsigned openings,breaks,contacts,ticks;int previous_valid,sector;
+    unsigned draw_epoch,draw_valid,draw_count,alpha_count;
+    unsigned draw_order[HOUSE_COUNT],alpha_order[HOUSE_COUNT];
+    unsigned char model_passes[HOUSE_TYPES*2];unsigned model_passes_valid;
+    unsigned visual_refreshed,visual_held,frame_preparations;
 };
+static int house_cadence_enabled=1; /* Fixtures can compare full-rate visuals. */
+static unsigned house_visual_work[3];
 void kogane_house_reset(KoganeHouse *h)
 {
     if(!h)return;
     for(unsigned i=0;i<HOUSE_COUNT;i++){
         HouseObject *o=h->objects+i;if(o->sound)audio_world_stop(o->sound);
-        o->sound=0;o->active=0;o->state=(HouseState){.mirror=1};
+        o->sound=0;o->active=0;o->state=(HouseState){.mirror=1};o->cadence.valid=0;
     }
     h->previous_valid=0;h->openings=h->breaks=h->contacts=h->ticks=0;
+    h->draw_valid=0;
 }
 void kogane_house_free(KoganeHouse **owner)
 {
@@ -47,12 +60,15 @@ int kogane_house_load(KoganeHouse **owner)
     if(!error && (h->models.h->n_chars!=HOUSE_TYPES*2 || h->models.h->n_motions!=HOUSE_TYPES*2))error=-3;
     if(!error)for(unsigned i=0;i<HOUSE_TYPES*2;i++)if(h->models.chars[i].nbones>28 || h->models.chars[i].motion0>=HOUSE_TYPES*2)error=-3;
     if(error){chars_free(&h->models);free(h);return error;}
+    chars_merge_material_batches(&h->models);
     for(unsigned i=0;i<HOUSE_COUNT;i++){
         const HousePlacement *p=house_placements+i;const HouseType *t=house_types+p->type;
         HouseObject *o=h->objects+i;float one[3]={1,1,1};
         if(h->models.motions[h->models.chars[p->type*2].motion0].nframes!=t->frames){chars_free(&h->models);free(h);return -3;}
         for(int k=0;k<16;k++)o->root[k]=(k%5)==0;
         source_trs_apply(p->position,p->angles,one,o->root,player_fsca_sin);
+        for(unsigned lod=0;lod<2;lod++)
+            chars_bind_bound_prepare(&h->models,p->type*2+lod,o->root,o->bind_bound+lod);
         for(int k=0;k<3;k++){o->low[k]=INFINITY;o->high[k]=-INFINITY;}
         for(unsigned b=0;b<t->boxes;b++){
             const HouseBox *box=house_boxes+t->first_box+b;
@@ -63,6 +79,7 @@ int kogane_house_load(KoganeHouse **owner)
             }
         }
     }
+    chars_material_prefetch_open(&h->models);
     *owner=h;kogane_house_reset(h);return 0;
 }
 void kogane_house_tick(KoganeHouse *h,const Player *p,const Zones *zones,int sector)
@@ -126,6 +143,20 @@ void kogane_house_contacts(KoganeHouse *h,const Player *p)
     for(int b=0;b<20;b++)for(int k=0;k<3;k++)h->previous[b][k]=m[b][k*4+3];
     h->previous_valid=1;
 }
+static void house_render_revision(HouseObject *o,int model,int sector)
+{
+    if(!o->render_revision || o->render_model!=model || o->render_sector!=sector ||
+       o->render_phase!=o->state.phase || o->render_frame!=o->state.frame || o->render_mirror!=o->state.mirror) {
+        o->render_revision++;o->render_model=model;o->render_sector=sector;
+        o->render_phase=o->state.phase;o->render_frame=o->state.frame;o->render_mirror=o->state.mirror;
+    }
+}
+static CharLight house_render_light(const KoganeHouse *h)
+{
+    const float *v=house_lights[h->sector];
+    return (CharLight){{v[3],v[4],v[5]},v[6],v[7],{0xff000000u |
+        ((unsigned)(v[0]*255)<<16) | ((unsigned)(v[1]*255)<<8) | (unsigned)(v[2]*255),0},0};
+}
 static unsigned house_draw_order(const KoganeHouse *h,const float eye[3],const float forward[3],
                                  const ObjectView *small,const ObjectView *medium,int pass,unsigned order[HOUSE_COUNT])
 {
@@ -146,47 +177,93 @@ static unsigned house_draw_order(const KoganeHouse *h,const float eye[3],const f
     }
     return count;
 }
+static void house_prepare_draw(KoganeHouse *h,const float eye[3],const float forward[3],const float planes[6][4],
+                                const ObjectView *small,const ObjectView *medium)
+{
+    unsigned epoch=chars_frame_serial();
+    if(h->draw_valid && h->draw_epoch==epoch)return;
+    h->draw_valid=1;h->draw_epoch=epoch;h->frame_preparations++;house_visual_work[2]++;
+    h->draw_count=h->alpha_count=0;
+    if(!h->model_passes_valid) {
+        for(unsigned ci=0;ci<HOUSE_TYPES*2;ci++)h->model_passes[ci]=
+            chars_material_pass_present(&h->models,ci,0) | (chars_material_pass_present(&h->models,ci,1)<<1);
+        h->model_passes_valid=1;
+    }
+    unsigned order[HOUSE_COUNT],count=house_draw_order(h,eye,forward,small,medium,0,order);
+    float alpha_depth[HOUSE_COUNT];
+    for(unsigned draw=0;draw<count;draw++) {
+        unsigned i=order[draw];HouseObject *o=h->objects+i;const HousePlacement *p=house_placements+i;
+        float dx=eye[0]-p->position[0],dy=eye[1]-p->position[1],dz=eye[2]-p->position[2];
+        int ci=p->type*2+((dx*dx+dy*dy)+dz*dz>=savings_probe_lod2(house_lod_distance2));
+        unsigned passes=h->model_passes[ci];if(!passes)continue;
+        int force=!o->render_revision || o->render_model!=ci || o->render_sector!=h->sector ||
+            o->render_phase!=o->state.phase || o->render_mirror!=o->state.mirror;
+        if(prop_cadence_refresh(&o->cadence,epoch,i,force,house_cadence_enabled)) {
+            unsigned previous=o->render_revision;house_render_revision(o,ci,h->sector);
+            h->visual_refreshed+=previous!=o->render_revision;house_visual_work[0]+=previous!=o->render_revision;
+        } else if(o->render_frame!=o->state.frame){h->visual_held++;house_visual_work[1]++;}
+        /* The camera and LOD remain current even on a held animation frame.
+           Both draw passes must use the same selected snapshot and bounds. */
+        if(!o->render_phase && o->render_mirror==1.f)for(unsigned pass=0;pass<2;pass++)
+            if((passes&(1u<<pass)) && !chars_bind_bound_visible(o->bind_bound+(ci&1),planes,pass))passes&=~(1u<<pass);
+        if(!passes)continue;
+        memcpy(o->draw_root,o->root,sizeof o->draw_root);
+        for(unsigned k=0;k<3;k++)o->draw_root[k*4+2]*=o->render_mirror;
+        o->draw_passes=passes;o->draw_prepared=0;h->draw_order[h->draw_count++]=i;
+        if(passes&2) {
+            float depth=-(dx*forward[0]+dy*forward[1]+dz*forward[2]);unsigned at=h->alpha_count++;
+            while(at && alpha_depth[at-1]<depth){h->alpha_order[at]=h->alpha_order[at-1];alpha_depth[at]=alpha_depth[at-1];at--;}
+            h->alpha_order[at]=i;alpha_depth[at]=depth;
+        }
+    }
+}
+void kogane_house_prefetch(KoganeHouse *h,const float eye[3],const float forward[3],const float planes[6][4],
+                           const ObjectView *small,const ObjectView *medium)
+{
+    if(!h || savings_probe_hide(SAVINGS_NO_HOUSES))return;
+    FPS_RENDER_DETAIL(house_detail,FPS_RENDER_HOUSE_OTHER);
+    house_prepare_draw(h,eye,forward,planes,small,medium);
+    CharLight light=house_render_light(h);chars_scene_lighting(&light,NULL);
+    for(unsigned draw=0;draw<h->draw_count;draw++) {
+        HouseObject *o=h->objects+h->draw_order[draw];chars_material_cache_scope(o,o->render_revision);
+        {FPS_RENDER_DETAIL(cache_detail,FPS_RENDER_HOUSE_CACHE);
+         o->draw_prepared=chars_material_prefetch(&h->models,o->render_model,o->draw_root,
+            o->render_phase ? 0:-1,o->render_frame,1);}
+    }
+    chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);
+}
 void kogane_house_draw(KoganeHouse *h,const float eye[3],const float forward[3],const float planes[6][4],
                        const ObjectView *small,const ObjectView *medium,int pass)
 {
-    if(!h)return;
-    unsigned order[HOUSE_COUNT],count=house_draw_order(h,eye,forward,small,medium,pass,order);
+    if(!h || (unsigned)pass>1 || savings_probe_hide(SAVINGS_NO_HOUSES))return;
+    FPS_RENDER_DETAIL(house_detail,FPS_RENDER_HOUSE_OTHER);
+    house_prepare_draw(h,eye,forward,planes,small,medium);
+    unsigned count=pass ? h->alpha_count:h->draw_count;const unsigned *order=pass ? h->alpha_order:h->draw_order;
     if(!count)return;
     /* 039bxx -> 0c39e0: original per-sector normal light. Imported
        source normals must be shaded here, not left at full white. */
-    const float *v=house_lights[h->sector];
-    CharLight light={{v[3],v[4],v[5]},v[6],v[7],{0xff000000u |
-        ((unsigned)(v[0]*255)<<16) | ((unsigned)(v[1]*255)<<8) | (unsigned)(v[2]*255),0},0};
+    CharLight light=house_render_light(h);
     chars_scene_lighting(&light,NULL);
     chars_world_frustum(planes);
+    chars_material_fast_scope(1);
     for(unsigned draw=0;draw<count;draw++){
         unsigned i=order[draw];
-        const HousePlacement *p=house_placements+i;HouseObject *o=h->objects+i;
-        float dx=eye[0]-p->position[0],dy=eye[1]-p->position[1],dz=eye[2]-p->position[2];
-        int ci=p->type*2+((dx*dx+dy*dy)+dz*dz>=house_lod_distance2);
-        if(!chars_material_pass_present(&h->models,ci,pass))continue;
-        float root[16];memcpy(root,o->root,sizeof root);
-        for(int k=0;k<3;k++)root[k*4+2]*=o->state.mirror;
-        /* Placement roots are immutable. Compare every remaining input to
-           the normal-lit world vertices before reusing them, including
-           bind-vs-motion frame zero, reflections, LOD and sector light. */
-        if(!o->render_revision || o->render_model!=ci || o->render_sector!=h->sector ||
-           o->render_phase!=o->state.phase || o->render_frame!=o->state.frame ||
-           o->render_mirror!=o->state.mirror) {
-            o->render_revision++;o->render_model=ci;o->render_sector=h->sector;
-            o->render_phase=o->state.phase;o->render_frame=o->state.frame;o->render_mirror=o->state.mirror;
-        }
-        /* Moving leaves/fragments change every tick; keep those uncached
-           instead of churning the fixed pool during an opening/break. */
-        chars_material_cache_scope(o->state.phase==0 || o->state.phase==2 ? o:NULL,o->render_revision);
+        const HousePlacement *p=house_placements+i;HouseObject *o=h->objects+i;int ci=o->render_model;
+        if(!(o->draw_passes&(1u<<pass)))continue;
+        chars_material_cache_scope(o,o->render_revision);
+        if(!o->draw_prepared){FPS_RENDER_DETAIL(cache_detail,FPS_RENDER_HOUSE_CACHE);
+            o->draw_prepared=chars_material_prefetch(&h->models,ci,o->draw_root,o->render_phase ? 0:-1,o->render_frame,0);}
         chars_material_depth_sort(house_is_door(house_types[p->type].type) ? forward:NULL);
         /* Closed objects use the bind hierarchy; animated fragments retain
            their original per-node scale keys, including the final zeros. */
-        if(o->state.phase)chars_draw_material_pass_clipped(&h->models,ci,root,0,o->state.frame,pass,planes);
-        else chars_draw_material_bind_clipped(&h->models,ci,root,pass,planes);
+        if(o->render_phase)chars_draw_material_pass_clipped(&h->models,ci,o->draw_root,0,o->render_frame,pass,planes);
+        else chars_draw_material_bind_clipped(&h->models,ci,o->draw_root,pass,planes);
     }
     chars_material_cache_scope(NULL,0);
+    chars_material_fast_scope(0);
     chars_material_depth_sort(NULL);chars_world_frustum(NULL);chars_scene_lighting(NULL,NULL);
 }
 void kogane_house_info(const KoganeHouse *h,unsigned out[4])
 {out[0]=h?h->openings:0;out[1]=h?h->breaks:0;out[2]=h?h->contacts:0;out[3]=h?h->ticks:0;}
+void kogane_house_visual_totals(unsigned out[3])
+{memcpy(out,house_visual_work,sizeof house_visual_work);}

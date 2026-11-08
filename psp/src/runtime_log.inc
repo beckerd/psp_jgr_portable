@@ -129,11 +129,21 @@ static void runtime_log_checkpoint(const char *reason)
     {unsigned work[6];chars_static_props_totals(work);
      runtime_log("STATIC_PROP_TOTALS reason=%s direct_draws=%u vertices=%u readback_copy_bytes_saved=%u submission_copy_bytes_saved=%u published_bytes=%u allocation_fallbacks=%u lifetime=1 includes_probe=1\n",
          reason,work[0],work[1],work[2],work[3],work[4],work[5]);}
+    {unsigned fast[4],me[6];chars_material_fast_totals(fast);chars_material_me_totals(me);
+     runtime_log("PROP_PREPARED reason=%s passes=%u avoided_bones=%u batches=%u rejected=%u me_queued=%u me_imported=%u late_polls=%u busy=%u unavailable=%u cancelled=%u draw_waits=0 lifetime=1\n",
+         reason,fast[0],fast[1],fast[2],fast[3],me[0],me[1],me[2],me[3],me[4],me[5]);}
+    {unsigned work[3];kogane_house_visual_totals(work);
+     runtime_log("KOGANE_PROP_CADENCE reason=%s period_frames=2 max_age_frames=1 changed=%u held=%u preparations=%u lifetime=1\n",
+         reason,work[0],work[1],work[2]);}
 #endif
 #if JGR_CITY_MATERIAL_PROBE || JGR_WORLD_RES_PROBE || JGR_CITY_CHAIN_PROBE
     {unsigned order[4],palette[2];stage_material_order_totals(order);stage_palette_totals(palette);
      runtime_log("MATERIAL_TOTALS reason=%s sorted_frames=%u entries=%u runs_before=%u runs_after=%u bank_palette_uploads=%u bank_palette_bytes=%u lifetime=1 includes_probe=1\n",
          reason,order[0],order[1],order[2],order[3],palette[0],palette[1]);}
 #endif
+    {unsigned work[3];ge_writeback_range_totals(work);
+     runtime_log("CITY_PUBLICATION reason=%s range_flushes=%u range_bytes=%u full_flushes=%u lifetime=1\n",reason,work[0],work[1],work[2]);}
+    {unsigned work[2];audio_player_spatial_totals(work);
+     runtime_log("PLAYER_SPATIAL reason=%s checks=%u skipped=%u lifetime=1\n",reason,work[0],work[1]);}
     runtime_log_flush(); /* a checkpoint must also drain FPS text in a batch */
 }

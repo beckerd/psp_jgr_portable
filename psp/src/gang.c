@@ -3,6 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include "gang.h"
+#include "patcar_animation.h"
 #include "tank_orders.h"
 int (*gang_wall)(void *ctx, const float *from, const float *to); static void *g_wall_ctx;
 void gang_parent_finish(unsigned *flags,int state,int children)
@@ -872,21 +873,31 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
    (FUN_8c0acb48, 0x8c1b6408). */
 static void mover_set_unit_state(Gang *g, int state)
 {
-    if (g->unit_state != state) { g->unit_state = state; g->m[0].frame = 0.f; }
+    if (g->unit_state != state) {
+        if(g->kind==11) {
+            g->m[0].patcar.start_yaw=g->m[0].yaw;
+            if(state==14 || state==15)g->m[0].patcar.turn_action=g->action;
+        }
+        g->unit_state = state; g->m[0].frame = 0.f;
+    }
 }
 static void mover_apply_action(Gang *g)
 {
     int a = g->action, s = g->unit_state;
     if (g->kind == 11) {   /* FUN_8c080c10, table 0x8c1b8bb4 */
-        if (a >= 1 && a <= 10) mover_set_unit_state(g, (a & 1) ? 14 : 15);
+        if (a >= 1 && a <= 8 && s!=14 && s!=15) mover_set_unit_state(g, (a & 1) ? 14 : 15);
+        else if ((a==9 || a==10) && s!=7 && s!=8 && s!=14 && s!=15) mover_set_unit_state(g, (a & 1) ? 14 : 15);
         else if (a == 11) { if (s == 15) mover_set_unit_state(g, 12); else if (s == 14) mover_set_unit_state(g, 11); }
         else if (a == 12) { if (s == 3) mover_set_unit_state(g, 4); else if (s != 4) mover_set_unit_state(g, 3); }
         else if (a == 13 && !(s == 2 || (s >= 5 && s <= 10))) mover_set_unit_state(g, 2);
-        else if (a == 14 && s != 14 && s != 15) mover_set_unit_state(g, 14);
+        /* 081014 action 14 selects a collision response, not turn state
+           14. Until a contact response exists, retain the current pose. */
         /* States 11/12 return to the default state when their source clip
            completes (FUN_8c08265c/FUN_8c082760). */
         if (g->unit_state == 11 && g->m[0].frame >= 33.f) mover_set_unit_state(g, 13);
         if (g->unit_state == 12 && g->m[0].frame >= 33.f) mover_set_unit_state(g, 13);
+        if(g->unit_state==14 && g->m[0].patcar.turn_action==9 && g->m[0].frame>21.f)mover_set_unit_state(g,8);
+        if(g->unit_state==15 && g->m[0].patcar.turn_action==10 && g->m[0].frame>21.f)mover_set_unit_state(g,7);
     } else if (g->kind == 12) {   /* FUN_8c083e9c, table 0x8c1b8ec0 */
         if (a >= 1 && a <= 10) mover_set_unit_state(g, (a & 1) ? 11 : 12);
         else if (a == 11) { if (s == 12) mover_set_unit_state(g, 9); else if (s == 11) mover_set_unit_state(g, 8); }
@@ -923,6 +934,7 @@ void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *spee
     memcpy(g->pos, g->wp[0], 12); g->nmem = 1; memcpy(g->m[0].pos, g->pos, 12); g->m[0].motion = -1;
     g->wpi = g->nwp > 1 ? 1 : 0; memcpy(g->target, g->wp[g->wpi], 12);
     { float dx = g->target[0] - g->pos[0], dz = g->target[2] - g->pos[2], d = sqrtf(dx * dx + dz * dz); if (d > 0.0001f) { g->dir[0] = dx / d; g->dir[2] = dz / d; } else g->dir[2] = 1.f; }
+    if(kind==11)g->m[0].yaw=atan2f(g->dir[0],g->dir[2]);
     /* 070918 initializes the owner to 0x101; 072b8c ORs in 0x420000.
        Replacing those flags revealed every waiting route before its trigger. */
     g->action = g->wp_action[0]; g->next_action = g->wp_action[g->wpi]; g->flags = 0x420101; g->state = 1;
@@ -958,7 +970,19 @@ static void mover_tick(Gang *g, const float *ppos, int police_attack, float (*gr
     /* The untriggered owner retains its authored placement. Bike's 083964
        and 083c94 gate movement/contact work on owner flag 1. */
     if (ground && !(g->flags&1)) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
-    memcpy(g->m[0].pos, g->pos, 12); g->m[0].yaw = atan2f(g->dir[0], g->dir[2]);
+    memcpy(g->m[0].pos, g->pos, 12);
+    float heading=atan2f(g->dir[0],g->dir[2]);
+    if(g->kind==11 && (g->unit_state==14 || g->unit_state==15)) {
+        /* 082864/0829b8 turn the local body while retaining visual +ac.
+           Rotating this root toward the route as well doubles the turn. */
+        g->m[0].yaw=g->m[0].patcar.start_yaw;
+    } else if(g->kind==11 && (g->unit_state==11 || g->unit_state==12)) {
+        /* 08265c/082760 -> 082ba8 blend visual heading back to the owner
+           over the return clip, rather than snapping it at state entry. */
+        float delta=remainderf(heading-g->m[0].patcar.start_yaw,6.28318530718f);
+        float blend=fminf(g->m[0].frame/33.f,1.f);
+        g->m[0].yaw=g->m[0].patcar.start_yaw+delta*blend;
+    } else g->m[0].yaw=heading;
     if(!(g->flags&0x120))g->m[0].frame += 1.f; /* 084664: hidden units do not advance their clip */
     (void)police_attack;
 }

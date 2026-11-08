@@ -93,6 +93,10 @@ static int run_setup(SceSize size,void *argument)
     callbacks_running=0;
     if(thread>=0){sceKernelWaitThreadEnd(thread,NULL);sceKernelDeleteThread(thread);}
     *args->me_handoff=jgr_setup_me_handoff();
+    /* Copy while the converter still owns its globals and heap. The host's
+     * fixed buffer survives libc teardown, thread join and module unload. */
+    if(status<0 && status!=PORTABLE_ASSETS_CANCELLED)
+        *args->error=*portable_assets_setup_error();
     fflush(NULL);
     __libcglue_deinit();
     active=0;*args->result=status;
@@ -102,7 +106,7 @@ int module_start(SceSize size,void *argument)
 {
     JgrSetupModuleArgs *args=argument;
     if(active || setup_thread>=0 || size!=sizeof *args || !args || args->abi!=JGR_SETUP_MODULE_ABI ||
-       args->bytes!=sizeof *args || !args->result || !args->me_handoff ||
+       args->bytes!=sizeof *args || !args->result || !args->me_handoff || !args->error ||
        !memchr(args->root,0,sizeof args->root))return -1;
     active=1;
     setup_thread=sceKernelCreateThread("setup main",run_setup,0x20,128*1024,

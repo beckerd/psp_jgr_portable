@@ -1,0 +1,2137 @@
+{
+  "schema": 1,
+  "scope": "302 city templates, all city triangles, corrected signs, near and far meshes; explicit review of every initial negative-overlap candidate",
+  "offsets": [
+    {
+      "stage": 1,
+      "ordinal": 0,
+      "chain": 1,
+      "index": 0,
+      "kind": 2,
+      "offset": 0.5,
+      "batches": [
+        63,
+        2832
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Retaining wall edge"
+    },
+    {
+      "stage": 1,
+      "ordinal": 2,
+      "chain": 1,
+      "index": 2,
+      "kind": 2,
+      "offset": 0.5,
+      "batches": [
+        2356
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Road surface"
+    },
+    {
+      "stage": 1,
+      "ordinal": 44,
+      "chain": 3,
+      "index": 7,
+      "kind": 1,
+      "offset": 0.25,
+      "batches": [
+        2564,
+        4508
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Concrete panel"
+    },
+    {
+      "stage": 1,
+      "ordinal": 45,
+      "chain": 3,
+      "index": 8,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2550,
+        4498
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Concrete panel"
+    },
+    {
+      "stage": 2,
+      "ordinal": 5,
+      "chain": 0,
+      "index": 5,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2888
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse apartment facade"
+    },
+    {
+      "stage": 2,
+      "ordinal": 15,
+      "chain": 0,
+      "index": 15,
+      "kind": 2,
+      "offset": 0.75,
+      "batches": [
+        1580,
+        1581,
+        3835,
+        3836
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Flush placards on concrete wall"
+    },
+    {
+      "stage": 2,
+      "ordinal": 21,
+      "chain": 0,
+      "index": 21,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2980
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse roof plane"
+    },
+    {
+      "stage": 2,
+      "ordinal": 31,
+      "chain": 1,
+      "index": 1,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2126
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Factory wall seam"
+    },
+    {
+      "stage": 2,
+      "ordinal": 51,
+      "chain": 2,
+      "index": 0,
+      "kind": 1,
+      "offset": 1.25,
+      "batches": [
+        2378
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Factory panel crosses paint plane"
+    },
+    {
+      "stage": 2,
+      "ordinal": 75,
+      "chain": 3,
+      "index": 1,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2970
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse corrugated panel"
+    },
+    {
+      "stage": 2,
+      "ordinal": 77,
+      "chain": 3,
+      "index": 3,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        1606,
+        3861
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Flush placard"
+    },
+    {
+      "stage": 3,
+      "ordinal": 12,
+      "chain": 1,
+      "index": 0,
+      "kind": 1,
+      "offset": 2.0,
+      "batches": [
+        190
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Shop front panel"
+    },
+    {
+      "stage": 3,
+      "ordinal": 15,
+      "chain": 1,
+      "index": 3,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        2848
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse shop facade"
+    },
+    {
+      "stage": 3,
+      "ordinal": 25,
+      "chain": 1,
+      "index": 13,
+      "kind": 1,
+      "offset": 1.25,
+      "batches": [
+        1741
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Flat advertisement overlaps paint"
+    },
+    {
+      "stage": 3,
+      "ordinal": 31,
+      "chain": 1,
+      "index": 19,
+      "kind": 2,
+      "offset": 0.5,
+      "batches": [
+        3114
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse facade"
+    },
+    {
+      "stage": 3,
+      "ordinal": 35,
+      "chain": 1,
+      "index": 23,
+      "kind": 2,
+      "offset": 0.75,
+      "batches": [
+        3113,
+        724
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Window surround and coarse facade"
+    },
+    {
+      "stage": 3,
+      "ordinal": 37,
+      "chain": 1,
+      "index": 25,
+      "kind": 2,
+      "offset": 1.25,
+      "batches": [
+        153,
+        2846
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Roof faces and coarse roof"
+    },
+    {
+      "stage": 3,
+      "ordinal": 38,
+      "chain": 1,
+      "index": 26,
+      "kind": 2,
+      "offset": 1.25,
+      "batches": [
+        177,
+        178,
+        2854
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Roof faces and coarse roof"
+    },
+    {
+      "stage": 3,
+      "ordinal": 39,
+      "chain": 1,
+      "index": 27,
+      "kind": 2,
+      "offset": 1.25,
+      "batches": [
+        184,
+        185,
+        2856
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Roof faces and coarse roof"
+    },
+    {
+      "stage": 3,
+      "ordinal": 40,
+      "chain": 1,
+      "index": 28,
+      "kind": 2,
+      "offset": 1.0,
+      "batches": [
+        159,
+        2848
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Roof faces and coarse roof"
+    },
+    {
+      "stage": 3,
+      "ordinal": 67,
+      "chain": 3,
+      "index": 0,
+      "kind": 1,
+      "offset": 2.0,
+      "batches": [
+        2901
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse facade, supersedes earlier sign offset"
+    },
+    {
+      "stage": 3,
+      "ordinal": 77,
+      "chain": 4,
+      "index": 1,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        3158
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Coarse shop front"
+    },
+    {
+      "stage": 5,
+      "ordinal": 21,
+      "chain": 0,
+      "index": 21,
+      "kind": 1,
+      "offset": 0.5,
+      "batches": [
+        584,
+        1641
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Laboratory sign"
+    },
+    {
+      "stage": 5,
+      "ordinal": 27,
+      "chain": 0,
+      "index": 27,
+      "kind": 2,
+      "offset": 0.5,
+      "batches": [
+        209
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Window surround"
+    },
+    {
+      "stage": 6,
+      "ordinal": 19,
+      "chain": 0,
+      "index": 19,
+      "kind": 2,
+      "offset": 0.75,
+      "batches": [
+        854,
+        1666
+      ],
+      "minimum_clearance": 0.2,
+      "reason": "Shutter and coarse shutter"
+    }
+  ],
+  "lod_records": [
+    {
+      "stage": 1,
+      "key": "1ac1cff9",
+      "record": 927,
+      "near_first": 1004,
+      "near_count": 7,
+      "far_first": 1838,
+      "far_count": 1
+    },
+    {
+      "stage": 1,
+      "key": "1ac1cff9",
+      "record": 942,
+      "near_first": 1076,
+      "near_count": 3,
+      "far_first": 1867,
+      "far_count": 1
+    },
+    {
+      "stage": 3,
+      "key": "3df018fa",
+      "record": 236,
+      "near_first": 360,
+      "near_count": 1,
+      "far_first": 1908,
+      "far_count": 1
+    },
+    {
+      "stage": 3,
+      "key": "3df018fa",
+      "record": 251,
+      "near_first": 375,
+      "near_count": 1,
+      "far_first": 1923,
+      "far_count": 1
+    }
+  ],
+  "reviewed_candidates": [
+    {
+      "stage": 1,
+      "ordinal": 0,
+      "chain": 1,
+      "index": 0,
+      "surfaces": [
+        {
+          "batch": 63,
+          "object": 27,
+          "source": 28,
+          "minimum_before": -0.1350941857054977,
+          "faces": [
+            1
+          ],
+          "action": "offset",
+          "reason": "Retaining wall edge"
+        },
+        {
+          "batch": 2832,
+          "object": 1162,
+          "source": 28,
+          "minimum_before": -0.1350941857054977,
+          "faces": [
+            3
+          ],
+          "action": "offset",
+          "reason": "Retaining wall edge"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 1,
+      "chain": 1,
+      "index": 1,
+      "surfaces": [
+        {
+          "batch": 3,
+          "object": 2,
+          "source": 3,
+          "minimum_before": -0.3061583255065443,
+          "faces": [
+            88,
+            92,
+            93
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Perpendicular doorway jamb"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 2,
+      "chain": 1,
+      "index": 2,
+      "surfaces": [
+        {
+          "batch": 2356,
+          "object": 983,
+          "source": 921,
+          "minimum_before": -0.2457372954760899,
+          "faces": [
+            44,
+            45
+          ],
+          "action": "offset",
+          "reason": "Road surface"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 5,
+      "chain": 1,
+      "index": 5,
+      "surfaces": [
+        {
+          "batch": 2063,
+          "object": 823,
+          "source": 766,
+          "minimum_before": -3.4368832283556685,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate parked bicycle in front of paint"
+        },
+        {
+          "batch": 2064,
+          "object": 823,
+          "source": 766,
+          "minimum_before": -7.556410154013292,
+          "faces": [
+            0
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate parked bicycle in front of paint"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 7,
+      "chain": 1,
+      "index": 7,
+      "surfaces": [
+        {
+          "batch": 4422,
+          "object": 1838,
+          "source": 927,
+          "minimum_before": -6.204938196978674,
+          "faces": [
+            6
+          ],
+          "action": "keep_near",
+          "reason": "Coarse replacement cuts across paint; retain detailed geometry"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 44,
+      "chain": 3,
+      "index": 7,
+      "surfaces": [
+        {
+          "batch": 2564,
+          "object": 1079,
+          "source": 943,
+          "minimum_before": -0.0024804806641895993,
+          "faces": [
+            4,
+            5,
+            6
+          ],
+          "action": "offset",
+          "reason": "Concrete panel"
+        },
+        {
+          "batch": 4508,
+          "object": 1868,
+          "source": 943,
+          "minimum_before": -0.0024804806641895993,
+          "faces": [
+            4,
+            5,
+            6
+          ],
+          "action": "offset",
+          "reason": "Concrete panel"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 45,
+      "chain": 3,
+      "index": 8,
+      "surfaces": [
+        {
+          "batch": 2550,
+          "object": 1076,
+          "source": 942,
+          "minimum_before": -0.012207662772652839,
+          "faces": [
+            20,
+            21,
+            23
+          ],
+          "action": "offset",
+          "reason": "Concrete panel"
+        },
+        {
+          "batch": 4498,
+          "object": 1867,
+          "source": 942,
+          "minimum_before": -0.012207662772652839,
+          "faces": [
+            20,
+            21,
+            23
+          ],
+          "action": "offset",
+          "reason": "Concrete panel"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 49,
+      "chain": 3,
+      "index": 12,
+      "surfaces": [
+        {
+          "batch": 4501,
+          "object": 1867,
+          "source": 942,
+          "minimum_before": -31.362333957336887,
+          "faces": [
+            15,
+            16,
+            17,
+            18
+          ],
+          "action": "keep_near",
+          "reason": "Coarse replacement cuts across paint; retain detailed geometry"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 51,
+      "chain": 3,
+      "index": 14,
+      "surfaces": [
+        {
+          "batch": 2690,
+          "object": 1116,
+          "source": 959,
+          "minimum_before": -1.5683160569765704,
+          "faces": [
+            112,
+            124,
+            125,
+            126,
+            132,
+            134,
+            158,
+            161,
+            168,
+            170,
+            171
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised road curb across edge of ground paint"
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "ordinal": 52,
+      "chain": 3,
+      "index": 15,
+      "surfaces": [
+        {
+          "batch": 2690,
+          "object": 1116,
+          "source": 959,
+          "minimum_before": -1.5683364868189074,
+          "faces": [
+            76,
+            88,
+            89,
+            90,
+            96,
+            98,
+            148,
+            160,
+            161,
+            162,
+            168
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised road curb across edge of ground paint"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 5,
+      "chain": 0,
+      "index": 5,
+      "surfaces": [
+        {
+          "batch": 2888,
+          "object": 1106,
+          "source": 56,
+          "minimum_before": -0.130828857421875,
+          "faces": [
+            1,
+            2
+          ],
+          "action": "offset",
+          "reason": "Coarse apartment facade"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 15,
+      "chain": 0,
+      "index": 15,
+      "surfaces": [
+        {
+          "batch": 1283,
+          "object": 266,
+          "source": 255,
+          "minimum_before": -2.450230230168721,
+          "faces": [
+            0,
+            1,
+            7,
+            8,
+            9,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate bench/sign fixture in front of wall"
+        },
+        {
+          "batch": 3573,
+          "object": 1299,
+          "source": 255,
+          "minimum_before": -2.4502302301687138,
+          "faces": [
+            6,
+            7,
+            8
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate bench/sign fixture in front of wall"
+        },
+        {
+          "batch": 1580,
+          "object": 518,
+          "source": 505,
+          "minimum_before": -0.025162519700025143,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placards on concrete wall"
+        },
+        {
+          "batch": 1581,
+          "object": 519,
+          "source": 506,
+          "minimum_before": -0.09926352510255754,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placards on concrete wall"
+        },
+        {
+          "batch": 3835,
+          "object": 1535,
+          "source": 505,
+          "minimum_before": -0.2876246546365451,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placards on concrete wall"
+        },
+        {
+          "batch": 3836,
+          "object": 1536,
+          "source": 506,
+          "minimum_before": -0.36172598131127387,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placards on concrete wall"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 16,
+      "chain": 0,
+      "index": 16,
+      "surfaces": [
+        {
+          "batch": 4411,
+          "object": 1988,
+          "source": 1318,
+          "minimum_before": -1.0283851791665768,
+          "faces": [
+            4,
+            5
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Television antenna at edge of wall paint"
+        },
+        {
+          "batch": 5037,
+          "object": 2550,
+          "source": 1318,
+          "minimum_before": -1.0238644785085285,
+          "faces": [
+            2,
+            3
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Television antenna at edge of wall paint"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 21,
+      "chain": 0,
+      "index": 21,
+      "surfaces": [
+        {
+          "batch": 2980,
+          "object": 1131,
+          "source": 81,
+          "minimum_before": -0.17832946777352277,
+          "faces": [
+            2,
+            3
+          ],
+          "action": "offset",
+          "reason": "Coarse roof plane"
+        },
+        {
+          "batch": 4408,
+          "object": 1986,
+          "source": 1316,
+          "minimum_before": -5.647004871694065,
+          "faces": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Television antenna above roof paint"
+        },
+        {
+          "batch": 5035,
+          "object": 2548,
+          "source": 1316,
+          "minimum_before": -5.642568625193604,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Television antenna above roof paint"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 31,
+      "chain": 1,
+      "index": 1,
+      "surfaces": [
+        {
+          "batch": 2126,
+          "object": 829,
+          "source": 815,
+          "minimum_before": -0.025766958282247288,
+          "faces": [
+            20
+          ],
+          "action": "offset",
+          "reason": "Factory wall seam"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 39,
+      "chain": 1,
+      "index": 9,
+      "surfaces": [
+        {
+          "batch": 1665,
+          "object": 597,
+          "source": 584,
+          "minimum_before": -1.9871826171875,
+          "faces": [
+            0,
+            1,
+            2,
+            3,
+            6,
+            7,
+            8,
+            9
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Wall ladder and utility hardware"
+        },
+        {
+          "batch": 1666,
+          "object": 597,
+          "source": 584,
+          "minimum_before": -1.4249877929688637,
+          "faces": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            8
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Wall ladder and utility hardware"
+        },
+        {
+          "batch": 3917,
+          "object": 1614,
+          "source": 584,
+          "minimum_before": -1.42498779296875,
+          "faces": [
+            0,
+            1,
+            4,
+            5
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Wall ladder and utility hardware"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 40,
+      "chain": 1,
+      "index": 10,
+      "surfaces": [
+        {
+          "batch": 2032,
+          "object": 812,
+          "source": 799,
+          "minimum_before": -2.1390508644674355,
+          "faces": [
+            147,
+            148,
+            149,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            165,
+            166,
+            167,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            201,
+            202,
+            203,
+            207,
+            208,
+            209,
+            210,
+            211,
+            212,
+            234,
+            235,
+            236,
+            240,
+            241,
+            242,
+            249,
+            250,
+            251,
+            273,
+            274,
+            275,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            306,
+            307,
+            308,
+            312,
+            313,
+            314,
+            321,
+            322,
+            323
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit crossing factory wall"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 41,
+      "chain": 1,
+      "index": 11,
+      "surfaces": [
+        {
+          "batch": 2024,
+          "object": 811,
+          "source": 798,
+          "minimum_before": -2.1389143110468467,
+          "faces": [
+            0,
+            1,
+            4,
+            5,
+            8,
+            9,
+            12,
+            13,
+            120,
+            121,
+            122,
+            123
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit crossing factory wall"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 42,
+      "chain": 1,
+      "index": 12,
+      "surfaces": [
+        {
+          "batch": 2045,
+          "object": 814,
+          "source": 801,
+          "minimum_before": -2.1542909111154356,
+          "faces": [
+            13,
+            15,
+            16,
+            19,
+            21,
+            22,
+            37,
+            39,
+            40,
+            43,
+            45,
+            46,
+            91,
+            93,
+            94,
+            97,
+            99,
+            100
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit crossing factory wall"
+        },
+        {
+          "batch": 2024,
+          "object": 811,
+          "source": 798,
+          "minimum_before": -2.154293056882647,
+          "faces": [
+            18,
+            19,
+            20,
+            21,
+            26,
+            27,
+            28,
+            29,
+            110,
+            111,
+            113
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit crossing factory wall"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 45,
+      "chain": 1,
+      "index": 15,
+      "surfaces": [
+        {
+          "batch": 2070,
+          "object": 818,
+          "source": 805,
+          "minimum_before": -1.7797567515269748,
+          "faces": [
+            167,
+            168
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit at bottom of factory paint"
+        },
+        {
+          "batch": 2087,
+          "object": 821,
+          "source": 808,
+          "minimum_before": -1.7830435586729436,
+          "faces": [
+            433,
+            435
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Raised utility conduit at bottom of factory paint"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 48,
+      "chain": 1,
+      "index": 18,
+      "surfaces": [
+        {
+          "batch": 2064,
+          "object": 817,
+          "source": 804,
+          "minimum_before": -2.4288696553085174,
+          "faces": [
+            6,
+            8,
+            14,
+            17,
+            324,
+            328,
+            329
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate diagonal and horizontal utility pipes"
+        },
+        {
+          "batch": 2080,
+          "object": 820,
+          "source": 807,
+          "minimum_before": -2.4289306903528995,
+          "faces": [
+            21,
+            22,
+            23,
+            27,
+            45,
+            46,
+            49,
+            50,
+            390,
+            391,
+            392,
+            393,
+            398,
+            399,
+            400,
+            401,
+            448,
+            451,
+            464,
+            466
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate diagonal and horizontal utility pipes"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 49,
+      "chain": 1,
+      "index": 19,
+      "surfaces": [
+        {
+          "batch": 2064,
+          "object": 817,
+          "source": 804,
+          "minimum_before": -2.4183131480505153,
+          "faces": [
+            6,
+            8,
+            14,
+            17,
+            324,
+            328
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Separate diagonal and horizontal utility pipes"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 51,
+      "chain": 2,
+      "index": 0,
+      "surfaces": [
+        {
+          "batch": 2378,
+          "object": 959,
+          "source": 942,
+          "minimum_before": -0.7564937409504182,
+          "faces": [
+            15
+          ],
+          "action": "offset",
+          "reason": "Factory panel crosses paint plane"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 75,
+      "chain": 3,
+      "index": 1,
+      "surfaces": [
+        {
+          "batch": 2970,
+          "object": 1128,
+          "source": 78,
+          "minimum_before": -0.2043035091917602,
+          "faces": [
+            6,
+            7
+          ],
+          "action": "offset",
+          "reason": "Coarse corrugated panel"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 77,
+      "chain": 3,
+      "index": 3,
+      "surfaces": [
+        {
+          "batch": 1606,
+          "object": 544,
+          "source": 531,
+          "minimum_before": -0.03585815429681816,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placard"
+        },
+        {
+          "batch": 3861,
+          "object": 1561,
+          "source": 531,
+          "minimum_before": -0.035858154296875,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flush placard"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 88,
+      "chain": 3,
+      "index": 14,
+      "surfaces": [
+        {
+          "batch": 1621,
+          "object": 557,
+          "source": 544,
+          "minimum_before": -2.368943336008897,
+          "faces": [
+            0,
+            1,
+            2,
+            3,
+            6,
+            7,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            24
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Vent and framed sign in front of wall"
+        },
+        {
+          "batch": 3876,
+          "object": 1574,
+          "source": 544,
+          "minimum_before": -2.368931379536207,
+          "faces": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            12
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Vent and framed sign in front of wall"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "ordinal": 89,
+      "chain": 3,
+      "index": 15,
+      "surfaces": [
+        {
+          "batch": 1833,
+          "object": 729,
+          "source": 716,
+          "minimum_before": -0.5805046606282076,
+          "faces": [
+            0,
+            4
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: projection onto adjacent folded face is not a backing-plane conflict"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 12,
+      "chain": 1,
+      "index": 0,
+      "surfaces": [
+        {
+          "batch": 190,
+          "object": 39,
+          "source": 40,
+          "minimum_before": -1.6352944401601235,
+          "faces": [
+            39
+          ],
+          "action": "offset",
+          "reason": "Shop front panel"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 15,
+      "chain": 1,
+      "index": 3,
+      "surfaces": [
+        {
+          "batch": 160,
+          "object": 34,
+          "source": 35,
+          "minimum_before": -3.4929668411105013,
+          "faces": [
+            5,
+            8,
+            19,
+            20,
+            101,
+            102
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Perpendicular door jambs"
+        },
+        {
+          "batch": 2848,
+          "object": 1681,
+          "source": 35,
+          "minimum_before": -0.24528607026604732,
+          "faces": [
+            2,
+            3
+          ],
+          "action": "offset",
+          "reason": "Coarse shop facade"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 17,
+      "chain": 1,
+      "index": 5,
+      "surfaces": [
+        {
+          "batch": 1549,
+          "object": 706,
+          "source": 556,
+          "minimum_before": -1.9098449450664248,
+          "faces": [
+            11
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Back of projecting sign below paint"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 19,
+      "chain": 1,
+      "index": 7,
+      "surfaces": [
+        {
+          "batch": 777,
+          "object": 291,
+          "source": 167,
+          "minimum_before": -4.165367241806166,
+          "faces": [
+            76
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Window recess and adjacent building corner"
+        },
+        {
+          "batch": 2835,
+          "object": 1674,
+          "source": 28,
+          "minimum_before": -39.182533643474585,
+          "faces": [
+            5
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Window recess and adjacent building corner"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 21,
+      "chain": 1,
+      "index": 9,
+      "surfaces": [
+        {
+          "batch": 696,
+          "object": 268,
+          "source": 144,
+          "minimum_before": -4.882406866798064,
+          "faces": [
+            0,
+            1,
+            34,
+            35,
+            36,
+            37
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Perpendicular shop-window frame"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 22,
+      "chain": 1,
+      "index": 10,
+      "surfaces": [
+        {
+          "batch": 3212,
+          "object": 1923,
+          "source": 251,
+          "minimum_before": -1.833791163537228,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "keep_near",
+          "reason": "Coarse replacement cuts across paint; retain detailed geometry"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 23,
+      "chain": 1,
+      "index": 11,
+      "surfaces": [
+        {
+          "batch": 218,
+          "object": 44,
+          "source": 45,
+          "minimum_before": -4.956356366295239,
+          "faces": [
+            59,
+            60,
+            61,
+            62,
+            69,
+            70,
+            71
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Perpendicular shop-window frames"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 25,
+      "chain": 1,
+      "index": 13,
+      "surfaces": [
+        {
+          "batch": 1741,
+          "object": 844,
+          "source": 694,
+          "minimum_before": -0.9801642265060764,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Flat advertisement overlaps paint"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 31,
+      "chain": 1,
+      "index": 19,
+      "surfaces": [
+        {
+          "batch": 3114,
+          "object": 1827,
+          "source": 155,
+          "minimum_before": -0.013406725683807963,
+          "faces": [
+            4,
+            7
+          ],
+          "action": "offset",
+          "reason": "Coarse facade"
+        },
+        {
+          "batch": 809,
+          "object": 307,
+          "source": 183,
+          "minimum_before": -101.77505436790989,
+          "faces": [
+            98
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Adjacent perpendicular building faces"
+        },
+        {
+          "batch": 811,
+          "object": 307,
+          "source": 183,
+          "minimum_before": -101.80450531457745,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Adjacent perpendicular building faces"
+        },
+        {
+          "batch": 3143,
+          "object": 1855,
+          "source": 183,
+          "minimum_before": -101.59403838414119,
+          "faces": [
+            2,
+            5
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Adjacent perpendicular building faces"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 32,
+      "chain": 1,
+      "index": 20,
+      "surfaces": [
+        {
+          "batch": 1515,
+          "object": 672,
+          "source": 522,
+          "minimum_before": -1.3019675005346016,
+          "faces": [
+            8,
+            9
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Projecting fixture in front of facade"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 33,
+      "chain": 1,
+      "index": 21,
+      "surfaces": [
+        {
+          "batch": 700,
+          "object": 270,
+          "source": 146,
+          "minimum_before": -1.005662330478117,
+          "faces": [
+            34,
+            35,
+            36,
+            37,
+            40,
+            41
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Perpendicular shop-window frame"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 35,
+      "chain": 1,
+      "index": 23,
+      "surfaces": [
+        {
+          "batch": 3113,
+          "object": 1827,
+          "source": 155,
+          "minimum_before": -0.1117477118097554,
+          "faces": [
+            4,
+            6,
+            7
+          ],
+          "action": "offset",
+          "reason": "Window surround and coarse facade"
+        },
+        {
+          "batch": 724,
+          "object": 279,
+          "source": 155,
+          "minimum_before": -0.2496651988319627,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Window surround and coarse facade"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 37,
+      "chain": 1,
+      "index": 25,
+      "surfaces": [
+        {
+          "batch": 153,
+          "object": 33,
+          "source": 34,
+          "minimum_before": -0.7687501941592103,
+          "faces": [
+            15,
+            16,
+            19,
+            20
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 2846,
+          "object": 1680,
+          "source": 34,
+          "minimum_before": -0.7322578462452967,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 38,
+      "chain": 1,
+      "index": 26,
+      "surfaces": [
+        {
+          "batch": 177,
+          "object": 37,
+          "source": 38,
+          "minimum_before": -0.2973720710621297,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 178,
+          "object": 37,
+          "source": 38,
+          "minimum_before": -0.8547124231705112,
+          "faces": [
+            21,
+            22
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 2854,
+          "object": 1684,
+          "source": 38,
+          "minimum_before": -0.9108095169087367,
+          "faces": [
+            0,
+            1,
+            2
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 39,
+      "chain": 1,
+      "index": 27,
+      "surfaces": [
+        {
+          "batch": 184,
+          "object": 38,
+          "source": 39,
+          "minimum_before": -0.1773728816805331,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 185,
+          "object": 38,
+          "source": 39,
+          "minimum_before": -0.7347195410447114,
+          "faces": [
+            21,
+            22,
+            25,
+            26
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 2856,
+          "object": 1685,
+          "source": 39,
+          "minimum_before": -0.7908105850237082,
+          "faces": [
+            0,
+            1,
+            2
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 40,
+      "chain": 1,
+      "index": 28,
+      "surfaces": [
+        {
+          "batch": 159,
+          "object": 34,
+          "source": 35,
+          "minimum_before": -0.6682844191737267,
+          "faces": [
+            15,
+            16,
+            19,
+            20
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        },
+        {
+          "batch": 2848,
+          "object": 1681,
+          "source": 35,
+          "minimum_before": -0.6317920712654983,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Roof faces and coarse roof"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 48,
+      "chain": 2,
+      "index": 2,
+      "surfaces": [
+        {
+          "batch": 1058,
+          "object": 367,
+          "source": 243,
+          "minimum_before": -30.426618775611473,
+          "faces": [
+            12,
+            13
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent poster faces"
+        },
+        {
+          "batch": 3204,
+          "object": 1915,
+          "source": 243,
+          "minimum_before": -28.364870802033238,
+          "faces": [
+            14
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent poster faces"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 49,
+      "chain": 2,
+      "index": 3,
+      "surfaces": [
+        {
+          "batch": 1073,
+          "object": 370,
+          "source": 246,
+          "minimum_before": -20.34643749882605,
+          "faces": [
+            1
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent folded poster face"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 67,
+      "chain": 3,
+      "index": 0,
+      "surfaces": [
+        {
+          "batch": 2384,
+          "object": 1358,
+          "source": 1114,
+          "minimum_before": -6.411087065522992,
+          "faces": [
+            46
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Foreground sloping pavement/retaining wall"
+        },
+        {
+          "batch": 2901,
+          "object": 1723,
+          "source": 77,
+          "minimum_before": -1.3698272767590254,
+          "faces": [
+            14,
+            15
+          ],
+          "action": "offset",
+          "reason": "Coarse facade, supersedes earlier sign offset"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 72,
+      "chain": 3,
+      "index": 5,
+      "surfaces": [
+        {
+          "batch": 333,
+          "object": 73,
+          "source": 73,
+          "minimum_before": -4.477866667540113,
+          "faces": [
+            30
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Door recess"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 73,
+      "chain": 3,
+      "index": 6,
+      "surfaces": [
+        {
+          "batch": 3197,
+          "object": 1908,
+          "source": 236,
+          "minimum_before": -18.976629130991938,
+          "faces": [
+            2,
+            3
+          ],
+          "action": "keep_near",
+          "reason": "Coarse replacement cuts across paint; retain detailed geometry"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "ordinal": 77,
+      "chain": 4,
+      "index": 1,
+      "surfaces": [
+        {
+          "batch": 3158,
+          "object": 1870,
+          "source": 198,
+          "minimum_before": -0.2296142578125,
+          "faces": [
+            22,
+            23
+          ],
+          "action": "offset",
+          "reason": "Coarse shop front"
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "ordinal": 21,
+      "chain": 0,
+      "index": 21,
+      "surfaces": [
+        {
+          "batch": 584,
+          "object": 234,
+          "source": 235,
+          "minimum_before": -0.0721435546875,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Laboratory sign"
+        },
+        {
+          "batch": 1641,
+          "object": 731,
+          "source": 235,
+          "minimum_before": -0.0721435546875,
+          "faces": [
+            0,
+            1
+          ],
+          "action": "offset",
+          "reason": "Laboratory sign"
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "ordinal": 27,
+      "chain": 0,
+      "index": 27,
+      "surfaces": [
+        {
+          "batch": 209,
+          "object": 144,
+          "source": 145,
+          "minimum_before": -0.055501539955656654,
+          "faces": [
+            2
+          ],
+          "action": "offset",
+          "reason": "Window surround"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "ordinal": 13,
+      "chain": 0,
+      "index": 13,
+      "surfaces": [
+        {
+          "batch": 1729,
+          "object": 915,
+          "source": 110,
+          "minimum_before": -5.726408054022443,
+          "faces": [
+            0,
+            21
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent statue facets"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "ordinal": 14,
+      "chain": 0,
+      "index": 14,
+      "surfaces": [
+        {
+          "batch": 1729,
+          "object": 915,
+          "source": 110,
+          "minimum_before": -3.297579748928513,
+          "faces": [
+            2,
+            6,
+            12,
+            13,
+            18
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent statue facets"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "ordinal": 18,
+      "chain": 0,
+      "index": 18,
+      "surfaces": [
+        {
+          "batch": 564,
+          "object": 258,
+          "source": 51,
+          "minimum_before": -2.062278921744337,
+          "faces": [
+            2,
+            5
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent folded wall faces"
+        },
+        {
+          "batch": 1470,
+          "object": 746,
+          "source": 51,
+          "minimum_before": -2.0622789217447846,
+          "faces": [
+            3,
+            7
+          ],
+          "action": "preserve_occlusion",
+          "reason": "Nonplanar paint: adjacent folded wall faces"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "ordinal": 19,
+      "chain": 0,
+      "index": 19,
+      "surfaces": [
+        {
+          "batch": 854,
+          "object": 429,
+          "source": 80,
+          "minimum_before": -0.3697194770900296,
+          "faces": [
+            49,
+            54,
+            55
+          ],
+          "action": "offset",
+          "reason": "Shutter and coarse shutter"
+        },
+        {
+          "batch": 1666,
+          "object": 867,
+          "source": 80,
+          "minimum_before": -0.3697194770900296,
+          "faces": [
+            4,
+            5
+          ],
+          "action": "offset",
+          "reason": "Shutter and coarse shutter"
+        }
+      ]
+    }
+  ],
+  "additional_occluders": [
+    {
+      "stage": 2,
+      "ordinal": 75,
+      "batch": 937,
+      "reason": "Separate roof edge already ahead of paint before correction; reduced depth overlap merely enters the two-unit search band"
+    },
+    {
+      "stage": 2,
+      "ordinal": 75,
+      "batch": 3277,
+      "reason": "Separate roof edge already ahead of paint before correction; reduced depth overlap merely enters the two-unit search band"
+    }
+  ]
+}

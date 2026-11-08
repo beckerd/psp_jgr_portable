@@ -15,6 +15,11 @@ void traffic_draw_totals(TrafficDrawProfile *out){*out=(TrafficDrawProfile){0};}
 void sky_me_profile(SkyMeProfile *out){*out=(SkyMeProfile){0};}
 void chars_me_pipeline_profile(unsigned out[8]){memset(out,0,8*sizeof *out);}
 void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+void chars_material_fast_totals(unsigned out[4]){memset(out,0,4*sizeof *out);}
+void chars_material_me_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
+void ge_writeback_range_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
+void audio_player_spatial_totals(unsigned out[2]){memset(out,0,2*sizeof *out);}
+void kogane_house_visual_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
 void npcs_me_tick_profile(unsigned out[5]){memset(out,0,5*sizeof *out);}
 
 static char output[262144];
@@ -432,6 +437,37 @@ static void render_detail_split(void)
         const char *end=strchr(line,'\n');assert(end && end-line<511);line=end+1;
     }
 }
+static void house_sample_split(void)
+{
+    present(1,100);unsigned sampled=0;
+    for(unsigned frame=0;frame<32;frame++) {
+        unsigned now=1000+frame*40000,reads=test_clock_reads;
+        fps_profile_frame_begin(now);fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,now);
+        fps_profile_prop_phase(FPS_PROP_KOGANE_HOUSE,now);
+        int active=fps_profile_render_detail_active(FPS_RENDER_HOUSE_OTHER);sampled+=active;
+        for(unsigned pass=0;pass<2;pass++) {
+            test_time=now+pass*100;
+            {FPS_RENDER_DETAIL(house,FPS_RENDER_HOUSE_OTHER);
+                test_time+=10;{FPS_RENDER_DETAIL(pose,FPS_RENDER_HOUSE_POSE);test_time+=20;}
+                test_time+=10;{FPS_RENDER_DETAIL(skin,FPS_RENDER_HOUSE_SKIN);test_time+=30;}
+                test_time+=30;
+            }
+        }
+        assert(test_clock_reads-reads==(active ? 12u:0u));
+        fps_profile_stop(now+200);fps_profile_gameplay(1,1);fps_profile_submit();
+        FpsProfileTotal pending;assert(fps_profile_pending(&pending));
+        assert(pending.house_profile_frames==(unsigned)active);
+        assert(pending.render_detail_us[FPS_RENDER_HOUSE_OTHER]==(active ? 100u:0u));
+        assert(pending.render_detail_us[FPS_RENDER_HOUSE_POSE]==(active ? 40u:0u));
+        assert(pending.render_detail_us[FPS_RENDER_HOUSE_SKIN]==(active ? 60u:0u));
+        fps_profile_present(40100+frame*40000,0,0);
+    }
+    assert(sampled==4);FpsProfileTotal t=total(1);assert(t.house_profile_frames==4);
+    assert(t.prop_us[FPS_PROP_KOGANE_HOUSE]==6400 && t.render_detail_us[FPS_RENDER_HOUSE_OTHER]==400);
+    fps_profile_break();runtime_fps_dump("pause");assert(strstr(output,"FPS_HOUSE_DETAIL"));
+    assert(strstr(output,"sampled_frames=4 period=8"));
+    assert(strstr(output,"other_ms=0.100 pose_ms=0.040 bounds_ms=0.000 material_ms=0.000 skin_ms=0.060"));
+}
 static void prop_split(void)
 {
     present(1,100);fps_profile_frame_begin(1000);
@@ -449,6 +485,9 @@ static void prop_split(void)
     fps_profile_prop_phase(FPS_PROP_PHASES,1505); /* Invalid child ignored. */
     fps_profile_prop_phase(FPS_PROP_DOORS_BARRIERS,1515);
     fps_profile_prop_phase(FPS_PROP_OTHER_SCENERY,1535);
+    fps_profile_prop_phase(FPS_PROP_KOGANE_HOUSE,1540);
+    fps_profile_prop_phase(FPS_PROP_KOGANE_COVER,1547);
+    fps_profile_prop_phase(FPS_PROP_STREET,1550);
     fps_profile_stop(1560);fps_profile_prop_phase(FPS_PROP_COMBAT,1600);
     fps_profile_gameplay(1,1);fps_profile_submit();
     /* A later frame must not contaminate the submitted measurements. */
@@ -457,7 +496,7 @@ static void prop_split(void)
     fps_profile_present(40100,0,0);
     FpsProfileTotal t=total(1);
     assert(t.frames==1 && t.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==270);
-    const unsigned expected[FPS_PROP_PHASES]={25,20,30,60,75,60};
+    const unsigned expected[FPS_PROP_PHASES]={25,20,30,60,55,60,7,3,10};
     uint64_t sum=0;
     for(unsigned i=0;i<FPS_PROP_PHASES;i++){assert(t.prop_us[i]==expected[i]);sum+=t.prop_us[i];}
     assert(sum==t.cpu_us[FPS_CPU_DRAW+GFX_PROPS] && used==0);
@@ -466,6 +505,7 @@ static void prop_split(void)
     runtime_fps_dump("pause");
     assert(strstr(output,"FPS_CPU_PROPS kind=SUMMARY reason=pause stage=1"));
     assert(strstr(output,"remainder_ms=0.025 placed_ms=0.020 traffic_draw_ms=0.030 doors_barriers_ms=0.060 other_scenery_ms=0.075 combat_ms=0.060 subset_of=props_ms"));
+    assert(strstr(output,"kogane_house_ms=0.007 kogane_cover_ms=0.003 street_props_ms=0.010 other_ms=0.055 subset_of=other_scenery_ms disjoint=1"));
     assert(strstr(output,"prop_detail_subset=props_ms prop_detail_disjoint=1"));
     /* Pause discarded the unfinished second frame; wrapping the 32-bit
        clock must still partition exactly into the parent on the next one. */
@@ -586,6 +626,7 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"player"))player_split();
     else if(!strcmp(argv[1],"player_detail"))player_detail_split();
     else if(!strcmp(argv[1],"render_detail"))render_detail_split();
+    else if(!strcmp(argv[1],"house_detail"))house_sample_split();
 #if JGR_CITY_MOVEMENT_SAMPLES
     else if(!strcmp(argv[1],"city_samples"))city_movement_samples();
 #endif

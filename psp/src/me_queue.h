@@ -23,6 +23,9 @@ typedef struct {
 unsigned me_queue_begin(int (*chunk)(int),int argument);
 /* Next-frame visual work yields at every chunk to current-frame work. */
 unsigned me_queue_begin_visual(int (*chunk)(int),int argument);
+/* Same priority, for callers which already published every borrowed asset
+   and isolated job buffer. Does not flush unrelated CPU cache lines. */
+unsigned me_queue_begin_visual_published(int (*chunk)(int),int argument);
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum);
 /* Nonblocking retirement/cancellation for speculative foreground work.
    A cancel request does not surrender ownership: poll/wait must acknowledge

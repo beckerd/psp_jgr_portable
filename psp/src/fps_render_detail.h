@@ -4,6 +4,9 @@
 /* Coarse main-thread boundaries only. No clocks for a different parent,
    installer code, or logging-off builds. Never instrument per triangle. */
 #if JGR_FPS_LOGGING && !JGR_DEVICE_SETUP
+#ifdef __PSP__
+#include <pspkernel.h>
+#endif
 static inline FpsPlayerScope fps_render_detail_begin(unsigned detail)
 {
     return fps_profile_render_detail_active(detail) ?

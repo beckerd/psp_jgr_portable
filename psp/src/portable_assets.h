@@ -1,5 +1,6 @@
 #ifndef JGR_PORTABLE_ASSETS_H
 #define JGR_PORTABLE_ASSETS_H
+#include "setup_error.h"
 
 /* Only portable builds interpose file operations. Ordinary development builds
    retain their existing paths, including test fixture directories. */
@@ -41,6 +42,7 @@ typedef struct {
 int portable_assets_init(PortableAssetsResult *result,
                         void (*progress)(unsigned,unsigned,const char *));
 int portable_assets_bootstrap(void);
+const JgrSetupError *portable_assets_setup_error(void);
 /* A pre-GU frame in the renderer's front-buffer format/location, without
    added text or delay. Releases pixels immediately; no verification/logging/disc IO. */
 void portable_assets_show_startup(void);

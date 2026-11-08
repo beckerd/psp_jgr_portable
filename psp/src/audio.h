@@ -72,6 +72,10 @@ void audio_free_player(void);
 void audio_player_stop(void);
 void audio_player_suspend(int suspended); /* retire one-shots; restart retained loops on resume */
 int audio_player_sound(int kind,int program); /* PLAYER_SOUND_* in player_sound.h */
+/* kind < 0: current owners; otherwise a prospective sound request. The
+   caller still sends every request, preserving RNG, stops and loop life. */
+int audio_player_spatial_needed(int kind,int program);
+void audio_player_spatial_totals(unsigned out[2]);
 /* Original +75c/+7d4 points against the last published camera listener. */
 void audio_player_position(const float body[3],const float head[3],const float listener[3],int yaw,
                            int (*atan_bam)(float,float));

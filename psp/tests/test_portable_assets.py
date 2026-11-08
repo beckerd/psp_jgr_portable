@@ -282,7 +282,7 @@ class PortableAssets(unittest.TestCase):
         self.assertEqual(self.init().status,0)
         self.assertGreater(self.power_ticks.value,before)
 
-    def test_device_setup_failure_preserves_converter_detail_in_log(self):
+    def test_device_setup_failure_preserves_converter_detail_in_log_and_handoff(self):
         bridge=Path(self.build.name)/'device_failure.c'
         bridge.write_text('''#include "portable_assets.c"
 #include "portable_install.h"
@@ -296,6 +296,8 @@ void jgr_install_work_stats(JgrInstallWorkStats *s){memset(s,0,sizeof *s);s->cit
 extern unsigned portable_test_screen[];
 extern unsigned char msx[];
 int heartbeat_inside,heartbeat_outside,screen_checks,screen_failures;
+int failure_case,upgrade_case;
+int portable_test_upgrade_identity(unsigned crc){return setup_is_beta1_upgrade(crc);}
 static void test_font(void)
 {memset(msx,0,256*8);for(unsigned ch=1;ch<256;ch++)if(ch!=32)msx[ch*8]=(unsigned char)ch;}
 static void expect_line(unsigned y,const char *text)
@@ -317,6 +319,7 @@ int portable_bundle_prepare_progress(const char *root,PortableBundleResult *r,Po
    unsigned y=i/512,x=i%512;if(y>=233 && y<246 && x<480)heartbeat_inside++;else heartbeat_outside++;}
  test_font();if(p)p(1024,2048,"Extracting game.prx",u);
  expect_line(136,"");expect_line(160,"Preparing application");
+ setup_beta1_upgrade=upgrade_case;
  return portable_bundle_prepare(root,r);}
 int portable_bundle_path(unsigned role,char *p,size_t size)
 {(void)role;if(size<7)return -1;strcpy(p,"unused");return 0;}
@@ -325,18 +328,35 @@ const char *jgr_install_error(int status){(void)status;return "setup failed";}
 int jgr_install_run(const char *root,const char *plan,const char *disc,int partial,
  JgrInstallProgress progress,void *user,JgrInstallResult *r)
 {(void)root;(void)plan;(void)disc;(void)partial;memset(r,0,sizeof *r);
+ if(upgrade_case){
+   expect_line(88,"Updating game data for Beta2");
+   expect_line(104,"Your existing files will be reused where possible.");
+   expect_line(120,"Your saved progress will be kept.");
+ }
  r->phase=JGR_INSTALL_PHASE_SCAN;r->phase_current=31;r->phase_total=1892;
  strcpy(r->file,"grf/s00.bin");
  if(progress)progress(r,user);portable_assets_setup_tick();
  expect_line(136,"Graphics and level data");expect_line(176,"31 / 1892 files checked");
- r->phase=JGR_INSTALL_PHASE_CONVERT;r->phase_current=51;r->completed_bytes=122022606u;
+ r->phase=JGR_INSTALL_PHASE_CONVERT;r->phase_current=2;r->phase_total=6;
+ r->total=1894;r->reused=1888;r->written=2;r->completed_bytes=122022606u;
  strcpy(r->file,"adx/DRA_SLA.ADX");if(progress)progress(r,user);
- expect_line(136,"Music and voices");expect_line(160,"Preparing game assets");
- expect_line(176,"51 / 1892 files prepared");expect_line(216,"122 MB prepared | 2% of files");
+ expect_line(136,"Music and voices");expect_line(160,upgrade_case?"Updating game assets":"Preparing game assets");
+ expect_line(176,upgrade_case?"2 / 6 files updated":"2 / 6 files prepared");
+ expect_line(216,"1888 existing files reused");
  strcpy(r->file,"staffroute07_pose.bin");if(progress)progress(r,user);
  expect_line(136,"Demonstrations and credits");
  r->status=JGR_INSTALL_IO;strcpy(r->file,"fixture.bin");
  strcpy(r->detail,"fixture allocation failed: 18874368 bytes");
+ if(failure_case){
+   static const int codes[]={0,JGR_INSTALL_DISC,JGR_INSTALL_DISC,JGR_INSTALL_DISC,JGR_INSTALL_DISC,
+     JGR_INSTALL_DISC,JGR_INSTALL_SPACE,JGR_INSTALL_CHECKSUM,JGR_INSTALL_PLAN,JGR_INSTALL_DISC};
+   static const char *const details[]={"","Unsupported game revision; expected USA V1.005",
+     "Unsupported executable SHA-256","Missing, unsafe, oversized or unaligned GDI track: track03.bin",
+     "Place the supported GDI and its tracks beside EBOOT.PBP","Keep only one supported GDI beside EBOOT.PBP",
+     "Cannot reserve space for generated assets","Prepared output checksum mismatch",
+     "Invalid conversion recipe","Unsupported ISO9660 volume"};
+   r->status=codes[failure_case];strcpy(r->detail,details[failure_case]);
+ }
  if(progress)progress(r,user);expect_line(136,"Graphics and level data");return r->status;}
 void portable_test_error_screen(void)
 {expect_line(136,"Details saved in the setup log.");
@@ -384,6 +404,55 @@ void portable_test_error_screen(void)
         before=list(screen)
         device.portable_assets_setup_tick()
         self.assertEqual(list(screen),before,'Heartbeat must stop before error/handoff releases background')
+        class SetupError(C.Structure):
+            _fields_=[('code',C.c_int),('title',C.c_char*64),('detail',C.c_char*192),
+                      ('file',C.c_char*192),('action',C.c_char*256)]
+        device.portable_assets_setup_error.restype=C.POINTER(SetupError)
+        error=device.portable_assets_setup_error().contents
+        self.assertEqual(error.code,-1)
+        self.assertEqual(error.file,b'fixture.bin')
+        self.assertEqual(error.detail,b'fixture allocation failed: 18874368 bytes')
+        for scenario,title,action in (
+                (1,b'Unsupported or modified disc image',b'MK-51058, V1.005'),
+                (2,b'Unsupported or modified disc image',b'unmodified'),
+                (3,b'Missing or invalid disc track',b'ALL of its matching tracks'),
+                (4,b'Game disc image not found',b'beside EBOOT.PBP'),
+                (5,b'More than one GDI found',b'Keep only'),
+                (6,b'Not enough free storage',b'Free space'),
+                (7,b'Prepared game data failed verification',b'Check your source GDI'),
+                (8,b'Application package needs replacing',b'complete JGR release'),
+                (9,b'Cannot use this disc image',b'MK-51058, V1.005')):
+            with self.subTest(setup_failure=scenario):
+                C.c_int.in_dll(device,'failure_case').value=scenario
+                self.assertEqual(device.portable_assets_bootstrap(),-8)
+                error=device.portable_assets_setup_error().contents
+                self.assertEqual(error.title,title)
+                self.assertIn(action,error.action)
+                self.assertEqual(error.file,b'fixture.bin')
+                self.assertIn(error.detail.decode(),Path('data/log/setup.log').read_text())
+        # Only the published Beta1 identity selects the upgrade wording.
+        device.portable_test_upgrade_identity.argtypes=[C.c_uint]
+        for crc,expected in ((0xb1827734,1),(0x028968da,0),(0,0),
+                             (zlib.crc32(manifest()),0),(0x771fa12c,0)):
+            self.assertEqual(device.portable_test_upgrade_identity(crc),expected)
+        C.c_int.in_dll(device,'upgrade_case').value=1
+        C.c_int.in_dll(device,'failure_case').value=4
+        self.assertEqual(device.portable_assets_bootstrap(),-8)
+        error=device.portable_assets_setup_error().contents
+        self.assertEqual(error.title,b'Disc image needed for the Beta2 update')
+        self.assertIn(b'Your Beta1 data needs some updated files for Beta2',error.detail)
+        self.assertIn(b'saved progress is kept',error.detail)
+        self.assertIn(b'GDI and all its tracks',error.action)
+        self.assertIn(b"Beta2's matching Prepare HTML",error.action)
+        self.assertTrue(error.action.endswith(b'data folder and disc files.'))
+        self.assertEqual(C.c_int.in_dll(device,'screen_failures').value,0)
+        log=Path('data/log/setup.log').read_text()
+        self.assertIn('phase=Updating game assets current=2 total=6',log)
+        self.assertIn('detail=Place the supported GDI and its tracks beside EBOOT.PBP',log)
+        # A subsequent fresh attempt must not keep the previous upgrade error.
+        C.c_int.in_dll(device,'upgrade_case').value=0
+        self.assertEqual(device.portable_assets_bootstrap(),-8)
+        self.assertEqual(device.portable_assets_setup_error().contents.title,b'Game disc image not found')
 
     def test_setup_worker_lifecycle_cancel_and_cpu_fallback(self):
         bridge=Path(self.build.name)/'setup_lifecycle.c'

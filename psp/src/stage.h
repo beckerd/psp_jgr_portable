@@ -16,7 +16,7 @@ typedef struct {float cx,cy,cz,r;} StageBatchBound;
    world transform/bounds. Baked vertex colors remain part of the mesh. */
 typedef struct {float matrix[12];StageBatchBound bound;} StageInstance;
 typedef struct {JgsVert *vertices; unsigned short *indices;} StageBatchGeometry;
-typedef struct StageGeometryPage StageGeometryPage;
+typedef struct StageGeometryPage {struct StageGeometryPage *next;unsigned offset,count,kind;} StageGeometryPage;
 
 #define JGS_TEX_ALPHA   1
 #define JGS_B_ALPHA     1
@@ -51,6 +51,8 @@ typedef struct {
     unsigned ped_proxy_bank; /* load-time verified immutable proxy bank, 0 unavailable */
     float draw_forward_limit; /* city-only whole-bound rejection; zero disables */
     unsigned mesh_reduced; /* one load-time reduction per resident bank */
+    unsigned char *native_mesh_batches; /* restored authored topology; one bit per batch */
+    unsigned short **native_mesh_indices; /* optional indices in retired vertex storage */
 } Stage;
 
 #define STAGE_CITY_FORWARD_LIMIT 1200.f
@@ -63,7 +65,8 @@ void stage_distance_totals(StageDistanceProfile *);
 static inline const JgsVert *stage_batch_vertices(const Stage *s,const JgsBatch *b)
 {return s->geometry ? s->geometry[b-s->batch].vertices:s->vert+b->vert_off;}
 static inline const unsigned short *stage_batch_indices(const Stage *s,const JgsBatch *b)
-{return s->geometry ? s->geometry[b-s->batch].indices:s->idx+b->idx_off;}
+{unsigned i=(unsigned)(b-s->batch);return s->native_mesh_indices && s->native_mesh_indices[i] ?
+    s->native_mesh_indices[i]:s->geometry ? s->geometry[i].indices:s->idx+b->idx_off;}
 static inline const StageInstance *stage_object_instance(const Stage *s,unsigned object)
 {return s->object_instance && s->object_instance[object] ? s->instances+s->object_instance[object]-1:0;}
 
@@ -128,6 +131,9 @@ void stage_palette_mode(int enabled);
 void stage_palette_totals(unsigned out[2]); /* stage-bank uploads, bytes */
 void stage_forget_commands(void);
 void stage_reduce_city_mesh(Stage *,unsigned out[6]); /* load-time triangles/vertices before/after, batches, skipped aliases */
+int stage_reduce_water_mesh(Stage *,unsigned out[4]); /* outdoor triangles/vertices before/after; existing banks */
+int stage_restore_native_mesh(Stage *,unsigned out[6]); /* triangles/vertices before/after, objects, batches */
+int stage_restore_light_mesh(Stage *,unsigned out[6]); /* Grind light strips; UV animation unchanged */
 void stage_frame_begin(void); /* after the frame fence: retire full index caches */
 void stage_city_hunt_begin(const Stage *);
 void stage_city_hunt_end(void);

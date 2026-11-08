@@ -74,6 +74,7 @@ static unsigned list[128],visible[128],writes,calls;static void *last;
 static struct {unsigned *start,*current;} state,*gu_list=&state;
 static void sceKernelDcacheInvalidateRange(void *p,unsigned n){(void)p;(void)n;}
 static void sceKernelDcacheWritebackAll(void){writes++;memcpy(visible,list,sizeof list);}
+static void sceKernelDcacheWritebackRange(void *p,unsigned n){(void)p;(void)n;assert(!"generic publication must flush older allocations");}
 int __real_sceGeListUpdateStallAddr(int id,void *p){assert(id==7);calls++;last=p;return 0;}
 void *__real_sceGuGetMemory(int n){(void)n;return list;}
 ''' + source + r'''

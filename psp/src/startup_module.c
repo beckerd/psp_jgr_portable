@@ -17,7 +17,9 @@
 
 static int boot_status;
 static unsigned boot_me_handoff;
+static JgrSetupError boot_error;
 int startup_module_status(void){return boot_status;}
+const JgrSetupError *startup_module_error(void){return &boot_error;}
 unsigned startup_module_take_me_handoff(void)
 {unsigned receipt=boot_me_handoff;boot_me_handoff=0;return receipt;}
 static unsigned word(const unsigned char *p)
@@ -137,7 +139,7 @@ static int prepare(const char *root)
     if(module<0){sceIoRemove(file);return module;}
     volatile int completed=JGR_SETUP_PENDING;
     volatile unsigned me_handoff=0;
-    JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,{0},&completed,&me_handoff};
+    JgrSetupModuleArgs args={JGR_SETUP_MODULE_ABI,sizeof args,{0},&completed,&me_handoff,&boot_error};
     memcpy(args.root,root,strlen(root)+1);
     int status=0;
     /* module_start only creates the worker. Use the firmware's normal start
@@ -166,6 +168,7 @@ void __wrap___libcglue_init(int argc,char **argv)
 {
     char root[JGR_SETUP_ROOT_BYTES];
     boot_status=-1;
+    memset(&boot_error,0,sizeof boot_error);
     if(argc>0 && argv && argv[0]){
         size_t n=strlen(argv[0]);
         if(n<sizeof root && (!strncmp(argv[0],"ms0:/",5) || !strncmp(argv[0],"ef0:/",5))){

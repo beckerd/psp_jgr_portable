@@ -12,9 +12,22 @@ DRIVER=r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <stdarg.h>
 #include "startup_module.c"
+static char displayed[2048];
+static int screen_row,screen_column;
+static void pspDebugScreenInit(void){displayed[0]=0;screen_row=screen_column=0;}
+static void pspDebugScreenPrintf(const char *format,...){
+ char text[1024];va_list ap;va_start(ap,format);int n=vsnprintf(text,sizeof text,format,ap);va_end(ap);
+ assert(n>=0 && (unsigned)n<sizeof text && strlen(displayed)+(unsigned)n<sizeof displayed);
+ strcat(displayed,text);
+ for(int i=0;i<n;i++){if(text[i]=='\n'){screen_row++;screen_column=0;}else if(++screen_column==68){screen_row++;screen_column=0;}}
+ assert(screen_row<34);
+}
+#include "setup_error_screen.inc"
 static int scenario,loads,starts,stops,unloads,libc_started,delays;
 static volatile int *pending;
+static JgrSetupError converter_error;
 static const char *host(const char *p){assert(!strncmp(p,"ms0:/",5));return p+5;}
 int sceIoOpen(const char *p,int f,int m){return open(host(p),f,m);}
 int sceIoRead(int f,void *p,unsigned n){return (int)read(f,p,n);}
@@ -39,15 +52,25 @@ int sceKernelStartModule(int id,unsigned bytes,void *p,int *status,SceKernelSMOp
  JgrSetupModuleArgs *a=p;assert(a->abi==JGR_SETUP_MODULE_ABI&&!strcmp(a->root,"ms0:/PSP/GAME/JGR"));
  assert(*a->result==JGR_SETUP_PENDING);starts++;
  assert(a->me_handoff && !*a->me_handoff);
+ assert(a->error && !a->error->title[0]);
+ if(scenario==15){
+  jgr_setup_error_set(&converter_error,-3,"Unsupported or modified disc image",
+   "Unsupported game revision; expected USA V1.005","track%03.bin","Use Jet Grind Radio USA, MK-51058, V1.005.");
+  *a->error=converter_error;
+ }
+ if(scenario==16){
+  char long_text[600];memset(long_text,'x',sizeof long_text);long_text[599]=0;long_text[20]='\n';
+  jgr_setup_error_set(a->error,-3,long_text,long_text,long_text,long_text);
+ }
  *a->me_handoff=scenario==13?0:scenario==14?0xdeadbeefu:JGR_ME_POWER_RETIRED;
  if(scenario==3)return -43;
  if(scenario==4){*status=-44;return 0;}
  pending=a->result;
  *status=0;return 12;
 }
-int sceKernelDelayThread(unsigned us){assert(us==50000&&pending&&!libc_started);if(++delays==3)*pending=scenario==5?-10:scenario==8?-18:0;return 0;}
+int sceKernelDelayThread(unsigned us){assert(us==50000&&pending&&!libc_started);if(++delays==3)*pending=scenario==5?-10:scenario==8?-18:scenario>=15?-8:0;return 0;}
 int sceKernelStopModule(int id,unsigned bytes,void *p,int *status,void *o){assert(!libc_started&&id==12&&!bytes&&!p&&!o);assert(pending&&*pending!=JGR_SETUP_PENDING&&delays==3);stops++;*status=0;return scenario==6?-46:0;}
-int sceKernelUnloadModule(int id){assert(!libc_started&&id==12);unloads++;return scenario==7?-47:0;}
+int sceKernelUnloadModule(int id){assert(!libc_started&&id==12);memset(&converter_error,0xee,sizeof converter_error);unloads++;return scenario==7?-47:0;}
 void __real___libcglue_init(int argc,char **argv){assert(argc==1&&argv[0]);libc_started++;}
 int main(int argc,char **argv){
  assert(argc==3);scenario=atoi(argv[1]);int expected=atoi(argv[2]);
@@ -55,6 +78,12 @@ int main(int argc,char **argv){
  if(scenario==12)args[0]="ms0:/PSP/GAME/JGR/not-eboot";
  __wrap___libcglue_init(1,args);
  assert(libc_started==1&&startup_module_status()==expected);
+ setup_error_screen(expected,startup_module_error());
+ assert(strstr(displayed,"Press START to return to the XMB."));
+ if(scenario==15){assert(strstr(displayed,"Unsupported game revision; expected USA V1.005"));
+  assert(strstr(displayed,"File: track%03.bin"));assert(strstr(displayed,"Use Jet Grind Radio USA, MK-51058, V1.005."));}
+ else if(scenario==16){assert(strlen(startup_module_error()->detail)==191);assert(!strchr(startup_module_error()->file,'\n'));}
+ else assert(strstr(displayed,"Could not start game preparation."));
  assert(startup_module_take_me_handoff()==(scenario==0?JGR_ME_POWER_RETIRED:0));
  assert(!startup_module_take_me_handoff());
  int wanted=!(scenario==1||scenario==9||scenario==10||scenario==11||scenario==12);
@@ -81,7 +110,7 @@ class StartupModule(unittest.TestCase):
             exe=root/'driver'
             subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-O1','-g','-fsanitize=address,undefined',
                             '-I'+str(root),'-I'+str(ROOT/'psp/src'),str(root/'driver.c'),'-o',str(exe)],check=True)
-            for scenario,expected in enumerate([0,0,-42,-43,-44,-10,-46,-47,-18,-1,-1,-1,-1,0,0]):
+            for scenario,expected in enumerate([0,0,-42,-43,-44,-10,-46,-47,-18,-1,-1,-1,-1,0,0,-8,-8]):
                 with self.subTest(scenario=scenario):
                     case=root/str(scenario);game=case/'PSP/GAME/JGR';game.mkdir(parents=True)
                     data=bytearray(pbp())

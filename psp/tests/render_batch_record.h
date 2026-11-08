@@ -17,7 +17,11 @@ static void record_reset(void)
     test_gu_calls=test_clut_loads=draw_calls=draw_triangles=0;
     draw_hash=UINT64_C(1469598103934665603);
 }
+#ifdef JGR_TEST_TRIANGLE_STREAM
+static void record_triangle_array(int primitive,int format,int count,const void *indices,const void *vertices)
+#else
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
+#endif
 {
     assert(primitive==GU_TRIANGLES && count%3==0);
     if(!count)return;
@@ -62,3 +66,18 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     const unsigned char *v=vertices;const unsigned short *idx=indices;
     for(int i=0;i<count;i++)record_bytes(v+(idx ? idx[i]:i)*stride,stride);
 }
+#ifdef JGR_TEST_TRIANGLE_STREAM
+/* Batching may change draw boundaries and indexed/expanded submission, but
+   must keep the same ordered triangles and effective material state. */
+static unsigned actual_draw_calls;
+static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
+{
+    assert(primitive==GU_TRIANGLES && !(format&GU_WEIGHT_8BIT));
+    actual_draw_calls++;const unsigned short *ix=indices;const unsigned char *v=vertices;
+    for(int i=0;i+2<count;i+=3) {
+        unsigned char triangle[3*24];
+        for(unsigned k=0;k<3;k++)memcpy(triangle+k*24,v+(ix ? ix[i+k]:(unsigned)i+k)*24,24);
+        record_triangle_array(primitive,format&~GU_INDEX_16BIT,3,NULL,triangle);
+    }
+}
+#endif

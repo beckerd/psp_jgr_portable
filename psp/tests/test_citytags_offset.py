@@ -1,4 +1,4 @@
-"""Bus and bridge-poster paint separation using the actual Shibuya banks."""
+"""Bus, bridge, poster and construction paint using the actual Shibuya banks."""
 import os
 from pathlib import Path
 import subprocess

@@ -18,6 +18,7 @@ float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume"
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 static unsigned city_batches,city_batch_open;
 void ge_writeback_city_begin(void){assert(!city_batch_open);city_batch_open=1;city_batches++;}
+void ge_writeback_city_append_begin(void){ge_writeback_city_begin();}
 void ge_writeback_city_end(void){assert(city_batch_open);city_batch_open=0;}
 static void ge_submit_call(const void *p){record_bytes(&p,sizeof p);}
 int main(void)

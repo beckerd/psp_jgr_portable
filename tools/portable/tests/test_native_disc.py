@@ -648,7 +648,11 @@ class NativeDiscTests(unittest.TestCase):
             track.write_bytes(data)
             self.assertIn('MODE1', self.rejected(gdi))
             track.write_bytes(data[:-1])
-            self.assertIn('unaligned', self.rejected(gdi))
+            error=self.rejected(gdi)
+            self.assertIn('unaligned',error)
+            self.assertIn('track data.bin',error)
+            track.unlink()
+            self.assertIn('track data.bin',self.rejected(gdi))
 
     def test_afs_bounds_indices_and_names(self):
         with tempfile.TemporaryDirectory() as tmp:
