@@ -52,6 +52,19 @@ def paint_rows(path):
     return rows
 
 
+def shadow_selections():
+    source = (ROOT / 'psp/src/stage_shadow_offset_data.inc').read_text()
+    result = {}
+    for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_shadow_offsets\}', source):
+        body = re.search(r'stage' + stage + r'_shadow_offsets\[\]=\{(.*?)\n\};', source, re.S)[1]
+        rows = [tuple(map(int, row.split(','))) for row in re.findall(r'\{([0-9,]+)\}', body)]
+        assert len(rows) == int(count)
+        result[int(key, 16)] = rows
+    header = (ROOT / 'psp/src/stage_sign_offsets.h').read_text()
+    offset = float(re.search(r'#define STAGE_SHADOW_OFFSET ([.0-9]+)f', header)[1])
+    return result, offset
+
+
 def overlap_gap(paint, surface, normal):
     """Signed paint/surface gaps over their projected overlapping polygon."""
     pn = np.cross(paint[1]-paint[0], paint[2]-paint[0]);length = np.linalg.norm(pn)

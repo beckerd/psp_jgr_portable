@@ -13,6 +13,7 @@ static const WallBackingOffset wall_backing_offsets[]={
     {2,0,21,1,24,.5f},  /* distant tiled roof */
     {2,1,1,1,24,.5f},   /* factory wall seam */
     {2,2,0,1,24,1.25f}, /* nonplanar factory panel */
+    {2,2,18,2,42,.5f},  /* upper factory walkway; only .14 units of authored wall clearance */
     {2,3,1,1,24,.5f},   /* distant corrugated panel */
     {2,3,3,1,24,.5f},   /* flush wall placard */
     {3,1,0,1,24,2.f},   /* shop-front panel */

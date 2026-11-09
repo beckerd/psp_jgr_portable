@@ -228,6 +228,7 @@ static void native_stream_refresh(Stage *s)
 int stage_restore_native_mesh(Stage *s,unsigned out[6])
 {
     memset(out,0,6*sizeof *out);
+    if(stage_has_authored_geometry(s))return 1;
     if(!s || !s->h || source_render.owner!=s || !source_render.h || s->native_mesh_batches || s->mesh_reduced)return 0;
     unsigned stage=source_render.h->stage,max_triangles=0,max_batches=0,wanted=0;
     for(unsigned i=0;i<sizeof native_mesh_more_targets/sizeof *native_mesh_more_targets;i++) {
@@ -295,6 +296,7 @@ int stage_restore_native_mesh(Stage *s,unsigned out[6])
 int stage_restore_light_mesh(Stage *s,unsigned out[6])
 {
     memset(out,0,6*sizeof *out);
+    if(stage_has_authored_geometry(s))return 1;
     if(!s || !s->h || s->native_mesh_batches || s->h->n_obj!=47 || s->h->n_batch!=47 ||
        s->h->n_vert!=640 || s->h->n_idx!=1780 || s->h->n_tex!=2)return 0;
     for(unsigned i=0;i<sizeof native_light_targets/sizeof *native_light_targets;i++) {

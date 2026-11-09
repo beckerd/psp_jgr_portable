@@ -23,6 +23,7 @@ typedef struct {
     unsigned cache_vertices, light, toon, two_sided;
     unsigned source_material, source_environment, source_lighting;
     double max_edge;
+    int reverse_triangles; /* retain the city splitter's face order without splitting */
     const JgrModelLight *baked_light;
     const double *light_matrix, *post_matrix;
     unsigned palette_mix, retain_lighting; /* zero keeps ordinary conversion. */

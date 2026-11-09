@@ -1,445 +1,37 @@
 {
-  "baseline_manifest_crc32": "c414bec2",
-  "files": [
-    {
-      "bytes": 1434296,
-      "crc32": 2685948833,
-      "path": "challenge_rival_s1m07.bin",
-      "sha256": "fe879d944d4df9b154170d0d1419d1b19d0db7792121e64fe4c8a29701c3977f"
-    },
-    {
-      "bytes": 1986612,
-      "crc32": 97247761,
-      "path": "challenge_rival_s2m07.bin",
-      "sha256": "2da9487f0a061caa238cb7a9291c63ab3a35beac6da3bc7e9c358fe11c936e1f"
-    },
-    {
-      "bytes": 1480372,
-      "crc32": 564932019,
-      "path": "challenge_rival_s3m07.bin",
-      "sha256": "866f85b72793617d65bf07541359a2aa2d39c93030207f91170017a81b05ebe3"
-    },
-    {
-      "bytes": 142644,
-      "crc32": 2546643080,
-      "path": "challenge_s1m06_0.bin",
-      "sha256": "d0cb081e029c3939cfaa8fca223dd0c15af1b94abf8e10dad1415a9830258d2c"
-    },
-    {
-      "bytes": 241904,
-      "crc32": 3705757914,
-      "path": "challenge_s1m06_1.bin",
-      "sha256": "68f9b598e5483add661fe2101d174200d8dcc3b8e1c6c239fcca71a43667d663"
-    },
-    {
-      "bytes": 129884,
-      "crc32": 3793493903,
-      "path": "challenge_s1m06_2.bin",
-      "sha256": "a6060583b62d2b49a482f3daffa63cffe6f2a9c87dc2e488a8f0e4e1fc13cd3c"
-    },
-    {
-      "bytes": 133404,
-      "crc32": 3581869670,
-      "path": "challenge_s1m07_0.bin",
-      "sha256": "faa6d39d060d106c9e210198df7b77ba4e2e3749df3a4a2a94885e3df7756870"
-    },
-    {
-      "bytes": 249564,
-      "crc32": 1938642747,
-      "path": "challenge_s1m11_0.bin",
-      "sha256": "78e8cf51aaa6a27361a0cf56ed314b7bde5c9113b8e79628484506c2df4200e7"
-    },
-    {
-      "bytes": 137364,
-      "crc32": 3526730375,
-      "path": "challenge_s1m11_1.bin",
-      "sha256": "493ae992705bef25742f7098db5ca9e49f7eaacfcd5537ba7e85fe68f7517e8e"
-    },
-    {
-      "bytes": 349476,
-      "crc32": 1224784792,
-      "path": "challenge_s1m11_2.bin",
-      "sha256": "25cfd36c37ded5497776d3d791b3b85bdbd23df893b5a6357b886b5040c1e129"
-    },
-    {
-      "bytes": 210716,
-      "crc32": 809973437,
-      "path": "challenge_s1m11_3.bin",
-      "sha256": "0d81acaac0802442afe74822e6be0dc711d4feab965b5a4dd2eefcd16fcf5717"
-    },
-    {
-      "bytes": 224044,
-      "crc32": 3357443780,
-      "path": "challenge_s1m11_4.bin",
-      "sha256": "7bf8781f1b5a75c929add171689b56facb5700d62f524398988c375feabb9803"
-    },
-    {
-      "bytes": 669044,
-      "crc32": 466382204,
-      "path": "challenge_s1m11_5.bin",
-      "sha256": "9bb6f9a82ce4d8c84bf37516ba36a4c0c019f7c4876752bc524b2ba0fb71960b"
-    },
-    {
-      "bytes": 156284,
-      "crc32": 171881709,
-      "path": "challenge_s3m11_0.bin",
-      "sha256": "54904204159af3ad9d4aaca2f4f88cb1e0f2d87de53a534f43ab6730fc28916b"
-    },
-    {
-      "bytes": 156724,
-      "crc32": 4140381047,
-      "path": "challenge_s3m11_1.bin",
-      "sha256": "951f6e6b0655dd8e325a99014f60e1abd5f64b4d311f93443ef8d7f4679be937"
-    },
-    {
-      "bytes": 566804,
-      "crc32": 2401769953,
-      "path": "challenge_s3m11_2.bin",
-      "sha256": "9a7b828d08165c4d391b58e02ba0765f6c5e717b260888265c2d01fdc673cd62"
-    },
-    {
-      "bytes": 114484,
-      "crc32": 3922111849,
-      "path": "garam_demo0.bin",
-      "sha256": "c972caed70523a1e17d5b194c0e0aa6680a881047a1e7dc8d8f64f9d663311c5"
-    },
-    {
-      "bytes": 135164,
-      "crc32": 2063360781,
-      "path": "garam_demo1.bin",
-      "sha256": "b31c9d8a32229a16ecc9f62caa513062892bb1352c31b01de9864b326792f8a3"
-    },
-    {
-      "bytes": 146164,
-      "crc32": 4254183400,
-      "path": "garam_demo2.bin",
-      "sha256": "c822d06b6b86c8f34834bb739c4d1bed044cc02762e3f52b9b0b3a16642551fd"
-    },
-    {
-      "bytes": 749488,
-      "crc32": 1303720412,
-      "path": "love_rival0.bin",
-      "sha256": "9d565a71dd416deb65daf2d787db86b63083abd40e25b49e6cc7dde73541e121"
-    },
-    {
-      "bytes": 816384,
-      "crc32": 253166684,
-      "path": "love_rival1.bin",
-      "sha256": "44dc10ada76e7ad7d96b7a9c6dde8801dc6e97887cbd80dfb6fdda9fa0fad0fd"
-    },
-    {
-      "bytes": 749940,
-      "crc32": 3478998088,
-      "path": "love_rival2.bin",
-      "sha256": "4819063b0dcc18e4f04c67e3d213a1fd7109fd4c062fe51fc7c22fd77cb77b86"
-    },
-    {
-      "bytes": 1606028,
-      "crc32": 1106370665,
-      "path": "mask_rival0.bin",
-      "sha256": "ce357329aa35d685ca3174fa80e545cfd9b05e21b7ab84d903bac47190aacff4"
-    },
-    {
-      "bytes": 1684676,
-      "crc32": 147169188,
-      "path": "mask_rival1.bin",
-      "sha256": "e2f5fe7b4ec68218ba5b8af5092627336ba387ea13d68852752895d9e6cd8fdd"
-    },
-    {
-      "bytes": 1696880,
-      "crc32": 1699521340,
-      "path": "mask_rival2.bin",
-      "sha256": "43c8335ae571421d6140acf325106de28257bd5583403b68b85f442382f67b96"
-    },
-    {
-      "bytes": 129444,
-      "crc32": 840910720,
-      "path": "mew_demo0.bin",
-      "sha256": "ebaf80343a44fdafcdfd370aefef262fc296fd0aa8fe41bf36ea7e05627666eb"
-    },
-    {
-      "bytes": 297084,
-      "crc32": 1515705564,
-      "path": "mew_demo1.bin",
-      "sha256": "18842e4d51418ba40ca368b1caaa6f739a696cee0d3108e6e3044a1f7c8bba0e"
-    },
-    {
-      "bytes": 166404,
-      "crc32": 45074822,
-      "path": "mew_demo2.bin",
-      "sha256": "3272afc1eaaf56239826dc85eeb23afcbd2fc03ccf22c7f29c898d1b8f5f4910"
-    },
-    {
-      "bytes": 1123292,
-      "crc32": 1946636606,
-      "path": "noise_rival0.bin",
-      "sha256": "c733e589f6d0888d5f8c1cc14fd8cbf46a7dbc5b105be9b9fefc99dbed86631b"
-    },
-    {
-      "bytes": 1090296,
-      "crc32": 2811583846,
-      "path": "noise_rival1.bin",
-      "sha256": "5b541558f4fa13fa1ec7694e1e0a734db9b17484d74ac5c67728780b743ca535"
-    },
-    {
-      "bytes": 1023852,
-      "crc32": 3637198510,
-      "path": "noise_rival2.bin",
-      "sha256": "3040464f8aaf2291526d390bb411b74d7adad2c1d41bf9f90ae53c47990d841b"
-    },
-    {
-      "bytes": 1071312,
-      "crc32": 3887515982,
-      "path": "poison_rival0.bin",
-      "sha256": "e826723e80f00bfaf5cc164bd2f87bf98832c12d6ff41c9bd807b4137d8b1ad6"
-    },
-    {
-      "bytes": 1092104,
-      "crc32": 2813845047,
-      "path": "poison_rival1.bin",
-      "sha256": "fcc375f3b6c632cad67ba6f1b0c99b3355181a20ccbc7f784f5616709f710b43"
-    },
-    {
-      "bytes": 1093460,
-      "crc32": 3354002698,
-      "path": "poison_rival2.bin",
-      "sha256": "08bf59478298cf25341a548c63c214f3273ac6de927c615d8acd8d1c278a97a2"
-    },
-    {
-      "bytes": 6758,
-      "crc32": 3256522319,
-      "path": "source_data_ptr_challenge_demo_data.jsd",
-      "sha256": "2051a0295909f4f8ce3d9225e48cd59300c2abe84458b1a46913dec4351cc255"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 3966068871,
-      "path": "staffroute00.bin",
-      "sha256": "de418f7e3e8da20f528d43b3673f9947330ef798cd29f3f9db2598b8f3caf4bb"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 1339773717,
-      "path": "staffroute00_meta.bin",
-      "sha256": "05e90cfdad5d84299a1febcbfdafe99896ee62d6546954dd644c1c671af523c8"
-    },
-    {
-      "bytes": 3824836,
-      "crc32": 403706430,
-      "path": "staffroute01.bin",
-      "sha256": "10e49e35bcacd56dbad59c6e7eaed7ef2a542ad7c3707f3c300867d4eefa3d6f"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 3976696009,
-      "path": "staffroute01_meta.bin",
-      "sha256": "a9d6e2a5b077c8db8a2883541e0d05e792b51b1607eab9676c13d7e850a808c4"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 2818601012,
-      "path": "staffroute02.bin",
-      "sha256": "1216496e00550cff8a766da79e7e658cba60b933a4f26e403e6bcbd955ff7a6e"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 3507737324,
-      "path": "staffroute02_meta.bin",
-      "sha256": "d7f94d9b2217a3e8151aed07edefd7298a7bfcf6f76a74f708d649844ace3964"
-    },
-    {
-      "bytes": 3824836,
-      "crc32": 2804069467,
-      "path": "staffroute03.bin",
-      "sha256": "9fd305b4b0fb8187c3c27fa6ae1ac0d7207da49df20bca558e412223093b1451"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 1942950192,
-      "path": "staffroute03_meta.bin",
-      "sha256": "61f49a0f6f22743d3dc8973af8b1eb77874ffff5cd57b661ee664b3306a0038c"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 10107123,
-      "path": "staffroute04.bin",
-      "sha256": "f9b1f19e5232813782e36e79f6fd2f613286f6405690cb89ee74da1f61b73d2d"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 2839238310,
-      "path": "staffroute04_meta.bin",
-      "sha256": "2a6104d15720416a3d45a5fad00580351b4e1ce416a0f726f679b9fc45876d0a"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 831041874,
-      "path": "staffroute05.bin",
-      "sha256": "e91a60b9c9bce647e00ae739479a00656dd45bf3ba27fa9a06b6e7ef81b4ce97"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 199726458,
-      "path": "staffroute05_meta.bin",
-      "sha256": "cd8236742df3c9d90d2e4cacde0b1c0ef47ed5fc164075c02c1d703cf3dd05b4"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 4113975037,
-      "path": "staffroute06.bin",
-      "sha256": "0a6fc576faa005231e99557a26ac025137fadbfa8eb2090f4ce4708daac44939"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 938727263,
-      "path": "staffroute06_meta.bin",
-      "sha256": "ae965556173533813a943048d4277468fdb3babb3c92dff0fc345a36caa14cc3"
-    },
-    {
-      "bytes": 3824836,
-      "crc32": 1183388397,
-      "path": "staffroute07.bin",
-      "sha256": "c59cdabac05347939fbbcb387ee6de46f7658a6c62cde18466fa35b09239340e"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 2502890627,
-      "path": "staffroute07_meta.bin",
-      "sha256": "fb5767a9361f11dc2b666b66cf6eb551f63649ff69314c951a1f67fd020506a8"
-    },
-    {
-      "bytes": 3791864,
-      "crc32": 1975610132,
-      "path": "staffroute08.bin",
-      "sha256": "3621ac89a6645a8da247bef741996fabef59a26e694a0d3cbce3702d3b01573d"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 1500143154,
-      "path": "staffroute08_meta.bin",
-      "sha256": "a1e73408222ccf864fe1e1512d22c01122dfab954c01a546d3f4d9fd50bfa001"
-    },
-    {
-      "bytes": 3824836,
-      "crc32": 3482434682,
-      "path": "staffroute09.bin",
-      "sha256": "4bbe5ce4cb3a99c92e2d1123930f4cb1b04caa449cc242377a003e7353c604e1"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 4223049198,
-      "path": "staffroute09_meta.bin",
-      "sha256": "835fae4764aac99f300555f5c667007891a8f953cc01c9aafca508e783796228"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 3868892899,
-      "path": "staffroute10.bin",
-      "sha256": "074751c59e58d64bed5412e86df95107c82a97d109a9e348435e46112be50bbe"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 3349340107,
-      "path": "staffroute10_meta.bin",
-      "sha256": "657b1e4a9507b936364678cbbcc4fbcb05bc9223bd681241d64807491d3dcf11"
-    },
-    {
-      "bytes": 3824836,
-      "crc32": 2784294771,
-      "path": "staffroute11.bin",
-      "sha256": "1d5117aedfdeb318658206ca5365cdcfdb55fc6136b995330b27c852178b87be"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 1702763543,
-      "path": "staffroute11_meta.bin",
-      "sha256": "83000d663489574cd4f23e7ff318a9343946e28faadc24825c4902654e267a8e"
-    },
-    {
-      "bytes": 4616164,
-      "crc32": 1352040770,
-      "path": "staffroute12.bin",
-      "sha256": "608bf13b4795df4d9c87e7902561dfb6e99822e523ec7500b124c17894e863a4"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 3213515649,
-      "path": "staffroute12_meta.bin",
-      "sha256": "8022bc8e75167154c6d398dc83192f977924dbaff6dcf7a86606b1a03947cfb3"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 2768988427,
-      "path": "staffroute13.bin",
-      "sha256": "a2b5aec81acbfaf62b4c256aaeda788378630c3f49db3bd08366dba363161e8e"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 492214365,
-      "path": "staffroute13_meta.bin",
-      "sha256": "3bae966df1c68ba52eb5fd3f33cc6959378f94ea22f8159fbad401cf004dd4c3"
-    },
-    {
-      "bytes": 3627004,
-      "crc32": 745612183,
-      "path": "staffroute14.bin",
-      "sha256": "257dad21503cd30977faccaab121f0e2854d161a2bc905aa959bb97c1552157a"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 558029432,
-      "path": "staffroute14_meta.bin",
-      "sha256": "427125ce9dc96489f110c9196c10410c02d16098d509f0d4460b99ab2972bafe"
-    },
-    {
-      "bytes": 3725920,
-      "crc32": 1006311164,
-      "path": "staffroute15.bin",
-      "sha256": "aadd51e9dc39eccd69cbac056da7f54d910ef6d693fd1f3965d177b48dcfce20"
-    },
-    {
-      "bytes": 4472,
-      "crc32": 2208176548,
-      "path": "staffroute15_meta.bin",
-      "sha256": "4fa490a22aa44255b5091de9aec9f223662c528497bd585f776ddbd25772ac85"
-    },
-    {
-      "bytes": 2259924,
-      "crc32": 2197980199,
-      "path": "title_route.bin",
-      "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
-    }
-  ],
-  "generator_sha256": "7de6466c7c732822d4c168509f9748a3a27ef027807e2c6c0d0164316d28d081",
+  "schema": 1,
+  "profile": "native-v1",
+  "baseline_manifest_crc32": "e4bacefb",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
     "psp/src/canplay.h": "7790751617a6a6965fa1a37bc95944f57911f543b5553253588290d458570028",
     "psp/src/car_pull.h": "0d75d69ae71b55bbffba6181981655cff167075b009deb32e2d202ce4137a7fa",
-    "psp/src/charanim.h": "8b5283250edfb4731aa01a8a5ed5603c426e83a84b6076b3617fae4ab0bda05a",
-    "psp/src/charpose.c": "ea956605cd819d75f565f7cece3182d846ed9cdfcc6cee5ad7d68ee9001a76d8",
-    "psp/src/charpose.h": "3816a29be9499478f976bee4267ed971d7669c7058a03c954e6594e4711a99cb",
-    "psp/src/city_profile.h": "97291a4efd5ce6e41bd3b71216cb82d9c9a442ce9358b563324961505141da35",
+    "psp/src/charanim.h": "0ae146ce19388b956d84e69639ceeedd34ae366c97b3d56444952e31f5a0ed65",
+    "psp/src/charpose.c": "b8646c4d9dee9345828d8007c3ee9a4a65d1ff415179710a5f5088d00a9e9c43",
+    "psp/src/charpose.h": "b4c8f653783095eb49f4af4e7ac9153f4d07abd17b149d1ec386f0d12cb72ce2",
+    "psp/src/city_profile.h": "01b7bad0de3aabc0ae0b03f9ca4c7a0a2f382520e6a5e9aaf22c0085b7b2c56b",
     "psp/src/clock_policy.h": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4",
-    "psp/src/collide.c": "7c17f80524cb313844efdde87857afa33747ccf0491a0e57c2e644cd9d9caf36",
-    "psp/src/collide.h": "67cdaa08d84e08e09218ae32011ee621866009347b8143036ef90529de0ce084",
+    "psp/src/collide.c": "c08d646625e6b71de2f4f9b5286c74c9060e2f190c90bf941e7a2cfaf4a0e318",
+    "psp/src/collide.h": "75964b1d36fbb9be838411f0f10d6c78781c71e18ac34639bf4b4fb7b396a9f9",
     "psp/src/collision_items.h": "475d0b58216737b675262c5e1a13659331d87529684e707ede343c6f93720bc1",
     "psp/src/collision_math.h": "f803bb30459cfa321b24e4471d5bba50762e34591bb8a46d97085eb162f7eb31",
-    "psp/src/collision_reuse.h": "56b3b653ccd2718e4695aca7de3ad4095cb8a9669e3115e00b782330dd8ca132",
+    "psp/src/collision_reuse.h": "d182b7e422533c31ed9050e1aafbbf2d87479839d16216e079b62b166fd46509",
     "psp/src/collision_source.h": "0f4aa86682ef7f697c21adf113735c0cc0ba9431f0d05d8b98059c09d1d68bfa",
-    "psp/src/crash.c": "7b4d308fc703dd6fbb240793235d6d917eed53a5a82218d5c69fd50b0c97d13a",
+    "psp/src/crash.c": "a8625fade3f08cc4d46f8f6884b4583bef02c8aea4ee2251290a3ddecf8f0adf",
     "psp/src/crash.h": "112d0edfe375393dbab147995c3cb14b1c2b0a04e01bf545de43d1907bba5886",
     "psp/src/crash_report.h": "97d67b3bff2306717ebec2c3e809a92e783d3b8bc4e9faea8e2c5520c48f40c6",
-    "psp/src/crash_shared.h": "f98d077eea04fbd974163706d091773f6b702057b72ddb8d8ef107a17c71e2aa",
+    "psp/src/crash_shared.h": "b5a2643b0bac0c856930e1f5d1ab065985e2427c8055bc24df8937bcfd1cfb93",
     "psp/src/ctrl.c": "04111dd8ae84519e146d30b38e3bdf524c3cc097f0cd842dd691c162d177296e",
     "psp/src/ctrl.h": "f5d3cdc0aef097ae30f6522106dd0eed9e18835121b83c2b13a9ea16d4ef167c",
-    "psp/src/diagnostics.h": "21450051e363b7ee0afda633f70bf823a676ba5ab08f485c890db5c52d93741c",
+    "psp/src/diagnostics.h": "9550bfb0fcbe3a80e78a71bcae9abbcaed792f186898e97f301997aadf6198df",
     "psp/src/enemy_damage.h": "4d244e6531c0f6407d9cdc969d5a86e3ea728434b01c26c8ebf5ca76b18f2311",
     "psp/src/finaldamage.h": "7915192e1f874ef8a93e930d2fab33cb7181f4a3ca3645311508626ecfe60e65",
     "psp/src/finish_hud.h": "c6c2e1ec2fc504a15840ebfa39360f673aa675c66d0992c3132ff314631ba8cf",
     "psp/src/follow_camera.h": "d2d551828959b9dd922937bd42c75c66c4ae109fb48fb14cfc10fe60c7cac9bc",
     "psp/src/font_source.h": "1d237bfe919ca62911969a58fb457195fab124a3317e0bb715750d9d874c74d3",
     "psp/src/game_controls.h": "c578312376393783544b5ea1096e6138c5ea301d781dec8a92ece0c6cb3b3c63",
+    "psp/src/gfx.h": "030e418e6db076d56532f343151c4c8d6307df6187f4fed92c42ea570716039e",
     "psp/src/graffiti.c": "26fe08eb2c144bf6c1c1bcf3ceffae4956efd619c68c1cb1d5e279d60187b90f",
     "psp/src/graffiti.h": "6c9c6ac4e6e2afbf836bb3a5f074190536ad2d579434da3368cb540923bc39b6",
     "psp/src/graffiti_game.c": "227e128d84e6b1fedecdba7265e8958b33bacbd5f62ae038f740c9c3e0044172",
@@ -447,7 +39,7 @@
     "psp/src/hud_text.h": "038e290a28b4ded4e89ef6b5d9f9f452a4708047288e68aafc597b275c4d77c7",
     "psp/src/item_flight.h": "bc438f32a23819c64a4d7e9258cb9e77f488bc60721b94e22eba4fd6d05d12bc",
     "psp/src/kogane_water.h": "bc3a43b5644c3aefc9495ce2626abee37c21bda279de4e186b9428379dc4ec08",
-    "psp/src/me.h": "c1f35a89e052bce9d743a74b7aa149a99dceae4955a9084211bee20a2a425762",
+    "psp/src/me.h": "fd881611ba3b7ffa005e3149010b81b3267f59cda7b88df194100b39b6c6d6bc",
     "psp/src/me_handoff.h": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743",
     "psp/src/me_shared.h": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e",
     "psp/src/message_hud.h": "3743b16e33a5121e29620405c4836495d9843daf3970d3ea79bd93af4bc557c4",
@@ -461,19 +53,19 @@
     "psp/src/pathmission.h": "9ea598e0fe0d8de1a25293a1fed0738acd8fe04a4dbe0cad73023a5820a41481",
     "psp/src/pathobject.c": "f77b7f737799cc489d7fa7d0d1c733391c13e59390b1551ed6f9750223f13941",
     "psp/src/pathobject.h": "42d4e9f5cf044451dbd3410b63fda8207c577907f0963d6ad51ed86703ae3456",
-    "psp/src/pathplayer.h": "d186e9d3ad5a305d4aefd63a53cc3ed664bd0812d260f7926d602e291b39e9d3",
-    "psp/src/pathworld.c": "936e5d355b666747729551f4c0ba423269e3131df4da2d4f6f8d3d425e952ecc",
-    "psp/src/pathworld.h": "c86138ad7c0190c3f0c23eb14387144a17a4c25346ea1baf05cb27d3faae3c19",
-    "psp/src/player.c": "e9e873afe8fe4fc14e057ca8f19581349e1197050fe53e92a59435bbe5090ee0",
+    "psp/src/pathplayer.h": "4cab87821068355a22109add5b0487f88e799cfe41bbd9449237590d28f4ea26",
+    "psp/src/pathworld.c": "136887bb6ff480d1ae659a8c380134660d4b220293235ddfbcaf07dfa5395cc1",
+    "psp/src/pathworld.h": "0d2d188c6e97091e84b282af971318e7486b06572ff8d1ad40a0a6358f364143",
+    "psp/src/player.c": "953de726fabb1a672986754a0f84d709ce03db795a2cf7309d49463bab0c417c",
     "psp/src/player.h": "c48140c8468d0618ae7be70acd8704873910b4bc00f3a0970b49b41479ca0002",
     "psp/src/player_body.h": "8e4bbef855333c7679f52f17a83be032a2a6e2f5796934ec4f492422d162a01f",
-    "psp/src/player_body_cache.inc": "41004608e010f0754e832be91318aee8f44734979bfa6c68595f25ca062df366",
-    "psp/src/player_follow.h": "06ea88213ff0e65f52cfe849451bf716815145b5bea3761a5f8a5a5b4e5784e6",
+    "psp/src/player_body_cache.inc": "527245ab94fc594b4c0a78a34a7544dcaab150a6d5bb6093099a5b01dca6bc5a",
+    "psp/src/player_follow.h": "f81f198faf7446f6e215a93b2de42ff14ea1f57dac09f8da316087fe52bb03c6",
     "psp/src/player_light.h": "f9489ae173d4eee5a52d9e56fe13899eb913b216edc5a6f3594a47ecf279c7b0",
     "psp/src/player_sound.h": "20a797f0a67a7c938c922d2920be98fd7bcbce18162e8eef435ace14239cf823",
     "psp/src/police_grab.h": "22d61a31ed19cfefeb78d3637bd94ca9c542e52c21d280e9e38c634e2a4afdb5",
-    "psp/src/portable_assets.c": "e26b1118998e2cf391a1ee74c6cd3c5e68ad0bea3c81055aabfb74b2cb67cf29",
-    "psp/src/portable_assets.h": "3c818b4bbcb0289111588b9696f1c8944bca764e5013677843b0a7f99ab88f5f",
+    "psp/src/portable_assets.c": "4166770b761beb09787305f5f642ca77ad38d07d1887dd6255105d21cfc4f2c0",
+    "psp/src/portable_assets.h": "082cb99753770800dd4764a11a63b1b010178eede88216a01c6c456c65f4130c",
     "psp/src/portable_bubble.c": "03357c0d2efdc0d9ce1532de085d07e943296fd11d1b86fc88f6baf45e47266f",
     "psp/src/portable_bubble.h": "ba1d1fa62410b0748e1cd77f5305058d90f390251f116f51d0a7f998b38a304e",
     "psp/src/portable_bundle.c": "66fc98a1684d1dab5ee8d753ac48af5480f62e5da4046f92b9c0082131897d55",
@@ -483,7 +75,7 @@
     "psp/src/portable_copy_worker.c": "60e382e239b5e2ddfa4d040e31a6433072da699fd42435e7b8d53b0a64fadd11",
     "psp/src/portable_copy_worker.h": "ce8996c009f8cbaec0f2ef6fed71453d004b2ac559e16e3aca86f30de0029473",
     "psp/src/portable_crc32.h": "4522eff26fad715b949d7398ecebc1e1b5826d07f0682972819e15e4641f9932",
-    "psp/src/portable_disc.c": "9d4810b45caa9e399b110e8ce8da9ce19f38b682f4c95386ca4e9d4fc70a8754",
+    "psp/src/portable_disc.c": "5e9c1c8b9bf8fe0cf8661a9eea7b8472936e4c26ec9aa3a1d44bfab3460fbd94",
     "psp/src/portable_disc.h": "d763179a6aa8e666289d8942c4b864ac1f96dc3924a28f0c3d2bf0f6b12e826e",
     "psp/src/portable_graffiti_convert.c": "15de8f0d39e9cff5ed738b6375fa78f5891a007d0ecd6d511e6ce8a6549dc480",
     "psp/src/portable_graffiti_convert.h": "da9e2ba43dc116cdec22db53df918c06c723976bcb2726af8ff54de3f480b017",
@@ -496,9 +88,9 @@
     "psp/src/portable_indexed.c": "9e6dff49f018278bd4d2aa72925a06bfda8524d30db43a701f928750e25e04e5",
     "psp/src/portable_indexed.h": "804e24dc02a0aa410d71636d7789e4086be80d7f6ce8df0bda12fde12f8e8c7d",
     "psp/src/portable_indexed_sort.inc": "c67cdd6dec649a16f8ff61426341cb4f75a3239cfa41c7e91a2496f63248d049",
-    "psp/src/portable_install.c": "e3931e11ea3302643c51af037025e2426a362020d38256fe66b4dbd73443f07d",
-    "psp/src/portable_install.h": "5b7532be588567bd675f826778d574ae293b6b3ef688a8ab1423eecba7729076",
-    "psp/src/portable_launcher.c": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8",
+    "psp/src/portable_install.c": "e53dc096e5a708096cd0b5d8f6fb1c85124f17736818dc7c0eb6ee9f58917bb9",
+    "psp/src/portable_install.h": "0a4d295a2366e2d202b96677a28e293f8565c4633265bc63f0ca0b6f8e1b8d56",
+    "psp/src/portable_launcher.c": "fcac0e2010a1f7c9b603b0c76e5ad5db977877a2832e9b79524c38c9fe2fe21b",
     "psp/src/portable_misc.c": "7028571faa9942971f88f1d915aa75082814ca8339a73f59d9a1fd2c0fc6c391",
     "psp/src/portable_misc.h": "d4231ac82b3fe443938343cde0ece0ba5eeb72cd6fd47cdf316fb427e1b7baf1",
     "psp/src/portable_misc_extra.inc": "9a317687274643435ddf807e058c572118668b5f1764bc24fb758a6cdee3d143",
@@ -507,8 +99,8 @@
     "psp/src/portable_mission_cast.h": "8b97ac76912b5bfbc9a7b24beedac0f953d9dc4a32de133e9860d811c951b719",
     "psp/src/portable_mission_convert.c": "4675b0954902db037217ac2998e8b6050f8e4948df73a7fbfb6a6c91c2f162a0",
     "psp/src/portable_mission_convert.h": "3f8b9f9abd629e4c6a73675e3645fe17fd42120ba01b25f982ddd2e135338fe1",
-    "psp/src/portable_models.c": "8dd327bc6cfbdb8b8bdb33cf0a02a822282c799bcc210b7aa7f57a3394a29725",
-    "psp/src/portable_models.h": "5c8cf56bb3f9f50aac49d48c5af52c970763b0609f916427be49c49c5b8b95f8",
+    "psp/src/portable_models.c": "2ff6cd4529d0adf36c6c16e0e2beac8027c85c922c4ee5b06829e98375af9add",
+    "psp/src/portable_models.h": "9bac882ab0f0d9878525214b1bbb3ac746b66ecb0c728012671a5f6d4811f5db",
     "psp/src/portable_models_colors.c": "83ab5ddb085d2615e2c6f19f3415779fc8a6b0e990bd3b882a75af2dba30318f",
     "psp/src/portable_models_colors.h": "5c406228d3d5a9884f721d603c72a456e98183c3ac3d32c960f495b72f87e9bc",
     "psp/src/portable_models_jobs.c": "e9299b4991cf221e729703066327697c16f5d5ebe09fb3dbd7d5c48cd61de697",
@@ -526,7 +118,7 @@
     "psp/src/portable_native_namespace.h": "830db9603f81f0a6190341aa03b2f81001cabc4139f6cb14807b55c7e4055ef4",
     "psp/src/portable_native_objects.c": "7ac96a2fecf6a8715d177082c94ca5d5bdf741cbbe6fa761653c481c6295d908",
     "psp/src/portable_native_objects.h": "93dabd9d843931df3fd438c3d2cc0515de7e1d0304efcfbffdd5f41e330cdaad",
-    "psp/src/portable_native_player.c": "28718a70c7cb42e713625424b2ade29c00336e84123ce9bfa5311a78f256c4ee",
+    "psp/src/portable_native_player.c": "167621ae552f760120b3c9a92540e82ebc65bde21165e0ed04c2c24cd0eecd21",
     "psp/src/portable_native_player.h": "3dc9567ab6bf9ae0a0ff0098609d9d958fe931c53a1c54e4e6ba552993113aea",
     "psp/src/portable_native_pose.c": "5c89238dd087b745c357103d0503c1c1c4262490f7e6f040a87403ce9ac0db64",
     "psp/src/portable_native_pose.h": "6a53cb55683d5dd337aac29120c370b27bb85642ffb21706f3cd33b20ddcddcc",
@@ -585,16 +177,16 @@
     "psp/src/portable_scratch.h": "c48b393c4c52c6ee30cfb8ce3af3cf9779648e0c5e7c1205a258c2265e2515e0",
     "psp/src/portable_setup_me.c": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73",
     "psp/src/portable_setup_me.h": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e",
-    "psp/src/portable_stage.c": "e8ff98f9f14b37d552ef89bfd6e98f14049ef54773858be1f0ab9e73d4f68b4c",
+    "psp/src/portable_stage.c": "6aac9d7d1d940f38aa0e4b4b64838812392091b5bb3284264e9204de17529a4f",
     "psp/src/portable_stage.h": "622f1261b4fe133f53196a63f310df5b10d0d1e921c3e9108169fdcc89bc173c",
-    "psp/src/portable_stage_derived.c": "821ac154a816a0ad58c8fe8ce83803b52e2eaefe00e0fb09204b67219eb8a859",
+    "psp/src/portable_stage_derived.c": "92c7863c489a47c054a74c080b3bf280790b756be8ed4abfb2dd1d9337375966",
     "psp/src/portable_stage_derived.h": "5dc90ceff80d67500d5269b7ff32ff24027291a035c5f9127f7c7388ca496fc8",
     "psp/src/portable_stage_lod.inc": "815d8bf82b203104df5656d3c1802175408665da25a58890a5f59a4a1d111552",
     "psp/src/portable_stage_pack.c": "6fd496058de2f6c4262f02872c47ccd045c887ee8e90ee914c8468b71b54129b",
     "psp/src/portable_stage_pack.h": "3759cbe9e950e5f4fd4b974b75914485f570e248261e9a0ec1ca74e0c346e53b",
     "psp/src/portable_stage_props.c": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d",
     "psp/src/portable_stage_props.h": "14b9869e24caa7bbab4a1147125b1e5fcff8159e581cc7239013e5c82a491276",
-    "psp/src/portable_stage_visibility.inc": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c",
+    "psp/src/portable_stage_visibility.inc": "646a26931e195f8821184fc6763f42f7a9dafacab213780c911dc41c4b097773",
     "psp/src/portable_stage_water.inc": "3cd9756dfe3cc5c6414291ae4cf7f310fcc25177592711a2654ebbe938b77a0d",
     "psp/src/portable_startup_cache.c": "57726118ac8521f6846add7ec12465c0ea2be111110cf33f6820c8a83341b86c",
     "psp/src/portable_startup_cache.h": "f9b9d9f473f94b11d3177fc80971d33c930a66ea146f1c09f126051b25ef1926",
@@ -624,8 +216,8 @@
     "psp/src/portable_world_convert.c": "ffb17cf9e000ba490746d5b8852fdb7fa214ad477b57292a2ccec1e6a7982adf",
     "psp/src/portable_world_convert.h": "5efba6d81ec2ebd2b065143d35f46c99d1a5bc59c218e556acfe25becd9e61b8",
     "psp/src/portable_world_data.inc": "c6c889a85ea35b838bd2883a9e8a67707397b55908034ceed06179b765b9a3ff",
-    "psp/src/pose_cache.inc": "5c1014f6986d665011e948d172080c1bd10576ddb04f97fe42fd07c899367202",
-    "psp/src/pose_sample.h": "9a941bf03b8fd21fef96277a7d001ffb3f56635e343f23f2aee7e83e9d5dc16f",
+    "psp/src/pose_cache.inc": "827b16fdd696df6ebdcbc3d69a239aa83aee9ea8678269f2b9913b0a17c17134",
+    "psp/src/pose_sample.h": "992543964606612c7185b01bd15f87fb553892a9b9d9c034ae6db3a29a8e823a",
     "psp/src/release_report.c": "fdd958c764ae652cb761cc6b7ee3f1975cb8a5038e1e3f9d2fd6d7f0dd237801",
     "psp/src/release_report.h": "920280a07f842b8a1c5a7fb000d4d00ef2068aa15c389e03baa47e0d28ef140a",
     "psp/src/render_math.h": "c26c803d3a2f682cc838570a14ad0d9bd619ad404a4af95ebcb98a72b54499a5",
@@ -634,9 +226,9 @@
     "psp/src/scene_dialogue.inc": "9468ec1fa4b9e7ac84d1e49ed09ad896dc1a2b5796f54244c652da0068230096",
     "psp/src/scene_njs_cel.inc": "24fe6349083d9ae698838d0544b2c04f1a1562b5c4e8fc1aeb8978989b3f75ea",
     "psp/src/set_collision.h": "68962f66332fb29676c164e0de0571f3e132a3c5de1094cd2d9a1e08157c0498",
-    "psp/src/setup_module.h": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9",
+    "psp/src/setup_module.h": "8f148ec491cd5237024cf6553d6e757cab321dba9bc32814974f6a711ae872fd",
     "psp/src/skatefx.h": "b8f86fa3e633ecb1a84f80739bdd2f2f49de17f44a72fd8bcaa17c554fca8341",
-    "psp/src/skatefx.inc": "bd9592429bd9596cbee107e20cb33a3f8ba00bf00ab334cfd8d6b47affd377b9",
+    "psp/src/skatefx.inc": "eb45d12acf900dc6700baa1838b5c7450c740e0168ff97ddc95be33bf5d7838a",
     "psp/src/small_spray.h": "4807b49742fbca24b2f66aaedcd81c19b73c355f051ff7c036378b110ecc80db",
     "psp/src/source_body.h": "15abeab247bab865f2cf59d60ae81fc3390f5573629e20c65bb1d65aebb035e1",
     "psp/src/source_data_benten_portals.c": "a49a2bbdd52d3b8cdc169647ff5e296ef4ab832ed0261e7e0e95228e33dd907b",
@@ -704,12 +296,12 @@
     "psp/src/source_data_spraytab.c": "62b0209315442bb647ebf7cd4f930d93687257075faef64c0e76bb670a5d89ed",
     "psp/src/source_data_spraytab.inc": "ad47f39a024af967084284852799f7faf816e9459366f99743e6a8719e0f66fd",
     "psp/src/source_data_startup_registry.inc": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69",
-    "psp/src/source_float_fast.h": "40a1982f68c029a8c723a1ab070f630f52e2d12f0fb98c1324d33de172194c01",
+    "psp/src/source_float_fast.h": "f7bb4b5097f6bd2dd0602436bbe077dced3638047e2351cc661a59cb41a45bf8",
     "psp/src/source_fmac.h": "649fdf7c86e726fb03afe214947d9998a3eebd2e18d2c186bf70afb85158cbdf",
     "psp/src/source_inverse.h": "c497f4a271d89018d20cfe902dce758bf4181af856d3b867e934833183f4f45d",
-    "psp/src/source_probe.h": "f21a0963997109cae1a8d56282dfdab7452eec56eea5da0df41fb7447326c612",
-    "psp/src/source_transform.h": "e0b1946638fc21d51980e637267518d514518da31ce0a76f2a2acdc8239a415d",
-    "psp/src/source_trs.h": "6e66f6c18e5345fddd16373d2d0d6eb38d7192a91a9eb72dadd75bb0560cdb89",
+    "psp/src/source_probe.h": "205c128b081fdb8f693de8565edbbda7b4c4a72aa8eaa8a9296b252717e72863",
+    "psp/src/source_transform.h": "5681d7dcd7c3720e94f422feb51d9e167aef0585b3bf678fecec9592f58683cb",
+    "psp/src/source_trs.h": "ba05b25e61e371a6676361770caeda545b15916c7294f46a8198aaf11a9164f6",
     "psp/src/spray.c": "d8c624656b03d44ca6d9f348345a61662df9fac1f6858e09aea989706d3a34b3",
     "psp/src/spray.h": "4af3984fa3c506fec19c2efb1e8b7dcf95e8703d26aa690910fa52dd0f453396",
     "psp/src/spray_camera.h": "3194a1dee1ecd2329465682c2f8ff359e07e514284922867eac784169a522d9e",
@@ -718,473 +310,439 @@
     "psp/src/spray_tracks.h": "14b4bc498e53af113cc8cd56495d245e6a0873bab3638c4b4e4e900a62564487",
     "psp/src/staff_replay.c": "3402c2d85a1a702117530a1e9d011c91437ba13f76560abd2eae150ebe5b5db0",
     "psp/src/staff_replay.h": "3b43ad285147a0608e74c6b82f67e1535648fe0407d4d64dcc76d26b7696f5f8",
-    "psp/src/stage.h": "b4ca80b688803452986da60618466dcb3712ef0ae18b9060ec170c601fe3eda9",
+    "psp/src/stage.h": "3516a008977e475111a05885884554f5fa66d9b4939ce79a2b3e584df18a09de",
+    "psp/src/stage_authored_geometry.h": "9ba24a98fc6d3143216fd38f831105824d63fa202a37ebe255281fac703a1626",
     "psp/src/stage_camera.h": "25947806383ee33732efc4fd68959bb716170c3baba84db3c7aa596160ffde6e",
     "psp/src/stage_portal.h": "4ed94280bc6a545ed999e76a6fcbbbcf582a2b940dce11975320fb5ef0cd443b",
-    "psp/src/stage_texture_usage.inc": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568",
+    "psp/src/stage_texture_pack.h": "007fc3f66d2bf519ae8f1565a952860181dff50c10bf1576fd08393ea5f14eae",
+    "psp/src/stage_texture_usage.inc": "f62fbdffce1add748808823f01eb3a57494df695e0b9bda49403148e3f0595ce",
     "psp/src/trial.h": "2722ffb4f0787931adcac8c3251d98ee3914107265deebbbba82a0977f41021e",
     "psp/src/trick_hud.h": "9c82e6c3872d2672ea9cb7ef2193a589e4779d654a29ae5fb566287ecb5c7f23",
     "psp/src/vfpu_profile.h": "0b4e001d74f8c3aeb3a2c80e9441310637975b18ea8a48a2b99abbbf908a42ff",
     "psp/src/zones.c": "8a4a430f3c68ef3dda52f6a99bd3625b2339f97b185444b92ac0e8cbd9020f83",
     "psp/src/zones.h": "c9e8ca328b8e290cefccfb69c9244e8de0ae18661f43ed84ec6cd6bf7222f56a"
   },
-  "profile": "native-v1",
-  "schema": 1,
-  "source_compatibility_reviews": [
+  "generator_sha256": "a76f4202cf1bcfc082c1afcb04241ef67f0fb30c25aba70eb436cca59de4c321",
+  "files": [
     {
-      "after_sha256": "3bd03fa839658dc1dad5dad5c5402c16653902ac69cf7f9262c1cea2c37bf260",
-      "before_sha256": "abe82287f4ba481db6d9b9503dc15e04c0df3a97411809ee3182baddc73f6e44",
-      "change": "PSP saves outside the installation folder",
-      "non_psp_object_byte_identical": true,
-      "non_psp_object_sha256": "71ac547fb8faea34793ac13e262a24e87cc0ce1fa8eff46e01ac50b33d139673",
-      "path": "psp/src/portable_assets.c",
-      "previous_generator_sha256": "082656d4911c9a0a8d4c6caee6ab588e07fdd4d7dbab2a839c6199f23cbcbc1a",
-      "scope": "PSP-only save-root derivation and deferred directory creation. Asset reads, output identities, replay math and other generator sources are unchanged; validation uses non-PSP object parity and the existing PSP fidelity receipt."
+      "path": "challenge_rival_s1m07.bin",
+      "bytes": 1434296,
+      "crc32": 2685948833,
+      "sha256": "fe879d944d4df9b154170d0d1419d1b19d0db7792121e64fe4c8a29701c3977f"
     },
     {
-      "after_sha256": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672",
-      "before_sha256": "8839d04adea270e70cf56d47d642a688b16a02e2fd8c0c960cb6a41892c29d2b",
-      "change": "Documentation-only Media Engine comment cleanup",
-      "comments_only": true,
-      "line_count_unchanged": true,
-      "noncomment_bytes_sha256": "ba99b892e18aa4b9ff179ae853008f1aa2ed32bb073573ba7cd30fefcf858bd3",
-      "path": "psp/src/me_shared.h",
-      "previous_generator_sha256": "5db88f7b42c063e48127b9b07104bf6f16ed7e9afc5020b526450fb7085c6221",
-      "scope": "Comment-only change preserving noncomment bytes, line counts and expected asset hashes; validation uses the existing PSP fidelity receipt."
+      "path": "challenge_rival_s2m07.bin",
+      "bytes": 1986612,
+      "crc32": 97247761,
+      "sha256": "2da9487f0a061caa238cb7a9291c63ab3a35beac6da3bc7e9c358fe11c936e1f"
     },
     {
-      "after_sha256": "87d8d764ba4484e515c94d8d4db1ef73063d864131b08cbe10e1efa06417b5e3",
-      "before_sha256": "9651f6aedee4223c0634eab92893458d8dd18163e3e5e50c36ee0182be259864",
-      "change": "Describe installation receipt behavior",
-      "comments_only": true,
-      "line_count_unchanged": true,
-      "noncomment_bytes_sha256": "b072080486b9ee3fadb0fb16250c165aa4f6e2cd42f30595671a395a1a8ce2ba",
-      "path": "psp/src/portable_assets.c",
-      "previous_generator_sha256": "36cbb0bf270fb5c1dbdf9e4f7deecbc0e02322ad09ee0cc89b7369dac7661906",
-      "scope": "Comment-only change preserving noncomment bytes, line counts and expected asset hashes; validation uses the existing PSP fidelity receipt."
+      "path": "challenge_rival_s3m07.bin",
+      "bytes": 1480372,
+      "crc32": 564932019,
+      "sha256": "866f85b72793617d65bf07541359a2aa2d39c93030207f91170017a81b05ebe3"
     },
     {
-      "browser_conversion_receipt_sha256": "34862db531ced6fb69b5b8d2e8cb6455ce98ada7504a44d27765d61472c91d2d",
-      "change": "Remove obsolete prepared-data and installer compatibility paths",
-      "converter_sha256": "395b125ee60539ca8efcc39398431aaaf3ab2eea40f0608a6f7247795632a519",
-      "exact_prepared_bytes": 1001644722,
-      "exact_prepared_files": 1893,
-      "generator_sha256": "a8f0d2bc9c3872a79f6872081e9c55e44b25305be8e2cc7cc31169aab41e574b",
-      "hardware_retested": false,
-      "previous_generator_sha256": "0c24a65e27a27404b369756a27d7432e9fc91a9e85cd6c2d276ca5e12047e923",
-      "scope": "A fresh complete browser conversion from the supported disc matched all prepared assets and the manifest byte-for-byte. Current-format loader, installer, copy-worker, save and bundle tests passed. Expected output identities and the existing PSP replay-fidelity receipt are retained; this is not a new hardware validation.",
-      "sources": {
-        "psp/src/canplay.c": {
-          "after_sha256": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
-          "before_sha256": "5dec88f6f38bb58955202cb307b6aa40a17abec6a5b018643f976f67bafdb6d3"
-        },
-        "psp/src/graffiti.c": {
-          "after_sha256": "26fe08eb2c144bf6c1c1bcf3ceffae4956efd619c68c1cb1d5e279d60187b90f",
-          "before_sha256": "49ba6d12d2d4e812bfc972e4d7cb6f5bb6383bca3e259410029596050b773af1"
-        },
-        "psp/src/graffiti.h": {
-          "after_sha256": "6c9c6ac4e6e2afbf836bb3a5f074190536ad2d579434da3368cb540923bc39b6",
-          "before_sha256": "e29d0725f9d6a418bc181a609dd01599657572f7091af75355b8d0f76a2f6d76"
-        },
-        "psp/src/graffiti_game.c": {
-          "after_sha256": "227e128d84e6b1fedecdba7265e8958b33bacbd5f62ae038f740c9c3e0044172",
-          "before_sha256": "b5748483a5226f7f5023e1ad7d58fb49b28514b589aa4b67b4a06dfb9bd321bb"
-        },
-        "psp/src/mission.c": {
-          "after_sha256": "161b132c6b31bcc1235b41348c33c78c64bb686919c57ab56f15c00f24add845",
-          "before_sha256": "43167830f392ed42f46cdb80839a0415cb226e21980c6a5b4ac388e9fc2b6fef"
-        },
-        "psp/src/player.c": {
-          "after_sha256": "e9e873afe8fe4fc14e057ca8f19581349e1197050fe53e92a59435bbe5090ee0",
-          "before_sha256": "a25c58407e4d164d9daf3cf2f7da095f0e0399dadd52c9708e2a2c47d64f3c63"
-        },
-        "psp/src/portable_assets.c": {
-          "after_sha256": "f979a040042401859e10b89f2fc4b88e35e2d5c6157521991bb48139e6a8a911",
-          "before_sha256": "87d8d764ba4484e515c94d8d4db1ef73063d864131b08cbe10e1efa06417b5e3"
-        },
-        "psp/src/portable_assets.h": {
-          "after_sha256": "3c818b4bbcb0289111588b9696f1c8944bca764e5013677843b0a7f99ab88f5f",
-          "before_sha256": "a3350ed07fb68ccd2016f0b23e54637170043bb3c1b59bd3cefe457e8a29dd37"
-        },
-        "psp/src/portable_bundle.c": {
-          "after_sha256": "230a1e79fc242f97d2f769cd875be066db50d77959ea518503c93da3d1d76710",
-          "before_sha256": "0c9a9f6cf6d05ad4ceafe28c8343b6f3b90aac2ee7292ff92093c53fa87fa115"
-        },
-        "psp/src/portable_copy_worker.c": {
-          "after_sha256": "60e382e239b5e2ddfa4d040e31a6433072da699fd42435e7b8d53b0a64fadd11",
-          "before_sha256": "75c27518506128b3e9df3984bb79a8d88d61a2c4c8e1b328ef1c4e49a5505502"
-        },
-        "psp/src/portable_copy_worker.h": {
-          "after_sha256": "ce8996c009f8cbaec0f2ef6fed71453d004b2ac559e16e3aca86f30de0029473",
-          "before_sha256": "cda58802ceb23e37a68de07093b7a85bf8c950790d160b7dda9386c9156623db"
-        },
-        "psp/src/portable_install.c": {
-          "after_sha256": "7c23889c9dcac78ac98501ef20b71166e1c4e3fcb790c28bf83e2d7535d25ce3",
-          "before_sha256": "e4007a87db18719b75fad1b7eb0c32d5d449ea9c6d727f854525b5f5e55af082"
-        }
-      }
+      "path": "challenge_s1m06_0.bin",
+      "bytes": 142644,
+      "crc32": 2546643080,
+      "sha256": "d0cb081e029c3939cfaa8fca223dd0c15af1b94abf8e10dad1415a9830258d2c"
     },
     {
-      "baseline_manifest_crc32": "3cae19a6",
-      "change": "Restore Benten contact-animated lantern frames",
-      "exact_checked_outputs": 170,
-      "generator_sha256": "bb2751f8a0993f1febe25f7138b9172e6df5144fbf7c3fcf8e90d430ecfeef1a",
-      "hardware_retested": false,
-      "native_asset_parity_receipt_sha256": "9eccf670b37b8600609c0621ace7b87c72bcb0e053a403e185503430255cb5c7",
-      "native_collision_receipt_sha256": "048c3a98726822583412203ca351ce11eed31361f0bf7a1193f39023e161b46c",
-      "previous_baseline_manifest_crc32": "70e28324",
-      "previous_generator_sha256": "a8f0d2bc9c3872a79f6872081e9c55e44b25305be8e2cc7cc31169aab41e574b",
-      "scope": "The new Benten model, placement table and runtime collision match independent original-source exports. All other outputs supported by the standalone numeric/world drivers match the prior asset pack. Before/after native-solid Benten collision is byte-identical; that replay path ignores the changed runtime exclusion mask. The changed table handler and layout apply only to Benten scenery, not replay inputs. Existing replay output identities and PSP fidelity receipt are retained; this is not a new replay fidelity validation.",
-      "sources": {
-        "psp/src/portable_tables_data.inc": {
-          "after_sha256": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6",
-          "before_sha256": "046a685d66b430a63e66ce096e1728fb7f76ec94faae6708162e8d19d39e4f6d"
-        },
-        "psp/src/portable_tables_props.inc": {
-          "after_sha256": "39e2c9be71a5462909fffe8203068f6b8679f03d5cafa6f2b0a8e8c1ec1c59b4",
-          "before_sha256": "7ef24588c2cc9a5c429f346a2224f480e4ab7a08d75c9dee4c16eff69f355b38"
-        },
-        "psp/src/portable_world_data.inc": {
-          "after_sha256": "c6c889a85ea35b838bd2883a9e8a67707397b55908034ceed06179b765b9a3ff",
-          "before_sha256": "b83f6092301f63098f927e57ef3ec0e113d9a64116abe9cacc085d16aa229d03"
-        }
-      }
+      "path": "challenge_s1m06_1.bin",
+      "bytes": 241904,
+      "crc32": 3705757914,
+      "sha256": "68f9b598e5483add661fe2101d174200d8dcc3b8e1c6c239fcca71a43667d663"
     },
     {
-      "change": "Dated provenance notices for unchanged GPL hardware tables",
-      "date": "2026-10-11",
-      "generator_sha256": "54f49504a5e4f4dec558f11f24d1d368b8e05c3bd4350a15f9c510f0dd9d6467",
-      "hardware_retested": false,
-      "previous_generator_sha256": "bb2751f8a0993f1febe25f7138b9172e6df5144fbf7c3fcf8e90d430ecfeef1a",
-      "scope": "Re-extraction from the pinned upstream revision changes comments only. Both include files preprocess to identical bytes before and after. Hardware values, executable expressions, native output identities and the existing PSP fidelity receipt are unchanged; this is not a new fidelity validation.",
-      "sources": {
-        "psp/src/portable_hardware_aica.inc": {
-          "after_sha256": "d191493529d0c97a9cd146fdbd9ae36eec65975cf65061f43495a42a3167e9ab",
-          "before_sha256": "dbbacc419ba84ad35ec220748369ae181a9954bd3faba6f5d91efda21befd05b",
-          "preprocessed_bytes_identical": true,
-          "preprocessed_sha256": "9b97a4ec5dc47cd211cbf8a8b0f46d6f343d44aa8511e486085450ce374737fb"
-        },
-        "psp/src/portable_hardware_fsca.inc": {
-          "after_sha256": "65afcf736bbc17731d59cf7226ffa50e7219c055f52bfe44155c2c6558f4d121",
-          "before_sha256": "3135a8eee20e07dd3809fed3a0f079a1c0fadee2fdeb23f764d5485581bfcedf",
-          "preprocessed_bytes_identical": true,
-          "preprocessed_sha256": "2ab87d6df67546c8a27febafb2c2e520fd1266b91633e4edfa8ec48b58218300"
-        }
-      }
+      "path": "challenge_s1m06_2.bin",
+      "bytes": 129884,
+      "crc32": 3793493903,
+      "sha256": "a6060583b62d2b49a482f3daffa63cffe6f2a9c87dc2e488a8f0e4e1fc13cd3c"
     },
     {
-      "change": "Allow the complete PSP runtime notices in the application bundle",
-      "date": "2026-10-11",
-      "path": "psp/src/portable_bundle.c",
-      "before_sha256": "230a1e79fc242f97d2f769cd875be066db50d77959ea518503c93da3d1d76710",
-      "after_sha256": "4361f4972e13ecea38181a1dfaf93bb433004ce7e4f7d3567df4e8b662ceed9d",
-      "previous_generator_sha256": "54f49504a5e4f4dec558f11f24d1d368b8e05c3bd4350a15f9c510f0dd9d6467",
-      "generator_sha256": "8ec29d21fe6de168069a54419cc8c9d3478bfc2f8ef8bf54d126020cfe043a07",
-      "notice_limit_before_bytes": 65536,
-      "notice_limit_after_bytes": 131072,
-      "bundle_tests_passed": 27,
-      "hardware_retested": false,
-      "scope": "Only the MAX_NOTICE bound changes in the PBP/PSAR container reader. Native replay and converter arithmetic, data schemas and expected output identities are unchanged. Native-reader tests verify large-notice extraction/cache reuse and matching host/runtime size bounds. The existing replay-fidelity receipt is retained; this is not new hardware or full-conversion validation."
+      "path": "challenge_s1m07_0.bin",
+      "bytes": 133404,
+      "crc32": 3581869670,
+      "sha256": "faa6d39d060d106c9e210198df7b77ba4e2e3749df3a4a2a94885e3df7756870"
     },
     {
-      "change": "Prepare original Grind City map metadata, font and return marker",
-      "previous_generator_sha256": "8ec29d21fe6de168069a54419cc8c9d3478bfc2f8ef8bf54d126020cfe043a07",
-      "generator_sha256": "4aa04743aaa08d83e92ab95cc1be1aa646bafa244328dc74e99db51cba895b4a",
-      "previous_baseline_manifest_crc32": "3cae19a6",
-      "baseline_manifest_crc32": "a54c4123",
-      "sources": {
-        "psp/src/portable_install.c": {
-          "before_sha256": "7c23889c9dcac78ac98501ef20b71166e1c4e3fcb790c28bf83e2d7535d25ce3",
-          "after_sha256": "d1e9c1f8e15ac8f3e8d33e1e198b23af40ca667f9a275e4105680187dfbf997e"
-        },
-        "psp/src/portable_resources.c": {
-          "before_sha256": "42bb68343739b9614cfa6c0463f28c7ae34e6a3b72b842fa9e6a6b0240dbaf1c",
-          "after_sha256": "cac8d3cf66abef0ca9801300ddd34191eb08e2b2afabe6805b1a7e85fa8d669f"
-        },
-        "psp/src/portable_resources.h": {
-          "before_sha256": "fc74876b7a41ef2519621fddb7f033b6ebd05e522ce1bd8138e55bddd330d7cb",
-          "after_sha256": "48fe700b624c6206ca4376817ba38c36585ab5ed08dfd1cf816d666abb147157"
-        }
-      },
-      "conversion_receipt_sha256": "41c10186e349b803e2ad935d7e908229fb0fbc8acc7faf6c49dd17d898381482",
-      "hardware_retested": false,
-      "scope": "Adds resource operation 47 and one independent model recipe. Both new outputs match independent original-source exports byte-for-byte; all existing UI/resource conversions match their catalog identities. Existing converter cases, replay algorithms, replay output identities and the PSP replay-fidelity receipt are unchanged. This is not new replay fidelity validation."
+      "path": "challenge_s1m11_0.bin",
+      "bytes": 249564,
+      "crc32": 1938642747,
+      "sha256": "78e8cf51aaa6a27361a0cf56ed314b7bde5c9113b8e79628484506c2df4200e7"
     },
     {
-      "change": "Restore Radio texture bindings and screen detail",
-      "generator_sha256": "4aa04743aaa08d83e92ab95cc1be1aa646bafa244328dc74e99db51cba895b4a",
-      "previous_baseline_manifest_crc32": "a54c4123",
-      "baseline_manifest_crc32": "394bfa20",
-      "conversion_receipt_sha256": "1585efdafd39c5c80eea3843fb23df420a55cf79cc4d0780c4be7c303b07af78",
-      "hardware_retested": false,
-      "scope": "Only the radio.jgc model recipe and expected output change. Native and independent Python conversion of the user-disc model, motion and two bound textures agree byte-for-byte. Generator sources, replay inputs, replay outputs and the existing PSP replay-fidelity receipt are unchanged. This is not new replay fidelity validation."
+      "path": "challenge_s1m11_1.bin",
+      "bytes": 137364,
+      "crc32": 3526730375,
+      "sha256": "493ae992705bef25742f7098db5ca9e49f7eaacfcd5537ba7e85fe68f7517e8e"
     },
     {
-      "change": "Restore authored Kogane and Benten overhead wires and utility poles",
-      "previous_generator_sha256": "4aa04743aaa08d83e92ab95cc1be1aa646bafa244328dc74e99db51cba895b4a",
-      "generator_sha256": "dd0ca67d99acea35a8cd1ae1239747e6be74729b989428a0aaa0f1ec96405538",
-      "previous_baseline_manifest_crc32": "394bfa20",
-      "baseline_manifest_crc32": "0ad1a388",
-      "sources": {
-        "psp/src/portable_stage.c": {
-          "before_sha256": "25e0012727bd9bdaf0eb849134a45f87bf07538d4087dc238a520b7a88f2a17e",
-          "after_sha256": "e8ff98f9f14b37d552ef89bfd6e98f14049ef54773858be1f0ab9e73d4f68b4c"
-        },
-        "psp/src/stage_texture_usage.inc": {
-          "before_sha256": "d87bd1b7a45ae16ee3a782b5a44dcc084b7fa3e06d7c03debe2e368509770443",
-          "after_sha256": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b"
-        }
-      },
-      "conversion_receipt_sha256": "946a4317d8ce0382c8a3502ed73602ce78d18cb3ee4f9ad007e643df08899c1d",
-      "hardware_retested": false,
-      "scope": "Only static city placement transforms, subdivision packing for restored spans and associated geometry/sidecar identities change. All eight final native assets match independent Python conversion byte-for-byte. All 124 audited wire/pole placements and both LODs match authored disc vertices within 0.001 units; 97 placements change. All 4940 unrelated objects and texture payloads/ordinals remain identical. Native replay algorithms, input recipes, output identities and the existing PSP replay-fidelity receipt are unchanged. This is source compatibility review, not new hardware or replay fidelity validation."
+      "path": "challenge_s1m11_2.bin",
+      "bytes": 349476,
+      "crc32": 1224784792,
+      "sha256": "25cfd36c37ded5497776d3d791b3b85bdbd23df893b5a6357b886b5040c1e129"
     },
     {
-      "change": "Use a browser-safe manifest filename and asset layout 2",
-      "previous_generator_sha256": "dd0ca67d99acea35a8cd1ae1239747e6be74729b989428a0aaa0f1ec96405538",
-      "generator_sha256": "20a953951bd6fa256669ef5993a907e632239e7c7e75b222d714a4cff316a20c",
-      "previous_baseline_manifest_crc32": "0ad1a388",
-      "baseline_manifest_crc32": "771fa12c",
-      "sources": {
-        "psp/src/portable_assets.c": {
-          "before_sha256": "f979a040042401859e10b89f2fc4b88e35e2d5c6157521991bb48139e6a8a911",
-          "after_sha256": "e26b1118998e2cf391a1ee74c6cd3c5e68ad0bea3c81055aabfb74b2cb67cf29"
-        },
-        "psp/src/portable_install.c": {
-          "before_sha256": "d1e9c1f8e15ac8f3e8d33e1e198b23af40ca667f9a275e4105680187dfbf997e",
-          "after_sha256": "8603013a4b8a0aa0833a04ce74dc593972fb898b970825760664dfdf1c315d59"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "The manifest filename and layout header change; publication errors identify the manifest and failing operation. Asset conversion, replay algorithms, input recipes and asset file identities are unchanged. Source compatibility review only; not new hardware validation."
+      "path": "challenge_s1m11_3.bin",
+      "bytes": 210716,
+      "crc32": 809973437,
+      "sha256": "0d81acaac0802442afe74822e6be0dc711d4feab965b5a4dd2eefcd16fcf5717"
     },
     {
-      "change": "Game-main executable with temporary converter module",
-      "previous_generator_sha256": "20a953951bd6fa256669ef5993a907e632239e7c7e75b222d714a4cff316a20c",
-      "generator_sha256": "d3d8598d329800c2a110c515df484590962c77b7c4643e98096037d029846102",
-      "sources": {
-        "psp/src/portable_bundle.c": {
-          "before_sha256": "4361f4972e13ecea38181a1dfaf93bb433004ce7e4f7d3567df4e8b662ceed9d",
-          "after_sha256": "66fc98a1684d1dab5ee8d753ac48af5480f62e5da4046f92b9c0082131897d55"
-        },
-        "psp/src/portable_bundle.h": {
-          "before_sha256": "d88f002ccb84f8b907069a647ce3617f6cc72b7ea92e24daaf89eab4c0e2b321",
-          "after_sha256": "72854142fcca8d466ae1e14097ca72dc5230bcb3466ec7a30379323b81f50048"
-        },
-        "psp/src/portable_launcher.c": {
-          "before_sha256": "a76a7fb40485d4528a8ab9be65c81e8d53d65c7b4a31ae79109d98357f74d3f6",
-          "after_sha256": "5bf999ab60e2c7a7a7915fc693816b2fc1a61fb55dab53d91fe9d38ba46a6978"
-        },
-        "psp/src/setup_module.h": {
-          "before_sha256": null,
-          "after_sha256": "530ad086c03fc107b7918e88eb38bfacc2de36716a6dec8f32b286c2042a3941"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "Only executable layout, module lifecycle and project bundle format change. Asset conversion and replay algorithms, input recipes and expected asset identities remain unchanged. Source compatibility review only; neither full-conversion memory headroom nor new hardware validation is claimed."
+      "path": "challenge_s1m11_4.bin",
+      "bytes": 224044,
+      "crc32": 3357443780,
+      "sha256": "7bf8781f1b5a75c929add171689b56facb5700d62f524398988c375feabb9803"
     },
     {
-      "change": "Game-main executable with temporary converter module",
-      "previous_generator_sha256": "d3d8598d329800c2a110c515df484590962c77b7c4643e98096037d029846102",
-      "generator_sha256": "ce2232b9429555f995af14343e44322fe7fd44c1f49e0fd2981397a12a79ef1c",
-      "sources": {
-        "psp/src/portable_launcher.c": {
-          "before_sha256": "5bf999ab60e2c7a7a7915fc693816b2fc1a61fb55dab53d91fe9d38ba46a6978",
-          "after_sha256": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8"
-        },
-        "psp/src/setup_module.h": {
-          "before_sha256": "530ad086c03fc107b7918e88eb38bfacc2de36716a6dec8f32b286c2042a3941",
-          "after_sha256": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "Only executable layout, module lifecycle and project bundle format change. Asset conversion and replay algorithms, input recipes and expected asset identities remain unchanged. Source compatibility review only; neither full-conversion memory headroom nor new hardware validation is claimed."
+      "path": "challenge_s1m11_5.bin",
+      "bytes": 669044,
+      "crc32": 466382204,
+      "sha256": "9bb6f9a82ce4d8c84bf37516ba36a4c0c019f7c4876752bc524b2ba0fb71960b"
     },
     {
-      "change": "Ignore macOS AppleDouble metadata during onboard GDI discovery",
-      "previous_generator_sha256": "ce2232b9429555f995af14343e44322fe7fd44c1f49e0fd2981397a12a79ef1c",
-      "generator_sha256": "fbc6ff8e21c3e06c61496f0560b88da237649afa7a7de5b9be1e7ef27e1ad148",
-      "sources": {
-        "psp/src/portable_install.c": {
-          "before_sha256": "8603013a4b8a0aa0833a04ce74dc593972fb898b970825760664dfdf1c315d59",
-          "after_sha256": "295a7b759e65056613cb06e84da802b930f783170f679b66ae4ea8a21a43fef4"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "Only automatic disc discovery changes: macOS AppleDouble metadata names beginning with ._ are excluded from GDI candidates. Asset conversion and replay algorithms, input recipes and expected asset identities remain unchanged. Host regression tests cover disc selection; fresh onboard conversion remains pending hardware validation."
+      "path": "challenge_s3m11_0.bin",
+      "bytes": 156284,
+      "crc32": 171881709,
+      "sha256": "54904204159af3ad9d4aaca2f4f88cb1e0f2d87de53a534f43ab6730fc28916b"
     },
     {
-      "change": "Ignore every dot-prefixed filename during GDI discovery",
-      "previous_generator_sha256": "fbc6ff8e21c3e06c61496f0560b88da237649afa7a7de5b9be1e7ef27e1ad148",
-      "generator_sha256": "f0f13770a0fca0bf63df3119b4549807705209822c491972ddc00130f5a0a565",
-      "sources": {
-        "psp/src/portable_install.c": {
-          "before_sha256": "295a7b759e65056613cb06e84da802b930f783170f679b66ae4ea8a21a43fef4",
-          "after_sha256": "e3931e11ea3302643c51af037025e2426a362020d38256fe66b4dbd73443f07d"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "Only automatic disc discovery changes: all filenames beginning with a dot are excluded from GDI candidates. Browser folder checks and worker selection apply the same rule. Asset conversion and replay algorithms, input recipes and expected asset identities remain unchanged. Host regression tests cover disc selection; fresh onboard conversion remains pending hardware validation."
+      "path": "challenge_s3m11_1.bin",
+      "bytes": 156724,
+      "crc32": 4140381047,
+      "sha256": "951f6e6b0655dd8e325a99014f60e1abd5f64b4d311f93443ef8d7f4679be937"
     },
     {
-      "change": "Correct Benten opening startup-cache byte count",
-      "previous_generator_sha256": "f0f13770a0fca0bf63df3119b4549807705209822c491972ddc00130f5a0a565",
-      "generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
-      "sources": {
-        "psp/src/source_data_startup_registry.inc": {
-          "before_sha256": "7a6b0fd2fd27b96834b357562c9b0b7ffb1bcbd0c2bddb1d5bed9ed9f0c69ae4",
-          "after_sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9"
-        }
-      },
-      "hardware_retested": false,
-      "scope": "Only the derived startup cache registry changes from 2496 to 2784 bytes to match the existing loader and asset catalog. Replay/conversion algorithms, recipes, prepared assets and expected asset hashes are unchanged. Existing registry/loader regression and host collection against prepared assets validate the correction; this does not claim fresh hardware validation."
+      "path": "challenge_s3m11_2.bin",
+      "bytes": 566804,
+      "crc32": 2401769953,
+      "sha256": "9a7b828d08165c4d391b58e02ba0765f6c5e717b260888265c2d01fdc673cd62"
     },
     {
-      "change": "Restore Shibuya contact banner motion and resident bank17/program7 audio",
-      "previous_generator_sha256": "9648f182c29580f2faedd36d95b489830c579e8b192824b3326c75c29b9ee6c5",
-      "generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
-      "previous_baseline_manifest_crc32": "771fa12c",
-      "baseline_manifest_crc32": "c414bec2",
-      "sources": {
-        "psp/src/portable_stage_props.c": {
-          "before_sha256": "b8cf2d074741a79a7a5952b80bb0dac82a02a1a2a1a04cbe2c1a00114b4c5e38",
-          "after_sha256": "30d7804bcf39818614f4500a694fc01ab307b7f7041a852f571571012e50084d"
-        },
-        "psp/src/portable_stage_visibility.inc": {
-          "before_sha256": "f049939d876a03e48f72873d0e89b05136e756ea621e4eeaffcd2a5a7fcf5356",
-          "after_sha256": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c"
-        },
-        "psp/src/portable_tables_data.inc": {
-          "before_sha256": "b8f95e0075d55ef0a889a68a8d69598ddf370ad9b6eef85f2fc6c749f45fbcc6",
-          "after_sha256": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc"
-        },
-        "psp/src/portable_tables_street.inc": {
-          "before_sha256": "04c24385d5e587486f5dadc2999a59571dd0aebe361b2f8b3eca9fb0c23b7783",
-          "after_sha256": "ba6b162750524dad8cecfcdaa3648d9a0887de18e8d197e715ffc73d4e3a67aa"
-        },
-        "psp/src/source_data_startup_registry.inc": {
-          "before_sha256": "2340082e8e9ae7d18b5fe9fa4369445029bde11d81d232db202ec168342695f9",
-          "after_sha256": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69"
-        },
-        "psp/src/stage_texture_usage.inc": {
-          "before_sha256": "9880a161e18f0ef728cef74b26148ff2e289e07dcaeb782ea7e8f118267b584b",
-          "after_sha256": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568"
-        }
-      },
-      "conversion_receipt_sha256": "bc0f0053eb2751fa0382b2b02393d7408114c57febc071280f84943a42ba49b8",
-      "hardware_retested": false,
-      "scope": "Two street-prop tables and four Shibuya geometry/sidecar identities change. Native tables match independent Python extraction byte-for-byte. All 42 new movable sign placements match original source meshes; other 1867 objects and texture/mip payloads are unchanged. Sign owners use standard-circle/pickup-wedge visibility and are excluded from immutable occluders. Runtime host tests cover contact, 58 poses, cached transforms, retrigger, sound ownership, suspend and reset; real audio bank tests forbid post-load file reads and allocations and exercise the real worker through host ME transport. Replay algorithms, recipes, replay output identities and the existing PSP replay-fidelity receipt remain unchanged. This is source compatibility review, not fresh hardware or replay validation."
+      "path": "garam_demo0.bin",
+      "bytes": 114484,
+      "crc32": 3922111849,
+      "sha256": "c972caed70523a1e17d5b194c0e0aa6680a881047a1e7dc8d8f64f9d663311c5"
     },
     {
-      "change": "Transfer retired setup ME ownership to gameplay and share lifecycle clock defaults",
-      "previous_generator_sha256": "22064b5f4bbdb4c6430508e3ced95f42a9e23724bd6e0453405d1cbc874222db",
-      "generator_sha256": "7de6466c7c732822d4c168509f9748a3a27ef027807e2c6c0d0164316d28d081",
-      "sources": {
-        "psp/src/clock_policy.h": {
-          "before_sha256": null,
-          "after_sha256": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4"
-        },
-        "psp/src/me_handoff.h": {
-          "before_sha256": null,
-          "after_sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
-        },
-        "psp/src/me_shared.h": {
-          "before_sha256": "237adddc1650314669c4c6c13bc78930f48a15805c9c9909d8bc4c58dcc3d672",
-          "after_sha256": "53fd5bc4cdf337b2b94d86b61640c12c19436048ab6b4b6f1ac8b909a278af3e"
-        },
-        "psp/src/portable_launcher.c": {
-          "before_sha256": "fc49127acc767bb7acc3b98dae3cc127d01f75b485bc0d803e36b53b904d8dc8",
-          "after_sha256": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8"
-        },
-        "psp/src/portable_setup_me.c": {
-          "before_sha256": "e55dd9a7d95cbffa58f0bc46a60650d2f8e25ce1493abb9147a7178920437864",
-          "after_sha256": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73"
-        },
-        "psp/src/portable_setup_me.h": {
-          "before_sha256": "22251054395747dd85b714c0809382a2f59f443f35dfa86c644f508daa90af9b",
-          "after_sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e"
-        },
-        "psp/src/setup_module.h": {
-          "before_sha256": "7cc88fcb9ce03dacc1759990fa9fee6b4124e0cee95bb42ec0dd18461c379c15",
-          "after_sha256": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9"
-        }
-      },
-      "hardware_retested": false,
-      "tests": {
-        "test_setup_me": {
-          "log_sha256": "c18e5a0e69d91e4d292e8f8fe4f67536629c5e58dff75a8ba96c4465232d33d1",
-          "result": "OK"
-        },
-        "test_setup_launcher": {
-          "log_sha256": "9a4f8685e75806c12effe14fd764df9979b579649595ca75fd14f70dcf749324",
-          "result": "OK"
-        },
-        "test_startup_module": {
-          "log_sha256": "4d86e94b21262dfad2bbaa7384215d2e5ef91437580c5e7d0e9f94200baf84b1",
-          "result": "OK"
-        },
-        "test_clock_policy": {
-          "log_sha256": "eed09751a3b413ed6df5afd31b06bd20ce34083fb1dc69cbcea493ed7065d127",
-          "result": "OK"
-        },
-        "test_me_handoff": {
-          "log_sha256": "6a801a12479884164b5a7f1da479d217be2bad31917d8b459d623c420247b7a1",
-          "result": "OK"
-        },
-        "test_texture_pipeline": {
-          "log_sha256": "c7273b3f3682fd46672fddf3c784d8c5b3acf4ef064ba6e1fa2b4283ae5d4d72",
-          "result": "OK"
-        },
-        "test_browser_entry": {
-          "log_sha256": "7a294c500d8dd81e3fb2b6fc7cde0845f9339c2f692491fe93f756fdbf7976bc",
-          "result": "OK"
-        },
-        "test_native_install": {
-          "log_sha256": "d9ca37f4b9ba7f8c8a9c6bbe90954ce9127b48bbe54f7643ba4632aa6d9521b2",
-          "result": "OK (skipped=33)"
-        },
-        "test_native_title": {
-          "log_sha256": "47457ab8c8587db6634472c75d66e55bd99d138c996ba31137955fbada2d9d81",
-          "result": "OK"
-        },
-        "test_native_title_session": {
-          "log_sha256": "6a996402b4bd561f237c51683c6a1e3fb7352aaf873804275eea91663980e523",
-          "result": "OK"
-        },
-        "test_native_pose": {
-          "log_sha256": "73323552a96eeda60c19fd863d10e1e23fb1674568d2717ed89908a4d086f10f",
-          "result": "OK (skipped=2)"
-        },
-        "test_native_pose_endpoints": {
-          "log_sha256": "cb8afe275f1efa0c6efad67a29f408e56b9a276a6e392ef41a345913143c1ac9",
-          "result": "OK (skipped=1)"
-        },
-        "test_replay_copy": {
-          "log_sha256": "05652a99cf76eef71e5a7c12e2b967fd21c9514716a2a0a4d6bef360ee203025",
-          "result": "OK"
-        },
-        "test_replay_pack": {
-          "log_sha256": "bba7ca1c23a8b78ab4c3faf79035ba275b624f56979b29ceef3da362cfb1ed64",
-          "result": "OK (skipped=1)"
-        },
-        "test_replay_identity": {
-          "log_sha256": "723b37f919a7d80a06426be5ce3ab8dc4ad05c9703b513822bc42b21f98b281c",
-          "result": "OK"
-        }
-      },
-      "scope": "Only converter lifecycle, shared mailbox bookkeeping and clock selection change. New receipt uses existing mailbox padding; worker inputs, results, cache ranges and native replay/conversion algorithms are unchanged. Synthetic sanitizer and available native conversion regression tests pass; optional asset-dependent tests skipped as recorded. Expected asset and replay output identities, recipes and existing PSP replay-fidelity receipt are unchanged. This is source compatibility review, not a new full-disc conversion or hardware-frequency validation."
+      "path": "garam_demo1.bin",
+      "bytes": 135164,
+      "crc32": 2063360781,
+      "sha256": "b31c9d8a32229a16ecc9f62caa513062892bb1352c31b01de9864b326792f8a3"
+    },
+    {
+      "path": "garam_demo2.bin",
+      "bytes": 146164,
+      "crc32": 4254183400,
+      "sha256": "c822d06b6b86c8f34834bb739c4d1bed044cc02762e3f52b9b0b3a16642551fd"
+    },
+    {
+      "path": "love_rival0.bin",
+      "bytes": 749488,
+      "crc32": 1303720412,
+      "sha256": "9d565a71dd416deb65daf2d787db86b63083abd40e25b49e6cc7dde73541e121"
+    },
+    {
+      "path": "love_rival1.bin",
+      "bytes": 816384,
+      "crc32": 253166684,
+      "sha256": "44dc10ada76e7ad7d96b7a9c6dde8801dc6e97887cbd80dfb6fdda9fa0fad0fd"
+    },
+    {
+      "path": "love_rival2.bin",
+      "bytes": 749940,
+      "crc32": 3478998088,
+      "sha256": "4819063b0dcc18e4f04c67e3d213a1fd7109fd4c062fe51fc7c22fd77cb77b86"
+    },
+    {
+      "path": "mask_rival0.bin",
+      "bytes": 1606028,
+      "crc32": 1106370665,
+      "sha256": "ce357329aa35d685ca3174fa80e545cfd9b05e21b7ab84d903bac47190aacff4"
+    },
+    {
+      "path": "mask_rival1.bin",
+      "bytes": 1684676,
+      "crc32": 147169188,
+      "sha256": "e2f5fe7b4ec68218ba5b8af5092627336ba387ea13d68852752895d9e6cd8fdd"
+    },
+    {
+      "path": "mask_rival2.bin",
+      "bytes": 1696880,
+      "crc32": 1699521340,
+      "sha256": "43c8335ae571421d6140acf325106de28257bd5583403b68b85f442382f67b96"
+    },
+    {
+      "path": "mew_demo0.bin",
+      "bytes": 129444,
+      "crc32": 840910720,
+      "sha256": "ebaf80343a44fdafcdfd370aefef262fc296fd0aa8fe41bf36ea7e05627666eb"
+    },
+    {
+      "path": "mew_demo1.bin",
+      "bytes": 297084,
+      "crc32": 1515705564,
+      "sha256": "18842e4d51418ba40ca368b1caaa6f739a696cee0d3108e6e3044a1f7c8bba0e"
+    },
+    {
+      "path": "mew_demo2.bin",
+      "bytes": 166404,
+      "crc32": 45074822,
+      "sha256": "3272afc1eaaf56239826dc85eeb23afcbd2fc03ccf22c7f29c898d1b8f5f4910"
+    },
+    {
+      "path": "noise_rival0.bin",
+      "bytes": 1123292,
+      "crc32": 1946636606,
+      "sha256": "c733e589f6d0888d5f8c1cc14fd8cbf46a7dbc5b105be9b9fefc99dbed86631b"
+    },
+    {
+      "path": "noise_rival1.bin",
+      "bytes": 1090296,
+      "crc32": 2811583846,
+      "sha256": "5b541558f4fa13fa1ec7694e1e0a734db9b17484d74ac5c67728780b743ca535"
+    },
+    {
+      "path": "noise_rival2.bin",
+      "bytes": 1023852,
+      "crc32": 3637198510,
+      "sha256": "3040464f8aaf2291526d390bb411b74d7adad2c1d41bf9f90ae53c47990d841b"
+    },
+    {
+      "path": "poison_rival0.bin",
+      "bytes": 1071312,
+      "crc32": 3887515982,
+      "sha256": "e826723e80f00bfaf5cc164bd2f87bf98832c12d6ff41c9bd807b4137d8b1ad6"
+    },
+    {
+      "path": "poison_rival1.bin",
+      "bytes": 1092104,
+      "crc32": 2813845047,
+      "sha256": "fcc375f3b6c632cad67ba6f1b0c99b3355181a20ccbc7f784f5616709f710b43"
+    },
+    {
+      "path": "poison_rival2.bin",
+      "bytes": 1093460,
+      "crc32": 3354002698,
+      "sha256": "08bf59478298cf25341a548c63c214f3273ac6de927c615d8acd8d1c278a97a2"
+    },
+    {
+      "path": "source_data_ptr_challenge_demo_data.jsd",
+      "bytes": 6758,
+      "crc32": 3256522319,
+      "sha256": "2051a0295909f4f8ce3d9225e48cd59300c2abe84458b1a46913dec4351cc255"
+    },
+    {
+      "path": "staffroute00.bin",
+      "bytes": 3725920,
+      "crc32": 3966068871,
+      "sha256": "de418f7e3e8da20f528d43b3673f9947330ef798cd29f3f9db2598b8f3caf4bb"
+    },
+    {
+      "path": "staffroute00_meta.bin",
+      "bytes": 4472,
+      "crc32": 1339773717,
+      "sha256": "05e90cfdad5d84299a1febcbfdafe99896ee62d6546954dd644c1c671af523c8"
+    },
+    {
+      "path": "staffroute01.bin",
+      "bytes": 3824836,
+      "crc32": 403706430,
+      "sha256": "10e49e35bcacd56dbad59c6e7eaed7ef2a542ad7c3707f3c300867d4eefa3d6f"
+    },
+    {
+      "path": "staffroute01_meta.bin",
+      "bytes": 4472,
+      "crc32": 3976696009,
+      "sha256": "a9d6e2a5b077c8db8a2883541e0d05e792b51b1607eab9676c13d7e850a808c4"
+    },
+    {
+      "path": "staffroute02.bin",
+      "bytes": 3725920,
+      "crc32": 2818601012,
+      "sha256": "1216496e00550cff8a766da79e7e658cba60b933a4f26e403e6bcbd955ff7a6e"
+    },
+    {
+      "path": "staffroute02_meta.bin",
+      "bytes": 4472,
+      "crc32": 3507737324,
+      "sha256": "d7f94d9b2217a3e8151aed07edefd7298a7bfcf6f76a74f708d649844ace3964"
+    },
+    {
+      "path": "staffroute03.bin",
+      "bytes": 3824836,
+      "crc32": 2804069467,
+      "sha256": "9fd305b4b0fb8187c3c27fa6ae1ac0d7207da49df20bca558e412223093b1451"
+    },
+    {
+      "path": "staffroute03_meta.bin",
+      "bytes": 4472,
+      "crc32": 1942950192,
+      "sha256": "61f49a0f6f22743d3dc8973af8b1eb77874ffff5cd57b661ee664b3306a0038c"
+    },
+    {
+      "path": "staffroute04.bin",
+      "bytes": 3725920,
+      "crc32": 10107123,
+      "sha256": "f9b1f19e5232813782e36e79f6fd2f613286f6405690cb89ee74da1f61b73d2d"
+    },
+    {
+      "path": "staffroute04_meta.bin",
+      "bytes": 4472,
+      "crc32": 2839238310,
+      "sha256": "2a6104d15720416a3d45a5fad00580351b4e1ce416a0f726f679b9fc45876d0a"
+    },
+    {
+      "path": "staffroute05.bin",
+      "bytes": 3725920,
+      "crc32": 831041874,
+      "sha256": "e91a60b9c9bce647e00ae739479a00656dd45bf3ba27fa9a06b6e7ef81b4ce97"
+    },
+    {
+      "path": "staffroute05_meta.bin",
+      "bytes": 4472,
+      "crc32": 199726458,
+      "sha256": "cd8236742df3c9d90d2e4cacde0b1c0ef47ed5fc164075c02c1d703cf3dd05b4"
+    },
+    {
+      "path": "staffroute06.bin",
+      "bytes": 3725920,
+      "crc32": 4113975037,
+      "sha256": "0a6fc576faa005231e99557a26ac025137fadbfa8eb2090f4ce4708daac44939"
+    },
+    {
+      "path": "staffroute06_meta.bin",
+      "bytes": 4472,
+      "crc32": 938727263,
+      "sha256": "ae965556173533813a943048d4277468fdb3babb3c92dff0fc345a36caa14cc3"
+    },
+    {
+      "path": "staffroute07.bin",
+      "bytes": 3824836,
+      "crc32": 1183388397,
+      "sha256": "c59cdabac05347939fbbcb387ee6de46f7658a6c62cde18466fa35b09239340e"
+    },
+    {
+      "path": "staffroute07_meta.bin",
+      "bytes": 4472,
+      "crc32": 2502890627,
+      "sha256": "fb5767a9361f11dc2b666b66cf6eb551f63649ff69314c951a1f67fd020506a8"
+    },
+    {
+      "path": "staffroute08.bin",
+      "bytes": 3791864,
+      "crc32": 1975610132,
+      "sha256": "3621ac89a6645a8da247bef741996fabef59a26e694a0d3cbce3702d3b01573d"
+    },
+    {
+      "path": "staffroute08_meta.bin",
+      "bytes": 4472,
+      "crc32": 1500143154,
+      "sha256": "a1e73408222ccf864fe1e1512d22c01122dfab954c01a546d3f4d9fd50bfa001"
+    },
+    {
+      "path": "staffroute09.bin",
+      "bytes": 3824836,
+      "crc32": 3482434682,
+      "sha256": "4bbe5ce4cb3a99c92e2d1123930f4cb1b04caa449cc242377a003e7353c604e1"
+    },
+    {
+      "path": "staffroute09_meta.bin",
+      "bytes": 4472,
+      "crc32": 4223049198,
+      "sha256": "835fae4764aac99f300555f5c667007891a8f953cc01c9aafca508e783796228"
+    },
+    {
+      "path": "staffroute10.bin",
+      "bytes": 3725920,
+      "crc32": 3868892899,
+      "sha256": "074751c59e58d64bed5412e86df95107c82a97d109a9e348435e46112be50bbe"
+    },
+    {
+      "path": "staffroute10_meta.bin",
+      "bytes": 4472,
+      "crc32": 3349340107,
+      "sha256": "657b1e4a9507b936364678cbbcc4fbcb05bc9223bd681241d64807491d3dcf11"
+    },
+    {
+      "path": "staffroute11.bin",
+      "bytes": 3824836,
+      "crc32": 2784294771,
+      "sha256": "1d5117aedfdeb318658206ca5365cdcfdb55fc6136b995330b27c852178b87be"
+    },
+    {
+      "path": "staffroute11_meta.bin",
+      "bytes": 4472,
+      "crc32": 1702763543,
+      "sha256": "83000d663489574cd4f23e7ff318a9343946e28faadc24825c4902654e267a8e"
+    },
+    {
+      "path": "staffroute12.bin",
+      "bytes": 4616164,
+      "crc32": 1352040770,
+      "sha256": "608bf13b4795df4d9c87e7902561dfb6e99822e523ec7500b124c17894e863a4"
+    },
+    {
+      "path": "staffroute12_meta.bin",
+      "bytes": 4472,
+      "crc32": 3213515649,
+      "sha256": "8022bc8e75167154c6d398dc83192f977924dbaff6dcf7a86606b1a03947cfb3"
+    },
+    {
+      "path": "staffroute13.bin",
+      "bytes": 3725920,
+      "crc32": 2768988427,
+      "sha256": "a2b5aec81acbfaf62b4c256aaeda788378630c3f49db3bd08366dba363161e8e"
+    },
+    {
+      "path": "staffroute13_meta.bin",
+      "bytes": 4472,
+      "crc32": 492214365,
+      "sha256": "3bae966df1c68ba52eb5fd3f33cc6959378f94ea22f8159fbad401cf004dd4c3"
+    },
+    {
+      "path": "staffroute14.bin",
+      "bytes": 3627004,
+      "crc32": 745612183,
+      "sha256": "257dad21503cd30977faccaab121f0e2854d161a2bc905aa959bb97c1552157a"
+    },
+    {
+      "path": "staffroute14_meta.bin",
+      "bytes": 4472,
+      "crc32": 558029432,
+      "sha256": "427125ce9dc96489f110c9196c10410c02d16098d509f0d4460b99ab2972bafe"
+    },
+    {
+      "path": "staffroute15.bin",
+      "bytes": 3725920,
+      "crc32": 1006311164,
+      "sha256": "aadd51e9dc39eccd69cbac056da7f54d910ef6d693fd1f3965d177b48dcfce20"
+    },
+    {
+      "path": "staffroute15_meta.bin",
+      "bytes": 4472,
+      "crc32": 2208176548,
+      "sha256": "4fa490a22aa44255b5091de9aec9f223662c528497bd585f776ddbd25772ac85"
+    },
+    {
+      "path": "title_route.bin",
+      "bytes": 2259924,
+      "crc32": 2197980199,
+      "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
   "validation": {
+    "target": "psp",
+    "method": "ppsspp",
+    "fidelity_reviewed": true,
+    "receipt_sha256": "b5ed85026ef3c1328fa51c5d0554052a56b6cedfa464619b08cdd8d115e38136",
     "cue_layout": {
+      "sections": 40,
       "bytes": 6758,
       "crc32": 238908612,
-      "fixups": 95,
-      "sections": 40
-    },
-    "fidelity_reviewed": true,
-    "method": "ppsspp",
-    "receipt_sha256": "6a433ab2d2ffdd0547fb74e96f7c7d25c7840619b5f324d45f218ce38a23cf94",
-    "target": "psp"
+      "fixups": 95
+    }
   }
 }

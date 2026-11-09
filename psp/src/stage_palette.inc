@@ -18,6 +18,7 @@ static void stage_palette_prepare(const Stage *s)
     if(!s || !s->base)return;
     unsigned count=s->h->n_tex;if(count>STAGE_TEXTURE_CACHE_SLOTS)count=STAGE_TEXTURE_CACHE_SLOTS;
     for(unsigned i=0;i<count;i++) {
+        if(s->texture_layout){palette_blocks[i]=(unsigned char)(s->texture_layout[i].palette_bytes/32);continue;}
         const JgsTex *t=s->tex+i;
         unsigned maximum=palette_max_index(texture_address(s,t,t->off_pix),(unsigned)t->w*t->h,0);
         /* Include resident mips even when currently disabled: the filter
@@ -31,6 +32,7 @@ static void stage_palette_prepare(const Stage *s)
 }
 static unsigned stage_palette_count(const Stage *s,unsigned texture)
 {
+    if(s->texture_layout && !stage_water_texture(s,texture))return s->texture_layout[texture].palette_bytes/32;
     if(!palette_enabled)return 32;
     /* The water loader validates all sixteen frames against 32 entries. */
     if(stage_water_texture(s,texture))return 4;

@@ -10,6 +10,7 @@ static int city_mesh_overlap(const void *a,unsigned na,const void *b,unsigned nb
 void stage_reduce_city_mesh(Stage *s,unsigned out[6])
 {
     memset(out,0,6*sizeof *out);
+    if(stage_has_authored_geometry(s))return;
 #if JGR_CITY_MESH_REDUCE
     if(!s || !s->h || source_render.owner!=s || !source_render.h || s->mesh_reduced)return;
     unsigned char *admit=calloc(s->h->n_batch,1);if(!admit)return;

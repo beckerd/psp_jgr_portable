@@ -89,7 +89,7 @@ class GraffitiSurfaceAudit(unittest.TestCase):
                                         (city['stage'], row['chain'], row['index']) in buses)
                 else:
                     self.assertEqual(row['translation'], [0., 0., 0.])
-        self.assertEqual(moved, 46)
+        self.assertEqual(moved, 47)
 
 
 if __name__ == '__main__':

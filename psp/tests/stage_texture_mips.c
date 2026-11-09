@@ -1,0 +1,99 @@
+/* Exercise the production split loader, placement, sampler and release path.
+   Decode every packed pixel independently and compare full RGBA, including
+   both authored lower images and T4 levels narrower than one GE block. */
+#define main prop_fixture_main
+#include "prop_passes.c"
+#undef main
+static unsigned char *file_bytes(const char *path,unsigned *size)
+{
+    FILE *f=fopen(path,"rb");assert(f);fseek(f,0,SEEK_END);*size=(unsigned)ftell(f);rewind(f);
+    unsigned char *p=malloc(*size);assert(p && fread(p,1,*size,f)==*size);fclose(f);return p;
+}
+static unsigned char *linear(const unsigned char *src,unsigned width,unsigned height,int t4)
+{
+    unsigned stride=t4 && width<32 ? 32:width,row=stride/(t4 ? 2:1);
+    unsigned char *dst=calloc(stride,height);assert(dst);
+    /* Hardware blocks are sixteen bytes across and eight scanlines high. */
+    for(unsigned by=0;by<height;by+=8)for(unsigned bx=0;bx<row;bx+=16)
+        for(unsigned y=0;y<8;y++)for(unsigned x=0;x<16;x++) {
+            unsigned value=*src++,at=(by+y)*stride+(bx+x)*(t4 ? 2:1);
+            dst[at]=(unsigned char)(t4 ? value&15:value);if(t4)dst[at+1]=(unsigned char)(value>>4);
+        }
+    return dst;
+}
+static void compare_image(const unsigned char *ref,const unsigned char *pal,
+    const unsigned char *actual,const unsigned char *clut,unsigned w,unsigned h,int t4)
+{
+    unsigned char *a=linear(ref,w,h,0),*b=linear(actual,w,h,t4);unsigned stride=stage_texture_stride(w,t4);
+    for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)assert(!memcmp(pal+4*a[y*w+x],clut+4*b[y*stride+x],4));
+    free(a);free(b);
+}
+static void malformed_and_wide_directory(void)
+{
+    enum {N=300};unsigned metadata=sizeof(JgsHeader)+N*sizeof(JgsTex);
+    Stage s={0};s.base=calloc(1,metadata);s.h=(void *)s.base;s.h->n_tex=N;s.h->off_vert=metadata;
+    s.tex=(void *)(s.base+sizeof(JgsHeader));
+    for(unsigned i=0;i<N;i++)s.tex[i]=(JgsTex){64,64,0,0,0,1024};
+    unsigned ro=32+N*8,po=ro+N*32,bytes=po+N*1280;
+    unsigned char *blob=calloc(1,bytes);unsigned *h=(void *)blob;
+    memcpy(blob,"JGM2",4);h[1]=stage_mip_hash(s.base,metadata);h[2]=h[3]=N;h[4]=N*1280;h[5]=ro;h[6]=po;h[7]=bytes;
+    StageTextureLayout *layout=(void *)(blob+32);StageMipRecord *records=(void *)(blob+ro);
+    for(unsigned i=0;i<N;i++){layout[i]=(StageTextureLayout){32,0,2,0};records[i]=(StageMipRecord){i,64,64,2,0,{i*1280,i*1280+1024},{1024,256},0};}
+    char dir[]="/tmp/jgr-mip-directory-XXXXXX";assert(mkdtemp(dir));char path[256],side[256];
+    snprintf(path,sizeof path,"%s/test.jgs",dir);snprintf(side,sizeof side,"%s/test.jgm",dir);
+    void *vram=memalign(64,32768);assert(vram);
+    for(unsigned variant=0;variant<7;variant++) {
+        unsigned saved=0;
+        if(variant==1){saved=h[1];h[1]^=1;}
+        if(variant==2){saved=h[3];h[3]=513;}
+        if(variant==3)records[299].texture=298;
+        if(variant==4)records[299].offset[1]++;
+        if(variant==5)layout[299].palette_bytes=33;
+        FILE *f=fopen(side,"wb");assert(f);unsigned size=bytes-(variant==6);
+        assert(fwrite(blob,1,size,f)==size && !fclose(f));StageMipPlan plan;
+        stage_mip_open(&plan,&s,path,vram,32768);
+        if(!variant) {
+            assert(plan.compact && plan.count==N && s.texture_layout);
+            stage_mips.slot[299]=300;assert(stage_mip_slot(&s,299)==300);
+        }else assert(plan.fd<0 && !plan.record && !s.texture_layout && !stage_mips.owner);
+        stage_mip_close(&plan);stage_mip_forget(&s);free(s.texture_layout);s.texture_layout=NULL;
+        if(variant==1)h[1]=saved;if(variant==2)h[3]=saved;
+        records[299].texture=299;records[299].offset[1]=299*1280+1024;layout[299].palette_bytes=32;
+    }
+    unlink(side);rmdir(dir);free(vram);free(blob);free(s.base);
+}
+int main(int argc,char **argv)
+{
+    assert(argc==6);malformed_and_wide_directory();
+    for(unsigned pass=0;pass<2;pass++)for(int arg=1;arg<argc;arg++) {
+        unsigned size,msize;unsigned char *raw=file_bytes(argv[arg],&size);JgsHeader *h=(void *)raw;
+        char path[1024];strcpy(path,argv[arg]);strcpy(strrchr(path,'.'),".jgm");unsigned char *m=file_bytes(path,&msize);unsigned *mh=(void *)m;
+        assert(!memcmp(m,"JGM2",4));Stage s={0};s.base=malloc(h->off_vert);assert(s.base);memcpy(s.base,raw,h->off_vert);
+        s.h=(void *)s.base;s.tex=(void *)(s.base+h->off_tex);
+        unsigned capacity=pass ? 1261568:32768;void *vram=memalign(64,capacity);assert(vram);
+        int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
+        assert(!read_stage_texture_parts(&s,fd,s.h,size,vram,capacity,argv[arg]));sceIoClose(fd);
+        assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
+        stage_palette_prepare(&s);unsigned resident=0,packed=0;
+        for(unsigned i=0;i<h->n_tex;i++) {
+            const JgsTex *t=s.tex+i;const StageTextureLayout *p=s.texture_layout+i;unsigned slot=stage_mips.slot[i];
+            resident+=texture_storage_bytes(&s,i);packed+=p->packed4;
+            const unsigned char *clut=texture_address(&s,t,t->off_clut);
+            assert(stage_palette_count(&s,i)*32==p->palette_bytes);
+            compare_image(raw+t->off_pix,raw+t->off_clut,texture_address(&s,t,t->off_pix),clut,t->w,t->h,p->packed4);
+            bind_tex(&s,(int)i);assert(gu.texmode==(p->packed4 ? GU_PSM_T4:GU_PSM_T8));assert(gu.maxmips==(slot ? 2:0));
+            assert(gu.texture==texture_address(&s,t,t->off_pix));assert(gu.texstride==(int)texture_stride(&s,i));
+            if(slot) {
+                const StageMipRecord *r=(const void *)(m+mh[5]+32*(slot-1));assert(r->texture==i);
+                for(unsigned l=1;l<=2;l++) {
+                    compare_image(m+mh[6]+r->offset[l-1],raw+t->off_clut,stage_mips.pixels[slot-1][l-1],clut,t->w>>l,t->h>>l,p->packed4);
+                    assert(gu.mipstride[l]==(int)stage_texture_stride(t->w>>l,p->packed4));
+                }
+                stage_set_mipmaps(0);bind_tex(&s,(int)i);assert(!gu.maxmips && gu.minfilter==GU_LINEAR);stage_set_mipmaps(1);
+            }
+        }
+        printf("packed city=%d mips=%u t4=%u storage=%u vram=%u ram=%u\n",arg,stage_mips.count,packed,resident,texture_bytes,resident-texture_bytes);
+        forget_textures(&s);release_stage_data(&s);assert(!stage_mips.owner && !s.texture_layout);free(vram);free(m);free(raw);
+    }
+    puts("authored city mip checks passed");return 0;
+}

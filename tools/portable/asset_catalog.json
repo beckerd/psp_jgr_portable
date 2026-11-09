@@ -3449,9 +3449,9 @@
     },
     {
       "path": "grind_lights.jgs",
-      "bytes": 105264,
-      "sha256": "5dd9b1d264fe0f7cf9b2e9926daea26b6aa04905120327b4ee3c0639cde4540d",
-      "crc32": 2322009534
+      "bytes": 100288,
+      "sha256": "c6f980f24db12cd16a20bdb55918de4190079748e65e1194030fe1648f0adbe2",
+      "crc32": 1378750151
     },
     {
       "path": "grindmap.bin",
@@ -10166,8 +10166,8 @@
     {
       "path": "source_data_ptr_kogane_tunnel_materials.jsd",
       "bytes": 116,
-      "sha256": "d288f11bca232bfef5c0a29a37d9592a57049261fe012b6b04fa367a2fea0c1f",
-      "crc32": 4108780937
+      "sha256": "391f4c8c9fe4b5ea49b43612e97dba1af64fc9f83523f010436833d05a30130b",
+      "crc32": 4070890204
     },
     {
       "path": "source_data_ptr_mission_cast.jsd",
@@ -10376,8 +10376,8 @@
     {
       "path": "source_data_stage_ped_proxy_data.jsd",
       "bytes": 5048,
-      "sha256": "0ed1a170dc052ecbb9d9f5861cd108d99dd4b3e51d4932580ffd7611be462179",
-      "crc32": 3798773337
+      "sha256": "4f6f0b31deb2899f91236f9fc5fb3560ee342eb0fad348dc5c975c3a2c465b95",
+      "crc32": 2056159918
     },
     {
       "path": "source_data_trick_hud_entries.jsd",
@@ -11065,27 +11065,27 @@
     },
     {
       "path": "stage1.jgm",
-      "bytes": 32448,
-      "sha256": "98acfb920d2b4891464e0b83bb0b6089f994c4fd73c7a4f42793da1eb43d17a0",
-      "crc32": 1548257929
+      "bytes": 318120,
+      "sha256": "8439a6afd32fc344f75bcd0e3af0ab7dc89fe7fcb587965598968c8b94835549",
+      "crc32": 654885736
     },
     {
       "path": "stage1.jgs",
-      "bytes": 7297872,
-      "sha256": "521d6a7d60bfda7b4d40c1888f039b93f9672977091df26b742567e1f8148670",
-      "crc32": 765085886
+      "bytes": 6282368,
+      "sha256": "05eaf837d3a6ba69dab2f36925f12c83ba7ec19d5e2ba9e7c4bc0da898d18354",
+      "crc32": 296568792
     },
     {
       "path": "stage1.jrs",
       "bytes": 32208,
-      "sha256": "9ebacd6ddea17d9bdc0300df2dd89f5e6390f1c85684821039ca656a0a08d219",
-      "crc32": 4004870095
+      "sha256": "0edb3b632d954c209e0de446450992c51b1e8a04cf95a6497d54db349008cc34",
+      "crc32": 1796593743
     },
     {
       "path": "stage1.jvo",
       "bytes": 123414,
-      "sha256": "1856e63ad243c136be5b25d83d65b768ac1aa3f8be44207343b56b8b34436461",
-      "crc32": 1524273746
+      "sha256": "78da42e2a07a6732818c166013fb30a7fd032bd6802f31457f1a2ccfd95f626f",
+      "crc32": 1829991003
     },
     {
       "path": "stage1.sob",
@@ -11107,27 +11107,27 @@
     },
     {
       "path": "stage2.jgm",
-      "bytes": 32256,
-      "sha256": "e22c7f12fdbe0f384beebaf2062b5cbececc8ba09ef2defba075c9266680bf00",
-      "crc32": 557833447
+      "bytes": 775928,
+      "sha256": "de9ef64b36377e65f0380d985126293ccb617e84febd8dfeb6e94f0e2db94f1a",
+      "crc32": 310515781
     },
     {
       "path": "stage2.jgs",
-      "bytes": 8299168,
-      "sha256": "57e46662933359b3a4e8adb639b59b00eaf4e73ed0be150eaa2164bc720c241f",
-      "crc32": 641345608
+      "bytes": 6619200,
+      "sha256": "e78e794e1db84597812f26e111aa074c25acc38d03e212754ab0eed6b1dee2c5",
+      "crc32": 3382155022
     },
     {
       "path": "stage2.jrs",
       "bytes": 58400,
-      "sha256": "2a8d5c29a57e3b0e0a3f2b5c64f6621c3774cdcd108337f8f2e209ef77a7c47d",
-      "crc32": 1908971590
+      "sha256": "af228fe49ac23b31c23c64eda2227edd0ed1d4fc7a691b5e17ccd5cb89e270e1",
+      "crc32": 196004749
     },
     {
       "path": "stage2.jvo",
-      "bytes": 135386,
-      "sha256": "434975ab4daa344b4ee5be43aef03518592ea2a29dc1ca473cbc088b99097727",
-      "crc32": 1090174876
+      "bytes": 134234,
+      "sha256": "34f58e903fa6813747561c5c84f66c53312dc6914239ac95bc143c9ba1466ed1",
+      "crc32": 1317028547
     },
     {
       "path": "stage2.sob",
@@ -11149,27 +11149,27 @@
     },
     {
       "path": "stage3.jgm",
-      "bytes": 32352,
-      "sha256": "b345bbd6d954c8ffd1d12640db109a6974e9442d3229a144e6f93b7ecc1230fd",
-      "crc32": 2702078730
+      "bytes": 768112,
+      "sha256": "abcb5523f5b6641fe8fbf9e558f0dff19393635d89e75d36e90e1dd92f73e1a5",
+      "crc32": 3931261845
     },
     {
       "path": "stage3.jgs",
-      "bytes": 6917728,
-      "sha256": "a0ceb8b6005ffac46f11ad76143d454ff6eda739d82dd7aba2327aee556243c9",
-      "crc32": 3243852293
+      "bytes": 6166448,
+      "sha256": "5c64f9d5be98f7321083322fc1be104d9dd98e58c0dec907bbbe3e5a72ea18ec",
+      "crc32": 1700372735
     },
     {
       "path": "stage3.jrs",
       "bytes": 46176,
-      "sha256": "9aca7b04105e230a8fa9c284c5967107aaaf4c0de62f2364589bc1226555a5e3",
-      "crc32": 4090255817
+      "sha256": "d093561c50040e0854ac2d64ffa6437350766df5e6f4c14c105be5a551574320",
+      "crc32": 2255991528
     },
     {
       "path": "stage3.jvo",
       "bytes": 122420,
-      "sha256": "676842e53612cff5d3cb172af0a1595646f585245f0e08cac3e1f5941dabb64a",
-      "crc32": 3772868208
+      "sha256": "a8ae1489670d823f26584c8a64bf5b614bbf5ce37a1b44b8c08d7b328084dff9",
+      "crc32": 427431902
     },
     {
       "path": "stage3.sob",
@@ -11191,27 +11191,27 @@
     },
     {
       "path": "stage5.jgm",
-      "bytes": 32352,
-      "sha256": "e273d6eb343aa7dc6ca54a542cc26bee5aa175423555e92dbb2ff5e501acf9c8",
-      "crc32": 3503666996
+      "bytes": 640400,
+      "sha256": "c0bd4166b5cbcad053ab6a2d6d780f791ef214e42d5942ebbbd8b35bb070be7c",
+      "crc32": 4232369117
     },
     {
       "path": "stage5.jgs",
-      "bytes": 4440064,
-      "sha256": "b1fcddd359deb3d0e8caa625e86fbf37e6babebe04c81b1d15a6eaf46b42ce3c",
-      "crc32": 2413995049
+      "bytes": 3524624,
+      "sha256": "b2606e2d4dfcc0231ed627c4dd8b2da969f323998c41fc9aea218379806e676c",
+      "crc32": 4268763037
     },
     {
       "path": "stage5.jrs",
       "bytes": 20592,
-      "sha256": "a24a5349081340ab8d15e1aee62ffdc8b815fae7df5b0d1b4807bba2d617835d",
-      "crc32": 1837301170
+      "sha256": "fa8bcaa30e35210243ae59364cb70b4bd013f45a3f10ca4fc6aa67971c9733af",
+      "crc32": 2306521571
     },
     {
       "path": "stage5.jvo",
       "bytes": 125572,
-      "sha256": "f89f8fe9469fa66b3db43175d9dce55b0bc0a4cc6e7ecbe89f7f1dcfdf6a9279",
-      "crc32": 55187250
+      "sha256": "9153a10b8200c97cc3a745c9c86f68191136d103f865a76822268a1f98352a91",
+      "crc32": 2007089935
     },
     {
       "path": "stage5.sob",
@@ -11233,27 +11233,27 @@
     },
     {
       "path": "stage6.jgm",
-      "bytes": 32352,
-      "sha256": "ad04ade14489c5f61d292538a4b09b9baeb3f4f332fc492324fe903ae29a1e53",
-      "crc32": 3345493274
+      "bytes": 66928,
+      "sha256": "b1493c1fd220e062d72c9559c7e97374dc668dce1987ecda2649fef43accb4f0",
+      "crc32": 196164947
     },
     {
       "path": "stage6.jgs",
-      "bytes": 3400560,
-      "sha256": "b5d8d73599d093bc5c54f27276be6643c62f465c9d1ddfe6511f7fd9d29649f0",
-      "crc32": 2378106770
+      "bytes": 2609488,
+      "sha256": "bc830d2daf84f363b5e17790a76dcde49b2221420bb0d23656b35a11f66484fd",
+      "crc32": 3885843245
     },
     {
       "path": "stage6.jrs",
       "bytes": 5392,
-      "sha256": "fd2c7a980dbcb6b6197f8f3f616863c8b3c4b57de90bb42c2a092d8bc1c9a510",
-      "crc32": 3442810364
+      "sha256": "27ca11166bea55e8a038733d967363b00b99a8bbe6cfa47f9500291fc34821a7",
+      "crc32": 1311782872
     },
     {
       "path": "stage6.jvo",
       "bytes": 94414,
-      "sha256": "9bd55eba2a5a92e4fe4a5d6b93230d9ad6e5d79289d2c4b17d8c3c3fae4fd3fa",
-      "crc32": 2572155669
+      "sha256": "dd6148c65002502fde7a6dfb93affc6f4a4ecc7ad753089ef5baad9b7c794d61",
+      "crc32": 1429906373
     },
     {
       "path": "stage6.sob",
@@ -11496,5 +11496,5 @@
       "crc32": 1676279139
     }
   ],
-  "geometry_policy": "Subdivision edges are ranked from float32 endpoint positions, the precision stored for PSP rendering; midpoint generation remains double precision."
+  "geometry_policy": "City, rigid-prop and light banks retain authored source triangles directly (JGA1); no 120-unit edge subdivision or load-time mesh reconstruction. City face submission order, material/texture identity and independently verified sign offsets are preserved."
 }

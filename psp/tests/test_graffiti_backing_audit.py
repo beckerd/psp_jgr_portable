@@ -43,15 +43,19 @@ class GraffitiBackingAudit(unittest.TestCase):
                     # real backing conflict, not just differ from a constant.
                     raw = dict(rows[fix['ordinal']]);raw['adjusted'] = raw['original']
                     old = inspect_paint(raw, surfaces)
-                    self.assertTrue(any(s['batch'] in fix['batches'] and s['negative_faces']
-                                        for s in old['surfaces']), fix)
+                    if fix.get('precision_clearance'):
+                        gaps = [s['minimum'] for s in old['surfaces'] if s['batch'] in fix['batches']]
+                        self.assertTrue(gaps and 0 < min(gaps) < .15, fix)
+                    else:
+                        self.assertTrue(any(s['batch'] in fix['batches'] and s['negative_faces']
+                                            for s in old['surfaces']), fix)
                     regressions += 1
         self.assertEqual(sum(len(c['rows']) for c in cities), 302)
-        self.assertEqual(regressions, 25)
+        self.assertEqual(regressions, 26)
         errors = verify_review(dict(cities=cities), review)
         self.assertEqual(errors, [])
         self.assertEqual(len(review['reviewed_candidates']), 55)
-        print('All 302 city targets checked against actual surfaces; 25 backing regressions '
+        print('All 302 city targets checked against actual surfaces; 26 backing/clearance regressions '
               'reproduced and cleared; foreground/curved-surface occlusion preserved')
 
 

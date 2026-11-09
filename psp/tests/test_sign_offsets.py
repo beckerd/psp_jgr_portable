@@ -53,7 +53,7 @@ class SignOffsets(unittest.TestCase):
             self.assertEqual(r["families"]["bridge red display stack"], 20)
             self.assertEqual(hashlib.sha256(json.dumps(r["records"][:241],
                              separators=(",", ":")).encode()).hexdigest(),
-                             "5ffef37815bd6868b34a7e592311ec084d590eb65679cecc2b16b56fe6b76198")
+                             "fc8ed3d2e24608ea5668fbb3d94d82fc4c04d30c7b94581bb9452b0f08ea93f7")
             posters = r["panels"][241:]
             self.assertEqual({(p["batch"], p["triangles"][0]) for p in posters},
                              {(1661, 0), (4190, 0), (1933, 2)} |
@@ -77,11 +77,13 @@ class SignOffsets(unittest.TestCase):
             sys.path.insert(0, str(ROOT / "decompile/tools"))
             from sign_offset_assets import REGIONS
             legacy_names = {x[2] for x in REGIONS}
-            legacy = [row[:5] + [r["records"][row[5]-1][:5] if row[5] else None]
+            # Record field 4 is the alias; field 5 is material flags.
+            legacy = [row[:4] + [row[5], r["records"][row[4]-1][:4] +
+                      [r["records"][row[4]-1][5]] if row[4] else None]
                       for row, p in zip(r["records"], r["panels"]) if p["name"] in legacy_names]
             self.assertEqual(len(legacy), 176)
             self.assertEqual(hashlib.sha256(json.dumps(legacy, separators=(",", ":")).encode()).hexdigest(),
-                             "285c9954be59618f144a5ca225805e51906aaeb0c4361f7cb9d466e877ceb2fd")
+                             "b4f26d609c5ff1a02f4af30d765fd01617867c9f8a07c5a7a4aa52f78724c712")
             # Every surveyed Bantam and Grind Square traffic front has both
             # LOD versions, even when the far mesh omits the rear geometry.
             for r, count in ((reports[3], 65), (reports[4], 20)):

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Bake bounded authored Dreamcast mipmaps without changing the base JGS bank.
+"""Bake authored Dreamcast mipmaps without changing the base JGS bank.
 
-JGM1 header <4s7I>: magic, metadata FNV, texture count, record count,
+JGM2 header <4s7I>: magic, metadata FNV, texture count, record count,
 pixel bytes, record offset, pixel offset, file size. Each 32-byte <4H6I>
 record is texture, base width/height, levels=2, base palette+pixels FNV,
 two pixel-relative offsets, two sizes, reserved=0. Pixels are swizzled T8
-and share the immutable base palette. Runtime owns no extra palette.
+and reference the immutable base palette. Between header and mip records,
+each <HBBI> texture plan contains palette bytes, lossless T4 flag, mip count
+and palette+base FNV. Runtime repacks at load; decoded colours are unchanged.
 """
 import argparse
 import hashlib
@@ -23,8 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CAPTURE = ROOT / 'decompile/campaign_captures/source_lod_20261004'
 CITIES = (1, 2, 3, 5, 6)
 MIP_FORMATS = (2, 4, 0x11, 0x12)
-PIXEL_BUDGET = 32768
-RECORD_LIMIT = 16
+PIXEL_BUDGET = 2*1024*1024
+RECORD_LIMIT = 512
 MAX_RGB_RMSE = 12.0
 
 
@@ -242,9 +244,19 @@ def export_city(city, assets, usage):
                              usage_weight=weights[i], mip_bytes=cost, source=source,
                              equivalent_sources=len(matches[i]),
                              levels=[dict(size=[w >> n, h >> n], **encoded[n-1][1]) for n in (1, 2)]))
-    pixel_offset = 32+len(records)
-    output = struct.pack('<4s7I', b'JGM1', key, nt, len(selected), len(pixels), 32,
-                         pixel_offset, pixel_offset+len(pixels)) + records + pixels
+    layouts = bytearray()
+    selected_ids = {r['texture'] for r in selected}
+    for i, (w, h, flags, _, oc, op) in enumerate(textures):
+        base = data[oc:oc+1024] + data[op:op+w*h]
+        lower = b''.join(x[0] for x in matches[i][0][1]) if i in selected_ids else b''
+        indices = set(base[1024:] + lower)
+        packed4 = len(indices) <= 16 and not (city == 2 and i == 60)
+        palette_bytes = 64 if packed4 else (max(indices)//8+1)*32
+        layouts.extend(struct.pack('<HBBI', palette_bytes, packed4, 2 if lower else 0, fnv(base)))
+    record_offset = 32+len(layouts)
+    pixel_offset = record_offset+len(records)
+    output = struct.pack('<4s7I', b'JGM2', key, nt, len(selected), len(pixels), record_offset,
+                         pixel_offset, pixel_offset+len(pixels)) + layouts + records + pixels
     report = dict(city=city, base_sha256=hashlib.sha256(data).hexdigest(), metadata_key=key,
                   texture_count=nt, source_mipped_images=decoded, eligible_textures=len(eligible),
                   unmatched_textures=sorted(set(payloads)-set(matches)), ambiguous_textures=sorted(ambiguous),

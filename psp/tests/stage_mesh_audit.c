@@ -27,7 +27,7 @@ static MeshAudit audit_original(Stage *s,unsigned object,FILE *dump)
                 for(unsigned d=0;d<3;d++){row.low[d]=fminf(row.low[d],p[d]);row.high[d]=fmaxf(row.high[d],p[d]);}
             }
             count++;
-            while(count>1) {
+            while(!stage_has_authored_geometry(s) && count>1) {
                 NativeTriangle parent;if(!native_mesh_merge(stack+count-2,stack+count-1,&parent))break;
                 stack[count-2]=parent;count--;
             }
@@ -53,11 +53,13 @@ int main(int argc,char **argv)
         unsigned id=stages[at];Stage s={0};snprintf(path,sizeof path,"%s/stage%u.jgs",argv[1],id);load(&s,path);
         strcpy(strrchr(path,'.'),".jrs");assert(!stage_render_load(&s,path));
         strcpy(strrchr(path,'.'),".jvo");assert(!stage_visibility_load(&s,path));
-        stage_apply_sign_offsets(&s);assert(!citysky_bind_stage(&s,id));
+        if(!stage_has_authored_geometry(&s))stage_apply_sign_offsets(&s);
+        assert(!citysky_bind_stage(&s,id));
         snprintf(path,sizeof path,"%s/stage%u-native.bin",argv[2],id);FILE *dump=fopen(path,"wb");assert(dump);
         MeshAudit *rows=calloc(s.h->n_obj,sizeof *rows);assert(rows);
         for(unsigned i=0;i<s.h->n_obj;i++)rows[i]=audit_original(&s,i,dump);
         assert(!fclose(dump));unsigned mesh[6],water[4];
+        if(stage_has_authored_geometry(&s))stage_apply_sign_offsets(&s);
         assert(stage_restore_native_mesh(&s,mesh));stage_reduce_city_mesh(&s,mesh);
         if(id==2)assert(stage_reduce_water_mesh(&s,water));
         for(unsigned i=0;i<s.h->n_obj;i++) {
@@ -66,7 +68,7 @@ int main(int argc,char **argv)
             unsigned current=0,alpha=0,native=0,signs=0;
             for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++) {
                 current+=s.batch[b].n_idx/3;if(stage_batch_alpha(&s,s.batch+b))alpha+=s.batch[b].n_idx/3;
-                native+=native_mesh_selected(s.native_mesh_batches,b)!=0;
+                native+=s.native_mesh_batches && native_mesh_selected(s.native_mesh_batches,b)!=0;
             }
             if(sign_offset_owner==&s && sign_offset_set)
                 for(unsigned k=0;k<sign_offset_set->count;k++) {

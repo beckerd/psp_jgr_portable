@@ -13,9 +13,13 @@ typedef struct {
     const StageSignOffset *records;
 } StageSignSet;
 #include "stage_sign_offset_data.inc"
+#include "stage_shadow_offset_data.inc"
 static const Stage *sign_offset_owner;
 static const unsigned char *sign_offset_base;
 static const StageSignSet *sign_offset_set;
+static const Stage *shadow_offset_owner;
+static const unsigned char *shadow_offset_base;
+static const StageSignSet *shadow_offset_set;
 
 static const StageSignSet *stage_sign_set(unsigned key)
 {
@@ -27,6 +31,7 @@ static const StageSignSet *stage_sign_set(unsigned key)
 static void stage_sign_offsets_forget(const Stage *s)
 {
     if(sign_offset_owner==s){sign_offset_owner=NULL;sign_offset_base=NULL;sign_offset_set=NULL;}
+    if(shadow_offset_owner==s){shadow_offset_owner=NULL;shadow_offset_base=NULL;shadow_offset_set=NULL;}
 }
 
 static int stage_sign_normal(const Stage *s,const StageSignOffset *r,float n[3])
@@ -73,13 +78,8 @@ static void stage_sign_grow_clip(Stage *s,const StageSignOffset *r,const JgsVert
     }
 }
 
-int stage_apply_sign_offsets(Stage *s)
+static int stage_apply_surface_offsets(Stage *s,const StageSignSet *set,float offset)
 {
-    if(!s || !s->base)return 0;
-    if(sign_offset_owner==s && sign_offset_base==s->base)return (int)sign_offset_set->count;
-    if(visibility_owner!=s->base)return 0;
-    const StageSignSet *set=stage_sign_set(((const StageVisibilityHeader *)visibility_arena)->key);
-    if(!set)return 0;
     unsigned count=set->count;
     const StageSignOffset *records=set->records;
     /* Validate the entire selection before writing any vertex. Aliases use
@@ -114,9 +114,9 @@ int stage_apply_sign_offsets(Stage *s)
         if(!shared) {
             float n[3];stage_sign_normal(s,r,n);
             for(unsigned j=0;j<4u;j++) {
-                v[j].x+=STAGE_SIGN_OFFSET*n[0];
-                v[j].y+=STAGE_SIGN_OFFSET*n[1];
-                v[j].z+=STAGE_SIGN_OFFSET*n[2];
+                v[j].x+=offset*n[0];
+                v[j].y+=offset*n[1];
+                v[j].z+=offset*n[2];
             }
         }
         /* Bounds are existing allocations. Only affected radii/extents can
@@ -143,6 +143,33 @@ int stage_apply_sign_offsets(Stage *s)
         }
     }
     sceKernelDcacheWritebackAll();stage_prepared_forget();visibility_selection.valid=0;
-    sign_offset_owner=s;sign_offset_base=s->base;sign_offset_set=set;
     return (int)count;
+}
+
+int stage_apply_sign_offsets(Stage *s)
+{
+    if(!s || !s->base)return 0;
+    if(sign_offset_owner==s && sign_offset_base==s->base)return (int)sign_offset_set->count;
+    if(visibility_owner!=s->base)return 0;
+    const StageSignSet *set=stage_sign_set(((const StageVisibilityHeader *)visibility_arena)->key);
+    if(!set)return 0;
+    int count=stage_apply_surface_offsets(s,set,STAGE_SIGN_OFFSET);
+    if(count>=0){sign_offset_owner=s;sign_offset_base=s->base;sign_offset_set=set;}
+    return count;
+}
+
+int stage_apply_shadow_offsets(Stage *s)
+{
+    if(!s || !s->base)return 0;
+    if(shadow_offset_owner==s && shadow_offset_base==s->base)return (int)shadow_offset_set->count;
+    if(visibility_owner!=s->base)return 0;
+    unsigned key=((const StageVisibilityHeader *)visibility_arena)->key;
+    for(unsigned i=0;i<sizeof stage_shadow_sets/sizeof *stage_shadow_sets;i++) {
+        const StageSignSet *set=stage_shadow_sets+i;
+        if(set->key!=key)continue;
+        int count=stage_apply_surface_offsets(s,set,STAGE_SHADOW_OFFSET);
+        if(count>=0){shadow_offset_owner=s;shadow_offset_base=s->base;shadow_offset_set=set;}
+        return count;
+    }
+    return 0;
 }

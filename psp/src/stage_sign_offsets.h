@@ -2,6 +2,8 @@
 #define JGR_STAGE_SIGN_OFFSETS_H
 #include "stage.h"
 #define STAGE_SIGN_OFFSET .25f
+#define STAGE_SHADOW_OFFSET .25f
 /* Once per validated city load; edits existing sign vertices, never draws. */
 int stage_apply_sign_offsets(Stage *s);
+int stage_apply_shadow_offsets(Stage *s);
 #endif

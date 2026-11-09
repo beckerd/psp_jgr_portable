@@ -22,33 +22,16 @@ with files from another release. For source, use GitHub's **Source code (zip)** 
 on the [release page](https://github.com/beckerd/psp_jgr_portable/releases/tag/@VERSION@).
 Source is not needed to prepare assets or play.
 
-## Updating from Beta1 to Beta2
+## Preparing data for this version
 
-Keep your existing `data` folder and saves. Replace `EBOOT.PBP` in
-`PSP/GAME/JGR_PORTABLE/` with the one from this release. Beta2 needs a partial
-game-data update: a complete, undamaged Beta1 installation reuses **1,888 files**
-and rebuilds **6 files**. Missing or damaged files are also repaired.
+Delete the game's existing `data` folder and prepare fresh data with this
+release's matching `EBOOT.PBP` and Prepare HTML, using your supported GDI and
+all its tracks. The new preparer writes the original city triangles directly,
+so levels no longer reconstruct those meshes while loading.
 
-For an update on the PSP, put your supported USA MK-51058, V1.005 GDI and all
-its matching tracks beside `EBOOT.PBP` again, connect external power, and launch.
-You will see **Updating game data for Beta2**. Setup first checks existing files,
-then counts only the files being updated, and finally verifies the installation.
-The file count is not a time estimate; checking the existing data also takes time.
-If the disc files are missing, setup explains how to supply them or use the
-computer preparer. Keep the existing `data` folder when retrying.
-
-For a computer update, copy your existing game folder, including `data`, to your
-computer. Add this release's `EBOOT.PBP`, `Prepare @VERSION@.html`, and your GDI
-and tracks. Open the matching preparer in Chrome and select that folder. It
-checks and reuses valid files. When preparation succeeds, copy the updated
-`EBOOT.PBP` and `data` back to the PSP. Merge the folder contents and replace
-updated files; do not delete the existing `data` folder first.
-
-Your saved progress is kept separately and is not changed by this update.
-Keep the GDI and tracks available until preparation succeeds; then they may
-be removed. Later launches with matching prepared data go directly into the
-game. Use the EBOOT and preparer from the same release; an older preparer
-cannot produce the updated files Beta2 needs.
+Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
+`data` folder. Follow either preparation method below, then copy the new
+`EBOOT.PBP` and freshly prepared `data` folder to the PSP.
 
 ## Recommended: prepare on your computer
 

@@ -7,7 +7,7 @@
    Records are one-based, matching JgsObj.pad. */
 static inline int stage_graffiti_keep_near(unsigned stage,unsigned key,unsigned record)
 {
-    return (stage==1 && key==0x1ac1cff9u && (record==927 || record==942)) ||
-           (stage==3 && key==0x3df018fau && (record==236 || record==251));
+    return (stage==1 && key==0x01bf7fdau && (record==927 || record==942)) ||
+           (stage==3 && key==0x33879514u && (record==236 || record==251));
 }
 #endif

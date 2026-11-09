@@ -437,6 +437,14 @@ int jgr_model_mesh(JgrModelCache *cache,JgrDisc *disc,const JgrDiscFile *file,ui
         a.hash_mask=hash_size-1;
         a.nv=a.ni=0;memset(a.hash,0,hash_size*sizeof *a.hash);if(parse_strips(&reader,pl,&a))goto done;
         if(a.ni<3 || a.nv>65535)continue;
+        /* City subdivision used a LIFO face stack. Keep that submission
+         * order (including translucent faces) while emitting authored faces
+         * directly. No midpoint table, extra vertices or subdivision pass. */
+        if(options->reverse_triangles && options->max_edge<=0) {
+            a.ni-=a.ni%3;
+            for(unsigned i=0,j=a.ni-3;i<j;i+=3,j-=3)
+                for(unsigned k=0;k<3;k++){unsigned t=a.indices[i+k];a.indices[i+k]=a.indices[j+k];a.indices[j+k]=t;}
+        }
         if((options->max_edge>0 && split_group(&a)) || emit_group(&a,emit,user))goto done;
     }result=0;
 done:free(a.groups);free(a.vertices);free(a.indices);free(a.hash);return result;

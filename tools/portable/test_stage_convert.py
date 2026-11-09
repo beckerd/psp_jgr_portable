@@ -68,12 +68,14 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
  def test_original_city_near_far(self):
   source=os.environ.get('JGR_TEST_GDI')
   if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')
-  # Independent desktop converter hashes, before adding the rigid prop layer.
-  expected={'stage1.jgs': (7338352, '877ccb6bd37dacdfd116383321e6285a93980b83fe1c3f3846af4621e92400f3'), 'stage1.jrs': (32208, '74f8d9f6309d3e7eddcf72c885386f3117f7513cfdb106acdb6ae4aec3928816'), 'stage2.jgs': (7479056, '955716be27a009fe16bdf9e2a2b044e3c24ee97f6c361262e53b734e8956b699'), 'stage2.jrs': (40448, '443a0554e64a149351ddda70158f46be61487c4d68e16fad2638eaba2be21b55'), 'stage3.jgs': (6668288, '49ce45f44ba7930505dbbee68f5b4e8a50dbf339c51d1377f2934f9d096b0db8'), 'stage3.jrs': (39904, 'f9acca459b131f42e1909659a6244bac65d270440bf510874bc3097d8c348e98'), 'stage5.jgs': (4356240, '97b5e6736f6be9f15ca5f97a675f0233afd48904b1b1f366726996970f47cf4f'), 'stage5.jrs': (17072, '86a2f495c30a917848f5bc4a4866ef4264782b74182987756f2260cd52eacefe'), 'stage6.jgs': (3400560, 'b5d8d73599d093bc5c54f27276be6643c62f465c9d1ddfe6511f7fd9d29649f0'), 'stage6.jrs': (5392, 'fd2c7a980dbcb6b6197f8f3f616863c8b3c4b57de90bb42c2a092d8bc1c9a510')}
+  # Authored face output before the rigid prop layer; whole-game source
+  # triangle/UV/winding parity is checked by city_mesh_audit.py.
+  expected={'stage1.jgs': (6322864, '8e5a854a7cc7202f315c06c82e06f3f50bd076715a166e7b81743f67da1e68ca'), 'stage1.jrs': (32208, '3800fac5da8e40d8b69612f18ab14d29f9c683a4a27bf0f4fdac0b139a22f4ce'), 'stage2.jgs': (5799088, '411ac6288f99c1ff9e74e270c12e14226763660aee74c6fad9173f63d84fa7f5'), 'stage2.jrs': (40448, '5ca6ab8ac7650690d7011aecdc85fdd45adda4216713fca004158676102bdc08'), 'stage3.jgs': (5917040, '4fb6a940f410de2f430ec38c6f0aa0a8adcb6add2d324b61d3bdee6d284428aa'), 'stage3.jrs': (39904, 'be8677ae1d30ede2b948088a3ff2bb284be67a70398baafb9393ef6e71c7e03d'), 'stage5.jgs': (3440784, 'b2a3aafcb130fa43284ba1a192c20c2cbb7f460eb08206424e76d204213b542f'), 'stage5.jrs': (17072, '59a7afa2710391e6b50f7b2f12bd9b165477ba7cfc027a3611d7ce640b943c58'), 'stage6.jgs': (2609488, 'bc830d2daf84f363b5e17790a76dcde49b2221420bb0d23656b35a11f66484fd'), 'stage6.jrs': (5392, '27ca11166bea55e8a038733d967363b00b99a8bbe6cfa47f9500291fc34821a7')}
   for stage in (1,2,3,5,6):
    with self.subTest(stage=stage):
     geometry=self.work/f'stage{stage}.jgs';ownership=geometry.with_suffix('.jrs')
     self.assertEqual(self.lib.city(os.fsencode(source),stage,os.fsencode(self.work),os.fsencode(geometry),os.fsencode(ownership)),0)
+    self.assertEqual(geometry.read_bytes()[72:80],bytes((74,71,65,49,stage,2,0,0)))
     for p in (geometry,ownership):
      data=p.read_bytes();self.assertEqual((len(data),hashlib.sha256(data).hexdigest()),expected[p.name])
     self.assertFalse(list(self.work.glob('jgs-*.tmp')))
@@ -81,7 +83,7 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
   """Original 039558/048580 TRS, independently applied to disc vertices.
 
   Check every wire/pole instance and both LODs, not just output checksums.
-  Long restored spans must also retain safe PSP triangle sizes and bounds.
+  Long spans retain authored faces; the runtime guard clipper handles them.
   """
   source=os.environ.get('JGR_TEST_GDI')
   if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')
@@ -133,9 +135,8 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
          points=[struct.unpack_from('<3f',data,ov+24*(fv+i)+12) for i in range(nv)];actual.extend(points)
          self.assertTrue(all(math.dist(p,center[:3])<=center[3]+.001 for p in points))
          ids=struct.unpack_from('<'+'H'*ni,data,oi+fi*2)
-         for i in range(0,ni,3):
-          tri=ids[i:i+3]
-          self.assertTrue(all(math.dist(points[tri[k]],points[tri[(k+1)%3]])<=120.001 for k in range(3)))
+         self.assertEqual(ni%3,0)
+         self.assertTrue(all(index<nv for index in ids))
        root=s.words(root_table+record['pid']*4)[0];cache={};verified=0
        for node,matrix in sr.tree(s,root,sr.IDENTITY):
         if not node['model'] or node['ev']&8:continue

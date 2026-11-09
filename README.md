@@ -38,23 +38,16 @@ CDI are not currently supported. A PSP capable of running homebrew is required.
 
 The port targets PSP-1000, PSP-2000, PSP-3000, Street, and PSP Go.
 
-## Updating from Beta1 to Beta2
+## Preparing data for this version
 
-Keep your existing `data` folder and saves when replacing `EBOOT.PBP`.
-Beta2 needs a partial data update: an undamaged Beta1 installation reuses
-1,888 files and rebuilds 6. Missing or damaged files are repaired too.
-Put the supported GDI and all its tracks beside the new EBOOT again, connect
-external power, and launch. Setup shows **Updating game data for Beta2**,
-checks existing files, then counts only the files needing an update.
-Checking files takes time too; the count is not a time estimate.
+Delete the game's existing `data` folder and prepare fresh data with this
+release's matching `EBOOT.PBP` and Prepare HTML, using your supported GDI and
+all its tracks. The new preparer writes the original city triangles directly,
+so levels no longer reconstruct those meshes while loading.
 
-Alternatively, copy your existing game folder, including `data`, to your
-computer, add Beta2's EBOOT and matching Prepare HTML plus your disc files,
-and run that preparer on the folder. Copy the updated EBOOT and data back to
-the PSP, merging folder contents and replacing updated files. Keep the GDI
-and tracks until setup succeeds. Saved progress is kept separately and is
-not changed by preparation. See the release's README for the full upgrade
-instructions; always use the EBOOT and preparer from the same release.
+Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
+`data` folder. Follow either preparation method below, then copy the new
+`EBOOT.PBP` and freshly prepared `data` folder to the PSP.
 
 ## Prepare on your computer
 

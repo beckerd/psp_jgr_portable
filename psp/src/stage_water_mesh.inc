@@ -24,6 +24,7 @@ static int water_merge(const WaterTriangle *a,const WaterTriangle *b,WaterTriang
 int stage_reduce_water_mesh(Stage *s,unsigned out[4])
 {
     memset(out,0,4*sizeof *out);
+    if(stage_has_authored_geometry(s))return 1;
     if(!s || !s->h || source_render.owner!=s || !source_render.h ||
        source_render.h->stage!=2 || source_render.h->near_objects!=1051 ||
        water_surface.owner!=s || s->h->n_obj<=261)return 0;

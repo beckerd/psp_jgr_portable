@@ -211,6 +211,11 @@ static void *native_test_calloc(size_t count,size_t bytes)
             self.assertIn('checks passed', ran.stdout)
             print(ran.stdout.strip())
 
+    def test_authored_city_mips_lossless_storage_and_sampler(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared JGM2 cities')
+        self.fixture('stage_texture_mips', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
+
     def test_material_state_reuse_matches_previous_renderer(self):
         self.fixture('material_state', ['shibuya_gates.jgc', 'shibuya_doors.jgc',
                      'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],

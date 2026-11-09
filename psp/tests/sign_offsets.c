@@ -17,8 +17,19 @@ static void point_cache_clear(const Stage *s){assert(s);point_invalidations++;}
 static void gfx_wait_idle(void){fences++;}
 static void sceKernelDcacheWritebackAll(void){writebacks++;}
 static void stage_prepared_forget(void){invalidations++;}
+static void stage_frustum_forget(void){}
 #include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
+#ifdef JGR_TEST_SHADOW_OFFSETS
+static const StageSignSet *test_shadow_set(unsigned key)
+{
+    for(unsigned i=0;i<sizeof stage_shadow_sets/sizeof *stage_shadow_sets;i++)
+        if(stage_shadow_sets[i].key==key)return stage_shadow_sets+i;
+    return NULL;
+}
+#define stage_sign_set test_shadow_set
+#define stage_apply_sign_offsets stage_apply_shadow_offsets
+#endif
 static const StageSignSet *selection;
 
 static unsigned char *read_file(const char *path,size_t *size)
@@ -91,7 +102,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
         float c[3]={old[ix[2]].x-old[ix[0]].x,old[ix[2]].y-old[ix[0]].y,old[ix[2]].z-old[ix[0]].z};
         float n[3]={a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]};
         float len=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
-        if(selection->key==0xcf36cfdfu && b->tex==179) {
+        if(selection->key==0x05dd3addu && b->tex==179) {
             traffic++;
             assert(b->flags==JGS_B_ALPHA);
             assert((p->batch==1662 || p->batch==1663 || p->batch==4191 || p->batch==4192) ?
@@ -123,7 +134,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
             assert(fabsf((&v[j].x)[k]-box[p->object].center[k])<=box[p->object].extent[k]);
         }
     }
-    assert(traffic==(selection->key==0xcf36cfdfu ? 62u:0u));
+    assert(traffic==(selection->key==0x05dd3addu ? 62u:0u));
     /* Every drawn point remains within its actual object/batch/clip bounds. */
     for(unsigned r=0;r<panels;r++) {
         const StageSignOffset *p=records+r;const JgsObj *o=s->obj+p->object;
@@ -227,7 +238,7 @@ int main(int argc,char **argv)
         /* Boxes may grow; all occluders/grid/group data remains byte exact. */
         size_t rest=sizeof(StageVisibilityHeader)+h->n_obj*sizeof(StageBox);
         assert(!memcmp(visibility_arena+rest,vbackup+rest,vbytes-rest));
-        stage_sign_offsets_forget(&s);assert(!sign_offset_owner);
+        stage_sign_offsets_forget(&s);assert(!sign_offset_owner && !shadow_offset_owner);
         free(s.batch_bounds);s.batch_bounds=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;
         free(s.clip_groups);s.clip_groups=NULL;s.group_bounds=NULL;
         if(paged) {

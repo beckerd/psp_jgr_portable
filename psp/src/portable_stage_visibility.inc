@@ -484,7 +484,10 @@ int jgr_stage_ped_city_proxy(FILE *city,FILE *placements,void *roof_data,unsigne
         for(unsigned i=0;i<4;i++)for(unsigned k=0;k<3;k++)der_float(out+(i*3+k)*4,inner[i][k]);
         der_float(out+60,(double)radius+.1);float area_norm=sqrtf(vfadd(vfadd(vfmul(area[0],area[0]),vfmul(area[2],area[2])),vfmul(area[1],area[1])));der_float(out+64,1.0/area_norm);unsigned values[4]={patch->owner,patch->count,first,last};for(unsigned k=0;k<4;k++){out[68+k*2]=values[k];out[69+k*2]=values[k]>>8;}
     }
-    if(used*76!=roof_bytes||ped_bank(&v,1,bank_data))goto done;
+    /* Removing subdivision can join two coplanar candidates into one.
+     * Keep the bounded table ABI; unused entries have no polygon. */
+    memset((unsigned char *)roof_data+used*76,0,roof_bytes-used*76);
+    if(ped_bank(&v,1,bank_data))goto done;
     result=0;
  done:vis_free(&v);free(points);free(indices);free(bus);return result;
 }

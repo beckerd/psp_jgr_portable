@@ -148,7 +148,8 @@ class MipsTests(unittest.TestCase):
    with self.subTest(stage=stage):
     cold=self.run_fixture(stage,'cold');warm=self.run_fixture(stage,'capture');eager=self.run_fixture(stage,'fallback')
     self.assertEqual(cold['identity_hits'],0);self.assertGreater(warm['identity_hits'],0);self.assertGreater(warm['captured_before'],0)
-    self.assertLess(warm['base_encodes'],cold['base_encodes']);self.assertLess(cold['lower_candidates'],eager['lower_candidates']);self.assertEqual(eager['eager_fallbacks'],1)
+    # Complete mip coverage can materialize every alias in both paths.
+    self.assertLess(warm['base_encodes'],cold['base_encodes']);self.assertLessEqual(cold['lower_candidates'],eager['lower_candidates']);self.assertEqual(eager['eager_fallbacks'],1)
  def test_partial_missing_reset_and_other_disc_metadata_are_exact(self):
   for mode in ('partial','no-identity','reset','other-disc','failed-observer'):
    with self.subTest(mode=mode):

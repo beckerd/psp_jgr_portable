@@ -2464,10 +2464,14 @@ static void level_load(Level *L, int id, const Mission *m)
         runtime_log("STAGE_VISIBILITY stage=%d result=%d\n",id,visibility);
         int sign_panels=stage_apply_sign_offsets(&L->st);
         runtime_log("SIGN_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SIGN_OFFSET,sign_panels);
+        int shadow_panels=stage_apply_shadow_offsets(&L->st);
+        runtime_log("SHADOW_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SHADOW_OFFSET,shadow_panels);
         int binding=citysky_bind_stage(&L->st,id);
         unsigned texture_space;void *texture_memory=gfx_stage_texture_memory(&texture_space);
         stage_cache_textures(&L->st,texture_memory,texture_space);
         runtime_log("STAGE_VRAM direct=%u\n",L->st.texture_vram_bytes);
+        unsigned mip_profile[2];stage_mip_profile(mip_profile);
+        runtime_log("STAGE_MIPS stage=%d textures=%u bytes=%u\n",id,mip_profile[0],mip_profile[1]);
         int sky_error=ending_stage_load ? 0:citysky_load(&L->sky,id);
         runtime_log("CITY_SKY stage=%d binding=%d error=%d models=%u textures=%u heap=%d\n",
             id,binding,sky_error,L->sky.models.h ? L->sky.models.h->n_chars:0,

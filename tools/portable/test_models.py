@@ -37,6 +37,7 @@ static int visit(const JgrModelNode *n,const double world[16],unsigned ordinal,i
  o.texture_count=8192;o.owner=s->legacy?-1:(int)ordinal;o.cache_vertices=1;o.source_material=s->environment;o.source_environment=s->environment;
  if(s->mode&4){o.owner=-1;o.cache_vertices=0;memcpy(o.matrix,world,sizeof o.matrix);}
  if(s->mode&8)o.max_edge=0.3;
+ if(s->mode&64)o.reverse_triangles=1;
  JgrModelLight light={{0.2,0.9,0.2},0.7,0.3,{1,1,1},{0.2,0.2,0.2},{{210,210,210},{80,80,150}}};
  if(s->mode&16)o.baked_light=&light;
  memcpy(o.bind,world,sizeof o.bind);if(jgr_model_inverse(o.inverse_bind,world))return -1;
@@ -198,6 +199,30 @@ class Models(unittest.TestCase):
                 rc, output = self.run_mesh(bytes(data), 0, 32)
                 self.assertEqual(rc, 0)
                 self.assertEqual(output, self.reference(bytes(data), 0, 32, 0))
+
+    def test_authored_city_face_order_without_subdivision(self):
+        data = bytearray(self.fixture())
+        struct.pack_into('<4H', data, 128, 0x29, 25, 2, 4)
+        for i, point in enumerate(((0, 0, 0), (1000, 0, 0), (0, 1000, 0), (1000, 1000, 0))):
+            struct.pack_into('<6f', data, 136+24*i, *point, 0, 1, 0)
+        data[232] = 255
+        struct.pack_into('<4H', data, 260, 65, 15, 1, 4)
+        for i in range(4):
+            struct.pack_into('<Hhh', data, 268+i*6, i+2, i*50, i*60)
+        data[294] = 255
+
+        def faces(mode):
+            result, output = self.run_mesh(bytes(data), 0, 32, mode)
+            self.assertEqual(result, 0)
+            _, _, nv, ni, stride = struct.unpack_from('<5I', output, 16)
+            self.assertEqual((nv, ni, stride), (4, 6, 24))
+            indices = struct.unpack_from('<6H', output, 36+24*nv)
+            vertices = [output[36+24*i:36+24*(i+1)] for i in indices]
+            return [vertices[:3], vertices[3:]]
+
+        # Preserve each face's winding and complete corner attributes, and
+        # the splitter's reverse submission order; retain just two faces.
+        self.assertEqual(faces(4 | 64), faces(4)[::-1])
 
     def test_static_subdivision_and_baked_lighting(self):
         sys.path.insert(0, str(ROOT/'decompile/tools'))

@@ -65,7 +65,7 @@
       "kind": 1,
       "offset": 0.5,
       "batches": [
-        2888
+        2887
       ],
       "minimum_clearance": 0.2,
       "reason": "Coarse apartment facade"
@@ -78,10 +78,10 @@
       "kind": 2,
       "offset": 0.75,
       "batches": [
+        1579,
         1580,
-        1581,
-        3835,
-        3836
+        3834,
+        3835
       ],
       "minimum_clearance": 0.2,
       "reason": "Flush placards on concrete wall"
@@ -94,7 +94,7 @@
       "kind": 1,
       "offset": 0.5,
       "batches": [
-        2980
+        2979
       ],
       "minimum_clearance": 0.2,
       "reason": "Coarse roof plane"
@@ -107,7 +107,7 @@
       "kind": 1,
       "offset": 0.5,
       "batches": [
-        2126
+        2125
       ],
       "minimum_clearance": 0.2,
       "reason": "Factory wall seam"
@@ -120,7 +120,7 @@
       "kind": 1,
       "offset": 1.25,
       "batches": [
-        2378
+        2377
       ],
       "minimum_clearance": 0.2,
       "reason": "Factory panel crosses paint plane"
@@ -133,7 +133,7 @@
       "kind": 1,
       "offset": 0.5,
       "batches": [
-        2970
+        2969
       ],
       "minimum_clearance": 0.2,
       "reason": "Coarse corrugated panel"
@@ -146,8 +146,8 @@
       "kind": 1,
       "offset": 0.5,
       "batches": [
-        1606,
-        3861
+        1605,
+        3860
       ],
       "minimum_clearance": 0.2,
       "reason": "Flush placard"
@@ -342,12 +342,27 @@
       ],
       "minimum_clearance": 0.2,
       "reason": "Shutter and coarse shutter"
+    },
+    {
+      "stage": 2,
+      "ordinal": 69,
+      "chain": 2,
+      "index": 18,
+      "kind": 2,
+      "offset": 0.5,
+      "batches": [
+        2449,
+        2450
+      ],
+      "minimum_clearance": 0.6,
+      "precision_clearance": true,
+      "reason": "Upper factory walkway tag: authored wall clearance only 0.140\u20130.283 units; preserve all paint layers and increase clearance for PSP depth precision"
     }
   ],
   "lod_records": [
     {
       "stage": 1,
-      "key": "1ac1cff9",
+      "key": "01bf7fda",
       "record": 927,
       "near_first": 1004,
       "near_count": 7,
@@ -356,7 +371,7 @@
     },
     {
       "stage": 1,
-      "key": "1ac1cff9",
+      "key": "01bf7fda",
       "record": 942,
       "near_first": 1076,
       "near_count": 3,
@@ -365,7 +380,7 @@
     },
     {
       "stage": 3,
-      "key": "3df018fa",
+      "key": "33879514",
       "record": 236,
       "near_first": 360,
       "near_count": 1,
@@ -374,7 +389,7 @@
     },
     {
       "stage": 3,
-      "key": "3df018fa",
+      "key": "33879514",
       "record": 251,
       "near_first": 375,
       "near_count": 1,
@@ -659,7 +674,7 @@
       "index": 5,
       "surfaces": [
         {
-          "batch": 2888,
+          "batch": 2887,
           "object": 1106,
           "source": 56,
           "minimum_before": -0.130828857421875,
@@ -679,7 +694,7 @@
       "index": 15,
       "surfaces": [
         {
-          "batch": 1283,
+          "batch": 1282,
           "object": 266,
           "source": 255,
           "minimum_before": -2.450230230168721,
@@ -704,7 +719,7 @@
           "reason": "Separate bench/sign fixture in front of wall"
         },
         {
-          "batch": 3573,
+          "batch": 3572,
           "object": 1299,
           "source": 255,
           "minimum_before": -2.4502302301687138,
@@ -717,7 +732,7 @@
           "reason": "Separate bench/sign fixture in front of wall"
         },
         {
-          "batch": 1580,
+          "batch": 1579,
           "object": 518,
           "source": 505,
           "minimum_before": -0.025162519700025143,
@@ -729,7 +744,7 @@
           "reason": "Flush placards on concrete wall"
         },
         {
-          "batch": 1581,
+          "batch": 1580,
           "object": 519,
           "source": 506,
           "minimum_before": -0.09926352510255754,
@@ -741,7 +756,7 @@
           "reason": "Flush placards on concrete wall"
         },
         {
-          "batch": 3835,
+          "batch": 3834,
           "object": 1535,
           "source": 505,
           "minimum_before": -0.2876246546365451,
@@ -753,7 +768,7 @@
           "reason": "Flush placards on concrete wall"
         },
         {
-          "batch": 3836,
+          "batch": 3835,
           "object": 1536,
           "source": 506,
           "minimum_before": -0.36172598131127387,
@@ -773,7 +788,7 @@
       "index": 16,
       "surfaces": [
         {
-          "batch": 4411,
+          "batch": 4410,
           "object": 1988,
           "source": 1318,
           "minimum_before": -1.0283851791665768,
@@ -785,7 +800,7 @@
           "reason": "Television antenna at edge of wall paint"
         },
         {
-          "batch": 5037,
+          "batch": 5036,
           "object": 2550,
           "source": 1318,
           "minimum_before": -1.0238644785085285,
@@ -805,7 +820,7 @@
       "index": 21,
       "surfaces": [
         {
-          "batch": 2980,
+          "batch": 2979,
           "object": 1131,
           "source": 81,
           "minimum_before": -0.17832946777352277,
@@ -817,7 +832,7 @@
           "reason": "Coarse roof plane"
         },
         {
-          "batch": 4408,
+          "batch": 4407,
           "object": 1986,
           "source": 1316,
           "minimum_before": -5.647004871694065,
@@ -833,7 +848,7 @@
           "reason": "Television antenna above roof paint"
         },
         {
-          "batch": 5035,
+          "batch": 5034,
           "object": 2548,
           "source": 1316,
           "minimum_before": -5.642568625193604,
@@ -853,7 +868,7 @@
       "index": 1,
       "surfaces": [
         {
-          "batch": 2126,
+          "batch": 2125,
           "object": 829,
           "source": 815,
           "minimum_before": -0.025766958282247288,
@@ -872,7 +887,7 @@
       "index": 9,
       "surfaces": [
         {
-          "batch": 1665,
+          "batch": 1664,
           "object": 597,
           "source": 584,
           "minimum_before": -1.9871826171875,
@@ -890,7 +905,7 @@
           "reason": "Wall ladder and utility hardware"
         },
         {
-          "batch": 1666,
+          "batch": 1665,
           "object": 597,
           "source": 584,
           "minimum_before": -1.4249877929688637,
@@ -907,7 +922,7 @@
           "reason": "Wall ladder and utility hardware"
         },
         {
-          "batch": 3917,
+          "batch": 3916,
           "object": 1614,
           "source": 584,
           "minimum_before": -1.42498779296875,
@@ -929,7 +944,7 @@
       "index": 10,
       "surfaces": [
         {
-          "batch": 2032,
+          "batch": 2031,
           "object": 812,
           "source": 799,
           "minimum_before": -2.1390508644674355,
@@ -1001,7 +1016,7 @@
       "index": 11,
       "surfaces": [
         {
-          "batch": 2024,
+          "batch": 2023,
           "object": 811,
           "source": 798,
           "minimum_before": -2.1389143110468467,
@@ -1031,7 +1046,7 @@
       "index": 12,
       "surfaces": [
         {
-          "batch": 2045,
+          "batch": 2044,
           "object": 814,
           "source": 801,
           "minimum_before": -2.1542909111154356,
@@ -1059,7 +1074,7 @@
           "reason": "Raised utility conduit crossing factory wall"
         },
         {
-          "batch": 2024,
+          "batch": 2023,
           "object": 811,
           "source": 798,
           "minimum_before": -2.154293056882647,
@@ -1088,7 +1103,7 @@
       "index": 15,
       "surfaces": [
         {
-          "batch": 2070,
+          "batch": 2069,
           "object": 818,
           "source": 805,
           "minimum_before": -1.7797567515269748,
@@ -1100,7 +1115,7 @@
           "reason": "Raised utility conduit at bottom of factory paint"
         },
         {
-          "batch": 2087,
+          "batch": 2086,
           "object": 821,
           "source": 808,
           "minimum_before": -1.7830435586729436,
@@ -1120,7 +1135,7 @@
       "index": 18,
       "surfaces": [
         {
-          "batch": 2064,
+          "batch": 2063,
           "object": 817,
           "source": 804,
           "minimum_before": -2.4288696553085174,
@@ -1137,7 +1152,7 @@
           "reason": "Separate diagonal and horizontal utility pipes"
         },
         {
-          "batch": 2080,
+          "batch": 2079,
           "object": 820,
           "source": 807,
           "minimum_before": -2.4289306903528995,
@@ -1175,7 +1190,7 @@
       "index": 19,
       "surfaces": [
         {
-          "batch": 2064,
+          "batch": 2063,
           "object": 817,
           "source": 804,
           "minimum_before": -2.4183131480505153,
@@ -1199,7 +1214,7 @@
       "index": 0,
       "surfaces": [
         {
-          "batch": 2378,
+          "batch": 2377,
           "object": 959,
           "source": 942,
           "minimum_before": -0.7564937409504182,
@@ -1218,7 +1233,7 @@
       "index": 1,
       "surfaces": [
         {
-          "batch": 2970,
+          "batch": 2969,
           "object": 1128,
           "source": 78,
           "minimum_before": -0.2043035091917602,
@@ -1238,7 +1253,7 @@
       "index": 3,
       "surfaces": [
         {
-          "batch": 1606,
+          "batch": 1605,
           "object": 544,
           "source": 531,
           "minimum_before": -0.03585815429681816,
@@ -1250,7 +1265,7 @@
           "reason": "Flush placard"
         },
         {
-          "batch": 3861,
+          "batch": 3860,
           "object": 1561,
           "source": 531,
           "minimum_before": -0.035858154296875,
@@ -1270,7 +1285,7 @@
       "index": 14,
       "surfaces": [
         {
-          "batch": 1621,
+          "batch": 1620,
           "object": 557,
           "source": 544,
           "minimum_before": -2.368943336008897,
@@ -1295,7 +1310,7 @@
           "reason": "Vent and framed sign in front of wall"
         },
         {
-          "batch": 3876,
+          "batch": 3875,
           "object": 1574,
           "source": 544,
           "minimum_before": -2.368931379536207,
@@ -1322,7 +1337,7 @@
       "index": 15,
       "surfaces": [
         {
-          "batch": 1833,
+          "batch": 1832,
           "object": 729,
           "source": 716,
           "minimum_before": -0.5805046606282076,
@@ -2130,7 +2145,7 @@
     {
       "stage": 2,
       "ordinal": 75,
-      "batch": 3277,
+      "batch": 3276,
       "reason": "Separate roof edge already ahead of paint before correction; reduced depth overlap merely enters the two-unit search band"
     }
   ]

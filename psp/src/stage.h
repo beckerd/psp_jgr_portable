@@ -2,6 +2,8 @@
 #define STAGE_H
 #include <stdio.h>
 #include "city_profile.h"
+#include "stage_authored_geometry.h"
+#include "stage_texture_pack.h"
 /* JGS1: city objects are world-space culling units. Ordinary geometry is
  * baked to world space; optional JGI1 props share local-space geometry. */
 typedef struct { char magic[4]; unsigned n_tex, n_obj, n_batch, n_vert, n_idx;
@@ -34,6 +36,7 @@ typedef struct {
     const unsigned char *texture_vram; unsigned texture_vram_bytes; /* borrowed VRAM */
     int batch_bounds_borrowed; /* resident command arena owns city bounds */
     unsigned char **texture_parts; /* optional immutable palette+pixels per texture */
+    StageTextureLayout *texture_layout; /* optional lossless JGM2 storage, owned */
     StageBatchGeometry *geometry; /* optional batch addresses in smaller resident pages */
     StageGeometryPage *geometry_pages;
     StageBatchBound *batch_bounds; /* optional load-time sub-object bounds */
@@ -54,6 +57,9 @@ typedef struct {
     unsigned char *native_mesh_batches; /* restored authored topology; one bit per batch */
     unsigned short **native_mesh_indices; /* optional indices in retired vertex storage */
 } Stage;
+
+static inline int stage_has_authored_geometry(const Stage *s)
+{return s && s->h && jgs_authored_geometry(s->base,s->h->off_tex);}
 
 #define STAGE_CITY_FORWARD_LIMIT 1200.f
 void stage_draw_distance(Stage *,float forward_limit);
@@ -233,7 +239,7 @@ void stage_free(Stage *s);
 /* Caller supplies aligned unused VRAM after a GE fence; load-time only. */
 void stage_cache_textures(Stage *s,void *memory,unsigned capacity);
 void stage_set_mipmaps(int enabled); /* optional authored world mips, default on */
-void stage_mip_profile(unsigned out[2]); /* loaded count / VRAM mip bytes */
+void stage_mip_profile(unsigned out[2]); /* loaded count / resident mip bytes (VRAM + RAM) */
 void stage_texture_profile(unsigned out[4]); /* resident count/bytes, binds in VRAM/RAM */
 void stage_draw_sky(Stage *s);   /* the stage bank's sky dome objects (bounding radius > 1500): depth test off, no culling */
 /* World-space visibility frustum: 6 normalized inward planes. clip is the

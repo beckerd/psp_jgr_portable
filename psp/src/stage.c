@@ -126,8 +126,15 @@ void stage_forget_commands(void)
 
 #define STAGE_TEXTURE_CACHE_SLOTS 512
 static const Stage *texture_owner;
+static unsigned texture_palette_bytes(const Stage *s,unsigned texture)
+{return s->texture_layout ? s->texture_layout[texture].palette_bytes:1024;}
+static unsigned texture_storage_bytes(const Stage *s,unsigned texture)
+{const JgsTex *t=s->tex+texture;return s->texture_layout ?
+    stage_texture_storage(s->texture_layout+texture,t->w,t->h):1024+(unsigned)t->w*t->h;}
+static unsigned texture_stride(const Stage *s,unsigned texture)
+{return stage_texture_stride(s->tex[texture].w,s->texture_layout && s->texture_layout[texture].packed4);}
 static const unsigned char *texture_address(const Stage *s,const JgsTex *t,unsigned offset)
-{return s->texture_parts ? s->texture_parts[t-s->tex]+(offset-t->off_clut):
+{return s->texture_parts ? s->texture_parts[t-s->tex]+(s->texture_layout && offset==t->off_pix ? texture_palette_bytes(s,(unsigned)(t-s->tex)):offset-t->off_clut):
     s->texture_data ? s->texture_data+(offset-s->h->off_pix):s->base+offset;}
 static const unsigned char *texture_pixels[STAGE_TEXTURE_CACHE_SLOTS];
 static unsigned texture_count,texture_bytes,texture_hits,texture_misses;
@@ -148,9 +155,9 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
         const JgsTex *t=s->tex+b->tex;
         const unsigned char *pixels=texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[b->tex]:NULL;
         sceGuEnable(GU_TEXTURE_2D);
-        if(stage_mips.owner==s){sceGuTexMode(GU_PSM_T8,0,0,1);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
-        sceGuClutLoad(stage_palette_count(s,b->tex),pixels ? pixels-1024:texture_address(s,t,t->off_clut));
-        sceGuTexImage(0,t->w,t->h,t->w,pixels ? pixels:texture_address(s,t,t->off_pix));
+        if(stage_mips.owner==s){sceGuTexMode(s->texture_layout && s->texture_layout[b->tex].packed4 ? GU_PSM_T4:GU_PSM_T8,0,0,1);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
+        sceGuClutLoad(stage_palette_count(s,b->tex),pixels ? pixels-texture_palette_bytes(s,b->tex):texture_address(s,t,t->off_clut));
+        sceGuTexImage(0,t->w,t->h,texture_stride(s,b->tex),pixels ? pixels:texture_address(s,t,t->off_pix));
     }
     unsigned bytes=(unsigned)sceGuFinish();
     if(bytes>(STAGE_COMMAND_PREFIX_WORDS+1u)*4u)command_material_valid=0;
@@ -211,12 +218,12 @@ static void select_texture_pins(Stage *s,void *memory,unsigned capacity)
     for(;;) {
         unsigned best=count,best_bytes=0;
         for(unsigned t=0;t<count;t++)if(weight[t] && !texture_pixels[t]) {
-            const JgsTex *tx=s->tex+t;unsigned pixels=(unsigned)tx->w*tx->h,bytes=pixels+1024;
+            const JgsTex *tx=s->tex+t;unsigned pixels=(unsigned)tx->w*tx->h,bytes=texture_storage_bytes(s,t);
             if(!pixels || (pixels&15) || tx->off_pix!=tx->off_clut+1024 || bytes>capacity-texture_bytes || (tx->off_pix&3) || (tx->off_clut&3))continue;
             if(best==count || (uint64_t)weight[t]*best_bytes>(uint64_t)weight[best]*bytes){best=t;best_bytes=bytes;}
         }
         if(best==count)break;
-        texture_pixels[best]=(const unsigned char *)memory+texture_bytes+1024;
+        texture_pixels[best]=(const unsigned char *)memory+texture_bytes+texture_palette_bytes(s,best);
         texture_bytes+=best_bytes;texture_count++;
     }
 }
@@ -310,7 +317,8 @@ void stage_set_scenery_mode(int enabled)
 }
 
 /* Only offline-verified surface overlays receive the paint depth treatment.
-   The complete alpha triangle must have opaque coverage on/just behind it.
+   Each alpha triangle needs opaque backing; identified roof strips allow
+   only their tiny authored edge overhang (at most 0.1% projected area).
    Keep its biased depth out of the buffer so later actors/decals compare
    against the actual supporting surface. Ordinary glass/fences are unchanged. */
 static void stage_decal_apply(const Stage *s,const JgsBatch *b,unsigned *current)
@@ -398,7 +406,7 @@ static void release_stage_data(Stage *s)
     free(s->geometry);
     free(s->native_mesh_batches);
     free(s->native_mesh_indices);
-    free(s->object_passes);free(s->prop_draw_cache);
+    free(s->object_passes);free(s->prop_draw_cache);free(s->texture_layout);
     free(s->vertex_data);free(s->index_data);free(s->texture_data);
     if(!s->batch_bounds_borrowed)free(s->batch_bounds);
     free(s->clip_groups);free(s->base);memset(s,0,sizeof *s);
@@ -436,7 +444,7 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
         s->obj=(JgsObj *)(s->base+h->off_obj);s->batch=(JgsBatch *)(s->base+h->off_batch);
         for(unsigned i=0;i<h->n_obj;i++)if(s->obj[i].first_batch>h->n_batch || s->obj[i].n_batch>h->n_batch-s->obj[i].first_batch)return -4;
         stage_mip_open(&mip_plan,s,path,pin_memory,pin_capacity);
-        select_texture_pins(s,pin_memory,(pin_capacity&~15u)-mip_plan.bytes);
+        select_texture_pins(s,pin_memory,(pin_capacity&~15u)-(mip_plan.compact ? 0:mip_plan.bytes));
         s->texture_vram=pin_memory;s->texture_vram_bytes=mip_plan.bytes ? pin_capacity:texture_bytes;
     }
     for(unsigned i=0;i<h->n_tex;i++) {
@@ -446,6 +454,41 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
            ((t->off_pix-t->off_clut)&15)){result=-4;goto done;}
         unsigned bytes=t->off_pix-t->off_clut+pixels;
         int pinned=pin_memory && i<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[i];
+        if(mip_plan.compact) {
+            const StageTextureLayout *layout=s->texture_layout+i;
+            unsigned slot=0;const StageMipRecord *record=NULL;
+            for(unsigned j=0;j<mip_plan.count;j++)if(mip_plan.record[j].texture==i){record=mip_plan.record+j;slot=j+1;break;}
+            unsigned lower=record ? record->bytes[0]+record->bytes[1]:0;
+            unsigned storage=texture_storage_bytes(s,i);
+            unsigned char *raw=malloc(bytes+lower),*packed=memalign(64,(storage+63)&~63u);
+            if(!raw || !packed){free(raw);free(packed);result=-2;goto done;}
+            if(sceIoLseek(fd,t->off_clut,PSP_SEEK_SET)<0 || read_stage_part(fd,raw,bytes) ||
+               (record && (sceIoLseek(mip_plan.fd,mip_plan.pixel_offset+record->offset[0],PSP_SEEK_SET)<0 || read_stage_part(mip_plan.fd,raw+bytes,lower)))) {
+                free(raw);free(packed);result=-3;goto done;
+            }
+            StageTextureLayout actual=stage_texture_plan(raw,pixels,raw+bytes,lower,!layout->packed4);
+            if(t->off_pix!=t->off_clut+1024 || layout->base_key!=stage_mip_hash(raw,bytes) ||
+               actual.palette_bytes!=layout->palette_bytes || actual.packed4!=layout->packed4 || actual.levels!=layout->levels) {
+                free(raw);free(packed);result=-4;goto done;
+            }
+            stage_texture_pack(packed,layout,t->w,t->h,raw,raw+bytes);free(raw);
+            if(pinned) {
+                volatile unsigned *dest=(volatile unsigned *)(texture_pixels[i]-layout->palette_bytes);
+                for(unsigned at=0;at<storage/4;at++)dest[at]=((unsigned *)packed)[at];
+                free(packed);packed=(unsigned char *)dest;
+            }
+            s->texture_parts[i]=packed;
+            if(record) {
+                stage_mips.slot[i]=(unsigned short)slot;
+                unsigned offset=layout->palette_bytes+stage_texture_image_bytes(t->w,t->h,layout->packed4);
+                for(unsigned l=1;l<=2;l++) {
+                    unsigned n=stage_texture_image_bytes(t->w>>l,t->h>>l,layout->packed4);
+                    stage_mips.pixels[slot-1][l-1]=packed+offset;offset+=n;stage_mips.bytes+=n;
+                }
+                stage_mips.count++;
+            }
+            continue;
+        }
         unsigned char *data=memalign(64,(bytes+63)&~63u);if(!data){result=-2;goto done;}
         if(!pinned)s->texture_parts[i]=data;
         if(sceIoLseek(fd,t->off_clut,PSP_SEEK_SET)<0 || read_stage_part(fd,data,bytes)) {
@@ -459,7 +502,7 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
         }
     }
     if(pin_memory)texture_owner=s;
-    if(mip_plan.bytes)printf("STAGE_MIPS textures=%u bytes=%u reserve=%u base_vram=%u\n",stage_mips.count,stage_mips.bytes,mip_plan.bytes,texture_bytes);
+    if(mip_plan.bytes)printf("STAGE_MIPS textures=%u resident_bytes=%u source_bytes=%u pinned_bytes=%u\n",stage_mips.count,stage_mips.bytes,mip_plan.bytes,texture_bytes);
 done:
     stage_mip_close(&mip_plan);return result;
 }
@@ -1309,9 +1352,9 @@ static void bind_tex(Stage *s, int t)
     }
     const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
     if(cached)texture_hits++;else texture_misses++;
-    sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-1024:texture_address(s,tx,tx->off_clut));
+    sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut));
     stage_palette_record(s,(unsigned)t);
-    sceGuTexImage(0, tx->w, tx->h, tx->w, cached ? cached:texture_address(s,tx,tx->off_pix));
+    sceGuTexImage(0, tx->w, tx->h, texture_stride(s,(unsigned)t), cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
 }
 

@@ -12,6 +12,7 @@
 #include "portable_convert.h"
 #include "portable_indexed.h"
 #include "portable_stage_pack.h"
+#include "stage_authored_geometry.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -288,7 +289,8 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  unsigned list=s->root_list;for(unsigned i=0;!s->force_list&&i<s->nnodes;i++)if(s->nodes[i].node==node->address){list=s->nodes[i].list;break;}
  uint16_t map[128];for(unsigned i=0;i<128;i++)map[i]=(list<s->nlists && i<s->lists[list].count && s->lists[list].map[i]!=0xffff)?s->lists[list].map[i]:s->ntex;
  JgrModelOptions o;jgr_model_options_default(&o);o.owner=-1;o.cache_vertices=0;o.texture_count=s->ntex+1;o.texture_map=map;o.texture_slots=128;memcpy(o.matrix,matrix,sizeof o.matrix);
- if(s->city){o.max_edge=120;o.two_sided=s->ground;o.baked_light=s->stage==1?&s->light:NULL;o.post_matrix=s->post;}
+ if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.baked_light=s->stage==1?&s->light:NULL;o.post_matrix=s->post;}
+ if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;
  if(s->city==4){o.light=0;o.source_material=1;o.baked_light=NULL;}
  double lm[16];if(s->lighting){jgr_model_multiply(lm,s->lighting,matrix);o.light_matrix=lm;}
  unsigned first=s->batches;s->npoints=0;
@@ -364,7 +366,12 @@ static int finish(Stage *s,FILE *out)
  unsigned sizes[6]={s->textures*16,s->objects*32,s->batches*16,s->vertices*24,s->indices*2,0};uint32_t offsets_[6];unsigned cursor=80;
  for(unsigned i=0;i<6;i++){offsets_[i]=cursor;if(sizes[i]>0x70000000-cursor)return -1;cursor=(cursor+sizes[i]+15)&~15u;}
  uint32_t counts[5]={s->textures,s->objects,s->batches,s->vertices,s->indices};unsigned char bounds[24];for(unsigned i=0;i<3;i++){real(bounds+4*i,s->low[i]);real(bounds+12+4*i,s->high[i]);}
- if(fwrite("JGS1",1,4,out)!=4||words(out,counts,5)||words(out,offsets_,6)||fwrite(bounds,1,24,out)!=24||pad(out,offsets_[0]))return -1;
+ if(fwrite("JGS1",1,4,out)!=4||words(out,counts,5)||words(out,offsets_,6)||fwrite(bounds,1,24,out)!=24)return -1;
+ if(s->city && JGR_STAGE_AUTHORED_GEOMETRY){
+  unsigned char marker[8]={'J','G','A','1',s->stage,s->city,0,0};
+  if(fwrite(marker,1,sizeof marker,out)!=sizeof marker)return -1;
+ }
+ if(pad(out,offsets_[0]))return -1;
  for(unsigned i=0;i<s->textures;i++){JgrJgcTexture *t=s->tex+i;unsigned char r[16]={t->width,t->width>>8,t->height,t->height>>8,t->flags,0,0,0};encode(r+8,offsets_[5]+t->clut);encode(r+12,offsets_[5]+t->pixels);if(fwrite(r,1,16,out)!=16)return -1;}
  if(pad(out,offsets_[1])||stream_bytes(s->sections[0],out,s->objects*32)||pad(out,offsets_[2])||fseek(s->sections[1],0,SEEK_SET))return -1;
  for(unsigned i=0;i<s->batches;i++){unsigned char r[16];if(fread(r,1,16,s->sections[1])!=16)return -1;unsigned tex=r[12]|r[13]<<8,flags=r[14]|r[15]<<8;unsigned mapped=tex==0xffff?0:s->remap[tex];if(tex!=0xffff&&s->tex[mapped].flags)flags|=1;r[12]=mapped;r[13]=mapped>>8;r[14]=flags;r[15]=flags>>8;if(fwrite(r,1,16,out)!=16)return -1;}

@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from graffiti_surface_audit import backing_gap, fingerprint, paint_rows, selections, STAGES
+from graffiti_surface_audit import backing_gap, fingerprint, paint_rows, selections, shadow_selections, STAGES
 from jgs_instances import expand_world_vertices
 from stage_visibility_assets import load
 
@@ -21,9 +21,11 @@ def city_surfaces(path, selection, offset):
     key, records = selection
     if fingerprint(data, batches) != key:
         raise ValueError(f'{path}: unsupported geometry fingerprint')
+    shadow_sets, shadow_offset = shadow_selections()
+    corrections = [(r, offset) for r in records] + [(r, shadow_offset) for r in shadow_sets.get(key, [])]
     # Mirror load-time sign writes, including shared near/far vertex aliases.
     moved = set()
-    for oi, bi, start, first, alias, flags in records:
+    for (oi, bi, start, first, alias, flags), distance in corrections:
         assert not objects[oi][6] & 4
         vo, io, nv, ni, tex, fl = batches[bi]
         address = vo+first
@@ -31,7 +33,7 @@ def city_surfaces(path, selection, offset):
             continue
         t = vertices[vo+indices[io+start:io+start+3]].astype(np.float32)
         n = np.cross(t[1]-t[0], t[2]-t[0]);n /= np.linalg.norm(n)
-        vertices[address:address+4] = vertices[address:address+4].astype(np.float32)+n*np.float32(offset)
+        vertices[address:address+4] = vertices[address:address+4].astype(np.float32)+n*np.float32(distance)
         moved.add(address)
     batches, vertices = expand_world_vertices(data, objects, batches, vertices)
     triangles = [];metadata = []

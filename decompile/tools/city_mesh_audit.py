@@ -118,6 +118,7 @@ def audit(source_directory, assets, inventory, output):
                         records[record['address']] = 'prop', record, config['modeltable'], config.get('far_modeltable', 0)
         metadata = (assets / f'stage{stage}.jrs').read_bytes()
         header = struct.unpack_from('<4s7I', metadata)
+        authored = (assets / f'stage{stage}.jgs').read_bytes()[72:76] == b'JGA1'
         raw = (inventory.parent / f'stage{stage}-native.bin').read_bytes()
         model_cache, trees = {}, {}
 
@@ -183,11 +184,13 @@ def audit(source_directory, assets, inventory, output):
                 error = float(np.abs(bounds - np.array(row['bounds'])).max())
                 row['bounds_error'] = error
                 row['mapping'] = 'bounds_verified' if error <= .01 else 'bounds_mismatch'
-                if row['current'] > len(triangles) and row['dry'] == len(triangles):
+                if authored or (row['current'] > len(triangles) and row['dry'] == len(triangles)):
                     restored = np.frombuffer(raw, VERTEX, row['dry'] * 3, row['dry_offset'])
                     restored = np.concatenate((restored['xyz'], restored['uv']), axis=1).reshape(-1, 3, 5).astype(float)
                     match, difference = triangle_match(restored, reference)
                     row.update(dry_matches_source=match, dry_max_error=difference)
+                    if authored:
+                        row['prepared_matches_source'] = match
             except (AssertionError, KeyError, ValueError, struct.error, IndexError) as exc:
                 row['mapping_error'] = str(exc)
     output.mkdir(parents=True, exist_ok=True)
