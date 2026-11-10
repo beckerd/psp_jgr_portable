@@ -2466,6 +2466,8 @@ static void level_load(Level *L, int id, const Mission *m)
         runtime_log("SIGN_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SIGN_OFFSET,sign_panels);
         int shadow_panels=stage_apply_shadow_offsets(&L->st);
         runtime_log("SHADOW_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SHADOW_OFFSET,shadow_panels);
+        int detached_panels=stage_apply_detached_offsets(&L->st);
+        runtime_log("DETACHED_SIGN_OFFSETS stage=%d panels=%d\n",id,detached_panels);
         int binding=citysky_bind_stage(&L->st,id);
         unsigned texture_space;void *texture_memory=gfx_stage_texture_memory(&texture_space);
         stage_cache_textures(&L->st,texture_memory,texture_space);

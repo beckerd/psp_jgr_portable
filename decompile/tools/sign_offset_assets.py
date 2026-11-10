@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Certify selected sign panels in five cities and emit bank-bound indices.
+"""Certify signs and Benten facade details and emit bank-bound indices.
 
 Atlas regions identify signs; they do not authorize a whole material to move.
 Require an independent planar artwork quad with close supporting geometry.
 Preserve all material flags; expand existing bounds once at load time.
+In Benten, survey every static textured facade, including windows and doors;
+the old sign-atlas shortlist missed their almost coplanar wall overlays.
 Near/far aliases must be exact and belong to the same source owner. Geometry,
 UVs, colors and textures are never exported or modified by this tool.
 """
@@ -205,7 +207,18 @@ def coverage(triangle, support, gap_min=.002, gap_max=.25):
     if area(polygon) < 1e-6:
         return 0., [], []
     pieces, used, gaps = [polygon], [], []
-    for si, s in enumerate(support):
+    # Whole-level surveys have many unrelated faces in a source model. This
+    # broad phase only removes triangles outside the maximum plane gap;
+    # the same winding, depth and polygon-union proof still follows.
+    if not len(support):
+        return 0., [], []
+    support = np.asarray(support)
+    pad = max(abs(gap_min), abs(gap_max)) + .001
+    candidates = np.flatnonzero(
+        np.all(support.max(1) >= triangle.min(0)-pad, axis=1) &
+        np.all(support.min(1) <= triangle.max(0)+pad, axis=1))
+    for si in candidates:
+        s = support[si]
         sn = np.cross(s[1] - s[0], s[2] - s[0])
         length = np.linalg.norm(sn)
         if length < 1e-6:
@@ -217,7 +230,7 @@ def coverage(triangle, support, gap_min=.002, gap_max=.25):
         nextpieces = [part for p in pieces for part in subtract(p, s[:, axes])]
         removed = sum(area(p) for p in pieces) - sum(area(p) for p in nextpieces)
         if removed > max(1e-6, area(polygon) * 1e-6):
-            used.append(si)
+            used.append(int(si))
             gaps.extend([float(gap.min()), float(gap.max())])
         pieces = nextpieces
         if not pieces:
@@ -235,9 +248,19 @@ def sphere(points):
 
 def calibrate(bank):
     stage = int(bank.stem.removeprefix("stage"))
-    extra_regions = EXTRA_REGIONS[stage]
-    stage_regions = (REGIONS if stage == 1 else []) + [r[:3] for r in extra_regions]
     data, objects, batches, vertices, indices = load(bank)
+    extra_regions = list(EXTRA_REGIONS[stage])
+    if stage == 3:
+        # Reviewed across the whole Benten atlas: windows, door panels,
+        # storefront lettering, posters and small facade trim all use the
+        # same thin overlay construction. A material alone never authorizes
+        # a move: require an independent quad, positive backing clearance,
+        # no face in its offset path, stable layer ordering, valid LOD aliases,
+        # preserved visibility groups and no retained occluder support.
+        extra_regions.extend((tex, (-100., -100., 100., 100.),
+                              f"Benten facade detail (atlas {tex})", .97)
+                             for tex in range(struct.unpack_from("<I", data, 4)[0]))
+    stage_regions = (REGIONS if stage == 1 else []) + [r[:3] for r in extra_regions]
     excluded = movable_objects(bank, data, objects, batches)
     uvcolor = np.frombuffer(data, dtype=np.dtype([
         ("uv", "<f4", 2), ("color", "<u4"), ("position", "<f4", 3)]),
@@ -316,7 +339,7 @@ def calibrate(bank):
                 normals /= np.maximum(np.linalg.norm(normals, axis=1)[:, None], 1e-20)
                 visited = set()
                 for ti, tri in enumerate(ts):
-                    if ti in visited or abs(normals[ti, 1]) > .5:
+                    if ti in visited or np.linalg.norm(normals[ti]) < .5 or abs(normals[ti, 1]) > .5:
                         continue
                     coords = uvcolor["uv"][vo + ix[ti]]
                     names = [name for _, (u0, v0, u1, v1), name in regions
@@ -368,6 +391,7 @@ def calibrate(bank):
                         backing[reverse] = backing[reverse, ::-1]
                         backing_ids = all_support_ids
                     proofs = [coverage(ts[j], backing, .005, .03) if traffic else
+                              coverage(ts[j], backing, .002, .5) if stage == 3 else
                               coverage(ts[j], backing) for j in chosen]
                     row["coverage_min"] = min(p[0] for p in proofs)
                     gaps = [g for p in proofs for g in p[2]]
@@ -511,6 +535,11 @@ def calibrate(bank):
         else:
             paired.append(row)
     panels = paired
+    if stage == 3:
+        from benten_surface_offsets import preserve_front_layers
+        panels, removed = preserve_front_layers(panels, objects, batches, vertices,
+                                                indices, owner_groups, coverage, OFFSET)
+        rejected.extend(removed)
     panels.sort(key=lambda r: (r["batch"], r["triangles"][0]))
     if stage == 1:
         from poster_offset_assets import certify
@@ -534,8 +563,9 @@ def calibrate(bank):
                        batches[row["batch"]][0]+row["vertices"][0] for other in panels):
                 raise ValueError("An accepted panel has an unaudited storage alias")
     touched = {batches[r["batch"]][0] + v for r in panels for v in r["vertices"]}
-    # Opposite artwork faces may both be selected. Both must move away
-    # from the other; parallel moving backing would preserve the conflict.
+    # Opposite artwork faces move apart. Benten also has stacked window
+    # layers: their root gains clearance to the wall, while moving upper
+    # layers together preserves their existing relative depth ordering.
     displacement = {}
     for row in panels:
         vo, io, *_ = batches[row["batch"]]
@@ -547,8 +577,13 @@ def calibrate(bank):
         row["moving_opposite_backing"] = sorted(moving)
         if moving:
             delta = displacement[batches[row["batch"]][0]+row["vertices"][0]]
-            if any(displacement[v] @ delta > -.999*OFFSET**2 for v in moving):
+            parallel = [v for v in moving if displacement[v] @ delta > -.999*OFFSET**2]
+            if parallel and (stage != 3 or
+                             any(np.linalg.norm(displacement[v]-delta) > .0001 for v in parallel)):
                 raise ValueError("A selected panel's backing would move in the same direction")
+            if parallel:
+                row["moving_parallel_backing"] = parallel
+                row["moving_opposite_backing"] = sorted(moving-set(parallel))
     return dict(stage=stage, key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET,
                 reviewed_static_objects=sum(map(len, owner_groups.values())),
                 excluded_movable_objects=len(excluded), records=records,

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGES = (1, 2, 3, 5, 6)
@@ -29,7 +30,7 @@ class SignOffsets(unittest.TestCase):
             self.assertEqual(out.read_bytes(), (ROOT / "psp/src/stage_sign_offset_data.inc").read_bytes())
             reports = json.loads(report.read_text())
             self.assertEqual([r["stage"] for r in reports], list(STAGES))
-            self.assertEqual([len(r["panels"]) for r in reports], [263, 88, 146, 130, 40])
+            self.assertEqual([len(r["panels"]) for r in reports], [263, 88, 1067, 130, 40])
             self.assertEqual(len({r["key"] for r in reports}), 5)
             for r in reports:
                 for p in r["panels"]:
@@ -91,6 +92,16 @@ class SignOffsets(unittest.TestCase):
                 self.assertEqual(sum(p["lod"] == 2 for p in r["panels"]), count)
             self.assertNotIn("PANIC upper lettering", reports[0]["families"])
             self.assertNotIn("Grind City direction board", reports[3]["families"])
+            benten = reports[2]
+            self.assertEqual(benten['reviewed_static_objects'], 1942)
+            self.assertEqual(benten['excluded_movable_objects'], 218)
+            # Lit/closed window atlases and previously missed red shop signs
+            # must be included, alongside the original sign selections.
+            for texture in (104, 105, 106, 107, 148, 241, 244):
+                self.assertTrue(any(p['texture'] == texture for p in benten['panels']))
+            self.assertEqual(sum('moving_parallel_backing' in p for p in benten['panels']), 30)
+            self.assertEqual(sum(p['reasons'] == ['offset would narrow clearance to stationary front trim']
+                                 for p in benten['rejected']), 23)
 
     def test_runtime(self):
         with tempfile.TemporaryDirectory(prefix="jgr-sign-runtime-") as tmp:
@@ -104,6 +115,34 @@ class SignOffsets(unittest.TestCase):
                     bank = self.assets / f"stage{stage}.jgs"
                     subprocess.run([str(exe), str(bank), str(bank.with_suffix(".jvo"))],
                                    check=True, timeout=60)
+
+
+class BentenFrontLayers(unittest.TestCase):
+    def test_stacked_windows_and_stationary_trim(self):
+        sys.path.insert(0, str(ROOT / 'decompile/tools'))
+        from benten_surface_offsets import preserve_front_layers
+        from sign_offset_assets import coverage
+        # Three parallel window layers, each separated by 0.3 units.
+        vertices = np.array([[x, y, z] for z in (0., .3, .6)
+                             for x, y in ((0., 0.), (1., 0.), (0., 1.), (1., 1.))])
+        indices = np.array([0, 1, 2, 2, 1, 3]*3)
+        batches = [(4*i, 6*i, 4, 6, i, 0) for i in range(3)]
+        objects = [(0., 0., 0., 10., 0, 3, 0, 1)]
+        rows = [dict(object=0, batch=i, triangles=[0, 1], vertices=[0, 1, 2, 3]) for i in range(3)]
+        def select(which):
+            return preserve_front_layers([dict(rows[i]) for i in which], objects, batches,
+                                         vertices, indices, {(1, 0): [0]}, coverage, .25)
+        kept, removed = select((0, 1, 2))
+        self.assertEqual([r['batch'] for r in kept], [0, 1, 2])
+        self.assertEqual(removed, [])
+        # The middle cannot approach stationary front trim; once it stays
+        # fixed, the rear must also stay fixed (iterative dependency check).
+        kept, removed = select((0, 1))
+        self.assertEqual(kept, [])
+        self.assertEqual({r['batch'] for r in removed}, {0, 1})
+        kept, removed = select((2,))
+        self.assertEqual([r['batch'] for r in kept], [2])
+        self.assertEqual(removed, [])
 
 
 if __name__ == "__main__":

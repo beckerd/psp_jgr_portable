@@ -83,13 +83,25 @@ class GraffitiSurfaceAudit(unittest.TestCase):
                                                        surface['original_gap'], 1.25, atol=.0005))
                     elif (city['stage'], row['chain'], row['index']) in offsets:
                         self.assertAlmostEqual(length, offsets[city['stage'], row['chain'], row['index']], delta=.0005)
+                    elif city['stage'] == 3 and row['chain'] == 1 and row['index'] in (14, 20):
+                        self.assertAlmostEqual(length, .5, delta=.0005)
+                        self.assertTrue(row['shifted_signs'])
                     else:
                         self.assertAlmostEqual(length, report['offset'], delta=.0005)
                         self.assertTrue(row['shifted_signs'] or
                                         (city['stage'], row['chain'], row['index']) in buses)
                 else:
                     self.assertEqual(row['translation'], [0., 0., 0.])
-        self.assertEqual(moved, 47)
+        self.assertEqual(moved, 55)
+        benten = next(c for c in report['cities'] if c['stage'] == 3)
+        added = {(1, 7), (1, 8), (1, 12), (2, 8), (3, 4), (4, 4), (4, 5)}
+        corrected = [r for r in benten['rows'] if (r['chain'], r['index']) in added]
+        self.assertEqual(len(corrected), 7)
+        for row in corrected:
+            self.assertTrue(row['shifted_signs'])
+            for surface in row['shifted_signs']:
+                self.assertGreater(surface['current_gap'][0], 0.)
+                self.assertTrue(np.allclose(surface['original_gap'], surface['current_gap'], atol=.002))
 
 
 if __name__ == '__main__':

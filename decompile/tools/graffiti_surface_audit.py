@@ -65,6 +65,20 @@ def shadow_selections():
     return result, offset
 
 
+def detached_selections():
+    source = (ROOT / 'psp/src/stage_detached_offset_data.inc').read_text()
+    result = {}
+    for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_detached_offsets\}', source):
+        body = re.search(r'stage' + stage + r'_detached_offsets\[\]=\{(.*?)\n\};', source, re.S)[1]
+        rows = []
+        for text in re.findall(r'\{([0-9,.f]+)\}', body):
+            fields = text.split(',')
+            rows.append(tuple(map(int, fields[:6]))+(float(fields[6].removesuffix('f')),))
+        assert len(rows) == int(count)
+        result[int(stage)] = (int(key, 16), rows)
+    return result
+
+
 def overlap_gap(paint, surface, normal):
     """Signed paint/surface gaps over their projected overlapping polygon."""
     pn = np.cross(paint[1]-paint[0], paint[2]-paint[0]);length = np.linalg.norm(pn)
@@ -163,20 +177,25 @@ def construction_backing(row, objects, batches, vertices, indices, shifted):
                 current_minimum=min(m['current_gap'][0] for m in matches))
 
 
-def audit_city(stage, bank, rows, selection, offset):
+def audit_city(stage, bank, rows, selection, offset, detached=None):
     data, objects, batches, vertices, indices = load(bank)
     key, records = selection
     if fingerprint(data, batches) != key:
         raise ValueError(f'{bank}: geometry does not match the runtime sign correction')
     surfaces = []
-    for obj, bi, start, vertex, alias, flags in records:
+    weighted = [(row, offset) for row in records]
+    if detached is not None:
+        extra_key, extra = detached
+        assert extra_key == key
+        weighted.extend((row[:6], row[6]) for row in extra)
+    for (obj, bi, start, vertex, alias, flags), distance in weighted:
         vo, io, nv, ni, texture, actual_flags = batches[bi]
         assert actual_flags == flags and objects[obj][4] <= bi < objects[obj][4]+objects[obj][5]
         triangles = vertices[vo+indices[io+start:io+start+6].reshape(-1, 3)]
         n = np.cross(triangles[0, 1]-triangles[0, 0], triangles[0, 2]-triangles[0, 0])
         n /= np.linalg.norm(n)
         # Match the runtime's float vertex writes, not only idealized planes.
-        moved = (triangles.astype(np.float32)+n.astype(np.float32)*np.float32(offset)).astype(float)
+        moved = (triangles.astype(np.float32)+n.astype(np.float32)*np.float32(distance)).astype(float)
         surfaces.append((bi, start, n, triangles, moved))
     results = [];conflicts = [];misaligned = []
     for row in rows:
@@ -229,13 +248,14 @@ def audit_city(stage, bank, rows, selection, offset):
                 conflicts.append(dict(stage=stage, ordinal=54, chain=3, index=17,
                                       backing_clearance=clearance['current_minimum']))
         results.append(entry)
-    return dict(stage=stage, targets=len(rows), sign_quads=len(records),
+    return dict(stage=stage, targets=len(rows), sign_quads=len(weighted),
                 bank_sha256=hashlib.sha256(data).hexdigest(), rows=results, conflicts=conflicts,
                 misaligned=misaligned)
 
 
 def audit(assets):
     sets, offset = selections()
+    detached = detached_selections()
     with tempfile.TemporaryDirectory(prefix='jgr-graffiti-surface-') as tmp:
         tmp = Path(tmp);exe = tmp/'dump'
         strip = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
@@ -249,7 +269,8 @@ def audit(assets):
         for stage in STAGES:
             dump = tmp/f'paint{stage}.bin'
             subprocess.run([str(exe), str(assets/f'walltags{stage}.bin'), str(dump)], check=True)
-            reports.append(audit_city(stage, assets/f'stage{stage}.jgs', paint_rows(dump), sets[stage], offset))
+            reports.append(audit_city(stage, assets/f'stage{stage}.jgs', paint_rows(dump),
+                                      sets[stage], offset, detached.get(stage)))
     return dict(offset=offset, targets=sum(r['targets'] for r in reports), cities=reports,
                 conflicts=[c for r in reports for c in r['conflicts']],
                 misaligned=[c for r in reports for c in r['misaligned']])

@@ -7,6 +7,7 @@
 #include "stage_sign_offsets.h"
 typedef struct {
     unsigned short object,batch,index,vertex,alias,flags;
+    float distance; /* zero uses the set's default; detached signs may need more */
 } StageSignOffset;
 typedef struct {
     unsigned key,count;
@@ -14,12 +15,16 @@ typedef struct {
 } StageSignSet;
 #include "stage_sign_offset_data.inc"
 #include "stage_shadow_offset_data.inc"
+#include "stage_detached_offset_data.inc"
 static const Stage *sign_offset_owner;
 static const unsigned char *sign_offset_base;
 static const StageSignSet *sign_offset_set;
 static const Stage *shadow_offset_owner;
 static const unsigned char *shadow_offset_base;
 static const StageSignSet *shadow_offset_set;
+static const Stage *detached_offset_owner;
+static const unsigned char *detached_offset_base;
+static const StageSignSet *detached_offset_set;
 
 static const StageSignSet *stage_sign_set(unsigned key)
 {
@@ -32,6 +37,7 @@ static void stage_sign_offsets_forget(const Stage *s)
 {
     if(sign_offset_owner==s){sign_offset_owner=NULL;sign_offset_base=NULL;sign_offset_set=NULL;}
     if(shadow_offset_owner==s){shadow_offset_owner=NULL;shadow_offset_base=NULL;shadow_offset_set=NULL;}
+    if(detached_offset_owner==s){detached_offset_owner=NULL;detached_offset_base=NULL;detached_offset_set=NULL;}
 }
 
 static int stage_sign_normal(const Stage *s,const StageSignOffset *r,float n[3])
@@ -86,6 +92,7 @@ static int stage_apply_surface_offsets(Stage *s,const StageSignSet *set,float of
        the same authored vertex range, but may have separate paged storage. */
     for(unsigned i=0;i<count;i++) {
         const StageSignOffset *r=records+i;
+        if(!isfinite(r->distance) || r->distance<0.f || r->distance>2.25f)return -1;
         if(r->object>=s->h->n_obj || r->batch>=s->h->n_batch)return -1;
         const JgsObj *o=s->obj+r->object;const JgsBatch *b=s->batch+r->batch;
         /* Exact flags are certified with each bank; no material is changed. */
@@ -95,7 +102,7 @@ static int stage_apply_surface_offsets(Stage *s,const StageSignSet *set,float of
         if(r->alias) {
             const StageSignOffset *a=records+r->alias-1;
             const JgsBatch *ab=s->batch+a->batch;
-            if(ab->vert_off+a->vertex!=b->vert_off+r->vertex)return -1;
+            if(ab->vert_off+a->vertex!=b->vert_off+r->vertex || a->distance!=r->distance)return -1;
         }
         float normal[3];if(!stage_sign_normal(s,r,normal))return -1;
     }
@@ -113,10 +120,11 @@ static int stage_apply_surface_offsets(Stage *s,const StageSignSet *set,float of
         }
         if(!shared) {
             float n[3];stage_sign_normal(s,r,n);
+            float distance=r->distance>0.f ? r->distance:offset;
             for(unsigned j=0;j<4u;j++) {
-                v[j].x+=offset*n[0];
-                v[j].y+=offset*n[1];
-                v[j].z+=offset*n[2];
+                v[j].x+=distance*n[0];
+                v[j].y+=distance*n[1];
+                v[j].z+=distance*n[2];
             }
         }
         /* Bounds are existing allocations. Only affected radii/extents can
@@ -169,6 +177,22 @@ int stage_apply_shadow_offsets(Stage *s)
         if(set->key!=key)continue;
         int count=stage_apply_surface_offsets(s,set,STAGE_SHADOW_OFFSET);
         if(count>=0){shadow_offset_owner=s;shadow_offset_base=s->base;shadow_offset_set=set;}
+        return count;
+    }
+    return 0;
+}
+
+int stage_apply_detached_offsets(Stage *s)
+{
+    if(!s || !s->base)return 0;
+    if(detached_offset_owner==s && detached_offset_base==s->base)return (int)detached_offset_set->count;
+    if(visibility_owner!=s->base)return 0;
+    unsigned key=((const StageVisibilityHeader *)visibility_arena)->key;
+    for(unsigned i=0;i<sizeof stage_detached_sets/sizeof *stage_detached_sets;i++) {
+        const StageSignSet *set=stage_detached_sets+i;
+        if(set->key!=key)continue;
+        int count=stage_apply_surface_offsets(s,set,STAGE_DETACHED_OFFSET);
+        if(count>=0){detached_offset_owner=s;detached_offset_base=s->base;detached_offset_set=set;}
         return count;
     }
     return 0;

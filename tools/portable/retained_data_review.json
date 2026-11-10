@@ -307,8 +307,8 @@
         "stage6_sign_offsets"
       ],
       "category": "port_optimization_calibration",
-      "rationale": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
-      "evidence": "Offline sign_offset_assets.py and actual-bank sanitizer tests certify all five bank keys and selections. All preceding 645 records are unchanged. poster_offset_assets.py adds only the bridge white poster at both LODs and the red display stack, translating all its layers together while preserving the stationary backing/frame. It checks shared alternate-frame storage, the white far-mesh corner used by two side triangles, offset-path clearance, visibility-group bounds and occluder exclusion. Paint tests preserve prepaint/replacement spacing and paint-to-poster gaps for three graffiti variants. Runtime edits existing vertices once and expands existing bounds; materials, indices, draw paths and per-frame work are unchanged. Previously excluded PANIC upper labels and the occluding green direction board remain excluded."
+      "rationale": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
+      "evidence": "Offline sign_offset_assets.py certifies complete bank identities, backing coverage, offset-path clearance, isolated vertices, shared/paged LOD aliases, conservative bounds and occluder exclusion. Benten surveys all 1,942 static objects and excludes 218 movable objects. benten_surface_offsets.py retains layered-window spacing and excludes 23 details that would approach stationary foreground trim. Actual-bank sanitizer tests preserve untouched geometry, materials, UVs, colors and idempotence. All 302 city graffiti targets are audited; seven additional Benten paint stacks follow the corrected backing. Runtime shifts existing vertices once; no new geometry, draws or per-frame processing."
     },
     {
       "path": "psp/src/vehicle_shadow_data.inc",
@@ -318,6 +318,16 @@
       "category": "port_optimization_calibration",
       "rationale": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload.",
       "evidence": "vehicle_shadow_assets.py scans all prepared JGS/JGC banks, certifies isolated four/six-vertex black planes near local ground, checks index ownership and vertical bone chains, and excludes five-vertex mascot props. Actual-bank tests certify 78 parked and 140 traffic/event/movie shadow meshes, preserve body/material/motion data, and test all three storage layouts. Existing Shibuya correction remains identical."
+    },
+    {
+      "path": "psp/src/stage_detached_offset_data.inc",
+      "symbols": [
+        "stage_detached_sets",
+        "stage3_detached_offsets"
+      ],
+      "category": "port_optimization_calibration",
+      "rationale": "Complete Benten geometry fingerprint and 43 standalone sign quad references. Forty-one use a half-unit spacer; two use 2.25 units to clear protruding near/far backing. Only indices, material flags and port-calibration distances; no source geometry or texture payload.",
+      "evidence": "detached_sign_offsets.py proves a complete independent sign quad against a separate near backing object, checks every overlapping nearby backing LOD and preserves at least a quarter unit of clearance. It checks foreground blockers, original vertex/alias eligibility, stationary backing and conservative visibility groups. Actual-bank sanitizer tests verify shared/paged storage, exact untouched data, UV/color/material preservation, bounds and repeat loads. The photographed purple/green posters clear both near and far meshes by at least 0.28 units."
     }
   ]
 }
