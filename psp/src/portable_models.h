@@ -80,6 +80,7 @@ typedef struct {
     float placement[4];
     JgrModelOptions model;
     unsigned force_alpha, force_two_sided, effect_blend, collision_tree;
+    unsigned first_baked_bone; /* a mixed tree may contain an unlit vehicle before its rider */
     FILE *lighting; /* optional caller-owned raw PLT record stream. */
 } JgrJgcCharacter;
 typedef struct {unsigned width,height,flags;uint32_t clut,pixels;} JgrJgcTexture;

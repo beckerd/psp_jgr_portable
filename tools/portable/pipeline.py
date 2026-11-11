@@ -149,7 +149,7 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
         add('stage_source_'+str(n),[command('static_texmap.py','extracted/1ST_READ.BIN',n,f'stage{n}_texmap.json'),command('portable_stage_layout.py',n)],outputs=(f'decompile/stage{n}_texmap.json',f'decompile/stage{n}_layout.json'))
         if n==1:
             nodes[-1].commands.append([sys.executable,'-c',"from pathlib import Path;Path('stage1_texmap_static.json').write_bytes(Path('stage1_texmap.json').read_bytes())"])
-        add('stage_geometry_'+str(n),[[sys.executable,'-c',"from pathlib import Path;Path("+repr('../psp/stage'+str(n)+'.jrs')+").unlink(missing_ok=True)"],command('jgs_convert.py',data,'0x8cb00000',f'../psp/stage{n}.jgs',f'--layout=stage{n}_layout.json',f'--texmap=stage{n}_texmap.json','--maxedge=120',f'--stage-profile={n}',*(['--baked-light=shibuya'] if n==1 else []))],after=('stage_source_'+str(n),),outputs=(f'psp/stage{n}.jgs',))
+        add('stage_geometry_'+str(n),[[sys.executable,'-c',"from pathlib import Path;Path("+repr('../psp/stage'+str(n)+'.jrs')+").unlink(missing_ok=True)"],command('jgs_convert.py',data,'0x8cb00000',f'../psp/stage{n}.jgs',f'--layout=stage{n}_layout.json',f'--texmap=stage{n}_texmap.json','--maxedge=120',f'--stage-profile={n}','--nolight=1')],after=('stage_source_'+str(n),),outputs=(f'psp/stage{n}.jgs',))
         add('stage_render_'+str(n),[command('stage_render_assets.py',n,'--out','../psp')],after=('stage_geometry_'+str(n),),outputs=(f'psp/stage{n}.jrs',))
         if n==2:
             add('stage_legacy_packing_2',[[sys.executable,str(Path(__file__).with_name('stage_compat.py')),'--tree',str(tree)]],after=('stage_render_2',))

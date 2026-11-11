@@ -1,0 +1,135 @@
+Gameplay shadows (beta2_shadows)
+================================
+
+This implementation uses the original USA Dreamcast V1.005 disc, not the
+later port. It extracts shadow geometry during normal native installation;
+the executable does not embed the original meshes. It does not bake shadow
+colour into the level textures or render a light-view shadow map.
+
+Original evidence
+-----------------
+1ST_READ.BIN SHA-256:
+8b294765225fc32020dd59010464a730b710d0bd79f69c79f16218cc4feac6a6
+
+The gameplay sector routines 8c0313b4 (Shibuya), 8c039654 (Kogane), and
+8c0f4838 (Bantam) submit position-only Ninja modifier volumes. They use
+vertex chunk 34 and polygon chunk 56. There are respectively 34, 60 and 26
+unique models, placed 122, 63 and 75 times. These counts are complete bank
+contents, not per-frame draw counts. Sector qualification and the original
+distance tests restrict runtime submissions. The other three city banks
+have no corresponding static-volume list in this implementation.
+
+The fifth PLAY object hierarchy is the animated player shadow proxy.
+Gameplay function 8c019cfc selects animation draw mode 5, whose callback
+8c0ba380 builds its modifier volume. Beat's proxy has 154 vertex records and
+232 input triangles across 19 pieces, compared with 950 vertices and 1,588
+triangles for the visible body. Generated volumes include additional cap
+and silhouette triangles. All 16 PLAY proxy trees are extracted.
+
+The shadow hierarchy has its own bind transforms. The runtime combines
+those transforms with the player's keyed animation channels and overlay;
+it does not reuse visible-body matrices. Gameplay uses the original
+500-unit extrusion, read from the executable, and the stage's light vector.
+The garage's shorter extrusion is not used here. source_shadow.h preserves
+the original volume builder and its unusual close-camera clipping behavior.
+
+PSP adaptation
+--------------
+level_shadow.c owns and validates the installed data, applies source sector
+culling, poses the proxies, and supplies closed volumes to the renderer.
+level_shadow_draw.c uses signed depth-fail stencil counting in an 8888
+framebuffer, followed by fixed-factor darkening. Overlapping volumes form a
+union instead of multiplying darkness at each overlap. Bantam model 16 is
+authored inside-out; the converter reverses that whole mesh for consistent
+signed counting without changing its positions or edges.
+
+The world pass receives city and player volumes. Solid actors receive city
+volumes through a separate stencil receiver mask, matching the different
+original modifier-list controls. A player volume does not self-shadow the
+visible PLAY body. Reusing the city packets avoids repeating preparation
+for the actor pass. The character renderer enables the receiver marker only
+around eligible geometry; unrelated later effects do not set new markers.
+If no eligible actor geometry requests a marker, the second city-volume
+draw and resolve are skipped. The normal GU state is still restored.
+
+Triangles crossing the conservative GE guard or near/far planes are clipped
+once into bounded scratch chunks. Far intersections get oriented caps so
+camera-inside and clipped volumes remain valid for depth-fail counting.
+Projection planes use GE float24 precision. Ordinary off-screen vertices
+inside the existing renderer's NDC +/-6 guard stay on the indexed path.
+
+Assets and cost
+---------------
+playershadows.bin: 61,274 bytes (all 16 proxies).
+shadows1.bin: 50,280 bytes; shadows2.bin: 78,432 bytes;
+shadows5.bin: 25,792 bytes; shadows3/4/6.bin: 48 bytes each.
+Total added install data: 215,922 bytes. Each loaded level keeps its city
+bank plus the shared proxy bank, at most 139,706 bytes of asset data.
+The renderer also uses packet metadata, stack scratch, and transient GU
+arena storage. Asset size is not a measure of rendering time.
+
+Frustum plane lengths are computed once per city/player traversal instead
+of per mesh. Player bounds first find the unextruded extrema, then expand
+them by the constant light displacement once per axis. This removes four
+libm min/max calls per coordinate per proxy vertex without changing the
+finite bounds. Disjoint matrix products use the existing direct-output
+helper. Geometry, extrusion, culling distances and animation cadence stay
+the same; no quality reduction or extra asset storage is introduced.
+
+DIAGNOSTICS=1 emits PERF_LEVEL_SHADOW alongside the existing frame profile.
+city/player/triangles/draws are totals for the reported number of frames;
+max_packet_bytes is the peak payload in that window. prepare_ms and
+submit_cpu_ms are CPU timings. They do not include isolated GPU fill cost.
+Use JGR_EXTRA_CFLAGS=-DJGR_LEVEL_SHADOWS=0 for an otherwise comparable build
+with shadow submissions disabled. Both variants still load the assets.
+Measure frame/GE time on a physical PSP at the same clocks and camera path.
+Emulator timing is only useful for finding work regressions.
+
+For a device review build, JGR_EXTRA_CFLAGS=-DJGR_FPS_SUMMARY=1 enables
+gameplay presentation summaries and samples shadow CPU timing once every
+32 level-render frames (including intros). SHADOW_SUMMARY is written only
+at existing safe checkpoints such as pause, level load or exit; its shadow
+counters reset at each checkpoint. prepare_sample_ms and
+submit_cpu_sample_ms average the sampled frames, while mesh/draw counts
+cover all reported frames. At most six shadow clock reads occur per sampled
+frame; per-mesh timing calls are removed. GPU fill time is not included.
+Pause before reconnecting the PSP to preserve a summary of the latest run.
+
+Validation
+----------
+psp/tests/test_level_shadows.py exercises the real command adapter through
+an independent software raster oracle and checks malformed asset handling
+under ASan/UBSan. It checks union, near/far clipping, camera-inside behavior,
+actor masks, and the separate proxy bind transforms.
+The frozen pre-optimization geometry path is also compared bit for bit
+against the new path for all 16 proxies, 32 camera/pose configurations and
+each of the six installed city banks. Sample cadence, clock-read budget,
+counter reset and safe-checkpoint log formatting have host regressions.
+
+psp/tests/level_shadow_gpu.c is a standalone PSP raster probe using only
+synthetic geometry. Eight cases compare 18,972 framebuffer samples against
+independent geometric expectations. The optimized path passes in PPSSPP's
+software renderer. This is not a physical-PSP performance result.
+
+With JGR_TEST_GDI set to the user's supported disc path:
+  python3 -m unittest psp.tests.test_level_shadows -v
+  PYTHONPATH=tools/portable python3 -m unittest test_shadow_assets -v
+
+The independent Python disc reader compares the city vertices, triangle
+lists, placements, and all 16 proxy trees with the native converter output.
+Existing pedestrian, vehicle-shadow, parked-shadow and material-order
+regressions are also exercised after the character receiver integration.
+
+Current fidelity limits
+-----------------------
+This is a PSP adaptation of the researched gameplay volume paths, not a
+complete emulation of PowerVR's per-fragment modifier lists or translucent
+sorting. Fractional-alpha/fading geometry needs a separate source-colour
+shadow path for exact blending; darkening already blended pixels cannot
+reproduce that equation. Additive content over marked pixels is also a
+remaining compositing case. Generic enemy-specific casting proxies are
+not wired into the new dynamic path; player and recorded-rival PLAY proxies
+are. Existing vehicle/prop shadow systems remain in their own renderers.
+
+Physical PSP frame-time and full campaign visual parity remain validation
+work. No fixed millisecond cost or exhaustive scene parity is claimed.

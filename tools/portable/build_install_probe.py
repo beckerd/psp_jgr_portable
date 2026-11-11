@@ -15,7 +15,7 @@ def build(out,sdk):
     for stem in stems:
         for source in (root/'psp/src').glob(stem+'*'):
             if source.suffix in ('.c','.h','.inc'):shutil.copyfile(source,out/source.name)
-    for name in ('portable_quant_octree.inc','portable_indexed_sort.inc','stage_texture_usage.inc',
+    for name in ('portable_quant_detail.inc','portable_indexed_sort.inc','stage_texture_usage.inc','portable_shadow_data.h',
                  'source_fmac.h','source_float_fast.h','portable_crc32.h','portable_asset_identity.h','source_data_startup_registry.inc'):
         shutil.copyfile(root/'psp/src'/name,out/name)
     for source in (root/'psp/src').glob('portable_world*.inc'):

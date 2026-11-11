@@ -249,6 +249,20 @@ and crash/build identifiers from source and metadata. These are build outputs.
 Runtime loaders leave game-data storage empty until they read the user's
 prepared files.
 
+Indexed texture preparation preserves all distinct RGBA colours when the resized
+image fits the 256-entry palette. Larger images use a full-precision weighted
+palette instead of coarse colour buckets. Transparent and opaque endpoints and
+the renderer's alpha-test boundary remain separate. The CPU and setup ME worker
+share this deterministic encoder; conversion adds no per-frame work. Texture
+resolutions and authored mipmap selection are unchanged. Regenerate prepared
+assets with the matching preparer to receive the corrected palettes.
+
+Offline normal-based lighting is restricted to character bodies and facial
+variants. City meshes, static props, traffic and effects retain the original
+material/vertex colours without an additional lighting bake. Existing authored
+runtime lighting is preserved. Texture conversion, alpha, mipmaps and original
+vertex colours remain independent of this preparation-only policy.
+
 The installed layout separates game files from saves. The `data/` paths
 below are inside the game folder; the save directory is outside it.
 

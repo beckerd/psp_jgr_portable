@@ -28,6 +28,7 @@ src/savedata_imports.o: src/savedata_imports.S
 src/main.o: CFLAGS += -Werror=frame-larger-than=12288
 src/audio_job.o src/reverb_job.o: CFLAGS += -fno-builtin
 LDFLAGS += -Wl,--wrap=sceGeListUpdateStallAddr,--wrap=sceGuGetMemory
+LDFLAGS += -Wl,--wrap=sceKernelAllocPartitionMemory
 ifneq ($(filter -DJGR_GPU_REPLAY=1,$(JGR_EXTRA_CFLAGS)),)
 LDFLAGS += -Wl,--wrap=sceGuDrawArray,--wrap=sceGuCallList
 endif
@@ -42,7 +43,7 @@ ifeq ($(DEVICE_SETUP),1)
 GAME_SOURCES += src/startup_module.c
 LDFLAGS += -Wl,--wrap=__libcglue_init
 PSP_EBOOT = game-preview.PBP
-install.recipe: ../tools/portable/install_plan.py ../tools/portable/asset_catalog.json ../tools/portable/raw_assets.json ../tools/portable/mission_sets.json ../tools/portable/tables_recipes.py ../tools/portable/resource_recipes.py ../tools/portable/misc_recipes.py ../tools/portable/model_recipes.py ../tools/portable/model_jobs.json ../tools/portable/world_recipes.py ../tools/portable/scene_recipes.py ../tools/portable/graffiti_recipes.py ../tools/portable/replay_recipes.py ../tools/portable/capture_jobs.json $(wildcard src/portable_tables*.inc) .portable-config
+install.recipe: ../tools/portable/install_plan.py ../tools/portable/asset_catalog.json ../tools/portable/raw_assets.json ../tools/portable/mission_sets.json ../tools/portable/tables_recipes.py ../tools/portable/resource_recipes.py ../tools/portable/misc_recipes.py ../tools/portable/model_recipes.py ../tools/portable/model_lighting.py ../tools/portable/model_jobs.json ../tools/portable/world_recipes.py ../tools/portable/scene_recipes.py ../tools/portable/graffiti_recipes.py ../tools/portable/replay_recipes.py ../tools/portable/capture_jobs.json $(wildcard src/portable_tables*.inc) .portable-config
 	python3 ../tools/portable/install_plan.py --out $@ --report install-coverage.json --replace $(REPLAY_PROFILE_ARGS) $(if $(filter 1,$(INSTALLER_DEVELOPMENT)),--development,)
 runtime-notices.txt: ../LICENSE ../THIRD_PARTY_NOTICES.md crash_handler_license.txt ../tools/portable/notices/Pillow-11.3.0.txt ../tools/portable/notices/FreeBSD-sort.txt ../tools/portable/notices/Flycast-hardware.txt ../tools/portable/notices/Flycast-GPL-2.0.txt ../tools/portable/notices/Newlib-4.5.0.txt ../tools/portable/notices/PSPSDK.txt ../tools/portable/notices/PSPSDK-savedata.txt ../tools/portable/notices/libmecore-2.0.1.txt
 	cat $^ > $@

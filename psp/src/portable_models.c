@@ -762,6 +762,7 @@ static int jgc_node(const JgrModelNode *node,const double world[16],unsigned ord
     JgrJgcBuild *b=opaque;const JgrJgcCharacter *c=b->current;JgrModelOptions options=c->model;unsigned char row[48];unsigned first=b->nbatches;
     if(b->nbones>=32767 || node->eval>65535)return -1;
     options.owner=b->legacy?-1:(int)ordinal;options.cache_vertices=1;memcpy(options.bind,world,128);
+    if(ordinal<c->first_baked_bone)options.light=0;
     /* Only legacy vertices consume inverse_bind. A finite translation has
      * a finite inverse by construction; avoid solving it merely to validate
      * an owner-local node. Keep the original solver/validation for every

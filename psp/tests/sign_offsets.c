@@ -114,7 +114,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
         float c[3]={old[ix[2]].x-old[ix[0]].x,old[ix[2]].y-old[ix[0]].y,old[ix[2]].z-old[ix[0]].z};
         float n[3]={a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]};
         float len=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
-        if(selection->key==0x05dd3addu && b->tex==179) {
+        if(selection->key==0x9a04d69cu && b->tex==179) {
             traffic++;
             assert(b->flags==JGS_B_ALPHA);
             assert((p->batch==1662 || p->batch==1663 || p->batch==4191 || p->batch==4192) ?
@@ -147,7 +147,7 @@ static void verify(Stage *s,const unsigned char *original,int paged)
             assert(fabsf((&v[j].x)[k]-box[p->object].center[k])<=box[p->object].extent[k]);
         }
     }
-    assert(traffic==(selection->key==0x05dd3addu ? 62u:0u));
+    assert(traffic==(selection->key==0x9a04d69cu ? 62u:0u));
     /* Every drawn point remains within its actual object/batch/clip bounds. */
     for(unsigned r=0;r<panels;r++) {
         const StageSignOffset *p=records+r;const JgsObj *o=s->obj+p->object;

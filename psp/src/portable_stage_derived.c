@@ -161,7 +161,8 @@ void jgr_stage_mips_capture(JgrDisc *disc,const JgrStageTextureSource *source,co
     if(!source || !rgba || !encoded || mip_cache.disc!=disc || mip_cache.count>=mip_identity_limit ||
        source->width!=source->height || source->width<64 || source->width>256 || (source->width&(source->width-1)) ||
        source->source_width!=source->source_height || source->source_width<source->width || source->source_width>1024 ||
-       source->gbix>=source->file.size || mip_identity(disc,&source->file,source->gbix,source->width))return;
+       source->gbix>=source->file.size ||
+       mip_identity(disc,&source->file,source->gbix,source->width))return;
     unsigned opaque=1;for(unsigned i=0;i<source->source_width*source->source_height;i++)if(rgba[i*4+3]!=255){opaque=0;break;}
     unsigned char digest[32];JgrSha256 sha;jgr_sha256_init(&sha);
     if(opaque) {
@@ -278,18 +279,19 @@ static int mip_source(JgrDisc *disc,const JgrDiscFile *file,uint32_t gbix,Derive
     for(unsigned target=64;target<=256 && target<=s.width;target*=2) {
         unsigned needed=0;for(unsigned i=0;i<jgs->nt;i++)if(textures[i].eligible && textures[i].width==target)needed=1;
         if(!needed)continue;
-        unsigned char digest[32];MipIdentity *identity=mip_identity(disc,file,gbix,target);
+        unsigned identity_target=target;
+        unsigned char digest[32];MipIdentity *identity=mip_identity(disc,file,gbix,identity_target);
         if(identity) {MIP_COUNT(identity_hits);if(!identity->opaque){result=0;goto done;}memcpy(digest,identity->sha,32);}
         else {
             if(!raw){raw=mip_raw(disc,file,&s);if(!raw)goto done;}
             if(!image) {
                 image=mip_decode(raw,s.bytes,s.pf,s.df,s.width,s.width);if(!image)goto done;
-                for(unsigned i=0;i<s.width*s.width;i++)if(image[i*4+3]!=255){mip_remember(disc,file,gbix,target,0,NULL);result=0;goto done;}
+                for(unsigned i=0;i<s.width*s.width;i++)if(image[i*4+3]!=255){mip_remember(disc,file,gbix,identity_target,0,NULL);result=0;goto done;}
             }
             unsigned size=1024+target*target,flags;encoded=malloc(size);if(!encoded)goto done;MIP_COUNT(base_encodes);
             if(jgr_indexed_memory(image,s.width,s.width,target,target,encoded,size,&flags))goto done;
             JgrSha256 sha;jgr_sha256_init(&sha);jgr_sha256_update(&sha,encoded,size);jgr_sha256_final(&sha,digest);
-            mip_remember(disc,file,gbix,target,1,digest);
+            mip_remember(disc,file,gbix,identity_target,1,digest);
         }
         for(unsigned i=0;i<jgs->nt;i++)if(textures[i].eligible && textures[i].width==target && !memcmp(textures[i].sha,digest,32)) {
             if(aliases){if(mip_alias(aliases,textures+i,pack,gbix)){result=1;goto done;}}

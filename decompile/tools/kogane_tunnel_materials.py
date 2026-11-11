@@ -34,7 +34,7 @@ def build(assets=ROOT/'psp'):
             if not node['model'] or node['ev']&8:continue
             texmap=mapping.get(str(node['addr']-SB),mapping.get(str(off)))
             assert texmap
-            temp.add_model(source.data,node['model'],SB,matrix,lambda slot:texmap[slot])
+            temp.add_model(source.data,node['model'],SB,matrix,lambda slot:texmap[slot],light=False)
         cursor=0
         for oid,batches in objects:
             node=struct.unpack('<4f4I',temp.objs[cursor]);cursor=(cursor+1)%len(temp.objs)

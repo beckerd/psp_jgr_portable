@@ -816,6 +816,9 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         TextureBank *tb=textures.banks+bi;
         memcpy(c.name,row+576,16);for(unsigned k=0;k<4;k++){uint32_t value=word(row+592+4*k);memcpy(c.placement+k,&value,4);}
         c.collision_tree=!!(p[8]&512);
+        /* The source Bike tree combines vehicle nodes 0..6 with the officer
+         * at nodes 7..13. Keep only the rider's existing character bake. */
+        if(!strcmp((const char *)row,"decompile/afs/ENEMY/023_bikedat.bin") && !strcmp(c.name,"Bike"))c.first_baked_bone=7;
         c.motion_count=p[3];c.base=p[1];c.root=p[2];c.model.texture_base=tb->first;c.model.texture_count=textures.stage?textures.total:tb->count;
         c.model.light=!!(p[8]&1);c.model.toon=!!(p[8]&2);c.model.source_material=!!(p[8]&4);c.model.source_environment=!!(p[8]&8);c.force_alpha=!!(p[8]&16);c.force_two_sided=!!(p[8]&32);c.model.source_lighting=p[9];c.effect_blend=p[10];
         c.model.shadow_lift=p[8]&128?0.35:p[8]&256?0.45:0;

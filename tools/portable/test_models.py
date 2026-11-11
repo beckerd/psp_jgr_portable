@@ -14,6 +14,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'decompile/tools'))
 WRAPPER = r'''
 #include "portable_models.h"
 #include "portable_convert.h"
@@ -301,20 +302,19 @@ class Models(unittest.TestCase):
                 h //= 2
             w, h = max(w, 16), max(h, 8)
             im = im.resize((w, h), Image.Resampling.LANCZOS)
-            q = im.quantize(256, method=Image.Quantize.FASTOCTREE)
-            palette = bytes(q.getpalette('RGBA'))
-            palette = (palette+bytes(1024))[:1024]
+            from texture_palette import quantize_rgba
+            palette, indexed_pixels = quantize_rgba(im)
             clut = len(payload)
             payload += palette
             pixels = len(payload)
-            payload += self.nl.swizzle8(q.tobytes(), w, h)
+            payload += self.nl.swizzle8(indexed_pixels, w, h)
             records.append((w, h, int(im.getextrema()[3][0] < 255), clut, pixels))
         prefix = 4+len(records)*20
         palette_path = self.work/'indexed.bin'
         palette_path.write_bytes(struct.pack('<I', len(records))+b''.join(
             struct.pack('<5I', w, h, alpha, prefix+clut, prefix+pixels)
             for w, h, alpha, clut, pixels in records)+payload)
-        dat, txr, native, expected = [self.work/name for name in ('play.bin', 'ptex.bin', 'native.jgc', 'expected.jgc')]
+        dat, txr, native, expected = [self.work/name for name in ('000_bisdat.bin', 'ptex.bin', 'native.jgc', 'expected.jgc')]
         dat.write_bytes(data)
         txr.write_bytes(texture_data)
         subprocess.run([sys.executable, str(ROOT/'decompile/tools/jgc_convert.py'), str(expected),

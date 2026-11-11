@@ -9,6 +9,8 @@ void jgr_indexed_cache_begin(void);
 void jgr_indexed_cache_end(void);
 /* First-launch texture conversion. Input is mutable and remains caller-owned.
  * Dimensions are bounded to 1024. Output must use 16x8 swizzle tile multiples.
+ * Colours are exact when the resized image fits 256 entries. Larger images
+ * use a full-precision weighted palette; alpha endpoints and cutouts survive.
  * Appends an aligned RGBA palette and T8 pixels; offsets are stream-relative. */
 int jgr_indexed_texture(unsigned char *rgba,unsigned source_width,
     unsigned source_height,unsigned width,unsigned height,FILE *pixels,

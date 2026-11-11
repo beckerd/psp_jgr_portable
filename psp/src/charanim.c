@@ -20,6 +20,8 @@ static void *char_limited_alloc(size_t alignment,size_t bytes)
 static float hud_reciprocal_scale=1.f,hud_depth_shift;
 static int fade_active;
 static unsigned fade_colour;
+static void (*shadow_receiver)(int);
+void chars_shadow_receiver(void (*hook)(int)){shadow_receiver=hook;}
 void chars_hud_depth(float scale,float shift){hud_reciprocal_scale=scale;hud_depth_shift=shift;}
 #include "charpose.h"
 #include "pose_sample.h"
@@ -1745,12 +1747,14 @@ void chars_fade_begin(float opacity)
 void chars_fade_end(void){if(fade_active){fade_active=0;sceGuDisable(GU_BLEND);}}
 static void state_begin(void)
 {
+    if(shadow_receiver)shadow_receiver(1);
     sceGuEnable(GU_TEXTURE_2D); sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE);
     fade_blend(); sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_CULL_FACE); sceGuFrontFace(GU_CCW);   /* PLAY skaters are wound the other way round from the stage banks; their black outline hulls (no-UV strips, near-black diffuse) must show back faces only */
 }
 static void state_end(void)
 {
+    if(shadow_receiver)shadow_receiver(0);
     sceGuDisable(GU_ALPHA_TEST); sceGuEnable(GU_CULL_FACE); sceGuFrontFace(GU_CW); sceGuDisable(GU_TEXTURE_2D);
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 }
@@ -2011,6 +2015,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     int ef=additive ? (int)(B->flags&0x1f1):0;
                     if(event_actor_material && event_flags!=ef) {
                         event_flags=ef;
+                        if(shadow_receiver)shadow_receiver(!additive);
                         if(additive) {
                             static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
                                 GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
@@ -2252,7 +2257,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
             }
             else if(blend_state!=-1){fade_blend();blend_state=-1;}
             int depth=transparent || background_planes ? GU_TRUE:GU_FALSE;
-            if(depth_state!=depth){sceGuDepthMask(depth);depth_state=depth;}
+            if(depth_state!=depth){sceGuDepthMask(depth);depth_state=depth;if(shadow_receiver)shadow_receiver(!depth);}
             if (b->flags&4) {
                 if(texture_state!=0){sceGuDisable(GU_TEXTURE_2D);texture_state=0;}
                 cur_tex=-1;

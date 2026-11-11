@@ -12,7 +12,7 @@ from ninjalib import *
 from pvr_decode import decode as pvr_decode
 args = [a for a in sys.argv[1:] if not a.startswith("--")]; opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
 stage_path, B, out_path, texpacks = args[0], int(args[1], 16), args[2], args[3:]
-TEXMAX = int(opts.get("texmax", 128)); LIGHT = "nolight" not in opts
+TEXMAX = int(opts.get("texmax", 128)); LIGHT = False  # world geometry retains source colours
 LAYOUT = json.load(open(opts["layout"])) if "layout" in opts else None
 import ninjalib as _nl; _nl.MAXEDGE = float(opts.get("maxedge", 0))
 if 'baked-light' in opts:

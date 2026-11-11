@@ -16,6 +16,8 @@ JGC2 layout (LE, 16-byte aligned sections):
   cull=none overrides legacy strip-derived face culling when verified in the source renderer.
   --texmax-overrides=SOURCE_INDEX:SIZE,... retains detail for selected close-up textures."""
 import struct, sys, os, math, collections
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../tools/portable')))
+from model_lighting import character_bake
 sys.path.insert(0, os.path.dirname(__file__))
 from ninjalib import *
 import ninjalib
@@ -207,7 +209,7 @@ for spec in args[1:]:
                 return t0 + tm[s]
         else:
             tmapn = (lambda s, t0=tex0, nt=ntex, L=ntl: t0 + (L[s] if s < len(L) else L[0])) if ntl else (lambda s, t0=tex0, nt=ntex: t0 + min(s, nt - 1))
-        if n["model"]: bld.add_model(d, n["model"], RB_, [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1], tmapn, light=("nolight" not in opts and not source_lighting), cache=vcache, bindm=bm, bindm_inv=minv(bm), owner=idx-bone0, source_material=source_material,source_environment=("source-environment" in opts),source_lighting=source_lighting,retain_lighting=(2 if d[:4]==b'PLAY' else 0) if 'lighting-sidecar' in opts else None)
+        if n["model"]: bld.add_model(d, n["model"], RB_, [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1], tmapn, light=(character_bake(datp, name, idx-bone0) and "nolight" not in opts and not source_lighting), cache=vcache, bindm=bm, bindm_inv=minv(bm), owner=idx-bone0, source_material=source_material,source_environment=("source-environment" in opts),source_lighting=source_lighting,retain_lighting=(2 if d[:4]==b'PLAY' else 0) if 'lighting-sidecar' in opts else None)
         if effect_blend is not None:
             for batch in bld.batches[b0:]:
                 batch[5] |= 16 | (effect_blend[0]<<5) | (effect_blend[1]<<8)
@@ -268,13 +270,9 @@ for ti in sorted(bld.used):
     cap = TEXMAX_OVERRIDES.get(ti, TEXMAX)
     while max(w, h) > cap: w //= 2; h //= 2
     w = max(w, 16); h = max(h, 8); im = im.resize((w, h), Image.LANCZOS); has_alpha = im.getextrema()[3][0] < 255
-    q = im.quantize(256, method=Image.Quantize.FASTOCTREE); pal = q.getpalette("RGBA") or q.getpalette(); clut = bytearray()
-    for i in range(256):
-        if pal and (i*4+3) < len(pal): r, g, b, a = pal[i*4:i*4+4]
-        elif pal and (i*3+2) < len(pal): r, g, b = pal[i*3:i*3+3]; a = 255
-        else: r = g = b = a = 0
-        clut += bytes((r, g, b, a))
-    alignb(pix); oc = len(pix); pix += clut; alignb(pix); op = len(pix); pix += swizzle8(q.tobytes(), w, h)
+    from texture_palette import quantize_rgba
+    clut, indexed_pixels = quantize_rgba(im)
+    alignb(pix); oc = len(pix); pix += clut; alignb(pix); op = len(pix); pix += swizzle8(indexed_pixels, w, h)
     tindex[ti] = len(tex_recs); tex_recs.append([w, h, 1 if has_alpha else 0, oc, op])
 batches = []
 for vo, io, nv, ni, tex, fl in bld.batches:

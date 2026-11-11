@@ -243,6 +243,23 @@ static int source_circle(const StageRenderRecord *r,const float eye[3],float fx,
     float dx=r->position[0]-eye[0]-fx*offset,dz=r->position[2]-eye[2]-fz*offset;
     return dx*dx+dz*dz<radius*radius;
 }
+int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3])
+{
+    if(source_render.owner!=s || !source_render.qualification_valid || sector>=source_render.h->sectors)return 0;
+    if(source_render.qualification_restrict && !(source_render.sector_mask[sector/32]&(1u<<(sector%32))))return 0;
+    if(!source_ranges || !source_render.view_valid)return 1;
+    float fx=source_render.forward[0],fz=source_render.forward[2],length=sqrtf(fx*fx+fz*fz);
+    if(length>.001f){fx/=length;fz/=length;}
+    unsigned slot=source_render.h->stage==5?0:1;
+    float dx=position[0]-source_render.eye[0]-fx*source_render.center[slot];
+    float dz=position[2]-source_render.eye[2]-fz*source_render.center[slot];
+    if(dx*dx+dz*dz>=source_render.radius[slot]*source_render.radius[slot])return 0;
+    if(source_render.h->stage==5) {
+        float d2=0;for(unsigned k=0;k<3;k++){float d=position[k]-source_render.eye[k];d2+=d*d;}
+        if(d2>=400.f*400.f)return 0;
+    }
+    return 1;
+}
 void stage_render_background(Stage *s,int visible)
 {if(source_render.owner==s && source_render.background_visible!=(visible!=0)){
  stage_prepared_forget();source_render.background_visible=visible!=0;}}

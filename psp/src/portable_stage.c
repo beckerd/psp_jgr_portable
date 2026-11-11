@@ -137,7 +137,7 @@ typedef struct {
  FILE *sections[7];JgrModelCache *model;unsigned objects,batches,vertices,indices,textures;
  uint16_t *remap;unsigned char *used;JgrJgcTexture *tex;
  double low[3],high[3],*points;unsigned npoints,capacity;unsigned root_list;
- unsigned city,ground;JgrModelLight light;const double *post,*lighting;
+ unsigned city,ground;const double *post,*lighting;
  unsigned char *node_flags;
  Owner *owners;unsigned nowners,owner_capacity,record,object_flags,force_list,near_objects;
  Origin *origins;unsigned origin_capacity;uint32_t root;unsigned origin_kind;
@@ -289,7 +289,10 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  unsigned list=s->root_list;for(unsigned i=0;!s->force_list&&i<s->nnodes;i++)if(s->nodes[i].node==node->address){list=s->nodes[i].list;break;}
  uint16_t map[128];for(unsigned i=0;i<128;i++)map[i]=(list<s->nlists && i<s->lists[list].count && s->lists[list].map[i]!=0xffff)?s->lists[list].map[i]:s->ntex;
  JgrModelOptions o;jgr_model_options_default(&o);o.owner=-1;o.cache_vertices=0;o.texture_count=s->ntex+1;o.texture_map=map;o.texture_slots=128;memcpy(o.matrix,matrix,sizeof o.matrix);
- if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.baked_light=s->stage==1?&s->light:NULL;o.post_matrix=s->post;}
+ /* World banks retain authored material/vertex colours. Normal-based
+  * lighting is a character conversion policy, never a city/prop bake. */
+ o.light=0;
+ if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.post_matrix=s->post;}
  if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;
  if(s->city==4){o.light=0;o.source_material=1;o.baked_light=NULL;}
  double lm[16];if(s->lighting){jgr_model_multiply(lm,s->lighting,matrix);o.light_matrix=lm;}
@@ -558,7 +561,6 @@ static int city_geometry(Stage *s)
 {
  static const unsigned sectors[7]={0,63,114,46,0,71,81};
  Placements p={0},groups={0};int result=-1;unsigned words_=s->source.size/4;s->node_flags=calloc(words_,1);if(!s->node_flags)return -1;
- if(s->stage==1&&jgr_model_baked_light(s->disc,&s->light))return -1;
  for(uint32_t at=SB;valid_data(s,at,53);at+=4) {
   uint32_t ev=dw(s,at),model=dw(s,at+4),child=dw(s,at+44),sib=dw(s,at+48);
   if(ev>0xffff||(!model&&!child&&!sib)||(model&&!dataptr(s,model))||(child&&!dataptr(s,child))||(sib&&!dataptr(s,sib)))continue;
@@ -665,7 +667,6 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  }
  jgr_stage_stats_phase(JGR_STAGE_PHASE_GEOMETRY);
  if(city==3||city==4){
-  if(stage==1&&city==3&&jgr_model_baked_light(disc,&s.light))goto done;
   s.force_list=1;
   if(prop_count>32768||(!props&&prop_count))goto done;
   for(unsigned i=0;i<prop_count;i++){

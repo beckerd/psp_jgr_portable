@@ -63,8 +63,9 @@ def finish(tree):
     im=images[1];w,ht=im.size
     while max(w,ht)>256:w//=2;ht//=2
     w=max(w,16);ht=max(ht,8);im=im.resize((w,ht),Image.LANCZOS)
-    q=im.quantize(256,method=Image.Quantize.FASTOCTREE);pal=q.getpalette('RGBA')
-    unused=(w,ht,int(im.getextrema()[3][0]<255),0,bytes((pal+[0]*1024)[:1024]),swizzle8(q.tobytes(),w,ht))
+    from texture_palette import quantize_rgba
+    clut,indexed_pixels=quantize_rgba(im)
+    unused=(w,ht,int(im.getextrema()[3][0]<255),0,clut,swizzle8(indexed_pixels,w,ht))
     old_to_new={35:23,23:34,34:35};ordered=list(textures)
     for old,new in old_to_new.items():ordered[new]=textures[old]
     ordered[24]=unused

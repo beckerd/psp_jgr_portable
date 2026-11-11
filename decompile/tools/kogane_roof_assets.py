@@ -47,7 +47,7 @@ def repair(bank):
     builder=nl.JgsBuilder()
     for node,m in nl.walk_tree(source.data,root,SB,matrix):
      if node['model'] and not node['ev']&8:
-      builder.add_model(source.data,node['model'],SB,m,lambda slot:mapping[slot],post_transform=correction)
+      builder.add_model(source.data,node['model'],SB,m,lambda slot:mapping[slot],post_transform=correction,light=False)
     built.append(builder)
    before,after=built;first,count=ids[lod*2:lod*2+2]
    assert len(before.objs)==len(after.objs)==count

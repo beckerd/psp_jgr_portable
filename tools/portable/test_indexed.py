@@ -10,6 +10,8 @@ import unittest
 from PIL import Image
 
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'decompile/tools'))
+from texture_palette import quantize_rgba
 class CacheStats(C.Structure):
     _fields_=[('bytes',C.c_size_t)]+[(name,C.c_uint) for name in ('entries','hits','builds','evictions')]
 BRIDGE='''#include "portable_indexed.h"
@@ -53,12 +55,12 @@ class Indexed(unittest.TestCase):
         self.assertTrue(resized)
         try:self.assertEqual(C.string_at(resized,w*h*4),target.tobytes())
         finally:self.native.release(resized)
-        q=target.quantize(256,method=Image.Quantize.FASTOCTREE);p=q.tobytes()
+        palette,p=quantize_rgba(target)
         swizzled=b''.join(p[(y+dy)*w+x:(y+dy)*w+x+16]
             for y in range(0,h,8) for x in range(0,w,16) for dy in range(8))
         output=self.work/'texture.bin';buffer=C.create_string_buffer(pixels)
         self.assertEqual(self.native.texture(buffer,sw,sh,w,h,str(output).encode()),0)
-        expected=bytes(q.getpalette('RGBA'))+swizzled
+        expected=palette+swizzled
         self.assertEqual(output.read_bytes(),expected)
         memory=C.create_string_buffer(len(expected));flags=C.c_uint();buffer=C.create_string_buffer(pixels)
         self.assertEqual(self.native.jgr_indexed_memory(buffer,sw,sh,w,h,memory,len(memory),C.byref(flags)),0)

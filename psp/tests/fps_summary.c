@@ -9,7 +9,11 @@
 #include "fps_render_detail.h"
 #include "stage.h"
 #include "charanim.h"
+#include "level_shadow_draw.h"
 static char output[32768];static unsigned used,clock_reads,snapshots;
+static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
+void level_shadow_draw_profile(LevelShadowProfile *out)
+{*out=shadow_work;memset(&shadow_work,0,sizeof shadow_work);shadow_snapshots++;}
 static StageProfile stage_work;
 static StagePrepareProfile prepare_work;
 static StageDistanceProfile distance_work;
@@ -76,11 +80,19 @@ int main(void)
     memset(&distance_work,0xff,sizeof distance_work);
     StageProfile before_stage=stage_work;StagePrepareProfile before_prepare=prepare_work;
     StageDistanceProfile before_distance=distance_work;
+    memset(&shadow_work,0xff,sizeof shadow_work);
+    shadow_work.timed_frames=2;shadow_work.prepare_us=400;shadow_work.submit_us=100;
     assert(!runtime_verbose);runtime_log_deferred=1;runtime_log("gameplay event\n");
     assert(!used && !snapshots && !clock_reads);
     char batch[LOG_BATCH_SIZE];log_batch=batch;runtime_log_checkpoint("pause");
     assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
     assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
+    const char *shadow_line=strstr(output,"SHADOW_SUMMARY reason=pause");assert(shadow_line);
+    const char *shadow_end=strchr(shadow_line,'\n');assert(shadow_end && shadow_end-shadow_line<512);
+    const char *shadow_tail=strstr(shadow_line,"gpu_time_included=0");assert(shadow_tail && shadow_tail<shadow_end);
+    assert(strstr(shadow_line,"sampled=2 period=32 prepare_sample_ms=0.200 submit_cpu_sample_ms=0.050"));
+    assert(strstr(shadow_line,"actor_passes_skipped=4294967295 overflow=4294967295"));
+    assert(shadow_snapshots==1 && !shadow_work.frames && !shadow_work.prepare_us);
     const char *tags[]={"CITY_PLAN_TOTALS","STAGE_RENDER_TOTALS","STAGE_VERTEX_TOTALS","STAGE_CULL_TOTALS",
         "STAGE_PROP_TOTALS","CITY_PREP_TOTALS","CITY_PREP_REUSE_TOTALS","CITY_REPLAY_TOTALS","CITY_DISTANCE_TOTALS","CITY_FRUSTUM_TOTALS"};
     for(unsigned i=0;i<sizeof tags/sizeof *tags;i++) {
@@ -101,8 +113,10 @@ int main(void)
     assert(!runtime_log_queue.used && !log_batch_used && !clock_reads);
     unsigned before=used;runtime_log_checkpoint("exit");
     assert(!strstr(output+before,"FPS_FRAME_SUMMARY") && snapshots==14);
+    assert(strstr(output+before,"sampled=0 period=32 prepare_sample_ms=0.000 submit_cpu_sample_ms=0.000"));
+    assert(shadow_snapshots==2);
     before=used;logfd=-1;runtime_log_checkpoint("unavailable");
-    assert(used==before && snapshots==14);logfd=1;
+    assert(used==before && snapshots==14 && shadow_snapshots==2);logfd=1;
     /* Safe-point time and the first resumed presentation remain excluded. */
     runtime_log_deferred=1;now+=2000000;present(1,now);now+=40000;present(1,now);
     fps_profile_summary(0,&s);assert(s.frames==125 && s.worst_us==100001);

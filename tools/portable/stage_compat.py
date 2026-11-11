@@ -37,7 +37,7 @@ def restore(tree):
         for lod,root_table in enumerate((near,far)):
             root=source.words(root_table+record['pid']*4)[0];builder=nl.JgsBuilder();mapping=texmap[str(root-SB)]
             for node,m in nl.walk_tree(source.data,root,SB,old):
-                if node['model'] and not node['ev']&8:builder.add_model(source.data,node['model'],SB,m,lambda slot:mapping[slot])
+                if node['model'] and not node['ev']&8:builder.add_model(source.data,node['model'],SB,m,lambda slot:mapping[slot],light=False)
             first,count=records[record['address']][lod*2:lod*2+2]
             if count!=len(builder.objs):raise ValueError('Roof provenance object count changed')
             for local,oid in enumerate(range(first,first+count)):

@@ -1,5 +1,8 @@
 #ifndef CHARANIM_H
 #define CHARANIM_H
+/* Optional gameplay receiver marker. Disabled outside the scoped city
+   shadow pass; additive/depthless art must never mark background pixels. */
+void chars_shadow_receiver(void (*hook)(int opaque));
 #include "diagnostics.h"
 #include "player_light.h"
 /* JGC1: legacy single-bone batches. JGC2: owner-local vertices permit Ninja

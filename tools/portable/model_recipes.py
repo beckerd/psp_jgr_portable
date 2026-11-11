@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
+from model_lighting import character_bake
 
 MAGIC = b'JGRJGC1\0'
 HEADER = struct.Struct('<8s6I')
@@ -133,6 +134,8 @@ def recipe(specs, options=None):
         lighting = int(extra.get('lighting', 0))
         if lighting not in (0, 1, 2) or (lighting and not flags & 8):
             raise ValueError('Invalid original lighting mode')
+        if not lighting and not character_bake(parts[1], parts[0]):
+            flags &= ~1
         blend = 0
         if 'blend' in extra:
             values = [int(v) for v in extra['blend'].split(',')]

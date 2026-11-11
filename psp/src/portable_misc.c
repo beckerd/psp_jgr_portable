@@ -95,10 +95,12 @@ static int hud_motion(JgrDisc *d,const char *name,FILE *out)
 }
 #include "portable_misc_final.inc"
 #include "portable_misc_extra.inc"
+#include "portable_misc_shadows.inc"
 int jgr_misc_known(const char *name)
 {
  static const char *names[]={"gamehud.bin","spraydigits.bin","tabanfx.bin","failurehud.bin","policehud.bin","finaltagmask.bin","finalcoll.bin","finalbosscoll.bin","finalcollapse.bin","garageshadow.bin","skatetrails.bin","enemyaudio.bin","rivaltag0.bin","rivaltag1.bin","rivaltag2.bin","rivaltag3.bin","rivaltag4.bin"};
  if(!name)return 0;
+ if(!strcmp(name,"playershadows.bin")||(!strncmp(name,"shadows",7)&&strlen(name)==12&&name[7]>='1'&&name[7]<='6'&&!strcmp(name+8,".bin")))return 1;
  if(jgr_hardware_known(name))return 1;
  for(unsigned i=0;i<sizeof names/sizeof names[0];i++)if(!strcmp(name,names[i]))return 1;
  return 0;
@@ -106,6 +108,8 @@ int jgr_misc_known(const char *name)
 int jgr_misc_convert(JgrDisc *d,const char *name,FILE *out)
 {
  if(!d||!out||!jgr_misc_known(name))return -1;
+ if(!strcmp(name,"playershadows.bin"))return player_shadows(d,out);
+ if(!strncmp(name,"shadows",7))return city_shadows(d,(unsigned)(name[7]-'0'),out);
  if(!strcmp(name,"gamehud.bin")||!strcmp(name,"spraydigits.bin")||!strcmp(name,"tabanfx.bin"))return hud_texture(d,name,out);
  if(!strcmp(name,"failurehud.bin")||!strcmp(name,"policehud.bin"))return hud_motion(d,name,out);
  if(!strcmp(name,"finaltagmask.bin"))return final_mask(d,0,out);

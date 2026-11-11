@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,8 @@ class DetachedSignOffsets(unittest.TestCase):
             reports = json.loads((directory/'proof.json').read_text())
             self.assertEqual([len(r['panels']) for r in reports], [0, 0, 43, 0, 0])
             city = reports[2]
-            self.assertEqual(city['key'], 0x682b3d1c)
+            self.assertEqual(city['key'], struct.unpack_from('<I',
+                (self.assets/'stage3.jvo').read_bytes(), 12)[0])
             self.assertEqual(sum(p['offset'] == .5 for p in city['panels']), 41)
             self.assertEqual({p['batch'] for p in city['panels'] if p['offset'] == 2.25}, {1911, 1912})
             for p in city['panels']:

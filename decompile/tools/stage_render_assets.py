@@ -315,7 +315,7 @@ def bake(stage,input_path,output_dir):
     if new[4]!=0xffff:
      assert new[4] not in tex_ids or tex_ids[new[4]]==old[4]
      tex_ids[new[4]]=old[4]
- nl.MAXEDGE=120.;nl.BAKED_LIGHT='shibuya' if stage==1 else None
+ nl.MAXEDGE=120.;nl.BAKED_LIGHT=None
  def mapped(mapping,slot):
   assert mapping is not None and slot<len(mapping) and mapping[slot]>=0,('unresolved source texture',stage,slot,hex(off),tag,pid,hex(node['addr']))
   return mapping[slot]
@@ -330,7 +330,7 @@ def bake(stage,input_path,output_dir):
    for node,m in nodes:
     if node['model'] and not node['ev']&8:
      mapping=fullmap.get(node['addr']-SB,fullmap.get(off))
-     temp.add_model(source.data,node['model'],SB,m,lambda s: mapped(mapping,s),twosided=(tag=='F'),post_transform=post,light_matrix=nl.mmul(light_transform,m) if light_transform is not None else None)
+     temp.add_model(source.data,node['model'],SB,m,lambda s: mapped(mapping,s),twosided=(tag=='F'),post_transform=post,light_matrix=nl.mmul(light_transform,m) if light_transform is not None else None,light=False)
    for t in temp.objs:
     assert cursor<len(object_ids),(stage,off,cursor,len(object_ids))
     oid=object_ids[cursor];cursor+=1;o=objects[oid];tn=struct.unpack('<4f4I',t)
@@ -359,7 +359,7 @@ def bake(stage,input_path,output_dir):
    for node,m in tree(source,farroot,matrix):
     if not node['model'] or node['ev']&8:continue
     mapping=rootlist
-    far.add_model(source.image,node['model'],EB,m,lambda s:mapped(mapping,s),twosided=(tag=='F'),post_transform=post,light_matrix=nl.mmul(light_transform,m) if light_transform is not None else None)
+    far.add_model(source.image,node['model'],EB,m,lambda s:mapped(mapping,s),twosided=(tag=='F'),post_transform=post,light_matrix=nl.mmul(light_transform,m) if light_transform is not None else None,light=False)
    reuse_far_textures(record['address'],n0)
    entry['far_count']=len(far.objs)-n0
    far.record_ids += [ri]*entry['far_count'];map_far += [[farroot-SB,'far',1]]*entry['far_count']
@@ -375,7 +375,7 @@ def bake(stage,input_path,output_dir):
     handler_roots.add(root-SB)
     n0=len(far.objs);ri=len(records)
     for node,m in tree(source,root,nl.placement_matrix(record['pos'],record['ang'])):
-     if node['model'] and not node['ev']&8:far.add_model(source.image,node['model'],EB,m,lambda slot:mapped(mapping,slot))
+     if node['model'] and not node['ev']&8:far.add_model(source.image,node['model'],EB,m,lambda slot:mapped(mapping,slot),light=False)
     reuse_far_textures(record['address'],n0)
     count=len(far.objs)-n0
     records.append(dict(near_first=0,near_count=0,far_first=no+n0,far_count=count,pos=record['pos'],
@@ -391,7 +391,7 @@ def bake(stage,input_path,output_dir):
    matrix=nl.mmul(nl.placement_matrix(record['pos'],record['ang']),nl.mscale(*record['scale']))
    n0=len(far.objs);ri=len(records)
    for node,m in tree(source,root,matrix):
-    if node['model'] and not node['ev']&8:far.add_model(source.image,node['model'],EB,m,lambda slot:mapped(mapping,slot))
+    if node['model'] and not node['ev']&8:far.add_model(source.image,node['model'],EB,m,lambda slot:mapped(mapping,slot),light=False)
    reuse_far_textures(record['address'],n0)
    count=len(far.objs)-n0
    records.append(dict(near_first=0,near_count=0,far_first=no+n0,far_count=count,pos=record['pos'],
@@ -413,8 +413,9 @@ def bake(stage,input_path,output_dir):
   im=images[tex];w,h=im.size
   while max(w,h)>128:w//=2;h//=2
   w=max(16,w);h=max(8,h);im=im.resize((w,h),nl.Image.Resampling.LANCZOS)
-  q=im.quantize(256,method=nl.Image.Quantize.FASTOCTREE);pal=q.getpalette('RGBA');clut=bytes((pal+[0]*1024)[:1024])
-  tex_ids[tex]=nt+len(extra);extra.append(((w,h,int(im.getextrema()[3][0]<255),0),clut+nl.swizzle8(q.tobytes(),w,h)))
+  from texture_palette import quantize_rgba
+  clut,indexed_pixels=quantize_rgba(im)
+  tex_ids[tex]=nt+len(extra);extra.append(((w,h,int(im.getextrema()[3][0]<255),0),clut+nl.swizzle8(indexed_pixels,w,h)))
  output_dir.mkdir(parents=True,exist_ok=True);out=output_dir/f'stage{stage}.jgs'
  # 031110 places its two-entry panorama bank through 105e58. The legacy
  # generic root scan missed this short prototype table and exported the

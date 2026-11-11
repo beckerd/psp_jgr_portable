@@ -45,5 +45,5 @@ static const StageSignOffset stage3_detached_offsets[]={
     {1177,2115,0,0,0,10,0.50f},
 };
 static const StageSignSet stage_detached_sets[]={
-    {0x682b3d1cu,43,stage3_detached_offsets},
+    {0xff919a5eu,43,stage3_detached_offsets},
 };

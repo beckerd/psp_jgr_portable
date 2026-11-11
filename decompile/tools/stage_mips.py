@@ -98,20 +98,11 @@ at least 16x8 and never depend on its codebook-corner interpretation.
 
 
 def base_payload(image, size):
-    """Reproduce ninjalib.write_jgs exactly, for source identity only."""
+    """Reproduce the setup palette, for source identity only."""
+    from texture_palette import quantize_rgba
     image = image.resize(size, Image.Resampling.LANCZOS)
-    q = image.quantize(256, method=Image.Quantize.FASTOCTREE)
-    pal = q.getpalette('RGBA') or q.getpalette()
-    clut = bytearray()
-    for i in range(256):
-        if pal and i*4+3 < len(pal):
-            pixel = pal[i*4:i*4+4]
-        elif pal and i*3+2 < len(pal):
-            pixel = [*pal[i*3:i*3+3], 255]
-        else:
-            pixel = [0, 0, 0, 0]
-        clut.extend(pixel)
-    return bytes(clut) + swizzle8(q.tobytes(), *size)
+    palette, pixels = quantize_rgba(image)
+    return palette + swizzle8(pixels, *size)
 
 
 def quantize_mip(image, palette):

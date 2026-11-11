@@ -60,8 +60,11 @@ def run(args):
     pixels=b''.join(bytes((i*13%256,i*31%256,i*7%256,i*19%256)) for i in range(128*128))
     (game/'texture-source.rgba').write_bytes(struct.pack('<4I',128,128,64,64)+pixels)
     im=Image.frombytes('RGBA',(128,128),pixels).resize((64,64),Image.Resampling.LANCZOS)
-    q=im.quantize(256,method=Image.Quantize.FASTOCTREE);p=q.tobytes()
-    expected=bytes(q.getpalette('RGBA'))+b''.join(p[(y+dy)*64+x:(y+dy)*64+x+16]
+    import sys
+    sys.path.insert(0,str(ROOT/'decompile/tools'))
+    from texture_palette import quantize_rgba
+    palette,p=quantize_rgba(im)
+    expected=palette+b''.join(p[(y+dy)*64+x:(y+dy)*64+x+16]
         for y in range(0,64,8) for x in range(0,64,16) for dy in range(8))
     first=boot(args.emulator.resolve(),root,game,'first',args.timeout)
     assert first['status']==0,first

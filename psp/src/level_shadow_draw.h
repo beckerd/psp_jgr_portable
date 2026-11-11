@@ -1,0 +1,18 @@
+#ifndef JGR_LEVEL_SHADOW_DRAW_H
+#define JGR_LEVEL_SHADOW_DRAW_H
+#include "level_shadow.h"
+#ifndef JGR_LEVEL_SHADOWS
+#define JGR_LEVEL_SHADOWS 1
+#endif
+typedef struct {unsigned frames,city_meshes,player_meshes,triangles,clipped_triangles,bytes,draws,prepare_us,submit_us,overflow,timed_frames,actor_skips;} LevelShadowProfile;
+/* Every frame owns its packets in the existing GU arena. Prepare once;
+   opaque receivers use city+player, actor receivers use city alone. */
+void level_shadow_draw_begin(const float view[16],const float projection[16]);
+void level_shadow_draw_prepared(void);
+void level_shadow_draw_capture(void *player,const float (*)[3],unsigned,const uint16_t *,unsigned);
+void level_shadow_draw_world(void);
+void level_shadow_draw_receivers_begin(void);
+void level_shadow_draw_receiver(int opaque);
+void level_shadow_draw_receivers_end(void);
+void level_shadow_draw_profile(LevelShadowProfile *);
+#endif

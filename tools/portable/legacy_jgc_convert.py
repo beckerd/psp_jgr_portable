@@ -10,6 +10,7 @@ JGC1 layout (LE, 16-byte aligned sections):
   motion {u32 nframes; u32 chan0}  chan (per bone) {u32 npos, off_pos, nang, off_ang, nscl, off_scl}  pos/scl key f32[3] (12 B), ang key s16[3] (6 B)
   NAME:dat:txr:x,y,z,yaw:rawat:BASE:ROOTADDR:MOTADDR = raw image with explicit NJS_OBJECT root and motion header {nframes<<16|type, mdata*} (title logo bank)"""
 import struct, sys, os, math, collections
+from model_lighting import character_bake
 sys.path.insert(0, os.path.dirname(__file__))
 from legacy_ninjalib import *
 import legacy_ninjalib as ninjalib
@@ -112,7 +113,7 @@ for spec in args[1:]:
         b0 = len(bld.batches)
         ordn = len(order) - 1; ntl = node_tex[ordn] if ordn < len(node_tex) and node_tex[ordn] else None
         tmapn = (lambda s, t0=tex0, nt=ntex, L=ntl: t0 + (L[s] if s < len(L) else L[0])) if ntl else (lambda s, t0=tex0, nt=ntex: t0 + min(s, nt - 1))
-        if n["model"]: bld.add_model(d, n["model"], RB_, [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1], tmapn, light=("nolight" not in opts), cache=vcache, bindm=bm, bindm_inv=minv(bm))
+        if n["model"]: bld.add_model(d, n["model"], RB_, [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1], tmapn, light=(character_bake(datp, name, idx-bone0) and "nolight" not in opts), cache=vcache, bindm=bm, bindm_inv=minv(bm))
         bones.append([par, n["ev"], n["pos"], n["ang"], n["scl"], b0, len(bld.batches) - b0])
         if n["sib"]: stack.append((n["sib"], par))
         if n["child"]: stack.append((n["child"], idx))
@@ -147,13 +148,9 @@ for ti in sorted(bld.used):
     if "texwhite" in opts: im = Image.merge("RGBA", (Image.new("L", im.size, 255),) * 3 + (im.convert("RGBA").split()[3],))   # alpha-mask textures (title copyright: black texels drawn white by the DC)
     while max(w, h) > int(opts.get("texmax",128)): w //= 2; h //= 2
     w = max(w, 16); h = max(h, 8); im = im.resize((w, h), Image.LANCZOS); has_alpha = im.getextrema()[3][0] < 255
-    q = im.quantize(256, method=Image.Quantize.FASTOCTREE); pal = q.getpalette("RGBA") or q.getpalette(); clut = bytearray()
-    for i in range(256):
-        if pal and (i*4+3) < len(pal): r, g, b, a = pal[i*4:i*4+4]
-        elif pal and (i*3+2) < len(pal): r, g, b = pal[i*3:i*3+3]; a = 255
-        else: r = g = b = a = 0
-        clut += bytes((r, g, b, a))
-    alignb(pix); oc = len(pix); pix += clut; alignb(pix); op = len(pix); pix += swizzle8(q.tobytes(), w, h)
+    from texture_palette import quantize_rgba
+    clut, indexed_pixels = quantize_rgba(im)
+    alignb(pix); oc = len(pix); pix += clut; alignb(pix); op = len(pix); pix += swizzle8(indexed_pixels, w, h)
     tindex[ti] = len(tex_recs); tex_recs.append([w, h, 1 if has_alpha else 0, oc, op])
 batches = []
 for vo, io, nv, ni, tex, fl in bld.batches:

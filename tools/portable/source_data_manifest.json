@@ -25,13 +25,13 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "ce052c611471a22c44de4db704d96ea5f97527a3f0ca83b42d46e180856d3089",
+      "sha256": "e1b21055b3685c19bc8c3963c7d266fe8b6e5b95ec595ed477990e18b05ad0ed",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "92228833024bcd58255dbba94f634d3841f987aba46691142b50900469f6df8c",
+      "sha256": "982d1438d67ef084a66b6403697fe1f4c3ae62ecdfc60f1bb5b97ac19e63f87e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -85,7 +85,7 @@
     },
     {
       "path": "psp/src/audio_job.c",
-      "sha256": "34f88f7493581078ae3cadf439892a30c4b4b712208632ff104e869902f4ac5c",
+      "sha256": "68f8f69fd8deee771c0255a683ab9ac4c6e5833e9aa4f3a213a900ea4cb052ac",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -103,19 +103,19 @@
     },
     {
       "path": "psp/src/audio_manager.inc",
-      "sha256": "cf619aa196bfbcfc8c3ef4bdd41bd28f98985af5634a491877578c9a763e97f3",
+      "sha256": "f4a6fcc452abf68a865f0d5239759922e289998b008c776537b22faed542a9b0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/audio_me.c",
-      "sha256": "0e1585522c802e6974a2ebd39c7f35bc1e956d262ebd625eb00086cac6cebb12",
+      "sha256": "7358d7ac3d44619ce819e6c3c53dd8c8d2868855b68d5b9e558499e6237af9ee",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/audio_me.h",
-      "sha256": "5aec29526d334db1c394767c667aa180bedd6d5b1054ccff5a9932d32dc927d0",
+      "sha256": "56633a2865d37d38ee90ec4c17e20c9f2aa275e4e5e6c6873149b6d56353d5e3",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -133,7 +133,7 @@
     },
     {
       "path": "psp/src/audio_mix.h",
-      "sha256": "cd8161d731353f5088f761998d4d22bb39e7513fee3ec4e731790f2ca5c9da55",
+      "sha256": "34e95cac8b9848d8df1b58f50cb8ad93a10f0aa9f4b5a2999f081dfeba823cd2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -234,7 +234,7 @@
     },
     {
       "path": "psp/src/benten_crane.c",
-      "sha256": "5fcc14f5534f3c5cd2f5c63c1c6e26595119f29057b9b1062c31038adc0b21fb",
+      "sha256": "faaa5254b4ace10350456d28384d4ec761d7b5dcdb725f68c208cd6da2559298",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -300,7 +300,7 @@
     },
     {
       "path": "psp/src/benten_train.c",
-      "sha256": "b70698fc5d07e97667e180529de1b7af699221eee1c87c51cdee22cdd03610eb",
+      "sha256": "c9438ee1442e3e3f3faf9e2520cddc7f4b6bae9050ad86ced7cb5aa9630f51bc",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -412,7 +412,7 @@
     },
     {
       "path": "psp/src/burning_combat.inc",
-      "sha256": "17902f080661d985b0a71bdc672580c2c902960c5555aeb6e35df96edf8e27dd",
+      "sha256": "c7c036443ca268bf1d6f44308410fd36b91d0d4a576f64dfb7a03af864fbddcd",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -454,7 +454,7 @@
     },
     {
       "path": "psp/src/canplay.c",
-      "sha256": "5dec88f6f38bb58955202cb307b6aa40a17abec6a5b018643f976f67bafdb6d3",
+      "sha256": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -509,7 +509,7 @@
     },
     {
       "path": "psp/src/char_arrow.inc",
-      "sha256": "a635ba1c76d008cb02217413be63a68b6042b08130b3fbec578e824df8995378",
+      "sha256": "d72223a47f21fcbe92f1bdf7004211cbaaf9ce4e1f2361f0f792787414d201f5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -557,13 +557,13 @@
     },
     {
       "path": "psp/src/char_lod.inc",
-      "sha256": "e0ac24a474049adc9186ccd31d40ebff21758a214f0793d77778ca03af7649f7",
+      "sha256": "75ce5812729c15572513522ced0c5d8aa68ca3c2feaabc2e1e41ac801ac070ee",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/char_material_cache.inc",
-      "sha256": "53f49ab5e007cbfadf5c7c03aeb0f7933044fc122fb85f075a8cd35e3cdcc22b",
+      "sha256": "393397ed28ae655f67b8b17a5468f91e005a46f39daeaed89cbc2910708718df",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -581,13 +581,13 @@
     },
     {
       "path": "psp/src/char_ped_shared.inc",
-      "sha256": "7ab709f203ff990fc99b9e223b07800e9a530458511152902cbf0488b64fe09f",
+      "sha256": "5bbb1fe7ff47aeee765c6d08e98b20305d58377cded9ffff6af0efb1ac6bae31",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/char_preparation.inc",
-      "sha256": "dab1bfd9bfcd18c22d98678ce083446a9fa4f4b04f14a801e59efaff69c1b5b3",
+      "sha256": "4a8d73b224a5de3d0070759169951ce3da9d69f71ae4528462d4ed590b46d1d6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -617,31 +617,31 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "ba87c8250008d135a2ddad34d8f81e055616044ace3da9083a149353c3995a67",
+      "sha256": "2682dd00b2f2d96e0396f7733cf4694c7521b0ed1f2319026c071c47c17f0dbe",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "8b5283250edfb4731aa01a8a5ed5603c426e83a84b6076b3617fae4ab0bda05a",
+      "sha256": "3ca64a29d5f4c157a4f1dba286db35467c69f0b25e6aa6d14053c4da649aefcf",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charpose.c",
-      "sha256": "ea956605cd819d75f565f7cece3182d846ed9cdfcc6cee5ad7d68ee9001a76d8",
+      "sha256": "b8646c4d9dee9345828d8007c3ee9a4a65d1ff415179710a5f5088d00a9e9c43",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charpose.h",
-      "sha256": "3816a29be9499478f976bee4267ed971d7669c7058a03c954e6594e4711a99cb",
+      "sha256": "b4c8f653783095eb49f4af4e7ac9153f4d07abd17b149d1ec386f0d12cb72ce2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/city_openings.c",
-      "sha256": "64b92892d7e6f389ba42af744090fa2111380b8c5551ed08c6909b77b7658443",
+      "sha256": "9fca2548549e2e790458f986123d7e56b096ac4c50b3d2a83f367846009a81e0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -653,7 +653,7 @@
     },
     {
       "path": "psp/src/city_profile.h",
-      "sha256": "97291a4efd5ce6e41bd3b71216cb82d9c9a442ce9358b563324961505141da35",
+      "sha256": "01b7bad0de3aabc0ae0b03f9ca4c7a0a2f382520e6a5e9aaf22c0085b7b2c56b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -672,25 +672,25 @@
     },
     {
       "path": "psp/src/citysky.h",
-      "sha256": "6d9de15c0cc275b3156a0a8e354bbb94bf4e9554a6cc9a01078df950b8d16e25",
+      "sha256": "46f4bdf219c382bd637c25a7c826ac04cbfaf5503e96ef184af26747dce4922b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/citysprayfixture.h",
-      "sha256": "78220c38a21d4b3d907770a8d4d3b469018dd08e5418e805fe8a648d2cfdf600",
+      "sha256": "b096cb33d04ad8d6af2786767141e4cc25828baaa68281e064b9b56b4b658ea1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/citytags.c",
-      "sha256": "7fb53644b6afb56b31e44c48d5720c04632a6ce1dcf28c5b1805cc02a399148c",
+      "sha256": "ad0c9d1d3bdebae94515043a3079dc3fb77498afc83dcadf1aca67f0b9bd09b0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/citytags.h",
-      "sha256": "69f367da41c46f06fa6ee7149d02fe24f7e64603f14a52909b4a77c332df33a8",
+      "sha256": "9ed286922087711d631c0eabf3dd3591cc67b0918d899e2c9e2aad5db84b17ef",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -702,7 +702,7 @@
     },
     {
       "path": "psp/src/clip_math.h",
-      "sha256": "2a93776696c428c278b8ed271dc66b624626e64a601b233498b09b57b4169137",
+      "sha256": "311456182c27faa8c5d8856165b4da6ebf6f83b4d55958ee927c3918805e9046",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -714,13 +714,13 @@
     },
     {
       "path": "psp/src/collide.c",
-      "sha256": "7c17f80524cb313844efdde87857afa33747ccf0491a0e57c2e644cd9d9caf36",
+      "sha256": "c08d646625e6b71de2f4f9b5286c74c9060e2f190c90bf941e7a2cfaf4a0e318",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/collide.h",
-      "sha256": "67cdaa08d84e08e09218ae32011ee621866009347b8143036ef90529de0ce084",
+      "sha256": "75964b1d36fbb9be838411f0f10d6c78781c71e18ac34639bf4b4fb7b396a9f9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -738,7 +738,7 @@
     },
     {
       "path": "psp/src/collision_reuse.h",
-      "sha256": "56b3b653ccd2718e4695aca7de3ad4095cb8a9669e3115e00b782330dd8ca132",
+      "sha256": "d182b7e422533c31ed9050e1aafbbf2d87479839d16216e079b62b166fd46509",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -790,7 +790,7 @@
     },
     {
       "path": "psp/src/crash.c",
-      "sha256": "7b4d308fc703dd6fbb240793235d6d917eed53a5a82218d5c69fd50b0c97d13a",
+      "sha256": "a8625fade3f08cc4d46f8f6884b4583bef02c8aea4ee2251290a3ddecf8f0adf",
       "kind": "portable_implementation",
       "review": "Native crash capture/reporting and bundled helper path selection; helper source is reviewed separately."
     },
@@ -814,7 +814,7 @@
     },
     {
       "path": "psp/src/crash_shared.h",
-      "sha256": "f98d077eea04fbd974163706d091773f6b702057b72ddb8d8ef107a17c71e2aa",
+      "sha256": "b5a2643b0bac0c856930e1f5d1ab065985e2427c8055bc24df8937bcfd1cfb93",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -850,7 +850,7 @@
     },
     {
       "path": "psp/src/diagnostics.h",
-      "sha256": "21450051e363b7ee0afda633f70bf823a676ba5ab08f485c890db5c52d93741c",
+      "sha256": "9550bfb0fcbe3a80e78a71bcae9abbcaed792f186898e97f301997aadf6198df",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -893,7 +893,7 @@
     },
     {
       "path": "psp/src/ending_flow.c",
-      "sha256": "76f9da0e2fd0b2c36697e96e0992ef38de0ca8ce54836b940c3f490b0bd18f87",
+      "sha256": "08004bcc5dfc781d4d3985e73c4fe947f9de6599fa16e0b0937dc9cbefedf75c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -942,7 +942,7 @@
     },
     {
       "path": "psp/src/enemy_audio.inc",
-      "sha256": "42e6f978360cf3d647548fd1eabe42ff52e6e6ce4e69d7e50edfd8c46d4b92a9",
+      "sha256": "12b0398433349f7187dd956066082a66a464beae95854cdd28e85d8cc084bcb9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1162,7 +1162,7 @@
     },
     {
       "path": "psp/src/event_audio.inc",
-      "sha256": "8d9b9d2e5e907a6fa3a03c610016a04e7268c859d90085ad8339994feccad675",
+      "sha256": "765a8510753b5dd63a06244bfbb3a7710bcfe1d969faaadf747c88ab23dabdb4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1355,7 +1355,7 @@
     },
     {
       "path": "psp/src/finalfixture.h",
-      "sha256": "16685b5f9af8f97cb5a2f5da1ba0ad04b2678f98c3badfa1ed37772335b27c1b",
+      "sha256": "961e5092363483406831ccb3d02bc3554e1391032b53f8246c41dfd4a0b4db7e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1520,7 +1520,7 @@
     },
     {
       "path": "psp/src/finaltags_draw.c",
-      "sha256": "a1dfd9ab2131c244837b1fc481b4a8c4c327f0ffca6fc6ce8a2d4ce0237fc4b0",
+      "sha256": "7e2e8127d71c790620d579dc9fd28e3d8d59e2287963dd82df16dd707e37da05",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1544,7 +1544,7 @@
     },
     {
       "path": "psp/src/font.c",
-      "sha256": "facfdcf20badb8bbf27e98e54203ad0fd9ddedd8dcc2b3501435cde86f753ac4",
+      "sha256": "38fd7c42b5c60b1ee45a47f50dc2d2d71703edafac8c0693df7373a950e7bde6",
       "kind": "portable_implementation",
       "review": "Port-authored ASCII-art fallback font and PSP rendering implementation; original game font is loaded from an external asset."
     },
@@ -1780,7 +1780,7 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "12906488548a477b89228574e2df35124f71b5aeed7156a83811261f8675e02d",
+      "sha256": "8c5eca1866c1b221d6c6ab77bf8b1939574b5c4cd92e715fab161cdee1f10f13",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1792,7 +1792,7 @@
     },
     {
       "path": "psp/src/garage_cast.c",
-      "sha256": "ea9bfeb7d932d9a42da72f7d8bf3d84a89a11506f305fd26c52d84dccc486284",
+      "sha256": "50e95c4582305821d93b7cd923c9c464ff52e2e6b697411a151a487346a3885c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1852,7 +1852,7 @@
     },
     {
       "path": "psp/src/garage_pending.c",
-      "sha256": "d0b83d9c33bf273b0e038747ba08830b9236aa394ec34eb54824af3567431413",
+      "sha256": "0e1a095b5fc7957067c629cd879296579e1f0f3c5f674070a561302a32d00f83",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2016,7 +2016,7 @@
     },
     {
       "path": "psp/src/garage_ui.h",
-      "sha256": "f3d89a8dd79c547e01b5854cf586ba8980ded72ef934de019b7c6b4a153a290d",
+      "sha256": "1d003dc7143a01e1775c32aabb6292bdc2669cdbe51698f7fb5858c8ec1517ac",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2059,7 +2059,7 @@
     },
     {
       "path": "psp/src/ge_matrix.h",
-      "sha256": "fd15b2d72d5b006871bbdbd801f3d2e101390201652b0e1ae0ffa39130264be7",
+      "sha256": "dea0676c770fd943f997b8c45f23f1072d8a834c50d245d5bae820811fa2a6e7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2071,55 +2071,55 @@
     },
     {
       "path": "psp/src/ge_submit.c",
-      "sha256": "a6c7a3e4f6d143a4723a330bd78b1a9be759190f1221b1a1f6ffc853d9230ab8",
+      "sha256": "b5cf84a0adad0c99bae0d9ffa30d5c73c5919b3232a714db83019f7b38b21bda",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/ge_submit.h",
-      "sha256": "ba47648e5ef5b360e81ba4d1769c120d8a11127e4b522e258120fa88abd71d70",
+      "sha256": "3a45cde85fbcbe640f20940a3d85fb014979692be87f80e90d1d8b06681620f3",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/ge_writeback.c",
-      "sha256": "479939fad4dec9536d2a5a7efceb3a7cd17d383019370b743d219b77817e3238",
+      "sha256": "23ef26258d9a5c5894b88d76a663090fe79564817fa12491d3f643d28be53696",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/ge_writeback.h",
-      "sha256": "b34febd95bf9c5b6685b1c609d884feecf24c99b40e7bd30a7b74909aa6b25d2",
+      "sha256": "7f99c99740366bfc765a601f1383d72d231729bbea6505ff82885b3f824b9445",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "bb0320a64a11b4c9a2d415db2d3ba60cb5423547c01e923f7b0d4530e0fb2253",
+      "sha256": "94af3f5a698d8bd14c559f9f6ab58158c70d7487bf5502dc19d49005c1f02c2a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gfx.h",
-      "sha256": "0f5995d00b6bbc85f2dcfaeca4c0ba8cd0828892681d48de1c40360cea1f6250",
+      "sha256": "030e418e6db076d56532f343151c4c8d6307df6187f4fed92c42ea570716039e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti.c",
-      "sha256": "49ba6d12d2d4e812bfc972e4d7cb6f5bb6383bca3e259410029596050b773af1",
+      "sha256": "26fe08eb2c144bf6c1c1bcf3ceffae4956efd619c68c1cb1d5e279d60187b90f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti.h",
-      "sha256": "e29d0725f9d6a418bc181a609dd01599657572f7091af75355b8d0f76a2f6d76",
+      "sha256": "6c9c6ac4e6e2afbf836bb3a5f074190536ad2d579434da3368cb540923bc39b6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti_arrow.c",
-      "sha256": "d46d4d5d0d1b3fb6d4e342c42bcfd4dc681f14d98c4ce8a7c71a42fc2eaa30dd",
+      "sha256": "66b9126d4be0bf511a3f5feeccb7e6a7c4fd3d92c0f5ae287ca5320138d6a820",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2183,7 +2183,7 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "6794091bed2f3d6f8f54dfc8d1a7a560e25aa338c860d53f893738a5cb0f8406",
+      "sha256": "7ea5bd3ccc11915d05f47356f6f50fd95fbdf8180d3ca34afa9b918cfa5d4da1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2231,7 +2231,7 @@
     },
     {
       "path": "psp/src/heli_flight.inc",
-      "sha256": "754fc92419c974915d43add834f60f851c35771682991027aa9dadda13a8d44f",
+      "sha256": "a09f277e07174ac1d22348472aac2b884c895607f8138465c1f9c4296d677b3d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2267,7 +2267,7 @@
     },
     {
       "path": "psp/src/hud.c",
-      "sha256": "b0c7efa372b2fc00f2fe8052cfc07b633bdf5f00e45cabbd3158e6f6e3f1f87d",
+      "sha256": "ef63dd14f1e1248a945f4da0a7efb814bebfe6ed6e78fe06743ffb5caa00a826",
       "kind": "portable_implementation",
       "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
       "retained_port_bindings": [
@@ -2325,7 +2325,7 @@
     },
     {
       "path": "psp/src/hud_text.h",
-      "sha256": "6253eb5f3e5b8a9536aac1007c93b6d16ee44572b6b985694949fcbd076e8c4f",
+      "sha256": "038e290a28b4ded4e89ef6b5d9f9f452a4708047288e68aafc597b275c4d77c7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2379,7 +2379,7 @@
     },
     {
       "path": "psp/src/kogane_cover.c",
-      "sha256": "857c24eebfb0e2eed64d60c52a00c17ee88f19dd245049f843f62a6b5bbc4867",
+      "sha256": "955a0d800c6cb79b7ad189c1ba65feb05ba8cfea8f221c4d40539d8d2a8d2623",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2409,13 +2409,13 @@
     },
     {
       "path": "psp/src/kogane_house.c",
-      "sha256": "30a2036ddee217c59b1740036f2751da363c5a264f0192b51b211de015231c18",
+      "sha256": "f76d7c4cf185e8894005d9b3e194cc92e8eed59b92959778078780eb0ad23234",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/kogane_house.h",
-      "sha256": "081c0b4efe79734a3ea82b27c8e91ecb20e6ab62640a8d4ed78cccb721844051",
+      "sha256": "aa4a540b086089e0a0ba06b06716d0db67648347448913a2ee501f43fb3a407d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2475,7 +2475,7 @@
     },
     {
       "path": "psp/src/kogane_water.h",
-      "sha256": "6624970fb759b0a845f5a07011a0603d32537f97e7298d3d7d74d9b0ad4352aa",
+      "sha256": "bc3a43b5644c3aefc9495ce2626abee37c21bda279de4e186b9428379dc4ec08",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2510,6 +2510,30 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/level_shadow.c",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "43f69882037b02fad3397cb794beab44386768a864dce201c133e5e7ef37984e"
+    },
+    {
+      "path": "psp/src/level_shadow.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "b586a4209349532f4a178b776861d215596ccaa8cf864469cce999c2b879402e"
+    },
+    {
+      "path": "psp/src/level_shadow_draw.c",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "21f247d962e5219ffd456184e2fffd532488c4094cae61b118bdeec05aca65ee"
+    },
+    {
+      "path": "psp/src/level_shadow_draw.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "38f6b321581582ad802d6b1ce833da43f8efcd05a91c91dfac8beb209d39afa3"
+    },
+    {
       "path": "psp/src/list2d.c",
       "sha256": "cc0328f2c9551a23de5c57fa6a1565b8929869e1f0fc88efdced61206c32943d",
       "kind": "portable_implementation",
@@ -2535,7 +2559,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "83e5a4f8f39d3b2947e2f17905539f399a1d4953e2fd28a64eeb2311a3afa3e4",
+      "sha256": "56ebdfe3d0cc745eaa5e53359c1f758c7447b5ebe621e39380cf9de5245e7a69",
       "kind": "mixed_implementation",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
       "fragments": [
@@ -2673,13 +2697,13 @@
     },
     {
       "path": "psp/src/me.c",
-      "sha256": "43596a30b152909cdbdc2b3865a1d2e8b83d5f47f12891b63ee962b0c7c43ce4",
+      "sha256": "25ee2c204d9455f57b1437535cfbc2204aed07caf4639c0fc250b28cfaf6fd11",
       "kind": "portable_implementation",
       "review": "Media Engine queue/module interface and bundled helper selection; consumes one-shot setup retirement receipt before starting the gameplay helper."
     },
     {
       "path": "psp/src/me.h",
-      "sha256": "c1f35a89e052bce9d743a74b7aa149a99dceae4955a9084211bee20a2a425762",
+      "sha256": "fd881611ba3b7ffa005e3149010b81b3267f59cda7b88df194100b39b6c6d6bc",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2854,7 +2878,7 @@
     },
     {
       "path": "psp/src/movie.c",
-      "sha256": "cd73489ba80f484c75dc6716cb1877e6690effc4cc09c14d4e181c8f37038cc9",
+      "sha256": "d54d7623c0d881e63ef150f89be51c1078f628f02f047824d8807080b26de5c7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2999,7 +3023,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "26daab9de1c493937ddaea77db1e76f5a299840b40fca1d2e9b2b411d8b825c8",
+      "sha256": "c735522b421bb20374beb7dd051366201c6417d7d4a94cd15d7e85bf86cea9f6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3047,13 +3071,13 @@
     },
     {
       "path": "psp/src/object_graffiti.h",
-      "sha256": "17e8a59ae83c599bf3e83c7a70f1cf398cb78a6159ad67cb1597f6689f48c767",
+      "sha256": "7f86136158bdfedace4e50f67ea23d92824c75f2cc92aa7cd810dd637e172c65",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/object_graffiti_draw.c",
-      "sha256": "0c20e1b51cf2e5789ba4a54e5338b836d5558f58813f373094a0a6947755b423",
+      "sha256": "c1465fc546acd4e2ef299c8c856e5fedb9a9aae7beb5f999284ec27aaaf105df",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3261,31 +3285,31 @@
     },
     {
       "path": "psp/src/pathplayer.c",
-      "sha256": "d86498f7629a1cbe216213dec6394a24cfb78f134e28f17ce652f1557792a17b",
+      "sha256": "758e9030f89f36f99e2573a31d480af57c98910cb1f5c9257025ce40926166c0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/pathplayer.h",
-      "sha256": "d186e9d3ad5a305d4aefd63a53cc3ed664bd0812d260f7926d602e291b39e9d3",
+      "sha256": "4cab87821068355a22109add5b0487f88e799cfe41bbd9449237590d28f4ea26",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/pathworld.c",
-      "sha256": "936e5d355b666747729551f4c0ba423269e3131df4da2d4f6f8d3d425e952ecc",
+      "sha256": "136887bb6ff480d1ae659a8c380134660d4b220293235ddfbcaf07dfa5395cc1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/pathworld.h",
-      "sha256": "c86138ad7c0190c3f0c23eb14387144a17a4c25346ea1baf05cb27d3faae3c19",
+      "sha256": "0d2d188c6e97091e84b282af971318e7486b06572ff8d1ad40a0a6358f364143",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/pause_hud.c",
-      "sha256": "97f61dffe9778b9607e15cdb39b4570df3b3f6fd3b46e9f3273d55acb947d92c",
+      "sha256": "4c25fc362cb399dc836c29a7aced7cbfc9111a978f055eab8577b8e793626198",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3351,7 +3375,7 @@
     },
     {
       "path": "psp/src/pause_wipe.h",
-      "sha256": "43edbbfb005cdbe98e3ae47214e17ad3dd85dc8ff58f1f981f502f0211e40044",
+      "sha256": "3a162cfd9d3683dfb100022fc5ccee86fe3fd4a31be4206abf7f2dedbd9f91fd",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3449,7 +3473,7 @@
     },
     {
       "path": "psp/src/player_audio.inc",
-      "sha256": "528d13cba3afd8d794cbbc3d31defe2ad3af7397e2d7d19b063dc513c0f50ff3",
+      "sha256": "026cda4c30e99611a71911203cbec55aa1aa4b47df03dee9361f224291f9169b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3479,7 +3503,7 @@
     },
     {
       "path": "psp/src/player_body_cache.inc",
-      "sha256": "41004608e010f0754e832be91318aee8f44734979bfa6c68595f25ca062df366",
+      "sha256": "527245ab94fc594b4c0a78a34a7544dcaab150a6d5bb6093099a5b01dca6bc5a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3503,7 +3527,7 @@
     },
     {
       "path": "psp/src/player_follow.h",
-      "sha256": "06ea88213ff0e65f52cfe849451bf716815145b5bea3761a5f8a5a5b4e5784e6",
+      "sha256": "f81f198faf7446f6e215a93b2de42ff14ea1f57dac09f8da316087fe52bb03c6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3552,7 +3576,7 @@
     },
     {
       "path": "psp/src/player_sound.h",
-      "sha256": "18903ae99173255d114c2d973615f8019756fbb20d482dc156fa28e2405eee9a",
+      "sha256": "20a797f0a67a7c938c922d2920be98fd7bcbce18162e8eef435ace14239cf823",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3720,19 +3744,19 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "c7d83e5cf2bc55310b51c0a8a2e1e2b846fe92eec53bddf943b12cf10d808006",
+      "sha256": "1deafd88d99db358240cde5db912ffe4bbf8b7a301b9a287510f2112ed7fe13d",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.c",
-      "sha256": "e26b1118998e2cf391a1ee74c6cd3c5e68ad0bea3c81055aabfb74b2cb67cf29",
+      "sha256": "4166770b761beb09787305f5f642ca77ad38d07d1887dd6255105d21cfc4f2c0",
       "kind": "portable_implementation",
       "review": "Asset validation, cache manifest/path routing, optional local background, setup progress/power/error handling and conditional installer invocation. PSP save I/O uses only the launching device's PSP/SAVEDATA/JGR_PORTABLE directory; conversion does not create save directories. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.h",
-      "sha256": "a3350ed07fb68ccd2016f0b23e54637170043bb3c1b59bd3cefe457e8a29dd37",
+      "sha256": "082cb99753770800dd4764a11a63b1b010178eede88216a01c6c456c65f4130c",
       "kind": "portable_implementation",
       "review": "Native portable file-routing and setup interfaces; split installer/runtime compile switches and application-directory handoff contract."
     },
@@ -3774,13 +3798,13 @@
     },
     {
       "path": "psp/src/portable_copy_worker.c",
-      "sha256": "75c27518506128b3e9df3984bb79a8d88d61a2c4c8e1b328ef1c4e49a5505502",
+      "sha256": "60e382e239b5e2ddfa4d040e31a6433072da699fd42435e7b8d53b0a64fadd11",
       "kind": "portable_implementation",
       "review": "Setup copy worker/interface: immutable source extents, independent validated disc cursor, bounded buffers, CRC/SHA checks, pause/cancel/join and temporary output."
     },
     {
       "path": "psp/src/portable_copy_worker.h",
-      "sha256": "cda58802ceb23e37a68de07093b7a85bf8c950790d160b7dda9386c9156623db",
+      "sha256": "ce8996c009f8cbaec0f2ef6fed71453d004b2ac559e16e3aca86f30de0029473",
       "kind": "portable_implementation",
       "review": "Setup copy worker/interface: immutable source extents, independent validated disc cursor, bounded buffers, CRC/SHA checks, pause/cancel/join and temporary output."
     },
@@ -3792,7 +3816,7 @@
     },
     {
       "path": "psp/src/portable_disc.c",
-      "sha256": "9d4810b45caa9e399b110e8ce8da9ce19f38b682f4c95386ca4e9d4fc70a8754",
+      "sha256": "5e9c1c8b9bf8fe0cf8661a9eea7b8472936e4c26ec9aa3a1d44bfab3460fbd94",
       "kind": "portable_implementation",
       "review": "Bundle/filesystem/disc installation infrastructure: format tags, checksums, source hashes and installation recipes. Reads user-supplied disc or generated cache inputs."
     },
@@ -3852,43 +3876,43 @@
     },
     {
       "path": "psp/src/portable_indexed.c",
-      "sha256": "9e6dff49f018278bd4d2aa72925a06bfda8524d30db43a701f928750e25e04e5",
+      "sha256": "69a5f724a918adfb5bf19540c1ec55352f6a0ff39ffc663bea62a04321c48def",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_indexed.h",
-      "sha256": "804e24dc02a0aa410d71636d7789e4086be80d7f6ce8df0bda12fde12f8e8c7d",
+      "sha256": "4d0f2d3cb605b1ea5f1db48e0fab6412fd7bf2c7e0bd20b5086d28d46ec06aa8",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_indexed_sort.inc",
-      "sha256": "c67cdd6dec649a16f8ff61426341cb4f75a3239cfa41c7e91a2496f63248d049",
+      "sha256": "8481e9c63aad30944e3491fcc0c046e0516db39622d0d44ef89549cda86cbcf0",
       "kind": "third_party_implementation",
       "review": "Adapted FreeBSD/Apple sorting implementation with Berkeley copyright and redistribution notice retained; deterministic sorting of bounded color buckets."
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "e3931e11ea3302643c51af037025e2426a362020d38256fe66b4dbd73443f07d",
+      "sha256": "e53dc096e5a708096cd0b5d8f6fb1c85124f17736818dc7c0eb6ee9f58917bb9",
       "kind": "portable_implementation",
       "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_install.h",
-      "sha256": "5b7532be588567bd675f826778d574ae293b6b3ef688a8ab1423eecba7729076",
+      "sha256": "0a4d295a2366e2d202b96677a28e293f8565c4633265bc63f0ca0b6f8e1b8d56",
       "kind": "portable_implementation",
       "review": "Bundle/filesystem/disc installation infrastructure: format tags, checksums, source hashes and installation recipes. Reads user-supplied disc or generated cache inputs."
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "sha256": "8f69f454312bb98a19d135165767a590ec4142ae957f7f0fca28e9cec010b8a8",
+      "sha256": "fcac0e2010a1f7c9b603b0c76e5ad5db977877a2832e9b79524c38c9fe2fe21b",
       "kind": "portable_implementation",
       "review": "Synchronous converter entry, callback/helper retirement and heap release; publishes scalar ME receipt after teardown and uses shared lifecycle clock policy."
     },
     {
       "path": "psp/src/portable_misc.c",
-      "sha256": "7028571faa9942971f88f1d915aa75082814ca8339a73f59d9a1fd2c0fc6c391",
+      "sha256": "a4e277b83ed556492e6a939d5c99af3f2a22973797e7a37f3dc1583981b264b4",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -3909,6 +3933,12 @@
       "sha256": "696968357578f1c8444f1503ade6765e9309879c5f03421051ca07e8f63de04d",
       "kind": "portable_implementation",
       "review": "Native bounded final-scene resource converter; source addresses/layouts identify user-disc records and the collapse workspace is temporary heap storage. No copied output geometry, motion keys, masks or collision payload."
+    },
+    {
+      "path": "psp/src/portable_misc_shadows.inc",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "b1c2758995a0d8bc37e0c7075cc916e87d4fb11454fbbec94f522da6945e5cb1"
     },
     {
       "path": "psp/src/portable_mission_cast.c",
@@ -3936,13 +3966,13 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "sha256": "8dd327bc6cfbdb8b8bdb33cf0a02a822282c799bcc210b7aa7f57a3394a29725",
+      "sha256": "8d747856245f6f759c1bb34d6df72913c48cdc02b46656d50b53942aac054b32",
       "kind": "portable_implementation",
       "review": "Bounded mesh/model/animation conversion using source-address/layout metadata and immutable-source key memoization. Reads geometry, keys, textures and matrices from user inputs. Edge ranking uses emitted float32 coordinates for cross-platform tessellation. All 351 JGC model outputs remain byte-identical; city output changes require separate catalog validation."
     },
     {
       "path": "psp/src/portable_models.h",
-      "sha256": "5c8cf56bb3f9f50aac49d48c5af52c970763b0609f916427be49c49c5b8b95f8",
+      "sha256": "4f876b592cdbf2d59d56366a2673aee91829e9ae7e0d03bbd09ae2171ddf518e",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -3960,7 +3990,7 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "e9299b4991cf221e729703066327697c16f5d5ebe09fb3dbd7d5c48cd61de697",
+      "sha256": "5c8451ea48fcb99e99baf5cd6c5e5e9b0973b0e9d4e1d2a8db7701806b538af7",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4051,7 +4081,7 @@
     {
       "path": "psp/src/portable_native_player.c",
       "kind": "portable_implementation",
-      "sha256": "28718a70c7cb42e713625424b2ade29c00336e84123ce9bfa5311a78f256c4ee",
+      "sha256": "167621ae552f760120b3c9a92540e82ebc65bde21165e0ed04c2c24cd0eecd21",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4161,6 +4191,12 @@
       "sha256": "2945a89bd885ac6a49bb8469888e67eb3889d2da75470a2aa6b28d5340662ccb",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
+    },
+    {
+      "path": "psp/src/portable_quant_detail.inc",
+      "sha256": "b7f64e6b493587cfb50c0905b8194332897947c10e74b76bc4143559d455fb33",
+      "kind": "portable_implementation",
+      "review": "Bounded integer RGB histogram quantization for opaque surface textures. Preserves up to 256 distinct colours exactly, otherwise weighted median cuts and nearest-palette mapping. Algorithm only; no source pixels or palettes."
     },
     {
       "path": "psp/src/portable_quant_octree.inc",
@@ -4344,13 +4380,13 @@
     },
     {
       "path": "psp/src/portable_resources.c",
-      "sha256": "42bb68343739b9614cfa6c0463f28c7ae34e6a3b72b842fa9e6a6b0240dbaf1c",
+      "sha256": "cac8d3cf66abef0ca9801300ddd34191eb08e2b2afabe6805b1a7e85fa8d669f",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_resources.h",
-      "sha256": "fc74876b7a41ef2519621fddb7f033b6ebd05e522ce1bd8138e55bddd330d7cb",
+      "sha256": "48fe700b624c6206ca4376817ba38c36585ab5ed08dfd1cf816d666abb147157",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4403,8 +4439,14 @@
       "review": "Setup-only ME transport interface, cache/fence contract and scalar helper retirement receipt."
     },
     {
+      "path": "psp/src/portable_shadow_data.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "8fc5d77a00dac96ec10e3cf1ea88966041aaaabc08926cf8d084adb271127466"
+    },
+    {
       "path": "psp/src/portable_stage.c",
-      "sha256": "e8ff98f9f14b37d552ef89bfd6e98f14049ef54773858be1f0ab9e73d4f68b4c",
+      "sha256": "e127644f96438f4ceb315074ea5e88602f8af3a4b4a24cb98a2ad44d8188c2fc",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files. Audited Kogane and Benten wire/pole families now apply source-record scale and Z/Y/X rotation, including distant draws. Geometry remains generated from the user disc; no coordinates or meshes are embedded."
     },
@@ -4416,7 +4458,7 @@
     },
     {
       "path": "psp/src/portable_stage_derived.c",
-      "sha256": "92c7863c489a47c054a74c080b3bf280790b756be8ed4abfb2dd1d9337375966",
+      "sha256": "67f23f60b4202f7d209f21e7e485647cb1fa9386bd71560328dc6d52a822f37a",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4458,7 +4500,7 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "sha256": "5963a7d0c866b98e66d9a1c306edf18301f3f52acbd8ce4c2ae66cb6b3b29a8c",
+      "sha256": "646a26931e195f8821184fc6763f42f7a9dafacab213780c911dc41c4b097773",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4602,7 +4644,7 @@
     },
     {
       "path": "psp/src/portable_texture_job.c",
-      "sha256": "5d4595e8a67e753ef85e6d34069f02c81c4dfe6383a81baba8d4b4b2c7ff602c",
+      "sha256": "102fd6b5e16499346a806fec501b1a1061132894aca5909b8438a18c4d09307c",
       "kind": "portable_implementation",
       "review": "Reviewed generic preallocated whole-image texture kernel and interface. Uses unchanged attributed octree/sort implementation with isolated allocator state and bounded arenas; stores no palette, texture pixels, model data, or original game instructions. CPU byte verification and fenced fallback retain output identity."
     },
@@ -4638,19 +4680,19 @@
     },
     {
       "path": "psp/src/pose_cache.inc",
-      "sha256": "5c1014f6986d665011e948d172080c1bd10576ddb04f97fe42fd07c899367202",
+      "sha256": "827b16fdd696df6ebdcbc3d69a239aa83aee9ea8678269f2b9913b0a17c17134",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/pose_sample.h",
-      "sha256": "9a941bf03b8fd21fef96277a7d001ffb3f56635e343f23f2aee7e83e9d5dc16f",
+      "sha256": "992543964606612c7185b01bd15f87fb553892a9b9d9c034ae6db3a29a8e823a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/practice_hud.c",
-      "sha256": "85ec35e62e08a1c382f0afbfac3746617d428e6933d99430f0e166e6a14903bb",
+      "sha256": "73b61ca1c668f1927a50d3998ac23e4820f1e78645fcdc055d5071fe4fd40a39",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -4732,7 +4774,7 @@
     },
     {
       "path": "psp/src/recruit_audio.h",
-      "sha256": "5eee48a22f5c7e34a31c37055f899ea715228d6a2928d9b6948afb89f127b990",
+      "sha256": "fa4cff1507ea74685d6743821c107a07483b002ac13a5cd57101097c11ee7ab0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -4816,13 +4858,13 @@
     },
     {
       "path": "psp/src/render_capture.h",
-      "sha256": "7bfdadd045863a6aff011f41e71f0443912e7a382e510e8779b00125e550912b",
+      "sha256": "24b590ac6acdb2c851e58a8799023c5725b728919b8228b212464b1001f58c62",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/render_dot.h",
-      "sha256": "a3908c21fcc796b386d0d184c44aa99db47ceeff8a614625f159cac10371924d",
+      "sha256": "12dc80b9f5dc615bf9bb7c79f490014a22b0dd5d2b48351758d6defc5aa6ade5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -4834,7 +4876,7 @@
     },
     {
       "path": "psp/src/result_camera.h",
-      "sha256": "2545b48ccf75ee24d81770aafc187497afaccdc7060377e03eeff9adbb9a2236",
+      "sha256": "fe1be14c28c1586058b7f854a2be631a7392d8312e7719d50d18e1d0df3f093b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -4994,7 +5036,7 @@
     },
     {
       "path": "psp/src/runtime_log.inc",
-      "sha256": "6d78327408143c986a6282c51a9e3925c729d475299a712e93de6d2b5a716e54",
+      "sha256": "e4e3b0cdecddce2614c11d1a97264e74c5a37a9167e4974043950c56b6665d09",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5006,7 +5048,7 @@
     },
     {
       "path": "psp/src/runtime_profile.inc",
-      "sha256": "62507135e12aee39942a3fd965c2198af5c7660a627241927c601140f93daba8",
+      "sha256": "54df69c902b57d0a2cc9211a857b6fcd86358b55452f0eb6b42ae646bf708beb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5075,7 +5117,7 @@
     },
     {
       "path": "psp/src/scene_dialogue.inc",
-      "sha256": "2a9f9fd2e487112ab783034219eee69814b25a26a7a0d8f07e0b6b3b992f6e52",
+      "sha256": "9468ec1fa4b9e7ac84d1e49ed09ad896dc1a2b5796f54244c652da0068230096",
       "kind": "portable_implementation",
       "review": "Bounded native selector lookup; all112 original JMDc selector values reside in validated startup-loaded BSS from a user-disc blob."
     },
@@ -5095,7 +5137,7 @@
     },
     {
       "path": "psp/src/scene_models.h",
-      "sha256": "8d0f534a1643f225b53506a0983c012eda352c11d07e04f77e8de54d0748ae11",
+      "sha256": "1f9a5d1c4b6cbc3e27b5052172eca8f26c8c4764e5e9d55acffb536291cabda1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5184,9 +5226,15 @@
     },
     {
       "path": "psp/src/setup_module.h",
-      "sha256": "4b50cc1bc655beae3664fba0e98da6249e39633f5648d840000a637b909a1ed9",
+      "sha256": "8f148ec491cd5237024cf6553d6e757cab321dba9bc32814974f6a711ae872fd",
       "kind": "portable_implementation",
       "review": "Project-authored plain-data converter ABI including host-owned completion and ME retirement receipt outputs; no game payload."
+    },
+    {
+      "path": "psp/src/shadow_clip.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "b66cf2ba198e19c56e6a033a6710d15c2c41a91c39c27006c5f077fa0c06d609"
     },
     {
       "path": "psp/src/shibuya_door_data.inc",
@@ -5226,7 +5274,7 @@
     },
     {
       "path": "psp/src/shibuya_gates.c",
-      "sha256": "18d6c8437ac455c221079dc7192beae34369d1867f01d01dc78ae5a28ad01cfd",
+      "sha256": "4e07f74782dd6f9a7f4afc6b9b3a38dc4e3ee56e6bd2a5e4feacdd6754df958e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5262,7 +5310,7 @@
     },
     {
       "path": "psp/src/skatefx.inc",
-      "sha256": "1b2ef5704845df9472a675f5ca80e44dad81c359b054b84744f670c6be480c41",
+      "sha256": "eb45d12acf900dc6700baa1838b5c7450c740e0168ff97ddc95be33bf5d7838a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5280,7 +5328,7 @@
     },
     {
       "path": "psp/src/skyclip.h",
-      "sha256": "a46789ecdb170e22cb4c0846cbc376e44faebe6491821ae635d7a27c5ea66ae1",
+      "sha256": "91af7eac2518cd360a8ffdc15a83b29b007922c01e82d51a1e7b9a69501ef680",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5298,7 +5346,7 @@
     },
     {
       "path": "psp/src/smsb.c",
-      "sha256": "6e83ed94d53e048f6812311398ed3925b5bfd44849c1be20015c31ae7cdedeac",
+      "sha256": "ee8f2698340a9cbd09d971ecadcd85245248b45431058781e3277cbe2a95ccd0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -7160,13 +7208,13 @@
     },
     {
       "path": "psp/src/source_data_ptr_kogane_tunnel_materials.c",
-      "sha256": "9cd886aa66424ea82ba6beb8e1c3ec28ccbfd4572b01494281741c90a0dce621",
+      "sha256": "5bafad49ffe97413437a2fde3464b960a475218533c689449d09eacf1f684990",
       "kind": "portable_implementation",
       "review": "Asset ABI/loader: type layouts, BSS declarations, pointer fixup/validation and translated helper dispatch. Initializers are loaded from user-generated blobs."
     },
     {
       "path": "psp/src/source_data_ptr_kogane_tunnel_materials.inc",
-      "sha256": "5e7be357aedc914f946b9712376a897e96ee5ee5073dd8184685b4d323225be6",
+      "sha256": "5c92bc9980b78c46cdcab7f3bb5abd482a324d3105041bb3fc88df4bd74673bb",
       "kind": "portable_implementation",
       "review": "Asset ABI/loader: type layouts, BSS declarations, pointer fixup/validation and translated helper dispatch. Initializers are loaded from user-generated blobs."
     },
@@ -7748,7 +7796,7 @@
     },
     {
       "path": "psp/src/source_float_fast.h",
-      "sha256": "40a1982f68c029a8c723a1ab070f630f52e2d12f0fb98c1324d33de172194c01",
+      "sha256": "f7bb4b5097f6bd2dd0602436bbe077dced3638047e2351cc661a59cb41a45bf8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -7792,7 +7840,7 @@
     },
     {
       "path": "psp/src/source_probe.h",
-      "sha256": "f21a0963997109cae1a8d56282dfdab7452eec56eea5da0df41fb7447326c612",
+      "sha256": "205c128b081fdb8f693de8565edbbda7b4c4a72aa8eaa8a9296b252717e72863",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -7804,25 +7852,25 @@
     },
     {
       "path": "psp/src/source_transform.h",
-      "sha256": "e0b1946638fc21d51980e637267518d514518da31ce0a76f2a2acdc8239a415d",
+      "sha256": "5681d7dcd7c3720e94f422feb51d9e167aef0585b3bf678fecec9592f58683cb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/source_trs.h",
-      "sha256": "6e66f6c18e5345fddd16373d2d0d6eb38d7192a91a9eb72dadd75bb0560cdb89",
+      "sha256": "ba05b25e61e371a6676361770caeda545b15916c7294f46a8198aaf11a9164f6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/spike_capture.h",
-      "sha256": "896d075d740734ab1650bdbdb24a0f2a4a2cc910c7c1057d8f0c9075ee908bed",
+      "sha256": "379bdf9452a9d98405176da167ff99b7fcf52730afa63dfcbb117abea19ac959",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/spike_runtime.inc",
-      "sha256": "df60b2b7990f7bbcdf9bee8eb3e98d07a0e8abfff2d0fa229b443f59f1a811f7",
+      "sha256": "375e41fec00e0683473ccc834c94195145713d5e4cbe63fad7c80c26137a9144",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -7862,7 +7910,7 @@
     },
     {
       "path": "psp/src/spray_bubble.c",
-      "sha256": "16f842834fe8b3a056d6584b413a42ed9a0420acf9d8a8c28c9f901e330725ca",
+      "sha256": "90637acde8c92be1141875732789b075aeeb96d56ccd01fac2bef6eaadd47274",
       "kind": "portable_implementation",
       "review": "Reviewed PSP spray-bubble drawing implementation with portable-only external mutable BSS geometry and readiness check; legacy builds include separately classified original mesh. No original mesh values occur directly in this C implementation."
     },
@@ -8022,7 +8070,7 @@
     },
     {
       "path": "psp/src/stage.h",
-      "sha256": "3516a008977e475111a05885884554f5fa66d9b4939ce79a2b3e584df18a09de",
+      "sha256": "ccdb8fb5bd4a1e9e99d4135b767436263dd859d357b80631ee9009f288dc75bb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8034,7 +8082,7 @@
     },
     {
       "path": "psp/src/stage_camera.h",
-      "sha256": "1ccabd46a0f98c5cd5c1df475edf85365ca6a21192b37724996640fedde3a366",
+      "sha256": "25947806383ee33732efc4fd68959bb716170c3baba84db3c7aa596160ffde6e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8064,31 +8112,31 @@
     },
     {
       "path": "psp/src/stage_city_profile.inc",
-      "sha256": "91be12c008e0ac74b6ade9a2a7e02af9341ca5152889f95e7ad17ca170964dbf",
+      "sha256": "2b1283904469a528792b614bfacf091bd18af95427cedeffb2ce619d86e5aa00",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/stage_clip_groups.inc",
-      "sha256": "a39d1bf87d819645cfd5dc0ff087089d95137305412ecb8121378f082d0a8c25",
+      "sha256": "c1fe2fe0f41a930ca89fa3277df8f36176891975a2623555c327543e5953db7c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/stage_depth_data.inc",
-      "sha256": "5481345d03506a7cdbeccc3b81ca11b8867cb796855aae33ea471da3621f97be",
+      "sha256": "0f5d3de6de140990b1067544da87387fdfef92f6e947df4920b3d2ed2538b322",
       "kind": "port_numeric_calibration",
       "review": "Current-bank fingerprint-keyed bitsets generated by stage_surface_depth_assets.py. Immutable alpha batches are certified against their own model backing; identified roof strips allow at most 0.1% authored edge overhang. No source vertex or texture payload."
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
-      "sha256": "53bcfb68b08d748b5238aaf7dc28a932f0948fae0a0d16fa4628ef8545d7c25d",
+      "sha256": "22ec506002ad39c56de61d3617d4c904c5b73a9d11bf2347684a2db5aeaf3fb7",
       "kind": "port_numeric_calibration",
       "review": "Complete Benten geometry fingerprint and 43 standalone sign quad references. Forty-one use a half-unit spacer; two use 2.25 units to clear protruding near/far backing. Only indices, material flags and port-calibration distances; no source geometry or texture payload."
     },
     {
       "path": "psp/src/stage_exit.h",
-      "sha256": "d85b2460ddfec9a3a55315e34853af3f769a8e8f01222d1aec4aab1fca607673",
+      "sha256": "58166e4033efb89433be7fed48b1412c11073fc23526e8fe54eb535604bef07d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8112,9 +8160,15 @@
     },
     {
       "path": "psp/src/stage_frame_dump.inc",
-      "sha256": "8d3d1c98114f8ef6ed2d26a5bf1648a3fbf359bbde1747043b59bdeee474fbb0",
+      "sha256": "191578dd05128ab2dba0ce89fca1878b6411727c2dae403b48974e298ecbeace",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/stage_graffiti_lod.h",
+      "sha256": "171b1661406b92c32343f15b6b669dedbe4efeedca3029aad717e2e66b86c81c",
+      "kind": "port_numeric_calibration",
+      "review": "Four verified coarse-mesh rejection exceptions retain detailed graffiti backing. Asset fingerprints and object selectors gate the port correction; no mesh or texture payload."
     },
     {
       "path": "psp/src/stage_instances.inc",
@@ -8148,7 +8202,7 @@
     },
     {
       "path": "psp/src/stage_ped_proxy.inc",
-      "sha256": "6fc34bb68184bb708f43cf9e31df78360d0cd8c1262274948e5900712b4b1624",
+      "sha256": "9f70fd449a7a2d37292c8c3b983ff544d87485281e6f1e91c6b15a4bbabef37b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8172,7 +8226,7 @@
     },
     {
       "path": "psp/src/stage_portal.h",
-      "sha256": "65bcab2abdd192fe84c55911b40b592099ac22f60363d47d0a36ca327de35187",
+      "sha256": "4ed94280bc6a545ed999e76a6fcbbbcf582a2b940dce11975320fb5ef0cd443b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8226,13 +8280,13 @@
     },
     {
       "path": "psp/src/stage_shadow_offset_data.inc",
-      "sha256": "979897ac40da55cbef47d32f2d028ea018ea71324bafb4823083486a8e6d3ed2",
+      "sha256": "17259d4a1f6d03f005eb74bca5b0876fc02c9c52b14e33c1bf4d7b72318188d3",
       "kind": "port_numeric_calibration",
       "review": "Current JGS fingerprint and 148 verified Kogane roof-shadow quad references across 37 near and 37 far models; indices, storage aliases and flags only. No source vertex, texture or animation payload."
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "34acddf8720dbb92dfdcdb70d6727c36dd4459c9b0e4711b71e3d116bb4af50f",
+      "sha256": "8b30c8b8c3d2978d88461648bf04b7aa04be5a61178c01bb142f6b5e1ae97f98",
       "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
@@ -8256,13 +8310,13 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "sha256": "b36bee5baf970c9673ca95633c4de0795f2269a4dd7670d831bfe367f2114568",
+      "sha256": "4662a0420602cf9db9bd0b7446013c162a0cbd976911abf0c7eb0066f3b71942",
       "kind": "port_numeric_calibration",
       "review": "Port performance calibration: texture lookup keys/counts and residency priorities fitted from projected-area/draw-count samples by stage_texture_residency.py. The five canonical-subdivision geometry fingerprints have independent equivalence evidence for texture ordinals, descriptors, palettes, pixels and weights; reproducing the fit requires private telemetry. Geometry lookup keys updated for corrected wire/pole transforms after independent native/desktop parity and unchanged texture ordinal/payload verification; measured texture weights are unchanged."
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "sha256": "d530e696a4ee6e847eb3214a70b3f43a7df2b64104c9f9c1aa697a86999d1eea",
+      "sha256": "ac33327cc51e90c43cfa804501b49677ac2b2d6d00b7c26bc3438edb2b881f1b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8274,7 +8328,7 @@
     },
     {
       "path": "psp/src/startup_module.c",
-      "sha256": "6965d7e7001b7d4f25d046da4d12aa9698ba07f3e0cfffc7e5467483e1a33ef5",
+      "sha256": "58d7520df3a985893dfc10c87b795b2d914b928f7d6474aa5ed2c1be526c98b0",
       "kind": "portable_implementation",
       "review": "Pre-libc asset receipt check, verified converter extraction/load/stop/unload and one-shot resident ME handoff; SDK calls and project metadata only."
     },
@@ -8386,7 +8440,7 @@
     },
     {
       "path": "psp/src/story.h",
-      "sha256": "0f2e0b897d377b9ccaa70c820ddce3f099ff79f790cfa46e28c83fceabd32563",
+      "sha256": "f56cc026630a4d9693f202f140cf8c50b8b7c38eb73d05d0bf24a3d5fa540fe8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8416,7 +8470,7 @@
     },
     {
       "path": "psp/src/stream.c",
-      "sha256": "139144f75d30c898fd4bb10382bff909ab55e8724716904d844e3f58545e854e",
+      "sha256": "d75d0a9c541ef8932b39069d8032471f3fa505779bbb8395a6b607bb38d6da8d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8616,13 +8670,13 @@
     },
     {
       "path": "psp/src/traffic_draw.c",
-      "sha256": "2eeca7f5472e2b55ce716b916fc7387f9ccba6cccdc40b7961c00950e447c05e",
+      "sha256": "dfc01c8a56b68a8d3552e1086602ffaa1c6bf5885ecd3d5a02f1de761504f9be",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/traffic_draw.h",
-      "sha256": "97ca0b38a217ffbc9b2f53e16dcb2225e710dde3293e921a76955da61dc0f404",
+      "sha256": "5e92bb1154500b58c6e9da6473dc7e86285ecbb2fc2391e24fdf07e0346ae811",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8640,7 +8694,7 @@
     },
     {
       "path": "psp/src/trick_hud.h",
-      "sha256": "ebb23ac9868f90e01fc5eb089f5f8062a61ff56c66c1f492b5d2ab733fb1f06c",
+      "sha256": "9c82e6c3872d2672ea9cb7ef2193a589e4779d654a29ae5fb566287ecb5c7f23",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8712,13 +8766,13 @@
     },
     {
       "path": "psp/src/viewer_controls.h",
-      "sha256": "be4d1f2ed6a6fd71dbb076e829c17a2e10b57ac19fe56c31fd3c95d3120f2548",
+      "sha256": "ddebfba84823aca27c17f0519801dc8005b248021691b0129e5b0086dbcbc041",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/world_audio.inc",
-      "sha256": "dfe999ec3ff7fcab58ad84a243af366a7124f9a24eb3816fc43c131e0306626f",
+      "sha256": "3342ebd93e343885d8d267d1a6692452098a9cdbd8e6dd40c5991cc4ace4b77c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

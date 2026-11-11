@@ -1,6 +1,9 @@
 """Shared Sega Ninja chunk-model parsing + JGS1 writer (buffer-based; pointers are absolute with base B)."""
 import struct, math, collections
 from PIL import Image
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'decompile/tools'))
 
 VSTRIDE = {0x20: 16, 0x21: 32, 0x22: 12, 0x23: 16, 0x24: 16, 0x25: 16, 0x26: 16, 0x27: 16, 0x28: 16,
            0x29: 24, 0x2a: 28, 0x2b: 28, 0x2c: 28, 0x2d: 28, 0x2e: 28, 0x2f: 28, 0x30: 16, 0x31: 16, 0x32: 16}
@@ -215,14 +218,9 @@ def write_jgs(path, bld, tex_imgs, texmax=128):
         while max(w, h) > texmax: w //= 2; h //= 2
         w = max(w, 16); h = max(h, 8); im = im.resize((w, h), Image.LANCZOS)
         has_alpha = im.getextrema()[3][0] < 255
-        q = im.quantize(256, method=Image.Quantize.FASTOCTREE); pal = q.getpalette("RGBA") or q.getpalette()
-        clut = bytearray()
-        for i in range(256):
-            if pal and (i*4+3) < len(pal): r, g, b, a = pal[i*4:i*4+4]
-            elif pal and (i*3+2) < len(pal): r, g, b = pal[i*3:i*3+3]; a = 255
-            else: r = g = b = a = 0
-            clut += bytes((r, g, b, a))
-        align(pix); oc = len(pix); pix += clut; align(pix); op = len(pix); pix += swizzle8(q.tobytes(), w, h)
+        from texture_palette import quantize_rgba
+        clut, indexed_pixels = quantize_rgba(im)
+        align(pix); oc = len(pix); pix += clut; align(pix); op = len(pix); pix += swizzle8(indexed_pixels, w, h)
         tindex[t] = len(tex_recs); tex_recs.append([w, h, 1 if has_alpha else 0, oc, op])
     batches = []
     for vo, io, nv, ni, tex, fl in bld.batches:

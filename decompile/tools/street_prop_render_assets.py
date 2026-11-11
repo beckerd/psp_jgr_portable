@@ -64,7 +64,7 @@ def pack_bank(original, counts, parts, extension=b''):
 def source_builder(stage, source, placements, texlists):
     builder = nl.JgsBuilder()
     nl.MAXEDGE = 120.
-    nl.BAKED_LIGHT = 'shibuya' if stage == 1 else None
+    nl.BAKED_LIGHT = None
     owners = []
     for placement in placements:
         mapping = texlists[str(placement['texlist'])]
@@ -78,7 +78,7 @@ def source_builder(stage, source, placements, texlists):
 
         for node, transform in tree(source, placement['model'], matrix):
             if node['model'] and not node['ev'] & 8:
-                builder.add_model(source.image, node['model'], EB, transform, mapped)
+                builder.add_model(source.image, node['model'], EB, transform, mapped,light=False)
         count = len(builder.objs)-first
         assert count, ('empty knockable model', stage, placement['pid'])
         owners.append((placement, first, count))
@@ -318,7 +318,7 @@ def shared_geometry(stage,data,meta,source,placements,textures):
     records={struct.unpack_from('<I',meta,base+32*i+28)[0]:
              struct.unpack_from('<4H3fHHfI',meta,base+32*i) for i in range(h[3])}
     instances=[None]*no;local_batches={};fallback=0;max_error=0.;source_cache={}
-    nl.MAXEDGE=120.;nl.BAKED_LIGHT='shibuya' if stage==1 else None
+    nl.MAXEDGE=120.;nl.BAKED_LIGHT=None
     for p in placements:
         r=records[p['address']]
         for first,count,model,texlist in ((r[0],r[1],p['model'],p['texlist']),
@@ -334,7 +334,7 @@ def shared_geometry(stage,data,meta,source,placements,textures):
                 cache_key=(node['model'],texlist)
                 if cache_key not in source_cache:
                     local=nl.JgsBuilder()
-                    local.add_model(source.image,node['model'],EB,IDENTITY,lambda slot:mapping[slot])
+                    local.add_model(source.image,node['model'],EB,IDENTITY,lambda slot:mapping[slot],light=False)
                     source_cache[cache_key]=local
                 local=source_cache[cache_key]
                 assert len(local.objs)==1

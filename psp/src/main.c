@@ -31,6 +31,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include "gfx.h"
+#include "gfx_buffer.h"
+#include "heap_budget.h"
 #include "crash.h"
 #include "hang.h"
 #include "ge_submit.h"
@@ -105,6 +107,7 @@
 #include "npc_me.h"
 #include "pathmission.h"
 #include "traffic_draw.h"
+#include "level_shadow_draw.h"
 #include "traffic_me.h"
 #include "me.h"
 #include "pathaudio.h"
@@ -182,7 +185,7 @@ static void runtime_fps_dump(const char *reason);
 #include "runtime_profile.inc"
 /* Release health sampling is deliberately independent of performance timers.
    Query allocator/kernel state only here on the healthy main thread. */
-static void runtime_release_health(void)
+static void runtime_release_health(const char *reason)
 {
     static int thread=-1;
     if(thread<0)thread=sceKernelGetThreadId();
@@ -192,6 +195,17 @@ static void runtime_release_health(void)
     release_report_memory(hang_progress.frame,(unsigned)mi.fordblks,free,largest,stack_free);
     crash_memory_sample(hang_progress.frame,hang_progress.stage,hang_progress.state,
                         (unsigned)mi.fordblks,free,largest);
+#if JGR_FPS_LOGGING
+    static unsigned minimum=~0u;
+    HeapBudget budget=heap_budget_read((unsigned)mi.fordblks);
+    if(budget.valid && budget.available<minimum)minimum=budget.available;
+    runtime_log("MEMORY_BUDGET reason=%s frame=%u stage=%u state=%u valid=%u capacity=%u committed=%u uncommitted=%u malloc_free=%u available=%u min_sampled=%u kernel_free=%u kernel_largest=%u\n",
+        reason,hang_progress.frame,hang_progress.stage,hang_progress.state,
+        budget.valid,budget.capacity,budget.committed,budget.uncommitted,
+        (unsigned)mi.fordblks,budget.available,minimum,free,largest);
+#else
+    (void)reason;
+#endif
 }
 static void save_presentation(int saved)
 {
@@ -360,7 +374,7 @@ static void loading_end(void)
     runtime_log("PERF_LOAD frames=%u duration_ms=%.3f max_gap_ms=%.3f\n",loading_frames,
         (sceKernelGetSystemTimeLow()-loading_started)*.001f,loading_max_gap*.001f);
     chars_free(&loading_bank);
-    runtime_release_health();
+    runtime_release_health("load_end");
     runtime_log_safe_checkpoint("load_end");
 }
 static void draw_player(Chars *chars,int model,const Player *p)
@@ -485,6 +499,7 @@ typedef struct {
 #define LEVEL_GANG_CAPACITY 16
 typedef struct {
     int id, loaded; Stage st; Collision col; Graffiti gf; Npcs npcs; Player pl; MissionState ms; float mtick; Police police; Graphs graphs; int graphs_ok; unsigned char *groups; int ngroups, groups_len; Gang gangs[LEVEL_GANG_CAPACITY]; int ngangs;
+    LevelShadow shadows;
     EnemyCombatWorld combat;
     uint64_t enemy_preload_kinds;int enemy_preload_ready,enemy_audio_preloaded,traffic_preload;
     int me_visual_enabled,me_visual_prepared;
@@ -1063,6 +1078,7 @@ static void level_unload(Level *L)
     audio_free_hud_voice();
     audio_countdown_voice(-1);
     if (!L->loaded) return;
+    level_shadow_free(&L->shadows);
     if(!L->gferr)L->score+=graffiti_score_retire(&L->gf);
     demo_free(&L->demo);title_route_free(&L->title_route);
     for(int i=0;i<3;i++)title_route_free(&L->rival_route[i]);
@@ -1105,6 +1121,43 @@ static void level_unload(Level *L)
 }
 #define CAM_LEASH 43.f
 static const int MODEL_OF_CHAR[16] = { 4, 6, 3, 2, 1, 7, 10, 0, 15, 8, 13, 11, 12, 5, 9, 14 };   /* inverse of CHAR_ID_OF_MODEL */
+static int level_shadow_placement_visible(void *context,const ShadowCityPlacement *p)
+{
+    const float position[3]={p->matrix[3],p->matrix[7],p->matrix[11]};
+    return stage_render_shadow_visible(context,p->sector,position);
+}
+static void level_shadow_skater(Level *level,const Player *p,int model,const float view[16],const float planes[6][4],int distant)
+{
+    if(!level->shadows.player || (unsigned)model>=16)return;
+    float root[16];player_root_matrix(p,root);
+    /* 019cfc's flagged distant-player branch stops its modifier at Z=300. */
+    if(distant && -(view[8]*root[3]+view[9]*root[7]+view[10]*root[11]+view[11])>=300.f)return;
+    const float *raw=level->shadows.city->light;float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
+    float light[3]={raw[0]/norm,raw[1]/norm,raw[2]/norm};
+    const CharPose *prepared=NULL;CharPose pose[64];
+    if(p->pose_valid && p->pose_bank==&chars && p->pose_model==model) {
+        memcpy(pose,p->pose,sizeof pose);prepared=pose;
+        const Chars *bank=p->spray_variant && p->spray_bank?p->spray_bank:&chars;
+        const JgcChar *ch=bank->chars+(bank==&chars?model:0);
+        if((unsigned)p->overlay_motion<ch->nmotions && p->overlay_blend>0)
+            for(unsigned j=0;j<ch->nbones && j<64;j++)chars_overlay_pose(bank,ch,ch->motion0+p->overlay_motion,p->overlay_frame,j,p->overlay_blend,pose+j);
+    }
+    level_shadow_player(&level->shadows,&chars,model,prepared,p->pose_motion,p->pose_frame,
+        p->pose_motion2,p->pose_frame2,p->pose_blend,prepared?-1:p->overlay_motion,p->overlay_frame,p->overlay_blend,
+        root,view,light,planes,level_shadow_draw_capture,(void *)1);
+}
+static void level_shadows_prepare(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors)
+{
+    level_shadow_draw_begin(view,projection);
+    if(!JGR_LEVEL_SHADOWS)return;
+    level_shadow_city(&level->shadows,view,planes,level_shadow_placement_visible,&level->st,level_shadow_draw_capture,NULL);
+    if(actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS)) {
+        level_shadow_skater(level,&level->pl,pchar,view,planes,0);
+        for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
+            level_shadow_skater(level,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],view,planes,1);
+    }
+    level_shadow_draw_prepared();
+}
 /* start one JMDc chain record: mission image, player at the record start (+0x70 / +0x80); kind 6 (FUN_8c0184f0) = the set's
    first controller stream plays on its own character (mode 4, FUN_8c0273fc): the skater is teleported to the stream's spawn
    record (FUN_8c01aeb0: position, yaw, speed) and driven by the recorded input until the 0x80 end record */
@@ -2448,6 +2501,11 @@ static void level_load(Level *L, int id, const Mission *m)
     unsigned city_vram_bytes;void *city_vram=gfx_stage_texture_memory(&city_vram_bytes);
     L->err = stage_load_city_vram(&L->st, lvlpath(a, 96, "stage", id, "jgs"),city_vram,city_vram_bytes);
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
+    {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
+     int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
+     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u\n",id,shadow_result,
+         L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0);
+     if(shadow_result){L->campaign_error=8;loading_end();return;}}
     if(id!=4 && (L->err || L->hferr)) {
         L->campaign_error=8;
         runtime_log("CAMPAIGN required city unavailable stage=%d render=%d collision=%d\n",id,L->err,L->hferr);
@@ -2640,6 +2698,7 @@ static unsigned int stage_back_color(int id)
 
 int main(int argc,char **argv)
 {
+    chars_shadow_receiver(level_shadow_draw_receiver);
     unsigned boot_time[8]={sceKernelGetSystemTimeLow()};
     (void)argc;(void)argv;
 #if JGR_PORTABLE_ASSETS && JGR_BUNDLED_RUNTIME
@@ -2686,6 +2745,9 @@ int main(int argc,char **argv)
     runtime_log_deferred=1; /* One batch after startup, not one write per phase. */
     logfd = runtime_log_open_session();
     runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300 health_gameplay=0 health_safe_points=1\n",runtime_log_rotation);
+    runtime_log("FRAMEBUFFER color_bits=%u color_buffers=2 color_bytes_each=%u depth_bits=16 depth_bytes=%u buffers_total=%u resolution=480x272\n",
+        GFX_COLOR_BYTES*8u,GFX_DISPLAY_OFFSET,GFX_BUFFER_WIDTH*GFX_BUFFER_HEIGHT*2u,
+        GFX_BUFFER_WIDTH*GFX_BUFFER_HEIGHT*(2u*GFX_COLOR_BYTES+2u));
     /* Firmware-reported clocks, not an independent frequency measurement.
        Publish before audio/ME startup so a later failure retains this sample. */
     runtime_log(JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS("startup",startup_clock));
@@ -3058,7 +3120,7 @@ int main(int argc,char **argv)
             }
             /* Allocator/kernel surveys belong to menus and explicit safe
                points, not the active gameplay frame every ten seconds. */
-            if(frames%300u==0 && (state!=1 || !L.loaded || title_mode || L.pause.active))runtime_release_health();
+            if(frames%300u==0 && (state!=1 || !L.loaded || title_mode || L.pause.active))runtime_release_health("idle");
         }
         if(power_resumed) {
 #if JGR_SAVINGS_PROBE
@@ -3196,6 +3258,11 @@ int main(int argc,char **argv)
                 p.max_frame_us*.001f,p.max_list_bytes,scePowerGetCpuClockFrequencyInt(),scePowerGetBusClockFrequencyInt(),p.max_list_capacity);
             benchmark_profile_frames=0;
             runtime_log("PERF_SUBMIT draws=%u stall_updates=%u\n",submit[0],submit[1]);
+            {LevelShadowProfile shadow;level_shadow_draw_profile(&shadow);
+             float per_frame=shadow.frames?.001f/shadow.frames:0;
+             runtime_log("PERF_LEVEL_SHADOW frames=%u enabled=%d city=%u player=%u triangles=%u clipped=%u draws=%u max_packet_bytes=%u prepare_ms=%.3f submit_cpu_ms=%.3f overflow=%u\n",
+                 shadow.frames,JGR_LEVEL_SHADOWS,shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.clipped_triangles,
+                 shadow.draws,shadow.bytes,shadow.prepare_us*per_frame,shadow.submit_us*per_frame,shadow.overflow);}
             {unsigned writes[3];ge_writeback_profile(writes);
              runtime_log("PERF_GE_WRITEBACK frames=%u publications=%u ms=%.3f\n",writes[2],writes[0],writes[1]*scale);
              struct mallinfo mi=mallinfo();
@@ -4452,6 +4519,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         if((pressed&PSP_CTRL_START) && !L.pause.active && !L.ms.phase && !sceneplay_blocks_gameplay(&L.scene) &&
            L.mrec && L.mrec->kind!=6 && pl->logic_tick-L.pause_resume_tick>15){
             fps_profile_break(); /* exclude pause asset loads before the next present */
+            runtime_release_health("pause_gameplay"); /* Before retiring world/audio assets. */
             /* World profiles already retire on pause (play limit 1).
                Release their now-unused sample banks while traffic and the
                pause/map/font assets coexist. Normal audio binding reloads
@@ -4487,7 +4555,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             L.pause.practice=practice;
             if(pausehudtest){pausehud_tick=pl->logic_tick;pausehud_pos[0]=pl->x;pausehud_pos[1]=pl->y;pausehud_pos[2]=pl->z;pausehud_time=L.ms.time_left;pausehud_health=pl->health;}
             audio_menu_sound(1);audio_pause_music(1);pressed&=~PSP_CTRL_START;
-            runtime_release_health();runtime_log_safe_checkpoint("pause");
+            runtime_release_health("pause_assets");runtime_log_safe_checkpoint("pause");
         }
         if(L.pause.active){
             int quit_ready=0;
@@ -6191,6 +6259,9 @@ render_bench_redraw:
           stage_object_batch_end(&prop_batch);
         }
         FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
+        level_shadows_prepare(&L,view,proj,planes,!scene_frozen);
+        level_shadow_draw_world();
+        level_shadow_draw_receivers_begin();
         traffic_draw_probe_reset();
         if(!scene_frozen && L.traffic)traffic_draw_world(&L.traffic_models,&L.traffic->world,&range_view,planes);
         FPS_PROP_PHASE(FPS_PROP_COMBAT);
@@ -6316,6 +6387,7 @@ render_bench_redraw:
         }
         chars_world_frustum(NULL);
         gfx_profile_section(GFX_EFFECTS);
+        level_shadow_draw_receivers_end();
         gfx_gpu_scope(GPU_FOCUS_PICKUPS);
         if (!cans_err && !L.gferr && !savings_probe_hide(SAVINGS_NO_PICKUPS)) cans_draw(&L.gf, &cans, &L.health_models, eye, planes,&objects);
         gfx_gpu_scope(GPU_FOCUS_NONE);

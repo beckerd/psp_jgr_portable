@@ -1,6 +1,6 @@
-/* Bounded on-device indexed texture conversion. The resampling arithmetic is
- * compatible with Pillow 11.3; octree/sort adaptations retain their notices in
- * the included source and tools/portable/notices. No asset pixels are embedded. */
+/* Bounded setup-only indexed texture conversion. Resampling matches Pillow
+ * 11.3; palette construction preserves full-precision colours. The shared
+ * sort retains its notice in portable_indexed_sort.inc. No asset pixels. */
 #include "portable_indexed.h"
 #include <math.h>
 #include <stdint.h>
@@ -8,11 +8,8 @@
 #include <string.h>
 
 typedef union {struct {unsigned char r,g,b,a;} c;uint32_t v;} Pixel;
-#define CLIP8(n) ((n)<0?0:(n)>255?255:(n))
 #include "portable_indexed_sort.inc"
-#include "portable_quant_octree.inc"
-#undef MAX
-#undef CLIP8
+#include "portable_quant_detail.inc"
 
 typedef struct {int first,count,*tap;} IndexedFilter;
 #define FILTER_CACHE_BYTES (128u*1024u)
@@ -205,8 +202,8 @@ static int indexed_prepared(const unsigned char *image,unsigned w,unsigned h,uns
     if(!image || w<16 || h<8 || w>1024 || h>1024 || w%16 || h%8 || alpha>1)return -1;
     if(memory) {if(capacity<1024u+w*h)return -1;}
     else if(!record || !out)return -1;
-    Pixel *palette=NULL;uint32_t count=0,*indices=NULL;int result=-1;
-    if(!quantize_octree((Pixel*)image,w*h,256,&palette,&count,&indices,1) || count!=256)goto done;
+    Pixel *palette=NULL;uint32_t *indices=NULL;int result=-1;
+    if(!detail_quantize(image,w*h,&palette,&indices))goto done;
     if(memory)memcpy(memory,palette,1024);
     else {
         record->width=w;record->height=h;record->flags=alpha;

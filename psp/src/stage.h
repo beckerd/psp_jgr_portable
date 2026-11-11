@@ -61,7 +61,7 @@ typedef struct {
 static inline int stage_has_authored_geometry(const Stage *s)
 {return s && s->h && jgs_authored_geometry(s->base,s->h->off_tex);}
 
-#define STAGE_CITY_FORWARD_LIMIT 1200.f
+#define STAGE_CITY_FORWARD_LIMIT 1500.f
 void stage_draw_distance(Stage *,float forward_limit);
 typedef struct {
     unsigned frames,object_tests,objects_rejected,batch_tests,batches_rejected,avoided_batches,occluders_rejected;
@@ -180,6 +180,8 @@ void stage_render_mission(Stage *s,int sector,int area);
 void stage_water_step(Stage *s,float dt);
 /* Current 0c3498 task circle (slot 0); includes the original sector range changes. */
 int stage_render_medium_circle(const Stage *s,float *ahead,float *radius);
+/* Original modifier-volume placement gate; use after stage_prepare_draw. */
+int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3]);
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],
                        float horizontal_tangent,const float player[3]);
 void stage_set_source_rendering(int sectors,int lod,int ranges); /* diagnostic */

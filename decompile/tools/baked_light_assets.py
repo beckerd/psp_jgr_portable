@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild Shibuya placements and rebake the shared city PLAY palette.
+"""Rebuild unlit Shibuya placements and bake only the shared PLAY palette.
 
 Stage placement transforms follow Ninja Z/Y/X rotation. Character exports
 change only RGB bytes; texels, CLUTs, UVs, indices, alpha, outlines, motions
@@ -27,7 +27,7 @@ def build(characters_only=False):
     with tempfile.TemporaryDirectory(prefix='jgr-baked-light-') as tmp:
         stage=Path(tmp)/'stage.jgs';chars=Path(tmp)/'chars.jgc';legacy=Path(tmp)/'legacy.jgc';unlit=Path(tmp)/'unlit.jgc'
         jobs=[['tools/jgs_convert.py','afs/STAGE1/000_st1dat.bin','0x8cb00000',str(stage),
-               '--layout=stage1_layout.json','--texmap=stage1_texmap_static.json','--maxedge=120','--baked-light=shibuya'],
+               '--layout=stage1_layout.json','--texmap=stage1_texmap_static.json','--maxedge=120','--nolight=1'],
               ['tools/jgc_convert.py',str(chars),'--spec=chars_spec.txt','--toon=1','--baked-light=shibuya'],
               ['tools/jgc_convert.py',str(legacy),'--spec=chars_spec.txt'],
               ['tools/jgc_convert.py',str(unlit),'--spec=chars_spec.txt','--nolight=1']]

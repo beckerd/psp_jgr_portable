@@ -28,8 +28,8 @@
  */
 
 /* Adapted from the FreeBSD qsort used by Apple Libc. Fixed byte swaps make
- * tie ordering independent of target word size and libc. Only bounded color
- * cubes (<=8192 entries) reach this implementation. */
+ * tie ordering independent of target word size and libc. The full-precision
+ * histogram is bounded by the validated image size (<=1024*1024 pixels). */
 typedef int IndexedCompare(const void *,const void *);
 static void iswap(char *a,char *b,size_t n)
 {while(n--){char t=*a;*a++=*b;*b++=t;}}

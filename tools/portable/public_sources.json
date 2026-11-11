@@ -1024,7 +1024,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "f76fcd74072aa2c0293ababe6c23579fb26d3e14668d80aa1eacf3e3ec621b50",
+      "sha256": "b73693146f5b69c9ea05cfc6333e430174e79f4f2d2ac303c63f2587aa45b7ad",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1138,6 +1138,11 @@
       "review": "Synthetic host checks for enemy graphics residency, failures, player burn lifetime, torso attachment, and teardown."
     },
     {
+      "path": "psp/tests/fps_summary.c",
+      "sha256": "1a5823436971772696f81b9cf6500e19bb8ee1b4857372b4f8b5c65542d2dcd7",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
       "sha256": "609781851f7aa0355903f71b65c4eeb7ef490fa0a0ccb9f7686066c50843ba5a",
       "review": "Synthetic PSP/host worker priority, lifetime and failure tests; temporary timing mock removed; no game data."
@@ -1151,6 +1156,21 @@
       "path": "psp/tests/host_hud_tables.h",
       "sha256": "a7aa077db93a6d32d332c670f37f435c5b01d2ab885698a758a9e521b3776a4f",
       "review": "Host-only declarations for unused HUD dependencies in native pose/route tests; no storage or game payload; PSP pointer ABI assertions remain unchanged."
+    },
+    {
+      "path": "psp/tests/level_shadow_gpu.c",
+      "sha256": "728ef5c7152cc1fc5cca83306b7108834f1d718650fc202bfa264abfc9a5b242",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
+      "path": "psp/tests/level_shadow_reference.inc",
+      "sha256": "a5eb2a767fa5d6218bce7f338b6000e2eced64107122733f85fcf3fca48e3be9",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
+      "path": "psp/tests/level_shadows.c",
+      "sha256": "3ee80105538130e54b2fcf23c7a054d7a1664daf9cba3ecf9c10cfd6bed257fc",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -1338,6 +1358,11 @@
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
     },
     {
+      "path": "psp/tests/test_level_shadows.py",
+      "sha256": "798271a168bd3c0535260bb9c99f334744ef1cee4d511ba4af6a7e6c6102a119",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
       "path": "psp/tests/test_me_handoff.py",
       "review": "Production power-handler ownership tests across independent setup/game helper lifetimes, including live-owner rejection, failures and suspend/resume; mocked hardware events.",
       "sha256": "8307c7072ae5248371c2ded332c2c0091c5275a499a71016605df09f3a943753"
@@ -1499,7 +1524,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "7cc904797229867bd24b5f3ed4a8388bf78c96b11c8738957577749d65d66a01",
+      "sha256": "a0ff10b65817a57eddf15fe1ece62862bea61b6fb8de763a8fed9c0f79868231",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1644,7 +1669,7 @@
     },
     {
       "path": "tools/portable/build_install_probe.py",
-      "sha256": "41ff849f89d6cfc89c9b6dc438b6ab35e4709b111d4d0b59ebff3c5ae300b54f",
+      "sha256": "cd8b2a75a7e5658b3ef017fc47a0a923614afb58ef6faa770202c1d5532d13cf",
       "review": "Builds the native installer probe, including optional warning-image conversion."
     },
     {
@@ -1738,13 +1763,18 @@
       "review": "Ninja chunk-model parser and JGS1 serializer with float32-based subdivision edge ranking."
     },
     {
+      "path": "tools/portable/level_shadows.txt",
+      "sha256": "3bac598d29bdfbf7d1914090c552e34cdc8b47e2a77a5bc9aea90c7124269f11",
+      "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
+    },
+    {
       "path": "tools/portable/menu_effects.py",
       "sha256": "637e42379d669213989ab18fb9f960296c244256929b622cfa3646644af36bf6",
       "review": "Derives menu and effect conversion recipes from source banks."
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "sha256": "da93346cd0e5f5bac6a403c3656e4b2903ebe8c54d4fab6e6f17d679253ddf35",
+      "sha256": "8af4d37f9a4088e036a9878ba53c13895f7eecd9a92dd834060920a5d9019c04",
       "review": "Source-format recipes for miscellaneous native asset converters."
     },
     {
@@ -1756,6 +1786,11 @@
       "path": "tools/portable/model_jobs.json",
       "sha256": "b723abc6dde63ecc5ee1bf90874e1193784d31b95fe376b018c64c2bba589f10",
       "review": "Model conversion jobs with source readers, parser options, and preview placement."
+    },
+    {
+      "path": "tools/portable/model_lighting.py",
+      "sha256": "b12ba3b4d6d32051add2f16a41285546bff4afcab68dbd0386dbcabd80a9f7ac",
+      "review": "Preparation-only character lighting policy and mixed-bank regression checks; no game payload."
     },
     {
       "path": "tools/portable/model_recipes.py",
@@ -1774,7 +1809,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "043ed0d010f839e2e2d91b7344fa8d4a1ca95fedc0dd12199aac9a87ba117837",
+      "sha256": "a89e0e2d77589ffd947a637e7f61543db73d1817439133312e50678fd2a91012",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2119,7 +2154,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "2576af692a8fbebcdc7af3f738d97a50d709183c03f635932098c3be539c1cde",
+      "sha256": "c34ac86bab944484688bfcf6d41b0bb86ef61e2351afb0d853e852df6a3150f6",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2333,6 +2368,11 @@
       "review": "Tests exact model interning under forced hash collisions, alignment, texture distinctions, source bounds, and transform validation."
     },
     {
+      "path": "tools/portable/test_model_lighting.py",
+      "sha256": "37e4ecd030594f055a018c1e1abae5f55fd4467784743e6d3b3cc3259d55b9f0",
+      "review": "Preparation-only character lighting policy and mixed-bank regression checks; no game payload."
+    },
+    {
       "path": "tools/portable/test_model_recipes.py",
       "sha256": "d07b188a185dfd9b369788fa8cf2036ea04b2c0d4923e9241bc1bb6d636b0a49",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
@@ -2466,6 +2506,11 @@
       "path": "tools/portable/test_setup_me.py",
       "sha256": "39863eccec81f0c7fbc947b15415d55903f1f5fad5f80dc6bfab822bbf9277a8",
       "review": "Tests setup Media Engine ownership, cache synchronization, and failure handling."
+    },
+    {
+      "path": "tools/portable/test_shadow_assets.py",
+      "sha256": "a1a4a02af03ea719b6658bd40fe75ab83779ca75884687294bf7229dcc6e155a",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "tools/portable/test_smoke_background.py",

@@ -10,7 +10,7 @@
 #include <malloc.h>
 #endif
 #define JOB_MAGIC 0x54584a31u
-#define ARENA_BASE (704u*1024u)
+#define ARENA_BASE (16u*1024u)
 #define ROUND64(n) (((n)+63u)&~(size_t)63u)
 struct JgrTextureJob {
     uint32_t magic,width,height,flags;
@@ -70,7 +70,7 @@ typedef union {struct {unsigned char r,g,b,a;} c;uint32_t v;} Pixel;
 #define malloc texture_alloc
 #define calloc texture_calloc
 #define free texture_free
-#include "portable_quant_octree.inc"
+#include "portable_quant_detail.inc"
 #undef malloc
 #undef calloc
 #undef free
@@ -80,14 +80,14 @@ size_t jgr_texture_job_bytes(unsigned w,unsigned h)
 {
     if(w<16 || h<8 || w>1024 || h>1024 || w%16 || h%8)return 0;
     size_t pixels=(size_t)w*h;
-    return ROUND64(sizeof(JgrTextureJob))+ROUND64(pixels*4)+ROUND64(pixels+1024)+ROUND64(ARENA_BASE+pixels*4);
+    return ROUND64(sizeof(JgrTextureJob))+ROUND64(pixels*4)+ROUND64(pixels+1024)+ROUND64(ARENA_BASE+pixels*16);
 }
 static int valid(const JgrTextureJob *j)
 {
     if(!j || j->magic!=JOB_MAGIC || j->flags>1 || !jgr_texture_job_bytes(j->width,j->height))return 0;
     size_t pixels=(size_t)j->width*j->height;
     return j->input_at==ROUND64(sizeof *j) && j->output_at==j->input_at+ROUND64(pixels*4) &&
-        j->arena_at==j->output_at+ROUND64(pixels+1024) && j->arena_bytes==ROUND64(ARENA_BASE+pixels*4) &&
+        j->arena_at==j->output_at+ROUND64(pixels+1024) && j->arena_bytes==ROUND64(ARENA_BASE+pixels*16) &&
         j->bytes==j->arena_at+j->arena_bytes && !((uintptr_t)j&63);
 }
 JgrTextureJob *jgr_texture_job_create(const unsigned char *prepared,unsigned w,unsigned h,unsigned flags)
@@ -102,7 +102,7 @@ JgrTextureJob *jgr_texture_job_create(const unsigned char *prepared,unsigned w,u
     if(!memory)return NULL;
     JgrTextureJob *j=memory;memset(j,0,ROUND64(sizeof *j));j->magic=JOB_MAGIC;j->width=w;j->height=h;j->flags=flags;
     j->input_at=ROUND64(sizeof *j);j->output_at=j->input_at+ROUND64((size_t)w*h*4);
-    j->arena_at=j->output_at+ROUND64((size_t)w*h+1024);j->arena_bytes=ROUND64(ARENA_BASE+(size_t)w*h*4);
+    j->arena_at=j->output_at+ROUND64((size_t)w*h+1024);j->arena_bytes=ROUND64(ARENA_BASE+(size_t)w*h*16);
     j->bytes=bytes;j->status=-1;memcpy((unsigned char*)j+j->input_at,prepared,(size_t)w*h*4);return j;
 }
 void *jgr_texture_job_range(JgrTextureJob *j,size_t *bytes)
@@ -110,14 +110,14 @@ void *jgr_texture_job_range(JgrTextureJob *j,size_t *bytes)
 int jgr_texture_job_worker(intptr_t argument)
 {
     JgrTextureJob *j=(JgrTextureJob*)argument;if(!valid(j))return -1;
-    TextureArena arena={(unsigned char*)j+j->arena_at,j->arena_bytes,48u*1024u};
-    /* Small cube records cannot fragment the two full fine-cube blocks or
-     * the image-sized index array. Both pools retain exact allocation order. */
-    ArenaBlock *first=(ArenaBlock*)arena.data;first->bytes=arena.small_bytes-sizeof *first;first->used=0;first->reserved[0]=first->reserved[1]=0;
-    first=(ArenaBlock*)(arena.data+arena.small_bytes);first->bytes=arena.bytes-arena.small_bytes-sizeof *first;first->used=0;first->reserved[0]=first->reserved[1]=0;
+    TextureArena arena={(unsigned char*)j+j->arena_at,j->arena_bytes,0};
+    /* Full-precision histogram, indices and fixed palette/box workspace.
+     * One arena avoids libc allocation or shared allocator state on the ME. */
+    ArenaBlock *first=(ArenaBlock*)arena.data;first->bytes=arena.bytes-sizeof *first;
+    first->used=0;first->reserved[0]=first->reserved[1]=0;
     worker_arena=&arena;j->status=-1;
-    Pixel *palette=NULL;uint32_t count=0,*indices=NULL;
-    if(quantize_octree((Pixel*)((unsigned char*)j+j->input_at),j->width*j->height,256,&palette,&count,&indices,1) && count==256){
+    Pixel *palette=NULL;uint32_t *indices=NULL;
+    if(detail_quantize((const unsigned char*)j+j->input_at,j->width*j->height,&palette,&indices)){
         unsigned char *out=(unsigned char*)j+j->output_at;memcpy(out,palette,1024);out+=1024;
         for(unsigned y=0;y<j->height;y+=8)for(unsigned x=0;x<j->width;x+=16)
             for(unsigned dy=0;dy<8;dy++)for(unsigned dx=0;dx<16;dx++)*out++=(unsigned char)indices[(y+dy)*j->width+x+dx];
