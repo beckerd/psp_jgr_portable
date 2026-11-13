@@ -50,6 +50,9 @@ class LevelShadows(unittest.TestCase):
         cls.sampled_exe=cls.work/'sampled'
         subprocess.run(command[:-1]+[str(cls.sampled_exe),'-DJGR_FPS_SUMMARY=1'],
                        cwd=ROOT,check=True,capture_output=True,text=True)
+        cls.cost_exe=cls.work/'cost'
+        subprocess.run(command[:-1]+[str(cls.cost_exe),'-DJGR_FPS_SUMMARY=1','-DJGR_SHADOW_COST=1','psp/src/shadow_cost.c'],
+                       cwd=ROOT,check=True,capture_output=True,text=True)
         cls.city,cls.player=assets();(cls.work/'city').write_bytes(cls.city);(cls.work/'player').write_bytes(cls.player)
 
     @classmethod
@@ -62,6 +65,11 @@ class LevelShadows(unittest.TestCase):
         self.assertIn('checks passed',self.run_probe(self.work/'city',self.work/'player'))
     def test_sampled_clock_budget_and_profile_reset(self):
         result=subprocess.run([str(self.sampled_exe),str(self.work/'city'),str(self.work/'player')],
+                              cwd=ROOT,capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('checks passed',result.stdout)
+    def test_detailed_costs_from_real_geometry_and_packet_callbacks(self):
+        result=subprocess.run([str(self.cost_exe),str(self.work/'city'),str(self.work/'player')],
                               cwd=ROOT,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('checks passed',result.stdout)

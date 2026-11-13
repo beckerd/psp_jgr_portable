@@ -6,7 +6,8 @@
     "bantam_openings.jgc": {
       "specs": [
         "bantam1_0:afs/STAGE5/000_st5dat.bin:afs/STAGE5/001_st5txr.bin:0,0,0,0:rawat:8cb00000:8cbd11d8:8cc54544:lighting=1:cull=none:texbinding=1,8c010000,8c207984,3,8c800000,3",
-        "bantam5_0:afs/STAGE5/000_st5dat.bin:afs/STAGE5/001_st5txr.bin:0,0,0,0:rawat:8cb00000:8cbd1b28:8cc545e8:lighting=1:cull=none:tex=82"
+        "bantam5_0:afs/STAGE5/000_st5dat.bin:afs/STAGE5/001_st5txr.bin:0,0,0,0:rawat:8cb00000:8cbd1b28:8cc545e8:lighting=1:cull=none:tex=82",
+        "bantam1_1:afs/STAGE5/000_st5dat.bin:afs/STAGE5/001_st5txr.bin:0,0,0,0:rawat:8cb00000:8cbcb68c:8cc54544:lighting=1:cull=none:texbinding=1,8c010000,8c207984,3,8c800000,3"
       ],
       "options": {
         "motions": "1",

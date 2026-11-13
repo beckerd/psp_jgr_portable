@@ -69,7 +69,7 @@ static void check_scene(ShibuyaGates *g,CityOpenings *h)
             unsigned start=preparation_profile.built_bones+preparation_profile.reused_bones;
             const float eye[3]={868.217834f,67.856583f,-961.877991f},forward[3]={.208650f,0,.973595f};
             for(unsigned pass=0;pass<2;pass++) {
-                if(mode){shibuya_gates_draw(g,eye,forward,planes,(int)pass);city_openings_draw(h,eye,forward,planes,(int)pass);}
+                if(mode){shibuya_gates_draw(g,eye,forward,planes,(int)pass);city_openings_draw(h,eye,forward,planes,NULL,(int)pass);}
                 else {shibuya_gates_draw_reference(g,eye,forward,planes,(int)pass);city_openings_draw_reference(h,eye,forward,planes,(int)pass);}
             }
             chars_prop_work_scope(0);

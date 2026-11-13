@@ -1271,9 +1271,9 @@
     },
     {
       "path": "bantam_openings.jgc",
-      "bytes": 284320,
-      "crc32": 3727121301,
-      "sha256": "61a66eebd8e194e1429c627e0af297fdd4d40caf0b8877f6abd461d7b1fa764d"
+      "bytes": 288112,
+      "crc32": 791178272,
+      "sha256": "97d08d1c9d6251db57a54269df615e5b60514b45919852a50e50be1d610a2e8b"
     },
     {
       "path": "bantam_train.bin",

@@ -119,6 +119,53 @@ static void check_resident_lifetime(void)
     material_cache_readonly=0;chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);forget_material_cache(&c);
     puts("resident vertices survived capacity pressure, revision changes and invalidation until the GE fence");
 }
+static unsigned space_reference(unsigned count)
+{
+    for(unsigned pass=0;pass<2;pass++) {
+        unsigned run=0;
+        for(unsigned at=pass ? 0:material_cache_cursor;at<MATERIAL_CACHE_VERTICES;at++) {
+            if(material_cache_pins[at/32]&(1u<<(at%32)))run=0;else run++;
+            if(run==count)return at+1-count;
+        }
+        if(!material_cache_cursor)break;
+    }
+    return MATERIAL_CACHE_VERTICES;
+}
+static void check_space_search(void)
+{
+    unsigned seed=71;
+    for(unsigned frame=0;frame<200;frame++) {
+        material_cache_frame_end();
+        for(unsigned draw=0;draw<100;draw++) {
+            seed=seed*1664525u+1013904223u;
+            unsigned count=1+seed%1024;
+            material_cache_cursor=(seed>>12)%1025;
+            /* Occupancy can only increase between fences, even if an
+               owner's retained entry is invalidated in the meantime. */
+            for(unsigned i=0;i<32;i++) {
+                seed=seed*1664525u+1013904223u;
+                material_cache_pins[(seed>>10)%32]|=1u<<(seed%32);
+            }
+            unsigned expected=space_reference(count);
+            assert(material_cache_space(count)==expected);
+            assert(material_cache_space(1)==space_reference(1));
+        }
+    }
+    material_cache_frame_end();material_cache_cursor=1024;
+    memset(material_cache_pins,0xff,sizeof material_cache_pins);
+    unsigned start=test_cache_walks;
+    assert(material_cache_space(20)==1024 && test_cache_walks-start==32);
+    start=test_cache_walks;
+    for(unsigned i=20;i<=1024;i++)assert(material_cache_space(i)==1024);
+    assert(test_cache_walks==start); /* no repeated full-cache searches */
+    material_cache_frame_end();assert(material_cache_space(1024)==0);
+    /* Failure for a large request must still allow a smaller cross-word hole. */
+    memset(material_cache_pins,0xff,sizeof material_cache_pins);
+    for(unsigned i=29;i<37;i++)material_cache_pins[i/32]&=~(1u<<(i%32));
+    assert(material_cache_space(9)==1024 && material_cache_space(8)==29);
+    material_cache_frame_end();
+    puts("cache allocator: 40,000 fragmented/cursor comparisons; full cache 32 word visits, repeated misses zero");
+}
 static void check_resident_revisions(Chars *c)
 {
     unsigned owners[16]={0};assert(c->h->n_chars<=16);
@@ -146,6 +193,7 @@ static void check_resident_revisions(Chars *c)
 }
 int main(int argc,char **argv)
 {
+    check_space_search();
     check_resident_lifetime();
     Fixture f;Chars c={0};synthetic(&c,&f);
     f.batch[1].flags=1;f.batch[2].n_idx=0;f.bone[3].nbatch=0;

@@ -1128,6 +1128,7 @@ static int level_shadow_placement_visible(void *context,const ShadowCityPlacemen
 }
 static void level_shadow_skater(Level *level,const Player *p,int model,const float view[16],const float planes[6][4],int distant)
 {
+    SHADOW_COST_SCOPE(cost,SC_PLAYER_SETUP);
     if(!level->shadows.player || (unsigned)model>=16)return;
     float root[16];player_root_matrix(p,root);
     /* 019cfc's flagged distant-player branch stops its modifier at Z=300. */
@@ -1149,7 +1150,7 @@ static void level_shadow_skater(Level *level,const Player *p,int model,const flo
 static void level_shadows_prepare(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors)
 {
     level_shadow_draw_begin(view,projection);
-    if(!JGR_LEVEL_SHADOWS)return;
+    if(!JGR_LEVEL_SHADOWS){level_shadow_draw_prepared();return;}
     level_shadow_city(&level->shadows,view,planes,level_shadow_placement_visible,&level->st,level_shadow_draw_capture,NULL);
     if(actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS)) {
         level_shadow_skater(level,&level->pl,pchar,view,planes,0);
@@ -2503,8 +2504,8 @@ static void level_load(Level *L, int id, const Mission *m)
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
-     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u\n",id,shadow_result,
-         L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0);
+     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u\n",id,shadow_result,
+         L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0,L->shadows.topology_bytes);
      if(shadow_result){L->campaign_error=8;loading_end();return;}}
     if(id!=4 && (L->err || L->hferr)) {
         L->campaign_error=8;
@@ -3260,9 +3261,9 @@ int main(int argc,char **argv)
             runtime_log("PERF_SUBMIT draws=%u stall_updates=%u\n",submit[0],submit[1]);
             {LevelShadowProfile shadow;level_shadow_draw_profile(&shadow);
              float per_frame=shadow.frames?.001f/shadow.frames:0;
-             runtime_log("PERF_LEVEL_SHADOW frames=%u enabled=%d city=%u player=%u triangles=%u clipped=%u draws=%u max_packet_bytes=%u prepare_ms=%.3f submit_cpu_ms=%.3f overflow=%u\n",
+             runtime_log("PERF_LEVEL_SHADOW frames=%u enabled=%d city=%u player=%u triangles=%u clipped=%u draws=%u max_packet_bytes=%u prepare_ms=%.3f submit_cpu_ms=%.3f overflow=%u selective_meshes=%u retained_triangles=%u\n",
                  shadow.frames,JGR_LEVEL_SHADOWS,shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.clipped_triangles,
-                 shadow.draws,shadow.bytes,shadow.prepare_us*per_frame,shadow.submit_us*per_frame,shadow.overflow);}
+                 shadow.draws,shadow.bytes,shadow.prepare_us*per_frame,shadow.submit_us*per_frame,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles);}
             {unsigned writes[3];ge_writeback_profile(writes);
              runtime_log("PERF_GE_WRITEBACK frames=%u publications=%u ms=%.3f\n",writes[2],writes[0],writes[1]*scale);
              struct mallinfo mi=mallinfo();
@@ -6226,7 +6227,7 @@ render_bench_redraw:
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         chars_prop_work_scope(1);
         shibuya_gates_draw(L.gates,eye,fwd,planes,0);
-        city_openings_draw(L.openings,eye,fwd,planes,0);
+        city_openings_draw(L.openings,eye,fwd,planes,&range_view,0);
         chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,0);benten_crane_draw(L.crane,planes,&range_view,0);
@@ -6259,7 +6260,9 @@ render_bench_redraw:
           stage_object_batch_end(&prop_batch);
         }
         FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
+        shadow_cost_begin((unsigned)frames,(unsigned)L.id,CHAR_ID_OF_MODEL[pchar&15],spike_eligible);
         level_shadows_prepare(&L,view,proj,planes,!scene_frozen);
+        shadow_cost_prepare_end();
         level_shadow_draw_world();
         level_shadow_draw_receivers_begin();
         traffic_draw_probe_reset();
@@ -6402,7 +6405,7 @@ render_bench_redraw:
         FPS_PROP_PHASE(FPS_PROP_DOORS_BARRIERS);
         chars_prop_work_scope(1);
         shibuya_gates_draw(L.gates,eye,fwd,planes,1);
-        city_openings_draw(L.openings,eye,fwd,planes,1);
+        city_openings_draw(L.openings,eye,fwd,planes,&range_view,1);
         chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);

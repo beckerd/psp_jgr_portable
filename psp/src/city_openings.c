@@ -77,11 +77,14 @@ int city_openings_load(CityOpenings **owner,int stage,Collision *collision,Stage
     h->count=stage==1 ? 8:stage==3 ? sizeof benten_placements/sizeof benten_placements[0]:12;h->sectors=stage==1 ? 63:stage==3 ? 46:71;
     const char *name=stage==1 ? "shibuya_doors.jgc":stage==3 ? "benten_openings.jgc":"bantam_openings.jgc";
     int error=chars_load(&h->models,name);
-    unsigned models=stage==1 ? 4u:stage==3 ? sizeof benten_types/sizeof benten_types[0]:2u;
+    unsigned models=stage==1 ? 4u:stage==3 ? sizeof benten_types/sizeof benten_types[0]:3u;
     if(!error && (h->models.h->n_chars!=models || h->models.h->n_motions!=(stage==1 ? 0u:models)))error=-3;
     if(!error)for(unsigned i=0;i<models;i++){
         const JgcChar *c=h->models.chars+i;
-        if(c->nbones>28 || (stage==1 ? c->nbones!=1:(c->motion0>=models || h->models.motions[c->motion0].nframes!=h->types[i].frames)))error=-3;
+        /* Bantam appends the authored far window after the two gameplay
+           types. It shares the window's motion, never the door's state. */
+        unsigned type=stage==5 && i==2 ? 0:i;
+        if(c->nbones>28 || (stage==1 ? c->nbones!=1:(c->motion0>=models || h->models.motions[c->motion0].nframes!=h->types[type].frames)))error=-3;
     }
     if(!error && stage==1){
         FILE *f=fopen("shibuya_doors.bin","rb");
@@ -217,17 +220,35 @@ static int opening_window_visible(unsigned sector)
     /* 1005f0 suppresses the upper windows from the indoor sectors. */
     switch(sector){case 15:case 20:case 23:case 27:case 29:case 31:case 38:return 0;default:return 1;}
 }
-void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3],const float planes[6][4],int pass)
+static unsigned opening_draw_model(const CityOpenings *h,unsigned i,const float eye[3])
+{
+    unsigned type=h->placements[i].type;
+    if(h->stage==5 && h->types[type].kind==OPENING_WINDOW && h->objects[i].state.phase<2) {
+        const float *p=h->placements[i].position;
+        float x=p[0]-eye[0],y=p[1]-eye[1],z=p[2]-eye[2],distance2=(x*x+y*y)+z*z;
+        /* The original task stores this far tree but draws near throughout.
+           Use its authored far geometry at the building's 250-unit LOD;
+           breaking windows retain the full animated model at any distance. */
+        if(isfinite(distance2) && distance2>=250.f*250.f)return 2;
+    }
+    return type;
+}
+void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3],const float planes[6][4],const ObjectView *range_view,int pass)
 {
     if(!h)return;
-    unsigned order[12],count=0;float depth[12];
+    unsigned order[12],models[12],count=0;float depth[12];
     for(unsigned i=0;i<h->count;i++)if(h->objects[i].active && h->objects[i].state.phase!=5){
         const OpeningObject *o=h->objects+i;
-        if(!chars_material_pass_present(&h->models,h->placements[i].type,pass))continue;
+        const float *p=h->placements[i].position;
+        /* The Bantam tasks use 0c3498 on the placement, not a bounding sphere
+           or the traffic wedge. Invalid/cinematic range views fail open. */
+        if(h->stage==5 && !object_circle_visible(range_view,p[0],p[1],p[2]))continue;
+        models[i]=opening_draw_model(h,i,eye);
+        if(!chars_material_pass_present(&h->models,models[i],pass))continue;
         if(h->stage==1 && o->state.phase<2 && (o->state.mirror==1.f || o->state.mirror==-1.f) &&
            !chars_bind_bound_visible(&o->bind_bound[o->state.mirror<0],planes,(unsigned)pass))continue;
         if(h->types[h->placements[i].type].kind==OPENING_WINDOW && !opening_window_visible(h->sector))continue;
-        const float *p=h->placements[i].position;float d=0;
+        float d=0;
         for(int k=0;k<3;k++){float delta=p[k]-eye[k];d+=delta*forward[k];}
         /* 0ee470 uses 0c284c (player), not 0c2b7c (camera). */
         if(h->types[h->placements[i].type].kind==OPENING_BARRIER && h->objects[i].player_distance2>=80000.f)continue;
@@ -239,16 +260,16 @@ void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3
     CharLight light={{v[3],v[4],v[5]},v[6],v[7],{0xff000000u|((unsigned)(v[0]*255)<<16)|((unsigned)(v[1]*255)<<8)|(unsigned)(v[2]*255),0},0};
     chars_scene_lighting(&light,NULL);chars_world_frustum(planes);
     for(unsigned j=0;j<count;j++){
-        unsigned i=order[j],ci=h->placements[i].type;
+        unsigned i=order[j],type=h->placements[i].type,ci=models[i];
         OpeningObject *o=h->objects+i;float root[16];memcpy(root,o->root,sizeof root);
         for(int k=0;k<3;k++)root[k*4+2]*=o->state.mirror;
-        int idle=o->state.phase<2 && (h->stage==1 || h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE);
+        int idle=o->state.phase<2 && (h->stage==1 || h->types[type].kind==OPENING_WINDOW || h->types[type].kind==OPENING_REACTIVE);
         int retained=chars_static_props_enabled() && idle;
         /* The bind pose/root are immutable; sector light and mirror are
            explicit cache revisions. Every animated phase bypasses this. */
         chars_material_cache_scope(retained ? o:NULL,1+(h->sector<<1)+(o->state.mirror<0));
         if(retained)chars_draw_material_bind_clipped(&h->models,ci,root,pass,planes);
-        else if(h->stage==1 || ((h->types[ci].kind==OPENING_WINDOW || h->types[ci].kind==OPENING_REACTIVE) && o->state.phase<2)){
+        else if(h->stage==1 || ((h->types[type].kind==OPENING_WINDOW || h->types[type].kind==OPENING_REACTIVE) && o->state.phase<2)){
             const JgcChar *ch=h->models.chars+ci;CharPose pose[28];
             for(unsigned b=0;b<ch->nbones;b++){
                 chars_sample_pose(&h->models,ch,-1,0,b,pose+b);

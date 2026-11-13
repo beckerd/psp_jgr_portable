@@ -68,6 +68,48 @@ class ModelRecipes(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.validate(row['block']), 0)
 
+    @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
+    def test_bantam_far_window_preserves_existing_models(self):
+        job = model_recipes.recipes()['bantam_openings.jgc']
+        self.assertEqual(len(job['specs']), 3)
+        data = []
+        for count in (2, 3):
+            plan, output = self.work/'window.recipe', self.work/'windows.jgc'
+            plan.write_bytes(model_recipes.recipe(job['specs'][:count], job['options'])['block'])
+            run = subprocess.run([self.driver, 'convert', plan, os.environ['JGR_TEST_GDI'],
+                                  self.work, output], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data.append(output.read_bytes())
+        old, new = data
+        a, b = [struct.unpack_from('<4s16I', v) for v in data]
+        self.assertEqual(b[1:8], (3, 25, 21, 308, 510, 4, 3))
+        # Appending LOD must not alter the detailed window, door, their bone
+        # ownership, materials, UVs or triangle winding. Texture bytes are
+        # shared, so this bank must not duplicate its four textures either.
+        for count, offset, stride in ((1, 8, 48), (2, 9, 48), (3, 10, 16), (4, 11, 40), (5, 12, 2)):
+            self.assertEqual(old[a[offset]:a[offset]+a[count]*stride],
+                             new[b[offset]:b[offset]+a[count]*stride])
+        self.assertEqual(old[a[16]:], new[b[16]:])
+        # Motion channel offsets relocate; compare the pointed-to keys.
+        def motions(blob, head, models):
+            result = []
+            for ci in range(models):
+                _, bones, motion, _ = struct.unpack_from('<4I', blob, head[8]+ci*48)
+                frames, channels = struct.unpack_from('<2I', blob, head[14]+motion*8)
+                rows = []
+                for bone in range(bones):
+                    ch = struct.unpack_from('<6I', blob, channels+bone*24)
+                    rows.append(tuple(blob[head[15]+off:head[15]+off+n*stride]
+                                      for n, off, stride in zip(ch[::2], ch[1::2], (12, 6, 12))))
+                result.append((frames, rows))
+            return result
+        self.assertEqual(motions(old, a, 2), motions(new, b, 2))
+        self.assertEqual(motions(new, b, 3)[0], motions(new, b, 3)[2])
+        catalog = json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files']
+        expected = next(row for row in catalog if row['path']=='bantam_openings.jgc')
+        self.assertEqual(hashlib.sha256(new).hexdigest(), expected['sha256'])
+        self.assertEqual(len(new), expected['bytes'])
+
     def test_rejects_unread_payload_and_malformed_extents(self):
         recipe = model_recipes.recipe([
             "Example:afs/ENEMY/001_dat.bin:afs/ENEMY/000_txr.bin:0,0,0,0:rawat:1000:1040:1080,1100"])

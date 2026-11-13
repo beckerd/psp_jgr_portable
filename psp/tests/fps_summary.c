@@ -14,6 +14,12 @@ static char output[32768];static unsigned used,clock_reads,snapshots;
 static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
 void level_shadow_draw_profile(LevelShadowProfile *out)
 {*out=shadow_work;memset(&shadow_work,0,sizeof shadow_work);shadow_snapshots++;}
+#if JGR_SHADOW_COST
+static ShadowCostTotal cost_work;
+unsigned shadow_cost_storage(void){return 8192;}
+void shadow_cost_snapshot(unsigned stage,int gameplay,ShadowCostTotal *out)
+{memset(out,0,sizeof *out);if(stage==5 && gameplay){*out=cost_work;memset(&cost_work,0,sizeof cost_work);}}
+#endif
 static StageProfile stage_work;
 static StagePrepareProfile prepare_work;
 static StageDistanceProfile distance_work;
@@ -82,6 +88,11 @@ int main(void)
     StageDistanceProfile before_distance=distance_work;
     memset(&shadow_work,0xff,sizeof shadow_work);
     shadow_work.timed_frames=2;shadow_work.prepare_us=400;shadow_work.submit_us=100;
+#if JGR_SHADOW_COST
+    memset(&cost_work,0xff,sizeof cost_work);cost_work.samples=2;
+    cost_work.prepare_us=400;cost_work.phase_us[SC_CITY_TRANSFORM]=100;cost_work.phase_us[SC_VOLUME]=200;
+    cost_work.phase_us[SC_WORLD_SUBMIT]=30;cost_work.phase_us[SC_ACTOR_SUBMIT]=10;
+#endif
     assert(!runtime_verbose);runtime_log_deferred=1;runtime_log("gameplay event\n");
     assert(!used && !snapshots && !clock_reads);
     char batch[LOG_BATCH_SIZE];log_batch=batch;runtime_log_checkpoint("pause");
@@ -92,7 +103,21 @@ int main(void)
     const char *shadow_tail=strstr(shadow_line,"gpu_time_included=0");assert(shadow_tail && shadow_tail<shadow_end);
     assert(strstr(shadow_line,"sampled=2 period=32 prepare_sample_ms=0.200 submit_cpu_sample_ms=0.050"));
     assert(strstr(shadow_line,"actor_passes_skipped=4294967295 overflow=4294967295"));
+    assert(strstr(shadow_line,"selective_meshes=4294967295 retained_triangles=4294967295"));
     assert(shadow_snapshots==1 && !shadow_work.frames && !shadow_work.prepare_us);
+#if JGR_SHADOW_COST
+    const char *cost_tags[]={"SHADOW_COST reason=", "SHADOW_COST_PREP", "SHADOW_COST_CLIP", "SHADOW_COST_OBSERVER",
+        "SHADOW_COST_WORK", "SHADOW_COST_INPUT", "SHADOW_COST_WORST stage=", "SHADOW_COST_WORST_CLIP", "SHADOW_COST_CALLS", "SHADOW_COST_CLIP_CALLS"};
+    const char *cost_tails[]={"gpu_time_included=0","exclusive=1","receiver_mark_calls_timed=0","since_checkpoint=1",
+        "sample_totals=1","sample_totals=1","unit=us","unit=us","sample_totals=1","sample_totals=1"};
+    for(unsigned i=0;i<10;i++) {
+        const char *line=strstr(output,cost_tags[i]);assert(line);
+        const char *end=strchr(line,'\n'),*tail=strstr(line,cost_tails[i]);assert(end && end-line<512 && tail && tail<end);
+    }
+    assert(strstr(output,"prepare_ms=0.200 submit_cpu_ms=0.020"));
+    assert(strstr(output,"city_transform_ms=0.050") && strstr(output,"volume_ms=0.100"));
+    assert(strstr(output,"character_mask=ffffffff") && !cost_work.frames);
+#endif
     const char *tags[]={"CITY_PLAN_TOTALS","STAGE_RENDER_TOTALS","STAGE_VERTEX_TOTALS","STAGE_CULL_TOTALS",
         "STAGE_PROP_TOTALS","CITY_PREP_TOTALS","CITY_PREP_REUSE_TOTALS","CITY_REPLAY_TOTALS","CITY_DISTANCE_TOTALS","CITY_FRUSTUM_TOTALS"};
     for(unsigned i=0;i<sizeof tags/sizeof *tags;i++) {

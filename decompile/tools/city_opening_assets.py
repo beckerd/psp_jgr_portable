@@ -66,6 +66,13 @@ def generate(directory,stage):
                 rows.append(f'{name}{ty}_{lod}:afs/STAGE{stage}/000_st{stage}dat.bin:{textures}:0,0,0,0:rawat:{SB:x}:{root:x}:{motion:x}:texmap='+','.join(map(str,mapping))+':lighting=1:cull=none')
             types.append(dict(type=ty,kind=c['kind'][ti],near=f'{near:08x}',far=f'{far:08x}',motion=f'{motion:08x}',frames=frames,
                               first_box=first,boxes=len(boxes)-first,sound=c['sound'][ti],bank=c['bank'][ti]))
+        if stage==5:
+            # Keep the two gameplay type indices stable. The PSP uses the
+            # original far window tree for intact windows beyond 250 units.
+            ty=c['types'][0];root=s.words(c['far']+ty*4)[0]
+            tl=s.words(c['fartex']+ty*4)[0];mapping=tm['texlists'][str(tl)]
+            bindings.append(dict(type=ty,lod=1,texlist=f'{tl:08x}',indices=mapping))
+            rows.append(f'{name}{ty}_1:afs/STAGE{stage}/000_st{stage}dat.bin:{textures}:0,0,0,0:rawat:{SB:x}:{root:x}:{c["motions"][0]:x}:texmap='+','.join(map(str,mapping))+':lighting=1:cull=none')
         subprocess.run([sys.executable,'tools/jgc_convert.py',str(directory/f'{name}_openings.jgc'),'--motions=1','--texmax=512','--source-material=1','--source-environment=1',*rows],cwd=DEC,check=True)
     placements=[r for r in s.records(c['table'],c['sectors'],52,c['count']) if r['pid'] in c['types']]
     assert len(placements)==(11 if stage==3 else 12) and len({p['address'] for p in placements})==len(placements)

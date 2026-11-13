@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "profile": "native-v1",
-  "baseline_manifest_crc32": "a933d2a4",
+  "baseline_manifest_crc32": "d50feb14",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",

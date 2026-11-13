@@ -21,6 +21,7 @@ static unsigned material_resident_work[6];
 static int material_resident_enabled=JGR_STATIC_PROPS,material_cache_readonly;
 static const void *material_cache_instance;
 static unsigned material_cache_revision,material_cache_cursor,material_cache_victim;
+static unsigned material_cache_failed_count=MATERIAL_CACHE_VERTICES+1u;
 static CharMaterialCacheProfile material_cache_profile;
 static int material_cache_enabled=1;
 static int material_fast_active;
@@ -40,6 +41,7 @@ void chars_static_props_totals(unsigned out[6]){memcpy(out,material_resident_wor
 static void material_cache_frame_end(void)
 {
     memset(material_cache_pins,0,sizeof material_cache_pins);
+    material_cache_failed_count=MATERIAL_CACHE_VERTICES+1u;
     for(unsigned i=0;i<MATERIAL_CACHE_SLOTS;i++)material_cache_flags[i]&=~MATERIAL_CACHE_PIN;
 }
 static DrawVert *material_cache_resident(MaterialCacheEntry *entry,int hit)
@@ -151,6 +153,10 @@ static MaterialCacheEntry *material_cache_lookup(const Chars *c,const JgcBatch *
 }
 static unsigned material_cache_space(unsigned count)
 {
+    /* Pins only accumulate until the GE fence. Once a complete search
+       fails, equally large requests cannot succeed in this frame. Smaller
+       requests may still fit a hole; cache hits never reach this allocator. */
+    if(count>=material_cache_failed_count)return MATERIAL_CACHE_VERTICES;
     /* At most two forward walks over a 128-byte bitset, only on a miss.
        Published vertices cannot be overwritten even after owner invalidation. */
     for(unsigned pass=0;pass<2;pass++) {
@@ -160,10 +166,15 @@ static unsigned material_cache_space(unsigned count)
             unsigned free=bits ? (unsigned)__builtin_ctz(bits):32u-(at&31u);
             if(run+free>=count)return at-run;
             run+=free;at+=free;
-            if(bits){at++;run=0;}
+            if(bits) {
+                unsigned available=~(bits>>free);
+                at+=available ? (unsigned)__builtin_ctz(available):32u;
+                run=0;
+            }
         }
         if(!material_cache_cursor)break;
     }
+    material_cache_failed_count=count;
     return MATERIAL_CACHE_VERTICES;
 }
 static int material_cache_store(MaterialCacheEntry *slot,const Chars *c,const JgcBatch *b,const DrawVert *v)

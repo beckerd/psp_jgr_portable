@@ -8,6 +8,8 @@
 static void shadow_test_clear(unsigned);
 #include "level_shadow_draw.c"
 #include "level_shadow_reference.inc"
+#include "shadow_capture_reference.inc"
+#include "shadow_topology.h"
 #define WIDTH 47
 #define HEIGHT 31
 static float depth[HEIGHT][WIDTH],colour[HEIGHT][WIDTH];
@@ -120,6 +122,69 @@ static void raster(void)
         assert(fabsf(colour[y][x]-(shaded?200*128.f/255:200))<.01f);
     }
 }
+static unsigned random_state=0x931da173;
+static unsigned random_word(void){random_state=random_state*1664525u+1013904223u;return random_state;}
+static float random_float(void){return ((int)(random_word()>>16)-32768)/1024.f;}
+static void topology_equivalence(void)
+{
+    for(unsigned trial=0;trial<1024;trial++) {
+        float v[32][3],a[64][3],b[64][3],light[3];int16_t strips[100];unsigned char faces[80][3];
+        unsigned at=0,count=0,n=3+trial%30;
+        for(unsigned j=0;j<n;j++)for(unsigned k=0;k<3;k++)v[j][k]=random_float();
+        for(unsigned k=0;k<3;k++)light[k]=random_float()/32;
+        for(unsigned s=0;s<10;s++) {
+            int flip=random_word()&1;strips[at++]=flip?-8:8;
+            unsigned start=at;
+            for(unsigned j=0;j<8;j++)strips[at++]=random_word()%n;
+            for(unsigned j=0;j<6;j++) {
+                faces[count][0]=strips[start+j];
+                faces[count][1]=strips[start+j+(((j&1)^flip)?2:1)];
+                faces[count++][2]=strips[start+j+(((j&1)^flip)?1:2)];
+            }
+        }
+        uint16_t ia[3072],ib[3072];memset(ia,0x9a,sizeof ia);memset(ib,0x9a,sizeof ib);
+        unsigned capacity=trial%4?3072:trial%67;float length=trial%3?500.f:.1f;
+        int old=source_shadow_volume(v,n,strips,at,10,light,length,a,ia,capacity);
+        int fresh=shadow_topology_volume(v,n,faces,count,light,length,b,ib,capacity);
+        assert(old==fresh && !memcmp(ia,ib,sizeof ia) && !memcmp(a,b,n*24));
+    }
+}
+static void capture_equivalence(void)
+{
+    unsigned selected=0,chunked=0;float expected[HEIGHT][WIDTH];unsigned expected_stencil[HEIGHT][WIDTH];
+    for(unsigned trial=0;trial<128;trial++) {
+        float v[256][3];uint16_t ix[1152];unsigned boxes=1+trial%32;
+        for(unsigned j=0;j<boxes;j++) {
+            float x=trial<32?0:random_float(),y=trial<32?0:random_float();
+            float near=-4,far=-8,left=x-2,right=x+2,bottom=y-2,top=y+2;
+            if(j==boxes-1){far=-20;if(trial&1)near=.5f;if(trial%5==0){left=-1000;right=1000;bottom=-1000;top=1000;}}
+            float cube[8][3]={{left,bottom,far},{right,bottom,far},{right,top,far},{left,top,far},
+                {left,bottom,near},{right,bottom,near},{right,top,near},{left,top,near}};
+            memcpy(v+j*8,cube,sizeof cube);for(unsigned k=0;k<36;k++)ix[j*36+k]=cube_indices[k]+j*8;
+        }
+        unsigned old_bytes=0;
+        for(unsigned pass=0;pass<2;pass++) {
+            setup();
+            if(!pass)reference_capture(NULL,v,boxes*8,ix,boxes*36);
+            else level_shadow_draw_capture(NULL,v,boxes*8,ix,boxes*36);
+            if(!pass)old_bytes=work.bytes;
+            else {
+                selected+=work.selective_meshes;
+                if(work.retained_triangles>256)chunked++;
+                if(work.selective_meshes)assert(work.bytes<old_bytes);
+            }
+            assert(!work.overflow);level_shadow_draw_world();
+            if(trial&2) {
+                level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);
+                for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)if(x%2){stencil[y][x]=192;colour[y][x]=200;}
+                level_shadow_draw_receivers_end();
+            }
+            if(!pass){memcpy(expected,colour,sizeof colour);memcpy(expected_stencil,stencil,sizeof stencil);}
+            else {assert(!memcmp(expected,colour,sizeof colour));assert(!memcmp(expected_stencil,stencil,sizeof stencil));}
+        }
+    }
+    assert(selected && chunked);
+}
 typedef struct {uint64_t hash;unsigned meshes;} GeometryDigest;
 static void digest_add(GeometryDigest *d,const void *data,unsigned bytes)
 {const unsigned char *p=data;for(unsigned i=0;i<bytes;i++)d->hash=(d->hash^p[i])*UINT64_C(1099511628211);}
@@ -136,13 +201,14 @@ static void geometry_equivalence(const LevelShadow *s)
         unsigned first=s->ranges[m][0],n=s->ranges[m][1];models[m].bone0=first;models[m].nbones=n;
         for(unsigned j=0;j<n;j++){int p=s->nodes[first+j].parent;bones[first+j].parent=p<0?-1:(int)first+p;}
     }
-    for(unsigned trial=0;trial<32;trial++) {
+    for(unsigned trial=0;trial<48;trial++) {
         float view[16],root[16],planes[6][4]={{0}},light[3];memcpy(view,identity4,64);memcpy(root,identity4,64);
         float angle=trial*.37f;view[0]=view[10]=cosf(angle);view[2]=sinf(angle);view[8]=-view[2];
         float anchor[3]={0};
         if(s->city->placements){const ShadowCityPlacement *p=s->placements+trial%s->city->placements;for(unsigned k=0;k<3;k++)anchor[k]=p->matrix[k*4+3];}
         for(unsigned k=0;k<3;k++){root[k*4+3]=anchor[k];view[k*4+3]=-(view[k*4]*anchor[0]+view[k*4+1]*anchor[1]+view[k*4+2]*anchor[2]);}
         view[11]-=trial%4?80.f:10000.f;root[7]+=25.f;
+        if(trial>=32)view[11]+=trial%4?80.f:10000.f,view[11]+=(int)trial-40;
         for(unsigned i=0;i<6;i++){unsigned k=i/2;float scale=.5f+(i+trial%3)*.25f;
             planes[i][k]=(i&1)?-scale:scale;planes[i][3]=(150.f+trial*17.f)*scale-planes[i][k]*anchor[k];}
         light[0]=sinf(angle);light[1]=-.7f;light[2]=cosf(angle);
@@ -180,8 +246,8 @@ static void captured(void *context,const float (*v)[3],unsigned nv,const uint16_
 int main(int argc,char **argv)
 {
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();
-#if JGR_FPS_SUMMARY
+    assert(argc==3);raster();topology_equivalence();capture_equivalence();
+#if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */
     LevelShadowProfile profile;level_shadow_draw_profile(&profile);
@@ -210,5 +276,22 @@ int main(int argc,char **argv)
        visible body's deliberately different unkeyed translation X=999. */
     assert(fabsf(captured_min_x-1)<.0001f&&fabsf(captured_max_x-3)<.0001f);
     geometry_equivalence(&s);
+#if JGR_SHADOW_COST
+    /* Exercise actual callback nesting: city/player preparation must pause
+       for clipping, which must pause for packet copying, without overlap. */
+    for(unsigned frame=0;frame<64;frame++) {
+        shadow_cost_begin(frame,1,0,1);setup();
+        level_shadow_city(&s,identity4,NULL,NULL,NULL,level_shadow_draw_capture,NULL);
+        level_shadow_player(&s,&bank,0,&pose,-1,0,-1,0,0,-1,0,0,identity4,identity4,light,NULL,level_shadow_draw_capture,(void *)1);
+        level_shadow_draw_prepared();shadow_cost_prepare_end();level_shadow_draw_world();
+        level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);level_shadow_draw_receivers_end();
+    }
+    ShadowCostTotal cost;shadow_cost_snapshot(1,1,&cost);
+    assert(cost.frames==64 && cost.samples==2 && !cost.errors);
+    uint64_t sum=0;for(unsigned i=0;i<SC_WORLD_SUBMIT;i++)sum+=cost.phase_us[i];assert(sum==cost.prepare_us);
+    assert(cost.phase_us[SC_CITY_TRANSFORM] && cost.phase_us[SC_PLAYER_TRANSFORM] && cost.phase_us[SC_VOLUME]);
+    assert(cost.phase_us[SC_CITY_CLIP] && cost.phase_us[SC_PLAYER_CLIP] && cost.phase_us[SC_CITY_PACKET] && cost.phase_us[SC_PLAYER_PACKET]);
+    assert(cost.work[SC_VOLUME_TRIANGLES]==24 && cost.work[SC_CITY_VERTICES]==16 && cost.work[SC_PLAYER_VERTICES]==16);
+#endif
     level_shadow_free(&s);puts("level shadow clipping, overlap, receiver masks, assets and proxy checks passed");return 0;
 }

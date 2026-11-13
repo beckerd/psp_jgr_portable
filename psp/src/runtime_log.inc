@@ -52,6 +52,7 @@ static void runtime_log(const char *format,...)
     } else {unsigned phase=hang_mark(HANG_LOG_IO);runtime_log_write(logfd,text,length);hang_mark(phase);}
 }
 
+#include "shadow_cost_log.inc"
 /* Explicit safe points only: diagnostics have already latched their times;
    normal shutdown has stopped producing gameplay frames. Overflow never
    forces I/O. Losses are reported, rather than silently growing the buffer. */
@@ -71,12 +72,13 @@ static void runtime_log_checkpoint(const char *reason)
     if(log_batch_used)runtime_log_flush();
     if(!runtime_log_queue.used)deferred_log_ack_drops(&runtime_log_queue,bytes,messages);
     runtime_fps_dump(reason);
+    runtime_shadow_cost_dump(reason);
 #if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS
     {LevelShadowProfile shadow;level_shadow_draw_profile(&shadow);
      float scale=shadow.timed_frames?.001f/shadow.timed_frames:0;
-     runtime_log("SHADOW_SUMMARY reason=%s frames=%u sampled=%u period=32 prepare_sample_ms=%.3f submit_cpu_sample_ms=%.3f city=%u player=%u triangles=%u draws=%u max_packet_bytes=%u actor_passes_skipped=%u overflow=%u scope=level_render_including_intros since_checkpoint=1 gpu_time_included=0\n",
+     runtime_log("SHADOW_SUMMARY reason=%s frames=%u sampled=%u period=32 prepare_sample_ms=%.3f submit_cpu_sample_ms=%.3f city=%u player=%u triangles=%u draws=%u max_packet_bytes=%u actor_passes_skipped=%u overflow=%u selective_meshes=%u retained_triangles=%u detailed_cpu=%d scope=level_render_including_intros since_checkpoint=1 gpu_time_included=0\n",
          reason,shadow.frames,shadow.timed_frames,shadow.prepare_us*scale,shadow.submit_us*scale,
-         shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.draws,shadow.bytes,shadow.actor_skips,shadow.overflow);}
+         shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.draws,shadow.bytes,shadow.actor_skips,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles,JGR_SHADOW_COST);}
 #endif
 #if JGR_FPS_SUMMARY || JGR_CITY_PLAN_PROBE
     {unsigned work[6];stage_city_plan_totals(work);

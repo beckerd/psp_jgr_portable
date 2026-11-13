@@ -24,6 +24,17 @@ static void box(float left,float right,float bottom,float top,float near,float f
         {left,bottom,near},{right,bottom,near},{right,top,near},{left,top,near}};
     level_shadow_draw_capture(player,v,8,indices,36);
 }
+static void mixed_boxes(unsigned mode)
+{
+    float v[256][3];uint16_t ix[1152];
+    for(unsigned j=0;j<32;j++) {
+        float near=j==31&&mode==1?.5f:-4,far=j==31?-20:-8,edge=j==31&&mode==2?1000:2;
+        float cube[8][3]={{-edge,-edge,far},{edge,-edge,far},{edge,edge,far},{-edge,edge,far},
+            {-edge,-edge,near},{edge,-edge,near},{edge,edge,near},{-edge,edge,near}};
+        memcpy(v+j*8,cube,sizeof cube);for(unsigned k=0;k<36;k++)ix[j*36+k]=indices[k]+j*8;
+    }
+    level_shadow_draw_capture(NULL,v,256,ix,1152);
+}
 static void surface(float x0,float x1)
 {
     float (*v)[3]=sceGuGetMemory(24);
@@ -37,7 +48,7 @@ int main(void)
     sceGuInit();unsigned failures=0,total=0;
     FILE *progress=fopen("shadow-progress.txt","w");
     float projection[16]={1,0,0,0,0,1,0,0,0,0,-11.f/9.f,-20.f/9.f,0,0,-1,0};
-    for(unsigned test=0;test<8;test++) {
+    for(unsigned test=0;test<11;test++) {
         if(progress){fprintf(progress,"case %u begin\n",test);fflush(progress);}
         sceGuStart(GU_DIRECT,list);
         sceGuDrawBuffer(GU_PSM_8888,0,512);sceGuDepthBuffer((void *)(512*272*4),512);
@@ -50,13 +61,15 @@ int main(void)
         ScePspFMatrix4 matrix;float *m=(float *)&matrix;
         for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)m[c*4+r]=projection[r*4+c];sceGuSetMatrix(GU_PROJECTION,&matrix);
         surface(0,480);level_shadow_draw_begin(identity4,projection);
-        if(test==1){box(-2,1,-2,2,-4,-8,0);box(-1,2,-2,2,-4,-8,(void *)1);}
+        if(test>=8)mixed_boxes(test-8);
+        else if(test==1){box(-2,1,-2,2,-4,-8,0);box(-1,2,-2,2,-4,-8,(void *)1);}
         else if(test==2)box(-2,2,-2,2,.5f,-8,0);
         else if(test==3)box(-2,2,-2,2,-4,-20,0);
         else if(test==4)box(-20,20,-20,20,.5f,-20,0);
         else if(test==5){box(-2,0,-2,2,-4,-8,0);box(0,2,-2,2,-4,-8,(void *)1);}
         else if(test==6){box(-2,2,-2,2,-4,-20,0);box(-2,2,-2,2,-4,-8,0);}
         else box(-2,2,-2,2,-4,-8,0);
+        if(test>=8 && (!work.selective_meshes || work.retained_triangles<=256 || work.overflow))failures++;
         if(progress){fprintf(progress,"packets=%u first_indices=%u far=%g\n",packet_count,packet_count?packets[0].count:0,clip.far_center[2]);fflush(progress);}
         level_shadow_draw_world();
         if(test==5){level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);surface(220,360);level_shadow_draw_receiver(0);level_shadow_draw_receivers_end();}
@@ -68,7 +81,7 @@ int main(void)
         for(unsigned y=4;y<268;y+=7)for(unsigned x=4;x<476;x+=7) {
             float px=((x+.5f)/480*2-1)*6,py=(1-(y+.5f)/272*2)*6;
             if(fabsf(fabsf(px)-2)<.1f||fabsf(fabsf(py)-2)<.1f||(test==5&&fabsf(px)<.1f))continue;
-            int inside=test==4||(fabsf(px)<2&&fabsf(py)<2);
+            int inside=test==4||test==10||(fabsf(px)<2&&fabsf(py)<2);
             if(test==5&&x>=220&&x<360)inside=px<0&&fabsf(py)<2;
             unsigned expected=inside?100:200,actual=pixels[y*512+x]&255;
             total++;if(actual+1<expected||actual>expected+1)failures++;
@@ -78,6 +91,6 @@ int main(void)
         if(f){fprintf(f,"P6\n480 272\n255\n");for(unsigned y=0;y<272;y++)for(unsigned x=0;x<480;x++){uint32_t p=pixels[y*512+x];unsigned at=(y*480+x)*3;picture[at]=p;picture[at+1]=p>>8;picture[at+2]=p>>16;}fwrite(picture,1,sizeof picture,f);fclose(f);}
 #endif
     }
-    FILE *f=fopen("shadow-result.json","w");if(f){fprintf(f,"{\"samples\":%u,\"failed\":%u,\"cases\":8}\n",total,failures);fclose(f);}
+    FILE *f=fopen("shadow-result.json","w");if(f){fprintf(f,"{\"samples\":%u,\"failed\":%u,\"cases\":11}\n",total,failures);fclose(f);}
     if(progress)fclose(progress);sceGuTerm();sceKernelExitGame();return failures?1:0;
 }

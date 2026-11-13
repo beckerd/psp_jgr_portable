@@ -164,6 +164,12 @@ class RenderBatchingTests(unittest.TestCase):
                 (tmp / 'stage.c').write_text(stage)
             if name == 'animated_props':
                 source = (ROOT / 'psp/src/charanim.c').read_text()
+                (tmp / 'charanim.c').write_text(source)
+                allocator = (ROOT / 'psp/src/char_material_cache.inc').read_text()
+                needle = 'unsigned bits=material_cache_pins[at>>5]>>(at&31u);'
+                self.assertEqual(allocator.count(needle), 1)
+                (tmp / 'char_material_cache.inc').write_text('static unsigned test_cache_walks;\n' +
+                    allocator.replace(needle, 'test_cache_walks++;' + needle))
                 begin = source.index('void chars_draw_material_pass(')
                 end = source.index('\nvoid chars_draw_material(', begin)
                 reference = source[begin:end].replace('void chars_draw_material_pass(', 'void material_reference(')
@@ -279,6 +285,12 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      'kogane_cover.jgc', 'benten_train.jgc', 'bantam_train.jgc',
                      'benten_openings.jgc', 'bantam_openings.jgc', 'shibuya_doors.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
+    def test_bantam_window_lod_range_and_breaking(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared assets with the far window model')
+        self.fixture('bantam_windows', ['bantam_openings.jgc', 'source_data_bantam_opening_data.jsd'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c', 'psp/src/scene.c'])
 
     def test_traffic_transform_and_material_reuse(self):
         self.fixture('traffic_render_reuse', [f'traffic{i}.jgc' for i in (1, 2, 3, 5, 6)],

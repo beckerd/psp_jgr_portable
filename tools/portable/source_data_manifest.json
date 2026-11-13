@@ -563,7 +563,7 @@
     },
     {
       "path": "psp/src/char_material_cache.inc",
-      "sha256": "393397ed28ae655f67b8b17a5468f91e005a46f39daeaed89cbc2910708718df",
+      "sha256": "feca2878b9b2d5e9fc1b9c599f8e78ab98d02288dba7f9466255756dcdf5175a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -641,13 +641,13 @@
     },
     {
       "path": "psp/src/city_openings.c",
-      "sha256": "9fca2548549e2e790458f986123d7e56b096ac4c50b3d2a83f367846009a81e0",
+      "sha256": "7bde8ae14dfac532f596e40625bcbbeab928e7ae2eaf2bad55caeb90a3b1b36d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/city_openings.h",
-      "sha256": "ab7d29b642082ab92f07fc69cee0207f385dc969f18d1b23330ce09c6e16ae6a",
+      "sha256": "8f9bb6275d78352787c9edaa82f28d248e4e630135a7819bd5d54f1bb8661a60",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2095,7 +2095,7 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "94af3f5a698d8bd14c559f9f6ab58158c70d7487bf5502dc19d49005c1f02c2a",
+      "sha256": "c9abe3ab915afb17adfdc0e3a28cb4389bcb5eca2e45f890cb4c350923c01744",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2513,25 +2513,25 @@
       "path": "psp/src/level_shadow.c",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "43f69882037b02fad3397cb794beab44386768a864dce201c133e5e7ef37984e"
+      "sha256": "2f9fdc3e62bcec3e212cf7e456ae656071f2668b146196e275b41aa843709079"
     },
     {
       "path": "psp/src/level_shadow.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "b586a4209349532f4a178b776861d215596ccaa8cf864469cce999c2b879402e"
+      "sha256": "6e5334b98b83fa2df3a3099085c71f60555810218f8c4515677cccda419bc954"
     },
     {
       "path": "psp/src/level_shadow_draw.c",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "21f247d962e5219ffd456184e2fffd532488c4094cae61b118bdeec05aca65ee"
+      "sha256": "879f03fa777f0c6ce3ef6a77f361c4c85ea0a31177cbddb2d6a472a66995ccbc"
     },
     {
       "path": "psp/src/level_shadow_draw.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "38f6b321581582ad802d6b1ce833da43f8efcd05a91c91dfac8beb209d39afa3"
+      "sha256": "0ad17e6ae7b5f28e84649b3a64b1a85ed8a627181087dfd10e83935fc7705766"
     },
     {
       "path": "psp/src/list2d.c",
@@ -5036,7 +5036,7 @@
     },
     {
       "path": "psp/src/runtime_log.inc",
-      "sha256": "e4e3b0cdecddce2614c11d1a97264e74c5a37a9167e4974043950c56b6665d09",
+      "sha256": "4acbfcc0860943966d580d43e4372c19482ff45920552f5c6bdf083da5f61ed2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5235,6 +5235,30 @@
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
       "sha256": "b66cf2ba198e19c56e6a033a6710d15c2c41a91c39c27006c5f077fa0c06d609"
+    },
+    {
+      "path": "psp/src/shadow_cost.c",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "3f98faa806d707abb71aa905adb623dd22d2aac074e810f218d5f00712c22709"
+    },
+    {
+      "path": "psp/src/shadow_cost.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "51b6f36ff809abca01780feda31f8fb64c312723ce3b59cfe9fc8b2ccd56b1bf"
+    },
+    {
+      "path": "psp/src/shadow_cost_log.inc",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "b0058e134db88bcd36a99e086d3f7b30d0908299f2d837149e1bd04fe5444c24"
+    },
+    {
+      "path": "psp/src/shadow_topology.h",
+      "kind": "portable_implementation",
+      "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
+      "sha256": "2260be506c3ac9c7cff7dd238fe3d18992310815b021d1e9a4cdd657edadbe45"
     },
     {
       "path": "psp/src/shibuya_door_data.inc",

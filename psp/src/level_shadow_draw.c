@@ -6,6 +6,9 @@
 #include <pspgu.h>
 #include <pspkernel.h>
 #include <string.h>
+#if JGR_SHADOW_COST && (JGR_DIAGNOSTICS || JGR_FPS_LOGGING)
+#error Shadow cost capture requires DIAGNOSTICS=0 and FPS_LOGGING=0 to isolate its instrumentation
+#endif
 #if JGR_COLOR_16BIT && JGR_LEVEL_SHADOWS
 #error Gameplay modifier volumes require the 8888 framebuffer stencil channel
 #endif
@@ -18,12 +21,12 @@ static float camera[16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
-#if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS
+#if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS && !JGR_SHADOW_COST
 static unsigned sample_cadence;
 #endif
 static unsigned shadow_clock(void)
 {
-#if JGR_DIAGNOSTICS || JGR_FPS_SUMMARY
+#if !JGR_SHADOW_COST && (JGR_DIAGNOSTICS || JGR_FPS_SUMMARY)
     return work.timed_frames?sceKernelGetSystemTimeLow():0;
 #else
     return 0;
@@ -40,7 +43,7 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     packet_count=receivers=active_city=receiver_marked=0;
 #if JGR_DIAGNOSTICS
     work.timed_frames=1;
-#elif JGR_FPS_SUMMARY
+#elif JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     work.timed_frames=!(sample_cadence++&31u);
 #endif
     prepare_started=shadow_clock();
@@ -52,17 +55,49 @@ typedef struct {float vertices[768][3];unsigned count,player;} Clipped;
 static void clipped_flush(Clipped *c)
 {
     if(!c->count)return;
+    SHADOW_COST_SCOPE(cost,c->player?SC_PLAYER_PACKET:SC_CITY_PACKET);
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;c->count=0;return;}
     ShadowPacket *p=packets+packet_count++;
     p->v=sceGuGetMemory(c->count*12);p->ix=NULL;p->count=c->count;p->player=c->player;
     memcpy(p->v,c->vertices,c->count*12);work.bytes+=c->count*12;
     work.triangles+=c->count/3;work.clipped_triangles+=c->count/3;c->count=0;
 }
-static void clipped_triangle(void *opaque,const float t[3][3])
-{Clipped *c=opaque;if(c->count==768)clipped_flush(c);memcpy(c->vertices+c->count,t,36);c->count+=3;}
+typedef struct {Clipped clipped;uint16_t indices[768];float (*shared)[3];const float (*source)[3];unsigned nv,count;} Mixed;
+static void mixed_flush(Mixed *c)
+{
+    SHADOW_COST_SCOPE(cost,c->clipped.player?SC_PLAYER_PACKET:SC_CITY_PACKET);
+    if(!c->count){clipped_flush(&c->clipped);return;}
+    if(packet_count==sizeof packets/sizeof *packets){work.overflow++;c->count=c->clipped.count=0;return;}
+    unsigned boundary=c->clipped.count,n=c->count+boundary;
+    ShadowPacket *p=packets+packet_count++;p->player=c->clipped.player;p->count=n;
+    /* One combined indexed packet avoids replaying two packets in both
+       stencil passes. Include the NEW boundary indices in the cost test.
+       If a chunk has too few interior triangles, expand it in one packet. */
+    if(c->count*10>=c->nv*12+boundary*2+192) {
+        if(boundary) {
+            p->v=sceGuGetMemory((c->nv+boundary)*12);memcpy(p->v,c->source,c->nv*12);
+            memcpy(p->v+c->nv,c->clipped.vertices,boundary*12);work.bytes+=(c->nv+boundary)*12;
+        }else {
+            if(!c->shared){c->shared=sceGuGetMemory(c->nv*12);memcpy(c->shared,c->source,c->nv*12);work.bytes+=c->nv*12;}
+            p->v=c->shared;
+        }
+        p->ix=sceGuGetMemory(n*2);memcpy(p->ix,c->indices,c->count*2);
+        for(unsigned i=0;i<boundary;i++)p->ix[c->count+i]=c->nv+i;
+        work.bytes+=(n*2+3)&~3u;work.retained_triangles+=c->count/3;work.clipped_triangles+=boundary/3;
+    }else {
+        p->v=sceGuGetMemory(n*12);p->ix=NULL;
+        for(unsigned i=0;i<c->count;i++)memcpy(p->v+i,c->source[c->indices[i]],12);
+        memcpy(p->v+c->count,c->clipped.vertices,boundary*12);work.bytes+=n*12;work.clipped_triangles+=n/3;
+    }
+    work.triangles+=n/3;c->count=c->clipped.count=0;
+}
+static void mixed_triangle(void *opaque,const float t[3][3])
+{Mixed *c=opaque;if(c->clipped.count==768)mixed_flush(c);memcpy(c->clipped.vertices+c->clipped.count,t,36);c->clipped.count+=3;}
 void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
 {
     if(!ni)return;
+    SHADOW_COST_SCOPE(cost,player?SC_PLAYER_CLIP:SC_CITY_CLIP);
+    shadow_cost_add(SC_CAPTURE_MESHES,1);shadow_cost_add(SC_CAPTURE_VERTICES,nv);shadow_cost_add(SC_CAPTURE_TRIANGLES,ni/3);
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;return;}
     if(nv>SHADOW_CITY_MAX_VERTICES){work.overflow++;return;}
     unsigned any=0,all=63,first=packet_count;unsigned char codes[SHADOW_CITY_MAX_VERTICES];
@@ -70,17 +105,36 @@ void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,cons
     if(all)return;
     ShadowPacket *p=packets+packet_count;p->player=player!=NULL;
     if(!any) {
+        SHADOW_COST_SCOPE(packet_cost,player?SC_PLAYER_PACKET:SC_CITY_PACKET);
         p->v=sceGuGetMemory(nv*12);p->ix=sceGuGetMemory(ni*2);p->count=ni;
         memcpy(p->v,v,nv*12);memcpy(p->ix,ix,ni*2);work.bytes+=nv*12+((ni*2+3)&~3u);
         packet_count++;work.triangles+=ni/3;
     } else {
-        Clipped output;output.count=0;output.player=player!=NULL;
+        unsigned inside=0,threshold=nv*12+192;
+        if(ni*10>=threshold)
+            for(unsigned i=0;i<ni && inside*10<threshold;i+=3)
+                if(!(codes[ix[i]]|codes[ix[i+1]]|codes[ix[i+2]]))inside+=3;
+        /* First reject meshes unable to amortize a shared vertex copy.
+           The final chunk test also accounts for boundary index storage. */
+        int selective=inside*10>=threshold;
+        Mixed output;output.shared=NULL;output.source=v;output.nv=nv;output.count=0;
+        output.clipped.count=0;output.clipped.player=player!=NULL;
+        unsigned retained_before=work.retained_triangles;
         for(unsigned i=0;i<ni;i+=3) {
             float triangle[3][3];unsigned code[3];
-            for(unsigned k=0;k<3;k++){memcpy(triangle[k],v[ix[i+k]],12);code[k]=codes[ix[i+k]];}
-            shadow_clip_triangle_codes(&clip,triangle,code,clipped_triangle,&output);
+            for(unsigned k=0;k<3;k++)code[k]=codes[ix[i+k]];
+            unsigned any=code[0]|code[1]|code[2],all=code[0]&code[1]&code[2];
+            if(selective && !any) {
+                if(output.count==768)mixed_flush(&output);
+                memcpy(output.indices+output.count,ix+i,6);output.count+=3;continue;
+            }
+            /* Even a side-rejected triangle may contribute a far-plane
+               cap. Keep that path; skip only faces with no cap work. */
+            if(all && (!(any&32)||(all&32)))continue;
+            for(unsigned k=0;k<3;k++)memcpy(triangle[k],v[ix[i+k]],12);
+            shadow_clip_triangle_codes(&clip,triangle,code,mixed_triangle,&output);
         }
-        clipped_flush(&output);
+        mixed_flush(&output);if(work.retained_triangles!=retained_before)work.selective_meshes++;
     }
     if(packet_count!=first){if(player)work.player_meshes++;else {work.city_meshes++;active_city=1;}}
 }
@@ -122,12 +176,14 @@ static void resolve(unsigned reference,unsigned mask)
 void level_shadow_draw_world(void)
 {
     if(!packet_count)return;
+    SHADOW_COST_SCOPE(cost,SC_WORLD_SUBMIT);
     unsigned start=shadow_clock();sceGuClearStencil(128);sceGuClear(GU_STENCIL_BUFFER_BIT);
     volume_state(0);draw_volumes(0);resolve(128,255);work.submit_us+=shadow_clock()-start;
 }
 void level_shadow_draw_receivers_begin(void)
 {
     if(!active_city)return;
+    SHADOW_COST_SCOPE(cost,SC_ACTOR_SUBMIT);
     receivers=1;sceGuClearStencil(64);sceGuClear(GU_STENCIL_BUFFER_BIT);
     sceGuDisable(GU_STENCIL_TEST);
 }
@@ -141,6 +197,7 @@ void level_shadow_draw_receiver(int opaque)
 void level_shadow_draw_receivers_end(void)
 {
     if(receivers) {
+        SHADOW_COST_SCOPE(cost,SC_ACTOR_SUBMIT);
         unsigned start=shadow_clock();receivers=0;volume_state(1);
         if(receiver_marked){draw_volumes(1);resolve(64,127);}
         else {work.actor_skips++;restore();}
@@ -152,4 +209,6 @@ void level_shadow_draw_receivers_end(void)
     if(work.bytes>total.bytes)total.bytes=work.bytes;
     total.prepare_us+=work.prepare_us;total.submit_us+=work.submit_us;total.overflow+=work.overflow;
     total.timed_frames+=work.timed_frames;total.actor_skips+=work.actor_skips;
+    total.retained_triangles+=work.retained_triangles;total.selective_meshes+=work.selective_meshes;
+    shadow_cost_finish();
 }

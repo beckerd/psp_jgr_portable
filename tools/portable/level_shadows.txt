@@ -58,6 +58,16 @@ camera-inside and clipped volumes remain valid for depth-fail counting.
 Projection planes use GE float24 precision. Ordinary off-screen vertices
 inside the existing renderer's NDC +/-6 guard stay on the indexed path.
 
+Mixed meshes retain indexed triangles entirely inside the clip planes,
+while boundary triangles use the existing clip/cap code. Retained and new
+boundary vertices share a combined indexed packet, avoiding a separate draw
+for each group. A chunk stays indexed only when its avoided vertex expansion
+exceeds the shared vertex copy and boundary indices by at least 192 bytes;
+otherwise it is emitted as one expanded packet. Scratch is bounded to 256
+retained and 256 expanded triangles per chunk. Side-rejected triangles
+crossing the far plane still generate their cap contribution. Meshes already
+wholly inside use the original direct indexed path.
+
 Assets and cost
 ---------------
 playershadows.bin: 61,274 bytes (all 16 proxies).
@@ -65,6 +75,14 @@ shadows1.bin: 50,280 bytes; shadows2.bin: 78,432 bytes;
 shadows5.bin: 25,792 bytes; shadows3/4/6.bin: 48 bytes each.
 Total added install data: 215,922 bytes. Each loaded level keeps its city
 bank plus the shared proxy bank, at most 139,706 bytes of asset data.
+Load-time topology preprocessing adds 13,636 bytes: 320 node ranges and
+3,692 ordered triangles, three bytes per triangle. Asset data plus these
+tables peaks at 153,342 bytes, excluding allocator overhead. No additional
+installed files are needed. Signed strip decoding, static index validation
+and winding selection are done once at load. The per-frame builder retains
+the original facing tests, active adjacency rules, face order, degenerates
+and near-plane behavior; back-face scratch stores triangle IDs instead of
+copying all three indices.
 The renderer also uses packet metadata, stack scratch, and transient GU
 arena storage. Asset size is not a measure of rendering time.
 
@@ -94,6 +112,58 @@ submit_cpu_sample_ms average the sampled frames, while mesh/draw counts
 cover all reported frames. At most six shadow clock reads occur per sampled
 frame; per-mesh timing calls are removed. GPU fill time is not included.
 Pause before reconnecting the PSP to preserve a summary of the latest run.
+selective_meshes counts mixed meshes with retained indexed triangles;
+retained_triangles counts triangles kept indexed specifically by this path.
+The diagnostic clipped counter counts expanded output triangles, including
+uncut triangles in mixed chunks too small to justify indexing.
+
+Detailed CPU cost capture
+-------------------------
+Build with DIAGNOSTICS=0 FPS_LOGGING=0 and
+  JGR_EXTRA_CFLAGS='-DJGR_FPS_SUMMARY=1 -DJGR_SHADOW_COST=1'
+to get SHADOW_COST records at the same safe checkpoints. The collector has
+independent one-in-32 sampling for each stage and gameplay/non-gameplay
+class. Gameplay uses the same eligibility gate as FPS summaries; title,
+intro, pause, result and other ineligible frames go to non_gameplay.
+Frame counts can differ slightly from FPS interval counts because the first
+presentation and boundaries do not form a valid gameplay interval.
+
+Preparation phases are exclusive and sum to the outer preparation span:
+  city_cull: source-sector/range checks and sphere rejection;
+  city_transform: placement/view matrices and city vertex transforms;
+  player_setup: root/light setup, prepared-pose copy/overlay and traversal;
+  player_pose: proxy bind/keyed channels and local pose matrices;
+  player_transform_bounds: hierarchy/world/view transforms, bounds and
+      frustum rejection, plus conversion of volume axes;
+  volume: extrusion, source near-plane handling, facing tests and indices;
+  city_clip/player_clip: vertex classification, polygon clipping, far caps,
+      selective-path decisions and intermediate triangle scratch;
+  city_packet/player_packet: GU allocation and final vertex/index copies;
+  other: outer preparation setup and gaps between owned child scopes.
+Callback scopes pause their caller, so packet work is not also counted in
+clipping, and clipping is not also counted in transforms or construction.
+World and actor submission are separate CPU command-building spans;
+intervening scene/actor drawing is excluded. Actor receiver setup is timed,
+but individual receiver-marker calls interleaved with actor draws are not.
+No GPU fences or serialized GPU timing are added.
+
+Records include character-ID masks, sampled work counts, per-phase timed
+interval counts, worst-preparation frame details, and accounting errors.
+Counters/timings reset at checkpoints; sample cadence does not. Timestamp
+differences handle clock wrap. Eight adjacent clock intervals per sample,
+outside preparation, estimate timestamp overhead. The logged clock estimate
+uses the number of timed phase intervals; it is NOT subtracted and excludes
+other collector bookkeeping. Elapsed spans include thread preemption.
+Use these instrumented measurements to locate expensive work, not as an
+uninstrumented total-frame benchmark. Non-sampled frames read no additional
+profiler clocks. The legacy SHADOW_SUMMARY has sampled=0/detailed_cpu=1 in
+this mode; its work counters remain available and CPU times come from
+SHADOW_COST instead.
+
+The optional collector uses 7,988 bytes of static state on the PSP, charged
+against an 8 KiB reservation in the existing renderer budget. Disabling
+JGR_SHADOW_COST removes collector storage and timing calls. Detailed logging
+is incompatible with DIAGNOSTICS=1 or FPS_LOGGING=1 to avoid mixing observers.
 
 Validation
 ----------
@@ -102,12 +172,22 @@ an independent software raster oracle and checks malformed asset handling
 under ASan/UBSan. It checks union, near/far clipping, camera-inside behavior,
 actor masks, and the separate proxy bind transforms.
 The frozen pre-optimization geometry path is also compared bit for bit
-against the new path for all 16 proxies, 32 camera/pose configurations and
+against the new path for all 16 proxies, 48 camera/pose configurations and
 each of the six installed city banks. Sample cadence, clock-read budget,
 counter reset and safe-checkpoint log formatting have host regressions.
+test_shadow_cost.py verifies exclusive phases, excluded inter-pass time,
+clock wrap, independent stage/class cadence, clock-overhead arithmetic,
+checkpoint reset and worst-case log line lengths. The geometry suite also
+exercises the real nested callbacks with detailed timing enabled.
+An additional 1,024 synthetic topology comparisons cover signed strips,
+duplicate/degenerate faces, source near-plane behavior and output capacity.
+The old packet capture path also serves as a frozen raster oracle across
+128 compound-mesh configurations, including actor receivers and index-chunk
+rollover. Pixel and final stencil values must match; every case retaining
+indices must use less payload than the old capture for that case.
 
 psp/tests/level_shadow_gpu.c is a standalone PSP raster probe using only
-synthetic geometry. Eight cases compare 18,972 framebuffer samples against
+synthetic geometry. Eleven cases compare 26,100 framebuffer samples against
 independent geometric expectations. The optimized path passes in PPSSPP's
 software renderer. This is not a physical-PSP performance result.
 

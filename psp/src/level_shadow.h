@@ -2,6 +2,7 @@
 #define JGR_LEVEL_SHADOW_H
 #include "portable_shadow_data.h"
 #include "charpose.h"
+typedef struct {unsigned first,count;} ShadowTopologyRange;
 typedef struct {
     unsigned char *city_image,*player_image;
     const ShadowCityHeader *city;
@@ -12,6 +13,9 @@ typedef struct {
     const ShadowPlayerNode *nodes;
     const float (*vertices)[3];
     const int16_t *strips;
+    ShadowTopologyRange *topology;
+    unsigned char (*triangles)[3];
+    unsigned topology_bytes;
 } LevelShadow;
 int level_shadow_load(LevelShadow *,const char *city,const char *players,unsigned stage);
 void level_shadow_free(LevelShadow *);

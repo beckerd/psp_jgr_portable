@@ -1004,7 +1004,7 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "ff1680b77f9402e56761a7b342e4716a7f719ab3eb3ef1305611f1cc4836efd9",
+      "sha256": "c9abe3ab915afb17adfdc0e3a28cb4389bcb5eca2e45f890cb4c350923c01744",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration."
     },
     {
@@ -1024,7 +1024,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "b73693146f5b69c9ea05cfc6333e430174e79f4f2d2ac303c63f2587aa45b7ad",
+      "sha256": "7ca7c62088c68e325a486b24da323e54196ebb5cf511485adc4a56dfc627307b",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1098,6 +1098,11 @@
       "review": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload."
     },
     {
+      "path": "psp/tests/animated_props.c",
+      "sha256": "64d9cc61bcd2dde9dc9588dcd85a932a0f3b84faea21a3c76b1bb24e6484c90f",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
+    },
+    {
       "path": "psp/tests/audio_me_transport_test.inc",
       "sha256": "9b55ec51efeb74347a96ba93e83b5523c9909544c26011b75c953a7dab1be185",
       "review": "Deterministic host transport executing the real mixer worker with an interleaving hook before reply publication; tests memory ownership and commits, not ME hardware or timing."
@@ -1123,6 +1128,11 @@
       "review": "Host audio compiler arguments and payload-free table loader selection; no original table values or automatic asset discovery."
     },
     {
+      "path": "psp/tests/bantam_windows.c",
+      "sha256": "21e5132f4377563945e7362247ff392b05755e6744642e1e63141a74f1797210",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
+    },
+    {
       "path": "psp/tests/citytags_offset.c",
       "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb",
       "review": "Actual external Shibuya stage/graffiti-bank regression harness: load-time bus and bridge-poster paint separation, preserved paint-to-poster and layer gaps, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
@@ -1139,7 +1149,7 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "1a5823436971772696f81b9cf6500e19bb8ee1b4857372b4f8b5c65542d2dcd7",
+      "sha256": "e206a79bc3cd9889018940b2f89dc5eacedc58691e9518f9aebf3e4fd9660ef7",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1159,7 +1169,7 @@
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
-      "sha256": "728ef5c7152cc1fc5cca83306b7108834f1d718650fc202bfa264abfc9a5b242",
+      "sha256": "b341180b66b7fda6bf8ac930f304a122e3ae6ec13eb57186ff5346d053fb150d",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1169,7 +1179,7 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "3ee80105538130e54b2fcf23c7a054d7a1664daf9cba3ecf9c10cfd6bed257fc",
+      "sha256": "f87c653c55256a4d0ce5c8738517652c4220c2954855197fb408d4cbc0617bdd",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1263,6 +1273,11 @@
       "review": "Host declarations for PSP threading calls used by asset-loader tests."
     },
     {
+      "path": "psp/tests/prop_bounds.c",
+      "sha256": "814e58b90304fe62b82effeac3a0086ff9ffe5e4277adc1c4bebc9660a594a9d",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
+    },
+    {
       "path": "psp/tests/render_stubs/pspgu.h",
       "sha256": "6d4c587f65ebe5a0bbb7241b0aebaa7fb22dc16cac898ff4ac71e4022e88e3b1",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
@@ -1281,6 +1296,16 @@
       "path": "psp/tests/savedata_hash_bridge.c",
       "sha256": "62a5809d64c9ffac6cf74f6a897c78f01ff77901b4fca48cd2ca66d5f0f67fc8",
       "review": "Synthetic firmware API mock exercising service loading, hashing calls, failures and successful calls with missing outputs; no cryptography or game payloads."
+    },
+    {
+      "path": "psp/tests/shadow_capture_reference.inc",
+      "sha256": "41b4c96b16cd836f65cb2fb671e4dc48fc3a02b463fc4a27bf40a70c94ed9ff9",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
+      "path": "psp/tests/shadow_cost.c",
+      "sha256": "a3463f791db0dce620d6c96c68e15a52523f7b880080a1d801caf755eaee14bb",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/sign_offsets.c",
@@ -1359,7 +1384,7 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "798271a168bd3c0535260bb9c99f334744ef1cee4d511ba4af6a7e6c6102a119",
+      "sha256": "ba36ee55d1fd40874ec7c3b2360012f180de3bcf4aa46df3504beb5d42b32fbf",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1411,6 +1436,16 @@
       "path": "psp/tests/test_radio_ui.py",
       "sha256": "6cc9fb0a3939bef2c5df04fd8368c4f5fb08047eaab8d03904273e01fc30b72a",
       "review": "Synthetic Radio navigation and timing regressions with an invented motion length; no original asset payload."
+    },
+    {
+      "path": "psp/tests/test_render_batching.py",
+      "sha256": "11ac3df2d23e73650543acae819842e542f8e89b967d4d9fd95a3a378ce2810f",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
+    },
+    {
+      "path": "psp/tests/test_shadow_cost.py",
+      "sha256": "84e496c717cf08a63ba8c29764d7d62dfe9cc72dc4bb5e0b7317bcf1e6f7d814",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/test_sign_offsets.py",
@@ -1524,7 +1559,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "a0ff10b65817a57eddf15fe1ece62862bea61b6fb8de763a8fed9c0f79868231",
+      "sha256": "923dab4b260c1e81244c66e667f29a6d76cd5f86b9ed9ab4296a1da474db5879",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1764,7 +1799,7 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "3bac598d29bdfbf7d1914090c552e34cdc8b47e2a77a5bc9aea90c7124269f11",
+      "sha256": "f1b09b51926345768567414efdfe783712446487d710f06536c1b5465ee30878",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
     },
     {
@@ -1784,7 +1819,7 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "b723abc6dde63ecc5ee1bf90874e1193784d31b95fe376b018c64c2bba589f10",
+      "sha256": "70136795af1941b116ccd5eeab5320c8df81a8cfc3d25a21c8cc5adf0924fcae",
       "review": "Model conversion jobs with source readers, parser options, and preview placement."
     },
     {
@@ -1809,7 +1844,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "a89e0e2d77589ffd947a637e7f61543db73d1817439133312e50678fd2a91012",
+      "sha256": "357954842dd714386a03e1dc6de936869757c32cee62ffdcf01416292f476619",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2154,7 +2189,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "c34ac86bab944484688bfcf6d41b0bb86ef61e2351afb0d853e852df6a3150f6",
+      "sha256": "7f6a5ede47d0149696807e27aced051099125413e165436f8f5e51dd468201d3",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2374,7 +2409,7 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "d07b188a185dfd9b369788fa8cf2036ea04b2c0d4923e9241bc1bb6d636b0a49",
+      "sha256": "ff442893fd4092aa828f5b2f0d9ae46bdded982b7456337aec5ee420b239b47f",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
     },
     {
