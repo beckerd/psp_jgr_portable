@@ -24,42 +24,42 @@ static void cache_boundaries(void)
     source_render.owner=&s;source_render.h=&source;fragment_cache_bind(&s,far_memory,sizeof far_memory);
     stage_prepared.owner=&s;stage_prepared.draw_count[0]=3;
     for(unsigned i=0;i<3;i++)stage_prepared.draw[i]=(StageDrawEntry){.index=i,.flags=STAGE_DRAW_FAR|STAGE_DRAW_OBJECT};
-    int texture=-1,two=-1;record_reset();
-    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two)==3);
+    int texture=-1,two=-1;unsigned depth_bias=0;record_reset();
+    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias)==3);
     assert(actual_draw_calls && fragment_entries==1 && fragment_entry(0)->kind==1);
     unsigned short *first=(void *)fragment_entry(0)->payload;
     for(unsigned i=0;i<9;i++)assert(first[i]==i);
     assert(first[9]==0); /* Last odd halfword is initialized. */
     unsigned written=profile.joined_index_bytes;
-    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two)==3);
+    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias)==3);
     assert(fragment_entries==1 && profile.joined_index_bytes==written);
     stage_prepared.draw[1].index=3;
-    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two)==3);
+    assert(stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias)==3);
     assert(fragment_entries==2);for(unsigned i=0;i<9;i++)assert(first[i]==i);
     unsigned short *second=(void *)fragment_entry(1)->payload;
     for(unsigned i=0;i<3;i++)assert(second[i+3]==9+i);
     fragment_slots=fragment_entries;stage_prepared.draw[2].index=1;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two) && fragment_full);
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias) && fragment_full);
     for(unsigned i=0;i<9;i++)assert(first[i]==i);
     stage_frame_begin();assert(!fragment_entries && !fragment_used && !fragment_full);
     fragment_cache_bind(&s,far_memory,sizeof far_memory);stage_prepared.owner=&s;
     stage_prepared.draw_count[0]=3;
     for(unsigned i=0;i<3;i++)stage_prepared.draw[i]=(StageDrawEntry){.index=i,.flags=STAGE_DRAW_FAR};
     stage_prepared.draw[1].mask=1;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));
     stage_prepared.draw[1].mask=0;stage_prepared.draw[1].flags=STAGE_DRAW_INSTANCE|STAGE_DRAW_FAR;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));
     stage_prepared.draw[1].flags=0;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));
     stage_prepared.draw[1].flags=STAGE_DRAW_FAR;
-    assert(!stage_far_batch_draw(&s,0,1,0,stage_prepared.planes,&texture,&two));
-    assert(!stage_far_batch_draw(&s,0,0,1,stage_prepared.planes,&texture,&two));
-    source.stage=5;assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));source.stage=6;
-    h.n_vert=65537;assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));h.n_vert=12;
+    assert(!stage_far_batch_draw(&s,0,1,0,stage_prepared.planes,&texture,&two,&depth_bias));
+    assert(!stage_far_batch_draw(&s,0,0,1,stage_prepared.planes,&texture,&two,&depth_bias));
+    source.stage=5;assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));source.stage=6;
+    h.n_vert=65537;assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));h.n_vert=12;
     StageBatchGeometry geometry={0};s.geometry=&geometry;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));s.geometry=NULL;
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));s.geometry=NULL;
     unsigned short *replacement[4]={ix,ix,ix,ix};s.native_mesh_indices=replacement;
-    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two));s.native_mesh_indices=NULL;
+    assert(!stage_far_batch_draw(&s,0,0,0,stage_prepared.planes,&texture,&two,&depth_bias));s.native_mesh_indices=NULL;
     fragment_cache_forget();stage_prepared_forget();memset(&source_render,0,sizeof source_render);
 }
 static void compare_view(Stage *s,unsigned sector,const float eye[3],const float clip[16],int cull,int warm)
@@ -89,10 +89,13 @@ static void compare_view(Stage *s,unsigned sector,const float eye[3],const float
     if(warm)printf("far saved_view sector=%u draws=%u->%u triangles=%u cache_entries=%u bytes=%u full=%u\n",
         sector,calls,actual_draw_calls,triangles,fragment_entries,fragment_used,fragment_full);
 }
-int main(int argc,char **argv)
+#ifndef STAGE_FAR_BATCH_MAIN
+#define STAGE_FAR_BATCH_MAIN main
+#endif
+int STAGE_FAR_BATCH_MAIN(int argc,char **argv)
 {
     assert(argc>=2);stage_city_plan_mode(1);stage_partial_mode(1);stage_material_order_mode(1);
-    cache_boundaries();
+    ordered_batch_enabled=0;cache_boundaries();ordered_batch_enabled=1;
     char directory[1024],path[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
     load_numbers(directory,"source_data_mixed_stage_render_inc__volume_0.jsd",test_volume,sizeof test_volume);

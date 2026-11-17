@@ -326,11 +326,15 @@ void stage_set_scenery_mode(int enabled)
    only their tiny authored edge overhang (at most 0.1% projected area).
    Keep its biased depth out of the buffer so later actors/decals compare
    against the actual supporting surface. Ordinary glass/fences are unchanged. */
-static void stage_decal_apply(const Stage *s,const JgsBatch *b,unsigned *current)
+static unsigned stage_decal_bias(const Stage *s,const JgsBatch *b)
 {
     unsigned i=(unsigned)(b-s->batch);
-    unsigned bias=stage_decal_bits && visibility_owner==s->base && (b->flags&JGS_B_ALPHA) &&
+    return stage_decal_bits && visibility_owner==s->base && (b->flags&JGS_B_ALPHA) &&
         (stage_decal_bits[i>>3]&(1u<<(i&7))) ? GE_DECAL_DEPTH_BIAS:0;
+}
+static void stage_decal_apply(const Stage *s,const JgsBatch *b,unsigned *current)
+{
+    unsigned bias=stage_decal_bias(s,b);
     if(bias!=*current){CITY_SCOPE(s,CITY_MATERIAL);sceGuDepthOffset(bias);sceGuDepthMask(bias ? GU_TRUE:GU_FALSE);*current=bias;}
 }
 static void stage_decal_end(unsigned current)
@@ -983,7 +987,7 @@ typedef struct {
     const unsigned short *source;
     union {
         StageIndexRuns runs;
-        struct {unsigned count,indices;unsigned short batches[32];} far;
+        struct {unsigned count,indices,next;unsigned short batches[32];} far;
     };
     unsigned *payload;unsigned kind;
 } StageFragmentEntry;
@@ -1007,7 +1011,8 @@ void stage_frame_begin(void)
     } else stage_prepared_forget();
     /* Append-only between fences: a later draw can never overwrite indices
        already referenced by an in-flight GE command, even on cache overflow. */
-    if(fragment_full){stage_replay_forget();fragment_entries=fragment_used=fragment_full=0;}
+    if(fragment_full){stage_replay_forget();fragment_entries=fragment_used=fragment_full=0;
+        if(fragment_cache)memset(fragment_cache-64,0xff,64);}
 }
 static void fragment_cache_forget(void)
 {stage_chain_forget();stage_plan_clear(NULL);point_cache_forget();fragment_owner=NULL;fragment_cache=fragment_payload=NULL;fragment_slots=fragment_entries=fragment_used=fragment_capacity=fragment_full=0;}
@@ -1016,15 +1021,18 @@ static void fragment_cache_bind(const Stage *s,void *memory,unsigned bytes)
     fragment_cache_forget();
     /* More keys fit in large banks' unused command space. Small arenas keep
        their original slot count and minimum payload capacity. */
-    unsigned slots=bytes>=64*sizeof(StageFragmentEntry)+16384+STAGE_POINT_CACHE_BYTES ? 64:32;
-    unsigned metadata=(slots*sizeof(StageFragmentEntry)+63u)&~63u;
+    unsigned slots=bytes>=64+64*sizeof(StageFragmentEntry)+16384+STAGE_POINT_CACHE_BYTES ? 64:32;
+    /* A 64-byte index into the same arena avoids walking every retained
+       clipping entry for each small city join. No extra allocation; the
+       far-only metadata still fits inside the existing span union. */
+    unsigned metadata=64+((slots*sizeof(StageFragmentEntry)+63u)&~63u);
     if(bytes<metadata+16384)return;
     if(bytes>=metadata+16384+STAGE_POINT_CACHE_BYTES) {
         bytes-=STAGE_POINT_CACHE_BYTES;
         point_cache_bind(s,(unsigned char *)memory+bytes,STAGE_POINT_CACHE_BYTES);
     }
-    fragment_cache=memory;fragment_owner=s;fragment_slots=slots;
-    fragment_payload=fragment_cache+metadata;fragment_capacity=bytes-metadata;
+    memset(memory,0xff,64);fragment_cache=(unsigned char *)memory+64;fragment_owner=s;fragment_slots=slots;
+    fragment_payload=(unsigned char *)memory+metadata;fragment_capacity=bytes-metadata;
 }
 static void fragment_cache_init(const Stage *s)
 {

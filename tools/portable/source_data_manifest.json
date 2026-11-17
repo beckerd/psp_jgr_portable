@@ -732,7 +732,7 @@
     },
     {
       "path": "psp/src/collide.c",
-      "sha256": "bc1bad01dc26495b23f4b22a30831c113219163e0de94024ef20fd3aee2f7624",
+      "sha256": "f158842a23e32d955e3a9be902e830a414946398efc9a0cda07d3901e1b8be0d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8190,7 +8190,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "58768489e90147862f2c5b2821c4870d4caa77f25ca1cedd78bbd9cbe914b159",
+      "sha256": "cba7f06ef0ad0bbca4914a81166f720e79d1a35f01d38ec9cdd19bc9e161fcd6",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8270,7 +8270,7 @@
       "path": "psp/src/stage_draw_list.inc",
       "kind": "portable_implementation",
       "review": "Joins compatible guard-safe Grind Square far-city opaque draws after current visibility admission; retains original clipping, ordering and fallback paths. No game payload.",
-      "sha256": "4ef89d84930ac2443547b1e7372ce643fa5ed6a1ad25a688adc5f6d63a7b4dc2"
+      "sha256": "2fa479c7bf873b182cbb3346536a38c0938dbd36cecc21ccf97669570cec53af"
     },
     {
       "path": "psp/src/stage_exit.h",
@@ -8299,7 +8299,7 @@
     {
       "path": "psp/src/stage_far_batch.inc",
       "kind": "portable_implementation",
-      "sha256": "21e7d74a240f4453456e9091c7593094a493783bc183bd61fa9fbafc30de692f",
+      "sha256": "e59554259592d75a2a43d459a8f0e12a5c64da45d6b430d06b62efbd545863f5",
       "review": "Consecutive same-material far-city indexed batching for Grind Square, with unchanged vertices and primitive order; bounded retained indices, fence-safe cache pressure and diagnostic reference fallback. No game payload."
     },
     {

@@ -444,6 +444,12 @@ moving surfaces retain their original behavior. Body and sphere queries keep
 their original collision path. `test_collision_subpatch.py` compares the paths
 on prepared city assets, including world replacement and allocation failure.
 
+Body collision queries compute their outward-rounded box midpoint and half-size
+once per query, then reuse them for the infinite-edge tests. The original edge
+rules, floating-point operation order and ordered contacts are retained. This
+uses query-local stack storage only; `test_collision_body_bounds.py` compares
+the previous broadphase and full contacts across prepared city banks.
+
 Grind component diagnostic: build with `FPS_LOGGING=1 JGR_EXTRA_CFLAGS='-DJGR_SAVINGS_PROBE=1 -DJGR_GRIND_PROBE=1'` and `DIAGNOSTICS=0`. In Grind Square gameplay, stand still on stationary ground, let the camera settle, then press Triangle. The 57 blocks take roughly two minutes, alternating normal rendering with one changed component, then repeating in reverse. Triangle cancels; movement, camera/zone changes, gameplay interruptions or ME/audio health changes invalidate the capture. Normal rendering returns immediately, and the result is saved as `data/log/savings_NNN.txt` after measurement. Repeat at several slow views; avoid standing on the elevator. No SELECT overlay or fixture files are needed.
 
 The fourteen tests hide signs, hold skeletal sign poses, hide lifts, light strips, traffic, city drawing, shadows, actors, pedestrians, sky, world arrows, wall graffiti, effects and pickups. Sign/light UV clocks, lift collision, traffic logic, city occlusion preparation and sky preparation remain active. Actor removal also omits actor shadows. These are individual visual-cost ceilings, not additive optimization promises. Detailed city timers stay off; the capture records coarse phases, geometry counts, simulation ticks, sampled material timing counts and observer cost. Analyze a complete capture with `python3 tools/analyze_savings_probe.py CAPTURE --json REPORT.json`; inspect both repeats, baseline drift, CPU fallbacks, presentation time and player milliseconds per tick before selecting an optimization. The default build compiles out all probe storage and policies.
@@ -502,6 +508,15 @@ cache compatibility. Register the visibility key in `stage_sign_offset_data.inc`
 after checking that all 40 banner ranges/aliases remain unchanged.
 
 Deploy with `--grind-city-cache /path/to/grind_city` as well as `--grind-signs-cache`. The computer verifies and installs the four city files, then publishes a small receipt bound to the original asset catalog. The game reads their headers at level load and uses the existing city loaders; no preparation or new per-frame culling runs on PSP. Missing or mismatched packages use the original city. These are optional private prepared caches, separate from the original asset pack. Work-count and image comparisons do not establish a hardware FPS gain.
+
+Grind city rendering also joins adjacent visible near or far packets with the
+same material. Transparent packets retain their exact triangle order and
+depth-write/decal state; clipping, instances and near/far boundaries split runs.
+The existing command arena retains joined indices until its GE fence, with the
+ordinary draw path used when capacity is exhausted. `test_far_city.py` checks
+the ordered triangle/state stream and cache-pressure behavior. The private
+`JGR_CITY_ORDERED_BATCH=0` override retains the preceding opaque-far-only policy
+for comparison builds.
 
 The focused Grind diagnostic includes an isolated `hide_shadows` step in place of the former far-city batching comparison. The saved capture names identify each mode; normal gameplay uses the optimized shadow path. Emulator comparisons validate rendering, while physical PSP captures remain necessary for timing claims.
 

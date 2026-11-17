@@ -1067,9 +1067,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "58768489e90147862f2c5b2821c4870d4caa77f25ca1cedd78bbd9cbe914b159",
+      "sha256": "cba7f06ef0ad0bbca4914a81166f720e79d1a35f01d38ec9cdd19bc9e161fcd6",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 115243
+      "bytes": 115691
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1565,9 +1565,9 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "998d1837ba124d31b28e21e71295de48ca1a840ac2c50a760a7a6c22f22ca338",
+      "sha256": "f511215608797d7ffeed015d3b14ebdecc9a5ad26d075c2bc69e9d82ce4d43c8",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 34631
+      "bytes": 35586
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1928,7 +1928,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "f70b7497bbd5a88dd8d267d43e5172d6ae79e95423089ddc8d82eb9a4fbf6b2b",
+      "sha256": "1d081837b7891e4f40a9f01b40e9fbfa629d9a412d620691ebc726ea38ad03b4",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 47369
     },
@@ -2301,7 +2301,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "ee0844add5add12d190e5f78db6289230db27b9cc581eb9629a2f2ae7a35255d",
+      "sha256": "7c8f00340e5400f01453a4f9759aafb50fb239185b3283305e524beddf5ca2ac",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 524654
     },

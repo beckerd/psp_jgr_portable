@@ -1239,24 +1239,34 @@ static int body_inside(const float *p,const float *v)
    Test an infinite edge against an outward-rounded query box using the
    line/box separating axes. The extra rounding allowance only admits more
    candidates; original feature math still decides every actual contact. */
-static int body_edge_box(const float *a,const float *b,const float *low,const float *high)
+typedef struct {float center[3],extent[3];} BodyBounds;
+static BodyBounds body_bounds(const float *low,const float *high)
 {
-    float d[3],v[3],extent[3];
+    BodyBounds bounds;
+    for(int k=0;k<3;k++) {
+        bounds.center[k]=(low[k]+high[k])*.5f;
+        bounds.extent[k]=(high[k]-low[k])*.5f;
+    }
+    return bounds;
+}
+static int body_edge_box(const float *a,const float *b,const float *low,const float *high,const BodyBounds *bounds)
+{
+    float d[3],v[3];
     for(int k=0;k<3;k++) {
         d[k]=b[k]-a[k];
         if(d[k]==0.f && (a[k]<low[k] || a[k]>high[k]))return 0;
-        v[k]=(low[k]+high[k])*.5f-a[k];extent[k]=(high[k]-low[k])*.5f;
+        v[k]=bounds->center[k]-a[k];
     }
     for(int k=0;k<3;k++) {
         int j=(k+1)%3,l=(k+2)%3;
         float a0=d[j]*v[l],b0=d[l]*v[j];
-        float bound=fabsf(d[j])*extent[l]+fabsf(d[l])*extent[j];
+        float bound=fabsf(d[j])*bounds->extent[l]+fabsf(d[l])*bounds->extent[j];
         bound+=(fabsf(a0)+fabsf(b0)+bound)*0x1p-20f;
         if(fabsf(a0-b0)>bound)return 0;
     }
     return 1;
 }
-static int body_outside(const ColTri *t,const float *low,const float *high)
+static int body_outside(const ColTri *t,const float *low,const float *high,const BodyBounds *bounds)
 {
     int outside=0;
     for(int axis=0;axis<3;axis++) {
@@ -1264,7 +1274,7 @@ static int body_outside(const ColTri *t,const float *low,const float *high)
         if(t->v[axis]>high[axis] && t->v[axis+3]>high[axis] && t->v[axis+6]>high[axis]){outside=1;break;}
     }
     if(!outside)return 0;
-    for(int i=0;i<3;i++)if(body_edge_box(t->v+3*i,t->v+3*((i+1)%3),low,high))return 0;
+    for(int i=0;i<3;i++)if(body_edge_box(t->v+3*i,t->v+3*((i+1)%3),low,high,bounds))return 0;
     return 1;
 }
 typedef struct {int stationary,moving;} BodySweep;
@@ -1373,6 +1383,10 @@ static int body_query(const Collision *c,const float *old,const float *a,const f
         low[k]=floorf(fminf(a[k],b[k])-radius);
         high[k]=ceilf(fmaxf(a[k],b[k])+radius);
     }
+    /* Every infinite-edge test shares this exact query box. Retain the
+       original arithmetic/rounding, but compute its midpoint and extent
+       once rather than for each edge of every nearby triangle. */
+    BodyBounds bounds=body_bounds(low,high);
     int cx0=0,cx1=-1,cz0=0,cz1=-1;
     if((world_grid_active(c) || (c->cellstart && c->cellidx)) && c->cell>0.f) {
         int x0=collision_grid_cell(fminf(a[0],b[0])-radius,c->x0,c->cell,c->gw),x1=collision_grid_cell(fmaxf(a[0],b[0])+radius,c->x0,c->cell,c->gw);
@@ -1417,7 +1431,7 @@ static int body_query(const Collision *c,const float *old,const float *a,const f
             if(body_keys[cache]!=t) {
                 body_keys[cache]=t;
                 body_found[cache]=0;
-                if(!body_outside(t,low,high)) {
+                if(!body_outside(t,low,high,&bounds)) {
                     unsigned stamp=item_exact_begin(walk.item_profile,1);
                     body_found[cache]=body_static_triangle(c,t,old,a,b,radius,body_hits+cache,&sweep);
                     item_exact_end(walk.item_profile,stamp);
@@ -1429,7 +1443,7 @@ static int body_query(const Collision *c,const float *old,const float *a,const f
             }
             h=body_hits[cache];
 #else
-            if(body_outside(t,low,high))continue;
+            if(body_outside(t,low,high,&bounds))continue;
             unsigned stamp=item_exact_begin(walk.item_profile,1);
             int got=body_static_triangle(c,t,old,a,b,radius,&h,&sweep);item_exact_end(walk.item_profile,stamp);
             if(!got)continue;
@@ -1445,7 +1459,7 @@ static int body_query(const Collision *c,const float *old,const float *a,const f
         if(outside)continue;
         for(int i=0;i<s->n;i++){
             const ColTri *t=s->current+i;ColBodyHit h;
-            if(!(mask&t->mask) || body_outside(t,low,high) || !body_triangle_prepared(t,old,a,b,radius,&h,NULL,&sweep))continue;
+            if(!(mask&t->mask) || body_outside(t,low,high,&bounds) || !body_triangle_prepared(t,old,a,b,radius,&h,NULL,&sweep))continue;
             h.tri=(int)(COL_SURFACE_ID|(s->generation<<16)|((unsigned)slot<<10)|(unsigned)i);
             h.probe=0;hits[count++]=h;if(count==capacity)return count;
         }

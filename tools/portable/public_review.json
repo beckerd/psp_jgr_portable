@@ -1359,8 +1359,8 @@
     },
     {
       "path": "psp/src/collide.c",
-      "bytes": 80610,
-      "sha256": "bc1bad01dc26495b23f4b22a30831c113219163e0de94024ef20fd3aee2f7624"
+      "bytes": 81215,
+      "sha256": "f158842a23e32d955e3a9be902e830a414946398efc9a0cda07d3901e1b8be0d"
     },
     {
       "path": "psp/src/collide.h",
@@ -5799,8 +5799,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 115243,
-      "sha256": "58768489e90147862f2c5b2821c4870d4caa77f25ca1cedd78bbd9cbe914b159"
+      "bytes": 115691,
+      "sha256": "cba7f06ef0ad0bbca4914a81166f720e79d1a35f01d38ec9cdd19bc9e161fcd6"
     },
     {
       "path": "psp/src/stage.h",
@@ -5844,8 +5844,8 @@
     },
     {
       "path": "psp/src/stage_draw_list.inc",
-      "bytes": 9923,
-      "sha256": "4ef89d84930ac2443547b1e7372ce643fa5ed6a1ad25a688adc5f6d63a7b4dc2"
+      "bytes": 9935,
+      "sha256": "2fa479c7bf873b182cbb3346536a38c0938dbd36cecc21ccf97669570cec53af"
     },
     {
       "path": "psp/src/stage_exit.h",
@@ -5854,8 +5854,8 @@
     },
     {
       "path": "psp/src/stage_far_batch.inc",
-      "sha256": "21e7d74a240f4453456e9091c7593094a493783bc183bd61fa9fbafc30de692f",
-      "bytes": 4459
+      "sha256": "e59554259592d75a2a43d459a8f0e12a5c64da45d6b430d06b62efbd545863f5",
+      "bytes": 5389
     },
     {
       "path": "psp/src/stage_frame_dump.inc",
@@ -6156,6 +6156,16 @@
       "path": "psp/tests/citytags_offset.c",
       "bytes": 8494,
       "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb"
+    },
+    {
+      "path": "psp/tests/collision_body_bounds.c",
+      "bytes": 4068,
+      "sha256": "67af3c78909e54caec09728d0b13e34f623189457a0f07088d15ad62c8d160eb"
+    },
+    {
+      "path": "psp/tests/collision_body_bounds_reference.inc",
+      "bytes": 1240,
+      "sha256": "355bb7cd503bac8823497c61d960ee5804a892940463c81678a82e03e0dfc550"
     },
     {
       "path": "psp/tests/collision_subpatch.c",
@@ -6464,8 +6474,8 @@
     },
     {
       "path": "psp/tests/stage_far_batch.c",
-      "bytes": 9523,
-      "sha256": "f7aceb51f15b930a76fddba65dc7169d4ac63774aa3e7362d1fbeff1b7fb8177"
+      "bytes": 9835,
+      "sha256": "3a2cde88069bfc269f05882308829a86799e3c855f720f98c8803535a13c8141"
     },
     {
       "path": "psp/tests/stage_gpu_focus.c",
@@ -6481,6 +6491,11 @@
       "path": "psp/tests/stage_grind_rejection.c",
       "bytes": 4887,
       "sha256": "c37ad076bdf3c5ee09be859dce300aca19bf9010925a8c631d44b010d05ebe6b"
+    },
+    {
+      "path": "psp/tests/stage_ordered_batch.c",
+      "bytes": 6363,
+      "sha256": "4750e3dfe9430511e6f865a390e28b078f88972944777cb85f1aeb1ac2c5b4b1"
     },
     {
       "path": "psp/tests/stage_savings.c",
@@ -6548,6 +6563,11 @@
       "sha256": "3fe0aab3c6d420be82a1fdbf4e50989dce9ddf34a77ca5f0a4b4fb42ff8ef571"
     },
     {
+      "path": "psp/tests/test_collision_body_bounds.py",
+      "bytes": 2518,
+      "sha256": "278f1576de73984b32c6dbcbec889bd4b294bd73e120a25f80304d121ba06e97"
+    },
+    {
       "path": "psp/tests/test_collision_subpatch.py",
       "bytes": 1945,
       "sha256": "ebd488ec5905741eee37409911f5979e7f2d320c8d7332f13e8a364ab79c2991"
@@ -6564,8 +6584,8 @@
     },
     {
       "path": "psp/tests/test_far_city.py",
-      "sha256": "47431209654b085c316c999a8d2edb31f7a7bac83ae7547bc9a0b838a9f724ae",
-      "bytes": 541
+      "sha256": "e24abd1d9951943d05fba8774d1a4a15d5b79b85cbdf3db604b6bcb4c51b4571",
+      "bytes": 920
     },
     {
       "path": "psp/tests/test_fps_profile.py",
@@ -6784,8 +6804,8 @@
     },
     {
       "path": "tools/portable/README.md",
-      "bytes": 34631,
-      "sha256": "998d1837ba124d31b28e21e71295de48ca1a840ac2c50a760a7a6c22f22ca338"
+      "bytes": 35586,
+      "sha256": "f511215608797d7ffeed015d3b14ebdecc9a5ad26d075c2bc69e9d82ce4d43c8"
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -7125,7 +7145,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 47369,
-      "sha256": "f70b7497bbd5a88dd8d267d43e5172d6ae79e95423089ddc8d82eb9a4fbf6b2b"
+      "sha256": "1d081837b7891e4f40a9f01b40e9fbfa629d9a412d620691ebc726ea38ad03b4"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -7485,7 +7505,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 524654,
-      "sha256": "ee0844add5add12d190e5f78db6289230db27b9cc581eb9629a2f2ae7a35255d"
+      "sha256": "7c8f00340e5400f01453a4f9759aafb50fb239185b3283305e524beddf5ca2ac"
     },
     {
       "path": "tools/portable/source_data_mixed.json",

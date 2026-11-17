@@ -147,7 +147,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
            !savings_probe_far_texture(!!(entry->flags&STAGE_DRAW_FAR),
                s->batch[entry->index].flags&JGS_B_NOTEX ? -1:s->batch[entry->index].tex))continue;
         STAGE_GEOMETRY_SCOPE(s,entry->flags&STAGE_DRAW_FAR);
-        unsigned joined=stage_far_batch_draw(s,at,pass,cullmode,planes,&texture,&two);
+        unsigned joined=stage_far_batch_draw(s,at,pass,cullmode,planes,&texture,&two,&depth_bias);
         if(joined){at+=joined-1;continue;}
 #if JGR_CITY_CHAIN_PROBE
         GeCityBatchSample batch_sample __attribute__((cleanup(ge_schedule_batch_close)))=sample_batches ?
