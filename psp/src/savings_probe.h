@@ -7,8 +7,14 @@
 #ifndef JGR_GRIND_HOTSPOTS
 #define JGR_GRIND_HOTSPOTS 0
 #endif
+#ifndef JGR_GRIND_LOD_TRIALS
+#define JGR_GRIND_LOD_TRIALS 0
+#endif
 #if JGR_GRIND_HOTSPOTS && (!JGR_GRIND_FOCUS || !JGR_GRIND_PROBE)
 #error "GRIND_HOTSPOTS requires GRIND_FOCUS and GRIND_PROBE"
+#endif
+#if JGR_GRIND_LOD_TRIALS && (!JGR_GRIND_FOCUS || !JGR_GRIND_PROBE || JGR_GRIND_HOTSPOTS)
+#error "GRIND_LOD_TRIALS requires GRIND_FOCUS and GRIND_PROBE, excluding GRIND_HOTSPOTS"
 #endif
 /* Diagnostic-only rendering policies. Simulation and ME ownership never change. */
 enum {
@@ -24,9 +30,10 @@ enum {
     SAVINGS_HOLD_LIFTS,SAVINGS_CITY_UNBATCHED,
     SAVINGS_SIGN24,SAVINGS_SIGN27,SAVINGS_SIGN23,SAVINGS_SIGN16,SAVINGS_SIGN20,SAVINGS_SIGN21,
     SAVINGS_FAR_BACKING,SAVINGS_FAR_WINDOW34,SAVINGS_FAR_WINDOW25,SAVINGS_FAR_WALL70,
-    SAVINGS_FAR_DOOR90,SAVINGS_FAR_SHOPS64,SAVINGS_MODES
+    SAVINGS_FAR_DOOR90,SAVINGS_FAR_SHOPS64,
+    SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50,SAVINGS_CITY_MIP_BIAS,SAVINGS_MODES
 };
-#define SAVINGS_TEST_MODES (JGR_GRIND_PROBE ? 15u:17u)
+#define SAVINGS_TEST_MODES (JGR_GRIND_LOD_TRIALS ? 7u:JGR_GRIND_PROBE ? 15u:17u)
 #define SAVINGS_PROBE_BYTES (JGR_SAVINGS_PROBE ? 49152u:0u)
 #define SAVINGS_WARMUP 12u
 #define SAVINGS_SAMPLES 24u
@@ -44,9 +51,13 @@ void savings_probe_scene(unsigned frame,unsigned stage,int eligible,const float 
 void savings_probe_sample(const FpsProfileTotal *,const FpsProfileScene *);
 int savings_probe_save(void);
 void savings_probe_status(char *,unsigned);
+/* Successful short-trial capture only: a candidate and its local normal
+   brackets, aggregated across both repeats. No significance claim. */
+int savings_probe_lod_result(unsigned mode,float *normal_fps,float *trial_fps);
 #else
 static inline unsigned savings_probe_mode(void){return SAVINGS_NORMAL;}
 static inline int savings_probe_active(void){return 0;}
+static inline int savings_probe_lod_result(unsigned m,float *n,float *t){(void)m;(void)n;(void)t;return 0;}
 #endif
 static inline int savings_probe_hide(unsigned mode)
 {unsigned active=savings_probe_mode();return active==mode || (active==SAVINGS_NO_CITY_SIGNS && (mode==SAVINGS_NO_CITY_DRAW || mode==SAVINGS_NO_GRIND_SIGNS));}
@@ -100,6 +111,31 @@ static inline float savings_probe_lod2(float normal)
     unsigned mode=savings_probe_mode();
     return normal*(mode==SAVINGS_LOD75 ? .5625f:
         mode==SAVINGS_LOD50 || mode==SAVINGS_COMBINED ? .25f:1.f);
+}
+/* The short Grind trial never changes the generic placed-scenery policy.
+   Call these only for records with a renderable authored far alternative. */
+static inline float savings_probe_sign_lod2(float normal)
+{
+#if JGR_GRIND_LOD_TRIALS
+    unsigned mode=savings_probe_mode();
+    if(mode==SAVINGS_SIGN_LOD50 || mode==SAVINGS_SIGN_CITY_LOD50)return normal*.25f;
+#endif
+    return normal;
+}
+static inline float savings_probe_city_lod2(float normal)
+{
+#if JGR_GRIND_LOD_TRIALS
+    unsigned mode=savings_probe_mode();
+    if(mode==SAVINGS_CITY_LOD50 || mode==SAVINGS_SIGN_CITY_LOD50)return normal*.25f;
+#endif
+    return savings_probe_lod2(normal);
+}
+static inline float savings_probe_city_mip_bias(float normal)
+{
+#if JGR_GRIND_LOD_TRIALS
+    if(savings_probe_mode()==SAVINGS_CITY_MIP_BIAS)return normal+1.f;
+#endif
+    return normal;
 }
 static inline int savings_probe_city_record(unsigned kind)
 {

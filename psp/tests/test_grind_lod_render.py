@@ -1,0 +1,28 @@
+"""Render-only authored LOD trials with actual prepared Grind assets."""
+import os
+import unittest
+from psp.tests import test_render_batching as rendering
+
+FLAGS = ['-DJGR_SAVINGS_PROBE=1', '-DJGR_GRIND_PROBE=1', '-DJGR_GRIND_FOCUS=1',
+         '-DJGR_GRIND_LOD_TRIALS=1', '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=1']
+
+
+class GrindLodRenderTests(unittest.TestCase):
+    fixture = rendering.RenderBatchingTests.fixture
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_CITY_VIEWS'),
+                         'prepared city and saved camera views required')
+    def test_actual_city_pairs_and_cache_restoration(self):
+        self.fixture('stage_lod_trials', ['stage6.jgs', os.environ['JGR_TEST_CITY_VIEWS']], defines=FLAGS)
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_CITY_VIEWS') and
+                         os.environ.get('JGR_TEST_GRIND_GSP'), 'prepared sign cache and saved camera views required')
+    def test_actual_sign_pairs_clocks_and_cache_restoration(self):
+        self.fixture('grind_sign_lod_trials', ['grind_signs.jgc', 'grind_signs.bin', 'grind_lifts.jgc',
+                     os.environ['JGR_TEST_GRIND_GSP'], 'source_data_player_fsca.jsd', 'zones6.bin',
+                     os.environ['JGR_TEST_CITY_VIEWS']], sources=['psp/src/charpose.c', 'psp/src/ped_render_job.c',
+                     'psp/src/zones.c'], defines=FLAGS)
+
+
+if __name__ == '__main__':
+    unittest.main()

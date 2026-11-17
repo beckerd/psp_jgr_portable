@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "9a5164704a49292fbb22357925c97f4de20e93b7f9f6edb2a89d7fe71de0c168",
+      "sha256": "d0b8db08e0dff12104f33056b5caf378c64593193ad09729ab22c8323e548ddd",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 560242
+      "bytes": 560850
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1067,9 +1067,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "cba7f06ef0ad0bbca4914a81166f720e79d1a35f01d38ec9cdd19bc9e161fcd6",
+      "sha256": "6ca25bf5b8ea463a6215bc6e1bd9fdf4112555c46b1250006f5b2e468b3b5e2a",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 115691
+      "bytes": 116140
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1453,9 +1453,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "60c972fc5a97e7611edd88c79ca25aad6a97fcf1db8807f366e8e07385c3bcf2",
+      "sha256": "5f337f8cd0a9193bcb605ac02f901c5ce94da326a15c1af84285166b460554f7",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 27759
+      "bytes": 27783
     },
     {
       "path": "psp/tests/test_shadow_cost.py",
@@ -1560,14 +1560,14 @@
     {
       "path": "tools/analyze_savings_probe.py",
       "review": "Diagnostic component removal and validation; algorithms and metadata only, no game payload.",
-      "bytes": 11758,
-      "sha256": "363c70b1bfd951bab79e372883d7e874d7763fbfd571c66bed5962f0d6562491"
+      "bytes": 14638,
+      "sha256": "ee58bde163caae28274dd34c0b99710cfd97f604012cf45cbaf75928ab847a07"
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "f511215608797d7ffeed015d3b14ebdecc9a5ad26d075c2bc69e9d82ce4d43c8",
+      "sha256": "0f272948db4693614635141e96251ead9791128c45d3c918e23b60cb1bb41c48",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 35586
+      "bytes": 36241
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1593,9 +1593,9 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "fafd189e0b010270847d1c0f8fa2b127f438da49747f10f74287fe3049a0369b",
+      "sha256": "41949a501c835104bb80b6826211048deba0a3691813191058b83abf690d56fa",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 17182
+      "bytes": 17200
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -2301,7 +2301,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "7c8f00340e5400f01453a4f9759aafb50fb239185b3283305e524beddf5ca2ac",
+      "sha256": "e3fefdd3231606c87f3cac8c41337266e2668b12860da1e3d17e9fd863657841",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 524654
     },
@@ -2412,9 +2412,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "a8c042d3a8ce613765b6e3edf156b9a4897488518bad9132483bca30c9ad8bcc",
+      "sha256": "2e5ac5e71fd703b3f63e4ebfc4254427306cf7ed3511c8ef0964c2e9729864a0",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 11647
+      "bytes": 11674
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",

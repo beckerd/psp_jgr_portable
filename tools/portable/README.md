@@ -454,6 +454,16 @@ Grind component diagnostic: build with `FPS_LOGGING=1 JGR_EXTRA_CFLAGS='-DJGR_SA
 
 The fourteen tests hide signs, hold skeletal sign poses, hide lifts, light strips, traffic, city drawing, shadows, actors, pedestrians, sky, world arrows, wall graffiti, effects and pickups. Sign/light UV clocks, lift collision, traffic logic, city occlusion preparation and sky preparation remain active. Actor removal also omits actor shadows. These are individual visual-cost ceilings, not additive optimization promises. Detailed city timers stay off; the capture records coarse phases, geometry counts, simulation ticks, sampled material timing counts and observer cost. Analyze a complete capture with `python3 tools/analyze_savings_probe.py CAPTURE --json REPORT.json`; inspect both repeats, baseline drift, CPU fallbacks, presentation time and player milliseconds per tick before selecting an optimization. The default build compiles out all probe storage and policies.
 
+For a shorter Grind Square test, enable `JGR_GRIND_FOCUS=1` and
+`JGR_GRIND_LOD_TRIALS=1` alongside the Grind component flags above. Press
+Triangle once in a slow view and keep the camera still until the result is
+saved. The 25 blocks compare earlier sign and building model switches,
+individually and together, and a one-level bias toward smaller city texture
+mips. Two further trials briefly hide signs or far city geometry to measure
+their total cost. The resolution stays at 480×272. The result screen shows
+normal and test FPS for the combined model changes and the texture change.
+The file also records each repeat and its adjacent normal samples.
+
 ### Prepared Grind Square signs
 
 The sign bank retains its original prepared atlas resolution, including ten

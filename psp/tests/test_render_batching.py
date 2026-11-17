@@ -180,7 +180,7 @@ class RenderBatchingTests(unittest.TestCase):
 '''
                 self.assertEqual(reference.count(gate), 1)
                 (tmp / 'material_reference.inc').write_text(reference.replace(gate, ''))
-            if name in ('grind_signs_bounds','grind_instances','grind_components','grind_signs_static','grind_sign_lifecycle','grind_sign_cost'):
+            if name in ('grind_signs_bounds','grind_instances','grind_components','grind_signs_static','grind_sign_lifecycle','grind_sign_cost','grind_sign_lod_trials'):
                 source = (ROOT / 'psp/src/charanim.c').read_text()
                 needle = 'static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)\n{'
                 self.assertEqual(source.count(needle), 1)

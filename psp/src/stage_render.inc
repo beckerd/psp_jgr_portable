@@ -75,6 +75,25 @@ static int stage_batch_alpha(const Stage *s,const JgsBatch *b)
     return (b->flags&JGS_B_ALPHA)!=0;
 }
 static int source_sectors=1,source_lod=1,source_ranges=1;
+static float stage_render_lod2(const Stage *s,const StageRenderRecord *r,float distance)
+{
+    float normal=savings_probe_lod2(r->lod2);
+#if JGR_GRIND_LOD_TRIALS
+    float trial=savings_probe_city_lod2(r->lod2);
+    if(trial!=normal && distance>=trial && distance<normal) {
+        /* The experiment may select an authored far mesh sooner, but an
+           empty alternate must not turn this into a removal experiment. */
+        for(unsigned i=r->far_first;i<r->far_first+r->far_count;i++) {
+            const JgsObj *o=s->obj+i;
+            for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++)
+                if(s->batch[b].n_vert>=3 && s->batch[b].n_idx>=3)return trial;
+        }
+    }
+#else
+    (void)s;(void)distance;
+#endif
+    return normal;
+}
 void stage_set_source_rendering(int sectors,int lod,int ranges)
 {if(source_sectors!=sectors || source_lod!=lod || source_ranges!=ranges)stage_prepared_forget();
  source_sectors=sectors;source_lod=lod;source_ranges=ranges;}
@@ -369,7 +388,7 @@ static void stage_render_prepare(Stage *s)
                 }
                 if(!visible){profile.range_rejected++;if(r->kind>=9)profile.prop_range_rejected++;selected=0;}
             }
-            if(selected && source_lod && r->lod2>0 && distance>=savings_probe_lod2(r->lod2))selected=2;
+            if(selected && source_lod && r->lod2>0 && distance>=stage_render_lod2(s,r,distance))selected=2;
         }
         source_render.choice[i]=selected;
         if(r->kind>=9 && selected)profile.prop_selected++;

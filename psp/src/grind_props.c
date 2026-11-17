@@ -383,6 +383,31 @@ static unsigned grind_sign_model(const GrindSignType *t,const GrindSignPlacement
        far trees for UV types 12/17/32. UV clocks remain shared across LODs. */
     return (dx*dx+dy*dy)+dz*dz>=62500.f ? t->far_model:t->near_model;
 }
+static unsigned grind_sign_draw_model(const GrindProps *h,const GrindSignType *t,const GrindSignPlacement *p,const float eye[3])
+{
+#if JGR_GRIND_LOD_TRIALS
+    float threshold=savings_probe_sign_lod2(62500.f);
+    if(threshold!=62500.f && t->near_model!=t->far_model) {
+        float dx=eye[0]-p->pos[0],dy=eye[1]-p->pos[1],dz=eye[2]-p->pos[2];
+        float distance=(dx*dx+dy*dy)+dz*dz;
+        if(!(distance>=threshold))return t->near_model;
+        if(distance>=62500.f)return t->far_model;
+        const Chars *c=&h->sign_models;
+        if(!c->h || t->far_model>=c->h->n_chars)return t->near_model;
+        const JgcChar *ch=c->chars+t->far_model;
+        for(unsigned k=0;k<ch->nbones;k++) {
+            const JgcBone *bone=c->bones+ch->bone0+k;
+            for(unsigned b=bone->batch0;b<bone->batch0+bone->nbatch;b++)
+                if(c->batch[b].n_vert>=3 && c->batch[b].n_idx>=3) {
+                    return t->far_model;
+                }
+        }
+    }
+#else
+    (void)h;
+#endif
+    return grind_sign_model(t,p,eye);
+}
 static unsigned grind_sign_ticks(GrindProps *h)
 {
 #if JGR_GRIND_PROBE
@@ -411,7 +436,7 @@ void grind_props_early_prefetch(GrindProps *h,const float eye[3],const float pla
     for(unsigned a=0;a<h->sign_count;a++) {unsigned i=h->sign_list[a];
         const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
         if(t->keys || !savings_probe_sign_draw(t->type))continue;
-        unsigned model=grind_sign_model(t,p,eye),work=grind_static_work(h->sign_static,i,model,planes);
+        unsigned model=grind_sign_draw_model(h,t,p,eye),work=grind_static_work(h->sign_static,i,model,planes);
         if(!work || work>PROP_ME_VERTICES)continue;
         const JgcChar *ch=h->sign_models.chars+model;unsigned n=h->sign_models.motions[ch->motion0].nframes;
         unsigned frame=grind_sign_frame(h->signs+i,tick,n);
@@ -442,7 +467,7 @@ void grind_props_prefetch(GrindProps *h,const float eye[3],const ObjectView *med
         if((t->type!=17 && t->type!=32) || !object_circle_visible(medium,p->pos[0],p->pos[1],p->pos[2]))continue;
         if(!h->sign_worker_attempted){h->sign_worker_attempted=1;chars_material_prefetch_open(&h->sign_models);}
         chars_material_cache_scope(h->signs+i,1);
-        chars_material_prefetch(&h->sign_models,grind_sign_model(t,p,eye),h->signs[i].root,-1,0,1);
+        chars_material_prefetch(&h->sign_models,grind_sign_draw_model(h,t,p,eye),h->signs[i].root,-1,0,1);
     }
     chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);
 }
@@ -550,7 +575,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
             }
             continue;
         }
-        unsigned model=grind_sign_model(t,p,eye);
+        unsigned model=grind_sign_draw_model(h,t,p,eye);
         chars_material_instance_scope(s->render,0);
         int cached=!h->sign_static && (t->type==17 || t->type==32);
         chars_material_cache_scope(cached ? s:NULL,1);

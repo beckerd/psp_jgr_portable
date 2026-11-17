@@ -6,6 +6,16 @@ import math
 from pathlib import Path
 from statistics import mean, stdev
 
+LOD_TRIAL_MODES = (
+    ('normal', 'baseline'),
+    ('sign_authored_LOD_50pct', 'candidate'),
+    ('city_authored_LOD_50pct', 'candidate'),
+    ('sign_city_authored_LOD_50pct', 'candidate'),
+    ('city_mip_bias_plus_one', 'candidate'),
+    ('hide_grind_signs', 'ceiling'),
+    ('hide_city_far', 'ceiling'),
+)
+
 
 def fields(line):
     return dict(token.split('=', 1) for token in line.split()[1:] if '=' in token)
@@ -16,7 +26,8 @@ def analyze(text):
     if not lines or not lines[0].startswith('JGR_SAVINGS '):
         raise ValueError('Not a savings capture')
     header = fields(lines[0])
-    focus = header.get('version') == '3' and header.get('profile') in ('grind_focus', 'grind_hotspots') and header.get('stage') == '6'
+    lod_trials = header.get('version') == '4' and header.get('profile') == 'grind_lod_trials' and header.get('stage') == '6'
+    focus = lod_trials or (header.get('version') == '3' and header.get('profile') in ('grind_focus', 'grind_hotspots') and header.get('stage') == '6')
     grind = focus or (header.get('version') == '2' and header.get('profile') == 'grind_components' and header.get('stage') == '6')
     if not grind and not (header.get('version') == '1' and header.get('stage') == '2'):
         raise ValueError('Unsupported savings profile/version/stage')
@@ -32,6 +43,29 @@ def analyze(text):
     n = len(modes)-1
     if set(modes) != set(range(n+1)) or int(method['blocks']) != 4*n+1:
         raise ValueError('Invalid mode table')
+    if lod_trials:
+        expected = {i: pair for i, pair in enumerate(LOD_TRIAL_MODES)}
+        actual = {i: (r.get('name'), r.get('kind')) for i, r in modes.items()}
+        if actual != expected or len(records['MODE']) != len(expected):
+            raise ValueError('Grind LOD candidates and diagnostic ceilings must be explicitly identified')
+        rules = records.get('LOD_TRIAL_RULES', [])
+        required = dict(world_resolution_quarters='4', HUD_native='1', default_gameplay_unchanged='1',
+                        candidate_requires_renderable_far='1', sign_distance_scale='0.5',
+                        city_distance_scale='0.5', squared_threshold_scale='0.25',
+                        sign_only_keeps_city_LOD='1', city_only_keeps_sign_LOD='1',
+                        generic_scenery_LOD_unchanged='1', combined_measured_separately='1',
+                        mip_bias_offset='1', mip_bias_preserves_geometry='1', mip_bias_restored='1',
+                        removal_modes_are_ceilings='1', visual_review_required='1', moving_playtest_required='1')
+        if len(rules) != 1 or any(rules[0].get(k) != v for k, v in required.items()):
+            raise ValueError('Missing or incompatible Grind LOD trial policy')
+        limits = records.get('LIMITS', [])
+        if len(limits) != 1 or any(limits[0].get(k) != v for k, v in
+                dict(lod_uses_existing_pairs='1', empty_far_models_may_disappear='0',
+                     no_building_LOD_generated='1', no_additive_savings_assumption='1').items()):
+            raise ValueError('Grind LOD candidate geometry contract changed')
+        if any(method.get(k) != v for k, v in dict(warmup='12', samples='24', live_simulation='1',
+                ME_scheduler_unchanged='1', reverse_repeat='1', bracketed_baseline='1', io_after_test='1').items()):
+            raise ValueError('Grind LOD trial method changed')
     blocks = records.get('BLOCK', [])
     if len(blocks) != 4*n+1 or int(end['completed_blocks']) != len(blocks):
         raise ValueError('Missing blocks')
@@ -154,14 +188,21 @@ def analyze(text):
                      'positive_in_both_repeats': min(savings) > 0,
                      'repeatable_signal': stable, 'trials': trials})
     rows.sort(key=lambda r: (r['kind'] != 'candidate', -r['elapsed_saved_ms'], -r['cpu_saved_ms']))
+    policy_limits = (
+        'LOD candidates use renderable authored far geometry at half its normal switch distance; appearance must be reviewed. '
+        'The separate mip candidate adds one to city texture bias while retaining geometry; texture sharpness must be reviewed. '
+        'Removal modes are diagnostic ceilings, not proposed gameplay policies. World and HUD resolution stay native. '
+        'The combined candidate is measured separately; its savings must not be inferred by addition. '
+        if lod_trials else
+        'Focus viewport controls shrink the image without upscale and leave the 8888 framebuffer unchanged. '
+        'The CPU-reference mode disables only prepared-sign ME jobs: negative savings favor ME. ')
     return {'build': header['build'], 'profile': header.get('profile', 'kogane'), 'baseline': baseline,
             'cpu_reduction_to_33_33ms': max(0., baseline['cpu_ms']-1000/30),
             'limits': 'CPU wall-time target is a screening threshold, not a guarantee of 30 FPS. '
                       'Live actors evolve; inspect neighboring baselines and both repeats. Pedestrian CPU fallbacks flag a noisy capture. '
                       'Removal tests bound only the omitted visual work; simulation remains. '
                       'CPU and frame signals are independent; GE wait is residual queue drain, not total GPU time. '
-                      'Focus viewport controls shrink the image without upscale and leave the 8888 framebuffer unchanged. '
-                      'The CPU-reference mode disables only prepared-sign ME jobs: negative savings favor ME. '
+                      + policy_limits +
                       'Do not add savings from separate modes. Stationary-view gains need a moving playtest.',
             'results': rows}
 

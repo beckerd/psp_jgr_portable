@@ -2207,7 +2207,7 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "77620c0abb81de606a1e0fd5cd9c3d184d0618f49cd07b7a624df9427a100c43",
+      "sha256": "3cda7083374869ba131edeb4e42b4632f867b13fc6edf4991b684ef98cc6a8e8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5152,13 +5152,13 @@
       "path": "psp/src/savings_probe.c",
       "kind": "portable_implementation",
       "review": "Focused paired hardware diagnostic adds original far-city submission reference, replacing the sign CPU reference trial without increasing test duration. No game payload.",
-      "sha256": "170364510a8f09a5bd631edd635da460ac2c960663de67845e63223bfefdc5af"
+      "sha256": "c504b12055a31815b59d04e0b009cc843b30777ff45f353a49060c29ff471b03"
     },
     {
       "path": "psp/src/savings_probe.h",
       "kind": "portable_implementation",
       "review": "Diagnostic-only far-city original-submission policy, retaining all previous enum values and normal simulation. No game payload.",
-      "sha256": "00df9155a501be69ca547e8d5e89fe746d82fcce97142988ca341ea13343b6d4"
+      "sha256": "e01fce19042e39eb867bd275f1363b895d121f3660337c548a293782879e9988"
     },
     {
       "path": "psp/src/scene.c",
@@ -8190,7 +8190,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "cba7f06ef0ad0bbca4914a81166f720e79d1a35f01d38ec9cdd19bc9e161fcd6",
+      "sha256": "6ca25bf5b8ea463a6215bc6e1bd9fdf4112555c46b1250006f5b2e468b3b5e2a",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },

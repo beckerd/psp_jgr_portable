@@ -1995,7 +1995,8 @@ static int stage_draw_prop_range(Stage *s,int handle,unsigned part,const float d
     if(!savings_probe_city_record(r->kind))return 0;
     if(!stage_prop_visible(s,handle,position,eye,forward,tangent))return 0;
     float dx=position[0]-eye[0],dy=position[1]-eye[1],dz=position[2]-eye[2];
-    int far=source_lod && r->lod2>0.f && (dx*dx+dy*dy)+dz*dz>=savings_probe_lod2(r->lod2);
+    float distance=(dx*dx+dy*dy)+dz*dz;
+    int far=source_lod && r->lod2>0.f && distance>=stage_render_lod2(s,r,distance);
     /* Kogane's animated sign has a single rigid far root, with no child.
        Its root pass owns that far mesh; the child pass must emit nothing. */
     if(far && part!=~0u && part!=0)return 0;
@@ -2108,6 +2109,12 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     const float (*planes)[4]=stage_prepared.planes,(*guard)[4]=stage_prepared.guard;
     fragment_index_bytes=0;
     stage_texture_state();
+#if JGR_GRIND_LOD_TRIALS
+    /* Set the sampler outside the replayable draw list so a cache hit
+       and a newly submitted list use the same mip selection. */
+    float mip_bias=stage_mips.owner==s && stage_mips.count ? savings_probe_city_mip_bias(0.f):0.f;
+    if(mip_bias)sceGuTexLevelMode(GU_TEXTURE_AUTO,mip_bias);
+#endif
     s->drawn_obj = s->drawn_tris = s->drawn_batches = s->texswitch = 0;
 #if JGR_FPS_LOGGING
     stage_geometry_far=0;
@@ -2139,6 +2146,9 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
+#if JGR_GRIND_LOD_TRIALS
+    if(mip_bias)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+#endif
     {CITY_SCOPE(s,CITY_SUBMISSION);ge_writeback_city_end();}
     stage_flat=saved_flat;
 }

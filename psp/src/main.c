@@ -6703,6 +6703,17 @@ render_bench_redraw:
                 else snprintf(buf,sizeof buf,"WARMUP - HOLD STILL - TRIANGLE: STOP");
                 font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
             }
+#if JGR_GRIND_LOD_TRIALS
+            else {
+                float model_normal,model_trial,texture_normal,texture_trial;
+                if(savings_probe_lod_result(SAVINGS_SIGN_CITY_LOD50,&model_normal,&model_trial) &&
+                   savings_probe_lod_result(SAVINGS_CITY_MIP_BIAS,&texture_normal,&texture_trial)) {
+                    snprintf(buf,sizeof buf,"FPS NORMAL>TEST  MODELS %.1f>%.1f  TEXTURES %.1f>%.1f",
+                        model_normal,model_trial,texture_normal,texture_trial);
+                    font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
+                }
+            }
+#endif
         }
 #endif
         int dbg=!render_bench.active && viewer_select_state.stats;

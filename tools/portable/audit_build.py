@@ -80,7 +80,7 @@ def check_release_config(config, actual):
                     JGR_PORTABLE_ASSETS='1', JGR_DEVICE_SETUP='0', JGR_BUNDLED_RUNTIME='1')
     if any(definitions.get(key) != value for key, value in required.items()):
         raise ValueError('Release requires diagnostics/FPS/capture off and the complete portable runtime')
-    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_GRIND_FOCUS|_GRIND_HOTSPOTS|_TEST_FIXTURES|_SHADOW_COST)$')
+    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_GRIND_FOCUS|_GRIND_HOTSPOTS|_GRIND_LOD_TRIALS|_TEST_FIXTURES|_SHADOW_COST)$')
     active = sorted(key for key, value in definitions.items() if diagnostic.search(key) and value != '0')
     prefixes = ('fps_profile_', 'savings_probe_', 'grind_work_', 'gang_cost_',
                 'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_')
