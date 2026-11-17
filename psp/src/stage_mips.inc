@@ -1,15 +1,18 @@
 /* Authored city mips. JGM2 packs base and lower images losslessly into one
    allocation per texture, pinned in VRAM when useful and otherwise in RAM.
-   JGM1 remains readable for old optional sidecars. */
+   JGM3 stores complete prepared chains (including alpha) down to 8 pixels.
+   JGM1/2 remain readable for existing optional sidecars. */
 #define STAGE_MIP_BYTES (2u*1024u*1024u)
 #define STAGE_MIP_SLOTS STAGE_TEXTURE_CACHE_SLOTS
 typedef struct {
+    /* JGM1/2: two lower T8 spans. JGM3: offset[0]/bytes[0] describes the
+       entire prepared palette/base/mips; the second span is zero. */
     unsigned short texture,w,h,levels;
     unsigned base_key,offset[2],bytes[2],reserved;
 } StageMipRecord;
 typedef struct {
     SceUID fd;
-    unsigned count,bytes,pixel_offset,compact;
+    unsigned count,bytes,pixel_offset,compact,prepared;
     unsigned char *memory;
     StageMipRecord *record;
 } StageMipPlan;
@@ -17,7 +20,8 @@ static struct {
     const Stage *owner;
     unsigned count,bytes;
     unsigned short slot[STAGE_TEXTURE_CACHE_SLOTS];
-    const unsigned char *pixels[STAGE_MIP_SLOTS][2];
+    unsigned char levels[STAGE_MIP_SLOTS];
+    const unsigned char *pixels[STAGE_MIP_SLOTS][5];
 } stage_mips;
 static int stage_mipmaps_enabled=1;
 void stage_set_mipmaps(int enabled){stage_mipmaps_enabled=!!enabled;}
@@ -43,7 +47,7 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     unsigned h[8];StageTextureLayout *layout=NULL;SceOff size=sceIoLseek(fd,0,PSP_SEEK_END);
     if(size<32 || size>32+STAGE_MIP_SLOTS*40+STAGE_MIP_BYTES ||
        sceIoLseek(fd,0,PSP_SEEK_SET)<0 || read_stage_part(fd,(unsigned char *)h,32))goto invalid;
-    int compact=!memcmp(h,"JGM2",4);
+    int prepared=!memcmp(h,"JGM3",4),compact=prepared || !memcmp(h,"JGM2",4);
     if((!compact && memcmp(h,"JGM1",4)) || h[1]!=stage_mip_hash(s->base,s->h->off_vert) ||
        h[2]!=s->h->n_tex || h[2]>STAGE_TEXTURE_CACHE_SLOTS || !h[3] || h[3]>STAGE_MIP_SLOTS || !h[4] || h[4]>STAGE_MIP_BYTES ||
        (!compact && (h[3]>16 || h[4]>32768u)) ||
@@ -53,8 +57,11 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
         if(read_stage_part(fd,(unsigned char *)layout,h[2]*8))goto invalid;
         for(unsigned i=0;i<h[2];i++) {
             const StageTextureLayout *p=layout+i;const JgsTex *t=s->tex+i;
-            if(!p->palette_bytes || p->palette_bytes>1024 || (p->palette_bytes&31) || p->packed4>1 ||
-               (p->packed4 && p->palette_bytes!=64) || (p->levels && p->levels!=2) ||
+            if(p->palette_bytes>1024 || (p->palette_bytes&31) || p->packed4>(prepared ? 2:1) ||
+               (p->packed4==2 ? (p->palette_bytes!=0 || !p->levels):!p->palette_bytes) ||
+               (p->packed4==1 && p->palette_bytes!=64) ||
+               (prepared ? p->levels>5:(p->levels && p->levels!=2)) ||
+               (p->levels && ((t->w>>p->levels)<8 || (t->h>>p->levels)<8)) ||
                t->w<16 || t->h<8 || t->w>512 || t->h>512 || (t->w&(t->w-1)) || (t->h&(t->h-1)))goto invalid;
         }
     }
@@ -64,10 +71,18 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     for(unsigned i=0;i<h[3];i++) {
         const StageMipRecord *r=plan->record+i;
         if(r->texture>=s->h->n_tex || r->texture>=STAGE_TEXTURE_CACHE_SLOTS || seen[r->texture] ||
-           (compact && (layout[r->texture].levels!=2 || layout[r->texture].base_key!=r->base_key)) ||
-           r->levels!=2 || r->reserved || r->w<64 || r->h<32 || r->w>512 || r->h>512 ||
+           (compact && (layout[r->texture].levels!=r->levels || layout[r->texture].base_key!=r->base_key)) ||
+           (prepared ? (!r->levels || r->levels>5):r->levels!=2) || r->reserved || r->w<(prepared ? 32:64) || r->h<32 || r->w>512 || r->h>512 ||
            (r->w&(r->w-1)) || (r->h&(r->h-1)))goto invalid;
         const JgsTex *t=s->tex+r->texture;
+        if(prepared) {
+            if(t->w!=r->w || t->h!=r->h || t->off_pix!=t->off_clut+1024 ||
+               (r->w>>r->levels)!=8 || (r->h>>r->levels)!=8 ||
+               r->offset[0]!=used || r->offset[1] || r->bytes[1] ||
+               r->bytes[0]!=stage_texture_storage(layout+r->texture,r->w,r->h) ||
+               used>h[4] || r->bytes[0]>h[4]-used)goto invalid;
+            used+=r->bytes[0];seen[r->texture]=1;continue;
+        }
         if(t->w!=r->w || t->h!=r->h || (t->flags&JGS_TEX_ALPHA) || t->off_pix!=t->off_clut+1024 ||
            r->offset[0]!=used || r->bytes[0]!=(unsigned)r->w*r->h/4 ||
            r->offset[1]!=r->offset[0]+r->bytes[0] || r->bytes[1]!=(unsigned)r->w*r->h/16 ||
@@ -77,7 +92,7 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     if(used!=h[4])goto invalid;
     if(compact)for(unsigned i=0;i<h[2];i++)if((layout[i].levels!=0)!=seen[i])goto invalid;
     plan->fd=fd;plan->count=h[3];plan->bytes=h[4];plan->pixel_offset=h[6];
-    plan->compact=(unsigned)compact;s->texture_layout=layout;
+    plan->compact=(unsigned)compact;plan->prepared=(unsigned)prepared;s->texture_layout=layout;
     if(!compact)plan->memory=(unsigned char *)memory+(capacity&~15u)-plan->bytes;
     memset(&stage_mips,0,sizeof stage_mips);stage_mips.owner=s;
     return;
@@ -104,7 +119,7 @@ static void stage_mip_load_texture(StageMipPlan *plan,unsigned texture,
             for(unsigned j=0;j<chunk/4;j++)dest[at/4+j]=words[j];
             at+=chunk;
         }
-        stage_mips.slot[texture]=(unsigned short)(i+1);
+        stage_mips.slot[texture]=(unsigned short)(i+1);stage_mips.levels[i]=2;
         for(unsigned level=0;level<2;level++)stage_mips.pixels[i][level]=plan->memory+r->offset[level];
         stage_mips.count++;stage_mips.bytes+=total;
         return;
@@ -115,12 +130,13 @@ static void stage_mip_state(Stage *s,unsigned texture)
     if(stage_mips.owner!=s)return;
     unsigned slot=stage_mip_slot(s,texture);
     if(stage_water_texture(s,texture))slot=0;
-    int packed4=s->texture_layout && s->texture_layout[texture].packed4;
+    int packed4=s->texture_layout ? s->texture_layout[texture].packed4:0;
     if(stage_water_texture(s,texture))packed4=0;
-    sceGuTexMode(packed4 ? GU_PSM_T4:GU_PSM_T8,slot ? 2:0,0,1);
+    unsigned levels=slot ? stage_mips.levels[slot-1]:0;
+    sceGuTexMode(packed4==2 ? GU_PSM_8888:packed4==1 ? GU_PSM_T4:GU_PSM_T8,levels,0,1);
     sceGuTexFilter(slot ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR,GU_LINEAR);
     if(slot) {
         const JgsTex *t=s->tex+texture;
-        for(unsigned level=1;level<=2;level++)sceGuTexImage(level,t->w>>level,t->h>>level,stage_texture_stride(t->w>>level,packed4),stage_mips.pixels[slot-1][level-1]);
+        for(unsigned level=1;level<=levels;level++)sceGuTexImage(level,t->w>>level,t->h>>level,stage_texture_stride(t->w>>level,packed4),stage_mips.pixels[slot-1][level-1]);
     }
 }

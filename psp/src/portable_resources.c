@@ -64,6 +64,30 @@ static int font(JgrDisc *d,const JgrDiscFile *f,unsigned index,FILE *out)
     }
     free(pixels);return bad?-1:0;
 }
+static int large_graffiti(JgrDisc *d,const JgrDiscFile *f,FILE *out)
+{
+    /* The raw source is linear ARGB4444, 512x128. Preserve its 4:1
+       display proportions at 256x128. Only the over-cap width is filtered;
+       the 128 source rows retain their resolution. Runtime uploads swap R/B. */
+    if(f->size!=512*128*2)return -1;
+    unsigned char rows[512*2],result[256*2];
+    for(unsigned y=0;y<128;y++) {
+        if(jgr_disc_read(d,f,y*sizeof rows,rows,sizeof rows)<0)return -1;
+        for(unsigned x=0;x<256;x++) {
+            unsigned alpha=0,rgb[3]={0};
+            for(unsigned dx=0;dx<2;dx++) {
+                const unsigned char *p=rows+2*(x*2+dx);
+                unsigned c=p[0]|((unsigned)p[1]<<8),a=c>>12;
+                alpha+=a;for(unsigned k=0;k<3;k++)rgb[k]+=((c>>(k*4))&15)*a;
+            }
+            unsigned c=((alpha+1)/2)<<12;
+            for(unsigned k=0;k<3;k++)c|=(alpha?(rgb[k]+alpha/2)/alpha:0)<<(k*4);
+            result[x*2]=(unsigned char)c;result[x*2+1]=(unsigned char)(c>>8);
+        }
+        if(fwrite(result,1,sizeof result,out)!=sizeof result)return -1;
+    }
+    return 0;
+}
 static int result_camera(JgrDisc *d,const JgrDiscFile *f,unsigned character,FILE *out)
 {
     unsigned root,actual,table,record,initial,track,md,format;
@@ -182,7 +206,7 @@ static int grind_font(JgrDisc *d,const unsigned char used[256],FILE *out)
     unsigned char *pixels=jgr_pvr_decode_payload(source,size-8,header[8],header[9],512,512);
     free(source);if(!pixels)return -1;
     unsigned char packed[8192]={0};int result=-1;
-    for(unsigned y=0;y<64;y++)for(unsigned x=0;x<256;x++) {
+    for(unsigned y=0;y<128;y++)for(unsigned x=0;x<256;x++) {
         unsigned tile=y/24*21+x/12,color=0,k;
         if(x<252 && tile<count) {
             unsigned c=chars[tile],sx=c%42*12+x%12,sy=c/42*24+y%24;
@@ -244,6 +268,7 @@ int jgr_resource_convert(JgrDisc *d,const JgrDiscFile *f,unsigned op,const unsig
     case JGR_RESOURCE_PRACTICE_LIST:return practice(d,f,out);
     case JGR_RESOURCE_STRINGS:return strings(d,f,a,out);
     case JGR_RESOURCE_GRIND_MAP:return grind_map(d,f,out);
+    case JGR_RESOURCE_LARGE_GRAFFITI:return large_graffiti(d,f,out);
     default:return -1;
     }
 }

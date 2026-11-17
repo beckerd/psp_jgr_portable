@@ -14,6 +14,7 @@
 #include "asset_progress.h"
 #include "player.h"
 #include "group_data.h"
+#include "npc_vehicle_collision.h"
 #include "npc_audio.h"
 #if JGR_PORTABLE_ASSETS
 #include "source_data_npc_audio_tables.inc"
@@ -191,14 +192,39 @@ static void parked_police_matrix(Ped *p,const float rotation[3])
     angles[1]+=32768;
     source_trs((float[3]){p->x,p->y,p->z},angles,(float[3]){1,1,1},p->parked.matrix);
 }
-int npcs_load_vehicle_models(Npcs *s)
+int npcs_load_vehicle_models(Npcs *s,Collision *world)
 {
+    int benz=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)benz++;
+    if(benz && !s->vehicle_collision) {
+        s->vehicle_collision=npc_vehicle_collision_load(world,"policebenz.col",benz);
+        if(!s->vehicle_collision)return -4;
+        int slot=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)
+            s->vehicle_collision->cars[slot++].actor=i;
+    }
     for(int i=0;i<s->count;i++)if(parked_police(s->p+i)) {
         if(s->police_vehicles.h)return 0;
         int error=chars_load(&s->police_vehicles,"policevehicles.jgc");
         return error;
     }
     return 0;
+}
+static void npcs_vehicle_collision_sync(Npcs *s)
+{
+    NpcVehicleCollision *c=s->vehicle_collision;if(!c || !c->dirty)return;
+    c->dirty=0;
+    for(int i=0;i<c->count;i++) {
+        const Ped *p=s->p+c->cars[i].actor;
+        /* 093260 publishes after flag 100 clears. 0933ac clears that flag
+         * on the first visibility rejection, not on the first drawn frame.
+         * Later visibility/LOD changes never disable an active solid. */
+        npc_vehicle_collision_active(c,i,p->active && p->seen,p->parked.matrix);
+    }
+}
+int npcs_vehicle_collision_error(const Npcs *s)
+{return s->vehicle_collision && s->vehicle_collision->error;}
+static void parked_police_rejected(Npcs *s,Ped *p)
+{
+    if(!p->seen){p->seen=1;if(s->vehicle_collision)s->vehicle_collision->dirty=1;}
 }
 
 static float ground_y(const Collision *col, float x, float y, float z)
@@ -434,8 +460,22 @@ int npcs_load_groups(Npcs *s,const char *path,const Collision *col)
 }
 int npcs_active(const Npcs *s) { int n = 0; for (int i = 0; i < s->count; i++) n += s->p[i].active != 0; return n; }
 void npcs_set_list(Npcs *s, int list, int on)
-{ if(list<1000)npcs_update_finish();
-  for (int i = 0; i < s->count; i++) if (s->p[i].list == list) { Ped *p = &s->p[i]; if (on && !p->active) { p->x = p->wp[0][0]; p->y = p->wp[0][1]; p->z = p->wp[0][2]; p->cur = 0; p->dir = 1; if(p->list<2000)p->yaw=p->spawn_yaw; p->knocked = 0; p->armed = 0; p->anim = 0; p->frame = 0.f; p->ambient_clock=0;p->audio_depth=0; if(p->list<1000){p->seen=0;p->visible=1;p->near=0;p->opacity=0;} } p->active = on; } }
+{
+    if(list<1000 || s->vehicle_collision)npcs_update_finish();
+    for(int i=0;i<s->count;i++)if(s->p[i].list==list) {
+        Ped *p=s->p+i;
+        if(on && !p->active) {
+            p->x=p->wp[0][0];p->y=p->wp[0][1];p->z=p->wp[0][2];p->cur=0;p->dir=1;
+            if(p->list<2000)p->yaw=p->spawn_yaw;
+            p->knocked=0;p->armed=0;p->anim=0;p->frame=0.f;p->ambient_clock=0;p->audio_depth=0;
+            if(p->list<1000){p->seen=0;p->visible=1;p->near=0;p->opacity=0;}
+            else if(parked_police(p)){p->seen=p->visible=0;}
+        }
+        p->active=on;
+    }
+    if(s->vehicle_collision)s->vehicle_collision->dirty=1;
+    npcs_vehicle_collision_sync(s);
+}
 int npcs_group_spawn(Npcs *s,int record,unsigned owner,unsigned *parent_flags)
 {
     int found=0;
@@ -451,16 +491,21 @@ int npcs_group_spawn(Npcs *s,int record,unsigned owner,unsigned *parent_flags)
             p->seen=p->visible=0;p->gun=(EnemyGun){0};
         }
     }
+    if(s->vehicle_collision)s->vehicle_collision->dirty=1;
+    npcs_vehicle_collision_sync(s);
     return found;
 }
 void npcs_group_signal(Npcs *s,unsigned owner,int leave)
 {for(int i=0;i<s->nsquads;i++)if(s->squads[i].owner==owner)s->squads[i].leader.flags|=leave?0x10:0x1000;}
 void npcs_group_delete(Npcs *s,unsigned owner)
 {
+    if(s->vehicle_collision)npcs_update_finish();
     for(int i=0;i<s->nsquads;i++)if(s->squads[i].owner==owner) {
         NpcSquad *q=s->squads+i;q->owner=0;q->parent_flags=NULL;
         for(int j=0;j<q->count;j++){Ped *p=s->p+q->first+j;p->active=0;p->group_owner=0;}
     }
+    if(s->vehicle_collision)s->vehicle_collision->dirty=1;
+    npcs_vehicle_collision_sync(s);
 }
 int npcs_group_active(const Npcs *s,unsigned owner)
 {int n=0;for(int i=0;i<s->nsquads;i++)n+=s->squads[i].owner==owner && !(s->squads[i].leader.flags&0x20);return n;}
@@ -496,7 +541,9 @@ static void squads_tick(Npcs *s,float px,float pz)
             if(!parked_police(p)){linked++;ready|=p->seen;}
             /* 092fb4/0933ac retire on departure only after leaving view.
                Keep visible actors until then; never infer death from shots. */
-            if((q->leader.flags&0x10) && (!p->seen || !p->visible))p->active=0;
+            if((q->leader.flags&0x10) && (!p->seen || !p->visible) && p->active) {
+                p->active=0;if(s->vehicle_collision)s->vehicle_collision->dirty=1;
+            }
             remaining+=p->active;
         }
         int trigger=0;
@@ -504,6 +551,7 @@ static void squads_tick(Npcs *s,float px,float pz)
         enemy_squad_leader_tick(&q->leader,trigger,s->police_attack,s->on_graph,ready || !linked,remaining);
         if(q->leader.flags&0x20) {
             for(int j=0;j<q->count;j++)s->p[q->first+j].active=0;
+            if(s->vehicle_collision)s->vehicle_collision->dirty=1;
             continue;
         }
         if(q->type==30) {
@@ -641,6 +689,7 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
     if(isfinite(dt) && dt>0){s->audio_accumulator+=dt;while(s->audio_accumulator>=1.f/30.f){s->audio_accumulator-=1.f/30.f;audio_ticks++;}}
     g_tick++; int police_attack = s->police_attack; s->hits = 0; s->px = px; s->pz = pz;
     squads_tick(s,px,pz);
+    npcs_vehicle_collision_sync(s);
     /* Publish street inputs after audio ownership updates. The ME advances
        streets while this thread runs the independent encounter controllers. */
     for(int i=0;i<s->count;i++) {
@@ -817,7 +866,7 @@ float center[3];
                 float depth=-(view[8]*p->parked.matrix[3]+view[9]*p->parked.matrix[7]+view[10]*p->parked.matrix[11]+view[11]);
                 if(depth>500.f)p->visible=0;
             }
-            if(p->active && !p->visible)p->seen=1;
+            if(p->active && !p->visible)parked_police_rejected(s,p);
             /* This bank contains only the stationary clips selected by
                0929bc and the matching source car/van/beacon texture lists. */
             if(p->visible && p->seen){
@@ -952,6 +1001,7 @@ void npcs_draw(Npcs *s,Chars *actors,Chars *people,const float view[16],float fo
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people){npcs_render(s,actors,people,1,NULL,0);}
 void npcs_free(Npcs *s) {
     npcs_occlusion_finish();npcs_view_finish();if(pedestrian_early_owner==s)pedestrian_early_owner=NULL;
+    npcs_update_finish();npc_vehicle_collision_free(s->vehicle_collision);
     if(s->sound_event)for(int i=0;i<s->count;i++)if(s->p[i].sound)s->sound_event(s->sound_context,s->p+i,NPC_SOUND_DELETE);
     chars_free(&s->police_vehicles);free(s->squads);if (s->p) free(s->p); memset(s, 0, sizeof *s);
 }

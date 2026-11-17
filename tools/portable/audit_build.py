@@ -63,6 +63,34 @@ def symbols(text):
     return result
 
 
+def check_release_config(config, actual):
+    """Check both the recorded compiler flags and the resulting game ELF."""
+    definitions = {}
+    for arg in shlex.split(config):
+        if arg.startswith('-UJGR_'):
+            raise ValueError('Release cannot undefine configuration: ' + arg)
+        if not arg.startswith('-DJGR_'):
+            continue
+        key, _, value = arg[2:].partition('=')
+        value = value or '1'
+        if key in definitions and definitions[key] != value:
+            raise ValueError('Conflicting release configuration: ' + key)
+        definitions[key] = value
+    required = dict(JGR_DIAGNOSTICS='0', JGR_FPS_LOGGING='0', JGR_VIEW_CAPTURE='0',
+                    JGR_PORTABLE_ASSETS='1', JGR_DEVICE_SETUP='0', JGR_BUNDLED_RUNTIME='1')
+    if any(definitions.get(key) != value for key, value in required.items()):
+        raise ValueError('Release requires diagnostics/FPS/capture off and the complete portable runtime')
+    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_GRIND_FOCUS|_GRIND_HOTSPOTS|_TEST_FIXTURES|_SHADOW_COST)$')
+    active = sorted(key for key, value in definitions.items() if diagnostic.search(key) and value != '0')
+    prefixes = ('fps_profile_', 'savings_probe_', 'grind_work_', 'gang_cost_',
+                'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_')
+    linked = sorted(name for name in actual if name.startswith(prefixes) or name in ('grind_work', 'grind_me_work'))
+    if active or linked:
+        raise ValueError('Development instrumentation in release: flags=' + repr(active) + '; symbols=' + repr(linked))
+    return dict(passed=True, compiler_settings=definitions, development_instrumentation_symbols=[],
+                optional_select_overlay=True, crash_reporting=True)
+
+
 def check_storage(expected, actual):
     missing = sorted(set(expected) - actual.keys())
     wrong = sorted(name for name in expected if name in actual and actual[name][0] not in ('B', 'b'))
@@ -221,7 +249,7 @@ def audit_split(build, nm, prxgen, expected, actual, private, game_dependencies)
         game_importer_symbols=[], setup_game_asset_symbols=[], **native_metadata))
 
 
-def audit(build, nm, prxgen=None):
+def audit(build, nm, prxgen=None, release=False):
     root = build / 'src'
     expected = set()
     for path in root.glob('source_data_*.c'):
@@ -231,6 +259,7 @@ def audit(build, nm, prxgen=None):
         raise ValueError('Missing portable source-data interfaces')
     elf = build / 'jgrview.elf'
     actual = symbols(subprocess.check_output([nm, '--defined-only', '--format=posix', str(elf)], text=True))
+    release_check = check_release_config((build / '.portable-config').read_text(), actual) if release else None
     payload_bytes = check_storage(expected, actual)
     manifest = json.loads(Path(__file__).with_name('source_data_manifest.json').read_text())
     private = {Path(row['path']).name for row in manifest['files']
@@ -250,6 +279,8 @@ def audit(build, nm, prxgen=None):
                 scope='Reviewed external asset storage and active includes; not a licensing determination')
     if split is not None:
         report['split_executable'] = split
+    if release_check is not None:
+        report['release_configuration'] = release_check
     return report
 
 
@@ -259,9 +290,10 @@ def main():
     parser.add_argument('--nm', default='psp-nm')
     parser.add_argument('--prxgen', help='PSP PRX generator; defaults to the tool next to --nm')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--release', action='store_true', help='Also reject development capture/profiling flags and linked collectors')
     args = parser.parse_args()
     try:
-        report = audit(args.build.resolve(), args.nm, args.prxgen)
+        report = audit(args.build.resolve(), args.nm, args.prxgen, args.release)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2)+'\n')
         print(json.dumps(report, indent=2))

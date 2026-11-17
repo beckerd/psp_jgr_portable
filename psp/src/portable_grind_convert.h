@@ -3,4 +3,5 @@
 #include "portable_disc.h"
 #include <stdio.h>
 int jgr_grind_lights(JgrDisc *,const char *temporary_directory,FILE *);
+int jgr_grind_signs(JgrDisc *,FILE *);
 #endif

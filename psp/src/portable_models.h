@@ -27,7 +27,10 @@ typedef struct {
     const JgrModelLight *baked_light;
     const double *light_matrix, *post_matrix;
     unsigned palette_mix, retain_lighting; /* zero keeps ordinary conversion. */
+    unsigned scaled_light_normals; /* Original normal-light kernel retains model scale. */
+    unsigned global_light_rgb; /* Normal intensity polygons use stage RGB, not material RGB. */
     double shadow_lift;
+    double far_mesh_error; /* setup-only endpoint error; zero preserves source geometry */
 } JgrModelOptions;
 typedef struct {
     unsigned texture, flags, vertices, indices, stride;

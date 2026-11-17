@@ -1,10 +1,11 @@
+#include "savings_probe.h"
 /* The world owns depth until resolve; HUD 3D passes start with fresh depth.
    Reuse that dead buffer as the resolve source. No third framebuffer, heap
    allocation, texture eviction, CPU readback, or additional frame fence.
    Keep this pass before every HUD draw, including HUD models. */
 static unsigned world_quarters=JGR_WORLD_RESOLUTION;
 static unsigned world_width=SCR_W,world_height=SCR_H;
-static unsigned world_resolved=1;
+static unsigned world_resolved=1,world_probe_viewport;
 void gfx_world_resolution(unsigned quarters)
 {world_quarters=quarters>=2 && quarters<=4 ? quarters:4;}
 static void world_viewport(unsigned width,unsigned height)
@@ -18,6 +19,9 @@ void gfx_world_begin(int enabled)
     /* 8888 targets cannot borrow a 16-bit depth allocation at 75% size.
        Keep that reference build native rather than overwrite texture pins. */
     unsigned q=enabled && JGR_COLOR_16BIT ? world_quarters:4;
+    unsigned probe=savings_probe_world_quarters();
+    world_probe_viewport=enabled && probe<4;
+    if(world_probe_viewport)q=probe;
     world_width=SCR_W*q/4;world_height=SCR_H*q/4;
     world_resolved=q==4;
     world_viewport(world_width,world_height);
@@ -28,6 +32,12 @@ typedef struct {short u,v,x,y,z;} WorldBlitVertex;
 void gfx_world_resolve(void)
 {
     unsigned w=world_width,h=world_height;
+    if(world_probe_viewport) {
+        /* Diagnostic only: render the same scene into a smaller viewport.
+           No 32-bit copy into the 16-bit depth buffer and no resolve cost
+           contaminates this raster-load control. HUD remains full size. */
+        world_viewport(SCR_W,SCR_H);world_probe_viewport=0;world_resolved=1;return;
+    }
     if(world_resolved)return;
     unsigned char *vram=sceGeEdramGetAddr();
     void *source=vram+(uintptr_t)draw_buffer;

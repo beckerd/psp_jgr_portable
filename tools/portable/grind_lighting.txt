@@ -1,0 +1,69 @@
+Grind Square fixed surface lighting
+==================================
+
+The original Dreamcast normal-light table at 0x8c2018a4 has 81 identical
+sector entries. During fixed city conversion, portable_stage.c reads and
+validates these entries from the user's executable. It supplies their RGB,
+direction, diffuse and ambient values to the model converter. No light
+profile or normal array is added to the runtime city mesh.
+
+The normal-light intensity is max(ambient, ambient - diffuse * dot(L, M*N)),
+where L is the normalized source direction and M is the placement/model
+linear transform. Textured normal-intensity polygons use the stage RGB
+directly (23471e -> 276000/275e1c); they do not multiply material diffuse
+RGB. Untextured normal polygons retain that multiplication (234b24..234b56).
+The original kernel (0x8c2337b4) transforms the light by
+the matrix transpose without renormalizing it. scaled_light_normals retains
+that behavior for this conversion; existing character bakes keep their
+previous normal policy. Source vertex colors, ignore-light strips, and
+alpha are preserved. Animated neon and movable object conversion are
+separate paths. Live character cel lighting remains a separate restoration.
+
+All near and far stationary city models use the once-prepared colors. The
+PSP continues to modulate textures by the existing vertex colors: no extra
+passes, lights, normals, or per-frame CPU lighting evaluation are required.
+This is source surface lighting, independent of cast-shadow generation.
+
+Validation against the supported original USA disc:
+- test_grind_lighting.py independently decodes source normals/materials,
+  transforms and light settings for 25,184 drawn vertex uses across both
+  detail levels: 23,726 lit and 1,458 authored/unlit. Normal-lit channels
+  allow one unit for arithmetic quantization; unlit channels are exact.
+- Geometry comparison preserves 961 objects, 1,795 batches, every submitted
+  vertex/index count, position, UV, alpha, strip flag, and texture byte.
+- Different colors reduce vertex sharing by 571 records: JGS grows 13,696
+  bytes (about 13.4 KiB). Submitted geometry and draw counts are unchanged.
+- JRS, JGM and JVO change only their four-byte mesh compatibility keys.
+  All 40 sign correction records retain their ranges and vertex aliases.
+- Host and PSP MIPS preparation (under PPSSPP) produce identical stage6.jgs,
+  stage6.jrs, stage6.jgm and stage6.jvo files. Neon regeneration is unchanged.
+
+The asset catalog invalidates old Grind Square files for regeneration.
+The original and new compatibility keys share the same mip weights and sign
+selections because their textures and geometry were checked independently.
+Local detailed evidence is in build/grind-static-lighting-20261113/.
+These checks are not a pixel comparison with Dreamcast output or a physical
+PSP frame-time measurement.
+
+Billboard correction and original-game verification (2026-11-13)
+--------------------------------------------------------------
+Breezar and Grind City Securities share city texture 69 on building type 21,
+sector 41. Their normal-lit source material is gray (178 per channel), but
+its RGB is not used by the original textured intensity-polygon path. The
+initial implementation mistakenly multiplied it into the stage RGB. That
+reduced their ambient vertex color to 35/28/18 instead of 51/40/26. The
+correction follows the original render path for all affected fixed surfaces;
+it is not an emissive override for selected advertisements.
+
+Fresh original-game emulator observations confirm the live sector profile
+and show the car advertisement is dim in the Dreamcast game too. Raw original
+framebuffer captures and exact executable disassembly are private evidence
+under build/grind-sign-efficiency-20261113/. Source comparison checks both
+textured and untextured normal paths as well as authored/unlit surfaces.
+
+Against the initial lit assets, this correction changes 9,045 drawn vertex
+colors and restores more vertex sharing, saving 10,176 bytes. All positions,
+UVs, alpha, indices, strip flags, texture payloads, 961 objects, 1,795 batches,
+and 40 sign-offset selections/aliases remain unchanged. Near city geometry
+has 8,241 source/PSP triangles; far geometry has 5,200 source/PSP triangles.
+Those are alternative bank totals, not a combined per-frame submission.

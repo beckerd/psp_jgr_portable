@@ -105,7 +105,8 @@ static void expected_city_view(const CityTags *tags,const Graffiti *g,const Tex2
         if(!tags->worldspace)wall_matrices(t,s,matrices);
         for(unsigned layer=0;layer<2;layer++)for(unsigned j=0;j<t->nvertex;j+=3) {
             unsigned tex=mat[j];if(tex!=1-layer)continue;
-            unsigned w=tex ? 256:128u<<(t->kind-1),h=tex ? 256:128;
+            const unsigned widths[]={128,256,256},heights[]={128,128,128};
+            unsigned w=tex ? 256:widths[t->kind-1],h=tex ? 256:heights[t->kind-1];
             const unsigned short *image=tex ? tags->mask:tags->art[t->kind-1];
             if(staff){const Tex2d *card=&staff[3-t->kind].t[0];image=card->px;w=card->w;h=card->h;}
             expect_tri(v+j,&p,s->pretag!=0,mat[j+1],image,w,h,tags->worldspace?NULL:matrices,1);
@@ -232,7 +233,7 @@ static void synthetic_checks(void)
             final_spots[i].reveal=reveal;GfoProgress progress={.reveal=reveal};float matrices[64][16],root[16];memcpy(root,identity,64);root[3]=i*30;
             Chars bank={.bones=(void *)gfo_bones(t)};JgcChar ch={.nbones=1};chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);
             for(unsigned layer=0;layer<2;layer++)for(unsigned j=0;j<12;j+=3)if(mat[j]==1-layer)
-                expect_tri(src+j,&progress,1,mat[j+1],mat[j]?art.mask:i<4?art.large:art.small,mat[j]?256:i<4?512:128,mat[j]?256:128,matrices,0);
+                expect_tri(src+j,&progress,1,mat[j+1],mat[j]?art.mask:i<4?art.large:art.small,mat[j]?256:i<4?256:128,mat[j]?256:128,matrices,0);
         }
         finaltags_draw(&final,&fg,&art);check();assert(test_blend_funcs==1);
     }

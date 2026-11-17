@@ -37,6 +37,7 @@ typedef struct {
     unsigned char view_mode; /* same 06dd7c result for preparation and drawing */
 } Ped;   /* pmodel indexes the stage peopleN.jgc bank; squad anim = FUN_8c092d34/093c70/093cfc/093ea8; life = wave lineup ticks left */
 struct GangCombat;
+typedef struct NpcVehicleCollision NpcVehicleCollision;
 typedef struct {
     EnemySquadLeader leader;unsigned owner,*parent_flags;
     int record,type,trigger,first,count,clock,cursor,spacing,budget,command_phase;
@@ -44,6 +45,7 @@ typedef struct {
 } NpcSquad;
 typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; int hits; float hit_dx, hit_dz; float px, pz; int police_attack;
     Chars police_vehicles; /* stationary car/van/Benz and source textures; loaded only when used */
+    NpcVehicleCollision *vehicle_collision;
     void (*sound_event)(void *,Ped *,int);void *sound_context;
     float audio_accumulator;
     NpcSquad *squads;int nsquads,on_graph;
@@ -62,7 +64,8 @@ void npcs_group_delete(Npcs *,unsigned owner);
 int npcs_group_active(const Npcs *,unsigned owner);
 int  npcs_load_rivals(Npcs *s, const char *path, const Collision *col);
 int  npcs_load_groups(Npcs *s, const char *path, const Collision *col); /* all GRP1 subgroups, anchor/member types 26..30 */
-int npcs_load_vehicle_models(Npcs *s);
+int npcs_load_vehicle_models(Npcs *s,Collision *world);
+int npcs_vehicle_collision_error(const Npcs *s);
 int  npcs_load_waves(Npcs *s, const char *path, const Collision *col);   /* WAV1: police arrival lineups, spawned by event 0x21 (list 2000+idx) */
 void npcs_wave(Npcs *s, int list, int segment);   /* 0dd540: current route segment, never nearest position */
 int  npcs_active(const Npcs *s);

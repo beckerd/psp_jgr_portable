@@ -16,6 +16,7 @@ static void observe_draw(int,int,int,const void *,const void *);
 #define main prop_fixture_main
 #include "prop_passes.c"
 #undef main
+void fps_profile_geometry(unsigned group,unsigned triangles){(void)group;(void)triangles;}
 float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");

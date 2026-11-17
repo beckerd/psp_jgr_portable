@@ -79,7 +79,7 @@ static int load_movie(EndingPlay *e,int id,const unsigned char *save)
         for(unsigned j=0;j<256;j++){uint32_t a=scene_word(s,actors+j*4);if(!a)break;used|=scene_word(s,a+12);}
     }
     for(unsigned size=0;size<3;size++)if(used&(0x40u<<size)) {
-        unsigned count=(128u<<size)*128;
+        unsigned count=graffiti_texture_pixels(size);
         if(!save || save[0x3e5+size]>=34){e->load_error=-1;return 0;}
         snprintf(path,sizeof path,"grf/%c%02u.bin","sml"[size],save[0x3e5+size]);
         e->graffiti[size]=(unsigned short *)read_image(path,&len);
@@ -325,7 +325,10 @@ void endingplay_draw_movie(EndingPlay *e)
             if(motion && !scene_sample_njs_nodes(s,motion,f,j,(flags&2)!=0,c->nbones,pose+j)){e->error=6;break;}
         }
         unsigned sampled=JGR_PROFILE_CLOCK();movie_render_us[0]+=sampled-started;
-        if(flags&0x1c0){unsigned size=flags&0x40 ? 0:flags&0x80 ? 1:2;chars_external_texture(e->graffiti[size],128u<<size,128);}
+        if(flags&0x1c0) {
+            unsigned size=flags&0x40 ? 0:flags&0x80 ? 1:2;
+            chars_external_texture(e->graffiti[size],graffiti_texture_width(size),graffiti_texture_height(size));
+        }
         if(flags&2)chars_draw_one_pose(&e->actors,model,root,pose,-1,0,0);
         else if(clip_wall)chars_draw_material_pose_clipped(&e->actors,model,root,pose,pass,guard);
         else chars_draw_material_pass(&e->actors,model,root,pose,0,0,1,NULL,pass);

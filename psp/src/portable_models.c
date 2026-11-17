@@ -1,5 +1,6 @@
 /* Native setup-time model parsing and deterministic mesh assembly. */
 #include "portable_models.h"
+#include "portable_mesh_lod.h"
 #include "portable_crc32.h"
 #include <math.h>
 #include <stdlib.h>
@@ -42,6 +43,7 @@ typedef struct {
     MeshVertex *vertices;unsigned nv,vcap;
     uint32_t *indices;unsigned ni,icap;
     uint32_t *hash;unsigned hash_mask,hash_capacity;int collect,position_identity;
+    JgrMeshLod *lod;
 } Assembly;
 
 /* Lookup storage is reused, but the active table follows each material's
@@ -217,12 +219,13 @@ static int uv_key(int numerator,unsigned divisor)
     if(remainder>divisor-remainder || (remainder==divisor-remainder && (whole&1)))whole++;
     return numerator<0?-(int)whole:(int)whole;
 }
-static uint32_t shade(const Vertex *v,const double *normal,uint32_t diffuse,const JgrModelOptions *o,unsigned flags)
+static uint32_t shade(const Vertex *v,const double *normal,uint32_t diffuse,const JgrModelOptions *o,unsigned flags,int textured)
 {
     uint32_t base=(v->flags&4)?v->color:diffuse;unsigned a=base>>24,r=(base>>16)&255,g=(base>>8)&255,b=base&255;
     if(o->light && !o->source_lighting && (v->flags&2) && !(v->flags&4) && !(o->baked_light && (flags&1))){
         if(o->baked_light){
             const JgrModelLight *p=o->baked_light;double rgb[3],intensity;
+            if(o->global_light_rgb && textured && !o->toon)r=g=b=255;
             if(o->toon){double dot=0;for(unsigned i=0;i<3;i++)dot+=p->cel_direction[i]*normal[i];unsigned color=(-dot)>0;for(unsigned i=0;i<3;i++)rgb[i]=p->cel_colors[color][i]/255.0;intensity=1;}
             else{double length=sqrt(p->direction[0]*p->direction[0]+p->direction[1]*p->direction[1]+p->direction[2]*p->direction[2]);if(!length)length=1;double dot=0;for(unsigned i=0;i<3;i++)dot+=p->direction[i]*normal[i]/length;
                 intensity=p->ambient-p->diffuse*dot;if(intensity<p->ambient)intensity=p->ambient;memcpy(rgb,p->rgb,sizeof rgb);}
@@ -241,6 +244,28 @@ static int index_append(Assembly *a,uint32_t value)
 static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse,const Corner corners[3])
 {
     const JgrModelOptions *o=a->options;unsigned target=65535;
+    unsigned lod_points[3]={0};int lod_valid=a->lod && !a->lod->disabled;
+    if(lod_valid)for(unsigned i=0;i<3;i++){
+        unsigned index=corners[i].index;
+        if(index>=a->cache->capacity){lod_valid=0;break;}
+        const Vertex *v=a->cache->vertices+index;int owner=o->owner>=0?v->owner:-1;
+        if(!(v->flags&1) || (!o->cache_vertices && v->generation!=a->cache->generation)){lod_valid=0;break;}
+        if(a->collect){
+            double position[3];memcpy(position,v->p,sizeof position);
+            if(o->cache_vertices && o->owner<0 && v->generation!=a->cache->generation)transform(position,o->inverse_bind,v->wp,0);
+            lod_points[i]=jgr_lod_point(a->lod,index,owner,position);
+        }else{
+            unsigned point=jgr_lod_alias(a->lod,index,owner);
+            if(point==UINT32_MAX){lod_valid=0;break;}
+            lod_points[i]=jgr_lod_root(a->lod,point);
+        }
+    }
+    if(lod_valid && !a->lod->disabled){
+        if(a->collect){
+            if(a->lod->triangle_count==JGR_LOD_TRIANGLES)a->lod->disabled=1;
+            else memcpy(a->lod->triangles[a->lod->triangle_count++],lod_points,sizeof lod_points);
+        }else if(a->lod->changed && (lod_points[0]==lod_points[1] || lod_points[1]==lod_points[2] || lod_points[2]==lod_points[0]))return 0;
+    }
     if(texture!=65535){if(o->texture_map){if(!o->texture_slots)return -1;target=o->texture_base+o->texture_map[texture<o->texture_slots?texture:0];}
         else {if(!o->texture_count)return -1;target=o->texture_base+(texture<o->texture_count?texture:o->texture_count-1);}if(target>=65535)return -1;}
     unsigned bflags=((flags&8)?1:0)|(((flags&16)||o->two_sided)?2:0)|(texture==65535?4:0)|((flags&1)?8:0)|(flags>>8);
@@ -261,21 +286,32 @@ static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse
             double position[3],normal[3];memcpy(position,v->p,sizeof position);memcpy(normal,v->n,sizeof normal);
             if(o->cache_vertices && o->owner<0 && v->generation!=a->cache->generation){transform(position,o->inverse_bind,v->wp,0);if(v->flags&2)transform(normal,o->inverse_bind,v->wn,1);}
             transform_position(mv->p,o->matrix,position,a->position_identity);memcpy(mv->n,normal,sizeof normal);
+            if(lod_valid && a->lod->changed && !a->lod->disabled)
+                transform_position(mv->p,o->matrix,a->lod->points[lod_points[i]].p,a->position_identity);
             /* Source lighting publishes the authored normal in mv->n and
              * shades at runtime. Other unlit/vertex-colored paths likewise
              * never consume the transformed normal. Palette mixing still
              * needs its legacy lighting normal, even on a baked alpha face. */
             int uses_normal=o->light && !o->source_lighting && !(v->flags&4) &&
                 (!o->baked_light || !(flags&1) || o->palette_mix);
-            if((v->flags&2) && uses_normal)transform(normal,o->light_matrix?o->light_matrix:o->matrix,normal,1);
+            if((v->flags&2) && uses_normal){
+                const double *matrix=o->light_matrix?o->light_matrix:o->matrix;
+                if(o->scaled_light_normals){
+                    /* Original ordinary-light code transforms the light by
+                     * the model matrix transpose without renormalizing it.
+                     * dot(L, M*N) is the equivalent fixed-geometry bake. */
+                    double q[3];for(unsigned j=0;j<3;j++)q[j]=matrix[j*4]*normal[0]+matrix[j*4+1]*normal[1]+matrix[j*4+2]*normal[2];
+                    memcpy(normal,q,sizeof q);
+                }else transform(normal,matrix,normal,1);
+            }
             double legacy_normal[3];memcpy(legacy_normal,normal,sizeof normal);
             if(o->baked_light && o->owner>=0 && o->cache_vertices && (v->flags&2))memcpy(normal,v->wn,sizeof normal);
             if(o->palette_mix){
                 JgrModelOptions legacy=*o,baked=*o;legacy.baked_light=NULL;baked.toon=1;
-                uint32_t old=shade(v,legacy_normal,diffuse,&legacy,flags),color=old;
+                uint32_t old=shade(v,legacy_normal,diffuse,&legacy,flags,texture!=65535),color=old;
                 if(!(flags&1)){
-                    uint32_t corrected=shade(v,normal,diffuse,&baked,flags);legacy.light=0;
-                    uint32_t unlit=shade(v,legacy_normal,diffuse,&legacy,flags);color=old&0xff000000u;
+                    uint32_t corrected=shade(v,normal,diffuse,&baked,flags,texture!=65535);legacy.light=0;
+                    uint32_t unlit=shade(v,legacy_normal,diffuse,&legacy,flags,texture!=65535);color=old&0xff000000u;
                     for(unsigned shift=0;shift<24;shift+=8){
                         double a=(old>>shift)&255,b=(corrected>>shift)&255;
                         unsigned mixed=(unsigned)(a+(b-a)*0.5+0.5);
@@ -283,7 +319,7 @@ static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse
                         color|=mixed<<shift;
                     }
                 }mv->color=color;
-            }else mv->color=shade(v,normal,diffuse,o,flags);a->hash[slot]=++a->nv;found=a->nv;
+            }else mv->color=shade(v,normal,diffuse,o,flags,texture!=65535);a->hash[slot]=++a->nv;found=a->nv;
         }if(index_append(a,found-1))return -1;
     }return 0;
 }
@@ -405,7 +441,7 @@ static int emit_group(Assembly *a,JgrModelEmit emit,void *user)
                 if(lighting){
                     unsigned char *record=lighting+nv*20;for(unsigned k=0;k<3;k++)wf(record+k*4,v->n[k]);
                     JgrModelOptions unlit=*a->options;unlit.light=0;
-                    w32(record+12,shade(original,v->n,v->diffuse,&unlit,0));
+                    w32(record+12,shade(original,v->n,v->diffuse,&unlit,0,0));
                     w32(record+16,(a->options->retain_lighting>>8)|((original->flags&2)&&!(original->flags&4)?256:0));
                 }
                 remap[index]=nv++;
@@ -425,7 +461,19 @@ int jgr_model_mesh(JgrModelCache *cache,JgrDisc *disc,const JgrDiscFile *file,ui
     if(pointer(&reader,u32(header),4,&vl) || pointer(&reader,u32(header+4),2,&pl))goto done;
     if(++cache->generation==0){jgr_model_cache_clear(cache);cache->generation=1;}
     if(parse_vertices(&reader,vl,cache,options))goto done;
+    if(options->far_mesh_error>0){a.lod=calloc(1,sizeof *a.lod);if(!a.lod)goto done;}
     a.groups=malloc(MAX_GROUPS*sizeof *a.groups);if(!a.groups || parse_strips(&reader,pl,&a))goto done;
+    if(a.lod){
+        /* Simplify in source coordinates so rotated copies choose the same
+           topology. Bound amplification using a row-sum bound of M^T M;
+           quantize the allowance down to suppress placement roundoff. */
+        double maximum=0;
+        for(unsigned i=0;i<3;i++){double row=0;for(unsigned j=0;j<3;j++){
+            double dot=0;for(unsigned k=0;k<3;k++)dot+=options->matrix[k*4+i]*options->matrix[k*4+j];row+=fabs(dot);
+        }if(row>maximum)maximum=row;}
+        double scale=sqrt(maximum),error=scale>0?options->far_mesh_error/scale:0;
+        error=floor(error*1024.+1e-7)/1024.;jgr_lod_reduce(a.lod,error);
+    }
     qsort(a.groups,a.group_count,sizeof *a.groups,group_compare);a.collect=0;
     /* Both corner lookup and subdivision use bounded, half-full tables.
      * Hash collisions change lookup cost only, never emitted vertex order. */
@@ -447,7 +495,7 @@ int jgr_model_mesh(JgrModelCache *cache,JgrDisc *disc,const JgrDiscFile *file,ui
         }
         if((options->max_edge>0 && split_group(&a)) || emit_group(&a,emit,user))goto done;
     }result=0;
-done:free(a.groups);free(a.vertices);free(a.indices);free(a.hash);return result;
+done:free(a.lod);free(a.groups);free(a.vertices);free(a.indices);free(a.hash);return result;
 }
 
 /* The compaction step is independent of geometry conversion and never changes
@@ -605,7 +653,7 @@ static int reuse_eligible(const JgrJgcBuild *b,const JgrJgcCharacter *c)
     return JGR_MODEL_ROW_REUSE && !b->legacy && !c->motion_count && !c->collision_tree &&
         !c->lighting && o->source_environment && o->source_lighting &&
         !o->baked_light && !o->light_matrix && !o->post_matrix && !o->palette_mix &&
-        !o->retain_lighting && !o->max_edge && o->texture_slots<=512 &&
+        !o->retain_lighting && !o->max_edge && !o->far_mesh_error && o->texture_slots<=512 &&
         (!o->texture_slots || o->texture_map) && (!o->texture_map || o->texture_slots);
 }
 static void reuse_free(JgrJgcBuild *b)

@@ -60,7 +60,7 @@ class PortableAssets(unittest.TestCase):
         implementation = build / 'assets_test.c'
         implementation.write_text('#include "portable_assets.c"\n'
                                   'int portable_test_finish_install(PortableAssetsResult *r)\n'
-                                  '{return assets_init(r,NULL,1);}\n'
+                                  '{return portable_assets_finish_install(r,NULL);}\n'
                                   'void portable_test_reset_exit(void){setup_exit_requested=0;screen_startup_pending=0;}\n')
         savedata = build / 'savedata_test.c'
         savedata.write_text('#include "savedata.c"\n'
@@ -168,7 +168,7 @@ class PortableAssets(unittest.TestCase):
         self.assertEqual((result.status, result.files, result.full_verification, result.cache_written), (0, 3, 1, 1))
         self.assertTrue(Path('data/cache/assets.checked').is_file())
         self.assertFalse(Path('data/cache/assets.checked.tmp').exists())
-        self.assertEqual((self.asset_stats.value,self.asset_opens.value),(6,3))
+        self.assertEqual((self.asset_stats.value,self.asset_opens.value),(3,3))
         self.asset_stats.value=self.asset_opens.value=0
         result = self.init()
         self.assertEqual((result.status, result.full_verification, result.cache_written), (0, 0, 0))
@@ -231,11 +231,12 @@ class PortableAssets(unittest.TestCase):
         index.unlink()
         self.assertEqual(self.init().status,-1)
 
-    def test_completed_install_seals_metadata_without_second_content_check(self):
+    def test_completed_install_seals_without_another_asset_pass(self):
         result = Result()
         self.assertEqual(self.lib.portable_test_finish_install(C.byref(result)), 0)
         self.assertEqual((result.files, result.full_verification, result.cache_written), (3, 0, 1))
         self.assertTrue(Path('data/cache/assets.checked').is_file())
+        self.assertEqual((self.asset_stats.value,self.asset_opens.value),(0,0))
         self.assertEqual((self.init().status, self.init().full_verification), (0, 0))
 
     def test_completion_cannot_republish_when_old_seal_cannot_be_invalidated(self):
@@ -252,23 +253,13 @@ class PortableAssets(unittest.TestCase):
         self.assertEqual(seal.read_bytes(),old)
         self.assertEqual(self.lib.portable_test_read(b'font.bin'),-1)
 
-    def test_completed_install_still_rejects_bad_manifest_missing_and_resized_files(self):
+    def test_completed_install_still_rejects_bad_manifest(self):
         index = Path('data/assets/assets-manifest.txt')
-        asset = Path('data/assets/music1.adx')
-        for change in ('manifest', 'missing', 'size'):
-            with self.subTest(change=change):
-                index.write_bytes(manifest())
-                asset.write_bytes(DATA['music1.adx'])
-                self.assertEqual(self.init().status,0)
-                if change == 'manifest':
-                    index.write_bytes(manifest().replace(b'font.bin', b'evil.bin'))
-                elif change == 'missing':
-                    asset.unlink()
-                else:
-                    asset.write_bytes(DATA['music1.adx'][:-1])
-                result = Result()
-                self.assertLess(self.lib.portable_test_finish_install(C.byref(result)), 0)
-                self.assertFalse(Path('data/cache/assets.checked').exists())
+        self.assertEqual(self.init().status,0)
+        index.write_bytes(manifest().replace(b'font.bin', b'evil.bin'))
+        result = Result()
+        self.assertLess(self.lib.portable_test_finish_install(C.byref(result)), 0)
+        self.assertFalse(Path('data/cache/assets.checked').exists())
 
     def test_verification_keeps_power_awake_and_handoff_restores_absolute_root(self):
         app=Path.cwd()

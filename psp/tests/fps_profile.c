@@ -141,11 +141,16 @@ static void cpu_phases_and_scene(void)
     fps_profile_phase(FPS_CPU_PED_SUBMIT,3500);
     fps_profile_phase(FPS_CPU_DRAW+GFX_STAGE,3600);fps_profile_stop(4000);
     FpsProfileScene scene={.frame=101,.zone=24,.position={1,2,3},.eye={4,5,6},.forward_z=1};
-    fps_profile_scene(&scene,12,3000,1,0);fps_profile_work(700,100,4,0);fps_profile_submit();
+    fps_profile_scene(&scene,12,3000,1,0);fps_profile_grind_triangles(200);fps_profile_grind_triangles(75);
+    for(unsigned i=0;i<FPS_GEOMETRY_GROUPS;i++) {
+        fps_profile_geometry(i,10+i);fps_profile_geometry(i,20+i);
+    }
+    fps_profile_work(700,100,4,0);fps_profile_submit();
     /* Following logic can run before the preceding list is presented. */
     fps_profile_frame_begin(5000);fps_profile_phase(FPS_CPU_LOGIC+LOGIC_PLAYER,5100);
     fps_profile_stop(5400);fps_profile_gameplay(1,1);
     scene.frame=102;scene.position[0]=10;fps_profile_scene(&scene,8,2000,0,1);
+    fps_profile_geometry(FPS_GEOMETRY_SKY,7);
     fps_profile_present(40100,1,2);
     FpsProfileTotal t=total(0);
     assert(t.cpu_us[LOGIC_OTHER]==100 && t.cpu_us[LOGIC_PLAYER]==200);
@@ -154,17 +159,24 @@ static void cpu_phases_and_scene(void)
     assert(t.cpu_us[FPS_CPU_PED_PROXIES]==100 && t.cpu_us[FPS_CPU_POSE_PREP]==200);
     assert(t.cpu_us[FPS_CPU_PED_QUEUE]==200 && t.cpu_us[FPS_CPU_NPC_DRAW]==100);
     assert(t.cpu_us[FPS_CPU_PED_SUBMIT]==100 && t.cpu_us[FPS_CPU_DRAW+GFX_STAGE]==400);
-    assert(t.sky_drawn==1 && !t.sky_cpu && t.ped_drawn==12 && t.city_triangles==3000);
+    assert(t.sky_drawn==1 && !t.sky_cpu && t.ped_drawn==12 && t.city_triangles==3000 && t.grind_sign_triangles==275);
+    for(unsigned i=0;i<FPS_GEOMETRY_GROUPS;i++)assert(t.geometry_triangles[i]==30+2*i);
     fps_profile_submit();fps_profile_present(120100,3,4);fps_profile_break();
     FpsProfileWindow w;assert(fps_profile_window(1,&w));
     assert(w.total.frames==2 && w.worst_scene.frame==102 && w.worst_scene.position[0]==10);
     t=total(0);assert(t.cpu_us[LOGIC_OTHER]==200 && t.cpu_us[LOGIC_PLAYER]==500);
     assert(t.player_us[FPS_PLAYER_REMAINDER]==500);
-    assert(t.sky_drawn==1 && t.sky_cpu==1 && t.ped_drawn==20 && t.city_triangles==5000);
+    assert(t.sky_drawn==1 && t.sky_cpu==1 && t.ped_drawn==20 && t.city_triangles==5000 && t.grind_sign_triangles==275);
+    for(unsigned i=0;i<FPS_GEOMETRY_GROUPS;i++) {
+        assert(t.geometry_triangles[i]==30+2*i+(i==FPS_GEOMETRY_SKY ? 7:0));
+        assert(w.total.geometry_triangles[i]==t.geometry_triangles[i]);
+    }
     /* A wrapping clock and a discarded pause frame cannot leak into a sample. */
     fps_profile_frame_begin(UINT32_MAX-10);fps_profile_stop(9);fps_profile_gameplay(1,1);
+    fps_profile_geometry(FPS_GEOMETRY_SKY,1234);
     fps_profile_break();present(1,130000);present(1,170000);
     assert(total(0).cpu_us[LOGIC_OTHER]==200);
+    assert(total(0).geometry_triangles[FPS_GEOMETRY_SKY]==37);
 }
 static void early_world_return(void)
 {
@@ -437,13 +449,13 @@ static void render_detail_split(void)
         const char *end=strchr(line,'\n');assert(end && end-line<511);line=end+1;
     }
 }
-static void house_sample_split(void)
+static void house_sample_split(unsigned phase,unsigned stage)
 {
-    present(1,100);unsigned sampled=0;
+    present(stage,100);unsigned sampled=0;
     for(unsigned frame=0;frame<32;frame++) {
         unsigned now=1000+frame*40000,reads=test_clock_reads;
         fps_profile_frame_begin(now);fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,now);
-        fps_profile_prop_phase(FPS_PROP_KOGANE_HOUSE,now);
+        fps_profile_prop_phase(phase,now);
         int active=fps_profile_render_detail_active(FPS_RENDER_HOUSE_OTHER);sampled+=active;
         for(unsigned pass=0;pass<2;pass++) {
             test_time=now+pass*100;
@@ -454,7 +466,7 @@ static void house_sample_split(void)
             }
         }
         assert(test_clock_reads-reads==(active ? 12u:0u));
-        fps_profile_stop(now+200);fps_profile_gameplay(1,1);fps_profile_submit();
+        fps_profile_stop(now+200);fps_profile_gameplay(stage,1);fps_profile_submit();
         FpsProfileTotal pending;assert(fps_profile_pending(&pending));
         assert(pending.house_profile_frames==(unsigned)active);
         assert(pending.render_detail_us[FPS_RENDER_HOUSE_OTHER]==(active ? 100u:0u));
@@ -462,9 +474,9 @@ static void house_sample_split(void)
         assert(pending.render_detail_us[FPS_RENDER_HOUSE_SKIN]==(active ? 60u:0u));
         fps_profile_present(40100+frame*40000,0,0);
     }
-    assert(sampled==4);FpsProfileTotal t=total(1);assert(t.house_profile_frames==4);
-    assert(t.prop_us[FPS_PROP_KOGANE_HOUSE]==6400 && t.render_detail_us[FPS_RENDER_HOUSE_OTHER]==400);
-    fps_profile_break();runtime_fps_dump("pause");assert(strstr(output,"FPS_HOUSE_DETAIL"));
+    assert(sampled==4);FpsProfileTotal t=total(stage);assert(t.house_profile_frames==4);
+    assert(t.prop_us[phase]==6400 && t.render_detail_us[FPS_RENDER_HOUSE_OTHER]==400);
+    fps_profile_break();runtime_fps_dump("pause");assert(strstr(output,stage==6 ? "FPS_GRIND_DETAIL":"FPS_HOUSE_DETAIL"));
     assert(strstr(output,"sampled_frames=4 period=8"));
     assert(strstr(output,"other_ms=0.100 pose_ms=0.040 bounds_ms=0.000 material_ms=0.000 skin_ms=0.060"));
 }
@@ -515,6 +527,28 @@ static void prop_split(void)
     fps_profile_gameplay(1,1);fps_profile_submit();fps_profile_present(140000,0,0);
     t=total(1);assert(t.frames==2 && t.cpu_us[FPS_CPU_DRAW+GFX_PROPS]==310);
     assert(t.prop_us[FPS_PROP_REMAINDER]==35 && t.prop_us[FPS_PROP_TRAFFIC]==60);
+}
+static void grind_prop_split(void)
+{
+    present(6,100);fps_profile_frame_begin(1000);
+    fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,1100);
+    fps_profile_prop_phase(FPS_PROP_GRIND_SIGNS,1110); /* Prefetch. */
+    fps_profile_prop_phase(FPS_PROP_GRIND_LIGHTS,1120);
+    fps_profile_prop_phase(FPS_PROP_GRIND_LIFTS,1140);
+    fps_profile_prop_phase(FPS_PROP_GRIND_SIGNS,1170);
+    fps_profile_stop(1210);
+    /* Second material pass excludes opaque lights. */
+    fps_profile_phase(FPS_CPU_DRAW+GFX_PROPS,1300);
+    fps_profile_prop_phase(FPS_PROP_GRIND_LIFTS,1300);
+    fps_profile_prop_phase(FPS_PROP_GRIND_SIGNS,1310);
+    fps_profile_stop(1360);
+    fps_profile_gameplay(6,1);fps_profile_submit();fps_profile_present(40100,0,0);
+    FpsProfileTotal t=total(6);unsigned sum=0;
+    for(unsigned i=0;i<FPS_PROP_PHASES;i++)sum+=t.prop_us[i];
+    assert(sum==170 && sum==t.cpu_us[FPS_CPU_DRAW+GFX_PROPS]);
+    assert(t.prop_us[FPS_PROP_GRIND_LIGHTS]==20 && t.prop_us[FPS_PROP_GRIND_LIFTS]==40 && t.prop_us[FPS_PROP_GRIND_SIGNS]==100);
+    runtime_fps_dump("pause");
+    assert(strstr(output,"lights_ms=0.020 lifts_ms=0.040 signs_ms=0.100 remaining_scenery_ms=0.000 subset_of=other_ms disjoint=1"));
 }
 static void slow_windows(void)
 {
@@ -626,11 +660,13 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"player"))player_split();
     else if(!strcmp(argv[1],"player_detail"))player_detail_split();
     else if(!strcmp(argv[1],"render_detail"))render_detail_split();
-    else if(!strcmp(argv[1],"house_detail"))house_sample_split();
+    else if(!strcmp(argv[1],"house_detail"))house_sample_split(FPS_PROP_KOGANE_HOUSE,1);
+    else if(!strcmp(argv[1],"grind_detail"))house_sample_split(FPS_PROP_GRIND_SIGNS,6);
 #if JGR_CITY_MOVEMENT_SAMPLES
     else if(!strcmp(argv[1],"city_samples"))city_movement_samples();
 #endif
     else if(!strcmp(argv[1],"props"))prop_split();
+    else if(!strcmp(argv[1],"grind_props"))grind_prop_split();
     else if(!strcmp(argv[1],"retention"))retention_and_dump();
     else if(!strcmp(argv[1],"cpu"))cpu_phases_and_scene();
     else if(!strcmp(argv[1],"slow"))slow_windows();

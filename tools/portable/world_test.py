@@ -57,7 +57,7 @@ class WorldTests(unittest.TestCase):
 
     def test_metadata_is_current(self):
         self.assertEqual(emit(), (ROOT / 'psp/src/portable_world_data.inc').read_text())
-        self.assertEqual(len(recipes()), 39)
+        self.assertEqual(len(recipes()), 40)
         for name, (op, source, params) in recipes().items():
             self.assertNotIn('/', name)
             self.assertEqual(op, 50)
@@ -70,7 +70,7 @@ class WorldTests(unittest.TestCase):
             self.assertEqual(result.returncode, 3)
             self.assertEqual(result.stdout, b'')
 
-    def synthetic_disc(self, folder, exe_writes=(), stage_writes=(), mission_link=None):
+    def synthetic_disc(self, folder, exe_writes=(), stage_writes=(), mission_link=None, missions=None):
         gdi, _ = fixture(folder)
         data = bytearray((folder / 'track data.bin').read_bytes()[:20 * 2048])
         exe = bytearray(0x200000)
@@ -103,6 +103,10 @@ class WorldTests(unittest.TestCase):
             struct.pack_into('<I', mission, 0xec, mission_link)
             at = add(afs('mission_data_s1m01.bin', mission))
             directory += record(b'E_MISSIONDATA.AFS;1', *at) + record(b'MISSIONDATA.AFS;1', *at)
+        if missions is not None:
+            alternate_name, alternate, us_name, us = missions
+            directory += record(b'E_MISSIONDATA.AFS;1', *add(afs(alternate_name, alternate)))
+            directory += record(b'MISSIONDATA.AFS;1', *add(afs(us_name, us)))
         data[18 * 2048:20 * 2048] = bytes(4096)
         data[18 * 2048:18 * 2048 + len(root)] = root
         data[19 * 2048:19 * 2048 + len(directory)] = directory
@@ -138,6 +142,43 @@ class WorldTests(unittest.TestCase):
         for link in (0x8cde0000, 0x8cde00f0, 0xffffffff):
             with tempfile.TemporaryDirectory() as tmp:
                 self.reject_fixture(self.synthetic_disc(Path(tmp), mission_link=link), 'missions.bin')
+
+    def test_grind_mission_uses_complete_us_image(self):
+        # Deliberately different lengths and event data catch a partial
+        # pointer patch, a stale header, or selection of the alternate bank.
+        alternate, us = bytearray(0x120), bytearray(0x180)
+        for image in (alternate, us):
+            image[:4] = b'JMDc'
+            struct.pack_into('<4I', image, 8, 5, 27, 56, 0)
+        struct.pack_into('<I', alternate, 0x5c, 0x8cde0100)
+        struct.pack_into('<I', us, 0x5c, 0x8cde0120)
+        struct.pack_into('<2I', alternate, 0x100, 4, 0x8cde0110)
+        struct.pack_into('<2I', us, 0x120, 4, 0x8cde0140)
+        struct.pack_into('<2I', us, 0x140, 2, 7)
+        for name, expected in (('s6m01', us), ('s6m02', alternate)):
+            with self.subTest(mission=name), tempfile.TemporaryDirectory() as tmp:
+                member = f'mission_data_{name}.bin'
+                gdi = self.synthetic_disc(Path(tmp), missions=(member, alternate, member, us))
+                result = subprocess.run([str(self.exe), str(gdi), 'missions.bin', 'fixture'],
+                                        capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr.decode())
+                self.assertEqual(result.stdout[:8], b'MIS3\x01\0\0\0')
+                offset, length = struct.unpack_from('<2I', result.stdout, 8 + 60)
+                self.assertEqual(length, len(expected))
+                self.assertEqual(result.stdout[offset:offset + length], expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            gdi = self.synthetic_disc(Path(tmp), missions=(
+                'mission_data_s6m01.bin', alternate, 'mission_data_s6m02.bin', us))
+            self.reject_fixture(gdi, 'missions.bin')
+
+    def test_grind_reference_source_selection(self):
+        import runpy
+        select = runpy.run_path(str(ROOT / 'decompile/tools/mission_chain.py'))['mission_source']
+        path = Path('afs/E_MISSIONDATA/046_mission_data_s6m01.bin')
+        self.assertEqual(select(path), path.parent.parent / 'MISSIONDATA' / path.name)
+        recipes = json.loads((ROOT / 'tools/portable/mission_sets.json').read_text())['files']
+        self.assertEqual(recipes['set56_graph.bin']['source'],
+                         'decompile/afs/MISSIONSET/056_mission_set_56.bin')
 
     def test_collision_invalid_indices_nonfinite_and_cyclic_hierarchy(self):
         base = 0x8cb00000

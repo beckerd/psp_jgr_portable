@@ -5,7 +5,7 @@ import hashlib
 import json
 import struct
 from unittest.mock import patch
-from audit_build import symbols, check_storage, check_setup_storage, source_binding, audit_split, digest, pbp_parts
+from audit_build import symbols, check_storage, check_setup_storage, source_binding, audit_split, digest, pbp_parts, check_release_config
 import bundle
 from build_device_setup import setup_sources
 
@@ -36,6 +36,16 @@ class SetupSourceClosure(unittest.TestCase):
 
 
 class AssetStorageAudit(unittest.TestCase):
+    def test_release_rejects_probe_flags_and_stale_instrumented_objects(self):
+        flags='-DJGR_DIAGNOSTICS=0 -DJGR_FPS_LOGGING=0 -DJGR_VIEW_CAPTURE=0 -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=1'
+        self.assertTrue(check_release_config(flags, {'grind_static_draw': ('T',0,100)})['passed'])
+        for extra in ('-DJGR_SAVINGS_PROBE=1','-DJGR_TEST_FIXTURES=1','-DJGR_GRIND_FOCUS=1',
+                      '-DJGR_SHADOW_COST=1','-DJGR_FPS_LOGGING=1','-UJGR_DIAGNOSTICS'):
+            with self.subTest(extra=extra),self.assertRaises(ValueError):check_release_config(flags+' '+extra,{})
+        for name in ('fps_profile_phase','gang_cost_enter','savings_probe_sample','grind_work','grind_me_work'):
+            with self.subTest(symbol=name),self.assertRaisesRegex(ValueError,'instrumentation'):
+                check_release_config(flags,{name:('B',0,8192)})
+
     def test_native_setup_accepts_only_selected_zero_initialized_matching_tables(self):
         game = {'motion': ('B', 0x8000000, 64), 'sound': ('B', 0x8000100, 16)}
         setup = {'motion': ('B', 0x9000000, 64)}

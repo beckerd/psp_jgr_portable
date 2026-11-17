@@ -2406,13 +2406,63 @@
     "grind_lifts.jgc": {
       "specs": [
         "lift0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc025f4:8cc7e208:texbinding=1,8c010000,8c219698,8c218840,8c800000,0:lighting=1:cull=none",
-        "lift1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe5040:8cc7e208:texbinding=1,8c010000,8c219698,8c217b78,8c800000,0:lighting=1:cull=none"
+        "lift1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe5040:8cc7e208:texbinding=1,8c010000,8c219698,8c217b78,8c800000,0:lighting=1:cull=none:far-detail=1"
       ],
       "options": {
         "motions": 1,
         "texmax": 512,
         "source-material": 1,
         "source-environment": 1
+      }
+    },
+    "grind_signs.jgc": {
+      "specs": [
+        "sign12_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc04970:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c2188f8,8c800000,0",
+        "sign12_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe62a0:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c217c30,8c800000,0",
+        "sign14_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc06e8c:8cc8f400:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218994,8c800000,0",
+        "sign14_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe7dc0:8cc8f400:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217ccc,8c800000,0",
+        "sign15_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0c4dc:8cc92118:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218a6c,8c800000,0",
+        "sign15_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbeb5b8:8cc92118:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217d98,8c800000,0",
+        "sign16_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0ef28:8cc95ae0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218b58,8c800000,0",
+        "sign16_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbed474:8cc95ae0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217e80,8c800000,0",
+        "sign17_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0facc:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c218bc8,8c800000,0",
+        "sign17_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbed994:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c217ef0,8c800000,0",
+        "sign18_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc11c24:8cc95c80:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218c40,8c800000,0",
+        "sign18_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbeeba0:8cc95c80:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217f68,8c800000,0",
+        "sign19_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc13828:0:mot=0:lighting=2:texbinding=1,8c010000,8c219698,8c218c8c,8c800000,0",
+        "sign20_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc15768:8cc9f278:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218d18,8c800000,0",
+        "sign20_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf1c34:8cc9f278:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218040,8c800000,0",
+        "sign21_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc17a68:8cca2250:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218de4,8c800000,0",
+        "sign21_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf340c:8cca2250:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c21810c,8c800000,0",
+        "sign22_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc18a50:8cca22b8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218e50,8c800000,0",
+        "sign22_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf392c:8cca22b8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218178,8c800000,0",
+        "sign23_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc1a804:8ccd7060:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218eec,8c800000,0",
+        "sign23_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf56e0:8ccd7060:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218214,8c800000,0",
+        "sign24_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc1e570:8cce5ee8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219004,8c800000,0",
+        "sign24_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf7b5c:8cce5ee8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c21832c,8c800000,0",
+        "sign26_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc1f958:8cce5f60:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219088,8c800000,0",
+        "sign26_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbf8678:8cce5f60:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2183b0,8c800000,0",
+        "sign27_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc23064:8ccf5f08:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219104,8c800000,0",
+        "sign27_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfade4:8ccf5f08:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c21842c,8c800000,0",
+        "sign28_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc24adc:8ccf5fb0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219160,8c800000,0",
+        "sign28_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfb7ac:8ccf5fb0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218488,8c800000,0",
+        "sign29_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc274d0:8ccf75a8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219220,8c800000,0",
+        "sign29_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfd128:8ccf75a8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218524,8c800000,0",
+        "sign30_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc28c94:8ccf7b30:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2192c0,8c800000,0",
+        "sign30_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfdfc4:8ccf7b30:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2185b8,8c800000,0",
+        "sign31_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc29f40:8ccf8528:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219318,8c800000,0",
+        "sign31_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfea50:8ccf8528:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218610,8c800000,0",
+        "sign32_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc2b55c:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c219384,8c800000,0",
+        "sign32_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbff4a8:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c21867c,8c800000,0",
+        "sign33_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc2ba74:8ccf85f8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2193cc,8c800000,0",
+        "sign33_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbff8ac:8ccf85f8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2186c4,8c800000,0"
+      ],
+      "options": {
+        "motions": 1,
+        "texmax": 512,
+        "source-material": 1,
+        "source-environment": 1,
+        "keep-textures": "mapped"
       }
     },
     "healthpickups.jgc": {
@@ -2707,7 +2757,8 @@
         "source-material": 1,
         "source-environment": 1,
         "texmax": 128,
-        "texmax-overrides": "16:512"
+        "texmax-overrides": "16:256",
+        "texture-axis-cap": 1
       }
     },
     "movie02.jgc": {

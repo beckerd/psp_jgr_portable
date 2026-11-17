@@ -180,6 +180,11 @@ class RenderBatchingTests(unittest.TestCase):
 '''
                 self.assertEqual(reference.count(gate), 1)
                 (tmp / 'material_reference.inc').write_text(reference.replace(gate, ''))
+            if name in ('grind_signs_bounds','grind_instances','grind_components','grind_signs_static','grind_sign_lifecycle','grind_sign_cost'):
+                source = (ROOT / 'psp/src/charanim.c').read_text()
+                needle = 'static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)\n{'
+                self.assertEqual(source.count(needle), 1)
+                (tmp / 'charanim.c').write_text(source.replace(needle, needle + '\n    return 0; /* CPU transform oracle for both bounds variants. */'))
             if name in ('kogane_bounds', 'kogane_batch', 'kogane_prepared', 'kogane_cadence'):
                 (tmp / 'kogane_bounds_reference.inc').write_text(
                     (ROOT / 'psp/tests/kogane_draw_reference.inc').read_text())
@@ -242,6 +247,56 @@ static void *native_test_calloc(size_t count,size_t bytes)
         self.fixture('kogane_bounds', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
+    def test_grind_sign_preparation_preserves_every_animation_frame(self):
+        self.fixture('grind_signs_prepared', ['grind_signs.jgc', 'grind_signs.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_grind_static_world_geometry_and_animation(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        self.fixture('grind_signs_static', ['grind_signs.jgc', 'grind_signs.bin', 'source_data_player_fsca.jsd'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_optimized_grind_sign_cache_all_motion_bounds(self):
+        bank = os.environ.get('JGR_TEST_GRIND_GSP')
+        if not bank or not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set prepared assets and the optimized GSP')
+        self.fixture('grind_signs_optimized', ['grind_signs.jgc','grind_signs.bin','source_data_player_fsca.jsd',bank],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_grind_occlusion_with_saved_hardware_cameras(self):
+        view=os.environ.get('JGR_TEST_GRIND_VIEWS');bank=os.environ.get('JGR_TEST_GRIND_GSP')
+        if not view or not bank or not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set prepared assets, sign cache and saved views')
+        self.fixture('stage_grind_rejection',['stage6.jgs','grind_signs.bin',bank,'zones6.bin',view],['psp/src/zones.c'])
+
+    def test_grind_sign_cost_views(self):
+        view = os.environ.get('JGR_TEST_GRIND_VIEWS')
+        bank = os.environ.get('JGR_TEST_GRIND_GSP')
+        if not view or not bank:
+            self.skipTest('Set JGR_TEST_GRIND_VIEWS and JGR_TEST_GRIND_GSP for work-count replay')
+        self.fixture('grind_sign_cost', ['grind_signs.jgc', 'grind_signs.bin', 'source_data_player_fsca.jsd', bank, 'zones6.bin', view],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c', 'psp/src/zones.c'])
+
+    def test_grind_far_city_cost_views(self):
+        view=os.environ.get('JGR_TEST_GRIND_VIEWS');output=os.environ.get('JGR_TEST_GRIND_AUDIT')
+        if not view or not output or not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set prepared assets, saved cameras and audit output')
+        self.fixture('stage_grind_cost',['stage6.jgs',view,'zones6.bin',output],['psp/src/zones.c'])
+
+    def test_grind_sign_sector_lifecycle(self):
+        self.fixture('grind_sign_lifecycle', ['grind_signs.jgc', 'grind_signs.bin', 'zones6.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/zones.c'],
+                     ['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
+
+    def test_grind_sign_tight_bounds_preserve_clipped_geometry(self):
+        self.fixture('grind_signs_bounds', ['grind_signs.jgc', 'grind_signs.bin'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_grind_instance_reuse_preserves_animation_and_camera_changes(self):
+        self.fixture('grind_instances', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
     def test_kogane_material_batching_preserves_every_animation_frame(self):
         self.fixture('kogane_batch', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
@@ -278,7 +333,7 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
     def test_prop_passes_clipping_uv_overrides_and_empty_models(self):
-        self.fixture('prop_passes', [f'stage{i}_obj.jgs' for i in (1, 2, 3, 5, 6)])
+        self.fixture('prop_passes', [f'stage{i}_obj.jgs' for i in (1, 2, 3, 5, 6)]+['grind_lights.jgs'])
 
     def test_animated_empty_passes_and_idle_barrier_cache(self):
         self.fixture('animated_props', ['shibuya_gates.jgc', 'kogane_house.jgc',

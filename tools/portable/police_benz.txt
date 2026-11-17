@@ -1,0 +1,94 @@
+Parked agent Benz collision (original Dreamcast USA v1.005)
+
+Original path
+  0ae97c: nonzero-pose Killer group entries create a parked vehicle using
+  constructor 0aed90, update 093260, draw 0933ac and destructor 09320c.
+  Placement retains authored height/pitch/roll and adds 8000 to yaw.
+
+  0aed90: task +98/+9c select the detailed/distant visible Benz roots.
+  Task +ac instead reads 1b644c -> 8ca164e0 in ENEMY/027_benzdat.bin.
+  +a4 is zero: this stationary vehicle has no motion or suspension update.
+
+  The collision root is a type-0 parent and a type-6 mesh child at 8ca1649c.
+  Its mesh at 8ca16490 has 18 vertices, seven strip patches and 32 triangles.
+  All patches use surface 56 (38 hex), mask 3, and authored strip winding.
+  Its child translation is part of collision preparation, not a correction
+  to the visible model's transform. No converted coordinates are compiled
+  into the program; setup reads them from the player's verified disc.
+
+  093260: on first update, build the placement matrix and call 0b6750 to
+  prepare both collision vertex buffers once. When task flag 100 clears,
+  enqueue that cached solid through 0b6a8c with no contact callback. The
+  500-unit branch occurs AFTER collision submission and does not gate it.
+  No per-frame collider transformation or suspension response is required.
+
+  0933ac: initial flag 100 clears on a rejected 06dd7c visibility check.
+  Once enabled, ordinary offscreen/LOD changes do not disable collision.
+  During departure the task retires when hidden; 09320c releases +b0.
+  Player ground acceptance 055c1c allows type 56 below the 60-degree slope
+  cutoff; wall/body contact 055be0 includes 56. The car is a solid obstacle
+  with usable upper surfaces, not a pass-through decorative object or rail.
+
+Port correction
+  Previously npc.c loaded and drew policevehicles.jgc but never registered
+  the Benz solid. Walking Killer agents (type 29, pose 0) are separate.
+  policebenz.col is a new setup-generated COL1 bank retaining source flags.
+  Store one shared indexed prototype (18 vertices, original corner indices
+  and surface metadata). Allocate world triangles only when an instance
+  becomes collision-active; release them at despawn. Transform the 18 unique
+  vertices once per activation, then copy the resulting corners into the
+  existing ColTri API. Previously each instance transformed 96 corners and
+  reserved all world triangles during mission loading, even if never spawned.
+  Benten's 39 inactive records now need 1056 bytes rather than 55232 bytes.
+  Each active car adds 1408 bytes; the shared surface slot table remains the
+  existing collision provider table. Other levels allocate nothing for this
+  provider if their current mission contains no Benz records.
+
+  Prepare each instance once when needed. Use existing
+  stable collision handles after active && seen; remove on list disable,
+  squad deletion/departure and mission cleanup. Visibility and draw LOD
+  never select collision geometry. Drain borrowed NPC work before mutation.
+  No added render triangles, steady per-tick transforms or publications.
+  Mark the provider dirty only on spawn, first visibility rejection or
+  departure/deletion. Stable frames skip the car-state scan altogether; actual collision
+  queries use the existing surface bounds rejection and original predicates.
+
+Validation
+  tools/portable/test_police_benz.py independently parses the original
+  executable pointer, node transforms, vertices and every strip patch.
+  Complete output bytes must match the C setup converter. The sanitizer
+  fixture checks ray and body contacts against all 32 faces, pitched/yawed
+  placement, unchanged geometry/handles over 1000 updates, initial hiding,
+  offscreen persistence, disable/re-enable, squad deletion and cleanup.
+  PSP/MIPS preparation additionally checks the generated bank byte for byte
+  and reruns the existing native replay output identity proof.
+
+All-level audit, 2026-11-13
+  audit_agent_cars.py independently walks the original JMDc and JMSc chains
+  and every original group terminator. 159 mission records reference 44 JMSc
+  banks; all 47 JMSc banks and their 62 linked variants were audited. All prepared mission mappings and
+  vehicle positions/angles/poses match. The other 17 MISSIONSET archive slots
+  are identical legacy JMSb placeholders, referenced by no loaded mission.
+
+  Black agent/Benz authored records (event-controlled, not simultaneous):
+    Shibuya-cho    S1M04 / set4    10
+    Kogane-cho     S2M04 / set13    7
+    Benten-cho     S3M04 / set23   39
+    Bantam Street S5M01 / set50    2
+    Grind Square  S6M01 / set56    5
+    Final Groove / Garage         0
+    Total                        63
+
+  All use the shared type-29 creator and Benz collision root; pose-zero
+  Killer agents are excluded. The runtime test feeds all 47 banks through
+  the real group loader, enables/deletes every original car group, compares
+  the prepared coordinates with the preceding scalar transformation, and
+  stresses every bank with all its car records active simultaneously.
+  Transform counters prove 18 on activation and zero while inactive or
+  steadily active. Slot exhaustion releases the attempted geometry and
+  reports a resource error rather than repeatedly rebuilding each tick.
+  This matches the original's prepare-once behavior; no claim of equal
+  Dreamcast/PSP milliseconds is made without physical-hardware profiling.
+
+Scope: the parked black Benz. Other patrol car/van colliders and pedestrian
+  response to those vehicles are not inferred from this Benz investigation.

@@ -440,6 +440,11 @@ int col_load(Collision *c, const char *path)
         if(c->source)used+=4128+c->source->npatch*32+c->source->nentry*12;
         if(!result)result=items_load(c,fd,len-used,c->source?c->source->nworld:0);
         if(!result)result=build_grid(c);
+        /* Required collision storage wins over this optional ray cache. */
+        if(!result && c->source) {
+            ColSource *s=c->source;s->subpatches=source_subpatch_build(c,s->patches,s->npatch);
+            if(s->subpatches)s->bytes+=s->subpatches->bytes;
+        }
     }
     sceIoClose(fd);
     if (result) col_free(c);
@@ -893,6 +898,8 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
     SourceProbeHit probe_hits[64];unsigned char probe_found[64];
 #endif
     ColWalk walk;source_walk_begin(&walk,c,low,high,query.center,p0,p1,mask?mask:65535,cx0,cx1,cz0,cz1);
+    if(c->source)walk.subpatches=c->source->subpatches;
+    walk.sub_low=low;walk.sub_high=high;
     release_report_query_candidates(walk.candidate_active ? RELEASE_QUERY_CACHED_SOURCE:
         c->source && !walk.source_done ? RELEASE_QUERY_STREAMING_SOURCE:RELEASE_QUERY_GRID_ONLY,
         walk.candidate_count);

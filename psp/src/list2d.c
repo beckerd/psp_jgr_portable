@@ -1,6 +1,7 @@
 #include <pspkernel.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "list2d.h"
 static unsigned rd32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24); }
 static float rdf(const unsigned char *p) { unsigned u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
@@ -8,16 +9,36 @@ int list2d_load(List2dSet *s, const char *path)
 {
     memset(s, 0, sizeof *s);
     SceUID f = sceIoOpen(path, PSP_O_RDONLY, 0777); if (f < 0) return -1;
-    int sz = sceIoLseek(f, 0, PSP_SEEK_END); sceIoLseek(f, 0, PSP_SEEK_SET);
+    SceOff size = sceIoLseek(f, 0, PSP_SEEK_END);
+    if (size < 8 || size > INT_MAX || sceIoLseek(f, 0, PSP_SEEK_SET) < 0) { sceIoClose(f); return -1; }
+    unsigned sz = (unsigned)size;
     s->data = malloc(sz); if (!s->data) { sceIoClose(f); return -1; }
-    sceIoRead(f, s->data, sz); sceIoClose(f);
-    if (memcmp(s->data, "L2D1", 4)) { free(s->data); s->data = 0; return -1; }
-    s->n = rd32(s->data + 4); s->l = calloc(s->n, sizeof(List2d)); const unsigned char *p = s->data + 8;
-    for (unsigned i = 0; i < s->n; i++) {
-        List2d *l = &s->l[i]; l->n = rd32(p); l->x = rdf(p + 4); l->y = rdf(p + 8); l->z = rdf(p + 12); l->rot = (int)rd32(p + 16); l->sx = rdf(p + 20); l->sy = rdf(p + 24);
-        l->e = p + 28; p += 28 + l->n * 0x40;
+    unsigned received = 0;
+    while (received < sz) {
+        int n = sceIoRead(f, s->data + received, sz - received);
+        if (n <= 0) break;
+        received += (unsigned)n;
     }
+    sceIoClose(f);
+    if (received != sz || memcmp(s->data, "L2D1", 4)) goto invalid;
+    s->n = rd32(s->data + 4);
+    /* Each list needs its header even when it has no entries. Bound the
+       allocation before trusting either count in a cached asset. */
+    if (s->n > (sz - 8) / 28) goto invalid;
+    if (s->n) { s->l = calloc(s->n, sizeof(List2d)); if (!s->l) goto invalid; }
+    unsigned offset = 8;
+    for (unsigned i = 0; i < s->n; i++) {
+        if (sz - offset < 28) goto invalid;
+        const unsigned char *p = s->data + offset;
+        unsigned entries = rd32(p);
+        if (entries > (sz - offset - 28) / 0x40) goto invalid;
+        List2d *l = &s->l[i]; l->n = rd32(p); l->x = rdf(p + 4); l->y = rdf(p + 8); l->z = rdf(p + 12); l->rot = (int)rd32(p + 16); l->sx = rdf(p + 20); l->sy = rdf(p + 24);
+        l->e = p + 28; offset += 28 + entries * 0x40;
+    }
+    if (offset != sz) goto invalid;
     return 0;
+invalid:
+    list2d_free(s); return -1;
 }
 void list2d_free(List2dSet *s) { free(s->l); free(s->data); memset(s, 0, sizeof *s); }
 static void draw_entry(const List2dSet *s, int idx, int ent, const Tex2dSet *tex, float ox, float oy, unsigned argb,HudAnchor anchor)

@@ -25,6 +25,7 @@
 #include "ge_list.h"
 #endif
 #include "stage_water.inc"
+#include "stage_geometry.inc"
 
 /* View-safe grouping saved ~2% of binds but added CPU work in the native
    submission benchmark. Keep it available for A/B checks, disabled in play. */
@@ -132,7 +133,7 @@ static unsigned texture_storage_bytes(const Stage *s,unsigned texture)
 {const JgsTex *t=s->tex+texture;return s->texture_layout ?
     stage_texture_storage(s->texture_layout+texture,t->w,t->h):1024+(unsigned)t->w*t->h;}
 static unsigned texture_stride(const Stage *s,unsigned texture)
-{return stage_texture_stride(s->tex[texture].w,s->texture_layout && s->texture_layout[texture].packed4);}
+{return stage_texture_stride(s->tex[texture].w,s->texture_layout ? s->texture_layout[texture].packed4:0);}
 static const unsigned char *texture_address(const Stage *s,const JgsTex *t,unsigned offset)
 {return s->texture_parts ? s->texture_parts[t-s->tex]+(s->texture_layout && offset==t->off_pix ? texture_palette_bytes(s,(unsigned)(t-s->tex)):offset-t->off_clut):
     s->texture_data ? s->texture_data+(offset-s->h->off_pix):s->base+offset;}
@@ -155,8 +156,8 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
         const JgsTex *t=s->tex+b->tex;
         const unsigned char *pixels=texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[b->tex]:NULL;
         sceGuEnable(GU_TEXTURE_2D);
-        if(stage_mips.owner==s){sceGuTexMode(s->texture_layout && s->texture_layout[b->tex].packed4 ? GU_PSM_T4:GU_PSM_T8,0,0,1);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
-        sceGuClutLoad(stage_palette_count(s,b->tex),pixels ? pixels-texture_palette_bytes(s,b->tex):texture_address(s,t,t->off_clut));
+        if(stage_mips.owner==s){sceGuTexMode(s->texture_layout && s->texture_layout[b->tex].packed4==2 ? GU_PSM_8888:s->texture_layout && s->texture_layout[b->tex].packed4==1 ? GU_PSM_T4:GU_PSM_T8,0,0,1);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
+        if(texture_palette_bytes(s,b->tex))sceGuClutLoad(stage_palette_count(s,b->tex),pixels ? pixels-texture_palette_bytes(s,b->tex):texture_address(s,t,t->off_clut));
         sceGuTexImage(0,t->w,t->h,texture_stride(s,b->tex),pixels ? pixels:texture_address(s,t,t->off_pix));
     }
     unsigned bytes=(unsigned)sceGuFinish();
@@ -187,11 +188,15 @@ void stage_texture_profile(unsigned out[4])
    Remaining textures keep their resident main-RAM addresses. No frame-time
    uploads/eviction, texture resizing, or extra main-RAM pixel allocation. */
 #include "stage_texture_usage.inc"
+#include "stage_grind_facade_residency.inc"
 static const unsigned *texture_usage_weights(const Stage *s)
 {
 #ifndef JGR_TEXTURE_RESIDENCY_REFERENCE
     unsigned key=2166136261u;
     for(unsigned i=0;i<s->h->off_vert;i++)key=(key^s->base[i])*16777619u;
+    const StageTextureUsage facades[]={STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
+    for(unsigned i=0;i<sizeof facades/sizeof *facades;i++)
+        if(key==facades[i].key && s->h->n_tex==facades[i].count)return facades[i].weight;
     for(unsigned i=0;i<sizeof stage_texture_usage/sizeof *stage_texture_usage;i++)
         if(stage_texture_usage[i].key==key && stage_texture_usage[i].count==s->h->n_tex)
             return stage_texture_usage[i].weight;
@@ -460,18 +465,24 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
             for(unsigned j=0;j<mip_plan.count;j++)if(mip_plan.record[j].texture==i){record=mip_plan.record+j;slot=j+1;break;}
             unsigned lower=record ? record->bytes[0]+record->bytes[1]:0;
             unsigned storage=texture_storage_bytes(s,i);
-            unsigned char *raw=malloc(bytes+lower),*packed=memalign(64,(storage+63)&~63u);
+            int prepared=mip_plan.prepared && record;
+            unsigned char *raw=malloc(bytes+(prepared ? 0:lower)),*packed=memalign(64,(storage+63)&~63u);
             if(!raw || !packed){free(raw);free(packed);result=-2;goto done;}
             if(sceIoLseek(fd,t->off_clut,PSP_SEEK_SET)<0 || read_stage_part(fd,raw,bytes) ||
-               (record && (sceIoLseek(mip_plan.fd,mip_plan.pixel_offset+record->offset[0],PSP_SEEK_SET)<0 || read_stage_part(mip_plan.fd,raw+bytes,lower)))) {
+               (record && (sceIoLseek(mip_plan.fd,mip_plan.pixel_offset+record->offset[0],PSP_SEEK_SET)<0 || read_stage_part(mip_plan.fd,prepared ? packed:raw+bytes,lower)))) {
                 free(raw);free(packed);result=-3;goto done;
             }
-            StageTextureLayout actual=stage_texture_plan(raw,pixels,raw+bytes,lower,!layout->packed4);
-            if(t->off_pix!=t->off_clut+1024 || layout->base_key!=stage_mip_hash(raw,bytes) ||
-               actual.palette_bytes!=layout->palette_bytes || actual.packed4!=layout->packed4 || actual.levels!=layout->levels) {
+            if(t->off_pix!=t->off_clut+1024 || layout->base_key!=stage_mip_hash(raw,bytes)) {
                 free(raw);free(packed);result=-4;goto done;
             }
-            stage_texture_pack(packed,layout,t->w,t->h,raw,raw+bytes);free(raw);
+            if(!prepared) {
+                StageTextureLayout actual=stage_texture_plan(raw,pixels,raw+bytes,lower,!layout->packed4);
+                if(actual.palette_bytes!=layout->palette_bytes || actual.packed4!=layout->packed4 || actual.levels!=layout->levels) {
+                    free(raw);free(packed);result=-4;goto done;
+                }
+                stage_texture_pack(packed,layout,t->w,t->h,raw,raw+bytes);
+            }
+            free(raw);
             if(pinned) {
                 volatile unsigned *dest=(volatile unsigned *)(texture_pixels[i]-layout->palette_bytes);
                 for(unsigned at=0;at<storage/4;at++)dest[at]=((unsigned *)packed)[at];
@@ -481,7 +492,8 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
             if(record) {
                 stage_mips.slot[i]=(unsigned short)slot;
                 unsigned offset=layout->palette_bytes+stage_texture_image_bytes(t->w,t->h,layout->packed4);
-                for(unsigned l=1;l<=2;l++) {
+                stage_mips.levels[slot-1]=layout->levels;
+                for(unsigned l=1;l<=layout->levels;l++) {
                     unsigned n=stage_texture_image_bytes(t->w>>l,t->h>>l,layout->packed4);
                     stage_mips.pixels[slot-1][l-1]=packed+offset;offset+=n;stage_mips.bytes+=n;
                 }
@@ -968,7 +980,12 @@ typedef struct {StageIndexSpan span[32];unsigned count,indices,live_spans;} Stag
    packets and borrowed batch bounds. No new heap or vertex copy. Entries
    used by the current GE list stay pinned until gfx_begin's existing fence. */
 typedef struct {
-    const unsigned short *source;StageIndexRuns runs;unsigned *payload;
+    const unsigned short *source;
+    union {
+        StageIndexRuns runs;
+        struct {unsigned count,indices;unsigned short batches[32];} far;
+    };
+    unsigned *payload;unsigned kind;
 } StageFragmentEntry;
 static unsigned char *fragment_cache;
 static unsigned fragment_slots,fragment_entries,fragment_used,fragment_capacity,fragment_full;
@@ -997,13 +1014,16 @@ static void fragment_cache_forget(void)
 static void fragment_cache_bind(const Stage *s,void *memory,unsigned bytes)
 {
     fragment_cache_forget();
-    unsigned metadata=(32*sizeof(StageFragmentEntry)+63u)&~63u;
+    /* More keys fit in large banks' unused command space. Small arenas keep
+       their original slot count and minimum payload capacity. */
+    unsigned slots=bytes>=64*sizeof(StageFragmentEntry)+16384+STAGE_POINT_CACHE_BYTES ? 64:32;
+    unsigned metadata=(slots*sizeof(StageFragmentEntry)+63u)&~63u;
     if(bytes<metadata+16384)return;
     if(bytes>=metadata+16384+STAGE_POINT_CACHE_BYTES) {
         bytes-=STAGE_POINT_CACHE_BYTES;
         point_cache_bind(s,(unsigned char *)memory+bytes,STAGE_POINT_CACHE_BYTES);
     }
-    fragment_cache=memory;fragment_owner=s;fragment_slots=32;
+    fragment_cache=memory;fragment_owner=s;fragment_slots=slots;
     fragment_payload=fragment_cache+metadata;fragment_capacity=bytes-metadata;
 }
 static void fragment_cache_init(const Stage *s)
@@ -1024,7 +1044,7 @@ static StageFragmentEntry *fragment_cache_slot(const Stage *s,const unsigned sho
     *hit=0;if(fragment_owner!=s)return NULL;
     for(unsigned i=0;i<fragment_entries;i++) {
         StageFragmentEntry *e=fragment_entry(i);
-        if(e->source==indices && e->runs.count==runs->count && e->runs.indices==runs->indices &&
+        if(!e->kind && e->source==indices && e->runs.count==runs->count && e->runs.indices==runs->indices &&
            !memcmp(e->runs.span,runs->span,runs->count*sizeof runs->span[0])) {
             *hit=1;return e;
         }
@@ -1032,7 +1052,7 @@ static StageFragmentEntry *fragment_cache_slot(const Stage *s,const unsigned sho
     unsigned bytes=(runs->indices*2+63u)&~63u;
     if(fragment_entries==fragment_slots || bytes>fragment_capacity-fragment_used){fragment_full=1;return NULL;}
     StageFragmentEntry *e=fragment_entry(fragment_entries++);
-    e->source=indices;e->runs=*runs;e->payload=(void *)(fragment_payload+fragment_used);fragment_used+=bytes;
+    e->kind=0;e->source=indices;e->runs=*runs;e->payload=(void *)(fragment_payload+fragment_used);fragment_used+=bytes;
     return e;
 }
 static void flush_index_runs(Stage *s,const JgsVert *vertices,const unsigned short *indices,StageIndexRuns *runs)
@@ -1352,7 +1372,7 @@ static void bind_tex(Stage *s, int t)
     }
     const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
     if(cached)texture_hits++;else texture_misses++;
-    sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut));
+    if(texture_palette_bytes(s,(unsigned)t))sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut));
     stage_palette_record(s,(unsigned)t);
     sceGuTexImage(0, tx->w, tx->h, texture_stride(s,(unsigned)t), cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
@@ -1713,6 +1733,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
+        if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
         if(o->flags&JGS_O_INSTANCE) {
             flush_order(s,&order,planes,guard,cullmode);stage_decal_end(depth_bias);depth_bias=0;
             stage_draw_shared_object(s,i,clip,mask,alpha_pass,cullmode,&order.tex,&order.two);continue;
@@ -1724,6 +1745,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
+            if(!savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
             if((i>=STAGE_VISIBILITY_CACHE || b>=STAGE_VISIBILITY_CACHE) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
@@ -1783,6 +1805,8 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
+        if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
+        STAGE_GEOMETRY_SCOPE(s,o->flags&JGS_O_FAR);
         if(o->flags&JGS_O_INSTANCE) {
             stage_decal_end(depth_bias);depth_bias=0;
             stage_draw_shared_object(s,i,clip,mask,alpha_pass,cullmode,&cur_tex,&cur_2s);continue;
@@ -1794,6 +1818,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
+            if(!savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
             if((i>=STAGE_VISIBILITY_CACHE || b>=STAGE_VISIBILITY_CACHE) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<STAGE_VISIBILITY_CACHE && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
@@ -1828,6 +1853,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
 #endif
 
 #include "stage_command_chain.inc"
+#include "stage_far_batch.inc"
 #include "stage_draw_list.inc"
 #include "stage_material_order.inc"
 
@@ -1842,12 +1868,18 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
        tex59 passes before Kogane's source override binds. If the optional
        load-time cache is unavailable, retain the original two-pass scan. */
     unsigned passes=s->object_passes ? (s->object_passes[idx]>>2)&3u:3u;
-    float planes[6][4],guard[6][4];int mask=0;
+    float local_planes[6][4],local_guard[6][4];
+    float (*planes)[4]=batch?batch->planes:local_planes,(*guard)[4]=batch?batch->guard:local_guard;int mask=0;
     if(clip){
-        clip_planes(clip,planes,guard);
+        if(!batch || !batch->clip_valid || memcmp(batch->clip,clip,sizeof batch->clip)) {
+            clip_planes(clip,planes,guard);
+            if(batch){memcpy(batch->clip,clip,sizeof batch->clip);batch->clip_valid=1;}
+        }
         if(sphere_clip_mask(planes,s->obj+idx)<0)return;
         mask=sphere_clip_mask(guard,s->obj+idx);if(mask<0)return;
     }
+    if(batch && batch->uv && uvtex<0){sceGuTexOffset(0.f,0.f);batch->uv=0;}
+    if(batch && uvtex>=0)batch->uv=1;
     int cur_tex=batch ? batch->texture:-1,textured=batch ? batch->textured:1;
     if(!batch || !batch->started) {
         stage_texture_state();
@@ -1904,9 +1936,12 @@ void stage_object_batch_begin(StageObjectBatch *batch,Stage *s)
 {*batch=(StageObjectBatch){.stage=s,.texture=-1,.textured=1,.pass=-1};}
 void stage_object_batch_draw(StageObjectBatch *batch,int idx,const float clip[16])
 {if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,-1,0,0,-1,batch);}
+void stage_object_batch_draw_uv(StageObjectBatch *batch,int idx,const float clip[16],int tex,float u,float v)
+{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,tex,u,v,-1,batch);}
 void stage_object_batch_end(StageObjectBatch *batch)
 {
     if(!batch)return;
+    if(batch->uv)sceGuTexOffset(0.f,0.f);
     if(batch->started) {
         /* Match the direct path's final defaults even if no alpha material
            was present. Preserve per-object alpha order inside the scope. */
@@ -2048,8 +2083,10 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
 #include "stage_replay.inc"
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
 {
+    int saved_flat=stage_flat;
+    if(savings_probe_mode()==SAVINGS_CITY_FLAT)stage_flat=1;
     stage_prepare_draw(s,visible,clip,cullmode);
-    if(!stage_prepared_matches(s,visible,clip,cullmode))return;
+    if(!stage_prepared_matches(s,visible,clip,cullmode)){stage_flat=saved_flat;return;}
     /* Publish the preceding sky, then release city work in bounded groups.
        This amortizes flushes without holding the entire city until later
        CPU draw/next-frame player work. No GE wait or draw reordering. */
@@ -2064,6 +2101,9 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     fragment_index_bytes=0;
     stage_texture_state();
     s->drawn_obj = s->drawn_tris = s->drawn_batches = s->texswitch = 0;
+#if JGR_FPS_LOGGING
+    stage_geometry_far=0;
+#endif
     if(city_owner==s)city_draw_completed=1;
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS) || defined(JGR_TEST_GUM_MODEL)
@@ -2084,11 +2124,15 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     stage_replay_end(s,&replay);
     }
     stage_city_submit_end(s);
+#if JGR_FPS_LOGGING
+    stage_geometry_report(s);
+#endif
     stage_city_hunt_draw_end();
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
     {CITY_SCOPE(s,CITY_SUBMISSION);ge_writeback_city_end();}
+    stage_flat=saved_flat;
 }
 
 void stage_free(Stage *s) {gfx_wait_idle();forget_textures(s);release_stage_data(s);}

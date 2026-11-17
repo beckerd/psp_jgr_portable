@@ -27,7 +27,7 @@ static void observe_authored(int primitive,int format,int count,const void *indi
 int main(int argc,char **argv)
 {
     assert(argc==7);
-    const unsigned stages[]={1,2,3,5,6,7},signs[]={263,88,146,130,40};
+    const unsigned stages[]={1,2,3,5,6,7},signs[]={263,88,1067,130,40};
     char directory[1024];snprintf(directory,sizeof directory,"%s",argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);
     load_numbers(directory,"source_data_mixed_stage_render_inc__volume_0.jsd",test_volume,sizeof test_volume);
@@ -73,6 +73,6 @@ int main(int argc,char **argv)
         stage_free(&s);
     }
     assert(checked_views>10000 && checked_vertices>10000);
-    printf("authored geometry checks passed: %u moving views, %u clipped vertices, 667 sign offsets\n",checked_views,checked_vertices);
+    printf("authored geometry checks passed: %u moving views, %u clipped vertices, 1588 sign offsets\n",checked_views,checked_vertices);
     return 0;
 }

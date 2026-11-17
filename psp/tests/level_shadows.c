@@ -8,6 +8,8 @@
 static void shadow_test_clear(unsigned);
 #include "level_shadow_draw.c"
 #include "level_shadow_reference.inc"
+#include "shadow_clip_reference.inc"
+#include "shadow_clip_checks.inc"
 #include "shadow_capture_reference.inc"
 #include "shadow_topology.h"
 #define WIDTH 47
@@ -149,6 +151,31 @@ static void topology_equivalence(void)
         assert(old==fresh && !memcmp(ia,ib,sizeof ia) && !memcmp(a,b,n*24));
     }
 }
+static void normal_space_equivalence(void)
+{
+    const float local[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},
+        {-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+    unsigned char faces[12][3];float normals[12][3];
+    for(unsigned t=0;t<12;t++) {
+        float ab[3],bc[3];for(unsigned k=0;k<3;k++)faces[t][k]=cube_indices[t*3+k];
+        for(unsigned k=0;k<3;k++){ab[k]=local[faces[t][1]][k]-local[faces[t][0]][k];bc[k]=local[faces[t][2]][k]-local[faces[t][1]][k];}
+        for(unsigned k=0;k<3;k++)normals[t][k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
+    }
+    for(unsigned trial=0;trial<4096;trial++) {
+        float m[12],v[8][3],light[3],ll[3],a[16][3],b[16][3];uint16_t ia[128],ib[128];
+        /* Includes reflections, nonuniform scale and shear. Near clipping
+           is deliberately absent to isolate the cofactor-facing shortcut. */
+        for(unsigned k=0;k<12;k++)m[k]=random_float()*.1f;
+        m[11]=20.f;for(unsigned k=0;k<3;k++)light[k]=random_float()/32.f;
+        for(unsigned i=0;i<8;i++)for(unsigned k=0;k<3;k++)
+            v[i][k]=m[k*4]*local[i][0]+m[k*4+1]*local[i][1]+m[k*4+2]*local[i][2]+m[k*4+3];
+        for(unsigned k=0;k<3;k++){unsigned x=(k+1)%3,y=(k+2)%3;
+            ll[k]=(m[4+x]*m[8+y]-m[8+x]*m[4+y])*light[0]+(m[8+x]*m[y]-m[x]*m[8+y])*light[1]+(m[x]*m[4+y]-m[4+x]*m[y])*light[2];}
+        int n=shadow_topology_volume(v,8,faces,12,light,1,a,ia,128);
+        int fast=shadow_topology_volume_normals(v,8,faces,normals,12,ll,light,1,b,ib,128);
+        assert(n==fast && n>=0 && !memcmp(ia,ib,n*2) && !memcmp(a,b,sizeof a));
+    }
+}
 static void capture_equivalence(void)
 {
     unsigned selected=0,chunked=0;float expected[HEIGHT][WIDTH];unsigned expected_stencil[HEIGHT][WIDTH];
@@ -185,6 +212,7 @@ static void capture_equivalence(void)
     }
     assert(selected && chunked);
 }
+#include "shadow_batch_checks.inc"
 typedef struct {uint64_t hash;unsigned meshes;} GeometryDigest;
 static void digest_add(GeometryDigest *d,const void *data,unsigned bytes)
 {const unsigned char *p=data;for(unsigned i=0;i<bytes;i++)d->hash=(d->hash^p[i])*UINT64_C(1099511628211);}
@@ -192,6 +220,35 @@ static void digest_mesh(void *context,const float (*v)[3],unsigned nv,const uint
 {
     GeometryDigest *d=context;d->meshes++;digest_add(d,&nv,sizeof nv);digest_add(d,&ni,sizeof ni);
     digest_add(d,v,nv*12);digest_add(d,ix,ni*2);
+    /* Exercise the clipper with actual city and animated proxy output,
+       using gameplay-scale near/far planes and each generated camera. */
+    float p[16]={0};p[0]=.91f;p[5]=1.61f;p[10]=-1508.f/1492.f;p[11]=-24000.f/1492.f;p[14]=-1;
+    ShadowClip c;shadow_clip_setup(&c,p);
+    for(unsigned i=0;i<ni;i+=3) {
+        float triangle[3][3];for(unsigned k=0;k<3;k++)memcpy(triangle[k],v[ix[i+k]],12);
+        shadow_clip_check_triangle(&c,triangle);
+    }
+}
+/* Direct view accumulation may round differently from world-then-view.
+   Compare mesh correspondence and bounded positions, without the retired
+   world-space sphere rejection. Raster tests cover actual view rejection. */
+static struct {unsigned nv,ni;float v[64][3];uint16_t ix[3072];} player_reference[64];
+static unsigned reference_count,comparison_count;
+static void save_player(void *context,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
+{
+    (void)context;assert(reference_count<64 && nv<=64 && ni<=3072);
+    __typeof__(*player_reference) *p=player_reference+reference_count++;
+    p->nv=nv;p->ni=ni;memcpy(p->v,v,nv*12);memcpy(p->ix,ix,ni*2);
+}
+static void compare_player(void *context,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
+{
+    (void)context;assert(comparison_count<reference_count);
+    const __typeof__(*player_reference) *p=player_reference+comparison_count++;
+    assert(p->nv==nv);
+    /* Edge-on triangles can choose a different silhouette after float
+       reassociation. The screen-space reference checks the resulting fill. */
+    for(unsigned j=0;j<nv;j++)for(unsigned k=0;k<3;k++)assert(fabsf(p->v[j][k]-v[j][k])<.08f);
+    for(unsigned j=0;j<ni;j++)assert(ix[j]<nv);
 }
 static void geometry_equivalence(const LevelShadow *s)
 {
@@ -225,9 +282,10 @@ static void geometry_equivalence(const LevelShadow *s)
                 pose[j].pos[j%3]+=(trial%5)-2.f;pose[j].scl[j%3]*=trial&1?1.125f:.875f;
             }
             a=(GeometryDigest){UINT64_C(1469598103934665603),0};b=a;
-            int actual=level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,p,digest_mesh,&a);
-            int expected=reference_level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,p,digest_mesh,&b);
-            assert(actual==expected&&a.hash==b.hash&&a.meshes==b.meshes);
+            reference_count=comparison_count=0;
+            int expected=reference_level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,save_player,NULL);
+            int actual=level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,compare_player,NULL);
+            assert(actual==expected && comparison_count==reference_count);
         }
     }
 }
@@ -246,7 +304,7 @@ static void captured(void *context,const float (*v)[3],unsigned nv,const uint16_
 int main(int argc,char **argv)
 {
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();topology_equivalence();capture_equivalence();
+    assert(argc==3);raster();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */

@@ -18,8 +18,147 @@ static unsigned char *shadow_read(const char *path,unsigned *size)
 }
 static int finite_values(const float *v,unsigned n)
 {for(unsigned i=0;i<n;i++)if(!isfinite(v[i]) || fabsf(v[i])>1e7f)return 0;return 1;}
+
+#if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
+/* Incremental hull of at most 32 authored points, once at load. The small
+   tetrahedron seed and every outward face are checked before use. No frame
+   allocates memory or constructs a hull. Skin bindings remain per vertex. */
+typedef struct {float point[32][3];ShadowProxyVertex bind[32];unsigned char faces[60][3];unsigned nv,nt;} ProxyHull;
+static double proxy_side(const ProxyHull *h,const unsigned char f[3],const float p[3])
+{
+    const float *a=h->point[f[0]],*b=h->point[f[1]],*c=h->point[f[2]];
+    double ab[3],ac[3],ap[3];for(unsigned k=0;k<3;k++){ab[k]=(double)b[k]-a[k];ac[k]=(double)c[k]-a[k];ap[k]=(double)p[k]-a[k];}
+    return (ab[1]*ac[2]-ab[2]*ac[1])*ap[0]+(ab[2]*ac[0]-ab[0]*ac[2])*ap[1]+(ab[0]*ac[1]-ab[1]*ac[0])*ap[2];
+}
+static int proxy_hull(ProxyHull *h)
+{
+    if(h->nv<4||h->nv>32)return 0;
+    unsigned seed[4]={0,0,0,0};double best=0;
+    for(unsigned i=1;i<h->nv;i++){double d=0;for(unsigned k=0;k<3;k++){double e=(double)h->point[i][k]-h->point[0][k];d+=e*e;}if(d>best){best=d;seed[1]=i;}}
+    if(best<1e-10)return 0;
+    best=0;
+    for(unsigned i=0;i<h->nv;i++) {
+        double a[3],b[3],d=0;for(unsigned k=0;k<3;k++){a[k]=(double)h->point[seed[1]][k]-h->point[0][k];b[k]=(double)h->point[i][k]-h->point[0][k];}
+        for(unsigned k=0;k<3;k++){double e=a[(k+1)%3]*b[(k+2)%3]-a[(k+2)%3]*b[(k+1)%3];d+=e*e;}if(d>best){best=d;seed[2]=i;}
+    }
+    if(best<1e-10)return 0;
+    unsigned char face[3]={0,(unsigned char)seed[1],(unsigned char)seed[2]};best=0;
+    for(unsigned i=0;i<h->nv;i++){double d=fabs(proxy_side(h,face,h->point[i]));if(d>best){best=d;seed[3]=i;}}
+    if(best<1e-8)return 0;
+    float inside[3];for(unsigned k=0;k<3;k++){inside[k]=0;for(unsigned i=0;i<4;i++)inside[k]+=h->point[seed[i]][k]*.25f;}
+    h->nt=0;
+    for(unsigned omit=0;omit<4;omit++) {
+        unsigned char *f=h->faces[h->nt++];unsigned at=0;for(unsigned j=0;j<4;j++)if(j!=omit)f[at++]=(unsigned char)seed[j];
+        if(proxy_side(h,f,inside)>0){unsigned char t=f[1];f[1]=f[2];f[2]=t;}
+    }
+    for(unsigned i=0;i<h->nv;i++) {
+        unsigned char edges[180][2];unsigned ne=0,out=0;
+        for(unsigned j=0;j<h->nt;j++) {
+            unsigned char *f=h->faces[j];
+            if(proxy_side(h,f,h->point[i])<=1e-7){memcpy(h->faces[out++],f,3);continue;}
+            for(unsigned k=0;k<3;k++) {
+                unsigned a=f[k],b=f[(k+1)%3],e;
+                for(e=0;e<ne;e++)if(edges[e][0]==b&&edges[e][1]==a)break;
+                if(e<ne){memcpy(edges[e],edges[--ne],2);}
+                else {if(ne>=180)return 0;edges[ne][0]=(unsigned char)a;edges[ne++][1]=(unsigned char)b;}
+            }
+        }
+        if(out+ne>60)return 0;
+        for(unsigned e=0;e<ne;e++){h->faces[out][0]=edges[e][0];h->faces[out][1]=edges[e][1];h->faces[out++][2]=(unsigned char)i;}
+        h->nt=out;
+    }
+    /* Reject a degenerate/nonmanifold result, including same-directed edges.
+       Also ensure the hull still encloses every authored input point. */
+    unsigned char used[32]={0};unsigned n=0;
+    for(unsigned j=0;j<h->nt;j++) {
+        const unsigned char *f=h->faces[j];if(proxy_side(h,f,inside)>=-1e-9)return 0;
+        for(unsigned i=0;i<h->nv;i++)if(proxy_side(h,f,h->point[i])>2e-6)return 0;
+        for(unsigned k=0;k<3;k++) {
+            unsigned a=f[k],b=f[(k+1)%3],reverse=0,same=0;
+            for(unsigned t=0;t<h->nt;t++)for(unsigned e=0;e<3;e++){const unsigned char *q=h->faces[t];reverse+=q[e]==b&&q[(e+1)%3]==a;same+=q[e]==a&&q[(e+1)%3]==b;}
+            if(reverse!=1||same!=1)return 0;
+            used[a]=1;
+        }
+    }
+    unsigned char map[32];
+    for(unsigned i=0;i<h->nv;i++)if(used[i]){map[i]=(unsigned char)n;memcpy(h->point[n],h->point[i],12);h->bind[n++]=h->bind[i];}
+    if(n<4||h->nt!=2*n-4)return 0;
+    for(unsigned j=0;j<h->nt;j++)for(unsigned k=0;k<3;k++)h->faces[j][k]=map[h->faces[j][k]];
+    h->nv=n;return 1;
+}
+static const unsigned char proxy_groups[10][3]={{1,8,9},{10,11,255},{2,255,255},{3,4,255},{5,255,255},{6,7,255},{12,13,255},{14,15,255},{16,17,255},{18,19,255}};
+static int proxy_group(const LevelShadow *s,unsigned first,unsigned group,const float matrices[20][16],ProxyHull *h)
+{
+    memset(h,0,sizeof *h);
+    for(unsigned g=0;g<3&&proxy_groups[group][g]!=255;g++) {
+        unsigned j=proxy_groups[group][g];const ShadowPlayerNode *b=s->nodes+first+j;
+        if(b->nv>32-h->nv)return 0;
+        for(unsigned i=0;i<b->nv;i++) {
+            unsigned at=h->nv++;h->bind[at].vertex=(uint16_t)(b->v0+i);h->bind[at].bone=(unsigned char)j;
+            const float *m=matrices[j],*v=s->vertices[b->v0+i];
+            for(unsigned k=0;k<3;k++)h->point[at][k]=m[k*4]*v[0]+m[k*4+1]*v[1]+m[k*4+2]*v[2]+m[k*4+3];
+        }
+    }
+    return !h->nv||proxy_hull(h);
+}
+static ShadowPlayerProxy *shadow_proxy_build(const LevelShadow *s)
+{
+    static const signed char parent[20]={-1,0,1,2,3,1,5,6,1,8,9,10,9,12,13,14,9,16,17,18};
+    /* Recognise the gameplay PLAY skeleton, leaving other/synthetic banks on
+       the source path. Combo's three empty right-arm nodes produce 9 pieces. */
+    for(unsigned m=0;m<16;m++) {
+        unsigned first=s->ranges[m][0];if(s->ranges[m][1]!=20)return NULL;
+        for(unsigned j=0;j<20;j++)if(s->nodes[first+j].parent!=parent[j])return NULL;
+        if(s->nodes[first].nv)return NULL;
+    }
+    unsigned vertices=0,triangles=0;ShadowPlayerProxy *p=NULL;
+    for(unsigned pass=0;pass<2;pass++) {
+        unsigned vo=0,to=0;
+        for(unsigned m=0;m<16;m++) {
+            unsigned first=s->ranges[m][0],count=0,source_vertices=0,source_triangles=0,mv=0,mt=0;float matrices[20][16];
+            for(unsigned j=0;j<20;j++) {
+                const ShadowPlayerNode *b=s->nodes+first+j;float local[16];int angles[3];
+                memcpy(angles,b->angle,sizeof angles);
+                chars_local_matrix(local,b->eval,b->position,angles,b->scale);
+                if(b->parent<0)memcpy(matrices[j],local,sizeof local);
+                else chars_affine_multiply_distinct(matrices[j],matrices[b->parent],local);
+                source_vertices+=b->nv;source_triangles+=s->topology[first+j].count;
+            }
+            for(unsigned g=0;g<10;g++) {
+                ProxyHull h;if(!proxy_group(s,first,g,matrices,&h))goto failed;if(!h.nv)continue;
+                if(pass) {
+                    ShadowProxyPiece *q=&p->pieces[m][count];q->vertex=(uint16_t)vo;q->triangle=(uint16_t)to;q->nv=(unsigned char)h.nv;q->nt=(unsigned char)h.nt;
+                    memcpy(p->vertex+vo,h.bind,h.nv*sizeof *h.bind);memcpy(p->triangle+to,h.faces,h.nt*sizeof *h.faces);
+                    for(unsigned t=0;t<h.nt;t++) {
+                        const unsigned char *f=h.faces[t];unsigned bone=h.bind[f[0]].bone;
+                        p->normal_bone[to+t]=bone==h.bind[f[1]].bone&&bone==h.bind[f[2]].bone?(unsigned char)bone:255;
+                        if(p->normal_bone[to+t]!=255) {
+                            const float *a=s->vertices[h.bind[f[0]].vertex],*b=s->vertices[h.bind[f[1]].vertex],*c=s->vertices[h.bind[f[2]].vertex];float ab[3],bc[3];
+                            for(unsigned k=0;k<3;k++){ab[k]=b[k]-a[k];bc[k]=c[k]-b[k];}
+                            for(unsigned k=0;k<3;k++)p->normal[to+t][k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
+                        }
+                    }
+                }
+                vo+=h.nv;to+=h.nt;mv+=h.nv;mt+=h.nt;count++;
+            }
+            if(count<8||count>10||mv>=source_vertices||mt>=source_triangles)goto failed;
+            if(pass)p->count[m]=(unsigned char)count;
+        }
+        if(!pass) {
+            vertices=vo;triangles=to;
+            size_t bytes=sizeof *p+vertices*sizeof *p->vertex+triangles*(sizeof *p->triangle+sizeof *p->normal_bone+sizeof *p->normal);
+            if(vertices>65535||triangles>65535||bytes>96*1024)goto failed;
+            p=calloc(1,bytes);if(!p)return NULL;p->bytes=(unsigned)bytes;p->vertices=vertices;p->triangles=triangles;
+            p->vertex=(void *)(p+1);p->triangle=(void *)(p->vertex+vertices);p->normal_bone=(void *)(p->triangle+triangles);p->normal=(void *)(p->normal_bone+triangles);
+        }else if(vo!=vertices||to!=triangles)goto failed;
+    }
+    return p;
+failed:free(p);return NULL;
+}
+
+#endif
 void level_shadow_free(LevelShadow *s)
-{free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);memset(s,0,sizeof *s);}
+{free(s->proxy);free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);}
 int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsigned stage)
 {
     memset(s,0,sizeof *s);unsigned size;
@@ -94,6 +233,7 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
        Active adjacency still depends on this frame's light-facing tests. */
     if(triangles) {
         s->triangles=malloc(triangles*sizeof *s->triangles);if(!s->triangles)goto invalid;
+        s->normals=malloc(triangles*sizeof *s->normals);if(!s->normals)goto invalid;
         for(unsigned j=0;j<b->nodes;j++) {
             const ShadowPlayerNode *p=s->nodes+j;unsigned at=0,out=s->topology[j].first;
             for(unsigned strip=0;strip<p->strips;strip++) {
@@ -101,12 +241,23 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
                 for(int t=0;t<count-2;t++) {
                     unsigned char *face=s->triangles[out++];const int16_t *ix=s->strips+p->i0+at+t;
                     face[0]=ix[0];face[1]=ix[((t&1)^flip)?2:1];face[2]=ix[((t&1)^flip)?1:2];
+                    const float (*v)[3]=s->vertices+p->v0;float ab[3],bc[3];
+                    for(unsigned k=0;k<3;k++){ab[k]=v[face[1]][k]-v[face[0]][k];bc[k]=v[face[2]][k]-v[face[1]][k];}
+                    for(unsigned k=0;k<3;k++)s->normals[out-1][k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
                 }
                 at+=(unsigned)count;
             }
         }
     }
-    s->topology_bytes=b->nodes*sizeof *s->topology+triangles*sizeof *s->triangles;
+    s->topology_bytes=b->nodes*sizeof *s->topology+triangles*(sizeof *s->triangles+sizeof *s->normals);
+#if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
+    s->proxy=shadow_proxy_build(s);
+    if(s->proxy) {
+        free(s->topology);free(s->triangles);free(s->normals);
+        s->topology=NULL;s->triangles=NULL;s->normals=NULL;
+        s->topology_bytes=s->proxy->bytes;
+    }
+#endif
     return 0;
 invalid:level_shadow_free(s);return -1;
 }
@@ -159,18 +310,73 @@ static void shadow_pose_channels(CharPose *p,const CharPose *keys)
     if(keys->keyed&4)memcpy(p->scl,keys->scl,12);
     p->ev&=~keys->keyed;p->keyed=keys->keyed;
 }
+static void shadow_local_light(float local_light[3],const float m[16],const float light[3])
+{
+    /* Cofactor-transposed light handles scale, reflection and shear. */
+    for(unsigned k=0;k<3;k++) {
+        unsigned a=(k+1)%3,b=(k+2)%3;
+        local_light[k]=(m[4+a]*m[8+b]-m[8+a]*m[4+b])*light[0]+
+            (m[8+a]*m[b]-m[a]*m[8+b])*light[1]+(m[a]*m[4+b]-m[4+a]*m[b])*light[2];
+    }
+}
+static int shadow_player_submit(const float v[32][3],unsigned nv,const unsigned char (*triangles)[3],
+    const float (*normals)[3],unsigned nt,const float local_light[3],const unsigned char *normal_bones,
+    const float (*bone_lights)[3],const float light[3],float length,unsigned exits,
+    const float exit_plane[4][3],const float exit_scale[4],LevelShadowSubmit submit,void *context)
+{
+    float volume[64][3];
+    float nearest=INFINITY,reach[4]={-INFINITY,-INFINITY,-INFINITY,-INFINITY};
+    for(unsigned k=0;k<nv;k++) {
+        if(v[k][2]<nearest)nearest=v[k][2];
+        for(unsigned e=0;e<exits;e++) {
+            const float *p=exit_plane[e];float d=p[0]*v[k][0]+p[1]*v[k][1]+p[2]*v[k][2];
+            if(d>reach[e])reach[e]=d;
+        }
+    }
+    float node_length=length;
+    if(nearest>=8.f) {
+        float stop=length;
+        for(unsigned e=0;e<exits;e++){float t=reach[e]*exit_scale[e]+.05f;if(t<stop)stop=t;}
+        if(stop<=0){shadow_cost_add(SC_PLAYER_REJECTS,1);return 0;}
+        if(stop<length && nearest+fminf(light[2]*stop,0.f)>=8.f)node_length=stop;
+    }
+    uint16_t indices[3072];int count;
+    {SHADOW_COST_SCOPE(volume_cost,SC_VOLUME);
+     shadow_cost_add(SC_VOLUME_TRIANGLES,nt);
+     int clean=nearest>=1.f && nearest+fminf(light[2]*node_length,0.f)>=1.f;
+     count=shadow_topology_volume_bindings(v,nv,triangles,clean?normals:NULL,nt,local_light,
+         normal_bones,bone_lights,light,node_length,volume,indices,3072);}
+    if(count<0)return -2;
+    if(!count)return 0;
+    {SHADOW_COST_SCOPE(axis_cost,SC_PLAYER_TRANSFORM);
+     for(unsigned k=0;k<nv*2;k++){volume[k][1]=-volume[k][1];volume[k][2]=-volume[k][2];}}
+    submit(context,volume,nv*2,indices,count);return 1;
+}
 int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,const CharPose *prepared,
     int motion,float frame,int motion2,float frame2,float blend,int overlay,float overlay_frame,float overlay_blend,
-    const float root[16],const float view[16],const float light_world[3],const float planes[6][4],LevelShadowSubmit submit,void *context)
+    const float root[16],const float view[16],const float light_world[3],const float projection[16],LevelShadowSubmit submit,void *context)
 {
     SHADOW_COST_SCOPE(cost,SC_PLAYER_SETUP);
     if(!s||!s->player||!bank||!bank->h||model>=16||model>=bank->h->n_chars||!submit)return 0;
     unsigned first=s->ranges[model][0],n=s->ranges[model][1];const JgcChar *ch=bank->chars+model;
     if(ch->nbones!=n)return -1;
-    float matrices[64][16],light[3],length=s->city->extrusion,lengths[6],offset[3];unsigned meshes=0;
-    shadow_plane_lengths(lengths,planes);
-    for(unsigned r=0;r<3;r++)offset[r]=light_world[r]*length;
+    float matrices[64][16],bone_lights[64][3],light[3],length=s->city->extrusion,vroot[16];unsigned meshes=0;
     for(unsigned r=0;r<3;r++)light[r]=(r ? -1.f:1.f)*(view[r*4]*light_world[0]+view[r*4+1]*light_world[1]+view[r*4+2]*light_world[2]);
+    chars_affine_multiply_distinct(vroot,view,root);
+    for(unsigned k=4;k<12;k++)vroot[k]=-vroot[k];
+    /* A closed cap at twice the visible screen extent remains off-screen.
+       Only outward-facing sides can shorten an extrusion. No near/far cap
+       is removed; near-intersecting limbs retain the source builder. */
+    float exit_plane[4][3],exit_scale[4];unsigned exits=0;
+    if(projection && projection[0]>0 && projection[5]>0 && projection[14]==-1 && projection[15]==0 &&
+       projection[1]==0 && projection[2]==0 && projection[4]==0 && projection[6]==0) {
+        float tx=2.f/projection[0],ty=2.f/projection[5];
+        const float sides[4][3]={{1,0,tx},{-1,0,tx},{0,1,ty},{0,-1,ty}};
+        for(unsigned i=0;i<4;i++) {
+            float d=sides[i][0]*light[0]+sides[i][1]*light[1]+sides[i][2]*light[2];
+            if(d<-.0001f){memcpy(exit_plane[exits],sides[i],12);exit_scale[exits++]=-1.f/d;}
+        }
+    }
     for(unsigned j=0;j<n;j++) {
         shadow_cost_add(SC_PLAYER_BONES,1);
         const ShadowPlayerNode *b=s->nodes+first+j;
@@ -189,39 +395,38 @@ int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,co
         }
         if((unsigned)overlay<ch->nmotions)chars_overlay_pose(bank,ch,ch->motion0+overlay,overlay_frame,j,overlay_blend,&p);
         chars_local_matrix(local,p.ev,p.pos,p.ang,p.scl);}
-        float v[32][3],volume[64][3];
+        float v[32][3];
         {SHADOW_COST_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
-        chars_affine_multiply_distinct(matrices[j],parent<0?root:matrices[parent],local);
+        chars_affine_multiply_distinct(matrices[j],parent<0?vroot:matrices[parent],local);
+        if(s->proxy){shadow_local_light(bone_lights[j],matrices[j],light);continue;}
         if(!b->nv)continue;
-        /* Include BOTH ends in the bound: an off-screen skater can cast an
-           on-screen shadow. No distance LOD or reduced update frequency. */
-        float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
         shadow_cost_add(SC_PLAYER_VERTICES,b->nv);
         for(unsigned k=0;k<b->nv;k++) {
-            float world[3];shadow_point(world,matrices[j],s->vertices[b->v0+k]);
-            for(unsigned axis=0;axis<3;axis++) {
-                if(world[axis]<low[axis])low[axis]=world[axis];
-                if(world[axis]>high[axis])high[axis]=world[axis];
-            }
-            shadow_point(v[k],view,world);v[k][1]=-v[k][1];v[k][2]=-v[k][2];
+            shadow_point(v[k],matrices[j],s->vertices[b->v0+k]);
         }
-        /* All finite endpoints use the same translation. Monotonic float
-           addition lets us expand the extrema once, rather than testing
-           both ends with four libm min/max calls per coordinate/vertex. */
-        float center[3],r2=0;for(unsigned k=0;k<3;k++) {
-            if(offset[k]<0)low[k]+=offset[k];else high[k]+=offset[k];
-            center[k]=(low[k]+high[k])*.5f;float e=(high[k]-low[k])*.5f;r2+=e*e;
         }
-        if(!shadow_sphere(center,sqrtf(r2)+.05f,planes,lengths)){shadow_cost_add(SC_PLAYER_REJECTS,1);continue;}}
+        float local_light[3];shadow_local_light(local_light,matrices[j],light);
         const ShadowTopologyRange *topology=s->topology+first+j;
-        uint16_t indices[3072];int count;
-        {SHADOW_COST_SCOPE(volume_cost,SC_VOLUME);
-         shadow_cost_add(SC_VOLUME_TRIANGLES,topology->count);
-         count=shadow_topology_volume(v,b->nv,s->triangles+topology->first,topology->count,light,length,volume,indices,3072);}
-        if(count<0)return -2;
-        if(!count)continue;
-        {SHADOW_COST_SCOPE(axis_cost,SC_PLAYER_TRANSFORM);
-         for(unsigned k=0;k<b->nv*2;k++){volume[k][1]=-volume[k][1];volume[k][2]=-volume[k][2];}}
-        submit(context,volume,b->nv*2,indices,count);meshes++;
-    }return (int)meshes;
+        int result=shadow_player_submit(v,b->nv,s->triangles+topology->first,s->normals+topology->first,
+            topology->count,local_light,NULL,NULL,light,length,exits,exit_plane,exit_scale,submit,context);
+        if(result<0)return result;
+        meshes+=(unsigned)result;
+    }
+    if(s->proxy) {
+        const ShadowPlayerProxy *p=s->proxy;
+        for(unsigned j=0;j<p->count[model];j++) {
+            const ShadowProxyPiece *q=&p->pieces[model][j];float v[32][3];
+            {SHADOW_COST_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
+            shadow_cost_add(SC_PLAYER_VERTICES,q->nv);
+            for(unsigned k=0;k<q->nv;k++) {
+                const ShadowProxyVertex *b=p->vertex+q->vertex+k;
+                shadow_point(v[k],matrices[b->bone],s->vertices[b->vertex]);
+            }}
+            int result=shadow_player_submit(v,q->nv,p->triangle+q->triangle,p->normal+q->triangle,
+                q->nt,NULL,p->normal_bone+q->triangle,bone_lights,light,length,exits,exit_plane,exit_scale,submit,context);
+            if(result<0)return result;
+            meshes+=(unsigned)result;
+        }
+    }
+    return (int)meshes;
 }

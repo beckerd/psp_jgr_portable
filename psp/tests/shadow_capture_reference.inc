@@ -7,7 +7,7 @@ static void reference_capture(void *player,const float (*v)[3],unsigned nv,const
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;return;}
     if(nv>SHADOW_CITY_MAX_VERTICES){work.overflow++;return;}
     unsigned any=0,all=63,first=packet_count;unsigned char codes[SHADOW_CITY_MAX_VERTICES];
-    for(unsigned i=0;i<nv;i++){unsigned code=shadow_clip_code(&clip,v[i]);codes[i]=(unsigned char)code;any|=code;all&=code;}
+    for(unsigned i=0;i<nv;i++){unsigned code=reference_shadow_clip_code(&clip,v[i]);codes[i]=(unsigned char)code;any|=code;all&=code;}
     if(all)return;
     ShadowPacket *p=packets+packet_count;p->player=player!=NULL;
     if(!any) {
@@ -19,7 +19,7 @@ static void reference_capture(void *player,const float (*v)[3],unsigned nv,const
         for(unsigned i=0;i<ni;i+=3) {
             float triangle[3][3];unsigned code[3];
             for(unsigned k=0;k<3;k++){memcpy(triangle[k],v[ix[i+k]],12);code[k]=codes[ix[i+k]];}
-            shadow_clip_triangle_codes(&clip,triangle,code,reference_clipped_triangle,&output);
+            reference_shadow_clip_triangle_codes(&clip,triangle,code,reference_clipped_triangle,&output);
         }
         clipped_flush(&output);
     }

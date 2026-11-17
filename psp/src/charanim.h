@@ -74,6 +74,9 @@ int  chars_load(Chars *c, const char *path);
    passes (no combined fade), before their first draw. Joins consecutive
    opaque strips without changing vertices or bone ownership. */
 unsigned chars_merge_material_batches(Chars *c);
+/* Includes translucent strips. The owner must never request per-strip
+   depth sorting; original triangle order is preserved across each merge. */
+unsigned chars_merge_material_ordered(Chars *c);
 int  chars_load_sections(Chars *c,const char *path);
 int  chars_load_roster(Chars *,const char *path,unsigned long long mask);
 int  chars_share_motions(Chars *variant,const Chars *owner,int model);
@@ -149,6 +152,7 @@ unsigned chars_frame_serial(void); /* Render cadence; never a simulation clock. 
 /* Optional bank-lifetime workspace; allocate while loading, never drawing.
    Failure preserves CPU rendering. chars_free fences and releases it. */
 int chars_material_prefetch_open(const Chars *);
+void chars_material_prefetch_retire(const Chars *,const void *);
 /* Requires a current material-cache instance/revision and scene light.
    Queue ahead of drawing; receive only exact-state results, never wait. */
 int chars_material_prefetch(Chars *,int,const float root[16],int motion,float frame,int submit);
@@ -164,6 +168,14 @@ void chars_material_classify_totals(unsigned out[6]);
    model, pose or scene light changes. Close the scope with NULL. Bank
    teardown invalidates its entries; cached vertices are never GE-owned. */
 void chars_material_cache_scope(const void *instance,unsigned revision);
+/* Optional owner-local preparation, independent of the shared vertex cache.
+   Immutable bank/root inputs are checked; callers increment revision whenever
+   an explicit pose array changes. No GE vertices or camera results go stale. */
+typedef struct CharMaterialInstance CharMaterialInstance;
+CharMaterialInstance *chars_material_instance_create(unsigned bones);
+void chars_material_instance_free(CharMaterialInstance *);
+void chars_material_instance_scope(CharMaterialInstance *,unsigned revision);
+void chars_material_instance_work(const CharMaterialInstance *,unsigned out[4]);
 void chars_material_cache_mode(int enabled); /* reference diagnostic */
 void chars_material_cache_profile(CharMaterialCacheProfile *);
 typedef struct {unsigned built_bones,reused_bones,owner_reads,vertex_reads;} CharPreparationProfile;
@@ -360,6 +372,8 @@ void chars_draw_material_pose_clipped(Chars *,int,const float *xf,const struct C
 void chars_draw_material_bind_clipped(Chars *,int,const float *xf,int pass,const float planes[6][4]);
 /* Scoped triangle sorting for translucent two-sided meshes. NULL disables. */
 void chars_material_depth_sort(const float forward[3]);
+/* Scoped source UV animation on one bank texture; -1 disables. */
+void chars_material_uv_offset(int texture,float u,float v);
 /* Source background pass: no depth reads/writes, CPU frustum clipping for
    the PSP GE, while keeping the original geometry/UV/material colours. */
 void chars_draw_background(Chars *,int,const float *xf,const float planes[6][4]);
@@ -377,6 +391,9 @@ void chars_scene_lighting(const CharLight *normal,const CharLight *cel);
 /* Before first submission only: prepare ordinary lighting for bones whose
    complete ancestor rotation/scale is constant throughout a movie segment. */
 unsigned chars_prepare_movie_light(Chars *,unsigned,const struct CharPose *,const unsigned char *,const CharLight *);
+/* Load-time only, exclusive model vertices: stable includes every ancestor's
+   rotation/scale. The same model must use this root's linear transform. */
+unsigned chars_prepare_material_light(Chars *,unsigned,const float[16],const struct CharPose *,const unsigned char *,const CharLight *);
 /* Scoped original UI post-projection depth. Identity is (1,0); 02f000
    uses (2,0), mode-7 0ba260 uses (1,1). XY/UV/light remain unchanged. */
 void chars_hud_depth(float reciprocal_scale,float depth_shift);

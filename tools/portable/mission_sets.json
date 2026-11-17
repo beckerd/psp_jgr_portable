@@ -1956,7 +1956,7 @@
     },
     "set56_graph.bin": {
       "arguments": [],
-      "source": "decompile/afs/E_MISSIONSET/056_mission_set_56.bin"
+      "source": "decompile/afs/MISSIONSET/056_mission_set_56.bin"
     },
     "set56_groups.bin": {
       "arguments": [],

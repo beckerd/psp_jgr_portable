@@ -306,6 +306,7 @@ void chars_frame_begin(void)
     cel_mixed_frame_bytes=0;final_indexed_reset();
     chars_ped_occlusion_query(NULL,NULL);
     chars_material_cache_scope(NULL,0);
+    chars_material_instance_scope(NULL,0);
     ped_me_drain();actor_me_drain();
     preparation_begin();chars_pose_frame_begin();
     /* Final's zero-page entries remember immutable no-normal classification;
@@ -644,6 +645,10 @@ static unsigned recovery_colour(unsigned colour)
 static int event_actor_material;
 static int spray_hud_lighting;
 static const CharLight *scene_light[2];
+static int material_uv_texture=-1;
+static float material_uv_u,material_uv_v;
+void chars_material_uv_offset(int texture,float u,float v)
+{material_uv_texture=texture;material_uv_u=u;material_uv_v=v;}
 static const unsigned short *external_pixels;static unsigned external_width,external_height;
 void chars_external_texture(const unsigned short *pixels,unsigned width,unsigned height)
 {external_pixels=pixels;external_width=width;external_height=height;}
@@ -2082,11 +2087,11 @@ void chars_draw(Chars *c, const float planes[6][4]) { c->drawn_tris = 0; chars_d
    blend factors and vertex alpha. Do not apply the character hull pass or
    the 0x20 alpha cutoff to their fading vertex colours. */
 static float material_matrices[CHAR_RENDER_MAX_BONES][16] __attribute__((aligned(16)));
-unsigned chars_prepare_movie_light(Chars *c,unsigned ci,const CharPose *poses,const unsigned char *stable,const CharLight *light)
+unsigned chars_prepare_material_light(Chars *c,unsigned ci,const float root[16],const CharPose *poses,const unsigned char *stable,const CharLight *light)
 {
     if(c->vert_stride!=40 || ci>=c->h->n_chars || !light)return 0;
     final_indexed_forget(c);
-    const JgcChar *ch=c->chars+ci;float root[16];m_ident(root);
+    const JgcChar *ch=c->chars+ci;
     if(ch->nbones>CHAR_RENDER_MAX_BONES)return 0;
     RenderMathState math;render_math_begin(&math);
     for(unsigned i=0;i<ch->nbones;i++) {
@@ -2125,9 +2130,13 @@ unsigned chars_prepare_movie_light(Chars *c,unsigned ci,const CharPose *poses,co
     }
     return prepared;
 }
+unsigned chars_prepare_movie_light(Chars *c,unsigned ci,const CharPose *poses,const unsigned char *stable,const CharLight *light)
+{float root[16];m_ident(root);return chars_prepare_material_light(c,ci,root,poses,stable,light);}
 /* Reuse the bank's conservative owner-local cubes: only batches crossing
    the guard band need CPU skinning/clipping. A shared outside-plane bit
    rejects the entire convex batch; otherwise preserve every triangle. */
+#include "char_material_bounds.h"
+#include "char_material_bounds.inc"
 static void material_guard_codes(const Chars *c,const JgcChar *ch,float mats[][16],const float planes[6][4],unsigned char *cross,unsigned char *outside)
 {
     for(unsigned i=0;i<ch->nbones;i++) {
@@ -2138,17 +2147,34 @@ static void material_guard_codes(const Chars *c,const JgcChar *ch,float mats[][1
         if(!c->render_radius)continue;
         float radius=c->render_radius[ch->bone0+i];if(radius<0)continue;
         const float *m=mats[i];cross[i]=0;
+        const CharMaterialBounds *box=material_bounds_bank==c && material_bounds ? material_bounds+ch->bone0+i:NULL;
+        float center[3]={m[3],m[7],m[11]};
+        float rounding[3]={0};
+        if(box) {
+            if(box->extent[0]<0){cross[i]=63;continue;}
+            for(unsigned a=0;a<3;a++) {
+                center[a]=m[a*4]*box->center[0]+m[a*4+1]*box->center[1]+m[a*4+2]*box->center[2]+m[a*4+3];
+                rounding[a]=fabsf(m[a*4]*box->center[0])+fabsf(m[a*4+1]*box->center[1])+fabsf(m[a*4+2]*box->center[2])+fabsf(m[a*4+3]);
+            }
+        }
         for(unsigned p=0;p<6;p++) {
             const float *q=planes[p];
-            float d=q[0]*m[3]+q[1]*m[7]+q[2]*m[11]+q[3],extent=0;
-            for(unsigned axis=0;axis<3;axis++)extent+=fabsf(q[0]*m[axis]+q[1]*m[4+axis]+q[2]*m[8+axis]);
-            extent=radius*extent+.05f+(fabsf(d)+fabsf(q[3])+radius*extent)*1e-5f;
+            float d=q[0]*center[0]+q[1]*center[1]+q[2]*center[2]+q[3],extent=0;
+            if(box) {
+                for(unsigned axis=0;axis<3;axis++)extent+=fabsf(q[0]*m[axis]+q[1]*m[4+axis]+q[2]*m[8+axis])*box->extent[axis];
+                float magnitude=fabsf(q[0])*rounding[0]+fabsf(q[1])*rounding[1]+fabsf(q[2])*rounding[2]+fabsf(q[3]);
+                extent+=.05f+(magnitude+extent)*1e-5f;
+            } else {
+                for(unsigned axis=0;axis<3;axis++)extent+=fabsf(q[0]*m[axis]+q[1]*m[4+axis]+q[2]*m[8+axis]);
+                extent=radius*extent+.05f+(fabsf(d)+fabsf(q[3])+radius*extent)*1e-5f;
+            }
             if(!isfinite(d) || !isfinite(extent)){cross[i]=63;outside[i]=0;break;}
             if(d<=extent)cross[i]|=1u<<p;
             if(d < -extent)outside[i]|=1u<<p;
         }
     }
 }
+#include "char_material_instance.inc"
 static int material_bind_pose;
 static int material_plan_has_pass(const Chars *c,unsigned ci,unsigned kind,unsigned pass,const DrawPlan *plan)
 {
@@ -2177,7 +2203,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     const JgcChar *ch=&c->chars[ci];float (*mats)[16]=material_matrices;
     final_indexed_begin(c,ch);
     if (ch->nbones>CHAR_RENDER_MAX_BONES || c->vert_stride<28) return;
-    int cached;
+    int cached;CharMaterialInstance *instance=NULL;
     {FPS_RENDER_DETAIL(cache_detail,FPS_RENDER_HOUSE_CACHE);
     cached=material_fast_enabled && material_fast_active && material_resident_enabled && ge_packets_active && only_pass>=0 && alpha==1.f &&
         !poses && !batch_planes && !background_planes && !final_floor_bank &&
@@ -2191,11 +2217,13 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     int mi=!material_bind_pose && ch->nmotions ? (int)ch->motion0+((motion%(int)ch->nmotions)+(int)ch->nmotions)%(int)ch->nmotions : -1;
     unsigned prop_pose_started=prop_work_clock();
     {FPS_RENDER_DETAIL(pose_detail,FPS_RENDER_HOUSE_POSE);
-     mats=prepare_hierarchy(c,(unsigned)ci,xf,poses,mi,frame,-1,0,0,-1,0,0,material_matrices,only_pass>=0);}
+     if(only_pass>=0 && alpha==1.f && !batch_planes && !background_planes && !final_floor_bank)
+         instance=material_instance_prepare(c,(unsigned)ci,xf,poses,mi,frame);
+     mats=instance ? instance->matrices:prepare_hierarchy(c,(unsigned)ci,xf,poses,mi,frame,-1,0,0,-1,0,0,material_matrices,only_pass>=0);}
     prop_work_pose_end(prop_pose_started);
     pose_us+=render_clock()-started;
     started=render_clock();int visible;
-    {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);visible=posed_actor_visible(c,ch,mats,0);}
+    {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);visible=material_instance_visible(instance,c,ch,mats);}
     bounds_us+=render_clock()-started;
     if(!visible){actors_culled++;return;}
     }
@@ -2206,7 +2234,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     unsigned char cross[CHAR_RENDER_MAX_BONES],outside[CHAR_RENDER_MAX_BONES];
     unsigned char visible_cross[CHAR_RENDER_MAX_BONES],visible_outside[CHAR_RENDER_MAX_BONES];
     {FPS_RENDER_DETAIL(bounds_detail,FPS_RENDER_HOUSE_BOUNDS);
-    if(!cached && clip_planes && (material_selective || floor_clip))material_guard_codes(c,ch,mats,floor_clip ? final_floor_guard:clip_planes,cross,outside);
+    if(!cached && clip_planes && (material_selective || floor_clip))material_instance_codes(instance,c,ch,mats,floor_clip ? final_floor_guard:clip_planes,cross,outside);
     if(batch_planes)material_guard_codes(c,ch,mats,batch_planes,visible_cross,visible_outside);
     }
     float identity[16];m_ident(identity);gu_model(identity);cur_tex=-1;
@@ -2275,7 +2303,8 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
                 unsigned t=texture_map ? texture_map[b->tex]:b->tex;
                 if(t>=c->h->n_tex)continue;
                 if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
-                if(cur_tex!=(int)t){bind_tex(c,t);cur_tex=t;}
+                if(cur_tex!=(int)t){bind_tex(c,t);cur_tex=t;
+                    if(material_uv_texture>=0)sceGuTexOffset((int)t==material_uv_texture?material_uv_u:0.f,(int)t==material_uv_texture?material_uv_v:0.f);}
             }
             int cull=!(b->flags&2);
             if(cull_state!=cull) {
@@ -2326,6 +2355,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     material_planes=saved_clip_planes;
     material_cache_readonly=saved_readonly;
     material_clip_mask=63;
+    if(material_uv_texture>=0)sceGuTexOffset(0.f,0.f);
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();
 }
 void chars_draw_material(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map)
@@ -2479,3 +2509,4 @@ void chars_free(Chars *c)
     chars_free_lighting(c);free(c->lighting_source);free(c->render_radius);free(c->motion_radius);free(c->texture_data);free(c->motion_data);free(c->index_data);free(c->vertex_data);free(c->base);memset(c,0,sizeof *c);
 }
 #include "char_material_merge.inc"
+#include "char_grind_static.inc"

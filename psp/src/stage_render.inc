@@ -26,6 +26,7 @@ static struct {
     float eye[3],forward[3],horizontal_tangent;
     float center[3],radius[3],wedge_offset;
 } source_render;
+
 /* Cache only sector membership. Live range/LOD/prop decisions still run
    each frame. Separate keys also make restored capture state safe. */
 #define STAGE_SOURCE_OBJECTS 1024u
@@ -201,6 +202,11 @@ int stage_render_medium_circle(const Stage *s,float *ahead,float *radius)
        Benten's sector tables select. Traffic 06b920 and set objects
        091f64 both test 0c3498. */
     *ahead=source_render.center[0];*radius=source_render.radius[0];return 1;
+}
+int stage_render_large_circle(const Stage *s,float *ahead,float *radius)
+{
+    if(source_render.owner!=s)return 0;
+    *ahead=source_render.center[1];*radius=source_render.radius[1];return 1;
 }
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],float tangent,const float player[3])
 {

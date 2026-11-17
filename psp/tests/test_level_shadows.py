@@ -43,10 +43,13 @@ class LevelShadows(unittest.TestCase):
         (cls.work/'pspkernel.h').write_text(kernel)
         cls.exe=cls.work/'test';command=['cc','-std=gnu99','-O1','-g','-ffp-contract=off',
             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections',
-            '-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1','-I'+str(cls.work),'-Ipsp/src','-Ipsp/tests/stubs',
+            '-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1','-DJGR_SHADOW_SOURCE_PROXY=1','-I'+str(cls.work),'-Ipsp/src','-Ipsp/tests/stubs',
             'psp/tests/level_shadows.c','psp/src/level_shadow.c','psp/src/charpose.c',
             '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(cls.exe)]
         subprocess.run(command,cwd=ROOT,check=True,capture_output=True,text=True)
+        cls.proxy_exe=cls.work/'proxy_fallback'
+        subprocess.run([arg.replace('-DJGR_SHADOW_SOURCE_PROXY=1','-DJGR_SHADOW_SOURCE_PROXY=0') for arg in command[:-1]]+[str(cls.proxy_exe)],
+                       cwd=ROOT,check=True,capture_output=True,text=True)
         cls.sampled_exe=cls.work/'sampled'
         subprocess.run(command[:-1]+[str(cls.sampled_exe),'-DJGR_FPS_SUMMARY=1'],
                        cwd=ROOT,check=True,capture_output=True,text=True)
@@ -63,6 +66,35 @@ class LevelShadows(unittest.TestCase):
         return result.stdout
     def test_raster_and_hierarchies(self):
         self.assertIn('checks passed',self.run_probe(self.work/'city',self.work/'player'))
+    def test_unknown_skeleton_retains_original_geometry(self):
+        result=subprocess.run([str(self.proxy_exe),str(self.work/'city'),str(self.work/'player')],
+                              cwd=ROOT,capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('checks passed',result.stdout)
+    def test_prepared_city_banks_preserve_original_geometry(self):
+        assets=os.environ.get('JGR_TEST_ASSETS')
+        if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        for stage in range(1,7):
+            with self.subTest(stage=stage):
+                self.run_probe(Path(assets)/f'shadows{stage}.bin',Path(assets)/'playershadows.bin',stage,1)
+    def test_clipper_exact_boundaries_and_work_reduction(self):
+        # Count operations in temporary header copies, leaving the shipping
+        # clipper free of counters and conditional instrumentation.
+        for source,target in [('psp/src/shadow_clip.h','shadow_clip_counted.h'),
+                              ('psp/tests/shadow_clip_reference.inc','shadow_clip_reference_counted.inc')]:
+            header=(ROOT/source).read_text()
+            body='{return p[0]*v[0]+p[1]*v[1]+p[2]*v[2]+p[3];}'
+            self.assertEqual(header.count(body),1)
+            (self.work/target).write_text(header.replace(body,body.replace('{return','{clip_distance_calls++;return')))
+        for flags in [[],['-DJGR_TEST_COUNT_CLIP_WORK=1']]:
+            exe=self.work/'clip'
+            subprocess.run(['cc','-std=gnu99','-O2','-g','-Wall','-Wextra','-Werror','-ffp-contract=off',
+                '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                '-I'+str(self.work),'-Ipsp/src','-Ipsp/tests',*flags,'psp/tests/shadow_clip.c','-lm','-o',str(exe)],
+                cwd=ROOT,check=True,capture_output=True,text=True)
+            result=subprocess.run([str(exe)],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
+            self.assertIn('checks passed',result.stdout)
+            print(result.stdout,end='')
     def test_sampled_clock_budget_and_profile_reset(self):
         result=subprocess.run([str(self.sampled_exe),str(self.work/'city'),str(self.work/'player')],
                               cwd=ROOT,capture_output=True,text=True)
@@ -99,5 +131,45 @@ class LevelShadows(unittest.TestCase):
                 self.assertEqual(Misc.lib.convert(os.fsencode(gdi),name.encode(),os.fsencode(self.work/name)),0)
             for stage in range(1,7):self.run_probe(self.work/f'shadows{stage}.bin',self.work/'playershadows.bin',stage,1)
         finally:Misc.tearDownClass()
+
+    def test_all_16_authored_animated_proxies(self):
+        assets=os.environ.get('JGR_TEST_ASSETS')
+        if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        exe=self.work/'animated_proxies'
+        subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
+            '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+            '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0',
+            '-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
+            'psp/tests/shadow_proxy.c','psp/src/level_shadow.c','psp/src/charpose.c',
+            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
+            cwd=ROOT,check=True,capture_output=True,text=True)
+        report=os.environ.get('JGR_TEST_SHADOW_REPORT')
+        args=[str(exe),str(Path(assets)/'shadows6.bin'),str(Path(assets)/'playershadows.bin'),str(Path(assets)/'chars.jgc')]
+        if report:args.append(report)
+        result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('models=16',result.stdout);print(result.stdout,end='')
+
+    def test_player_screen_coverage_and_clipping_budget(self):
+        assets=os.environ.get('JGR_TEST_ASSETS')
+        if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        # Source geometry retains its frozen pre-optimization pixel oracle.
+        # Reduced geometry intentionally differs: compare the same new
+        # animated caster with original versus batched GE submission order.
+        for source in (1,0):
+            exe=self.work/f'player_screen_{source}'
+            subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
+                '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1',
+                f'-DJGR_SHADOW_SOURCE_PROXY={source}',
+                '-I'+str(self.work),'-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
+                'psp/tests/shadow_player_screen.c','psp/src/charpose.c',
+                '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
+                cwd=ROOT,check=True,capture_output=True,text=True)
+            args=[str(exe),str(Path(assets)/'shadows6.bin'),str(Path(assets)/'playershadows.bin')]
+            if not source:args.append(str(Path(assets)/'chars.jgc'))
+            result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            self.assertIn('checks passed',result.stdout);print(result.stdout,end='')
 
 if __name__=='__main__':unittest.main()

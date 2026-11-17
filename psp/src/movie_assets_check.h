@@ -28,7 +28,7 @@ static inline int movie_assets_available(int id,const unsigned char *save,char m
     }
     for(unsigned i=0;i<3;i++) {
         snprintf(missing,64,"grf/%c%02u.bin","sml"[i],save[0x3e5+i]);
-        if(save[0x3e5+i]>=34 || !ending_asset_file(missing,(128u<<i)*128*2,NULL,0))return 0;
+        if(save[0x3e5+i]>=34 || !ending_asset_file(missing,graffiti_texture_bytes(i),NULL,0))return 0;
     }
     missing[0]=0;return 1;
 }

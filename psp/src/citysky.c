@@ -4,6 +4,7 @@
 #include "citysky.h"
 #include "player.h"
 #include "sky_me.h"
+#include "fps_profile.h"
 typedef struct {
     const char *file;
     int model[3],nmodels,ntextures,world;
@@ -110,6 +111,12 @@ void citysky_draw(CitySky *sky,const float eye[3],const float planes[6][4],float
     citysky_step(sky,dt);
     if(!sky->visible)return;
     int models[3];float roots[3][16];unsigned count=citysky_roots(sky,eye,models,roots);
-    if(sky_me_draw(&sky->models,models,roots,count,planes))return;
-    for(unsigned i=0;i<count;i++)chars_draw_background(&sky->models,models[i],roots[i],planes);
+#if JGR_FPS_LOGGING
+    unsigned before=sky->models.drawn_tris;
+#endif
+    if(!sky_me_draw(&sky->models,models,roots,count,planes))
+        for(unsigned i=0;i<count;i++)chars_draw_background(&sky->models,models[i],roots[i],planes);
+#if JGR_FPS_LOGGING
+    fps_profile_geometry(FPS_GEOMETRY_SKY,sky->models.drawn_tris-before);
+#endif
 }

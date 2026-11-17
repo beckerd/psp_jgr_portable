@@ -54,6 +54,20 @@ static int prop_me_matches(const PropMeSlot *s,const Chars *c,int ci,const float
         s->job.model==(unsigned)ci && s->job.motion==motion && s->job.frame==frame &&
         !memcmp(s->job.root,root,64) && !memcmp(&s->job.light,scene_light[0],sizeof(CharLight));
 }
+void chars_material_prefetch_retire(const Chars *c,const void *instance)
+{
+    if(!prop_me_slots || !instance)return;
+    for(unsigned i=0;i<2;i++) {
+        PropMeSlot *s=prop_me_slots+i;if(s->owner!=c || s->instance!=instance)continue;
+        /* Invalidate identity immediately, but retain bank ownership and
+           the ticket until completion. A running ME chunk still owns its
+           output buffer; cancellation never waits or recycles that memory. */
+        s->instance=NULL;s->ready=0;
+#if defined(__PSP__) || defined(JGR_TEST_PROP_ME)
+        if(s->ticket)me_queue_cancel(s->ticket);
+#endif
+    }
+}
 int chars_material_prefetch(Chars *c,int ci,const float root[16],int motion,float frame,int submit)
 {
     if(!material_cache_enabled || !material_resident_enabled || !material_cache_instance || !scene_light[0] ||
@@ -102,6 +116,7 @@ int chars_material_prefetch(Chars *c,int ci,const float root[16],int motion,floa
         s->owner=c;s->instance=material_cache_instance;s->revision=material_cache_revision;s->ready=0;
         PropMeJob *j=&s->job;j->bank=*c;j->light=*scene_light[0];memcpy(j->root,root,64);
         j->model=ci;j->motion=motion;j->frame=frame;j->count=count;j->vertices=vertices;j->phase=0;
+        j->bone_mask[0]=j->bone_mask[1]=0;j->geometry_only=0;
         memcpy(j->batches,batches,count*sizeof *batches);memcpy(j->offsets,offsets,count*sizeof *offsets);
         sceKernelDcacheWritebackInvalidateRange(j,s->clean ? offsetof(PropMeJob,mats):sizeof *j);s->clean=1;
         /* chars_load publishes source geometry/motions; the optional load

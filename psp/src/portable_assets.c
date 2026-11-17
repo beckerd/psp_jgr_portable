@@ -316,7 +316,7 @@ static uint32_t metadata_add(uint32_t crc,const struct stat *info,const char *na
     }
     return crc;
 }
-static int walk_manifest(FILE *f,PortableAssetsResult *r,int full,uint32_t *metadata,
+static int verify_manifest(FILE *f,PortableAssetsResult *r,uint32_t *metadata,
                          void (*progress)(unsigned,unsigned,const char *))
 {
     if(fseek(f,0,SEEK_SET) || manifest_header(f,r)<0)return r->status ? r->status:failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
@@ -329,7 +329,7 @@ static int walk_manifest(FILE *f,PortableAssetsResult *r,int full,uint32_t *meta
         if(stat(path,&info)<0 || !S_ISREG(info.st_mode))return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
         if(info.st_size<0 || (uint64_t)info.st_size!=bytes)return failure(r,PORTABLE_ASSETS_SIZE,name);
         stamp=metadata_add(stamp,&info,name);
-        if(full) {
+        {
             FILE *asset=fopen(path,"rb");uint32_t actual;unsigned total;
             if(!asset)return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
             if(setvbuf(asset,NULL,_IONBF,0)){fclose(asset);return failure(r,PORTABLE_ASSETS_IO,name);}
@@ -424,16 +424,17 @@ static int assets_init(PortableAssetsResult *r,
         if(fclose(f))return failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
         assets_ready=1;return 0;
     }
-    if(!result)result=walk_manifest(f,r,0,&metadata,progress);
-    /* Only a successful installer in this process can take this route. Its
-       canonical manifest CRC and every size are still checked above. It has
-       already hashed copied buffers and completed seek-based outputs. */
-    if(!result && verified_install)r->cache_written=(unsigned)seal_write(metadata);
-    else if(!result && !seal_matches(&metadata)) {
-        uint32_t validated=0;r->full_verification=1;
-        result=walk_manifest(f,r,1,&validated,progress);
-        if(!result && validated!=metadata)result=failure(r,PORTABLE_ASSETS_IO,"assets changed during validation");
-        if(!result)r->cache_written=(unsigned)seal_write(metadata);
+    /* jgr_install_run has already hashed every output and checked every
+       published size/type before returning success. Check its canonical
+       manifest here, then commit the receipt without another 1,904 stats.
+       The metadata word is diagnostic only; normal boots trust the receipt. */
+    if(!result && !verified_install) {
+        r->full_verification=1;
+        result=verify_manifest(f,r,&metadata,progress);
+    }
+    if(!result) {
+        r->cache_written=(unsigned)seal_write(metadata);
+        if(!r->cache_written)result=failure(r,PORTABLE_ASSETS_IO,SEAL_NAME);
     }
     if(fclose(f) && !result)result=failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
     if(!result)assets_ready=1;
@@ -442,6 +443,9 @@ static int assets_init(PortableAssetsResult *r,
 int portable_assets_init(PortableAssetsResult *r,
                         void (*progress)(unsigned,unsigned,const char *))
 {return assets_init(r,progress,0);}
+int portable_assets_finish_install(PortableAssetsResult *r,
+                                   void (*progress)(unsigned,unsigned,const char *))
+{return assets_init(r,progress,1);}
 const char *portable_assets_error(int status)
 {
     switch(status) {
@@ -978,7 +982,7 @@ int portable_assets_bootstrap(void)
             screen_background_free();return PORTABLE_ASSETS_IO;
         }
         screen_log("Conversion complete",NULL,installation.total,installation.total,1);
-        status=assets_init(&result,screen_progress,1);
+        status=portable_assets_finish_install(&result,screen_progress);
     }
 #endif
     if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}

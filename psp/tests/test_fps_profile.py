@@ -64,11 +64,17 @@ class FpsProfileTests(unittest.TestCase):
     def test_prop_children_both_passes_latching_and_clock_wrap(self):
         self.run_case('props')
 
+    def test_grind_splits_prefetch_lights_lifts_and_both_sign_passes(self):
+        self.run_case('grind_props')
+
     def test_city_and_effect_details_reconcile_latch_and_reject_invalid_samples(self):
         self.run_case('render_detail')
 
     def test_house_details_sample_one_in_eight_frames_and_preserve_both_passes(self):
         self.run_case('house_detail')
+
+    def test_grind_details_sample_one_in_eight_frames_and_preserve_both_passes(self):
+        self.run_case('grind_detail')
 
     def test_slowest_full_windows_survive_recent_history_wrap(self):
         self.run_case('slow')

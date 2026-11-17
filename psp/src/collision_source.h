@@ -2,9 +2,10 @@
 #define JGR_COLLISION_SOURCE_H
 #include <stddef.h>
 /* World broadphase transcribed from 0b409c / 0b52bc / 0c80e0 /
-   0c814c / 0c831c. No new spatial partition or contact deduplication. */
+   0c814c / 0c831c. Preserve source traversal and contact multiplicity. */
 typedef struct {float low[3];unsigned count;float high[3];unsigned first;} ColPatch;
 #include "collision_items.h"
+#include "collision_subpatch.h"
 typedef struct {unsigned short first,patch;short ymin,ymax;unsigned short mask,key;} ColEntry;
 #define COL_CANDIDATE_CAPACITY 128
 #define COL_CANDIDATE_SLOTS 16
@@ -29,6 +30,7 @@ static void source_overflow_forget(const ColSource *s)
 struct ColSource {
     unsigned nworld,npatch,nentry,bytes;int xmin,xmax,zmin,zmax;
     void *data;unsigned *starts;ColPatch *patches;ColEntry *entries;
+    ColSubpatches *subpatches;
 #ifndef JGR_NO_CANDIDATE_REUSE
     /* Immutable source entries only. Owned by this source bank, so a free
        or replacement also retires the cached lists. No moving providers. */
@@ -41,7 +43,7 @@ static void source_free(ColSource *s)
 #ifndef JGR_NO_CANDIDATE_REUSE
     source_overflow_forget(s);
 #endif
-    free(s->data);free(s);
+    free(s->subpatches);free(s->data);free(s);
 }
 static int source_load(Collision *c,SceUID fd,unsigned offset,unsigned magic,SceOff length)
 {
@@ -148,6 +150,9 @@ typedef struct {
     int original; /* last returned ID came from an authored world patch */
     const ColPatch *item_patch,*item_owner;ColItemProfile *item_profile;
     float item_low[3],item_high[3];int item_rejected;
+    const ColSubpatches *subpatches;
+    const float *sub_low,*sub_high;
+    const float (*sub_bounds)[6];unsigned sub_next;
     /* Snapshot protects an outer walk from callback-issued nested queries. */
     unsigned candidate_at,candidate_count;int candidate_active;
     unsigned short candidates[COL_CANDIDATE_CAPACITY];
@@ -263,12 +268,24 @@ static const ColEntry *source_walk_entry(ColWalk *w)
 static int source_walk_next(ColWalk *w)
 {
     while(!w->source_done) {
-        if(w->first<w->last){w->original=1;w->item_profile=NULL;collision_profile.source_triangles++;return w->first++;}
+        if(w->first<w->last){
+            if(w->sub_bounds && w->first==w->sub_next) {
+                unsigned end=w->first+COL_SUBPATCH_TRIANGLES;if(end>w->last)end=w->last;
+                int outside=source_subpatch_outside(*w->sub_bounds++,w->sub_low,w->sub_high);
+                w->sub_next=end;
+                if(outside){COL_SUBPATCH_SKIPPED(end-w->first);w->first=end;continue;}
+            }
+            w->original=1;w->item_profile=NULL;collision_profile.source_triangles++;return w->first++;
+        }
         while(w->lane<4) {
             unsigned i=w->lane++;if(!(w->lanes&(1u<<i)))continue;
             const ColEntry *e=w->batch[i];const ColPatch *p=w->c->source->patches+e->patch;
             if(w->a && !source_segment_box(p,w->a,w->b))continue;
-            w->first=e->first;w->last=e->first+p->count;break;
+            w->first=e->first;w->last=e->first+p->count;w->sub_bounds=NULL;
+            if(w->subpatches && w->subpatches->first[e->patch]!=65535) {
+                w->sub_bounds=w->subpatches->bounds+w->subpatches->first[e->patch];w->sub_next=w->first;
+            }
+            break;
         }
         if(w->first<w->last)continue;
         const ColPatch *p[4];unsigned n=0;

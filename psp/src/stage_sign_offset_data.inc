@@ -1603,4 +1603,10 @@ static const StageSignSet stage_sign_sets[]={
     {0xff919a5eu,1067,stage3_sign_offsets},
     {0x191cfc97u,130,stage5_sign_offsets},
     {0x9f2e9920u,40,stage6_sign_offsets},
+    {0x56a8465eu,40,stage6_sign_offsets}, /* fixed lighting; verified unchanged sign ranges/aliases */
+    {0x8e236946u,40,stage6_sign_offsets}, /* far street details; verified unchanged sign fronts and aliases */
+    {0x615738f4u,40,stage6_sign_offsets}, /* stronger distant street meshes; unchanged sign ranges */
+    {0x9bc6fc33u,40,stage6_sign_offsets}, /* prepared windows; sign geometry/aliases unchanged */
+    {0xdb07eb9cu,40,stage6_sign_offsets}, /* far facades 703--705 only; sign ranges unchanged */
+    {0x28aa01c6u,40,stage6_sign_offsets}, /* expanded prepared far facades; unchanged sign ranges */
 };

@@ -13,14 +13,20 @@ def fields(line):
 
 def analyze(text):
     lines = text.splitlines()
-    if not lines or not lines[0].startswith('JGR_SAVINGS version=1 '):
-        raise ValueError('Not a version 1 savings capture')
+    if not lines or not lines[0].startswith('JGR_SAVINGS '):
+        raise ValueError('Not a savings capture')
     header = fields(lines[0])
+    focus = header.get('version') == '3' and header.get('profile') in ('grind_focus', 'grind_hotspots') and header.get('stage') == '6'
+    grind = focus or (header.get('version') == '2' and header.get('profile') == 'grind_components' and header.get('stage') == '6')
+    if not grind and not (header.get('version') == '1' and header.get('stage') == '2'):
+        raise ValueError('Unsupported savings profile/version/stage')
     records = {}
     for line in lines[1:]:
+        if not line.strip():
+            continue
         records.setdefault(line.split()[0], []).append(fields(line))
     method, layout, end = (records[k][0] for k in ('METHOD', 'LAYOUT', 'END'))
-    if header['stage'] != '2' or end['complete'] != '1' or end['error'] != '0':
+    if end['complete'] != '1' or end['error'] != '0':
         raise ValueError('Capture incomplete or interrupted; inspect raw partial rows')
     modes = {int(r['id']): r for r in records['MODE']}
     n = len(modes)-1
@@ -34,7 +40,7 @@ def analyze(text):
             'render_us': 'render', 'props_us': 'props', 'city_work': 'city_work'}
     # This version records these established FPS enum layouts. Refuse to
     # attribute columns after a future source change without updating here.
-    if int(layout['cpu']) != 22 or int(layout['player']) != 8 or int(layout['props']) != 9:
+    if int(layout['cpu']) != 22 or int(layout['player']) != 8 or int(layout['props']) not in ((12,) if grind else (9,12)):
         raise ValueError('Unsupported phase layout')
     for i, b in enumerate(blocks):
         expected = 0 if i % 2 == 0 else i//2+1 if i//2 < n else 2*n-i//2
@@ -73,6 +79,35 @@ def analyze(text):
             'observer_ms': int(b['observer_us'])/(1000*samples),
             'fallbacks': int(b['fallbacks']),
         }
+        if grind:
+            geometry = [int(v) for v in b['geometry'].split(',')]
+            if len(geometry) != 7 or any(v < 0 for v in geometry):
+                raise ValueError('Invalid geometry vector')
+            if int(b['city_frames']) or int(b['city_clock_reads']):
+                raise ValueError('Grind profile unexpectedly enabled detailed city timing')
+            b['metrics'].update({
+                'signs_ms': b['props_us'][11]/(1000*samples),
+                'lifts_ms': b['props_us'][10]/(1000*samples),
+                'light_strips_ms': b['props_us'][9]/(1000*samples),
+                # This legacy phase wraps level_shadows_prepare/world as well
+                # as traffic_draw_world; it cannot isolate moving traffic.
+                'traffic_and_shadow_ms': b['props_us'][2]/(1000*samples),
+                'sign_triangles': int(b['sign_triangles'])/samples,
+                'sky_triangles': geometry[0]/samples,
+                'city_near_triangles': geometry[1]/samples,
+                'city_far_triangles': geometry[2]/samples,
+                'lift_triangles': sum(geometry[4:6])/samples,
+                'light_triangles': geometry[6]/samples,
+                'detailed_render_samples': int(b['house_frames']),
+            })
+        if focus:
+            for key, names, divisor in (
+                ('focus_us', ('graph_ms','group_parent_ms','group_AI_ms','attached_ms','sign_queue_ms','sign_import_ms'), 1000*samples),
+                ('focus_work', ('ME_queued','ME_imported','ME_late','ME_busy','ME_unavailable','ME_vertices','CPU_vertices','CPU_bones'), samples)):
+                vector = [int(v) for v in b[key].split(',')]
+                if len(vector) != len(names) or any(v < 0 for v in vector):
+                    raise ValueError('Invalid focus vector')
+                b['metrics'].update({name: value/divisor for name, value in zip(names, vector)})
     normal = [b['metrics'] for b in blocks[::2]]
     baseline = {k: mean(b[k] for b in normal) for k in normal[0]}
     baseline['fps'] = 1000/baseline['elapsed_ms']
@@ -90,23 +125,43 @@ def analyze(text):
             spread = max(stdev(r['cpu_samples_us'])/1000 for r in (a,b,c))
             trials.append({'block': i, 'baseline': reference, 'test': b['metrics'],
                            'saved': delta, 'baseline_drift_ms': drift,
-                           'frame_spread_ms': spread})
+                           'frame_spread_ms': spread,
+                           'elapsed_drift_ms': abs(a['metrics']['elapsed_ms']-c['metrics']['elapsed_ms']),
+                           'elapsed_spread_ms': max(stdev(r['elapsed_samples_us'])/1000 for r in (a,b,c)),
+                           'ge_drift_ms': abs(a['metrics']['ge_wait_ms']-c['metrics']['ge_wait_ms'])})
         savings = [t['saved']['cpu_ms'] for t in trials]
         noise = max(.25, *(t['baseline_drift_ms'] for t in trials),
                     *(t['frame_spread_ms']/math.sqrt(samples) for t in trials))
         stable = min(savings) > noise and abs(savings[0]-savings[1]) <= max(1., .5*abs(mean(savings)))
-        if any(t['test']['fallbacks'] or t['baseline']['fallbacks'] for t in trials):
+        fallback_noise = any(t['test']['fallbacks'] or t['baseline']['fallbacks'] for t in trials)
+        if fallback_noise:
             stable = False
+        frame_savings = [t['saved']['elapsed_ms'] for t in trials]
+        frame_noise = max(.25, *(t['elapsed_drift_ms'] for t in trials),
+                          *(t['elapsed_spread_ms']/math.sqrt(samples) for t in trials))
+        frame_stable = min(frame_savings) > frame_noise and abs(frame_savings[0]-frame_savings[1]) <= max(1., .5*abs(mean(frame_savings)))
+        ge_savings = [t['saved']['ge_wait_ms'] for t in trials]
         rows.append({'mode': mode, 'name': modes[mode]['name'], 'kind': modes[mode]['kind'],
                      'cpu_saved_ms': mean(savings), 'repeat_range_ms': [min(savings), max(savings)],
                      'noise_indicator_ms': noise,
+                     'pedestrian_fallbacks_present': fallback_noise,
+                     'elapsed_saved_ms': mean(t['saved']['elapsed_ms'] for t in trials),
+                     'frame_repeat_range_ms': [min(frame_savings), max(frame_savings)],
+                     'frame_noise_indicator_ms': frame_noise,
+                     'frame_repeatable_signal': frame_stable,
+                     'ge_wait_saved_ms': mean(ge_savings),
+                     'ge_positive_in_both_repeats': min(ge_savings) > 0,
+                     'positive_in_both_repeats': min(savings) > 0,
                      'repeatable_signal': stable, 'trials': trials})
-    rows.sort(key=lambda r: (r['kind'] != 'candidate', -r['cpu_saved_ms']))
-    return {'build': header['build'], 'baseline': baseline,
+    rows.sort(key=lambda r: (r['kind'] != 'candidate', -r['elapsed_saved_ms'], -r['cpu_saved_ms']))
+    return {'build': header['build'], 'profile': header.get('profile', 'kogane'), 'baseline': baseline,
             'cpu_reduction_to_33_33ms': max(0., baseline['cpu_ms']-1000/30),
             'limits': 'CPU wall-time target is a screening threshold, not a guarantee of 30 FPS. '
-                      'Live actors evolve; inspect neighboring baselines and both repeats. '
+                      'Live actors evolve; inspect neighboring baselines and both repeats. Pedestrian CPU fallbacks flag a noisy capture. '
                       'Removal tests bound only the omitted visual work; simulation remains. '
+                      'CPU and frame signals are independent; GE wait is residual queue drain, not total GPU time. '
+                      'Focus viewport controls shrink the image without upscale and leave the 8888 framebuffer unchanged. '
+                      'The CPU-reference mode disables only prepared-sign ME jobs: negative savings favor ME. '
                       'Do not add savings from separate modes. Stationary-view gains need a moving playtest.',
             'results': rows}
 
@@ -123,11 +178,10 @@ def main():
     print(f"Baseline: {b['fps']:.2f} FPS, {b['cpu_ms']:.2f} ms CPU, {b['ge_wait_ms']:.2f} ms GE wait; "
           f"{b['ticks_per_frame']:.2f} ticks/frame")
     print(f"CPU reduction to 33.33 ms: {result['cpu_reduction_to_33_33ms']:.2f} ms (not an FPS promise)")
-    print('Kind       Test                            CPU saved   Repeat range    Signal')
+    print('Kind       Test                                CPU saved   Frame saved    GE wait saved  CPU / frame signal')
     for r in result['results']:
-        low, high = r['repeat_range_ms']
-        print(f"{r['kind']:10} {r['name']:31} {r['cpu_saved_ms']:7.2f} ms {low:6.2f}..{high:6.2f}  "
-              f"{'repeatable' if r['repeatable_signal'] else 'uncertain/no saving'}")
+        print(f"{r['kind']:10} {r['name']:35} {r['cpu_saved_ms']:7.2f} ms {r['elapsed_saved_ms']:7.2f} ms {r['ge_wait_saved_ms']:7.2f} ms  "
+              f"{'yes' if r['repeatable_signal'] else 'no'} / {'yes' if r['frame_repeatable_signal'] else 'no'}")
     print(result['limits'])
 
 

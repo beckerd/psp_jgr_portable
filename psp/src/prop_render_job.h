@@ -10,6 +10,11 @@ typedef struct {float u,v;unsigned color;float x,y,z;} PropMeVertex;
 typedef struct {
     Chars bank;CharLight light;float root[16],frame;int motion;unsigned model;
     unsigned batches[PROP_ME_BATCHES],offsets[PROP_ME_BATCHES],count,vertices;
+    /* Zero retains the ordinary whole-model path. Prepared sign geometry
+       supplies only the vertex owners and their ancestors. */
+    unsigned bone_mask[2];
+    /* Prepared signs retain offline colors/UVs; only positions change. */
+    unsigned geometry_only;
     /* Worker-owned after publication, including all intermediate scratch. */
     unsigned phase,bone,batch,vertex;
     CharSampleCursor cursor;SourceNormalPalette palette;

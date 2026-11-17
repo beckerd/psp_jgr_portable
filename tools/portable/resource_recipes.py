@@ -15,6 +15,8 @@ def recipes():
         'grf_names.txt':(46,'decompile/afs/E_MARKEDIT/001_markeditdat.bin',(0x8c900000,4,102,0)),
         'grf_desc.txt':(46,'decompile/afs/E_MARKEDIT/001_markeditdat.bin',(0x8c900000,8,204,0)),
     }
+    for i in range(34):
+        r[f'grf/l{i:02d}.bin']=(48,f'decompile/afs/U_GRF/{i+5:03d}_grfl{i:02d}.bin',(0,0,0,0))
     # Original character-to-source mapping already used by result_camera_assets.
     models=(4,6,3,2,1,7,10,0,15,8,13,11,12,5,9,14)
     lines=(ROOT/'decompile/chars_spec.txt').read_text().splitlines()

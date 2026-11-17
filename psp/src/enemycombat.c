@@ -1,4 +1,5 @@
 #include "enemycombat.h"
+#include "gang_cost.h"
 #include "player_body.h"
 #include "traffic_contact.h"
 #if JGR_PORTABLE_ASSETS
@@ -30,12 +31,14 @@ static unsigned random15(void *context)
 {EnemyCombatWorld *w=context;w->random=w->random*0x41c64e6du+0x3039u;return (w->random>>16)&32767;}
 static int probe(void *context,const float *a,const float *b,unsigned mask,float *point,float *normal)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_OBSTACLE);
     EnemyCombatWorld *w=context;ColHit h;
     if(!col_probe(w->collision,a,b,mask,&h))return 0;
     memcpy(point,h.p,12);memcpy(normal,h.n,12);return 1;
 }
 static int body_contact(EnemyCombatWorld *w,const float *point,float radius)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     Player *p=w->player;if(!p || p->health<=0 || p->reset_query || p->damage_invincible)return -1;
     float reach=player_body_reach(p)+radius;
     if(isfinite(reach) && (fabsf(point[0]-p->x)>reach || fabsf(point[1]-p->y)>reach || fabsf(point[2]-p->z)>reach))return -1;
@@ -54,6 +57,7 @@ static int shot_hit(void *context,const float *origin,int kind)
 }
 static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *previous,float radius,int attribute)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     Player *p=w->player;
     if(body_contact(w,point,radius)<0)return 0;
     float matrices[20][16],spheres[20][4],other[4]={point[0],point[1],point[2],radius};
@@ -89,6 +93,7 @@ static int actor_contact(void *context,const float *point,const float *previous,
    attributes 23/22. A broadphase avoids player posing for distant cops. */
 static int police_contact(void *context,const void *member,SourceActorContact *out)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;const GangMember *m=member;
     if(!p || p->health<=0 || p->reset_query)return 0;
     float dx=p->x-m->pos[0],dy=p->y-m->pos[1],dz=p->z-m->pos[2];
@@ -138,6 +143,7 @@ static int police_contact(void *context,const void *member,SourceActorContact *o
    38 (1cf760/1cf77c/1cf798). The authored root includes the spray lean. */
 static int rival_contact(void *context,const void *actor)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;const Gang *g=actor;
     if(!p || p->health<=0 || p->reset_query)return 0;
     float reach=player_body_reach(p)+18.f;
@@ -161,6 +167,7 @@ static int rival_contact(void *context,const void *actor)
    player invulnerability. Animated body spheres supply next-tick feedback. */
 static int beam_contact(void *context,const float *a,const float *b,float radius)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;if(!p || p->reset_query)return 0;
     float position[3]={p->x,p->y,p->z},reach=player_body_reach(p)+radius;
     for(int k=0;k<3;k++)if(position[k]<fminf(a[k],b[k])-reach || position[k]>fmaxf(a[k],b[k])+reach)return 0;
@@ -178,6 +185,7 @@ static int beam_contact(void *context,const float *a,const float *b,float radius
    Test the player's contact body only; this is the source 6a reaction. */
 static int sniper_contact(void *context,const void *actor)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;const Gang *g=actor;
     if(!p || p->health<=0 || p->reset_query)return 0;
     float reach=player_body_reach(p)+21.f;
@@ -203,6 +211,7 @@ static int sniper_contact(void *context,const void *actor)
 }
 static int member_obstacle(void *context,const float *before,const float *after,float *normal,float height)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_OBSTACLE);
     EnemyCombatWorld *w=context;if(!w->collision)return 0;
     float a[3]={before[0],before[1]+height,before[2]},b[3]={after[0],after[1]+height,after[2]};
     ColHit hit;if(!col_probe(w->collision,a,b,2,&hit))return 0;
@@ -220,6 +229,7 @@ static int rival_floor_accept(const ColTri *t,const float *n,const void *context
 {(void)n;(void)context;return !rival_wall_type(t->surf);}
 static void rival_terrain(void *context,const float *before,const float *pending,RivalTerrain *out)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_FLOOR);
     EnemyCombatWorld *w=context;memset(out,0,sizeof *out);if(!w->collision)return;
     float a[3]={before[0],before[1]+3.f,before[2]},b[3]={pending[0],pending[1]-1.f,pending[2]};
     ColHit hit;if(!col_probe(w->collision,a,b,99,&hit))return;
@@ -242,6 +252,7 @@ static void police_aim(void *context,int ticks,float *out)
 }
 static int police_floor(void *context,const float *before,const float *after,unsigned flags,float *height)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_FLOOR);
     EnemyCombatWorld *w=context;if(!w->collision)return 0;
     /* 0749c4: previous feet +3 -> pending feet -1 (lunges end at feet).
        No long downward cast, and a miss must actually let the officer fall. */

@@ -44,6 +44,12 @@ enum { FPS_RENDER_PICKUPS,FPS_RENDER_PLAYER_FX,FPS_RENDER_RIVAL_MIST,
        FPS_RENDER_HOUSE_MATERIAL,FPS_RENDER_HOUSE_SKIN,FPS_RENDER_HOUSE_SORT,FPS_RENDER_HOUSE_CLIP,
        FPS_RENDER_HOUSE_CACHE,FPS_RENDER_DETAILS };
 #define FPS_HOUSE_SAMPLE_PERIOD 8u
+/* Emitted triangles, after clipping, in both material passes. City near
+   includes geometry with no alternate LOD. These families are disjoint;
+   the historical city_triangles field may also include later shared props. */
+enum { FPS_GEOMETRY_SKY,FPS_GEOMETRY_CITY_NEAR,FPS_GEOMETRY_CITY_FAR,
+       FPS_GEOMETRY_CITY_UNCLASSIFIED,FPS_GEOMETRY_LIFT_NEAR,
+       FPS_GEOMETRY_LIFT_FAR,FPS_GEOMETRY_LIGHTS,FPS_GEOMETRY_GROUPS };
 enum { FPS_CITY_DRAWS,FPS_CITY_TEXTURES,FPS_CITY_FAST_TRIANGLES,FPS_CITY_TESTED_TRIANGLES,
        FPS_CITY_CLIPPED_VERTICES,FPS_CITY_CLASSIFIED_VERTICES,FPS_CITY_CACHED_CALLS,
        FPS_CITY_JOINED_DRAWS,FPS_CITY_BASE_WORK,FPS_CITY_PLAN_QUERIES=FPS_CITY_BASE_WORK,FPS_CITY_PLAN_HITS,FPS_CITY_PLAN_BUILDS,
@@ -53,6 +59,7 @@ enum { FPS_CITY_DRAWS,FPS_CITY_TEXTURES,FPS_CITY_FAST_TRIANGLES,FPS_CITY_TESTED_
 enum { FPS_PROP_REMAINDER,FPS_PROP_PLACED,FPS_PROP_TRAFFIC,
        FPS_PROP_DOORS_BARRIERS,FPS_PROP_OTHER_SCENERY,FPS_PROP_COMBAT,
        FPS_PROP_KOGANE_HOUSE,FPS_PROP_KOGANE_COVER,FPS_PROP_STREET,
+       FPS_PROP_GRIND_LIGHTS,FPS_PROP_GRIND_LIFTS,FPS_PROP_GRIND_SIGNS,
        FPS_PROP_PHASES };
 typedef struct {unsigned previous,epoch;} FpsPlayerScope;
 typedef struct {unsigned frame;int zone;float position[3],eye[3],forward_x,forward_z;} FpsProfileScene;
@@ -70,7 +77,8 @@ typedef struct {
     uint64_t prop_us[FPS_PROP_PHASES];
     unsigned player_ticks,player_tick_frames,player_zero_tick_frames,player_multi_tick_frames,player_max_ticks;
     unsigned frames,worst_us,over_50ms,over_100ms,ped_jobs,ped_fallbacks;
-    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
+    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles,grind_sign_triangles;
+    unsigned geometry_triangles[FPS_GEOMETRY_GROUPS];
     uint64_t traffic_wait_us;
     unsigned traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
 } FpsProfileTotal;
@@ -130,6 +138,8 @@ void fps_profile_city_detail(const CityTiming *,const unsigned work[FPS_CITY_WOR
    resets; tick_frames is the denominator, not all gameplay frames. */
 void fps_profile_player_ticks(unsigned ticks);
 void fps_profile_scene(const FpsProfileScene *,unsigned pedestrians,unsigned city_triangles,unsigned sky_drawn,unsigned sky_cpu);
+void fps_profile_grind_triangles(unsigned submitted);
+void fps_profile_geometry(unsigned group,unsigned submitted);
 /* Main thread only. Context is latched with its submitted display list,
    never inferred from the next frame's gameplay/menu state. */
 void fps_profile_gameplay(unsigned stage,int active);

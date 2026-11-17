@@ -138,6 +138,7 @@ typedef struct {
  uint16_t *remap;unsigned char *used;JgrJgcTexture *tex;
  double low[3],high[3],*points;unsigned npoints,capacity;unsigned root_list;
  unsigned city,ground;const double *post,*lighting;
+ JgrModelLight fixed_light;unsigned fixed_light_enabled;
  unsigned char *node_flags;
  Owner *owners;unsigned nowners,owner_capacity,record,object_flags,force_list,near_objects;
  Origin *origins;unsigned origin_capacity;uint32_t root;unsigned origin_kind;
@@ -151,6 +152,27 @@ static int words(FILE *f,const uint32_t *p,unsigned n){unsigned char b[4];while(
 static int valid_code(Stage *s,uint32_t a,unsigned n){return a>=EB && a-EB<=s->exe.size && n<=s->exe.size-(a-EB);}
 static int valid_data(Stage *s,uint32_t a,unsigned n){return a>=SB && a-SB<=s->source.size && n<=s->source.size-(a-SB);}
 static uint32_t ew(Stage *s,uint32_t a){return valid_code(s,a,4)?word(s->code+(a-EB)):0;}
+/* Grind Square's 0f3aac -> 0c39e0 installs the same normal light in every
+ * sector. Decode and verify that invariant from the user's executable.
+ * Only fixed city placements use it; movable object and neon banks keep
+ * their own draw policies. No normals or light state are added to JGS. */
+static int fixed_city_light(Stage *s)
+{
+ if(s->stage!=6 || s->city!=2)return 0;
+ const uint32_t table=0x8c2018a4;const unsigned sectors=81,stride=32;
+ if(!valid_code(s,table,sectors*stride))return -1;
+ const unsigned char *row=s->code+(table-EB);
+ for(unsigned i=1;i<sectors;i++)if(memcmp(row,row+i*stride,stride))return -1;
+ double values[8];
+ for(unsigned i=0;i<8;i++){uint32_t bits=word(row+i*4);float value;memcpy(&value,&bits,4);if(!isfinite(value))return -1;values[i]=value;}
+ double length=0;
+ for(unsigned i=0;i<3;i++){
+  if(values[i]<0 || values[i]>1)return -1;
+  s->fixed_light.rgb[i]=values[i];s->fixed_light.direction[i]=values[i+3];length+=values[i+3]*values[i+3];
+ }
+ if(length<=0 || !isfinite(length) || values[6]<0 || values[6]>1 || values[7]<0 || values[7]>1)return -1;
+ s->fixed_light.diffuse=values[6];s->fixed_light.ambient=values[7];s->fixed_light_enabled=1;return 0;
+}
 static int stage_pointer(uint32_t a){return a>=SB && a<SB+0x400000 && !(a&3);}
 static int record_pointer(Stage *s,uint32_t a){return !(a&3) && valid_code(s,a,8) && valid_code(s,ew(s,a),1) && ew(s,a+4)>0 && ew(s,a+4)<=64;}
 static int list_id(Stage *s,uint32_t address,int create)
@@ -289,11 +311,19 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  unsigned list=s->root_list;for(unsigned i=0;!s->force_list&&i<s->nnodes;i++)if(s->nodes[i].node==node->address){list=s->nodes[i].list;break;}
  uint16_t map[128];for(unsigned i=0;i<128;i++)map[i]=(list<s->nlists && i<s->lists[list].count && s->lists[list].map[i]!=0xffff)?s->lists[list].map[i]:s->ntex;
  JgrModelOptions o;jgr_model_options_default(&o);o.owner=-1;o.cache_vertices=0;o.texture_count=s->ntex+1;o.texture_map=map;o.texture_slots=128;memcpy(o.matrix,matrix,sizeof o.matrix);
- /* World banks retain authored material/vertex colours. Normal-based
-  * lighting is a character conversion policy, never a city/prop bake. */
+ /* Preserve authored vertex colours and ignore-light materials. The fixed
+  * Grind Square city light is evaluated once in world space by the model
+  * converter, including each placement and node's rotation/scale. */
  o.light=0;
+ if(s->fixed_light_enabled){o.light=1;o.baked_light=&s->fixed_light;o.scaled_light_normals=1;o.global_light_rgb=1;}
  if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.post_matrix=s->post;}
  if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;
+ /* Only the far street-detail bank in Grind Square. The two authored
+    reduced source props (4/5), near meshes and building LODs stay exact. */
+ if(s->final_city && s->stage==6 && s->object_flags==2 && s->record && s->record<=s->nowners){
+  const Placement *p=&s->owners[s->record-1].place;
+  if(p->category==2 && p->pid!=4 && p->pid!=5)o.far_mesh_error=4.;
+ }
  if(s->city==4){o.light=0;o.source_material=1;o.baked_light=NULL;}
  double lm[16];if(s->lighting){jgr_model_multiply(lm,s->lighting,matrix);o.light_matrix=lm;}
  unsigned first=s->batches;s->npoints=0;
@@ -361,10 +391,12 @@ static int stream(FILE *from,FILE *to)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;size_t n;while((n=fread(b,1,sizeof b,from)))if(fwrite(b,1,n,to)!=n)return -1;return ferror(from)?-1:0;}
 static int stream_bytes(FILE *from,FILE *to,unsigned count)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;while(count){unsigned n=count<sizeof b?count:sizeof b;if(fread(b,1,n,from)!=n||fwrite(b,1,n,to)!=n)return -1;count-=n;}return 0;}
+#include "portable_grind_city.inc"
 static int finish(Stage *s,FILE *out)
 {
  jgr_stage_stats_phase(JGR_STAGE_PHASE_TEXTURE);
  for(unsigned i=0;i<=s->ntex;i++)if(s->used[i]&&s->remap[i]==0xffff&&write_texture(s,i))return -1;
+ if(grind_city_prepare(s))return -1;
  jgr_stage_stats_phase(JGR_STAGE_PHASE_ASSEMBLY);
  unsigned sizes[6]={s->textures*16,s->objects*32,s->batches*16,s->vertices*24,s->indices*2,0};uint32_t offsets_[6];unsigned cursor=80;
  for(unsigned i=0;i<6;i++){offsets_[i]=cursor;if(sizes[i]>0x70000000-cursor)return -1;cursor=(cursor+sizes[i]+15)&~15u;}
@@ -377,7 +409,7 @@ static int finish(Stage *s,FILE *out)
  if(pad(out,offsets_[0]))return -1;
  for(unsigned i=0;i<s->textures;i++){JgrJgcTexture *t=s->tex+i;unsigned char r[16]={t->width,t->width>>8,t->height,t->height>>8,t->flags,0,0,0};encode(r+8,offsets_[5]+t->clut);encode(r+12,offsets_[5]+t->pixels);if(fwrite(r,1,16,out)!=16)return -1;}
  if(pad(out,offsets_[1])||stream_bytes(s->sections[0],out,s->objects*32)||pad(out,offsets_[2])||fseek(s->sections[1],0,SEEK_SET))return -1;
- for(unsigned i=0;i<s->batches;i++){unsigned char r[16];if(fread(r,1,16,s->sections[1])!=16)return -1;unsigned tex=r[12]|r[13]<<8,flags=r[14]|r[15]<<8;unsigned mapped=tex==0xffff?0:s->remap[tex];if(tex!=0xffff&&s->tex[mapped].flags)flags|=1;r[12]=mapped;r[13]=mapped>>8;r[14]=flags;r[15]=flags>>8;if(fwrite(r,1,16,out)!=16)return -1;}
+ for(unsigned i=0;i<s->batches;i++){unsigned char r[16];if(fread(r,1,16,s->sections[1])!=16)return -1;unsigned tex=r[12]|r[13]<<8,flags=r[14]|r[15]<<8;unsigned mapped=tex==0xffff?0:s->remap[tex];if(tex!=0xffff&&s->tex[mapped].flags&&!(s->stage==6&&s->final_city))flags|=1;r[12]=mapped;r[13]=mapped>>8;r[14]=flags;r[15]=flags>>8;if(fwrite(r,1,16,out)!=16)return -1;}
  int result=pad(out,offsets_[3])||stream(s->sections[2],out)||pad(out,offsets_[4])||stream(s->sections[3],out)||pad(out,offsets_[5])||stream(s->sections[5],out)?-1:0;
 #if JGR_STAGE_STATS
  if(!result){uint64_t bytes=offsets_[5];if(s->textures){JgrJgcTexture *last=s->tex+s->textures-1;bytes+=last->pixels+last->width*last->height;}stage_stats.output_bytes+=bytes;}
@@ -637,6 +669,7 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  if(!s.code||!s.data||!s.packs||!s.lists||!s.nodes||!s.used||!s.remap||!s.tex||!s.model)goto done;
  memset(s.remap,255,(MAX_TEX+1)*2);
  if(jgr_disc_read(disc,&s.exe,0,s.code,s.exe.size)||jgr_disc_read(disc,&s.source,0,s.data,s.source.size)||textures(&s))goto done;
+ if(fixed_city_light(&s))goto done;
  if(jgr_disc_view_begin(disc,&source_view,&s.source,s.data,s.source.size))goto done;
  if(tunnel){
   tunnel->valid=1;

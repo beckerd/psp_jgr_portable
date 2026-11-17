@@ -1,18 +1,18 @@
 #ifndef JGR_STAGE_TEXTURE_PACK_H
 #define JGR_STAGE_TEXTURE_PACK_H
 #include <string.h>
-/* JGM2's eight-byte per-texture storage plan. Images retain every decoded
+/* JGM2/3's eight-byte per-texture storage plan. Images retain every decoded
    colour: T4 is admitted only when base and authored mips use <=16 indices.
    T8 keeps its original indices; palettes contain their complete used prefix. */
 typedef struct {
     unsigned short palette_bytes;
-    unsigned char packed4,levels;
+    unsigned char packed4,levels; /* 0=T8, 1=T4, 2=RGBA8888 (JGM3). */
     unsigned base_key;
 } StageTextureLayout;
 static inline unsigned stage_texture_stride(unsigned w,int packed4)
-{return packed4 && w<32 ? 32:w;}
+{unsigned minimum=packed4==1 ? 32:packed4==2 ? 4:16;return w<minimum ? minimum:w;}
 static inline unsigned stage_texture_image_bytes(unsigned w,unsigned h,int packed4)
-{return stage_texture_stride(w,packed4)*h/(packed4 ? 2:1);}
+{return stage_texture_stride(w,packed4)*h*(packed4==2 ? 4:1)/(packed4==1 ? 2:1);}
 static inline unsigned stage_texture_storage(const StageTextureLayout *p,unsigned w,unsigned h)
 {
     unsigned n=p->palette_bytes;

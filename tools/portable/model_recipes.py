@@ -22,7 +22,7 @@ OPERATION = 30
 MAX_ROWS = 4096
 ALLOWED_OPTIONS = {'motions', 'lod', 'texmax', 'toon', 'nolight', 'source-material',
                    'source-environment', 'keep-textures', 'texwhite', 'compact', 'mesh-only',
-                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'city-palette', 'output-lighting', 'face-spray', 'face-surface', 'face-expression', 'shared-cast'}
+                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'city-palette', 'output-lighting', 'face-spray', 'face-surface', 'face-expression', 'shared-cast', 'texture-axis-cap'}
 
 
 def source_name(name):
@@ -70,6 +70,7 @@ def recipe(specs, options=None):
     global_flags |= 256 if 'original-culling' in options else 0
     global_flags |= 512 if 'body-before-decal' in options else 0
     global_flags |= 16384 if 'shared-cast' in options else 0
+    global_flags |= 32768 if 'texture-axis-cap' in options else 0
     global_flags |= 1024 if 'output-lighting' in options else 0
     global_flags |= 2048 if 'face-spray' in options else 4096 if 'face-surface' in options else 8192 if 'face-expression' in options else 0
     defaults = (0 if 'nolight' in options else 1) | (2 if 'toon' in options else 0)
@@ -111,9 +112,12 @@ def recipe(specs, options=None):
                 extra[key] = value
             else:
                 positional.append(part)
-        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'shadow', 'palette', 'texcap', 'collision-tree'}:
+        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'shadow', 'palette', 'texcap', 'collision-tree', 'far-detail'}:
             raise ValueError('Unsupported row option; texmap arrays require source reader instructions')
         flags = defaults | (4 if extra.get('material') == '1' else 0)
+        if 'far-detail' in extra:
+            if extra['far-detail'] != '1':raise ValueError('Invalid far detail selector')
+            flags |= 1024
         if 'collision-tree' in extra:
             if extra['collision-tree']!='1':raise ValueError('Invalid collision tree selector')
             flags|=512
@@ -186,6 +190,27 @@ def recipe(specs, options=None):
     block = HEADER.pack(MAGIC, 1, ROW.size, len(rows), cap, global_flags, 0)+b''.join(rows)+tails
     return dict(operation=OPERATION, source=first_source, args=(0, 0, 0, 0), block=block,
                 specs=specs, options=options)
+
+
+def grind_sign_recipe(exe):
+    """Original 0f5134 motion assignments and 0f5adc active sign cases."""
+    word = lambda address: struct.unpack_from('<I', exe, address-0x8c010000)[0]
+    types = (12,14,15,16,17,18,19,20,21,22,23,24,26,27,28,29,30,31,32,33)
+    motion_literals = dict(zip((14,15,16,18,20,21,22,23,24,26,27,28,29,30,31,33),
+        (0x8c0f52bc,0x8c0f52cc,0x8c0f52dc,0x8c0f52fc,0x8c0f531c,0x8c0f532c,
+         0x8c0f5104,0x8c0f5108,0x8c0f510c,0x8c0f5110,0x8c0f5114,0x8c0f5118,
+         0x8c0f511c,0x8c0f5120,0x8c0f5124,0x8c0f5128)))
+    rows = []
+    for kind in types:
+        motion = word(motion_literals[kind]) if kind in motion_literals else 0
+        # UV signs keep their source clock; these three also have useful
+        # authored far meshes, selected by the PSP's distance adapter.
+        for lod in range(2 if motion or kind in (12,17,32) else 1):
+            roots, lists = ((0x8c20b37c,0x8c20b40c),(0x8c20b49c,0x8c20b52c))[lod]
+            rows.append(f'sign{kind}_{lod}:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:'
+                f'0,0,0,0:rawat:8cb00000:{word(roots+kind*4):x}:{motion:x}:mot={int(bool(motion))}:'
+                f'lighting={2 if kind==19 else 1}:texbinding=1,8c010000,8c219698,{word(lists+kind*4):x},8c800000,0')
+    return recipe(rows, {'motions':1,'texmax':512,'source-material':1,'source-environment':1,'keep-textures':'mapped'})
 
 
 def recipes(tree=None):
@@ -302,6 +327,7 @@ def movie_recipes(tree):
                        'texmax': movie['texture_max']}
             if movie.get('texture_max_overrides'):
                 options['texmax-overrides'] = ','.join(f'{index}:{cap}' for index, cap in movie['texture_max_overrides'].items())
+            if movie['movie']==1:options.update({'texmax-overrides':'16:256','texture-axis-cap':1})
             jobs[f"movie{movie['movie']:02d}.jgc"] = recipe(rows, options)
         return jobs
     finally:
@@ -464,8 +490,9 @@ def additional_recipes(tree):
         for lod,(rt,tt) in enumerate(((0x8c20b37c,0x8c20b40c),(0x8c20b49c,0x8c20b52c))):
             root,tl=eu(rt+40),eu(tt+40)
             rows.append(f'lift{lod}:afs/STAGE6/000_st6dat.bin:{tex}:0,0,0,0:rawat:8cb00000:{root:x}:8cc7e208:'
-                        f'texbinding=1,8c010000,8c219698,{tl:x},8c800000,0:lighting=1:cull=none')
+                        f'texbinding=1,8c010000,8c219698,{tl:x},8c800000,0:lighting=1:cull=none'+(':far-detail=1' if lod else ''))
         jobs['grind_lifts.jgc']=recipe(rows,{'motions':1,'texmax':512,'source-material':1,'source-environment':1})
+        jobs['grind_signs.jgc']=grind_sign_recipe((dec/'extracted/1ST_READ.BIN').read_bytes())
         for output,dat,tex,roots,motions,names,options in (
             ('title.jgc','afs/U_TITLE/000_titledat.bin','afs/U_TITLE/001_titletxr.bin',
              [4+4*i for i in range(4)],[20+4*i for i in range(4)],[f'T{i}' for i in range(4)],

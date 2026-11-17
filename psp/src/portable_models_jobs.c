@@ -149,7 +149,7 @@ typedef struct {
 typedef struct PreparedTexture PreparedTexture;
 typedef struct {
     JgrJgcBuild *build;PreparedTexture *prepared;
-    JgrDisc *disc;TextureBank *banks;unsigned count,total,white,sector_tail,legacy;
+    JgrDisc *disc;TextureBank *banks;unsigned count,total,white,sector_tail,legacy,axis_cap;
     uint16_t *caps;unsigned char *used_caps;
     unsigned stage;JgrDiscFile exe;unsigned char *code;
 } Textures;
@@ -380,7 +380,7 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
     if(!plan || bytes<32 || bytes>MAX_BLOCK || offset>UINT32_MAX-bytes || (saved=ftell(plan))<0)return -1;
     if(read_plan(plan,offset,header,32) || memcmp(header,"JGRJGC1\0",8) || word(header+8)!=1 || word(header+12)!=ROW_BYTES || word(header+28))goto done;
     unsigned count=word(header+16),cap=word(header+20),flags=word(header+24);
-    if(!count || count>4096 || count>(bytes-32)/ROW_BYTES || cap<16 || cap>512 || (cap&(cap-1)) || (flags&~32766u) || (flags&24u)==24u)goto done;
+    if(!count || count>4096 || count>(bytes-32)/ROW_BYTES || cap<16 || cap>512 || (cap&(cap-1)) || (flags&~65534u) || (flags&24u)==24u)goto done;
     if((flags&14336u) && (count!=1 || ((flags&14336u)&((flags&14336u)-1))))goto done;
     uint32_t tail=32+count*ROW_BYTES;
     for(unsigned i=0;i<count;i++){
@@ -388,7 +388,7 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
         model_source_count(usage,row);
         for(unsigned k=0;k<4;k++){uint32_t bits=word(row+592+4*k);float value;memcpy(&value,&bits,4);if(!isfinite(value))goto done;}
         uint32_t p[20];for(unsigned k=0;k<20;k++)p[k]=word(row+PARAM_AT+4*k);
-        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~1023u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
+        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~2047u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
         if(p[12]>3 || p[17]>4 || p[19]>MAX_TEXTURES || (i && p[19]))goto done;
         if(!p[12])for(unsigned k=13;k<18;k++)if(p[k])goto done;
         if(p[12] && (p[7]!=UINT32_MAX || !p[0]))goto done;
@@ -593,7 +593,9 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
     uint32_t payload_at=at+pvr+16;if(size>b->source.size-payload_at)size=b->source.size-payload_at;
     unsigned cap=all->caps[index]?all->caps[index]:b->cap;
     if(all->caps[index])all->used_caps[index]=1;
-    unsigned w=sw,h=sh;while(w>cap || h>cap){w/=2;h/=2;}if(w<16)w=16;if(h<8)h=8;
+    unsigned w=sw,h=sh;if(all->axis_cap && all->caps[index]){if(w>cap)w=cap;if(h>cap)h=cap;}
+    else while(w>cap || h>cap){w/=2;h/=2;}
+    if(w<16)w=16;if(h<8)h=8;
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
@@ -656,7 +658,9 @@ static PreparedTexture *prepare_texture_impl(Textures *all,unsigned index)
     if(size>b->source.size-payload_at)size=b->source.size-payload_at;
     unsigned cap=all->caps[index]?all->caps[index]:b->cap,w=sw,h=sh;
     if(all->caps[index])all->used_caps[index]=1;
-    while(w>cap || h>cap){w/=2;h/=2;}if(w<16)w=16;if(h<8)h=8;
+    if(all->axis_cap && all->caps[index]){if(w>cap)w=cap;if(h>cap)h=cap;}
+    else while(w>cap || h>cap){w/=2;h/=2;}
+    if(w<16)w=16;if(h<8)h=8;
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
@@ -786,7 +790,7 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
     if(!disc || !directory || !*directory || !output || model_recipe_validate(plan,offset,bytes,&source_usage) || read_plan(plan,offset,header,32)){model_failure(errno);return -1;}
     model_step("allocate texture banks",0);
     if(lighting_output && (lighting_output==output || word(header+24)!=16384)){errno=EINVAL;model_failure(errno);return -1;}
-    textures.banks=calloc(MAX_BANKS,sizeof *textures.banks);if(!textures.banks){model_failure(errno);return -1;}textures.white=!!(word(header+24)&4);textures.sector_tail=!!(word(header+24)&32);textures.legacy=!!(word(header+24)&128);
+    textures.banks=calloc(MAX_BANKS,sizeof *textures.banks);if(!textures.banks){model_failure(errno);return -1;}textures.white=!!(word(header+24)&4);textures.sector_tail=!!(word(header+24)&32);textures.legacy=!!(word(header+24)&128);textures.axis_cap=!!(word(header+24)&32768);
     textures.caps=calloc(MAX_TEXTURES,sizeof *textures.caps);textures.used_caps=calloc(MAX_TEXTURES,1);
     MODEL_STATISTICS(model_statistics.jobs++);
     if(!textures.caps || !textures.used_caps)goto done;
@@ -822,6 +826,7 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         c.motion_count=p[3];c.base=p[1];c.root=p[2];c.model.texture_base=tb->first;c.model.texture_count=textures.stage?textures.total:tb->count;
         c.model.light=!!(p[8]&1);c.model.toon=!!(p[8]&2);c.model.source_material=!!(p[8]&4);c.model.source_environment=!!(p[8]&8);c.force_alpha=!!(p[8]&16);c.force_two_sided=!!(p[8]&32);c.model.source_lighting=p[9];c.effect_blend=p[10];
         c.model.shadow_lift=p[8]&128?0.35:p[8]&256?0.45:0;
+        c.model.far_mesh_error=p[8]&1024?1.5:0;
         model_step("prepare lighting",i);
         if(p[8]&64){
             if(!light_loaded){if(jgr_model_baked_light(disc,&light))goto done;light_loaded=1;}

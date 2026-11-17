@@ -2017,6 +2017,7 @@ static void mines_tick(Gang *g,const float *player)
 void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspeed, int player_off_graph, int police_attack, float (*ground)(void *, float, float, float), void *gctx)
 {
     if (!g->active) return;
+    GANG_COST_ROOT(cost,g->kind,g->mode,g->nmem);
     if(g->flags&0x20){if((g->kind==3 || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25)){riot_unlink(g);if(g->formation_next)riot_unlink(g->formation_next);}g->active=0;return;} /* 070ba4, before this group's child AI */
     if(g->mode==1 && !g->tagged){g->arrow_frame+=1.f;if(g->arrow_frame>=120.f)g->arrow_frame-=120.f;}
     g_wall_ctx = gctx;

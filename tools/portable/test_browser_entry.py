@@ -55,7 +55,7 @@ int jgr_install_run(const char *root,const char *plan,const char *gdi,int partia
  return 0;
 }
 const char *jgr_install_error(int status){(void)status;return "Install failed";}
-int portable_assets_init(PortableAssetsResult *result,void (*progress)(unsigned,unsigned,const char *))
+int portable_assets_finish_install(PortableAssetsResult *result,void (*progress)(unsigned,unsigned,const char *))
 {
  verifies++;memset(result,0,sizeof *result);
  if(scenario==3)return PORTABLE_ASSETS_CHECKSUM;

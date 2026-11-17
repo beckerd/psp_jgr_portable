@@ -84,7 +84,7 @@ int citytags_load(CityTags *out,const Graffiti *g,unsigned stage,const unsigned 
     snprintf(path,sizeof path,"walltags%u.bin",stage);tags.image=cw_read(path,&size);
     if(citytags_bind(&tags,tags.image,size,g,stage))goto bad;
     for(unsigned i=0;i<3;i++) {
-        unsigned count=(128u<<i)*128;
+        unsigned count=i==2 ? 256*128:(128u<<i)*128;
         if(selected[i]>=34)goto bad;snprintf(path,sizeof path,"grf/%c%02u.bin","sml"[i],selected[i]);
         unsigned short *p=cw_read(path,&size);
         if(!p || size!=count*2){free(p);goto bad;}

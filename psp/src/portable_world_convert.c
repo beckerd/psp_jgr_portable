@@ -22,7 +22,7 @@ typedef struct {
     unsigned static_nodes,static_count,dynamic,dynamic_prototypes,dynamic_types,dynamic_stride,legacy,cip,skip_boxes;
 } WorldCollisionSpec;
 #include "portable_world_data.inc"
-typedef struct {JgrDisc *disc;JgrDiscFile exe,stage;FILE *out;int error;unsigned native_solid;} World;
+typedef struct {JgrDisc *disc;JgrDiscFile exe,stage;FILE *out;int error;unsigned native_solid,bank_base;} World;
 static uint32_t u32(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static unsigned u16(const unsigned char *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
@@ -33,8 +33,9 @@ static const JgrDiscFile *source(World *w,uint32_t address,uint32_t bytes,uint32
     if(address>=EXE_BASE && address-EXE_BASE<=w->exe.size && bytes<=w->exe.size-(address-EXE_BASE)) {
         *offset=address-EXE_BASE;return &w->exe;
     }
-    if(address>=STAGE_BASE && address-STAGE_BASE<=w->stage.size && bytes<=w->stage.size-(address-STAGE_BASE)) {
-        *offset=address-STAGE_BASE;return &w->stage;
+    uint32_t base=w->bank_base ? w->bank_base:STAGE_BASE;
+    if(address>=base && address-base<=w->stage.size && bytes<=w->stage.size-(address-base)) {
+        *offset=address-base;return &w->stage;
     }
     return NULL;
 }
@@ -313,7 +314,10 @@ static void missions(World *w)
         if(jgr_disc_afs_named(w->disc,&archive,i,&file,name)){w->error=1;break;}
         memcpy(original,name,sizeof original);char *stem=strrchr(name,'_');stem=stem ? stem+1:name;char *dot=strrchr(stem,'.');if(dot)*dot=0;
         for(char *p=stem;*p;p++)*p=(char)toupper((unsigned char)*p);
-        if(!strcmp(stem,"S1M07") || !strcmp(stem,"S2M03") || !strcmp(stem,"S2M07") || !strcmp(stem,"S3M07")) {
+        /* S6M01's alternate image retains an invalid group-removal target.
+           Select the complete US mission, including its original triggers;
+           never patch event pointers in the prepared or running image. */
+        if(!strcmp(stem,"S1M07") || !strcmp(stem,"S2M03") || !strcmp(stem,"S2M07") || !strcmp(stem,"S3M07") || !strcmp(stem,"S6M01")) {
             if(jgr_disc_afs_named(w->disc,&usa,i,&file,selected)){w->error=1;break;}
             if(strcmp(selected,original)){w->error=1;break;}
         }
@@ -360,11 +364,24 @@ static const WorldSpec *identify(const char *name,unsigned *kind)
     return NULL;
 }
 int jgr_world_convert_known(const char *name)
-{unsigned kind;return name && (!strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
+{unsigned kind;return name && (!strcmp(name,"policebenz.col") || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
 int jgr_world_convert(JgrDisc *disc,const char *name,FILE *output)
 {
     if(!disc || !name || !output || !jgr_world_convert_known(name))return -1;
     World w={0};w.disc=disc;w.out=output;
+    if(!strcmp(name,"policebenz.col")) {
+        /* 0aed90 selects +ac through 1b644c. 093260 transforms this
+         * separate solid tree once; neither visual LOD supplies collision. */
+        w.bank_base=0x8ca00000u;w.native_solid=1;
+        if(jgr_disc_source(disc,"decompile/extracted/1ST_READ.BIN",&w.exe) ||
+           jgr_disc_source(disc,"decompile/afs/ENEMY/027_benzdat.bin",&w.stage))return -1;
+        ColBuild c={0};c.w=&w;c.surface_override=-1;
+        write_bytes(&w,"COL1",4);put(&w,0);put(&w,0);put(&w,0);
+        uint32_t root=word(&w,0x8c1b644cu);
+        if(!col_ok(&w,root))return -1;
+        col_walk(&c,root,col_identity(),4,0);col_patch_word(&w,4,c.triangles);
+        return w.error || c.triangles!=32 ? -1:0;
+    }
     if(!strcmp(name,"missions.bin")){missions(&w);return w.error ? -1:0;}
     unsigned kind;const WorldSpec *s=identify(name,&kind);
     if(!s) {

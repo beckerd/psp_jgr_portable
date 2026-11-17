@@ -1,6 +1,32 @@
 /* Invoked only by safe log checkpoints. Gameplay only updates numeric RAM
    counters; neither formatting nor Memory Stick I/O happens per window. */
 #if JGR_FPS_LOGGING
+#if JGR_GRIND_FOCUS
+static void runtime_grind_work(const char *reason)
+{
+    static unsigned dumped;unsigned count=grind_work_window_count();
+    for(unsigned serial=dumped+1;serial<=count;serial++) {
+        GrindWorkWindow w;if(!grind_work_window(serial,&w))continue;
+        double scale=.001/w.frames;const unsigned *u=w.detail.us,*n=w.detail.work;
+        runtime_log("GRIND_MOVING reason=%s serial=%u frames=%u first=%u last=%u zone=%d fps=%.3f cpu_ms=%.3f player_ms=%.3f camera_ms=%.3f city_prepare_ms=%.3f city_draw_ms=%.3f gangs_ms=%.3f ge_wait_ms=%.3f probe_excluded=1\n",
+            reason,serial,w.frames,w.first,w.last,w.zone,1e6*w.frames/w.elapsed,w.cpu*scale,w.player*scale,w.camera*scale,w.prepare*scale,w.draw*scale,w.gangs*scale,w.ge*scale);
+        runtime_log("GRIND_WORK serial=%u graph_ms=%.3f parent_ms=%.3f AI_ms=%.3f attached_ms=%.3f sign_queue_ms=%.3f sign_import_ms=%.3f ME_queued=%u ME_imported=%u ME_late=%u ME_busy=%u ME_unavailable=%u ME_vertices=%u CPU_vertices=%u CPU_bones=%u counters=window_totals\n",
+            serial,u[0]*scale,u[1]*scale,u[2]*scale,u[3]*scale,u[4]*scale,u[5]*scale,n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7]);
+        const GangCost *g=&w.detail.gang;
+        if(g->frames) {
+            double k=.001/g->frames;
+            runtime_log("GRIND_GANG serial=%u sampled_frames=%u period=8 total_ms=%.3f navigation_ms=%.3f floor_ms=%.3f obstacle_ms=%.3f contact_ms=%.3f calls=%u,%u,%u,%u,%u unit=ms_per_sampled_frame children_subset_of_total=1\n",
+                serial,g->frames,g->us[0]*k,g->us[1]*k,g->us[2]*k,g->us[3]*k,g->us[4]*k,g->calls[0],g->calls[1],g->calls[2],g->calls[3],g->calls[4]);
+            for(unsigned i=0;i<8;i++)if(g->family[i].calls) {
+                const GangCostFamily *f=g->family+i;
+                runtime_log("GRIND_GANG_TYPE serial=%u kind=%d mode=%d ms=%.3f calls=%u member_ticks=%u sampled_frames=%u overflow=%u\n",
+                    serial,f->key==~0u?-1:(int)(f->key>>8),f->key==~0u?-1:(int)(f->key&255),f->us*k,f->calls,f->members,g->frames,f->key==~0u);
+            }
+        }
+    }
+    dumped=count;
+}
+#endif
 #if JGR_CITY_MOVEMENT_SAMPLES
 static void runtime_fps_city_sample_line(const char *kind,const char *reason,const FpsCitySample *s)
 {
@@ -123,18 +149,28 @@ static void runtime_fps_line(const char *kind,const char *reason,unsigned stage,
         kind,reason,stage,serial,c[GFX_OTHER]*per_frame,c[GFX_SKY]*per_frame,c[GFX_STAGE]*per_frame,c[GFX_PROPS]*per_frame,
         c[GFX_ACTORS]*per_frame,c[GFX_EFFECTS]*per_frame,c[GFX_HUD]*per_frame,c[GFX_TAGS]*per_frame);
     const uint64_t *o=t->prop_us;
+    uint64_t grind=o[FPS_PROP_GRIND_LIGHTS]+o[FPS_PROP_GRIND_LIFTS]+o[FPS_PROP_GRIND_SIGNS];
     runtime_log("FPS_CPU_PROPS kind=%s reason=%s stage=%u serial=%u remainder_ms=%.3f placed_ms=%.3f traffic_draw_ms=%.3f doors_barriers_ms=%.3f other_scenery_ms=%.3f combat_ms=%.3f subset_of=props_ms\n",
         kind,reason,stage,serial,o[FPS_PROP_REMAINDER]*per_frame,o[FPS_PROP_PLACED]*per_frame,
         o[FPS_PROP_TRAFFIC]*per_frame,o[FPS_PROP_DOORS_BARRIERS]*per_frame,
-        (o[FPS_PROP_OTHER_SCENERY]+o[FPS_PROP_KOGANE_HOUSE]+o[FPS_PROP_KOGANE_COVER]+o[FPS_PROP_STREET])*per_frame,o[FPS_PROP_COMBAT]*per_frame);
+        (o[FPS_PROP_OTHER_SCENERY]+o[FPS_PROP_KOGANE_HOUSE]+o[FPS_PROP_KOGANE_COVER]+o[FPS_PROP_STREET]+grind)*per_frame,o[FPS_PROP_COMBAT]*per_frame);
     runtime_log("FPS_SCENERY kind=%s reason=%s stage=%u serial=%u kogane_house_ms=%.3f kogane_cover_ms=%.3f street_props_ms=%.3f other_ms=%.3f subset_of=other_scenery_ms disjoint=1 house_includes_prefetch=1\n",
         kind,reason,stage,serial,o[FPS_PROP_KOGANE_HOUSE]*per_frame,o[FPS_PROP_KOGANE_COVER]*per_frame,
-        o[FPS_PROP_STREET]*per_frame,o[FPS_PROP_OTHER_SCENERY]*per_frame);
+        o[FPS_PROP_STREET]*per_frame,(o[FPS_PROP_OTHER_SCENERY]+grind)*per_frame);
+    if(stage==6)runtime_log("FPS_GRIND kind=%s reason=%s stage=%u serial=%u lights_ms=%.3f lifts_ms=%.3f signs_ms=%.3f remaining_scenery_ms=%.3f subset_of=other_ms disjoint=1 signs_include_prefetch=1\n",
+        kind,reason,stage,serial,o[FPS_PROP_GRIND_LIGHTS]*per_frame,o[FPS_PROP_GRIND_LIFTS]*per_frame,
+        o[FPS_PROP_GRIND_SIGNS]*per_frame,o[FPS_PROP_OTHER_SCENERY]*per_frame);
+    if(stage==6)runtime_log("FPS_GRIND_GEOMETRY kind=%s reason=%s stage=%u serial=%u sign_triangles=%u sign_triangles_per_frame=%.3f frames=%u both_passes=1\n",
+        kind,reason,stage,serial,t->grind_sign_triangles,t->frames ? (double)t->grind_sign_triangles/t->frames:0.,t->frames);
+    {const unsigned *g=t->geometry_triangles;
+     runtime_log("FPS_WORLD_GEOMETRY kind=%s reason=%s stage=%u serial=%u frames=%u sky=%u city_near=%u city_far=%u city_unclassified=%u lift_near=%u lift_far=%u light_strips=%u unit=submitted_triangles both_passes=1 after_clipping=1 city_includes_street_details=1 near_includes_no_lod=1\n",
+        kind,reason,stage,serial,t->frames,g[FPS_GEOMETRY_SKY],g[FPS_GEOMETRY_CITY_NEAR],g[FPS_GEOMETRY_CITY_FAR],
+        g[FPS_GEOMETRY_CITY_UNCLASSIFIED],g[FPS_GEOMETRY_LIFT_NEAR],g[FPS_GEOMETRY_LIFT_FAR],g[FPS_GEOMETRY_LIGHTS]);}
     {const uint64_t *h=t->render_detail_us+FPS_RENDER_HOUSE_BASE;
      double scale=t->house_profile_frames ? .001/t->house_profile_frames:0.;unsigned reads=0;
      for(unsigned i=FPS_RENDER_HOUSE_BASE;i<FPS_RENDER_DETAILS;i++)reads+=2*t->render_detail_calls[i];
-     runtime_log("FPS_HOUSE_DETAIL kind=%s reason=%s stage=%u serial=%u sampled_frames=%u period=%u other_ms=%.3f pose_ms=%.3f bounds_ms=%.3f material_ms=%.3f skin_ms=%.3f sort_ms=%.3f clip_submit_ms=%.3f cache_ms=%.3f clock_reads=%u unit=ms_per_sampled_frame disjoint=1\n",
-        kind,reason,stage,serial,t->house_profile_frames,FPS_HOUSE_SAMPLE_PERIOD,h[0]*scale,h[1]*scale,h[2]*scale,h[3]*scale,h[4]*scale,h[5]*scale,h[6]*scale,h[7]*scale,reads);}
+     runtime_log("%s kind=%s reason=%s stage=%u serial=%u sampled_frames=%u period=%u other_ms=%.3f pose_ms=%.3f bounds_ms=%.3f material_ms=%.3f skin_ms=%.3f sort_ms=%.3f clip_submit_ms=%.3f cache_ms=%.3f clock_reads=%u unit=ms_per_sampled_frame disjoint=1\n",
+        stage==6 ? "FPS_GRIND_DETAIL":"FPS_HOUSE_DETAIL",kind,reason,stage,serial,t->house_profile_frames,FPS_HOUSE_SAMPLE_PERIOD,h[0]*scale,h[1]*scale,h[2]*scale,h[3]*scale,h[4]*scale,h[5]*scale,h[6]*scale,h[7]*scale,reads);}
     c=t->cpu_us;
     runtime_log("FPS_CPU_CROWD kind=%s reason=%s stage=%u serial=%u city_prepare_ms=%.3f proxies_ms=%.3f occlusion_ms=%.3f pose_prepare_ms=%.3f ped_queue_ms=%.3f npc_draw_ms=%.3f ped_submit_ms=%.3f ped_drawn=%u city_triangles=%u sky_me=%u sky_cpu=%u\n",
         kind,reason,stage,serial,c[FPS_CPU_CITY_PREP]*per_frame,c[FPS_CPU_PED_PROXIES]*per_frame,
@@ -153,6 +189,9 @@ static void runtime_fps_window(const char *kind,const char *reason,const FpsProf
 #endif
 static void runtime_fps_dump(const char *reason)
 {
+#if JGR_GRIND_FOCUS
+    runtime_grind_work(reason);
+#endif
 #if JGR_FPS_LOGGING
     static unsigned dumped_frames,dumped_serial;
     FpsProfileTotal t;fps_profile_total(0,&t);

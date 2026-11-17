@@ -268,7 +268,9 @@ for ti in sorted(bld.used):
     im = tex_imgs[ti]; w, h = im.size
     if "texwhite" in opts: im = Image.merge("RGBA", (Image.new("L", im.size, 255),) * 3 + (im.convert("RGBA").split()[3],))   # alpha-mask textures (title copyright: black texels drawn white by the DC)
     cap = TEXMAX_OVERRIDES.get(ti, TEXMAX)
-    while max(w, h) > cap: w //= 2; h //= 2
+    if "texture-axis-cap" in opts and ti in TEXMAX_OVERRIDES: w, h = min(w, cap), min(h, cap)
+    else:
+        while max(w, h) > cap: w //= 2; h //= 2
     w = max(w, 16); h = max(h, 8); im = im.resize((w, h), Image.LANCZOS); has_alpha = im.getextrema()[3][0] < 255
     from texture_palette import quantize_rgba
     clut, indexed_pixels = quantize_rgba(im)

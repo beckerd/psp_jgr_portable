@@ -51,6 +51,7 @@ def conversion_recipes():
     recipes.update(graffiti_recipes())
     recipes['kogane_surface.bin']=(71,'decompile/extracted/1ST_READ.BIN',(0,0,0,0))
     recipes['grind_lights.jgs']=(88,'decompile/extracted/1ST_READ.BIN',(0,0,0,0))
+    recipes['grind_signs.bin']=(94,'decompile/extracted/1ST_READ.BIN',(0,0,0,0))
     recipes['spray_bubble.jsd']=(90,'decompile/afs/PLAYER/016_player_effect_dat.bin',(0,0,0,0))
     from resource_recipes import recipes as resource_recipes
     recipes.update(resource_recipes())

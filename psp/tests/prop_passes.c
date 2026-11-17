@@ -6,7 +6,7 @@ static void sceKernelDcacheWritebackAll(void){}
 #include "render_batch_record.h"
 unsigned short test_tunnel[26] __asm__("jgr_ptr_kogane_tunnel_materials_kogane_tunnel_opaque");
 static unsigned views,saved,empty,batch_views,batch_before,batch_after,cluts_before,cluts_after;
-static uint64_t batch_run(Stage *s,int batched,unsigned view,int reverse,unsigned *calls,unsigned *cluts)
+static uint64_t batch_run(Stage *s,int batched,unsigned view,int reverse,int uv,unsigned *calls,unsigned *cluts)
 {
     record_reset();fragment_index_bytes=0;fragment_cache_forget();
     sceGuEnable(GU_BLEND);sceGuEnable(GU_ALPHA_TEST);sceGuDepthMask(GU_TRUE);
@@ -26,7 +26,11 @@ static uint64_t batch_run(Stage *s,int batched,unsigned view,int reverse,unsigne
         ScePspFMatrix4 model={0};model.m[0]=model.m[10]=cosf(n*.25f);
         model.m[2]=-sinf(n*.25f);model.m[8]=-model.m[2];model.m[5]=model.m[15]=1;
         model.m[12]=n*3.f;model.m[13]=n%4;model.m[14]=-(float)n;sceGumLoadMatrix(&model);
-        if(batched)stage_object_batch_draw(&batch,i,view ? clip:NULL);
+        if(uv && n%3){
+            int tex=(int)(n%s->h->n_tex);float offset=(n%8)*30.f/256.f;
+            if(batched)stage_object_batch_draw_uv(&batch,i,view ? clip:NULL,tex,0,offset);
+            else stage_draw_obj_uv_clipped(s,i,view ? clip:NULL,tex,0,offset);
+        }else if(batched)stage_object_batch_draw(&batch,i,view ? clip:NULL);
         else stage_draw_obj_clipped(s,i,view ? clip:NULL);
         sceGumPopMatrix();
     }
@@ -40,12 +44,12 @@ static uint64_t batch_run(Stage *s,int batched,unsigned view,int reverse,unsigne
 }
 static void check_batch(Stage *s)
 {
-    for(unsigned view=0;view<4;view++)for(int reverse=0;reverse<2;reverse++) {
+    for(unsigned view=0;view<4;view++)for(int reverse=0;reverse<2;reverse++)for(int uv=0;uv<2;uv++) {
         unsigned before,after,cb,ca;
-        uint64_t a=batch_run(s,0,view,reverse,&before,&cb);
+        uint64_t a=batch_run(s,0,view,reverse,uv,&before,&cb);
         unsigned triangles=draw_triangles,draws=draw_calls;size_t allocated=gu_used;
         typeof(gu) previous_gu=gu;
-        uint64_t b=batch_run(s,1,view,reverse,&after,&ca);
+        uint64_t b=batch_run(s,1,view,reverse,uv,&after,&ca);
         if(a!=b){fprintf(stderr,"prop batch mismatch sequence=%u view=%u reverse=%d draws=%u/%u triangles=%u/%u\n",batch_views,view,reverse,draws,draw_calls,triangles,draw_triangles);
             for(unsigned k=0;k<sizeof gu;k++)if(((unsigned char *)&gu)[k]!=((unsigned char *)&previous_gu)[k])fprintf(stderr,"GU byte %u: %u/%u\n",k,((unsigned char *)&previous_gu)[k],((unsigned char *)&gu)[k]);abort();}
         assert(draw_triangles==triangles && draw_calls==draws && gu_used==allocated);

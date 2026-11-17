@@ -180,6 +180,7 @@ void stage_render_mission(Stage *s,int sector,int area);
 void stage_water_step(Stage *s,float dt);
 /* Current 0c3498 task circle (slot 0); includes the original sector range changes. */
 int stage_render_medium_circle(const Stage *s,float *ahead,float *radius);
+int stage_render_large_circle(const Stage *s,float *ahead,float *radius);
 /* Original modifier-volume placement gate; use after stage_prepare_draw. */
 int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3]);
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],
@@ -272,9 +273,13 @@ void stage_draw_obj_clipped(Stage *s,int idx,const float clip[16]);
 /* Consecutive placed objects from one bank, in authored order. Only model
    matrix changes may intervene; end before any other renderer/GU state.
    Setup is lazy, so an empty or fully rejected batch changes no GU state. */
-typedef struct {Stage *stage;int started,texture,textured,pass;} StageObjectBatch;
+typedef struct {
+    Stage *stage;int started,texture,textured,pass,uv,clip_valid;
+    float clip[16],planes[6][4],guard[6][4];
+} StageObjectBatch;
 void stage_object_batch_begin(StageObjectBatch *batch,Stage *s);
 void stage_object_batch_draw(StageObjectBatch *batch,int idx,const float clip[16]);
+void stage_object_batch_draw_uv(StageObjectBatch *,int idx,const float clip[16],int tex,float u,float v);
 void stage_object_batch_end(StageObjectBatch *batch);
 /* Original per-texture UV animation; vertices remain immutable. */
 void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,float u,float v);

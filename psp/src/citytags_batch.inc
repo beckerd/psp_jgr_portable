@@ -47,7 +47,8 @@ static void wall_batch_add(WallBatch *batch,const CityTags *tags,GraffitiMateria
     wall_totals[5]+=(count-kept)*sizeof(CityTagVertex);
     if(!kept){wall_totals[4]++;return;}
     wall_cache_totals[4]++;
-    unsigned width=tex ? 256:128u<<(run->mesh->kind-1),height=tex ? 256:128;
+    unsigned width=tex || run->mesh->kind>1 ? 256:128;
+    unsigned height=tex ? 256:128;
     const unsigned short *image=tex ? tags->mask:tags->art[run->mesh->kind-1];
     if(staff){const Tex2d *card=&staff[3-run->mesh->kind].t[0];image=card->px;width=card->w;height=card->h;}
     if(batch->count && (batch->image!=image || batch->width!=width || batch->height!=height ||

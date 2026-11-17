@@ -1,6 +1,8 @@
 /* Shared ground navigation; no decoded game data. Included by gang.c. */
+#include "gang_cost.h"
 int graph_node_at(const GGraph *g, const float *pos)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_NAV);
     if (!g) return -1;
     float p[3] = { pos[0], pos[1], pos[2] };
     if (g->has_xf) {   /* FUN_8c22f2e0: the graph carries a matrix, the position is tested in its local frame */
@@ -66,6 +68,7 @@ static void route_begin(Gang *g,const Graphs *routes)
 /* FUN_8c06e36c: 0 = the target is in the group's node (go straight), 1 = a path to the target's node was built (FUN_8c06e7f4), 2 = target off the graph */
 static int plan_route(Gang *g, const Graphs *G)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_NAV);
     int tn = graph_node_at(g->graph, g->target);
     if (tn < 0) { g->npath = 0; return 2; }
     if (tn == g->node) { g->npath = 0; return 0; }
@@ -100,6 +103,7 @@ static int departure_search(const Graphs *G,const GGraph *graph,const float *pla
 }
 static int plan_departure(Gang *g,const Graphs *G,const float *player)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_NAV);
     float d=0;for(int j=0;j<3;j++){float v=g->pos[j]-player[j];d+=v*v;}
     g->npath=g->pathi=0;
     if((g->flags&0x100) || d>g->par[16]*g->par[16] || !g->graph)return 0;

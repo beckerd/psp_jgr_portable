@@ -1,6 +1,7 @@
 """Live capture ordering, failure recovery, and submitted-frame ownership."""
 from pathlib import Path
 import unittest
+import os
 from psp.tests import test_geometry_probe as helper
 ROOT = helper.ROOT
 
@@ -18,6 +19,98 @@ STUBS = [
 
 class SavingsProbeTests(unittest.TestCase):
     compile_run = helper.GeometryProbeTests.compile_run
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS'), 'prepared assets required')
+    def test_grind_actual_component_draw_preserves_animation_clocks(self):
+        from psp.tests.test_render_batching import RenderBatchingTests
+        RenderBatchingTests.fixture(self, 'grind_components', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc'],
+            sources=['psp/src/charpose.c','psp/src/ped_render_job.c'],
+            defines=['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
+
+    def test_grind_sequence_coarse_timing_and_component_restore(self):
+        source = (ROOT/'psp/src/savings_probe.c').read_text()
+        flags = FLAGS.replace('#define JGR_CITY_TIMING 1', '#define JGR_CITY_TIMING 0\n#define JGR_GRIND_PROBE 1')
+        self.compile_run(flags + source + r'''
+int pedestrian_me_enabled(void){return 1;}
+void me_profile_snapshot(MeProfile *m){*m=(MeProfile){.available=1};}
+void audio_me_profile_read(AudioMeProfile *a){*a=(AudioMeProfile){.enabled=1};}
+const char *crash_build_id(void){return "grind_fixture";}
+int main(void){
+    assert(SAVINGS_BLOCKS==57 && SAVINGS_TEST_MODES==15);
+    assert(!mkdir("data",0700));assert(!mkdir("data/log",0700));
+    float clip[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    FpsProfileScene scene={.zone=12};FpsProfileTotal f={.frames=1,.elapsed_us=50000,.player_ticks=2};
+    f.cpu_us[LOGIC_PLAYER]=8000;f.grind_sign_triangles=300;
+    f.geometry_triangles[FPS_GEOMETRY_LIGHTS]=52;
+    const unsigned expected[]={SAVINGS_NORMAL,SAVINGS_NO_GRIND_SIGNS,SAVINGS_HOLD_GRIND_SIGNS,
+        SAVINGS_NO_GRIND_LIFTS,SAVINGS_NO_GRIND_LIGHTS,SAVINGS_NO_TRAFFIC,SAVINGS_NO_CITY_DRAW,
+        SAVINGS_NO_SHADOWS,SAVINGS_NO_ACTORS,SAVINGS_NO_PEDS,SAVINGS_NO_SKY,SAVINGS_NO_ARROWS,
+        SAVINGS_NO_TAGS,SAVINGS_NO_EFFECTS,SAVINGS_NO_PICKUPS};
+    unsigned seen[SAVINGS_MODES]={0};savings_probe_button();
+    for(unsigned block=0;block<SAVINGS_BLOCKS;block++){
+        unsigned index=index_at(block),mode=expected[index];assert(mode_at(block)==mode);seen[mode]++;
+        for(unsigned i=0;i<SAVINGS_WARMUP+SAVINGS_SAMPLES;i++){
+            savings_probe_scene(++scene.frame,6,1,clip);
+            assert(savings_probe_mode()==mode && savings_probe_owns_frame(scene.frame));
+            assert(savings_probe_fps()==(i<=SAVINGS_WARMUP ? 0.f:20.f));
+            assert(savings_probe_hide(mode));
+            assert(savings_probe_city_distance(1200)==1200 && savings_probe_lod2(25600)==25600);
+            FpsProfileScene wrong=scene;wrong.frame++;unsigned age=probe.age;
+            savings_probe_sample(&f,&wrong);assert(probe.age==age);
+            savings_probe_sample(&f,&scene);age=probe.age;
+            savings_probe_sample(&f,&scene);assert(probe.age==age);
+        }
+        assert(probe.blocks[block].sign_triangles==300*SAVINGS_SAMPLES);
+        assert(probe.blocks[block].geometry[FPS_GEOMETRY_LIGHTS]==52*SAVINGS_SAMPLES);
+        assert(!probe.blocks[block].city_frames && !probe.blocks[block].city_reads);
+    }
+    for(unsigned i=1;i<SAVINGS_TEST_MODES;i++)assert(seen[expected[i]]==2);
+    assert(!seen[SAVINGS_CITY800] && !probe.error && savings_probe_mode()==SAVINGS_NORMAL);
+    assert(savings_probe_fps()==0.f);
+    assert(savings_probe_save());FILE *out=fopen("data/log/savings_001.txt","rb");assert(out);
+    char line[4096];assert(fgets(line,sizeof line,out));
+    assert(strstr(line,"version=2") && strstr(line,"stage=6 profile=grind_components"));
+    unsigned modes=0,blocks=0;while(fgets(line,sizeof line,out)){
+        modes+=!strncmp(line,"MODE ",5);blocks+=!strncmp(line,"BLOCK ",6);
+    }
+    fclose(out);assert(modes==15 && blocks==57);
+    savings_probe_button();savings_probe_scene(++scene.frame,6,1,clip);probe.at=1;
+    assert(savings_probe_hide(SAVINGS_NO_GRIND_SIGNS));savings_probe_cancel(1);
+    for(unsigned i=1;i<SAVINGS_MODES;i++)assert(!savings_probe_hide(i));
+    assert(savings_probe_save());savings_probe_button();savings_probe_scene(++scene.frame,2,1,clip);
+    assert(probe.error==4 && !savings_probe_active());
+}
+''', STUBS)
+
+    def test_grind_analysis_current_props_geometry_and_catchup(self):
+        from tools.analyze_savings_probe import analyze
+        rows = ['JGR_SAVINGS version=2 build=fixture stage=6 profile=grind_components',
+                'METHOD blocks=57 samples=24',
+                'LAYOUT cpu=22 player=8 player_detail=9 render=25 props=12 city_work=14']
+        rows += [f'MODE id={i} name=mode_{i} kind={"baseline" if i==0 else "ceiling"}' for i in range(15)]
+        vector = lambda v: ','.join(map(str, v))
+        for i in range(57):
+            mode = 0 if i%2==0 else i//2+1 if i//2<14 else 28-i//2
+            # Lower visual cost also lowers catch-up ticks: CPU saved must
+            # remain separate from player cost normalized per tick.
+            ticks = 48 if mode==0 else 24
+            cpu = [0]*22;cpu[1]=4000*ticks;cpu[10]=480000 if mode==0 else 240000
+            props=[0]*12;props[9:12]=[12000,48000,cpu[10]-60000]
+            rows.append(f'BLOCK index={i} mode={mode} frames=24 elapsed_us=1200000 ge_us=24000 vblank_us=240000 ticks={ticks} peds=96 fallbacks=0 city_triangles=240000 observer_us=240 eye_drift2=0 clip_drift=0 '
+                        f'cpu_us={vector(cpu)} player_us={vector([cpu[1]]+[0]*7)} player_detail_us={vector([0]*9)} '
+                        f'render_us={vector([0]*25)} props_us={vector(props)} city_work={vector([0]*14)} '
+                        f'geometry=2400,4800,9600,0,240,480,1200 sign_triangles=7200 house_frames=3 city_frames=0 city_clock_reads=0 '
+                        f'cpu_samples_us={vector([sum(cpu)//24]*24)} elapsed_samples_us={vector([50000]*24)}')
+        text='\n'.join(rows)+'\nEND complete=1 error=0 completed_blocks=57\n'
+        report=analyze(text);b=report['baseline'];self.assertEqual(report['profile'],'grind_components')
+        self.assertEqual((b['signs_ms'],b['lifts_ms'],b['light_strips_ms']),(17.5,2,.5))
+        self.assertEqual(b['sign_triangles'],300);self.assertEqual(b['lift_triangles'],30)
+        for r in report['results']:
+            self.assertEqual(r['cpu_saved_ms'],14)
+            self.assertEqual(r['trials'][0]['saved']['player_ms_per_tick'],0)
+        for broken in (text.replace('stage=6','stage=2'),text.replace('city_frames=0','city_frames=24',1),
+                       text.replace('geometry=2400,','geometry=',1),text.replace('props=12','props=9')):
+            with self.assertRaises(ValueError):analyze(broken)
 
     def test_actual_city_selection_and_retained_lists_restore(self):
         from psp.tests.test_render_batching import RenderBatchingTests
@@ -92,7 +185,7 @@ int main(void){
     }
     assert(!savings_probe_active() && savings_probe_ready() && !probe.error);
     assert(savings_probe_mode()==0 && savings_probe_city_distance(1200)==1200);
-    for(unsigned i=1;i<SAVINGS_MODES;i++)assert(appearances[i]==2);
+    for(unsigned i=1;i<SAVINGS_TEST_MODES;i++)assert(appearances[i]==2);
     for(unsigned i=0;i<SAVINGS_BLOCKS;i++) {
         assert(probe.blocks[i].frames==SAVINGS_SAMPLES);
         assert(probe.blocks[i].elapsed==SAVINGS_SAMPLES*50000);
@@ -105,7 +198,7 @@ int main(void){
         blocks+=!strncmp(line,"BLOCK ",6);pairs+=!strncmp(line,"PAIR ",5);
         end+=!strncmp(line,"END complete=1 error=0",22);
     }
-    fclose(file);assert(blocks==SAVINGS_BLOCKS && pairs==2*(SAVINGS_MODES-1) && end==1);
+    fclose(file);assert(blocks==SAVINGS_BLOCKS && pairs==2*(SAVINGS_TEST_MODES-1) && end==1);
     assert(access("data/log/savings_001.txt.tmp",F_OK));
     /* A cancelled variant immediately restores policy and saves partial rows. */
     savings_probe_button();frame();probe.at=2*SAVINGS_COMBINED-1;

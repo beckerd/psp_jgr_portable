@@ -37,6 +37,16 @@ PSP adaptation
 --------------
 level_shadow.c owns and validates the installed data, applies source sector
 culling, poses the proxies, and supplies closed volumes to the renderer.
+Gameplay uses a reduced casting proxy derived from the installed PLAY bank
+at load time. The 20-node animation hierarchy is retained, while adjoining
+geometry is joined into ten closed pieces: torso, head and neck, two upper
+arms, two forearms and hands, two thighs, and two lower legs and skates.
+Combo uses nine pieces because his authored right arm is the boombox.
+Vertices retain their original bone bindings, including the hands, head,
+and skates. This deliberately simplifies the shadow silhouette; the visible
+character model and its animation are unchanged. Installed source assets
+and the native converter identity remain unchanged.
+
 level_shadow_draw.c uses signed depth-fail stencil counting in an 8888
 framebuffer, followed by fixed-factor darkening. Overlapping volumes form a
 union instead of multiplying darkness at each overlap. Bantam model 16 is
@@ -51,6 +61,16 @@ for the actor pass. The character renderer enables the receiver marker only
 around eligible geometry; unrelated later effects do not set new markers.
 If no eligible actor geometry requests a marker, the second city-volume
 draw and resolve are skipped. The normal GU state is still restored.
+
+Consecutive unclipped pieces of one player share an indexed vertex buffer.
+The renderer merges the longest prefix whose total triangle count stays
+within the stencil counter's headroom. Each triangle is conservatively
+counted as a possible event of either sign, avoiding extra projection work
+and assumptions about convexity or screen coverage. Other pieces retain
+their original increment/decrement order. This avoids saturation changes
+when shadows overlap. Clipped pieces retain the existing clipper and cap
+path. The 14,208-byte reusable staging area is charged against the fixed
+renderer budget; there is no per-frame allocation from the heap.
 
 Triangles crossing the conservative GE guard or near/far planes are clipped
 once into bounded scratch chunks. Far intersections get oriented caps so
@@ -93,6 +113,17 @@ libm min/max calls per coordinate per proxy vertex without changing the
 finite bounds. Disjoint matrix products use the existing direct-output
 helper. Geometry, extrusion, culling distances and animation cadence stay
 the same; no quality reduction or extra asset storage is introduced.
+
+Boundary clipping evaluates each polygon vertex's plane distance once and
+reuses it for both adjoining edges. Planes that leave the polygon inside
+do not copy it, and wholly rejected polygons return immediately. Changed
+polygons alternate between two scratch buffers instead of copying back
+after every plane. The first output triangle is emitted directly from the
+current polygon. Far-cap edges share three endpoint distances instead of
+recalculating the shared endpoint. Variable-divisor edge wrapping is also
+replaced by a closing-edge check. Float24 plane setup, intersection arithmetic,
+plane order, winding and required far caps are unchanged. No new persistent
+cache or prepared data is needed.
 
 DIAGNOSTICS=1 emits PERF_LEVEL_SHADOW alongside the existing frame profile.
 city/player/triangles/draws are totals for the reported number of frames;
@@ -173,7 +204,17 @@ under ASan/UBSan. It checks union, near/far clipping, camera-inside behavior,
 actor masks, and the separate proxy bind transforms.
 The frozen pre-optimization geometry path is also compared bit for bit
 against the new path for all 16 proxies, 48 camera/pose configurations and
-each of the six installed city banks. Sample cadence, clock-read budget,
+each of the six installed city banks, with JGR_SHADOW_SOURCE_PROXY selecting
+the original casting geometry for that comparison. The shipping reduced
+proxy is intentionally different from that original geometry. Its all-character
+animation test samples 8,448 authored poses, checking closed oriented volumes
+and identical results from prepared poses and direct animation sampling.
+Source/reduced silhouette comparisons cover four poses for every character.
+Across 768 animated camera configurations, batching the same reduced geometry
+preserves every tested pixel and all eight stencil bits. Volume draw calls
+fall from 15,978 to 13,504 (15.5%) with the same published vertex/index bytes.
+Another 387,576 reduced-proxy triangle cases match the frozen clipper exactly.
+Sample cadence, clock-read budget,
 counter reset and safe-checkpoint log formatting have host regressions.
 test_shadow_cost.py verifies exclusive phases, excluded inter-pass time,
 clock wrap, independent stage/class cadence, clock-overhead arithmetic,
@@ -185,9 +226,19 @@ The old packet capture path also serves as a frozen raster oracle across
 128 compound-mesh configurations, including actor receivers and index-chunk
 rollover. Pixel and final stencil values must match; every case retaining
 indices must use less payload than the old capture for that case.
+The clipper itself is frozen separately at checkpoint 7c4d0f2 so this raster
+oracle does not share the optimized clipping implementation. Byte-exact
+triangle/cap comparisons cover 160,144 finite triangle cases and 111,616
+explicit plane masks, including boundary-adjacent floats, off-axis projections,
+degenerates, camera crossings and extreme guard-plane crossings. Actual city
+and animated proxy output from the six original-disc banks also passes through
+both clippers. A 10,000-triangle synthetic work probe counts 558,750 -> 372,673
+plane evaluations and 5,390,004 -> 990,084 internal copy bytes, including
+classification and cap processing. These are work counts, not hardware timing;
+the temporary instrumented headers are used only by the host test.
 
 psp/tests/level_shadow_gpu.c is a standalone PSP raster probe using only
-synthetic geometry. Eleven cases compare 26,100 framebuffer samples against
+synthetic geometry. Seventeen cases compare 40,320 framebuffer samples against
 independent geometric expectations. The optimized path passes in PPSSPP's
 software renderer. This is not a physical-PSP performance result.
 

@@ -66,7 +66,7 @@ static void final_assets(const char *path)
             for(unsigned layer=0;layer<2;layer++)for(unsigned j=0;j<t->nvertex;j+=3) {
                 unsigned tex=tags.materials[i][j];if(tex!=1-layer)continue;
                 expect_tri(src+j,&p,1,tags.materials[i][j+1],tex?art.mask:i<4?art.large:art.small,
-                           tex?256:i<4?512:128,tex?256:128,matrices,0);
+                           tex?256:i<4?256:128,tex?256:128,matrices,0);
             }
         }
         finaltags_draw(&tags,&g,&art);check();

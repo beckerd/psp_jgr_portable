@@ -31,16 +31,33 @@ class AssetFormats(unittest.TestCase):
 #include <pspkernel.h>
 #include "graffiti.h"
 #include "npc.h"
+#include "font.h"
+#include "font_source.h"
+#include <pspgu.h>
+typedef struct {float u,v;unsigned color;float x,y,z;} FV;
+static float font_vertices[4096];static unsigned font_count;
+static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices){
+    const FV *v=vertices;(void)primitive;(void)format;(void)indices;
+    for(int i=0;i<count;i++){
+        font_vertices[font_count++]=v[i].x;font_vertices[font_count++]=v[i].y;
+        font_vertices[font_count++]=v[i].u/gu.texwidth;font_vertices[font_count++]=v[i].v/gu.texheight;
+    }
+}
+#define ge_submit_aux sceGuDrawArray
+void font_draw(float x,float y,int scale,unsigned color,const char *s){}
 void gfx_wait_idle(void){}
 void asset_progress(void){}
 void sceKernelDcacheWritebackAll(void){}
 static void stage_prepared_forget(void){}
 static void stage_capture_forget(void){}
+static void stage_frustum_forget(void){}
 '''
         code += section('canplay.c', 'void graffiti_can_drops_free', 'int graffiti_can_drop')
         code += section('canplay.c', 'int graffiti_load_cans', 'int graffiti_cans_select')
         code += section('graffiti.c', 'static int finite_words', 'void graffiti_free')
         code += section('font.c', 'static unsigned char *g_font', 'static void font_bind')
+        font_source=(ROOT/'psp/src/font.c').read_text()
+        code += font_source[font_source.index('static void font_bind'):]
         code += section('npc.c', 'static int person_model', '/* people*.jgc')
         code += section('npc.c', 'int npcs_load(', '/* Rival / police squads')
         code += section('stage_instances.inc', 'static void stage_instance_point', 'static int stage_bind_instances')
@@ -58,6 +75,10 @@ int check_peds(const char *path){
 }
 int check_font(const char *path){return font_real_load(path);}
 int check_wide_font(const char *path){return font_real_load_wide(path);}
+unsigned trace_font(const char *text,float *vertices){
+    font_count=0;gu_used=0;font_real_draw_xy(7,13,.75f,.625f,0xffffffff,text);
+    memcpy(vertices,font_vertices,font_count*sizeof(float));return font_count;
+}
 int check_visibility(const char *path){
     unsigned char base=0;JgsHeader h={.n_obj=1};JgsObj object={0};
     Stage s={.base=&base,.h=&h,.obj=&object};return stage_visibility_load(&s,path);
@@ -72,6 +93,8 @@ int check_visibility(const char *path){
         cls.lib = C.CDLL(str(library))
         for name in ('cans', 'spots', 'peds', 'font', 'wide_font', 'visibility'):
             getattr(cls.lib, 'check_' + name).argtypes = [C.c_char_p]
+        cls.lib.trace_font.argtypes=[C.c_char_p,C.POINTER(C.c_float)]
+        cls.lib.trace_font.restype=C.c_uint
 
     @classmethod
     def tearDownClass(cls):
@@ -104,6 +127,23 @@ int check_visibility(const char *path){
                     body = data[4:-4] + bytes(4) if magic == b'CAN2' else data[4:]
                     self.assertLess(self.check(name, magic + body), 0, magic)
 
+    def test_font_keeps_original_glyph_texels(self):
+        for name,cw,cols in (('font',12,42),('wide_font',24,21)):
+            data=struct.pack('<4s5I',b'FNT2',512,512,cw,24,cols)+bytes(64+512*256)
+            self.assertEqual(self.check(name,data),0)
+            # An accidentally downsampled sheet must not silently soften text.
+            reduced=struct.pack('<4s5I',b'FNT2',256,256,cw,24,cols)+bytes(64+256*128)
+            self.assertLess(self.check(name,reduced),0)
+        vertices=(C.c_float*4096)()
+        count=self.lib.trace_font(b'ABC\x81\x40Z',vertices)
+        self.assertEqual(count,40)
+        for i,cw in enumerate((12,12,12,24,12)):
+            a=vertices[i*8:i*8+4];b=vertices[i*8+4:i*8+8]
+            self.assertEqual((b[2]-a[2])*512,cw)
+            self.assertEqual((b[3]-a[3])*512,24)
+            self.assertEqual(b[0]-a[0],cw*.75)
+            self.assertEqual(b[1]-a[1],24*.625)
+
     def test_prepared_current_assets(self):
         supplied = os.environ.get('JGR_TEST_ASSETS')
         if not supplied:
@@ -122,6 +162,49 @@ int check_visibility(const char *path){
                     self.assertEqual(getattr(self.lib, 'check_' + name)(os.fsencode(path)), 0)
                 checked += 1
         self.assertGreater(checked, 0)
+
+    def test_prepared_texture_dimensions_preserve_atlases(self):
+        supplied=os.environ.get('JGR_TEST_ASSETS')
+        if not supplied:self.skipTest('Set JGR_TEST_ASSETS for prepared texture cap checks')
+        atlases={'fontmain.bin','fontwide.bin','garage_disp.bin','markedit_disp.bin',
+                 'practicehud_tex.bin','grind_signs.jgc','kogane_house.jgc','radio.jgc',
+                 'ending25.jgc','movie25.jgc','movie29.jgc','movie31.jgc','movie32.jgc','movie33.jgc'}
+        atlases.update(f'staff{i:02d}.bin' for i in range(20))
+        checked=0
+        reference=os.environ.get('JGR_TEST_TEXTURE_REFERENCE')
+        for path in Path(supplied).iterdir():
+            if path.suffix not in ('.jgc','.jgs','.bin'):continue
+            with path.open('rb') as stream:
+                header=stream.read(68);magic=header[:4];dimensions=[]
+                if magic in (b'JGC1',b'JGC2',b'JGC3'):
+                    h=struct.unpack('<4s16I',header);count,offset=h[6],h[13]
+                elif magic==b'JGS1':
+                    h=struct.unpack_from('<4s11I',header);count,offset=h[1],h[6]
+                elif magic==b'FNT2':dimensions=[struct.unpack_from('<2I',header,4)]
+                elif magic==b'TEX1':
+                    count=struct.unpack_from('<I',header,4)[0];offset=8
+                    for _ in range(count):
+                        stream.seek(offset);size=struct.unpack('<2H',stream.read(4));dimensions.append(size)
+                        offset+=4+size[0]*size[1]*2
+                else:continue
+                if magic.startswith((b'JGC',b'JGS')):
+                    stream.seek(offset);table=stream.read(count*16)
+                    dimensions=[struct.unpack_from('<2H',table,i*16) for i in range(count)]
+                for i,(width,height) in enumerate(dimensions):
+                    limit=512 if path.name in atlases else 256
+                    self.assertTrue(0<width<=limit and 0<height<=limit,(path.name,i,width,height))
+                    checked+=1
+        movie=(Path(supplied)/'movie01.jgc').read_bytes()
+        header=struct.unpack_from('<4s16I',movie)
+        self.assertEqual(struct.unpack_from('<2H',movie,header[13]+16*16),(256,128))
+        if reference:
+            for name in atlases:
+                self.assertEqual((Path(supplied)/name).read_bytes(),(Path(reference)/name).read_bytes(),name)
+        for kind,(width,height) in zip('sml',((128,128),(256,128),(256,128))):
+            for i in range(34):
+                path=Path(supplied)/'grf'/f'{kind}{i:02d}.bin'
+                self.assertEqual(path.stat().st_size,width*height*2,path.name)
+        self.assertGreater(checked,0)
 
 
 if __name__ == '__main__':

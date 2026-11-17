@@ -61,12 +61,34 @@ class ModelRecipes(unittest.TestCase):
             self.assertEqual(recipe['args'], (0, 0, 0, 0))
             self.assertEqual(self.validate(recipe['block']), 0)
 
+    def test_atlas_limits_and_standalone_axis_cap(self):
+        jobs=model_recipes.recipes()
+        self.assertEqual(model_recipes.power_of_two(512),512)
+        for name in ('grind_signs.jgc','kogane_house.jgc','radio.jgc','movie25.jgc'):
+            header=struct.unpack_from('<8s6I',jobs[name]['block'])
+            self.assertEqual(header[4],512,name)
+            self.assertFalse(header[5]&32768,name)
+        single=jobs['movie01.jgc']['block']
+        header=struct.unpack_from('<8s6I',single)
+        self.assertEqual(header[4],128)
+        self.assertEqual(jobs['movie01.jgc']['options']['texmax-overrides'],'16:256')
+        self.assertTrue(header[5]&32768)
+        self.assertEqual(self.validate(single),0)
+
     def test_public_metadata_needs_no_private_inputs(self):
         jobs = model_recipes.recipes()
         self.assertGreaterEqual(len(jobs), 19)
         for name, row in jobs.items():
             with self.subTest(name=name):
                 self.assertEqual(self.validate(row['block']), 0)
+
+    def test_distant_detail_is_explicit_and_only_on_far_lift(self):
+        job=model_recipes.recipes()['grind_lifts.jgc']
+        self.assertNotIn(':far-detail=',job['specs'][0])
+        self.assertTrue(job['specs'][1].endswith(':far-detail=1'))
+        self.assertEqual(self.validate(job['block']),0)
+        with self.assertRaises(ValueError):
+            model_recipes.recipe([job['specs'][1].replace('far-detail=1','far-detail=2')],job['options'])
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_bantam_far_window_preserves_existing_models(self):

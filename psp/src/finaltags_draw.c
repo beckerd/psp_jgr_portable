@@ -28,7 +28,7 @@ int finaltags_art_load(FinalTagArt *a,unsigned small,unsigned large)
     if(small>=34 || large>=34)return -1;
     FinalTagArt art={0};char path[32];
     snprintf(path,sizeof path,"grf/s%02u.bin",small);art.small=pixels(path,128*128);
-    snprintf(path,sizeof path,"grf/l%02u.bin",large);art.large=pixels(path,512*128);
+    snprintf(path,sizeof path,"grf/l%02u.bin",large);art.large=pixels(path,256*128);
     art.mask=pixels("finaltagmask.bin",256*256);
     if(!art.small || !art.large || !art.mask){finaltags_art_free(&art);return -1;}
     finaltags_art_free(a);*a=art;return 0;
@@ -60,7 +60,7 @@ void finaltags_draw(const FinalTags *tags,const Graffiti *g,const FinalTagArt *a
                 Chars bank={0};JgcChar ch={0};bank.bones=(JgcBone *)gfo_bones(o->tpl);ch.nbones=o->tpl->nbones;
                 chars_mesh_matrices(&bank,&ch,-1,0,root,matrices);matrices_ready=1;
             }
-            unsigned width=tex ? 256:i<4 ? 512:128,height=tex ? 256:128;
+            unsigned width=tex || i<4 ? 256:128,height=tex ? 256:128;
             const unsigned short *image=tex ? art->mask:i<4 ? art->large:art->small;
             graffiti_material(&state,image,width,height,flags);
             TagVertex *v=sceGuGetMemory(kept*sizeof *v),*d=v;

@@ -1,0 +1,108 @@
+/* Independent animated-proxy invariants. Uses authored animation keys for
+ * every playable model, not a synthetic one-bone stand-in. */
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "level_shadow.h"
+#include "level_shadow_reference.inc"
+#include "shadow_clip.h"
+#include "shadow_clip_reference.inc"
+#include "shadow_clip_checks.inc"
+
+static const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+static unsigned model,clip_index,sample_index,pieces,triangles,clip_triangles;
+static uint64_t geometry_hash;
+static FILE *report;
+static int dump;
+static void hash_bytes(const void *data,unsigned n)
+{const unsigned char *p=data;while(n--)geometry_hash=(geometry_hash^*p++)*UINT64_C(1099511628211);}
+static void check_mesh(void *context,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
+{
+    (void)context;
+    if(!nv||nv>128||!ni||ni%3){fprintf(stderr,"bad proxy dimensions model=%u motion=%u sample=%u nv=%u ni=%u\n",model,clip_index,sample_index,nv,ni);abort();}
+    int edge[128][128]={{0}};double volume=0;
+    for(unsigned i=0;i<nv;i++)for(unsigned a=0;a<3;a++)assert(isfinite(v[i][a]));
+    for(unsigned i=0;i<ni;i+=3) {
+        unsigned a=ix[i],b=ix[i+1],c=ix[i+2];assert(a<nv&&b<nv&&c<nv);
+        const float *x=v[a],*y=v[b],*z=v[c];
+        for(unsigned j=0;j<3;j++){unsigned from=ix[i+j],to=ix[i+(j+1)%3];edge[from][to]++;edge[to][from]--;}
+        volume+=(double)x[0]*((double)y[1]*z[2]-(double)y[2]*z[1])+(double)x[1]*((double)y[2]*z[0]-(double)y[0]*z[2])+(double)x[2]*((double)y[0]*z[1]-(double)y[1]*z[0]);
+    }
+    for(unsigned a=0;a<nv;a++)for(unsigned b=0;b<nv;b++)if(edge[a][b]) {
+        fprintf(stderr,"open/inconsistent proxy model=%u motion=%u sample=%u piece=%u edge=%u,%u balance=%d\n",model,clip_index,sample_index,pieces,a,b,edge[a][b]);abort();
+    }
+    if(!(volume>0)){fprintf(stderr,"inverted/empty proxy model=%u motion=%u sample=%u piece=%u volume=%g\n",model,clip_index,sample_index,pieces,volume);abort();}
+    /* Sample every native clip family at several camera offsets. The
+       frozen clipper independently verifies far-cap winding and exact
+       emitted triangles for the new animated volume topology. */
+    if(sample_index==1&&clip_index%16==0&&!dump) {
+        const float projection[16]={.91f,0,0,0,0,1.61f,0,0,0,0,-258.f/242.f,-4000.f/242.f,0,0,-1,0};
+        ShadowClip clip;shadow_clip_setup(&clip,projection);
+        for(unsigned camera=0;camera<3;camera++)for(unsigned i=0;i<ni;i+=3) {
+            float triangle[3][3];for(unsigned k=0;k<3;k++){memcpy(triangle[k],v[ix[i+k]],12);triangle[k][2]+=camera*140.f;}
+            shadow_clip_check_triangle(&clip,triangle);clip_triangles++;
+        }
+    }
+    hash_bytes(&nv,sizeof nv);hash_bytes(v,nv*12);hash_bytes(ix,ni*2);
+    if(dump) {
+        fprintf(report,"%s{\"vertices\":[",pieces?",":"");
+        for(unsigned i=0;i<nv/2;i++)fprintf(report,"%s[%.7g,%.7g,%.7g]",i?",":"",v[i][0],v[i][1],v[i][2]);
+        fprintf(report,"],\"triangles\":[");unsigned at=0;
+        for(unsigned i=0;i<ni;i+=3)if(ix[i]<nv/2&&ix[i+1]<nv/2&&ix[i+2]<nv/2)
+            fprintf(report,"%s[%u,%u,%u]",at++?",":"",ix[i],ix[i+1],ix[i+2]);
+        fprintf(report,"]}");
+    }
+    pieces++;triangles+=ni/3;
+}
+static void load_bank(Chars *c,const char *path)
+{
+    memset(c,0,sizeof *c);FILE *f=fopen(path,"rb");assert(f);assert(!fseek(f,0,SEEK_END));long bytes=ftell(f);rewind(f);
+    assert(bytes>(long)sizeof(JgcHeader));c->base=malloc((size_t)bytes);assert(c->base&&fread(c->base,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
+    c->h=(void *)c->base;assert(!memcmp(c->h->magic,"JGC2",4)&&c->h->n_chars>=16);
+    assert(c->h->off_chars+c->h->n_chars*sizeof(JgcChar)<=(unsigned long)bytes);
+    assert(c->h->off_bones+c->h->n_bones*sizeof(JgcBone)<=(unsigned long)bytes);
+    assert(c->h->off_motions+c->h->n_motions*sizeof(JgcMotion)<=(unsigned long)bytes);
+    c->chars=(void *)(c->base+c->h->off_chars);c->bones=(void *)(c->base+c->h->off_bones);c->motions=(void *)(c->base+c->h->off_motions);
+}
+static int run(const LevelShadow *s,const Chars *bank,const CharPose *pose,int motion,float frame,int reference)
+{
+    float light[3]={.31f,-.91f,.27f},view[16];memcpy(view,identity,sizeof view);view[11]=-300;pieces=triangles=0;geometry_hash=UINT64_C(1469598103934665603);
+    int n=reference?reference_level_shadow_player(s,bank,model,pose,motion,frame,-1,0,0,-1,0,0,identity,view,light,NULL,check_mesh,NULL):
+        level_shadow_player(s,bank,model,pose,motion,frame,-1,0,0,-1,0,0,identity,view,light,NULL,check_mesh,NULL);
+    assert(n==(int)pieces);return n;
+}
+int main(int argc,char **argv)
+{
+    assert(argc==4||argc==5);LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],6));Chars bank;load_bank(&bank,argv[3]);
+    unsigned frames=0,animated=0,total_triangles=0;unsigned long long counts[16]={0};
+    if(argc==5){report=fopen(argv[4],"w");assert(report);fputs("[",report);}
+    for(model=0;model<16;model++) {
+        const JgcChar *ch=bank.chars+model;assert(ch->nbones<=64&&ch->nbones==s.ranges[model][1]&&ch->nmotions);
+        uint64_t first_hash=0;unsigned changes=0;
+        for(clip_index=0;clip_index<ch->nmotions;clip_index++)for(sample_index=0;sample_index<3;sample_index++) {
+            float frame=(bank.motions[ch->motion0+clip_index].nframes-1)*((float)sample_index*.5f)+.125f;
+            int n=run(&s,&bank,NULL,(int)clip_index,frame,0);
+            if(n<8||n>10){fprintf(stderr,"piece budget model=%u motion=%u sample=%u count=%d\n",model,clip_index,sample_index,n);abort();}
+            uint64_t expected=geometry_hash;unsigned expected_triangles=triangles;
+            if(!frames||!counts[model])first_hash=expected;else changes+=first_hash!=expected;
+            CharPose prepared[64];for(unsigned j=0;j<ch->nbones;j++)chars_sample_pose(&bank,ch,ch->motion0+clip_index,frame,j,prepared+j);
+            assert(run(&s,&bank,prepared,-1,0,0)==n&&geometry_hash==expected&&triangles==expected_triangles);
+            counts[model]++;frames++;total_triangles+=triangles;
+        }
+        assert(changes);animated++;
+        if(report)for(unsigned pose=0;pose<4;pose++)for(unsigned reference=0;reference<2;reference++) {
+            /* Distinct real clips and fractional frames make animated shape
+               differences reviewable across the full cast. */
+            clip_index=(unsigned[]){0,1,8,31}[pose]%ch->nmotions;sample_index=pose;
+            float frame=(bank.motions[ch->motion0+clip_index].nframes-1)*(.13f+pose*.21f);
+            fprintf(report,"%s{\"model\":%u,\"pose\":%u,\"motion\":%u,\"frame\":%.4f,\"source\":%u,\"pieces\":[",model||pose||reference?",":"",model,pose,clip_index,frame,reference);
+            dump=1;run(&s,&bank,NULL,(int)clip_index,frame,reference);dump=0;fputs("]}",report);
+        }
+    }
+    if(report){fputs("]\n",report);fclose(report);}
+    printf("Animated proxy checks passed: models=%u authored frames=%u closed-volume triangles=%u clipped-triangle oracle checks=%u; every pose 8-10 pieces\n",animated,frames,total_triangles,clip_triangles);
+    free(bank.base);level_shadow_free(&s);return 0;
+}

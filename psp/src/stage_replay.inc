@@ -15,6 +15,9 @@ typedef struct {
     unsigned *list;unsigned bytes,entries,tested,clipped;
     unsigned objects,triangles,batches,binds,fast,vertices,calls,cached,materials,joined;
     unsigned texture_hits,texture_misses,palette_loads,palette_bytes;
+#if JGR_FPS_LOGGING
+    unsigned far_triangles;
+#endif
 } StageReplay;
 static StageReplay city_replay;
 typedef char StageReplayBudgetFits[(sizeof(StageChainCache)+sizeof(StageReplay)+sizeof city_replay_work+
@@ -28,7 +31,8 @@ static unsigned stage_replay_flags(void)
 {
     return (!!mesh_clipping)|((!!clip_reject_enabled)<<1)|((!!fragment_batching)<<2)|
         ((!!city_plan_enabled)<<3)|((!!city_partial_enabled)<<4)|((!!palette_enabled)<<5)|
-        ((!!stage_mipmaps_enabled)<<6)|((!!screen_group_reject)<<7)|((unsigned)command_cache_enabled<<8);
+        ((!!stage_mipmaps_enabled)<<6)|((!!screen_group_reject)<<7)|((unsigned)command_cache_enabled<<8)|
+        ((!!stage_flat)<<15)|(savings_probe_mode()<<16);
 }
 static StageReplayCapture stage_replay_begin(Stage *s,int bypass)
 {
@@ -39,7 +43,7 @@ static StageReplayCapture stage_replay_begin(Stage *s,int bypass)
     if(!city_replay_enabled || bypass || city_chain_enabled || city_chain_leased ||
        !stage_prepared.reused || !stage_prepared.retained || !stage_prepared.draw_valid ||
        source_render.owner!=s || command_owner!=s || !command_material_valid ||
-       ge_schedule_city_direct() || stage_prepared.cullmode || stage_flat)return capture;
+       ge_schedule_city_direct() || stage_prepared.cullmode || (stage_flat && savings_probe_mode()!=SAVINGS_CITY_FLAT))return capture;
 #if JGR_CITY_CHAIN_PROBE
     if(ge_schedule_hotspot_active)return capture;
 #endif
@@ -55,6 +59,9 @@ static StageReplayCapture stage_replay_begin(Stage *s,int bypass)
         s->drawn_obj=r->objects;s->drawn_tris=r->triangles;s->drawn_batches=r->batches;s->texswitch=r->binds;
         /* These describe GPU work still executed by the retained list.
            CPU classification/clip/plan counters deliberately remain zero. */
+#if JGR_FPS_LOGGING
+        stage_geometry_far=r->far_triangles;
+#endif
         profile.fast_triangles+=r->fast;profile.clipped_vertices+=r->vertices;profile.draw_calls+=r->calls;
         profile.cached_calls+=r->cached;profile.material_calls+=r->materials;profile.joined_draws+=r->joined;
         texture_hits+=r->texture_hits;texture_misses+=r->texture_misses;
@@ -85,6 +92,9 @@ static void stage_replay_end(Stage *s,const StageReplayCapture *capture)
     r->tested=profile.tested_triangles-capture->before.tested_triangles;
     r->clipped=profile.clipped_triangles-capture->before.clipped_triangles;
     r->objects=s->drawn_obj;r->triangles=s->drawn_tris;r->batches=s->drawn_batches;r->binds=s->texswitch;
+#if JGR_FPS_LOGGING
+    r->far_triangles=stage_geometry_far;
+#endif
     r->fast=profile.fast_triangles-capture->before.fast_triangles;
     r->vertices=profile.clipped_vertices-capture->before.clipped_vertices;
     r->calls=profile.draw_calls-capture->before.draw_calls;r->cached=profile.cached_calls-capture->before.cached_calls;

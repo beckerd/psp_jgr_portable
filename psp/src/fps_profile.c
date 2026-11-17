@@ -8,7 +8,8 @@
 #if JGR_FPS_LOGGING
 typedef struct {
     unsigned stage,wait_us,render_wait_us,jobs,fallbacks,cpu_us[FPS_CPU_PHASES];
-    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles;
+    unsigned sky_drawn,sky_cpu,ped_drawn,city_triangles,grind_sign_triangles;
+    unsigned geometry_triangles[FPS_GEOMETRY_GROUPS];
     unsigned player_us[FPS_PLAYER_PHASES],player_ticks,player_tick_valid;
     unsigned player_detail_us[FPS_PLAYER_DETAILS],player_detail_calls[FPS_PLAYER_DETAILS];
     unsigned render_detail_us[FPS_RENDER_DETAILS],render_detail_calls[FPS_RENDER_DETAILS];
@@ -22,6 +23,7 @@ typedef struct {
     unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
     FpsProfileScene scene;
 } FpsProfileFrame;
+#include "grind_work.inc"
 static struct {
     FpsProfileTotal total[FPS_PROFILE_STAGES];
     FpsProfileWindow windows[FPS_PROFILE_WINDOWS],current;
@@ -105,14 +107,14 @@ static void seal(void)
 }
 void fps_profile_break(void)
 {
-    seal();profile.previous_stage=0;
+    grind_work_seal();seal();profile.previous_stage=0;
     profile.frame=profile.pending=(FpsProfileFrame){0};
     profile.phase_active=0;
     profile.player_epoch++;
 }
 void fps_profile_frame_begin(uint32_t now)
 {
-    profile.frame=(FpsProfileFrame){0};profile.phase=FPS_CPU_LOGIC+LOGIC_OTHER;
+    grind_work_begin();profile.frame=(FpsProfileFrame){0};profile.phase=FPS_CPU_LOGIC+LOGIC_OTHER;
     profile.phase_time=now;profile.phase_active=1;
     profile.player_detail=FPS_PLAYER_DETAILS;
     profile.render_detail=FPS_RENDER_DETAILS;
@@ -165,7 +167,8 @@ int fps_profile_render_detail_active(unsigned detail)
     if(!profile.phase_active)return 0;
     if(detail<FPS_RENDER_CITY_BASE)return profile.phase==FPS_CPU_DRAW+GFX_EFFECTS;
     return detail>=FPS_RENDER_HOUSE_BASE && detail<FPS_RENDER_DETAILS && profile.frame.house_sampled &&
-        profile.phase==FPS_CPU_DRAW+GFX_PROPS && profile.prop_phase==FPS_PROP_KOGANE_HOUSE;
+        profile.phase==FPS_CPU_DRAW+GFX_PROPS &&
+        (profile.prop_phase==FPS_PROP_KOGANE_HOUSE || profile.prop_phase==FPS_PROP_GRIND_SIGNS);
 }
 FpsPlayerScope fps_profile_render_detail_enter(unsigned detail,uint32_t now)
 {
@@ -234,6 +237,10 @@ void fps_profile_scene(const FpsProfileScene *scene,unsigned pedestrians,unsigne
     profile.frame.scene=*scene;profile.frame.ped_drawn=pedestrians;profile.frame.city_triangles=city_triangles;
     profile.frame.sky_drawn=sky_drawn;profile.frame.sky_cpu=sky_cpu;
 }
+void fps_profile_grind_triangles(unsigned submitted)
+{profile.frame.grind_sign_triangles+=submitted;}
+void fps_profile_geometry(unsigned group,unsigned submitted)
+{if(group<FPS_GEOMETRY_GROUPS)profile.frame.geometry_triangles[group]+=submitted;}
 void fps_profile_gameplay(unsigned stage,int active)
 {
     if(!active || !stage || stage>=FPS_PROFILE_STAGES){fps_profile_break();return;}
@@ -245,7 +252,7 @@ void fps_profile_work(unsigned wait,unsigned render_wait,unsigned jobs,unsigned 
     profile.frame.jobs=jobs;profile.frame.fallbacks=fallbacks;
 }
 void fps_profile_submit(void)
-{profile.pending=profile.frame;profile.frame=(FpsProfileFrame){0};profile.phase_active=0;}
+{grind_work_submit(profile.frame.scene.frame);profile.pending=profile.frame;profile.frame=(FpsProfileFrame){0};profile.phase_active=0;}
 void fps_profile_traffic(unsigned wait,unsigned jobs,unsigned fallbacks,unsigned details,unsigned late,unsigned prefetched,unsigned invalidated)
 {
     if(!fps_profile_player_active())return;
@@ -284,6 +291,8 @@ static void add(FpsProfileTotal *t,unsigned elapsed,unsigned ge,unsigned vblank,
     }
     t->sky_drawn+=f->sky_drawn;t->sky_cpu+=f->sky_cpu;
     t->ped_drawn+=f->ped_drawn;t->city_triangles+=f->city_triangles;
+    t->grind_sign_triangles+=f->grind_sign_triangles;
+    for(unsigned i=0;i<FPS_GEOMETRY_GROUPS;i++)t->geometry_triangles[i]+=f->geometry_triangles[i];
     if(elapsed>t->worst_us)t->worst_us=elapsed;
     t->over_50ms+=elapsed>50000u;t->over_100ms+=elapsed>100000u;
 }
@@ -297,6 +306,7 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
 {
     const FpsProfileFrame *f=&profile.pending;
     unsigned elapsed=now-profile.previous_time;
+    grind_work_present(f,f->stage==profile.previous_stage ? elapsed:0,ge,savings_probe_owns_frame(f->scene.frame));
     if(f->stage && f->stage==profile.previous_stage && elapsed) {
 #if JGR_SAVINGS_PROBE
         if(savings_probe_owns_frame(f->scene.frame)) {

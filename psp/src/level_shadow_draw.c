@@ -21,6 +21,16 @@ static float camera[16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
+/* Reused per actor, never retained by the GU. Each published packet gets
+   exactly one arena copy, including the original-order fallback ranges. */
+static struct {
+    float vertices[640][3];uint16_t indices[3072];
+    struct {unsigned first,count;} pieces[32];
+    unsigned nv,ni,count,active;
+} actor_batch;
+static unsigned batch_checked,batch_events;
+typedef char ShadowActorBatchBudget[(sizeof actor_batch+sizeof batch_checked+
+    sizeof batch_events<=SHADOW_ACTOR_BATCH_BYTES)?1:-1];
 #if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS && !JGR_SHADOW_COST
 static unsigned sample_cadence;
 #endif
@@ -41,6 +51,7 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
 {
     memcpy(camera,view,64);shadow_clip_setup(&clip,projection);memset(&work,0,sizeof work);
     packet_count=receivers=active_city=receiver_marked=0;
+    actor_batch.nv=actor_batch.ni=actor_batch.count=actor_batch.active=0;batch_checked=batch_events=0;
 #if JGR_DIAGNOSTICS
     work.timed_frames=1;
 #elif JGR_FPS_SUMMARY && !JGR_SHADOW_COST
@@ -48,7 +59,64 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
 #endif
     prepare_started=shadow_clock();
 }
-void level_shadow_draw_prepared(void){work.prepare_us=shadow_clock()-prepare_started;}
+static void actor_batch_flush(void)
+{
+    if(!actor_batch.count)return;
+    SHADOW_COST_SCOPE(cost,SC_PLAYER_PACKET);
+    unsigned merged=0,events=0;
+    if(actor_batch.count>1) {
+        /* World stencil starts at 128. Each triangle can affect a pixel
+           at most once per face pass. At most 127 triangles across the
+           entire prefix cannot clamp its 8-bit counter, so reordered
+           face passes commute exactly, regardless of winding, overlap,
+           projection or receiver depth. Actor receivers exclude every
+           player packet. Once the bound is exhausted, keep piece order. */
+        while(batch_checked<packet_count && batch_events<128) {
+            const ShadowPacket *p=packets+batch_checked++;
+            batch_events+=p->count/3;
+        }
+        if(batch_events<128)for(unsigned i=0;i<actor_batch.count;i++) {
+            unsigned n=actor_batch.pieces[i].count/3;
+            if(n>127-batch_events-events)break;
+            events+=n;merged++;
+        }
+        if(merged<2)merged=0;
+    }
+    unsigned needed=actor_batch.count-(merged?merged-1:0);
+    unsigned remaining=sizeof packets/sizeof *packets-packet_count;
+    if(!remaining){work.overflow++;actor_batch.nv=actor_batch.ni=actor_batch.count=0;return;}
+    /* Keep the same prefix when the global packet limit is reached. */
+    unsigned pieces=actor_batch.count;
+    if(needed>remaining){work.overflow++;pieces=remaining+(merged?merged-1:0);}
+    unsigned count=actor_batch.pieces[pieces-1].first+actor_batch.pieces[pieces-1].count;
+    float (*v)[3]=sceGuGetMemory(actor_batch.nv*12);
+    uint16_t *ix=sceGuGetMemory(count*2);
+    memcpy(v,actor_batch.vertices,actor_batch.nv*12);
+    memcpy(ix,actor_batch.indices,count*2);
+    work.bytes+=actor_batch.nv*12+((count*2+3)&~3u);
+    work.player_meshes+=pieces;work.triangles+=count/3;
+    if(merged) {
+        unsigned n=actor_batch.pieces[merged-1].first+actor_batch.pieces[merged-1].count;
+        packets[packet_count++]=(ShadowPacket){v,ix,n,1};
+        batch_checked=packet_count;batch_events+=events;
+    }
+    for(unsigned i=merged;i<pieces;i++)
+        packets[packet_count++]=(ShadowPacket){v,ix+actor_batch.pieces[i].first,actor_batch.pieces[i].count,1};
+    actor_batch.nv=actor_batch.ni=actor_batch.count=0;
+}
+void level_shadow_draw_actor_begin(void)
+{
+    actor_batch_flush();
+    /* City-heavy views and later actors may already consume the bound.
+       Their ordinary capture avoids staging and index rebasing entirely. */
+    while(batch_checked<packet_count && batch_events<128)
+        batch_events+=packets[batch_checked++].count/3;
+    actor_batch.active=batch_events<128;
+}
+void level_shadow_draw_actor_end(void)
+{actor_batch_flush();actor_batch.active=0;}
+void level_shadow_draw_prepared(void)
+{level_shadow_draw_actor_end();work.prepare_us=shadow_clock()-prepare_started;}
 /* Clip once into bounded reusable stack scratch. Publishing a full chunk
    costs one extra packet, avoiding the old count-then-repeat clipping pass. */
 typedef struct {float vertices[768][3];unsigned count,player;} Clipped;
@@ -103,6 +171,20 @@ void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,cons
     unsigned any=0,all=63,first=packet_count;unsigned char codes[SHADOW_CITY_MAX_VERTICES];
     for(unsigned i=0;i<nv;i++){unsigned code=shadow_clip_code(&clip,v[i]);codes[i]=(unsigned char)code;any|=code;all&=code;}
     if(all)return;
+    if(actor_batch.active && player && !any && nv<=640 && ni<=3072) {
+        if(nv>640-actor_batch.nv || ni>3072-actor_batch.ni || actor_batch.count==32)
+            actor_batch_flush();
+        unsigned base=actor_batch.nv,first=actor_batch.ni;
+        memcpy(actor_batch.vertices+base,v,nv*12);
+        for(unsigned i=0;i<ni;i++)actor_batch.indices[first+i]=(uint16_t)(base+ix[i]);
+        actor_batch.pieces[actor_batch.count].first=first;
+        actor_batch.pieces[actor_batch.count++].count=ni;
+        actor_batch.nv+=nv;actor_batch.ni+=ni;return;
+    }
+    /* Clipping and unscoped/city captures remain in their exact old order.
+       A later compatible actor run can still start a new bounded batch. */
+    actor_batch_flush();first=packet_count;
+    if(packet_count==sizeof packets/sizeof *packets){work.overflow++;return;}
     ShadowPacket *p=packets+packet_count;p->player=player!=NULL;
     if(!any) {
         SHADOW_COST_SCOPE(packet_cost,player?SC_PLAYER_PACKET:SC_CITY_PACKET);
@@ -175,6 +257,7 @@ static void resolve(unsigned reference,unsigned mask)
 }
 void level_shadow_draw_world(void)
 {
+    level_shadow_draw_actor_end();
     if(!packet_count)return;
     SHADOW_COST_SCOPE(cost,SC_WORLD_SUBMIT);
     unsigned start=shadow_clock();sceGuClearStencil(128);sceGuClear(GU_STENCIL_BUFFER_BIT);

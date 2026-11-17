@@ -24,6 +24,7 @@ static unsigned material_cache_revision,material_cache_cursor,material_cache_vic
 static unsigned material_cache_failed_count=MATERIAL_CACHE_VERTICES+1u;
 static CharMaterialCacheProfile material_cache_profile;
 static int material_cache_enabled=1;
+static int material_cache_default_light;
 static int material_fast_active;
 static int material_fast_enabled=1;
 static unsigned material_fast_work[4];
@@ -92,9 +93,9 @@ static int material_cache_supported(const Chars *c,const JgcBatch *b)
 {
     /* Recovery pulses, environment UVs, cel splits and retained player
        lighting have extra mutable inputs and keep the original path. */
-    if(!material_cache_enabled || !material_cache_instance || !scene_light[0] ||
+    if(!material_cache_enabled || !material_cache_instance || (!scene_light[0] && !material_cache_default_light) ||
        c->vert_stride!=40 || c->lighting || ((b->flags>>12)&3)!=1 ||
-       (b->flags&(8|2048)) || recovery_active || event_actor_material ||
+       (b->flags&(material_cache_default_light ? 2048:(8|2048))) || recovery_active || event_actor_material ||
        spray_hud_lighting || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
        !b->n_vert || b->n_vert>MATERIAL_CACHE_VERTICES || b->n_vert>CHAR_CPU_SKIN_VERTICES)return 0;
     return 1;

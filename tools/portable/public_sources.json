@@ -14,8 +14,9 @@
     },
     {
       "path": "README.md",
-      "sha256": "96042129c2c19bb5177350928723c04bd90af0ca3c864c59c0ec61d4d0599ac9",
-      "review": "Project overview, installation steps, build requirements, and development links."
+      "sha256": "81705b5b2417fbdde1101af1111bdac61e475440bdbcbc8092edc9dd3f471fd5",
+      "review": "Project overview, installation steps, build requirements, and development links.",
+      "bytes": 7543
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -419,8 +420,9 @@
     },
     {
       "path": "decompile/tools/jgc_convert.py",
-      "sha256": "0c2a3c2bd3bf28b1c645587b7f8284628160d30f74bcf5e7d2d63c64ae39598c",
-      "review": "Converts character source banks to JGC2 meshes, skeletons, motion keys, and textures."
+      "sha256": "6866cc5a9fb37f82641cd398d5fb8acbedaebf4291ba961842157381b8651c6a",
+      "review": "Converts character source banks to JGC2 meshes, skeletons, motion keys, and textures.",
+      "bytes": 23051
     },
     {
       "path": "decompile/tools/jgc_lod.py",
@@ -460,7 +462,8 @@
     {
       "path": "decompile/tools/jgs_font.py",
       "sha256": "d70048bbe20c50a8be113b7d9d5f6b587a881c1703bd432f1bac06515f85dfda",
-      "review": "Converts font textures while preserving transparent, white, and black texels."
+      "review": "Converts font textures while preserving transparent, white, and black texels.",
+      "bytes": 1535
     },
     {
       "path": "decompile/tools/jgs_graph.py",
@@ -510,7 +513,8 @@
     {
       "path": "decompile/tools/jgs_tex2d.py",
       "sha256": "20f16f8e22dfb7e1821967b8d9ffc6747a452652d81850e040cec36c3946f688",
-      "review": "Converts PVR texture packs to the TEX1 format."
+      "review": "Converts PVR texture packs to the TEX1 format.",
+      "bytes": 1132
     },
     {
       "path": "decompile/tools/jgs_waves.py",
@@ -604,8 +608,9 @@
     },
     {
       "path": "decompile/tools/mission_chain.py",
-      "sha256": "e1881ad0d8d4f05b017b67d3b3db194d4de2b079f30ec6ada2491ef0a120f1a1",
-      "review": "Traverses linked mission records in loaded source images."
+      "sha256": "84dc036564eb361dac693fdfef91ea3171636673aae6ce050310d76cc3798f4a",
+      "review": "Traverses linked mission records in loaded source images.",
+      "bytes": 1379
     },
     {
       "path": "decompile/tools/movie_assets.py",
@@ -959,8 +964,9 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "708e04ab54a13102da00d74f43ebe0329ef1a3f217fc933f73da4d4762013c22",
-      "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper."
+      "sha256": "90fa9107955fbfc178ca8ad63933f61cce361d4c48b75d86e56d4dd13bc807b6",
+      "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
+      "bytes": 7558
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1004,8 +1010,9 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "c9abe3ab915afb17adfdc0e3a28cb4389bcb5eca2e45f890cb4c350923c01744",
-      "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration."
+      "sha256": "bcf2282fb84ac19aa5018f10a241d749b313f69d448a550ed856baff2132d347",
+      "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration.",
+      "bytes": 18656
     },
     {
       "path": "psp/src/gfx.h",
@@ -1024,8 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "7ca7c62088c68e325a486b24da323e54196ebb5cf511485adc4a56dfc627307b",
-      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
+      "sha256": "9a5164704a49292fbb22357925c97f4de20e93b7f9f6edb2a89d7fe71de0c168",
+      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
+      "bytes": 560242
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1059,8 +1067,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "0a6532b8f5020d098f154c40d44d1e1f0e04e3073738854b55a8691c52700606",
-      "review": "Uses the ordinary city draw passes after load-time sign correction; removes the former pink replay and restores ordinary frame rendering without sign-specific work."
+      "sha256": "58768489e90147862f2c5b2821c4870d4caa77f25ca1cedd78bbd9cbe914b159",
+      "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
+      "bytes": 115243
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1069,8 +1078,9 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "2c6570e3a62e3a387fb9ed475a12c8bc48f2b44b76b279c7e6572a56c6d14ba3",
-      "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload."
+      "sha256": "af7fa474af6bfb92abb5eebac3696a97095fb41c9707664cec04f2a5fa193eee",
+      "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
+      "bytes": 41061
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1169,8 +1179,9 @@
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
-      "sha256": "b341180b66b7fda6bf8ac930f304a122e3ae6ec13eb57186ff5346d053fb150d",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+      "sha256": "3a5bd16b80c3a8fec0485e9f51de439245b67df914a9fd7c2ec2a270dc6b400b",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
+      "bytes": 6495
     },
     {
       "path": "psp/tests/level_shadow_reference.inc",
@@ -1179,8 +1190,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "f87c653c55256a4d0ce5c8738517652c4220c2954855197fb408d4cbc0617bdd",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+      "sha256": "f9626ff914a8aa2abef40cde0b863486bb9b302dddef4ec02ef71dafbc00119b",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
+      "bytes": 20770
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -1344,8 +1356,9 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "sha256": "6b104d3896a8e8c948c598c272bf69430ae78a52e61638485e75cd4656db27d7",
-      "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail."
+      "sha256": "125a546ad48cca645965476a73190d47b4b17496b5dfd5bda72dadea3c237b2c",
+      "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
+      "bytes": 10741
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -1384,8 +1397,9 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "ba36ee55d1fd40874ec7c3b2360012f180de3bcf4aa46df3504beb5d42b32fbf",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+      "sha256": "5be1153fd17e6b6efc7569b5b305e965304251d6249db3c1255e183b43bbc151",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
+      "bytes": 11678
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1439,8 +1453,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "11ac3df2d23e73650543acae819842e542f8e89b967d4d9fd95a3a378ce2810f",
-      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
+      "sha256": "60c972fc5a97e7611edd88c79ca25aad6a97fcf1db8807f366e8e07385c3bcf2",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
+      "bytes": 27759
     },
     {
       "path": "psp/tests/test_shadow_cost.py",
@@ -1543,9 +1558,16 @@
       "review": "Pinned Python dependencies for desktop asset conversion and packaging."
     },
     {
+      "path": "tools/analyze_savings_probe.py",
+      "review": "Diagnostic component removal and validation; algorithms and metadata only, no game payload.",
+      "bytes": 11758,
+      "sha256": "363c70b1bfd951bab79e372883d7e874d7763fbfd571c66bed5962f0d6562491"
+    },
+    {
       "path": "tools/portable/README.md",
-      "sha256": "bde417d23c7078488dbe3ae6db162a64e6c08a2eec05d770c7eba814537fabbe",
-      "review": "Asset preparation, source export, build, packaging, and validation instructions."
+      "sha256": "998d1837ba124d31b28e21e71295de48ca1a840ac2c50a760a7a6c22f22ca338",
+      "review": "Asset preparation, source export, build, packaging, and validation instructions.",
+      "bytes": 34631
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1559,13 +1581,21 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "923dab4b260c1e81244c66e667f29a6d76cd5f86b9ed9ab4296a1da474db5879",
-      "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
+      "sha256": "bba51ff1d3369afe2ac8b462b7da69a9c47f6eb19c969ee8bf76ac4134d544e8",
+      "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
+      "bytes": 350485
+    },
+    {
+      "path": "tools/portable/audit_agent_cars.py",
+      "review": "All-level original agent-car placement audit and bounded runtime preparation. No converted game payload.",
+      "bytes": 7745,
+      "sha256": "6d2ca06b34c7b92a320b138db4938e3961257cb499bb013193272aa47bd04239"
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "615db2222a5e8ae93046dd35f55bfc8e3006af7fd5123797b20f98dcb8dd89ca",
-      "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries."
+      "sha256": "fafd189e0b010270847d1c0f8fa2b127f438da49747f10f74287fe3049a0369b",
+      "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
+      "bytes": 17182
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -1619,8 +1649,9 @@
     },
     {
       "path": "tools/portable/browser/prepare.c",
-      "sha256": "e045e5824524005d2d2f39c3733723d2118c9d7d992e5bd799eaf6a4b5ef6590",
-      "review": "Browser conversion entry points with recipe validation, completion ordering, optional warning generation, and error cleanup."
+      "sha256": "878f5c3b9f8571512dc83cbec953b98c3931d440091698bb494944aec7c286d2",
+      "review": "Browser conversion entry points with recipe validation, completion ordering, optional warning generation, and error cleanup.",
+      "bytes": 9574
     },
     {
       "path": "tools/portable/browser/prepare.html",
@@ -1743,6 +1774,12 @@
       "review": "Selects the source dependencies needed by the desktop conversion pipeline."
     },
     {
+      "path": "tools/portable/deploy_prepared.py",
+      "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
+      "bytes": 14445,
+      "sha256": "bdbab517df1482d82fcc11073bf5674ec945b20a6aef461117b31bfd6723927b"
+    },
+    {
       "path": "tools/portable/disc.py",
       "sha256": "fff1ffb7f2b6dcc7e816d704d2b2ca3125dd82fa8e8a3d2e112bbab0b66f5c13",
       "review": "Reads GDI track layouts, ISO9660 filesystems, and CRI AFS archives."
@@ -1773,9 +1810,52 @@
       "review": "Source locations and parser selections for native graffiti-reveal geometry conversion."
     },
     {
+      "path": "tools/portable/grind_city.txt",
+      "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
+      "bytes": 2341,
+      "sha256": "e6ed742fca104285fa26254ac7c70187135bbd48f0af6257204cd2d34c4aca47"
+    },
+    {
+      "path": "tools/portable/grind_far_atlas.py",
+      "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
+      "bytes": 4298,
+      "sha256": "170ceb18ce6f3d0d39d4a93036bff7727add484edfb1ea231d55b89856ab77d3"
+    },
+    {
+      "path": "tools/portable/grind_far_surfaces.py",
+      "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
+      "bytes": 10739,
+      "sha256": "9c8ddcc24b1454a31949a945f0b48b4c2d200f8c86650387ca7919adb238eb80"
+    },
+    {
+      "path": "tools/portable/grind_lighting.txt",
+      "review": "Documents stationary Grind Square lighting conversion, source equation, validation scope, and runtime cost; no original mesh or texture payload.",
+      "sha256": "c19d5198c20a8881a24bb87282baa0a9ae8e392e7f05eb5109e66de0d2d1ff45",
+      "bytes": 4323
+    },
+    {
+      "path": "tools/portable/grind_sign_atlas.py",
+      "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
+      "bytes": 3191,
+      "sha256": "e5b70655bb4f1bc5bc209bf44a3353a811be1e93718604ea1826e2739102e4a0"
+    },
+    {
+      "path": "tools/portable/grind_sign_optimize.py",
+      "review": "Computer-only far-sign geometry and material preparation; algorithms and synthetic checks, no original game data.",
+      "bytes": 8968,
+      "sha256": "9af341c916190318018fe4fb59e1a2d472b1eb2f43d7009dc639535476e1fc72"
+    },
+    {
+      "path": "tools/portable/grind_signs.txt",
+      "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
+      "bytes": 15146,
+      "sha256": "59fd77266ac310854f15f7f245e95b10d435a8f3551cc81fd125eac29a29fec2"
+    },
+    {
       "path": "tools/portable/install_plan.py",
-      "sha256": "dd43e1f709fa26c4f4114a2114e50b28d333c4c1ffdb07243bc3fb3fc4b3086d",
-      "review": "Generates on-device conversion instructions, output identities, and coverage reports."
+      "sha256": "fd833d80ac1c050b9f16ce7c91162caafd34f11d94e7a75c0724340f76353774",
+      "review": "Generates on-device conversion instructions, output identities, and coverage reports.",
+      "bytes": 12345
     },
     {
       "path": "tools/portable/install_probe.c",
@@ -1799,8 +1879,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "f1b09b51926345768567414efdfe783712446487d710f06536c1b5465ee30878",
-      "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
+      "sha256": "770459dc0885885d75b399fa69c80dc5cbdc1293369466805b098539cf1a3bc4",
+      "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
+      "bytes": 16359
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -1814,13 +1895,15 @@
     },
     {
       "path": "tools/portable/mission_sets.json",
-      "sha256": "ebd03db820fe0ba15b20f9c0ea1bda1d5199a50a9873db4cb939ea22f6142182",
-      "review": "Mission-set file inventory and its structural validation metadata."
+      "sha256": "8635f93c5a71cca20a4899457e49dc6a905a66541d8b3393843dc1c3e8938bf9",
+      "review": "Mission-set file inventory and its structural validation metadata.",
+      "bytes": 71825
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "70136795af1941b116ccd5eeab5320c8df81a8cfc3d25a21c8cc5adf0924fcae",
-      "review": "Model conversion jobs with source readers, parser options, and preview placement."
+      "sha256": "d74845f6d63d09cdde17ee45a384c804ff8ef295fa5d1cf904d8a948cc0c33b1",
+      "review": "Model conversion jobs with source readers, parser options, and preview placement.",
+      "bytes": 673614
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -1829,8 +1912,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "b47698a6fd577024ae7011236670df06f100ec77c0d505bcb8bbcd842bb3aa17",
-      "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings."
+      "sha256": "c34c2eca179f7115625c67cd5a8255aae1743a08dcc3b6b5679bc0d8bd34d26f",
+      "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
+      "bytes": 41852
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -1844,8 +1928,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "357954842dd714386a03e1dc6de936869757c32cee62ffdcf01416292f476619",
-      "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
+      "sha256": "f70b7497bbd5a88dd8d267d43e5172d6ae79e95423089ddc8d82eb9a4fbf6b2b",
+      "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
+      "bytes": 47369
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -1913,6 +1998,30 @@
       "review": "Dependency graph and commands for source-input asset conversion."
     },
     {
+      "path": "tools/portable/police_benz.txt",
+      "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
+      "bytes": 5577,
+      "sha256": "c812b9048badbd353798d8947ad737ee217f196b0c21df51a2ff4286eaecde08"
+    },
+    {
+      "path": "tools/portable/prepare_grind_far_city.py",
+      "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
+      "bytes": 14690,
+      "sha256": "addb62351a194b9fc65f293341ddc55f445438a80c1cca1f46cef051ab1bab00"
+    },
+    {
+      "path": "tools/portable/prepare_grind_far_signs.py",
+      "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
+      "bytes": 10899,
+      "sha256": "be1e844ead1a64891607864844b1f9e7599e2d92165088005003599db31a8a61"
+    },
+    {
+      "path": "tools/portable/prepare_grind_signs.py",
+      "review": "Computer-only sign preparation, render equivalence validation and optional prepared-cache deployment; algorithms and synthetic checks, no original game data.",
+      "bytes": 2118,
+      "sha256": "a89c3ff39794ceba522fb5f56654c9cc083f4674a440e198daab3c4be5538936"
+    },
+    {
       "path": "tools/portable/public_review.json",
       "sha256": "3be18badfedfe67491715660121870cf4242d6485787ffb1390e22b949e2707a",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
@@ -1924,8 +2033,9 @@
     },
     {
       "path": "tools/portable/raw_assets.json",
-      "sha256": "5032e3262b6d297ced1d1b564d6e6b2414c8c170c2ead0c679234ef3da2f32e5",
-      "review": "Source and destination mappings for assets copied without conversion."
+      "sha256": "d28b24a7be9e44027ef7b987e5fe0cea6c8de2da4569993fde5c22cad0dc38a1",
+      "review": "Source and destination mappings for assets copied without conversion.",
+      "bytes": 37286
     },
     {
       "path": "tools/portable/reference_sources.json",
@@ -2099,8 +2209,9 @@
     },
     {
       "path": "tools/portable/resource_recipes.py",
-      "sha256": "bea67feeb8f68647b5b26e1767ea72d5f4d5bc97eba1eb87c9d6180bc4e26368",
-      "review": "Source coordinates and format selections for native resource conversion."
+      "sha256": "c14fa861fe558bbd55bb4db47c9dbaa63fb5f0128a7f058623e18f149a2ba86e",
+      "review": "Source coordinates and format selections for native resource conversion.",
+      "bytes": 1690
     },
     {
       "path": "tools/portable/retained_data_review.json",
@@ -2135,7 +2246,8 @@
     {
       "path": "tools/portable/scene_recipes.py",
       "sha256": "c5508436a1603e1162f0c43ef4369e404c131948904dfa349689e93def932a2c",
-      "review": "Source locations for native scene archives, text, and staff cards."
+      "review": "Source locations for native scene archives, text, and staff cards.",
+      "bytes": 427
     },
     {
       "path": "tools/portable/sdk_screen.mjs",
@@ -2189,8 +2301,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "7f6a5ede47d0149696807e27aced051099125413e165436f8f5e51dd468201d3",
-      "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
+      "sha256": "ee0844add5add12d190e5f78db6289230db27b9cc581eb9629a2f2ae7a35255d",
+      "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
+      "bytes": 524654
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2299,8 +2412,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "8ece0cf8bea8c964b8c9e3c0edafeced48f46bc92c3f484f05e4b5fc2d59ec79",
-      "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects."
+      "sha256": "a8c042d3a8ce613765b6e3edf156b9a4897488518bad9132483bca30c9ad8bcc",
+      "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
+      "bytes": 11647
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2309,8 +2423,9 @@
     },
     {
       "path": "tools/portable/test_browser_entry.py",
-      "sha256": "4226e4c2d079dc49a2f0a21446d5234d8d6c2d04481b5749871f1a5d924b5d63",
-      "review": "Tests browser conversion transactions, completion-marker ordering, optional warning failures and repair, cancellation, and save preservation."
+      "sha256": "71aa03dda3635147bc8f71f4c202a92639ec7471a2443151a75669c7493cb8f4",
+      "review": "Tests browser conversion transactions, completion-marker ordering, optional warning failures and repair, cancellation, and save preservation.",
+      "bytes": 14572
     },
     {
       "path": "tools/portable/test_bubble_convert.py",
@@ -2343,6 +2458,12 @@
       "review": "Tests converter dependency selection and export boundaries."
     },
     {
+      "path": "tools/portable/test_deploy_prepared.py",
+      "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
+      "bytes": 11567,
+      "sha256": "73a9451a80871618b9b4e239908136bab5c2221be85f6bef9ab34fecb10e48ed"
+    },
+    {
       "path": "tools/portable/test_dialogue_data.py",
       "sha256": "6afaa8fcc8881fac23a091e3689d255787aa3229c7f53fb037b92e34d793a1a5",
       "review": "Tests dialogue metadata conversion with fabricated records."
@@ -2358,14 +2479,56 @@
       "review": "Tests explicit export selection and exclusion of generated specifications and unselected native harnesses."
     },
     {
+      "path": "tools/portable/test_far_detail.py",
+      "review": "Distant prop preparation, bounded geometry reduction and validation; source extraction metadata and algorithms, no game payload.",
+      "bytes": 4279,
+      "sha256": "0ff85c18c2680ffe072f6c110452090fb5ce4fce21c4332bbad4df32c66eff68"
+    },
+    {
       "path": "tools/portable/test_graffiti_convert.py",
       "sha256": "f72db57e41cb5bd5308e63dbabdbcb25d31e956ac84908ece2e74a51f94653e3",
       "review": "Tests native graffiti recipe metadata and optional source-disc output parity."
     },
     {
+      "path": "tools/portable/test_grind_city.py",
+      "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
+      "bytes": 5948,
+      "sha256": "816b97dc32f21b314f9221b618e6107a8da0abf026370753af1072e8d8731cc3"
+    },
+    {
       "path": "tools/portable/test_grind_convert.py",
       "sha256": "c40253a0146ee382a0f1786a48722b7d7e38401d682d63b8f74b51a9dc434ebb",
       "review": "Tests native Grind Square light-band geometry conversion."
+    },
+    {
+      "path": "tools/portable/test_grind_far_assets.py",
+      "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
+      "bytes": 12352,
+      "sha256": "50d754c047f27644187896687dc2b91d72ee342586d58d29c672ebd5c8d62820"
+    },
+    {
+      "path": "tools/portable/test_grind_lighting.py",
+      "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
+      "sha256": "65664e79c95cd07a998650cf04b68dd22578b36b0c583718c02de903d9009a29",
+      "bytes": 10294
+    },
+    {
+      "path": "tools/portable/test_grind_sign_optimize.py",
+      "review": "Computer-only far-sign geometry and material preparation; algorithms and synthetic checks, no original game data.",
+      "bytes": 3083,
+      "sha256": "06ec1b9ce6600dc6ae922c930451f914501dbe953e7fab5613d83abbb0c3ebcd"
+    },
+    {
+      "path": "tools/portable/test_grind_sign_runs.py",
+      "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
+      "bytes": 5470,
+      "sha256": "9215cbcc262e1e6d5348aa7fa14ff44b28ecfcd16e293975ea124185ea4a5dc0"
+    },
+    {
+      "path": "tools/portable/test_grind_signs.py",
+      "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
+      "bytes": 8721,
+      "sha256": "19bcb3bfc41a5d101070f5582d7764bea9e082061e338ae12fe6d20b7057a754"
     },
     {
       "path": "tools/portable/test_indexed.py",
@@ -2409,8 +2572,9 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "ff442893fd4092aa828f5b2f0d9ae46bdded982b7456337aec5ee420b239b47f",
-      "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
+      "sha256": "9435ffaa1fa0516aadfc95a76d1839eb5d8e012e028bcc47e13243599449f6b5",
+      "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
+      "bytes": 14005
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2471,6 +2635,12 @@
       "path": "tools/portable/test_people_convert.py",
       "sha256": "fdd5f26b5f3672d7506d0bcbc428effbbdb8db4b3393390634cbb56d2a39a949",
       "review": "Compares pedestrian strip conversion with native-generated JGC banks."
+    },
+    {
+      "path": "tools/portable/test_police_benz.py",
+      "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
+      "bytes": 6151,
+      "sha256": "420a646b9a855fddbf16dea4d9dd3804907d93edd7fe93b5c4ef6649f3deb373"
     },
     {
       "path": "tools/portable/test_portable_crc32.py",
@@ -2559,8 +2729,9 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "189b1cc6be7cfa3e9fe031a044e799c268646cf02df12f676f1aeb87044b2d9e",
-      "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons."
+      "sha256": "d8e2ae2e5410134606e0c1203f74278d12fb47baf31c1a28e0ee2301292772fe",
+      "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
+      "bytes": 11009
     },
     {
       "path": "tools/portable/test_stage_derived.py",
@@ -2574,8 +2745,9 @@
     },
     {
       "path": "tools/portable/test_stage_mips.py",
-      "sha256": "bf5184c9353fac407c59f4f9259429292d339aa69e2e791d4b6eb324d0fcd013",
-      "review": "Tests source mipmap selection and session source fingerprints."
+      "sha256": "9c997ed8027717c350978877a71813ebccfec8b343da376b9006da2d6ea6c636",
+      "review": "Tests source mipmap selection and session source fingerprints.",
+      "bytes": 14450
     },
     {
       "path": "tools/portable/test_stage_pack.py",
@@ -2679,13 +2851,15 @@
     },
     {
       "path": "tools/portable/world_recipes.py",
-      "sha256": "a5b33c4af2f6e4da274ff73116b2f85eae5cbc17bc764bbf3ebaaf626bba85ad",
-      "review": "Native world-conversion recipes with source coordinates and file identities."
+      "sha256": "67cf7d695672b93e40d13ee370383166c0a1cc2ba64725c9de0fafb119bfa507",
+      "review": "Native world-conversion recipes with source coordinates and file identities.",
+      "bytes": 5842
     },
     {
       "path": "tools/portable/world_test.py",
-      "sha256": "f0fb47cebef9ae67310232ac66d7ffeaa0255bef0e2c3108a006137314603662",
-      "review": "Tests native world serialization bounds and optional disc-backed parity."
+      "sha256": "b2daca7f838022c1824836fb987094d531545958d102308621965c993c16c022",
+      "review": "Tests native world serialization bounds and optional disc-backed parity.",
+      "bytes": 13965
     }
   ]
 }

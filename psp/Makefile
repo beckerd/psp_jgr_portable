@@ -11,6 +11,11 @@ DIAGNOSTICS ?= 0
 FPS_LOGGING ?= 0
 VIEW_CAPTURE ?= 0
 DEVICE_SETUP ?= 1
+# An explicit release entry point cannot inherit a previous probe command or
+# environment override. .portable-config rebuilds objects when these change.
+.PHONY: release
+release:
+	$(MAKE) all DIAGNOSTICS=0 FPS_LOGGING=0 VIEW_CAPTURE=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 JGR_EXTRA_CFLAGS=
 # Incomplete installer plans are permitted only for local converter development.
 INSTALLER_DEVELOPMENT ?= 0
 REPLAY_PROFILE ?= native-v1

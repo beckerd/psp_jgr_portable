@@ -87,6 +87,8 @@
 #include "benten_train.h"
 #include "benten_crane.h"
 #include "grind_props.h"
+#include "grind_static.h"
+#include "grind_work.h"
 #include "garage_exit.h"
 #include "canplay.h"
 #include "npc.h"
@@ -895,6 +897,8 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
 static const char *lvlpath(char *buf, int n, const char *name, int id, const char *ext)
 { snprintf(buf, n, "%s%d.%s", name, id, ext); return buf; }
 
+#include "grind_city_cache.h"
+
 /* highest surface under (x,z) below ytop (replaces the old heightfield query) */
 static int ground_at(const Collision *c, float x, float z, float ytop, float *g)
 { ColHit h; if (!col_ground(c, x, ytop, z, 0.f, 3000.f, &h)) return -1; *g = h.p[1]; return 0; }
@@ -1110,8 +1114,8 @@ static void level_unload(Level *L)
     traffic_free(L);enemycombat_free(&L->combat);
     /* A later set-object allocation failure can set hferr on an owned
        world. Always release its storage, including shared geometry/maps. */
-    col_free(&L->col);
-    if (!L->err) stage_free(&L->st); if (L->sobst_ok) stage_free(&L->sobst); if (!L->zerr) zones_free(&L->zones); L->zerr = 1; if (!L->gferr) graffiti_free(&L->gf); npcs_free(&L->npcs); if (!people_err) { chars_free(&people); people_err = 1; } mission_free(&L->ms); police_free(&L->police); graphs_free(&L->graphs); L->graphs_ok = 0; free(L->groups); L->groups = 0; L->ngangs = 0;
+    npcs_free(&L->npcs);col_free(&L->col);
+    if (!L->err) stage_free(&L->st); if (L->sobst_ok) stage_free(&L->sobst); if (!L->zerr) zones_free(&L->zones); L->zerr = 1; if (!L->gferr) graffiti_free(&L->gf); if (!people_err) { chars_free(&people); people_err = 1; } mission_free(&L->ms); police_free(&L->police); graphs_free(&L->graphs); L->graphs_ok = 0; free(L->groups); L->groups = 0; L->ngangs = 0;
     free(L->object_graffiti_data);L->object_graffiti_data=NULL;
     for(int i=0;i<16;i++){free(L->skater_graffiti_data[i]);L->skater_graffiti_data[i]=NULL;}
     free(L->object_graffiti_texture);L->object_graffiti_texture=NULL;
@@ -1126,7 +1130,7 @@ static int level_shadow_placement_visible(void *context,const ShadowCityPlacemen
     const float position[3]={p->matrix[3],p->matrix[7],p->matrix[11]};
     return stage_render_shadow_visible(context,p->sector,position);
 }
-static void level_shadow_skater(Level *level,const Player *p,int model,const float view[16],const float planes[6][4],int distant)
+static void level_shadow_skater(Level *level,const Player *p,int model,const float view[16],const float projection[16],int distant)
 {
     SHADOW_COST_SCOPE(cost,SC_PLAYER_SETUP);
     if(!level->shadows.player || (unsigned)model>=16)return;
@@ -1143,19 +1147,21 @@ static void level_shadow_skater(Level *level,const Player *p,int model,const flo
         if((unsigned)p->overlay_motion<ch->nmotions && p->overlay_blend>0)
             for(unsigned j=0;j<ch->nbones && j<64;j++)chars_overlay_pose(bank,ch,ch->motion0+p->overlay_motion,p->overlay_frame,j,p->overlay_blend,pose+j);
     }
+    level_shadow_draw_actor_begin();
     level_shadow_player(&level->shadows,&chars,model,prepared,p->pose_motion,p->pose_frame,
         p->pose_motion2,p->pose_frame2,p->pose_blend,prepared?-1:p->overlay_motion,p->overlay_frame,p->overlay_blend,
-        root,view,light,planes,level_shadow_draw_capture,(void *)1);
+        root,view,light,projection,level_shadow_draw_capture,(void *)1);
+    level_shadow_draw_actor_end();
 }
 static void level_shadows_prepare(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors)
 {
     level_shadow_draw_begin(view,projection);
-    if(!JGR_LEVEL_SHADOWS){level_shadow_draw_prepared();return;}
+    if(!JGR_LEVEL_SHADOWS || savings_probe_hide(SAVINGS_NO_SHADOWS)){level_shadow_draw_prepared();return;}
     level_shadow_city(&level->shadows,view,planes,level_shadow_placement_visible,&level->st,level_shadow_draw_capture,NULL);
     if(actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS)) {
-        level_shadow_skater(level,&level->pl,pchar,view,planes,0);
+        level_shadow_skater(level,&level->pl,pchar,view,projection,0);
         for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
-            level_shadow_skater(level,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],view,planes,1);
+            level_shadow_skater(level,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],view,projection,1);
     }
     level_shadow_draw_prepared();
 }
@@ -1361,6 +1367,7 @@ static int traffic_tick(void *ctx)
     if(opening_error)return opening_error;
     int crane_error=benten_crane_tick(L->crane,&L->pl,L->zerr ? NULL:&L->zones,L->cur_zone);
     if(crane_error)return crane_error;
+    grind_props_sector(L->grind_props,L->zerr ? NULL:&L->zones,L->cur_zone);
     int grind_error=grind_props_tick(L->grind_props,&L->pl);
     if(grind_error)return grind_error;
     int train_error=benten_train_tick(L->trains,&L->pl,L->cur_zone);
@@ -1764,9 +1771,17 @@ static void group_graffiti_pose(Level *L,Gang *g,int order)
     }
 }
 static void rival_list_cb(void *npcs, int list, int on) { if (on && list >= 1000 && list < 2000 && g_level && gangs_spawn_record(g_level, list - 1000)) return; npcs_set_list((Npcs *)npcs, list, on); }
-static int gang_wall_probe(void *ctx, const float *a, const float *b) { Level *L = ctx; ColHit h; return !L->hferr && col_probe(&L->col, a, b, 0, &h); }
+static int gang_wall_probe(void *ctx, const float *a, const float *b)
+{
+    GANG_COST_SCOPE(cost,GANG_COST_OBSTACLE);
+    Level *L=ctx;
+    /* The controller asks only whether its ray is blocked. The first hit
+       answers that question; finding the nearest point is unused work. */
+    return !L->hferr && col_probe_any(&L->col,a,b,0);
+}
 static int heli_collision_probe(void *ctx,const float *a,const float *b,unsigned mask,float *point)
 {
+    GANG_COST_SCOPE(cost,GANG_COST_OBSTACLE);
     Level *L=ctx;ColHit h;
     if(!L || L->hferr || !col_probe(&L->col,a,b,mask,&h))return 0;
     memcpy(point,h.p,12);return 1;
@@ -1794,7 +1809,7 @@ static int rocket_landing_tag(void *context,const float *position,float *center)
     }
     return result;
 }
-static float gang_ground(void *ctx, float x, float y, float z) { Level *L = ctx; float g; if (!L->hferr && ground_at(&L->col, x, z, y + 30.f, &g) == 0) return g; return y; }
+static float gang_ground(void *ctx, float x, float y, float z) { GANG_COST_SCOPE(cost,GANG_COST_FLOOR);Level *L = ctx; float g; if (!L->hferr && ground_at(&L->col, x, z, y + 30.f, &g) == 0) return g; return y; }
 static int police_route_cb(void *ctx,int record)
 {
     Level *L=ctx;
@@ -2135,7 +2150,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
       if(npcs_load(&L->npcs,p,&L->col,0,L->id))L->campaign_error=3;
       snprintf(p,sizeof p,"set%u_groups.bin",m->set);
       if(npcs_load_groups(&L->npcs,p,&L->col))L->campaign_error=3;
-      if(npcs_load_vehicle_models(&L->npcs))L->campaign_error=3;
+      if(npcs_load_vehicle_models(&L->npcs,&L->col))L->campaign_error=3;
       snprintf(p,sizeof p,"set%u_waves.bin",m->set);
       if(npcs_load_waves(&L->npcs,p,&L->col))L->campaign_error=3;
     }
@@ -2500,12 +2515,21 @@ static void level_load(Level *L, int id, const Mission *m)
     loading_phase="stage";
     {struct mallinfo mi=mallinfo();runtime_log("STAGE_LOAD stage=%d before arena=%u used=%u free=%u top=%u\n",id,(unsigned)mi.arena,(unsigned)mi.uordblks,(unsigned)mi.fordblks,(unsigned)mi.keepcost);}
     unsigned city_vram_bytes;void *city_vram=gfx_stage_texture_memory(&city_vram_bytes);
-    L->err = stage_load_city_vram(&L->st, lvlpath(a, 96, "stage", id, "jgs"),city_vram,city_vram_bytes);
+    int prepared_city=id==6 && grind_city_cache_ready();
+    L->err = stage_load_city_vram(&L->st, grind_city_path(a,96,id,"jgs",prepared_city),city_vram,city_vram_bytes);
+    if(L->err && prepared_city) {
+        stage_free(&L->st);prepared_city=0;
+        L->err=stage_load_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),city_vram,city_vram_bytes);
+    }
+    runtime_log("GRIND_FAR_CITY prepared=%d\n",prepared_city);
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
-     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u\n",id,shadow_result,
-         L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0,L->shadows.topology_bytes);
+     unsigned proxy_pieces=0;
+     if(L->shadows.proxy)for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)proxy_pieces+=L->shadows.proxy->count[i];
+     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u\n",id,shadow_result,
+         L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0,L->shadows.topology_bytes,
+         proxy_pieces,L->shadows.proxy?L->shadows.proxy->vertices:0,L->shadows.proxy?L->shadows.proxy->triangles:0);
      if(shadow_result){L->campaign_error=8;loading_end();return;}}
     if(id!=4 && (L->err || L->hferr)) {
         L->campaign_error=8;
@@ -2513,13 +2537,13 @@ static void level_load(Level *L, int id, const Mission *m)
         loading_end();return;
     }
     if(!L->err) {
-        int source=stage_render_load(&L->st,lvlpath(a,96,"stage",id,"jrs"));
+        int source=stage_render_load(&L->st,grind_city_path(a,96,id,"jrs",prepared_city));
         runtime_log("STAGE_SOURCE stage=%d result=%d near_objects=%u\n",id,source,stage_render_near_objects(&L->st));
         if(id!=4 && source) {
             L->campaign_error=8;runtime_log("CAMPAIGN required renderer metadata unavailable stage=%d error=%d\n",id,source);
             loading_end();return;
         }
-        int visibility=stage_visibility_load(&L->st,lvlpath(a,96,"stage",id,"jvo"));
+        int visibility=stage_visibility_load(&L->st,grind_city_path(a,96,id,"jvo",prepared_city));
         runtime_log("STAGE_VISIBILITY stage=%d result=%d\n",id,visibility);
         int sign_panels=stage_apply_sign_offsets(&L->st);
         runtime_log("SIGN_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SIGN_OFFSET,sign_panels);
@@ -2565,7 +2589,7 @@ static void level_load(Level *L, int id, const Mission *m)
     }
     if(id==6 && !ending_stage_load && !L->hferr){
         int error=grind_props_load(&L->grind_props,&L->col);
-        runtime_log("GRIND_PROPS load=%d\n",error);
+        runtime_log("GRIND_PROPS load=%d static_sign_bytes=%u\n",error,grind_props_static_bytes(L->grind_props));
         if(error){L->campaign_error=8;loading_end();return;}
     }
     if(id==5 && !ending_stage_load && !L->hferr){
@@ -2957,6 +2981,10 @@ int main(int argc,char **argv)
    /* garage bank marker objects (0x8c10dcb0 table), screen = (x, -y) */   /* garage_disptxr: 0 Tokyo-to map, 1 names/menu words, 2 ?, 3 carousel labels, 4 Bantam/Grind map, 5 SegaNet notice */   /* garage task 0x222: room bank + 3 camera paths (GCM1) */
     int title_frames = 0, title_mode = 0;
     int lookat_live=0;
+    unsigned profile_exit=0;
+#if JGR_TEST_FIXTURES
+    {FILE *f=fixture_fopen("profileexit","r");if(f){if(fscanf(f,"%u",&profile_exit)!=1)profile_exit=0;fclose(f);}}
+#endif
     {FILE *f=fixture_fopen("lookatlive","r");if(f){if(fscanf(f,"%d",&lookat_live)!=1 || lookat_live<1)lookat_live=0;fclose(f);}}
     int gamemode = 1, cullmode = 0 /* the DC draws stage strips without back-face culling (Benten canal floor, Shibuya F tiles) */, wire = 0, freeze = 0, vsync = 1, logframes = 0; float logt = 0.f;
     float camtest[7] = {0},camtest_sweep=0; int camtest_on = 0,camtest_edge_capture=0,camtest_edge_shots=0; { SceUID t = fixture_open("camtest", PSP_O_RDONLY, 0777); if (t >= 0) { char cb[128] = {0}; sceIoRead(t, cb, 127); sceIoClose(t); if (sscanf(cb, "%f %f %f %f %f %f %f %f", &camtest[0], &camtest[1], &camtest[2], &camtest[3], &camtest[4], &camtest[5], &camtest[6], &camtest_sweep) >= 7) camtest_on = 1; } }   /* debug: DC camera eye/target/focal(640px) */
@@ -3839,7 +3867,10 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if(font_real_wide_ready()) {
                 font_real_draw_xy((320-font_real_source_width(text)/2)*.75f,228.f*(272.f/480.f),.75f,272.f/480.f,0xffffffff,text);
                 gfx_quad(0,0,480,272,GCOLOR(0,0,0,(int)(chapter_card.alpha*255.f)));
-            }else font_real_draw_center(240,125,.75f,0xffffffff,"CHAPTER FONT UNAVAILABLE");
+            }else {
+                font_draw_center(240,125,1,0xffffffff,"CHAPTER FONT UNAVAILABLE - O: RETURN");
+                if(pressed&PSP_CTRL_CIRCLE){state=3;gframe=0;}
+            }
             gfx_end();frames++;
             if((garagetest==7 || rivalroutetest==4) && chapter_card.hold==30)dump_shot("shot_chapter.raw");
             if(chapter_card.done){
@@ -4045,8 +4076,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             int sel = gpage * 34 + *cur;
             if (grf_loaded != sel) {gfx_wait_idle();   /* FUN_8c095798(kind, idx): U_GRF kind 2/1/0 = grfs/grfm/grfl (128x128 / 256x128 / 512x128 ARGB4444). */
                 char fn[32]; snprintf(fn, sizeof fn, "grf/%c%02d.bin", "sml"[gpage], *cur); FILE *f = fopen(fn, "rb");
-                if (f) { fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET); if (!grf_px) grf_px = memalign(16, 512 * 128 * 2);
-                    grf_w=128<<gpage;grf_h=128;
+                if (f) { fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET); if (!grf_px) grf_px = memalign(16, 256 * 128 * 2);
+                    /* Only the large art width is capped. Keep its source 4:1 display proportions. */
+                    grf_w=gpage==2 ? 256:128<<gpage;grf_h=128;
                     if(grf_px && len==grf_w*grf_h*2 && fread(grf_px,1,len,f)==(unsigned)len) {
                         /* Same 095380 ARGB4444 upload as the wall, not RGB565. */
                         for(int j=0;j<grf_w*grf_h;j++){unsigned c=grf_px[j];grf_px[j]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);}
@@ -4070,7 +4102,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     font_real_draw_center(464.f * 0.75f, 96.f * (272.f / 480.f), 0.75f, 0xff000000u, grf_desc[sel * 2 + 1]);
                 }
                 if (grf_loaded == sel && grf_px && story[0x37a + gpage * 0x22 + *cur]) {   /* preview: the DC draws the art on a 3D wall (FUN_8c02f394, stick-rotated); flat quad here, placement approximated */
-                    float w = grf_w == 512 ? 270.f : grf_w == 256 ? 220.f : 130.f, h = w * grf_h / grf_w, x = 465.f - w / 2, y = 318.f - h / 2;
+                    float w = gpage == 2 ? 270.f : gpage == 1 ? 220.f : 130.f, h = gpage == 2 ? w * .25f : w * grf_h / grf_w, x = 465.f - w / 2, y = 318.f - h / 2;
                     const float SX = 480.f / 640.f, SY = 272.f / 480.f; typedef struct { float u, v; unsigned color; float x, y, z; } GV; GV *v = (GV *)sceGuGetMemory(2 * sizeof(GV));
                     v[0].u = 0; v[0].v = 0; v[0].color = 0xffffffffu; v[0].x = x * SX; v[0].y = y * SY; v[0].z = 0;
                     v[1].u = grf_w; v[1].v = grf_h; v[1].color = 0xffffffffu; v[1].x = (x + w) * SX; v[1].y = (y + h) * SY; v[1].z = 0;
@@ -4739,7 +4771,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         }
 #endif
 #if JGR_SAVINGS_PROBE
-        if(gamemode && !title_mode && !L.pause.active && !L.ms.phase) {
+        if(gamemode && !title_mode && !L.pause.active && !L.ms.phase && (!JGR_GRIND_PROBE || L.id==6)) {
             if(pressed&PSP_CTRL_TRIANGLE)savings_probe_button();
             pressed&=~PSP_CTRL_TRIANGLE;pad.Buttons&=~PSP_CTRL_TRIANGLE;
         }
@@ -5552,10 +5584,18 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             }
             if(combattest && combat_test_tick%30==0)runtime_log("COMBAT_TEST tick=%d received=%u explosions=%u health=%d error=%d heap=%u audio_errors=%u last_audio=%d\n",combat_test_tick,L.combat.received,L.combat.explosions,pl->health,L.combat.error,(unsigned)mallinfo().fordblks,L.combat.audio_errors,L.combat.last_audio_error);
             L.npcs.combat=&L.combat.gang;
-            {float pos[3]={pl->x,pl->y,pl->z};int area=L.zerr?0:zone_area(&L.zones,L.cur_zone);
-             L.npcs.on_graph=L.graphs_ok && graphs_pick(&L.graphs,area,pos)!=NULL;}
+            float tick_graph_pos[3]={pl->x,pl->y,pl->z};
+            int tick_graph_area=L.zerr?0:zone_area(&L.zones,L.cur_zone);
+            const GGraph *tick_graph;
+            {GRIND_SCOPE(graph_scope,GRIND_GRAPH);
+             tick_graph=L.graphs_ok ? graphs_pick(&L.graphs,tick_graph_area,tick_graph_pos):NULL;}
+            L.npcs.on_graph=tick_graph!=NULL;
             gfx_profile_logic(LOGIC_NPCS);
             npcs_update_begin(&L.npcs,&L.col,1.f/30.f,pl->x,pl->y,pl->z,pl->speed);
+            if(npcs_vehicle_collision_error(&L.npcs)) {
+                if(!L.campaign_error)runtime_log("CAMPAIGN agent car collision unavailable\n");
+                L.campaign_error=3;
+            }
             gfx_profile_logic(LOGIC_GANGS);
             /* Explicit crash integration fixture: original route record,
                forced activation and completed-GF signal ONLY. No aircraft
@@ -5564,6 +5604,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                (L.mission_set_bank==10 || L.mission_set_bank==56)) {
                 heli_test_parent=group_parent_spawn(&L,L.mission_set_bank==10 ? 17:3,0);
             }
+            {GRIND_SCOPE(attached_scope,GRIND_ATTACHED);
             unsigned tag_events=gfo_tick(&L.object_graffiti);
             if(tag_events&1)level_trial_event(&L,TRIAL_FINISH);
             if(tag_events&2)L.ms.f40=1; /* original enemy reveal completion */
@@ -5581,7 +5622,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 if(e.accepted)printf("GROUP spray object=%08x cans=%d score=%d task=%d\n",L.object_graffiti.target,L.gf.cancount,e.score,e.task);
             }
             for(unsigned k=0;k<GFO_CAPACITY;k++){L.object_graffiti.objects[k].registered=0;L.object_graffiti.objects[k].visible=0;}
-            group_parents_tick(&L);
+            }
+            {GRIND_SCOPE(parent_scope,GRIND_PARENT);group_parents_tick(&L);}
             if(helitest && heli_test_parent && heli_test_index<0) {
                 for(int j=0;j<L.ngangs;j++)if(L.gangs[j].parent_handle==heli_test_parent) {
                     if(heli_test_index<0)heli_test_index=j;
@@ -5600,11 +5642,16 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             { int area = L.cur_zone >= 0 && !L.zerr ? zone_area(&L.zones, L.cur_zone) : 0; float pp[3] = { pl->x, pl->y, pl->z };
               /* One immutable player position/area for this tick. A missing
                  graph used to repeat the same full search for every owner. */
-              const GGraph *player_graph=L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;
+              const GGraph *player_graph;
+              {GRIND_SCOPE(graph_scope,GRIND_GRAPH);
+               /* NPC and group updates share this tick's player query,
+                  including misses. Requery if intervening tasks moved it. */
+               player_graph=area==tick_graph_area && !memcmp(pp,tick_graph_pos,sizeof pp) ? tick_graph:
+                   L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;}
               int off=player_graph==NULL;
               L.combat.gang.formation_groups=L.gangs;L.combat.gang.formation_group_count=L.ngangs;
-              for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L); if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), i, g->kind); }
-                group_graffiti_pose(&L,g,i+1);
+              for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), i, g->kind); }
+                {GRIND_SCOPE(attached_pose_scope,GRIND_ATTACHED);group_graffiti_pose(&L,g,i+1);}
                 if(helitest && i==heli_test_index && logfd>=0) {
                     char line[256];int n=snprintf(line,sizeof line,"HELI_TEST tick=%d state=%d anim=%u frame=%.0f clock=%.0f parent=%u y=%.6f boom=%d bank=%d\n",
                         heli_test_tick++,g->state,g->wreck.anim,g->wreck.frame,g->wreck.clock[0],
@@ -6054,6 +6101,13 @@ render_bench_redraw:
             const float next_player[3]={L.pl.x,L.pl.y,L.pl.z};
             traffic_me_prefetch(&L.traffic->world,next_player);
         }
+        /* Also cover mission starts and frames without a simulation tick.
+           Sector admission precedes all sign worker and renderer work. */
+        grind_props_sector(L.grind_props,L.zerr ? NULL:&L.zones,L.cur_zone);
+        /* Queue before the display wait and city preparation. Moving this
+           after city visibility made PSP jobs miss the draw deadline and
+           repeat their pose/vertex work on the main CPU. */
+        if(spike_eligible)grind_props_early_prefetch(L.grind_props,eye,planes);
         fps_profile_gameplay((unsigned)L.id,spike_eligible);
         if(JGR_DIAGNOSTICS && spike_enabled){
             if(spike_fixture==3 && spike_capture.armed_streak>=SPIKE_CAPTURE_WARMUP) {
@@ -6114,14 +6168,21 @@ render_bench_redraw:
         /* 0c3498 standard task circle with the 0c3344 wedge, shared by
            091f64 set objects and 06b920 traffic. A frozen scene keeps
            drawing everything, like the pickup view above. */
-        ObjectView range_view;
+        ObjectView range_view,large_view;
         {float ahead=INFINITY,radius=INFINITY;stage_render_medium_circle(&L.st,&ahead,&radius);
          traffic_view_setup(&range_view,&objects,ahead,radius);}
+        {float ahead=INFINITY,radius=INFINITY;stage_render_large_circle(&L.st,&ahead,&radius);
+         traffic_view_setup(&large_view,&objects,ahead,radius);}
         if(L.house) {
             /* Charge preparation to its prop family too, so moving work
                ahead of city drawing cannot look like a timing saving. */
             FPS_PHASE(FPS_CPU_DRAW+GFX_PROPS);FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
             kogane_house_prefetch(L.house,eye,fwd,planes,&objects,&range_view);
+            FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
+        }
+        if(L.grind_props) {
+            FPS_PHASE(FPS_CPU_DRAW+GFX_PROPS);FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
+            grind_props_prefetch(L.grind_props,eye,&range_view);
             FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
         }
         if(!cherr && !scene_frozen) {
@@ -6171,7 +6232,7 @@ render_bench_redraw:
         if (!L.err) {   /* Original background roots, before depth-tested architecture. */
             gu_set(GU_PROJECTION,skyproj);sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
             {
-              if(!nosky) {
+              if(!nosky && !savings_probe_hide(SAVINGS_NO_SKY)) {
                   if(L.sky.models.h) {
                       int previous=sky_previous;
                       citysky_draw(&L.sky,eye,skyplanes,0.f);
@@ -6231,7 +6292,7 @@ render_bench_redraw:
         chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,0);benten_crane_draw(L.crane,planes,&range_view,0);
-        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,&large_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         FPS_PROP_PHASE(FPS_PROP_STREET);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,0);
         FPS_PROP_PHASE(FPS_PROP_PLACED);
@@ -6266,7 +6327,7 @@ render_bench_redraw:
         level_shadow_draw_world();
         level_shadow_draw_receivers_begin();
         traffic_draw_probe_reset();
-        if(!scene_frozen && L.traffic)traffic_draw_world(&L.traffic_models,&L.traffic->world,&range_view,planes);
+        if(!scene_frozen && L.traffic && !savings_probe_hide(SAVINGS_NO_TRAFFIC))traffic_draw_world(&L.traffic_models,&L.traffic->world,&range_view,planes);
         FPS_PROP_PHASE(FPS_PROP_COMBAT);
         if(!scene_frozen)enemycombat_draw(&L.combat,view,planes);
         gfx_profile_section(GFX_ACTORS);
@@ -6409,7 +6470,7 @@ render_bench_redraw:
         chars_prop_work_scope(0);
         FPS_PROP_PHASE(FPS_PROP_OTHER_SCENERY);
         benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);
-        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,&large_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         FPS_PROP_PHASE(FPS_PROP_STREET);
         street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,1);
         gfx_profile_section(GFX_EFFECTS);
@@ -6632,12 +6693,14 @@ render_bench_redraw:
         }
 #endif
 #if JGR_SAVINGS_PROBE
-        if(!title_mode) {
+        if(!title_mode && (!JGR_GRIND_PROBE || L.id==6)) {
             savings_probe_status(buf,sizeof buf);
             gfx_quad(4,236,472,32,GCOLOR(0,0,0,180));
             font_draw(8,238,1,GCOLOR(255,230,80,255),buf);
             if(savings_probe_active()) {
-                snprintf(buf,sizeof buf,"%.1f FPS - HOLD STILL - TRIANGLE: STOP",fps);
+                float measured=savings_probe_fps();
+                if(measured>0.f)snprintf(buf,sizeof buf,"%.1f FPS MEASURED - HOLD STILL - TRIANGLE: STOP",measured);
+                else snprintf(buf,sizeof buf,"WARMUP - HOLD STILL - TRIANGLE: STOP");
                 font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
             }
         }
@@ -7390,6 +7453,7 @@ render_bench_presented:;
             }
         }
         if (autopilot && (frames == 400 || frames == 1300 || frames==1900 || frames==3300)) dump_shot(frames == 400 ? "shot.raw" : frames==1300 ? "shot2.raw":frames==1900 ? "shot3.raw":"shot4.raw");
+        if(profile_exit && (unsigned)frames>=profile_exit)break;
         if(autopilot && L.can_hud.children) {
             /* Observe natural pickup children only; never supply inventory,
                position or progress. Raw dumps require software rendering. */

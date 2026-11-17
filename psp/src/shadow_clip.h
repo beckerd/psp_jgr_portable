@@ -31,11 +31,12 @@ static inline unsigned shadow_clip_code(const ShadowClip *c,const float v[3])
     unsigned code=0;for(unsigned i=0;i<6;i++)if(shadow_clip_distance(c->p[i],v)<0)code|=1u<<i;
     return code;
 }
-static inline unsigned shadow_clip_polygon(float out[12][3],const float in[12][3],unsigned n,const float plane[4])
+static inline unsigned shadow_clip_polygon(float out[12][3],const float in[12][3],unsigned n,const float distance[12])
 {
     unsigned count=0;
     for(unsigned i=0;i<n;i++) {
-        const float *a=in[i],*b=in[(i+1)%n];float da=shadow_clip_distance(plane,a),db=shadow_clip_distance(plane,b);
+        unsigned j=i+1==n?0:i+1;
+        const float *a=in[i],*b=in[j];float da=distance[i],db=distance[j];
         if(da>=0){memcpy(out[count++],a,12);}
         if((da<0)!=(db<0)) {
             float t=da/(da-db);for(unsigned k=0;k<3;k++)out[count][k]=a[k]+(b[k]-a[k])*t;count++;
@@ -45,11 +46,25 @@ static inline unsigned shadow_clip_polygon(float out[12][3],const float in[12][3
 typedef void (*ShadowClipTriangle)(void *,const float [3][3]);
 static inline void shadow_clip_emit(const ShadowClip *c,const float triangle[3][3],unsigned mask,ShadowClipTriangle emit,void *context)
 {
-    float a[12][3],b[12][3];unsigned n=3;memcpy(a,triangle,36);
+    float scratch[2][12][3],distance[12];
+    const float (*vertices)[3]=triangle;unsigned n=3,next=0;
     for(unsigned p=0;p<6;p++)if(mask&(1u<<p)) {
-        n=shadow_clip_polygon(b,a,n,c->p[p]);if(n<3)return;memcpy(a,b,n*12);
+        /* An endpoint belongs to two edges: evaluate it once. Preserve
+           the original distance/intersection arithmetic and plane order. */
+        unsigned outside=0;
+        for(unsigned i=0;i<n;i++) {
+            distance[i]=shadow_clip_distance(c->p[p],vertices[i]);
+            outside+=distance[i]<0;
+        }
+        if(!outside)continue;
+        if(outside==n)return;
+        n=shadow_clip_polygon(scratch[next],vertices,n,distance);if(n<3)return;
+        /* Read the last output directly; never copy a polygon back. An
+           untouched triangle (especially a far cap) needs no scratch. */
+        vertices=scratch[next];next^=1;
     }
-    for(unsigned i=1;i+1<n;i++) {float t[3][3];memcpy(t[0],a[0],12);memcpy(t[1],a[i],12);memcpy(t[2],a[i+1],12);emit(context,t);}
+    emit(context,vertices);
+    for(unsigned i=2;i+1<n;i++) {float t[3][3];memcpy(t[0],vertices[0],12);memcpy(t[1],vertices[i],12);memcpy(t[2],vertices[i+1],12);emit(context,t);}
 }
 static inline void shadow_clip_triangle_codes(const ShadowClip *c,const float triangle[3][3],const unsigned codes[3],ShadowClipTriangle emit,void *context)
 {
@@ -60,11 +75,12 @@ static inline void shadow_clip_triangle_codes(const ShadowClip *c,const float tr
        Shared internal edges cancel, including nonconvex/multiple shells;
        there is no contour search or per-frame allocation. */
     if((any&32)&&!(all&32)) {
-        float cap[3][3];memcpy(cap[0],c->far_center,12);
+        float cap[3][3],distance[3];memcpy(cap[0],c->far_center,12);
+        for(unsigned i=0;i<3;i++)distance[i]=shadow_clip_distance(c->p[5],triangle[i]);
         for(unsigned i=0;i<3;i++) {
             unsigned j=(i+1)%3;
             if((codes[i]&32)==(codes[j]&32))continue;
-            float a=shadow_clip_distance(c->p[5],triangle[i]),b=shadow_clip_distance(c->p[5],triangle[j]);
+            float a=distance[i],b=distance[j];
             unsigned edge=(codes[i]&32)?1:2;float t=a/(a-b);
             for(unsigned k=0;k<3;k++)cap[edge][k]=triangle[i][k]+(triangle[j][k]-triangle[i][k])*t;
         }

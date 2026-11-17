@@ -17,6 +17,9 @@ typedef struct {
     unsigned short first,count,word,first_words;
     short first_texture,last_texture;
     unsigned triangles,objects,binds,palette_bytes,hits,misses;
+#if JGR_FPS_LOGGING
+    unsigned far_triangles;
+#endif
 } StageChainRun;
 typedef struct {
     const Stage *owner;const void *base;
@@ -72,6 +75,9 @@ static int stage_chain_build(Stage *s,StageChainCache *cache)
             unsigned geometry=STAGE_COMMAND_WORDS-STAGE_COMMAND_PREFIX_WORDS-1;
             memcpy(cache->words+cache->used,packet+STAGE_COMMAND_PREFIX_WORDS,geometry*4);
             cache->used+=geometry;r->triangles+=b->n_idx/3;
+#if JGR_FPS_LOGGING
+            if(e->flags&STAGE_DRAW_FAR)r->far_triangles+=b->n_idx/3;
+#endif
             r->objects+=!!(e->flags&STAGE_DRAW_OBJECT);
             if(i==first)r->first_texture=target;
             texture=target;
@@ -86,7 +92,7 @@ static const StageChainCache *stage_chain_prepare(Stage *s,int pass,int cullmode
 #if JGR_GPU_FOCUS || JGR_GPU_REPLAY || JGR_CITY_HUNT || JGR_GEOMETRY_PROBE || JGR_CITY_SUBMISSION
     (void)s;(void)pass;(void)cullmode;(void)planes;return NULL;
 #else
-    if(!city_chain_enabled || city_chain_leased || city_replay_live || pass || cullmode || stage_flat || command_cache_enabled<2 ||
+    if(savings_probe_mode()!=SAVINGS_NORMAL || !city_chain_enabled || city_chain_leased || city_replay_live || pass || cullmode || stage_flat || command_cache_enabled<2 ||
        !command_material_valid || command_owner!=s || !city_plan_active(s,planes))return NULL;
     StageChainCache *cache=&city_chain_cache;unsigned count=stage_prepared.draw_count[0];
     city_chain_work[0]++;
@@ -118,6 +124,9 @@ static unsigned stage_chain_draw(Stage *s,const StageChainCache *cache,unsigned 
      ge_submit_city_chain(cache->words+r->word+(skip ? r->first_words:0),r->count);}
     city_chain_live=1;city_chain_work[3]++;city_chain_work[4]+=r->count;
     s->drawn_obj+=r->objects;s->drawn_tris+=r->triangles;s->drawn_batches+=r->count;
+#if JGR_FPS_LOGGING
+    stage_geometry_far+=r->far_triangles;
+#endif
     s->texswitch+=r->binds-omitted;texture_hits+=hits;texture_misses+=misses;
     if(palette_owner==s) {
         palette_work[0]+=r->binds-omitted;

@@ -72,7 +72,7 @@ static int der_put(FILE *out,uint32_t n){unsigned char p[4];der_encode(p,n);retu
  * scores are performance calibration, not source texture/pixel payload. */
 typedef struct {
     unsigned width,height,flags,eligible,matched,ambiguous,quality;
-    uint32_t clut,pixels,fnv,weight;unsigned char sha[32],*lower;unsigned cost,first,last,selected;
+    uint32_t clut,pixels,fnv,weight;unsigned char sha[32],*lower;unsigned cost,rank_cost,first,last,selected,full;StageTextureLayout layout;
 } MipTexture;
 typedef struct {JgrDiscFile file;char archive[64];unsigned member;} MipPack;
 static int mip_packs(JgrDisc *disc,unsigned stage,MipPack packs[128],unsigned *count)
@@ -257,8 +257,10 @@ static int mip_alias(MipAliases *aliases,MipTexture *texture,unsigned pack,uint3
 }
 /* Match every source before ranking. Even a second identical base image can
  * carry conflicting authored lower levels, so all its aliases remain visible. */
+#include "portable_stage_mips_full.inc"
 static int mip_lower(const unsigned char *raw,const MipSource *s,const unsigned char palette[1024],MipTexture *t)
 {
+    if(t->full)return mip_full_lower(raw,s,palette,t);
     unsigned char *lower=malloc(t->cost);int quality=1,opaque=1;if(!lower)return -1;unsigned offset=0;MIP_COUNT(lower_candidates);
     for(unsigned level=1;level<=2;level++) {
         unsigned extent=t->width>>level;unsigned char *pixels=mip_decode(raw,s->bytes,s->pf,s->df,s->width,extent);int good=0;
@@ -276,32 +278,40 @@ static int mip_source(JgrDisc *disc,const JgrDiscFile *file,uint32_t gbix,Derive
 {
     MipSource s;int status=mip_header(disc,file,gbix,&s);if(status<=0)return status;
     unsigned char *raw=NULL,*image=NULL,*encoded=NULL;int result=-1;MIP_COUNT(sources);
-    for(unsigned target=64;target<=256 && target<=s.width;target*=2) {
+    unsigned full=jgs->nt && textures[0].full;
+    for(unsigned target=full ? 32:64;target<=256 && target<=s.width;target*=2) {
         unsigned needed=0;for(unsigned i=0;i<jgs->nt;i++)if(textures[i].eligible && textures[i].width==target)needed=1;
         if(!needed)continue;
         unsigned identity_target=target;
         unsigned char digest[32];MipIdentity *identity=mip_identity(disc,file,gbix,identity_target);
+        if(identity && full && !identity->opaque)identity=NULL;
         if(identity) {MIP_COUNT(identity_hits);if(!identity->opaque){result=0;goto done;}memcpy(digest,identity->sha,32);}
         else {
             if(!raw){raw=mip_raw(disc,file,&s);if(!raw)goto done;}
             if(!image) {
                 image=mip_decode(raw,s.bytes,s.pf,s.df,s.width,s.width);if(!image)goto done;
-                for(unsigned i=0;i<s.width*s.width;i++)if(image[i*4+3]!=255){mip_remember(disc,file,gbix,identity_target,0,NULL);result=0;goto done;}
+                if(!full)for(unsigned i=0;i<s.width*s.width;i++)if(image[i*4+3]!=255){mip_remember(disc,file,gbix,identity_target,0,NULL);result=0;goto done;}
             }
             unsigned size=1024+target*target,flags;encoded=malloc(size);if(!encoded)goto done;MIP_COUNT(base_encodes);
             if(jgr_indexed_memory(image,s.width,s.width,target,target,encoded,size,&flags))goto done;
             JgrSha256 sha;jgr_sha256_init(&sha);jgr_sha256_update(&sha,encoded,size);jgr_sha256_final(&sha,digest);
-            mip_remember(disc,file,gbix,identity_target,1,digest);
+            if(!full)mip_remember(disc,file,gbix,identity_target,1,digest);
         }
         for(unsigned i=0;i<jgs->nt;i++)if(textures[i].eligible && textures[i].width==target && !memcmp(textures[i].sha,digest,32)) {
             if(aliases){if(mip_alias(aliases,textures+i,pack,gbix)){result=1;goto done;}}
             else {
-                unsigned char palette[1024];if(der_read(jgs,textures[i].clut,palette,1024))goto done;
-                if(!raw){raw=mip_raw(disc,file,&s);if(!raw)goto done;}
-                if(mip_lower(raw,&s,palette,textures+i))goto done;
+                unsigned bytes=1024+(full ? target*target:0);unsigned char *base=malloc(bytes);if(!base)goto done;
+                int failed=der_read(jgs,textures[i].clut,base,1024) ||
+                    (full && der_read(jgs,textures[i].pixels,base+1024,bytes-1024));
+                if(!raw)raw=mip_raw(disc,file,&s);
+                if(!failed && raw)failed=mip_lower(raw,&s,base,textures+i);else failed=1;
+                free(base);if(failed)goto done;
             }
         }
         free(encoded);encoded=NULL;
+        /* The resize helper premultiplies its input in place. Each candidate
+           size needs fresh straight-alpha source colours. */
+        if(full){free(image);image=NULL;}
     }
     result=0;
  done:free(raw);free(image);free(encoded);return result;
@@ -326,13 +336,17 @@ static int mip_scan(JgrDisc *disc,MipPack *packs,unsigned npacks,Derived *d,MipT
 }
 static int mip_materialize(JgrDisc *disc,const MipPack *packs,const MipAliases *aliases,Derived *d,MipTexture *texture)
 {
-    unsigned char palette[1024];if(der_read(d,texture->clut,palette,1024))return -1;
+    unsigned bytes=1024+(texture->full ? texture->width*texture->height:0);
+    unsigned char *palette=malloc(bytes);if(!palette)return -1;int result=-1;
+    if(der_read(d,texture->clut,palette,1024) ||
+       (texture->full && der_read(d,texture->pixels,palette+1024,bytes-1024)))goto done;
     for(unsigned id=texture->first;id;id=aliases->rows[id-1].next) {
         const MipAlias *alias=aliases->rows+id-1;const JgrDiscFile *file=&packs[alias->pack].file;MipSource source;
-        if(mip_header(disc,file,alias->gbix,&source)!=1)return -1;
-        unsigned char *raw=mip_raw(disc,file,&source);if(!raw)return -1;
-        int status=mip_lower(raw,&source,palette,texture);free(raw);if(status)return -1;
-    }return 0;
+        if(mip_header(disc,file,alias->gbix,&source)!=1)goto done;
+        unsigned char *raw=mip_raw(disc,file,&source);if(!raw)goto done;
+        int status=mip_lower(raw,&source,palette,texture);free(raw);if(status)goto done;
+    }result=0;
+ done:free(palette);return result;
 }
 int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
 {
@@ -345,11 +359,15 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
     for(unsigned i=0;i<d.nt;i++) {
         unsigned char row[16];if(der_read(&d,d.ot+i*16,row,16))goto done;MipTexture *t=textures+i;
         t->width=der_half(row);t->height=der_half(row+2);t->flags=der_half(row+4);t->clut=der_word(row+8);t->pixels=der_word(row+12);t->weight=weights[i];
-        if(t->flags&1 || t->width<64 || t->height<32 || t->width!=t->height || t->width>256 || !t->weight || (stage==2 && i==60))continue;
-        t->cost=(t->width*t->height/4)+(t->width*t->height/16);t->eligible=1;t->fnv=2166136261u;
+        t->full=stage==6;
+        if((!t->full && (t->flags&1)) || t->width<(t->full ? 32:64) || t->height<32 || t->width!=t->height || t->width>256 || !t->weight || (stage==2 && i==60))continue;
+        t->cost=(t->width*t->height/4)+(t->width*t->height/16);
+        if(t->full){StageTextureLayout plan={1024,0,0,0};for(unsigned w=t->width/2;w>=8;w/=2)plan.levels++;t->cost=stage_texture_storage(&plan,t->width,t->height);}
+        t->rank_cost=t->cost;t->eligible=1;t->fnv=2166136261u;
         JgrSha256 sha;jgr_sha256_init(&sha);
         if(der_hash(&d,t->clut,1024,&sha,&t->fnv) || der_hash(&d,t->pixels,t->width*t->height,&sha,&t->fnv))goto done;
         jgr_sha256_final(&sha,t->sha);
+        if(stage==6 && d.nt==133 && i>=130)t->eligible=0; /* prepared far windows, generated below */
     }
     int scan=mip_scan(disc,packs,npacks,&d,textures,&aliases);if(scan<0)goto done;
     if(scan>0) {
@@ -361,25 +379,32 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
     }
     unsigned ids[DERIVED_MAX_TEXTURES],count=0;
     for(unsigned i=0;i<d.nt;i++)if(lazy ? textures[i].first!=0 : (textures[i].matched && !textures[i].ambiguous && textures[i].quality)) {
-        unsigned at=count;while(at && (uint64_t)textures[i].weight*textures[ids[at-1]].cost>(uint64_t)textures[ids[at-1]].weight*textures[i].cost){ids[at]=ids[at-1];at--;}
+        unsigned at=count;while(at && (uint64_t)textures[i].weight*textures[ids[at-1]].rank_cost>(uint64_t)textures[ids[at-1]].weight*textures[i].rank_cost){ids[at]=ids[at-1];at--;}
         ids[at]=i;count++;
     }
     unsigned selected[MIP_RECORDS],nr=0,pixels=0;
     for(unsigned i=0;i<count && nr<MIP_RECORDS;i++) {
-        MipTexture *t=textures+ids[i];if(t->cost>MIP_BUDGET-pixels)continue;
+        MipTexture *t=textures+ids[i];if(!t->full && t->cost>MIP_BUDGET-pixels)continue;
         if(lazy) {
             if(mip_materialize(disc,packs,&aliases,&d,t))goto done;
             if(!t->matched || t->ambiguous || !t->quality){free(t->lower);t->lower=NULL;continue;}
         }
+        if(t->cost>MIP_BUDGET-pixels)continue;
         selected[nr++]=ids[i];pixels+=t->cost;t->selected=1;
     }
     unsigned record_offset=32+d.nt*8;
-    if(d.nt>MIP_RECORDS || der_write(output,"JGM2",4) || der_put(output,d.key) || der_put(output,d.nt) || der_put(output,nr) || der_put(output,pixels) || der_put(output,record_offset) || der_put(output,record_offset+nr*32) || der_put(output,record_offset+nr*32+pixels))goto done;
+    if(stage==6 && d.nt==133)for(unsigned i=130;i<d.nt;i++){
+        MipTexture *t=textures+i;
+        if(t->selected || mip_generated_lower(&d,t) || nr>=MIP_RECORDS || t->cost>MIP_BUDGET-pixels)goto done;
+        selected[nr++]=i;pixels+=t->cost;t->selected=1;
+    }
+    if(d.nt>MIP_RECORDS || der_write(output,stage==6 ? "JGM3":"JGM2",4) || der_put(output,d.key) || der_put(output,d.nt) || der_put(output,nr) || der_put(output,pixels) || der_put(output,record_offset) || der_put(output,record_offset+nr*32) || der_put(output,record_offset+nr*32+pixels))goto done;
     for(unsigned i=0;i<d.nt;i++) {
         MipTexture *t=textures+i;unsigned bytes=1024+t->width*t->height;
         unsigned char *base=malloc(bytes),row[8]={0};if(!base)goto done;
         if(der_read(&d,t->clut,base,1024) || der_read(&d,t->pixels,base+1024,bytes-1024)){free(base);goto done;}
-        StageTextureLayout p=stage_texture_plan(base,bytes-1024,t->lower,t->selected ? t->cost:0,stage==2 && i==60);
+        StageTextureLayout p=stage_texture_plan(base,bytes-1024,t->lower,t->selected && !t->full ? t->cost:0,stage==2 && i==60);
+        if(t->full && t->selected)p=t->layout;
         row[0]=p.palette_bytes;row[1]=p.palette_bytes>>8;row[2]=p.packed4;row[3]=p.levels;
         der_encode(row+4,der_fnv(base,bytes,2166136261u));free(base);
         if(der_write(output,row,8))goto done;
@@ -390,6 +415,7 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
         row[0]=id;row[1]=id>>8;row[2]=t->width;row[3]=t->width>>8;row[4]=t->height;row[5]=t->height>>8;row[6]=2;
         der_encode(row+8,t->fnv);der_encode(row+12,offset);der_encode(row+16,offset+t->width*t->height/4);
         der_encode(row+20,t->width*t->height/4);der_encode(row+24,t->width*t->height/16);
+        if(t->full){row[6]=t->layout.levels;der_encode(row+16,0);der_encode(row+20,t->cost);der_encode(row+24,0);}
         if(der_write(output,row,32))goto done;
         offset+=t->cost;
     }

@@ -28,7 +28,8 @@ static inline __attribute__((always_inline)) int stage_draw_list_batch(const Sta
     }
     unsigned pass=(unsigned)stage_batch_alpha(s,s->batch+b),bit=1u<<pass;
     if(!(passes&bit))return 1;
-    if(!stage_draw_list_append(pass,b,(unsigned)bm,*seen&bit ? 0:STAGE_DRAW_OBJECT))return 0;
+    unsigned flags=(*seen&bit ? 0:STAGE_DRAW_OBJECT)|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0);
+    if(!stage_draw_list_append(pass,b,(unsigned)bm,flags))return 0;
     *seen|=bit;
     return 1;
 }
@@ -48,7 +49,7 @@ static void stage_prepare_draw_lists(const Stage *s)
             /* Even an empty instance pass ends a decal run in the original
                traversal. Keep that barrier and its model/state adapter. */
             for(unsigned pass=0;pass<2;pass++)
-                if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE))return;
+                if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0)))return;
             continue;
         }
         unsigned passes=s->object_passes ? (s->object_passes[i]>>2)&3u:3u,seen=0;
@@ -91,7 +92,7 @@ static void stage_finish_preparation(const Stage *s)
         unsigned passes=s->object_passes ? (s->object_passes[i]>>2)&3u:3u;
         if(draw_ok && (o->flags&JGS_O_INSTANCE))
             for(unsigned pass=0;pass<2;pass++)
-                if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE)){draw_ok=0;break;}
+                if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0))){draw_ok=0;break;}
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++) {
             if(b<STAGE_VISIBILITY_CACHE) {
                 int bm=stage_prepared.batches[b];if(bm<0)continue;
@@ -141,6 +142,13 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         unsigned covered=stage_chain_draw(s,chains,&chain_cursor,at,&texture,&two);
         if(covered){at+=covered-1;continue;}
         const StageDrawEntry *entry=stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-at:at);
+        if(!savings_probe_city_draw(!!(entry->flags&STAGE_DRAW_FAR),pass))continue;
+        if(!(entry->flags&STAGE_DRAW_INSTANCE) &&
+           !savings_probe_far_texture(!!(entry->flags&STAGE_DRAW_FAR),
+               s->batch[entry->index].flags&JGS_B_NOTEX ? -1:s->batch[entry->index].tex))continue;
+        STAGE_GEOMETRY_SCOPE(s,entry->flags&STAGE_DRAW_FAR);
+        unsigned joined=stage_far_batch_draw(s,at,pass,cullmode,planes,&texture,&two);
+        if(joined){at+=joined-1;continue;}
 #if JGR_CITY_CHAIN_PROBE
         GeCityBatchSample batch_sample __attribute__((cleanup(ge_schedule_batch_close)))=sample_batches ?
             ge_schedule_batch_begin(entry->index|((unsigned)pass<<16)|((!!(entry->flags&STAGE_DRAW_INSTANCE))<<17),

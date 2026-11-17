@@ -1,6 +1,15 @@
 #define CITY_MESH_TEST_NO_MAIN 1
 #define STAGE_COMMAND_TEST_CAPTURE 1
 #include "stage_screen_cached.c"
+#if JGR_FPS_LOGGING
+static unsigned geometry[FPS_GEOMETRY_GROUPS];
+void fps_profile_geometry(unsigned group,unsigned triangles){geometry[group]=triangles;}
+static void check_geometry(const Stage *s)
+{
+    assert(geometry[FPS_GEOMETRY_CITY_NEAR]+geometry[FPS_GEOMETRY_CITY_FAR]==draw_triangles);
+    assert(draw_triangles==(unsigned)s->drawn_tris && !geometry[FPS_GEOMETRY_CITY_UNCLASSIFIED]);
+}
+#endif
 int main(int argc,char **argv)
 {
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
@@ -9,12 +18,18 @@ int main(int argc,char **argv)
     load_numbers(directory,"source_data_mixed_stage_render_inc__seeds_0.jsd",test_seeds,sizeof test_seeds);
     capture_unordered=1;capture_visible_only=1;
     unsigned long long saved=0,calls=0,hits=0,builds=0;
+#if JGR_FPS_LOGGING
+    unsigned long long near_total=0,far_total=0;
+#endif
     for(int a=1;a<argc;a++) {
         Stage s={0};load(&s,argv[a]);prepare_clip_groups(&s);
         char side[1024];strcpy(side,argv[a]);strcpy(strrchr(side,'.'),".jrs");assert(!stage_render_load(&s,side));
         strcpy(strrchr(side,'.'),".jvo");assert(!stage_visibility_load(&s,side));
         stage_apply_sign_offsets(&s);assert(!citysky_bind_stage(&s,source_render.h->stage));
         unsigned mesh[6];stage_reduce_city_mesh(&s,mesh);stage_palette_prepare(&s);
+        /* Authored banks skip runtime reduction; the real loader still
+           builds their command packets. This fixture uses a direct loader. */
+        cache_commands(&s);
         command_cache_enabled=2;stage_city_plan_mode(1);stage_material_order_mode(1);
         unsigned work_before[6];stage_chain_totals(work_before);
         for(unsigned view=0;view<32;view++)for(unsigned palette=0;palette<2;palette++) {
@@ -23,8 +38,19 @@ int main(int argc,char **argv)
             for(unsigned warm=0;warm<32;warm++)rendered(&s,eye,yaw,-.09f,38);
             uint64_t hash=capture_hash;unsigned tris=capture_triangles;
             int binds=s.texswitch;unsigned n=draw_calls;
+#if JGR_FPS_LOGGING
+            check_geometry(&s);unsigned near=geometry[FPS_GEOMETRY_CITY_NEAR],far=geometry[FPS_GEOMETRY_CITY_FAR];
+            near_total+=near;far_total+=far;
+            stage_visible_list_mode(0);rendered(&s,eye,yaw,-.09f,38);check_geometry(&s);
+            assert(near==geometry[FPS_GEOMETRY_CITY_NEAR] && far==geometry[FPS_GEOMETRY_CITY_FAR]);
+            stage_visible_list_mode(1);
+#endif
             for(unsigned repeat=0;repeat<3;repeat++) {
                 stage_chain_mode(1);rendered(&s,eye,yaw,-.09f,38);
+#if JGR_FPS_LOGGING
+                check_geometry(&s);
+                assert(near==geometry[FPS_GEOMETRY_CITY_NEAR] && far==geometry[FPS_GEOMETRY_CITY_FAR]);
+#endif
                 if(hash!=capture_hash || tris!=capture_triangles || binds!=s.texswitch || n!=draw_calls) {
                     fprintf(stderr,"chain mismatch stage=%u view=%u palette=%u repeat=%u tris=%u/%u binds=%d/%d draws=%u/%u\n",
                         source_render.h->stage,view,palette,repeat,tris,capture_triangles,binds,s.texswitch,n,draw_calls);abort();
@@ -70,5 +96,9 @@ int main(int argc,char **argv)
         free(s.clip_groups);free(s.object_passes);if(!s.batch_bounds_borrowed)free(s.batch_bounds);free(s.prop_draw_cache);free(s.base);
     }
     assert(saved>calls && calls && hits && builds);
+#if JGR_FPS_LOGGING
+    assert(near_total && far_total);
+    printf("geometry counters match recorded submissions: near=%llu far=%llu, list/scan/chain\n",near_total,far_total);
+#endif
     printf("city chain checks passed: covered=%llu chains=%llu hits=%llu builds=%llu bytes=%zu\n",saved,calls,hits,builds,sizeof city_chain_cache);
 }

@@ -17,6 +17,8 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 static unsigned city_batches,city_batch_open;
+static unsigned geometry[FPS_GEOMETRY_GROUPS];
+void fps_profile_geometry(unsigned group,unsigned triangles){geometry[group]=triangles;}
 void ge_writeback_city_begin(void){assert(!city_batch_open);city_batch_open=1;city_batches++;}
 void ge_writeback_city_append_begin(void){ge_writeback_city_begin();}
 void ge_writeback_city_end(void){assert(city_batch_open);city_batch_open=0;}
@@ -47,6 +49,7 @@ int main(void)
                 for(unsigned i=0;i<stage_prepared.draw_count[pass];i++)
                     stage_prepared.draw[pass ? STAGE_DRAW_ENTRIES-1-i:i].mask=1;
             record_reset();stage_city_profile_begin(&s,1);stage_draw(&s,planes,clip,0);stage_city_profile_end();
+            assert(geometry[FPS_GEOMETRY_CITY_NEAR]==3 && !geometry[FPS_GEOMETRY_CITY_FAR]);
             assert(!city_batch_open && city_batches==variant*5+mode+1);
             record_bytes(&gu,sizeof gu);record_bytes(gu_alpha,sizeof gu_alpha);
             record_bytes(gu_uv_offset,sizeof gu_uv_offset);record_bytes(gu_clut_mode,sizeof gu_clut_mode);
@@ -73,6 +76,7 @@ int main(void)
             StagePropPrepared prop={.mask=0};record_reset();stage_draw_prepared_object(&s,0,&prop,0,0,1,NULL,NULL);
             stage_city_profile_get(&timed);
             assert(!memcmp(&timed,&expected,sizeof timed) && test_city_clock_reads==reads);
+            assert(geometry[FPS_GEOMETRY_CITY_NEAR]==3 && !geometry[FPS_GEOMETRY_CITY_FAR]);
         }
     }
     free(s.object_passes);free(s.batch_bounds);

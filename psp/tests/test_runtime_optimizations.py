@@ -14,7 +14,8 @@ ENABLED = ('CITY_MESH_REDUCE', 'CITY_PLAN', 'CITY_PARTIAL',
            'CITY_PREP_REUSE', 'CITY_REPLAY')
 DISABLED = ('DIAGNOSTICS', 'VIEW_CAPTURE', 'TEST_FIXTURES', 'CITY_CHAIN',
             'MATERIAL_CLASSIFY', 'CITY_PLAN_PROBE', 'CITY_PARTIAL_PROBE',
-            'GE_SCHEDULE_PROBE', 'WORKLOAD_PROBE', 'CITY_TIMING')
+            'GE_SCHEDULE_PROBE', 'WORKLOAD_PROBE', 'CITY_TIMING', 'FPS_SUMMARY',
+            'SAVINGS_PROBE', 'GRIND_PROBE', 'GRIND_FOCUS', 'GRIND_HOTSPOTS', 'SHADOW_COST')
 
 
 class RuntimeOptimizationTests(unittest.TestCase):
@@ -44,7 +45,7 @@ class RuntimeOptimizationTests(unittest.TestCase):
             expected.update({key: 0 for key in DISABLED})
             expected.update(FPS_LOGGING=logging, WORLD_RESOLUTION=4)
             source = tmp / 'config.c'
-            source.write_text('#include "diagnostics.h"\n' + ''.join(
+            source.write_text('#include "diagnostics.h"\n#include "savings_probe.h"\n#include "shadow_cost.h"\n' + ''.join(
                 f'_Static_assert(JGR_{key} == {value}, "{key}");\n'
                 for key, value in expected.items()) + 'int main(void){return 0;}\n')
             exe = tmp / 'config'
@@ -55,6 +56,18 @@ class RuntimeOptimizationTests(unittest.TestCase):
 
     def test_ordinary_game_build_enables_accepted_optimizations(self):
         self.check_game()
+
+    def test_release_target_clears_inherited_capture_options(self):
+        with tempfile.TemporaryDirectory(prefix='jgr-release-target-') as name:
+            tmp=Path(name);(tmp/'lib').mkdir();(tmp/'lib/build.mak').write_text('')
+            record=tmp/'record.py';record.write_text('import sys,json\nprint(json.dumps(sys.argv[1:]))\n')
+            make=shutil.which('gmake') or shutil.which('make')
+            result=subprocess.check_output([make,'-s','--no-print-directory','release','PSPSDK='+str(tmp),
+                'MAKE=python3 '+str(record),'DIAGNOSTICS=1','FPS_LOGGING=1','VIEW_CAPTURE=1',
+                'DEVICE_SETUP=0','INSTALLER_DEVELOPMENT=1','JGR_EXTRA_CFLAGS=-DJGR_GRIND_PROBE=1'],cwd=PSP,text=True)
+            import json
+            self.assertEqual(json.loads(result),['all','DIAGNOSTICS=0','FPS_LOGGING=0','VIEW_CAPTURE=0',
+                'DEVICE_SETUP=1','INSTALLER_DEVELOPMENT=0','JGR_EXTRA_CFLAGS='])
 
     def test_profiling_preserves_gameplay_configuration(self):
         self.check_game(logging=1)

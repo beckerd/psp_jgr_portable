@@ -223,6 +223,7 @@ typedef struct {float plane[5][4],far_w,depth[4];unsigned count;} StageOcclusion
 #define STAGE_DRAW_ENTRIES 1024u
 #define STAGE_DRAW_INSTANCE 1u
 #define STAGE_DRAW_OBJECT 2u
+#define STAGE_DRAW_FAR 4u
 typedef struct {unsigned short index;unsigned char mask,flags;} StageDrawEntry;
 typedef struct {
     const Stage *owner;const unsigned char *base;

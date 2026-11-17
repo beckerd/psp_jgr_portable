@@ -63,6 +63,18 @@ directories.
 
 ## Build the PSP executable
 
+Texture limits apply to individual images, not blindly to packed sheets.
+Keep the original prepared resolution of font, UI, credits, cutscene-panel,
+building and sign atlases, including their 512-pixel pages. Smaller packed
+items must not lose detail merely because their shared page is large.
+Standalone 512x128 graffiti images use a 256-pixel width cap while keeping
+all 128 source rows and their original on-screen proportions. Resizing is
+performed during preparation on the computer.
+Movie and ending preflight, loading and external texture binding use the
+same runtime dimensions from `graffiti_texture_size.h`: 128x128 for small
+art and 256x128 for medium and large art. Large-art validation must therefore
+accept the installed 65,536-byte ARGB4444 image.
+
 ```sh
 gmake -C psp -j4
 python3 tools/portable/source_check.py --out build/reviewed-source \
@@ -126,6 +138,8 @@ they are not per-frame triangle counts or a substitute for hardware FPS tests.
 
 ### Game executable and temporary converter
 
+Grind Square distant street details are simplified during preparation, with a four-unit endpoint error limit. The far elevator recipe uses `far-detail=1` (1.5 units). Small flat components, long supports, bone ownership, corner attributes and material order are retained; no connected component may disappear. Near meshes, collisions, animation tracks and the existing 250/500-unit selectors stay unchanged. The reducer runs only in the converter; prepared assets require no additional gameplay work. `test_far_detail.py` verifies the error bound and near/animation preservation.
+
 The application packages the game in EBOOT's `DATA.PSP` section. When the prepared
 asset receipt is missing or mismatched, an early startup hook verifies and
 loads the bundled converter PRX before the game initializes its libc heap.
@@ -161,14 +175,68 @@ loading and after unloading. To check an already prepared installation,
 remove only `data/cache/assets.checked`; setup will recheck its assets before
 entering the game. A subsequent launch should skip the converter.
 
+For development updates to a mounted PSP, finish the installation on the
+computer. Use the matching packaged EBOOT and complete prepared asset folder:
+
+Grind Square's main mission (`S6M01`) and its navigation graph (`set56_graph.bin`)
+use the US `MISSIONDATA` and `MISSIONSET` images. The alternate `E_` mission
+has an invalid agent-removal reference at the helicopter escalation; its graph
+also differs in two connections and two bounds. Updates need the newly prepared
+`missions.bin` and `set56_graph.bin` as well as the matching EBOOT and manifest.
+The starting encounter remains two groups of three agents.
+
+```sh
+python3 tools/portable/deploy_prepared.py \
+  --assets /path/to/prepared/data/assets \
+  --eboot build/release/JGR_PORTABLE/EBOOT.PBP \
+  --target "/Volumes/PSP/PSP/GAME/JGR_PORTABLE" \
+  --backup build/psp-update-backup \
+  --report build/psp-update.json
+```
+
+Choose a new backup directory for each update. A matching manifest and completion
+record reuse the installed pack without opening its individual files. Otherwise
+the tool checks assets in one pass on the computer and copies only missing or
+different files. For a changed release, `--previous-catalog old-effective-catalog.json`
+can reuse unchanged assets when that catalog's manifest and completion record
+match the installed pack. Supply the previous catalog after selecting its native
+profile; only changed/new assets are checked. A missing or mismatched record
+falls back to full verification. Use `--verify-all` to explicitly check/repair a completed pack,
+including externally changed or deleted assets. The tool also
+extracts matching application helpers, assembles the startup table cache, and
+publishes `assets.checked` last. Saves are not modified. Copying only EBOOT,
+assets and the manifest without this completion record can make the PSP verify
+the entire installation again. An interrupted update leaves the record absent;
+rerun with a new backup directory after resolving the reported error. If a
+`.desktop-tmp` file remains, remove only that named temporary before retrying.
+
+Explicit verification uses one size/checksum pass. After conversion, both the
+PSP and browser preparers reuse the installer's checksum and final-size checks
+when committing completion, instead of scanning the files again. Normal boots
+use the existing completion fast path without walking the asset directory.
+
 Packaging requires a new destination and refuses to overwrite an existing one.
 For another build, choose a fresh output path rather than an installed game
 folder. It does not modify saves or prepared installations.
 
-The default build has release diagnostics disabled. Holding Select for three
-seconds still toggles the runtime overlay. Leave `DIAGNOSTICS=0`,
-`DEVICE_SETUP=1` and `INSTALLER_DEVELOPMENT=0` for a release. Incomplete
-converter recipes are rejected. Do not enable `JGR_TEST_FIXTURES` in releases.
+Use `gmake -C psp release` for a release build. This explicitly clears inherited
+diagnostic, FPS, view-capture and extra probe flags and enables the complete
+installer. The configuration stamp rebuilds objects after a profiling build.
+Then run `audit_build.py --build psp --release --out /path/to/audit.json` (supply
+`--nm /path/to/psp-nm` if the SDK is not on PATH). In addition to the ordinary
+artifact checks, this rejects active capture flags and linked performance
+collectors, including Grind/gang timing and the Triangle benchmark.
+
+The default build also disables those diagnostics. Holding Select for three
+seconds still toggles the optional FPS/status overlay; it is closed by default.
+Normal release builds keep lightweight RAM-only crash context and startup/error
+reporting. Allocator surveys and log flushing happen at safe points, not during
+active play. Detailed per-frame timers, gang sampling, benchmark banners and
+fixture-file triggers are disabled. Grind sign work counters compile out too;
+ME scheduling, prepared caches and rendering optimizations remain enabled.
+Incomplete converter recipes are rejected. Do not enable `JGR_TEST_FIXTURES`
+in releases. A release build and its caches can be prepared/deployed locally;
+these checks do not publish a release or approve distributing game assets.
 
 The source check rejects changed reviewed inputs and unreviewed files that
 could be added to Git, including already tracked files that are now ignored.
@@ -256,6 +324,22 @@ the renderer's alpha-test boundary remain separate. The CPU and setup ME worker
 share this deterministic encoder; conversion adds no per-frame work. Texture
 resolutions and authored mipmap selection are unchanged. Regenerate prepared
 assets with the matching preparer to receive the corrected palettes.
+
+Grind Square uses JGM3 prepared city mip chains. Source matching includes
+transparent textures and 32-pixel bases; each matched original chain ends at
+8 pixels. The other cities retain JGM2. The eight-byte texture plan remains
+palette size, storage format (0=T8, 1=T4, 2=RGBA8888), lower-level count and
+original base FNV. A JGM3 record uses its first offset/size for a complete
+prepared palette, base and lower images; its second offset/size is zero.
+Images are swizzled with at least one 16-byte-wide, eight-row hardware block.
+This also pads the 8-pixel T8 level to a 16-pixel buffer stride.
+
+Preparation preserves every decoded base colour and every original mip alpha
+value. Spare palette entries represent authored lower colours; a chain falls
+back to RGBA8888 if any level exceeds the existing RGB error ceiling or cannot
+retain exact alpha. No missing source chains are synthesized. Runtime copies
+prepared chains into the existing VRAM/RAM allocation policy and binds their
+actual level count; it does no mip generation, palette search or extra drawing.
 
 Offline normal-based lighting is restricted to character bodies and facial
 variants. City meshes, static props, traffic and effects retain the original
@@ -349,3 +433,82 @@ review of the files being committed or packaged.
 Preserve notices in individual files and follow the component requirements in
 [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
+
+Grind Square owns optional CPU preparation caches (about 47 KiB total) for its signs and lifts. Exact model, root, animation frame, explicit-pose revision and camera-plane values control reuse; sampled poses and guard classifications are shared between opaque/alpha passes. Distant lift poses are deferred until a visible draw needs them, while nearby collision and the source lift state/sound clock keep their original update rate. Light strips share material state and clip planes across their ordered UV draws; all UV clocks keep the source cadence. `test_render_batching.py` verifies preparation reuse and light-strip batching against the uncached triangle/state stream.
+
+Static city collision rays can reject consecutive groups of four triangles using
+optional bounds prepared at load time. The allocation is capped at 24 KiB per
+loaded collision source; unsupported sizes or allocation failure use the original
+traversal. Source order, aliases, nearest-hit results, filtered callbacks and
+moving surfaces retain their original behavior. Body and sphere queries keep
+their original collision path. `test_collision_subpatch.py` compares the paths
+on prepared city assets, including world replacement and allocation failure.
+
+Grind component diagnostic: build with `FPS_LOGGING=1 JGR_EXTRA_CFLAGS='-DJGR_SAVINGS_PROBE=1 -DJGR_GRIND_PROBE=1'` and `DIAGNOSTICS=0`. In Grind Square gameplay, stand still on stationary ground, let the camera settle, then press Triangle. The 57 blocks take roughly two minutes, alternating normal rendering with one changed component, then repeating in reverse. Triangle cancels; movement, camera/zone changes, gameplay interruptions or ME/audio health changes invalidate the capture. Normal rendering returns immediately, and the result is saved as `data/log/savings_NNN.txt` after measurement. Repeat at several slow views; avoid standing on the elevator. No SELECT overlay or fixture files are needed.
+
+The fourteen tests hide signs, hold skeletal sign poses, hide lifts, light strips, traffic, city drawing, shadows, actors, pedestrians, sky, world arrows, wall graffiti, effects and pickups. Sign/light UV clocks, lift collision, traffic logic, city occlusion preparation and sky preparation remain active. Actor removal also omits actor shadows. These are individual visual-cost ceilings, not additive optimization promises. Detailed city timers stay off; the capture records coarse phases, geometry counts, simulation ticks, sampled material timing counts and observer cost. Analyze a complete capture with `python3 tools/analyze_savings_probe.py CAPTURE --json REPORT.json`; inspect both repeats, baseline drift, CPU fallbacks, presentation time and player milliseconds per tick before selecting an optimization. The default build compiles out all probe storage and policies.
+
+### Prepared Grind Square signs
+
+The sign bank retains its original prepared atlas resolution, including ten
+512-square pages containing multiple smaller graphics. Do not downsample
+these sheets to enforce a cap intended for individual images.
+
+Prepare the optional runtime cache on the computer after preparing the normal assets:
+
+```sh
+python3 tools/portable/prepare_grind_signs.py --assets /path/to/data/assets --out /path/to/grind_signs.gsp
+```
+
+The host C preparer first checks the original cache against every source animation frame, both LODs, clipped views, triangle order, UV changes and shared material state. A computer-only pass then removes redundant planar tessellation in distant signs and combines compatible opaque materials. Near models, textures, prepared colors and animation updates remain unchanged; transparent material order is preserved. Planar cleanup retains the geometric boundary and limits UV differences to one source texel. A `.report.json` beside the cache records each placement/LOD's triangles and draws. Preparation requires a C compiler and the repository's host renderer fixtures.
+
+Pass `--grind-signs-cache /path/to/grind_signs.gsp` to `deploy_prepared.py`. Deployment validates and copies the cache alongside EBOOT, before publishing the completion receipt; existing saves remain untouched. Keep this file in `data/cache/grind_signs.gsp`, beside `data/assets`.
+
+The cache retains world-space geometry for fixed sign pieces, fixed colors, prepared draw ranges and bounds covering every animation frame. The original sector lifecycle, object-circle gates and view bounds decide which signs draw. The experimental per-sign/per-panel city-occlusion work was removed after hardware regression; early ME scheduling again precedes city preparation. UV clocks and sector entry/reset behavior retain the source cadence. Both LODs remain available, the transparent pass retains its authored material order, and geometry is never duplicated into additional passes.
+
+The optional far-assets pass targets sign classes 16, 20, 21, 23, 24 and 27. Decorative trim uses a prepared visible pose at the existing far LOD; lettering, ticker motion, sector resets and shared UV clocks remain live. Small complete draw regions share lossless indexed pages, without downsampling or splitting a draw across pages. Nearby packets and original sheets remain intact. GSP3 appends validated texture pages; GSP2 stays supported.
+
+The far-sign preparer packs compatible adjacent material runs together, allowing
+an image to appear on multiple pages when that removes a texture switch. It
+merges only consecutive compatible draws and retains triangle order, including
+transparent geometry. Palette encoding is lossless. Merged bounds can admit a
+few additional offscreen triangles; camera sweeps check the net submission work
+alongside animation, clipping and texture sampling.
+
+To create that pass, first export representative far poses using the existing host animation check, then prepare the cache (NumPy and Pillow are computer-side dependencies):
+
+```sh
+JGR_TEST_ASSETS=/path/to/data/assets JGR_TEST_GRIND_GSP=/path/to/base.gsp \
+JGR_GSP_FAR_POSES=/path/to/far-poses.bin python3 -m unittest \
+psp.tests.test_render_batching.RenderBatchingTests.test_optimized_grind_sign_cache_all_motion_bounds
+python3 tools/portable/prepare_grind_far_signs.py --assets /path/to/data/assets \
+  --cache /path/to/base.gsp --poses /path/to/far-poses.bin --out /path/to/grind_signs.gsp
+python3 tools/portable/prepare_grind_far_city.py --assets /path/to/data/assets --out /path/to/grind_city
+```
+
+The city pass combines covered window/backing layers within authored far records.
+The default texture budget retains the nine surfaces in objects 703–705 and adds
+four surfaces in records 25–27 and 82. New surfaces use the exact original opaque
+backing corners, plane, diagonal and winding; the generated occluders and cell
+candidates remain byte-identical to the preceding package. Small edge adaptation
+is limited to two world units; internal holes and unsupported surfaces stay
+separate. The far representation uses tiles up to 128 pixels on three pages up
+to 256, with prepared mip chains through 8. Its complete added texture storage
+is capped at 265,344 bytes. Original near geometry, base textures and mip payloads
+remain byte-exact. The generated `texture-usage.inc` supplies a binding for
+`stage_grind_facade_residency.inc`: existing residency priorities are retained,
+with area-share estimates for the added pages. Keep the preceding binding for
+cache compatibility. Register the visibility key in `stage_sign_offset_data.inc`
+after checking that all 40 banner ranges/aliases remain unchanged.
+
+Deploy with `--grind-city-cache /path/to/grind_city` as well as `--grind-signs-cache`. The computer verifies and installs the four city files, then publishes a small receipt bound to the original asset catalog. The game reads their headers at level load and uses the existing city loaders; no preparation or new per-frame culling runs on PSP. Missing or mismatched packages use the original city. These are optional private prepared caches, separate from the original asset pack. Work-count and image comparisons do not establish a hardware FPS gain.
+
+The focused Grind diagnostic includes an isolated `hide_shadows` step in place of the former far-city batching comparison. The saved capture names identify each mode; normal gameplay uses the optimized shadow path. Emulator comparisons validate rendering, while physical PSP captures remain necessary for timing claims.
+
+Gameplay now derives 10 animated shadow pieces per character from the installed PLAY proxies (9 for Combo, retaining his boombox). The visible characters and installed asset pack are unchanged. Compatible pieces share indexed draw submissions, with a stencil-headroom check preserving the original draw order whenever merging could change overlap results. See `level_shadows.txt` for the proxy mapping, clipping behavior and validation.
+
+The PSP checks the cache's version, content checksum, source geometry, placement transforms and lighting once on load. A missing, incompatible or unallocatable cache uses the ordinary renderer. It never generates this cache on the PSP. The prepared image replaces the original full vertex allocation and avoids the generic sign instance/bone-bounds caches. The existing two-job ME pool can prepare the largest visible animated pieces early; a late job uses the current CPU pose without waiting. GE buffers remain resident, and animated updates occur after the previous frame's GE fence.
+
+The optional Grind hotspot build adds `-DJGR_GRIND_HOTSPOTS=1` to the existing `JGR_SAVINGS_PROBE`, `JGR_GRIND_PROBE`, and `JGR_GRIND_FOCUS` flags. Triangle starts the same approximately two-minute, baseline-bracketed test, now removing six sign classes (24, 27, 23, 16, 20, 21) and six far-city material groups separately. The log uses `profile=grind_hotspots`; `tools/analyze_savings_probe.py` accepts it. Sign trials skip preparation and drawing for that class while retaining sector state and shared UV clocks. City trials retain visibility preparation and near geometry. The removal results are diagnostic upper bounds, not final visuals or additive savings.
+
+During ordinary Grind gameplay, the focus build also samples one rendered frame in eight inside `gang_tick`. `GRIND_GANG` records total, navigation, floor, obstacle and contact times; `GRIND_GANG_TYPE` attributes totals to controller kind/mode. Child scopes are subsets of the total and can overlap each other. Families beyond seven distinct kinds/modes share an explicitly labelled overflow bucket. Samples follow the submitted frame and are included in the retained slow windows. Timer work runs only in sampled gang scopes; RAM is bounded to 8 KiB including existing focus windows, and logging occurs at the existing pause/exit flush points. These samples identify pursuit cost on hardware; an idle emulator camera replay is not an equivalent pursuit.

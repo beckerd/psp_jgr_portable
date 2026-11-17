@@ -94,6 +94,40 @@ int main(void){
  memset(&t,0,sizeof t);t.width=t.height=64;t.cost=1280;source.pf=1;memset(palette,0,sizeof palette);palette[3]=255;
  source_image(raw,sizeof raw,0xffff);assert(!mip_lower(raw,&source,palette,&t));assert(t.matched&&!t.quality);
  source_image(raw,sizeof raw,0);assert(!mip_lower(raw,&source,palette,&t));assert(!t.ambiguous&&!t.quality);free(t.lower);
+ /* Full chains preserve the base and authored alpha, including a padded
+  * 8x8 T8 image; a full palette with incompatible alpha uses exact RGBA. */
+ unsigned char fullbase[2048]={0};fullbase[3]=255;
+ memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;source.pf=2;source_image(raw,sizeof raw,0x8f00);
+ assert(!mip_lower(raw,&source,fullbase,&t));assert(t.matched&&t.quality&&t.layout.levels==2&&!t.layout.packed4);
+ assert(t.layout.palette_bytes==32&&t.cost==32+1024+256+128);
+ for(unsigned i=0;i<1024;i++)assert(!memcmp(t.lower+t.lower[32+i]*4,fullbase,4));
+ unsigned end=32+1024+256;
+ for(unsigned y=0;y<8;y++)for(unsigned x=0;x<8;x++) {
+  unsigned index=t.lower[end+y*16+x];assert(t.lower[4*index]==255&&t.lower[4*index+3]==136);
+ }
+ assert(!mip_lower(raw,&source,fullbase,&t)&&!t.ambiguous);free(t.lower);
+ for(unsigned i=0;i<256;i++){fullbase[i*4]=(unsigned char)i;fullbase[i*4+3]=255;}
+ for(unsigned i=0;i<1024;i++)fullbase[1024+i]=(unsigned char)i;
+ memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;
+ assert(!mip_lower(raw,&source,fullbase,&t));assert(t.layout.packed4==2&&!t.layout.palette_bytes&&t.cost==(1024+256+64)*4);
+ for(unsigned y=0;y<32;y++)for(unsigned x=0;x<32;x++) {
+  unsigned index=fullbase[1024+mip_full_at(x,y,32,1)];assert(!memcmp(t.lower+mip_full_at(x,y,32,4),fullbase+index*4,4));
+ }
+ for(unsigned i=1024*4;i<t.cost;i+=4)assert(t.lower[i]==255&&t.lower[i+3]==136);
+ free(t.lower);
+ /* Generated far images preserve their full base and filter independently
+  * of original PVR matching. A checkerboard has an exact gray-128 chain. */
+ unsigned char generated[2048];
+ for(unsigned i=0;i<256;i++){generated[4*i]=generated[4*i+1]=generated[4*i+2]=(unsigned char)i;generated[4*i+3]=255;}
+ for(unsigned y=0;y<32;y++)for(unsigned x=0;x<32;x++)generated[1024+mip_full_at(x,y,32,1)]=((x+y)&1)?255:0;
+ FILE *gf=tmpfile();assert(gf&&fwrite(generated,1,sizeof generated,gf)==sizeof generated);
+ Derived gd={0};gd.file=gf;gd.size=sizeof generated;
+ memset(&t,0,sizeof t);t.width=t.height=32;t.pixels=1024;t.full=1;
+ assert(!mip_generated_lower(&gd,&t));assert(t.layout.levels==2&&t.cost==2432);
+ assert(!memcmp(t.lower,generated,sizeof generated));
+ for(unsigned y=0;y<16;y++)for(unsigned x=0;x<16;x++)assert(t.lower[2048+mip_full_at(x,y,16,1)]==128);
+ for(unsigned y=0;y<8;y++)for(unsigned x=0;x<8;x++)assert(t.lower[2304+mip_full_at(x,y,16,1)]==128);
+ free(t.lower);fclose(gf);
  JgrDisc *disc=(JgrDisc *)(uintptr_t)1,*other=(JgrDisc *)(uintptr_t)2;
  JgrStageTextureSource capture={{4096,20000},16,64,64,64,64,0,1024};
  unsigned char image[64*64*4];memset(image,255,sizeof image);FILE *encoded=tmpfile();assert(encoded);

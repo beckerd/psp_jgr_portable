@@ -9,7 +9,7 @@ from pathlib import Path
 
 # Confirmed by the original US loader/callback captures. E_ images are
 # alternate authored variants, not merely translated strings.
-US_MISSIONS={'S1M07','S2M03','S2M07','S3M07'}
+US_MISSIONS={'S1M07','S2M03','S2M07','S3M07','S6M01'}
 def mission_source(path):
     path=Path(path)
     if path.stem.split('_')[-1].upper() in US_MISSIONS:

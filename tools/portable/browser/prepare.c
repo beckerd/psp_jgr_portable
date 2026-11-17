@@ -176,10 +176,10 @@ BROWSER_EXPORT int jgr_browser_prepare(const char *root,const char *gdi)
         goto done;
     }
     if(check_cancel()){status=JGR_INSTALL_CANCELLED;goto done;}
-    /* Rehash on the computer before publishing the PSP completion receipt.
-     * A successful converter alone is not permission to emit that marker. */
+    /* The shared installer has checked hashes and final sizes. Commit its
+     * verified manifest instead of reading the entire pack a second time. */
     PortableAssetsResult assets;
-    status=portable_assets_init(&assets,verify_progress);
+    status=portable_assets_finish_install(&assets,verify_progress);
     if(status){fail(-104,"Prepared assets did not pass verification",portable_assets_error(status));status=-104;goto done;}
     if(check_cancel()){status=JGR_INSTALL_CANCELLED;goto done;}
     if(!assets.cache_written || assets.files!=JGR_ASSET_FILE_COUNT){

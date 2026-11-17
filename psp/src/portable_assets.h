@@ -41,6 +41,11 @@ typedef struct {
    succeeds, file lookup is bounded string work with no extra disk access. */
 int portable_assets_init(PortableAssetsResult *result,
                         void (*progress)(unsigned,unsigned,const char *));
+/* Only immediately after jgr_install_run succeeds in this process, with no
+   intervening asset changes. It already checked hashes and published sizes;
+   bind its manifest and publish completion without repeating that work. */
+int portable_assets_finish_install(PortableAssetsResult *result,
+                                   void (*progress)(unsigned,unsigned,const char *));
 int portable_assets_bootstrap(void);
 const JgrSetupError *portable_assets_setup_error(void);
 /* A pre-GU frame in the renderer's front-buffer format/location, without
