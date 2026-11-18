@@ -3,6 +3,7 @@
 #define JGR_SKY_BATCH_REFERENCE 1
 #define CHAR_GE_SKINNING 1
 static void sceKernelDcacheWritebackAll(void){}
+static void sceKernelDcacheWritebackRange(const void *p,unsigned bytes){(void)p;(void)bytes;}
 #include "../src/charanim.c"
 #include "../src/sky_me.c"
 #include <assert.h>
@@ -89,6 +90,28 @@ static void assets(const char *path)
     c.verts=c.base+h->off_verts;c.idx=(void *)(c.base+h->off_idx);c.tex=(void *)(c.base+h->off_tex);
     c.motions=(void *)(c.base+h->off_motions);c.vert_stride=28;
     int models[3]={0,1,2};assert(h->n_chars<=3);
+    for(unsigned storage=0;storage<3;storage++) {
+    if(storage==1) {
+        /* The PSP loader may split a bank after heap fragmentation. Every
+           immutable alias is published at load, not by each sky request. */
+        unsigned offsets[]={h->off_verts,h->off_idx,h->off_motions,h->off_pix,(unsigned)bytes};
+        unsigned char **parts[]={&c.vertex_data,&c.index_data,&c.motion_data,&c.texture_data};
+        for(unsigned i=0;i<4;i++) {
+            unsigned n=offsets[i+1]-offsets[i];*parts[i]=malloc(n ? n:1);assert(*parts[i]);
+            memcpy(*parts[i],c.base+offsets[i],n);
+        }
+        c.verts=c.vertex_data;c.idx=(void *)c.index_data;
+        c.tex=(void *)(c.index_data+h->off_tex-h->off_idx);c.motions=(void *)c.motion_data;
+    } else if(storage==2) {
+        /* Paged banks use a separately allocated batch-to-page directory. */
+        c.geometry=calloc(h->n_batches,sizeof *c.geometry);assert(c.geometry);
+        for(unsigned i=0;i<h->n_batches;i++) {
+            const JgcBatch *b=c.batch+i;
+            c.geometry[i]=(CharBatchGeometry){c.vertex_data+b->vert_off*28u,
+                (unsigned short *)c.index_data+b->idx_off};
+        }
+        c.verts=NULL;c.idx=NULL;
+    }
     for(unsigned yaw=0;yaw<32;yaw++)for(int pitch=-1;pitch<=1;pitch++)for(unsigned variant=0;variant<3;variant++) {
         float angle=yaw*(6.283185307f/32),tilt=pitch*.65f,co=cosf(angle),si=sinf(angle),cp=cosf(tilt),sp=sinf(tilt);
         float eye[3]={variant==0?0:1200,variant==0?0:75,variant==0?0:-1500};
@@ -108,7 +131,9 @@ static void assets(const char *path)
         }
         check_view(&c,models,roots,h->n_chars,planes);
     }
-    forget_packets(&c);forget_lod(&c);free(c.base);owner=NULL;
+    forget_packets(&c);forget_lod(&c);owner=NULL;
+    }
+    free(c.geometry);free(c.vertex_data);free(c.index_data);free(c.motion_data);free(c.texture_data);free(c.base);
 }
 int main(int argc,char **argv)
 {

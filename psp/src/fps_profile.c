@@ -355,14 +355,14 @@ int fps_profile_slow_window(unsigned index,FpsProfileWindow *out)
    sealing, sample sorting, heap queries, formatting or I/O in these calls.
    Submitted ownership is separate from the next frame's overlapping logic. */
 static struct {
-    FpsFrameSummary total[FPS_PROFILE_STAGES];
+    FpsFrameSummary total[FPS_PROFILE_STAGES+1];
     FpsFrameSummary grind[2];
     unsigned within_34ms[2];
     uint32_t previous_time;
     unsigned frame_stage,pending_stage,previous_stage;
     unsigned char frame_zone,pending_zone,previous_zone;
 } summary;
-typedef char FpsSummaryBudget[(sizeof summary<=256u)?1:-1];
+typedef char FpsSummaryBudget[(sizeof summary<=256u+sizeof(FpsFrameSummary))?1:-1];
 void fps_profile_frame_begin(uint32_t now)
 {(void)now;summary.frame_stage=summary.frame_zone=0;}
 void fps_profile_break(void)
@@ -375,6 +375,8 @@ void fps_profile_gameplay(unsigned stage,int active)
     if(!active || !stage || stage>=FPS_PROFILE_STAGES){fps_profile_break();return;}
     summary.frame_stage=stage;
 }
+void fps_profile_title_logo(void)
+{summary.frame_stage=FPS_SUMMARY_TITLE_LOGO;}
 static unsigned grind_zone_slot(unsigned zone){return zone==59 ? 1u:zone==64 ? 2u:0u;}
 void fps_profile_grind_zone(int zone)
 {summary.frame_zone=summary.frame_stage==6 ? grind_zone_slot((unsigned)zone):0;}
@@ -394,7 +396,8 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
     (void)ge;(void)vblank;
     unsigned stage=summary.pending_stage,elapsed=now-summary.previous_time;
     if(stage && stage==summary.previous_stage && elapsed) {
-        summary_add(summary.total,elapsed);summary_add(summary.total+stage,elapsed);
+        summary_add(summary.total+stage,elapsed);
+        if(stage!=FPS_SUMMARY_TITLE_LOGO)summary_add(summary.total,elapsed);
         unsigned zone=summary.pending_zone;
         if(zone && zone==summary.previous_zone) {
             summary_add(&summary.grind[zone-1],elapsed);
@@ -405,7 +408,7 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
     summary.previous_zone=summary.pending_zone;summary.pending_zone=0;
 }
 void fps_profile_summary(unsigned stage,FpsFrameSummary *out)
-{*out=stage<FPS_PROFILE_STAGES ? summary.total[stage]:(FpsFrameSummary){0};}
+{*out=stage<=FPS_SUMMARY_TITLE_LOGO ? summary.total[stage]:(FpsFrameSummary){0};}
 unsigned fps_profile_zone_summary(unsigned zone,FpsFrameSummary *out)
 {
     unsigned slot=grind_zone_slot(zone);

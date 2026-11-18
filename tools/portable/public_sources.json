@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "de9979655ce760e3bc2548a4b211a089498d61528251b4fecb5be273522a9c9d",
+      "sha256": "dfb8116faeeace0b64455972d357d70354147c2074877663bc3e31c808301de5",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 562290
+      "bytes": 562662
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1042,7 +1042,7 @@
     },
     {
       "path": "psp/src/me_queue.h",
-      "sha256": "59999d899812ae19f4177c3927152c86abad01dcbddcebe9927c5db2c3cfd13e",
+      "sha256": "37b900cf789f3f91ba627b3e853c81a0d8b617113cbf7b28992855f1c7784c1b",
       "review": "Media Engine queue ABI for runtime rendering jobs and the kernel helper."
     },
     {
@@ -1099,7 +1099,7 @@
     },
     {
       "path": "psp/src/title_smoothing.inc",
-      "sha256": "c45bd2cdabbbbd470fa0b7d207d24b302d5057ffd1d82c09e2856c6e02be9aeb",
+      "sha256": "8f30448f37354f06405f7f84c9837e46d8a07643318d002c2ba2bd0e12e63f15",
       "review": "Title-only tiled supersampling: reserves a disjoint EDRAM target, preserves background pixels and alpha blending, and restores the normal framebuffer and viewport."
     },
     {
@@ -1182,9 +1182,9 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "fbffd487da36edcd25144ac73c52218b63fd74e96fe3d4748f378aff10d775ce",
+      "sha256": "2a90cc02d8366e131a88ca041ac61e8ee2621cf15985d5d938f2de4571b0c4f1",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 12101
+      "bytes": 12756
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -1277,6 +1277,12 @@
       "path": "psp/tests/pause_map_progress.c",
       "sha256": "63ac7993d2f0321f5d9501571623981080339970a0e280d52f54f321050bbc2f",
       "review": "Synthetic source-only pause-map progression harness with inert rendering storage; exercises production selection and objective visibility."
+    },
+    {
+      "path": "psp/tests/pedestrian_queue.c",
+      "bytes": 17174,
+      "sha256": "61716bcb44be11df54d904e8a4fddc035b57a46bc90fba6d83357147b10f8a44",
+      "review": "Media Engine scheduler regression for cooperative jobs and cache publication."
     },
     {
       "path": "psp/tests/pedestrian_render.c",
@@ -1395,6 +1401,18 @@
       "bytes": 1653,
       "sha256": "3a91d7d5b9a210e865999609ae5398d6a3304df9313dbb0efd3fe0b05c27df33",
       "review": "Host regression checking clamped trail tile selection and UV range using constructed textures."
+    },
+    {
+      "path": "psp/tests/sky_render.c",
+      "bytes": 8491,
+      "sha256": "fa2dc8ae94707fa773faaaaa6be84a8c90d4bf191bcdeb5ed33d763076ca9f8c",
+      "review": "Regression comparing Media Engine sky geometry with CPU reference rendering."
+    },
+    {
+      "path": "psp/tests/sky_transport.c",
+      "bytes": 6980,
+      "sha256": "770da044368674114260775f3bdccdc355085f4346df28cbcceac9be3e4c5206",
+      "review": "Regression for sky job publication, deadlines and output ownership."
     },
     {
       "path": "psp/tests/spray_bubble_binding.c",
@@ -1603,7 +1621,7 @@
     },
     {
       "path": "psp/tests/test_title_smoothing.py",
-      "sha256": "5352f57b11e84a1f8faedb2abbc94d9d236cef527238d0b3c75ff8e3c4b3c68b",
+      "sha256": "1fd5dff1f2845938155910d62fe50a825ca52fd3e4694c524fcf8c32cc404772",
       "review": "Builds and runs the synthetic title supersampling checks with address and undefined-behavior sanitizers."
     },
     {
@@ -1617,13 +1635,19 @@
       "review": "Reproduces whole-game shadow calibration and runs actual-bank sanitizer checks, including unchanged police/bike/tank/statue/train and unrelated movie assets."
     },
     {
+      "path": "psp/tests/title_logo_render.c",
+      "bytes": 5067,
+      "sha256": "ee49f286a75a51e29b286d24790229f9306ceeed83cd2b0948cb851104f57426",
+      "review": "Title drawing and coverage regression exercising locally prepared logo geometry."
+    },
+    {
       "path": "psp/tests/title_route_prefetch_sanitize.c",
       "sha256": "0e5965d10f556ce7e9e92c12f573dac62b487e871e320f3e63ee663a938b72dc",
       "review": "Threaded sanitizer harness for route-buffer handoff, exact samples, failures, and reader lifetimes."
     },
     {
       "path": "psp/tests/title_smoothing.c",
-      "sha256": "848032395d53bed07e5d394bce1e162f12d5731399ce7142cc684d0b7464fe8b",
+      "sha256": "20132c1cab5714d708acd78171f8c81ef8fd8f00042b945496b4f60259b3103b",
       "review": "Synthetic host raster and memory-boundary checks for title supersampling, including background identity, diagonal coverage, tile seams and framebuffer swaps."
     },
     {
@@ -2155,7 +2179,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "5d99519586a2084e396f68a1886ae58c3ef869222acf2a7dceaffa024d17722b",
+      "sha256": "2bb32e0185333e3a7253796eff1c026a35204a63f011156dcd5e5fb9752fd597",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2433,9 +2457,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "04fc18c199f574571d8df65a625daf098199be63ff89a49d5b60a49494a519c3",
+      "sha256": "532c076f0f53b1152d417aae84acd0b0ca57e880247604e8e79a8c879a706e26",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 533448
+      "bytes": 534820
     },
     {
       "path": "tools/portable/source_data_mixed.json",

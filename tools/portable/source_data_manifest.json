@@ -658,6 +658,12 @@
       "review": "Sampler recovery from model UV extents and verified material identities. Contains no source image data."
     },
     {
+      "path": "psp/src/char_title_logo.inc",
+      "sha256": "782efc632e71b71ff0f2127e8e06fa24d41542c4cc27d40176310b2ae7bd9111",
+      "kind": "portable_implementation",
+      "review": "PSP renderer for rigid title models, pose reuse and conservative screen-space draw bounds. No original mesh or images are embedded."
+    },
+    {
       "path": "psp/src/char_vehicle_shadows.inc",
       "kind": "portable_implementation",
       "review": "Once-per-load traffic/event/movie vehicle-shadow correction, with complete selection validation, bone scale compensation and unchanged body/material/animation bytes.",
@@ -665,7 +671,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "950e9a0e4e4aabb0224bc5c51c5a9517568e73adb09faeae8a06c1da14d49cb9",
+      "sha256": "c731ba1e2d3751c85dc72bae82a14be8878096aae8dc62542253257022dce928",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1618,7 +1624,7 @@
       "path": "psp/src/fps_profile.c",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "8730986f93489a78e394c168055ab894c2b4a9bdff4dd8a9f40f9533d95f0d3c"
+      "sha256": "4e70ac8925e42000a182df6665a87a15ae7f2ecb4d6e4692ab69643baef4b156"
     },
     {
       "path": "psp/src/game_controls.h",
@@ -5182,7 +5188,7 @@
       "path": "psp/src/runtime_fps.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "a28713d41518ef9c0f917c4d754455e05e1f49ea57680a46d284abd2b660e907"
+      "sha256": "11a25eb456ff31070b683a489b9195ea7983be8172e2f9102b2e9ea189788805"
     },
     {
       "path": "psp/src/runtime_log.inc",
@@ -5517,6 +5523,18 @@
       "sha256": "76589ce30959565dbf6842315026d234b100000a41f755db8e3ea9a473be8820",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/sky_me.c",
+      "sha256": "2598371045e599c652b7900fa7fb262e6271fbce5d7abe98814ea24a511156a2",
+      "kind": "portable_implementation",
+      "review": "Media Engine sky rendering job and cache-coherency handling."
+    },
+    {
+      "path": "psp/src/sky_me.h",
+      "sha256": "a2dd06eb1e2f75ae191b53b6301fdddd560d1b0910ce5b98a134a882f46122e9",
+      "kind": "portable_implementation",
+      "review": "Declarations for Media Engine sky work and completion."
     },
     {
       "path": "psp/src/skyclip.h",
@@ -8845,6 +8863,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/title_logo.h",
+      "sha256": "58177a28fb7716dc1f6efed268313e636aa6a2b255c0abb5354fa95343df2ca7",
+      "kind": "portable_implementation",
+      "review": "Interfaces for preparing and drawing a cropped supersampled title logo."
+    },
+    {
       "path": "psp/src/title_route.c",
       "sha256": "99ba26bacf0bd20b0b4f9ada6782a8eff5e89d0b846c41c06a8f4af080e73bf2",
       "kind": "portable_implementation",
@@ -8855,6 +8879,12 @@
       "sha256": "b250a0ac494b4307bf9756d4be22366f901f858f1e280fd7b6033260f78ad4ab",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/title_smoothing.inc",
+      "sha256": "8f30448f37354f06405f7f84c9837e46d8a07643318d002c2ba2bd0e12e63f15",
+      "kind": "portable_implementation",
+      "review": "Graphics Engine tiling, resolve, and video memory allocation for the title."
     },
     {
       "path": "psp/src/traffic_bounds.c",
@@ -9098,7 +9128,7 @@
       "path": "psp/src/me_queue.inc",
       "kind": "portable_implementation",
       "review": "Media Engine queue scheduling and ownership protocol for optional rendering work. Contains code and protocol constants.",
-      "sha256": "3372bdef6800443e9b56bdc48bc42a2ba0636c60804889474250c550d8aaf7e7"
+      "sha256": "aed950b6c36d30889e4ff5557dc031b3d3fafa07c6d753d5071fa8a052a22516"
     },
     {
       "path": "psp/src/me_work.h",

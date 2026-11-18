@@ -13,7 +13,7 @@ static void sceKernelDelayThread(unsigned us){(void)us;assert(0);}
 static void sceGumUpdateMatrix(void){}
 #include "../src/sky_me.c"
 static int online=1,gameplay=1,fake_state,cancel_request;
-static unsigned serial,fake_ticket,waits,draw_calls;
+static unsigned serial,fake_ticket,waits,draw_calls,published_begins;
 static int (*worker)(int);
 static const JgsVert *gpu_vertices;
 static JgsVert gpu_copy[32];static unsigned gpu_count;
@@ -24,9 +24,12 @@ static void worker_step(void)
     else if(worker(0))fake_state=2;
 }
 unsigned me_idle_begin(int (*chunk)(int),int arg)
+{(void)chunk;(void)arg;assert(0);return 0;} /* Sky must not sweep the whole cache. */
+unsigned me_idle_begin_published(int (*chunk)(int),int arg)
 {
     assert(arg==0);
     if(!online || fake_state)return 0;
+    published_begins++;
     worker=chunk;fake_state=1;cancel_request=0;return fake_ticket=++serial;
 }
 int me_idle_poll(unsigned id)
@@ -108,5 +111,18 @@ int main(void)
     sky_me_begin(&c,models,roots,1,planes);gameplay=0;sky_me_forget(&c);
     assert(waits==1 && !ticket && !owner && !gpu_vertices);
     assert(profile.late==2 && profile.busy==1 && profile.unavailable==1 && profile.overflow==1);
+    assert(published_begins==profile.submitted);
+    /* A fenced/re-published bank can reuse its descriptor address while
+       changing storage aliases. Never retain old geometry through reload. */
+    unsigned char replacement[sizeof vertices];memcpy(replacement,vertices,sizeof vertices);
+    float replacement_x=7.f;unsigned replacement_color=0xff123456;
+    memcpy(replacement+12,&replacement_x,4);memcpy(replacement+8,&replacement_color,4);
+    unsigned short replacement_indices[3]={0,1,2};
+    CharBatchGeometry page={replacement,replacement_indices};
+    c.geometry=&page;c.verts=NULL;c.idx=NULL;gameplay=1;
+    sky_me_begin(&c,models,roots,1,planes);finish();
+    assert(sky_me_draw(&c,models,roots,1,planes));
+    assert(gpu_vertices[0].x==roots[0][3]+replacement_x && gpu_vertices[0].color==replacement_color);
+    gameplay=0;sky_me_forget(&c);assert(!owner && !gpu_vertices && waits==1);
     puts("sky nonblocking deadline/camera/buffer/teardown checks passed");return 0;
 }

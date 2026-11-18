@@ -44,6 +44,9 @@ void me_queue_cancel(unsigned ticket);
    at a chunk boundary; inputs remain borrowed until poll returns >=0.
    The blocking wait is for resource teardown only, never the draw deadline. */
 unsigned me_idle_begin(int (*chunk)(int),int argument);
+/* Same idle priority/ownership, for immutable assets already published by
+   their loader and a caller which explicitly publishes its job buffers. */
+unsigned me_idle_begin_published(int (*chunk)(int),int argument);
 int me_idle_poll(unsigned ticket);
 void me_idle_cancel(unsigned ticket);
 int me_idle_wait(unsigned ticket);

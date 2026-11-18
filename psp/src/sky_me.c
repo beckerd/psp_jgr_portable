@@ -64,7 +64,11 @@ void sky_me_begin(Chars *c,const int models[3],const float roots[3][16],unsigned
         sceKernelDcacheWritebackInvalidateRange(output[back],sizeof output[back]);
         output_clean[back]=1;
     }
-    ticket=me_idle_begin(sky_chunk,0);
+    /* chars_load publishes every immutable storage alias, including split
+       motion/geometry pages. Sky animation changes only the copied roots;
+       bank replacement is fenced by sky_me_forget. The ranges above are
+       the only CPU-written job/output lines, so no whole-cache sweep. */
+    ticket=me_idle_begin_published(sky_chunk,0);
 #else
     while(!sky_render_step(&job)){};ticket=1;
 #endif

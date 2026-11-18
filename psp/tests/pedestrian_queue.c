@@ -134,9 +134,10 @@ int main(void)
     /* Idle sky work yields at each bounded chunk. A foreground wait never
        runs the rest of the sky, including when it arrives mid-job. */
     ram[2]=(Buffer){.count=20,.input=13};
-    unsigned idle=me_idle_begin(worker,2);assert(idle);
+    unsigned idle_flushes=cpu_flushes;
+    unsigned idle=me_idle_begin_published(worker,2);assert(idle && cpu_flushes==idle_flushes);
     unsigned sleeps=delays;assert(me_idle_poll(idle)==-1 && delays==sleeps);
-    assert(!me_idle_begin(worker,2));run_one();run_one();
+    assert(!me_idle_begin_published(worker,2) && cpu_flushes==idle_flushes);run_one();run_one();
     assert(retained==2 && !ram[2].next);
     ram[0]=(Buffer){.count=3,.input=7};first=me_queue_begin(worker,0);
     assert(wait_for(first,3) && ram[0].output==21);
@@ -147,8 +148,10 @@ int main(void)
     sleeps=delays;me_idle_cancel(idle);assert(me_idle_poll(idle)==-1 && delays==sleeps);
     run_one();assert(!me_idle_poll(idle) && ram[2].next==2);
     /* Cancellation never publishes a partial sky as a successful result. */
-    for(unsigned cut=0;cut<=7;cut++) {
-        ram[2]=(Buffer){.count=7,.input=19};idle=me_idle_begin(worker,2);assert(idle);
+    for(unsigned published=0;published<2;published++)for(unsigned cut=0;cut<=7;cut++) {
+        ram[2]=(Buffer){.count=7,.input=19};idle_flushes=cpu_flushes;
+        idle=published ? me_idle_begin_published(worker,2):me_idle_begin(worker,2);assert(idle);
+        assert(cpu_flushes==idle_flushes+!published);
         for(unsigned i=0;i<cut;i++)run_one();
         me_idle_cancel(idle);run_one();assert(me_idle_poll(idle)==(cut==7));
         assert(ram[2].next==cut);

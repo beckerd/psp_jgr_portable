@@ -2094,6 +2094,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
     posed_total_us+=render_clock()-posed_started;
 }
 
+#include "char_title_logo.inc"
 #include "char_actor_me.inc"
 void chars_draw_range(Chars *c, const float planes[6][4], int first, int last)
 {

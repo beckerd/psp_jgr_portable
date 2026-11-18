@@ -167,8 +167,11 @@ typedef struct {
     uint64_t elapsed_us;
     unsigned frames,worst_us,over_50ms,over_100ms;
 } FpsFrameSummary;
+/* Keep title presentations separate from the per-city gameplay totals. */
+#define FPS_SUMMARY_TITLE_LOGO FPS_PROFILE_STAGES
 void fps_profile_frame_begin(uint32_t now);
 void fps_profile_gameplay(unsigned stage,int active);
+void fps_profile_title_logo(void);
 void fps_profile_submit(void);
 void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank);
 void fps_profile_break(void);

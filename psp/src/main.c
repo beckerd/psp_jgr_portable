@@ -121,6 +121,7 @@
 #include "list2d.h"
 #include "demo.h"
 #include "title_route.h"
+#include "title_logo.h"
 #include "challenge_rival.h"
 #include "recruit_audio.h"
 #include "recruit_spray.h"
@@ -2808,7 +2809,7 @@ int main(int argc,char **argv)
         JGR_STATIC_PROPS,JGR_PROP_BOUNDS,JGR_VEHICLE_NEAR,JGR_ARROW_EARLY,JGR_ARROW_CENTER,
         JGR_CITY_PREP_REUSE,JGR_CITY_REPLAY,JGR_CITY_CHAIN,JGR_MATERIAL_CLASSIFY,JGR_WORLD_RESOLUTION);
     if(JGR_FPS_LOGGING)runtime_log("FPS_LOGGING enabled=1 detailed=%d windows=%u samples_per_window=60 bytes=%u clock=presented_frames gameplay_only=1 flush=pause_load_exit\n",JGR_DIAGNOSTICS,FPS_PROFILE_WINDOWS,FPS_PROFILE_BYTES);
-    if(JGR_FPS_SUMMARY)runtime_log("FPS_SUMMARY_CONFIG enabled=1 cpu_scopes=0 city_samples=0 windows=0 clock_reads_per_present=1 gameplay_only=1 flush=pause_load_exit city_plans=%d city_partial=%d\n",JGR_CITY_PLAN,JGR_CITY_PARTIAL);
+    if(JGR_FPS_SUMMARY)runtime_log("FPS_SUMMARY_CONFIG enabled=1 cpu_scopes=0 city_samples=0 windows=0 clock_reads_per_present=1 gameplay_only=1 title_logo_separate=1 flush=pause_load_exit city_plans=%d city_partial=%d\n",JGR_CITY_PLAN,JGR_CITY_PARTIAL);
     if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d material_probe=%d material_order=%d palette_trim=%d world_resolution_quarters=%d resolution_probe=%d city_chains=%d city_chain_probe=%d city_partial=%d partial_probe=%d static_props=%d prop_probe=%d material_classify=%d classify_probe=%d prop_bounds=%d bounds_probe=%d vehicle_near=%d vehicle_near_probe=%d arrow_early=%d arrow_early_probe=%d arrow_center=%d arrow_center_probe=%d arrow_compare_probe=%d prop_work_probe=%d city_prep_reuse=%d city_prep_probe=%d city_replay=%d city_replay_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE,JGR_CITY_MATERIAL_PROBE,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,JGR_WORLD_RESOLUTION,JGR_WORLD_RES_PROBE,JGR_CITY_CHAIN,JGR_CITY_CHAIN_PROBE,JGR_CITY_PARTIAL,JGR_CITY_PARTIAL_PROBE,JGR_STATIC_PROPS,JGR_STATIC_PROP_PROBE,JGR_MATERIAL_CLASSIFY,JGR_MATERIAL_CLASSIFY_PROBE,JGR_PROP_BOUNDS,JGR_PROP_BOUNDS_PROBE,JGR_VEHICLE_NEAR,JGR_VEHICLE_NEAR_PROBE,JGR_ARROW_EARLY,JGR_ARROW_EARLY_PROBE,JGR_ARROW_CENTER,JGR_ARROW_CENTER_PROBE,JGR_ARROW_COMPARE_PROBE,JGR_PROP_WORK_PROBE,JGR_CITY_PREP_REUSE,JGR_CITY_PREP_PROBE,JGR_CITY_REPLAY,JGR_CITY_REPLAY_PROBE);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
     runtime_log("BOOT audio\n");
@@ -3156,7 +3157,7 @@ int main(int argc,char **argv)
         shadow_frame_tick();
         garage_shadow_stream_poll();
         hang_frame(frames,L.id,state);
-        if(state!=1 || !L.loaded || title_mode)fps_profile_break();
+        if(state!=1 || !L.loaded || (title_mode && !JGR_FPS_SUMMARY))fps_profile_break();
         while(power_sleeping && running)sceKernelDelayThread(1000);
         if(!running)break;
         {
@@ -3752,7 +3753,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         }
 
         if (state == 2) {   /* title task 0xf: stage 1 + mission file 0 played back behind the animated logo bank; START/A leaves (pad bits 0xc) */
-            if(!tlogo_ok)tlogo_ok=chars_load(&tlogo,"title.jgc")==0;
+            if(!tlogo_ok){tlogo_ok=chars_load(&tlogo,"title.jgc")==0;
+                if(tlogo_ok)chars_title_prepare(&tlogo);}
             title_stage_load=1;level_load(&L, 1, nmis > 0 ? &missions[0] : 0);title_stage_load=0;
             if(!title_ui.data)tex2d_load(&title_ui,"title_ui.bin");
             if(!title_lists.data)list2d_load(&title_lists,"title_lists.bin");
@@ -6132,9 +6134,12 @@ render_bench_redraw:
            display wait as well as city rendering in which to finish. */
         int early_shadows=!JGR_SAVINGS_PROBE && L.shadows.city && !L.shadows.city->placements;
         if(early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
-        fps_profile_gameplay((unsigned)L.id,spike_eligible);
 #if JGR_FPS_SUMMARY
+        if(title_mode && tlogo_ok && L.demo_tick_n<465)fps_profile_title_logo();
+        else fps_profile_gameplay((unsigned)L.id,spike_eligible);
         fps_profile_grind_zone(L.cur_zone);
+#else
+        fps_profile_gameplay((unsigned)L.id,spike_eligible);
 #endif
         if(JGR_DIAGNOSTICS && spike_enabled){
             if(spike_fixture==3 && spike_capture.armed_streak>=SPIKE_CAPTURE_WARMUP) {
@@ -6668,6 +6673,7 @@ render_bench_redraw:
             float logo_xf[16];m_identity(logo_xf);
             logo_xf[0]=logo_xf[5]=logo_xf[10]=.0170000009f;
             logo_xf[3]=-10.6000004f;logo_xf[7]=28.1499996f;logo_xf[11]=600.f;
+            if(!chars_title_draw(&tlogo,logo_xf,tproj,tview,logo_frame,L.demo_tick_n>=221))
             for(unsigned tile=0;tile<gfx_title_tiles();tile++) {
                 gfx_title_tile_begin(tile);
                 for (int i = 0; i < 4; i++) {

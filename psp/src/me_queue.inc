@@ -78,6 +78,11 @@ unsigned me_idle_begin(int (*chunk)(int),int argument)
     if(!chunk || !background_prepare())return 0;
     return optional_begin(&background_queue->idle,chunk,argument,0);
 }
+unsigned me_idle_begin_published(int (*chunk)(int),int argument)
+{
+    if(!chunk || !background_prepare())return 0;
+    return optional_begin(&background_queue->idle,chunk,argument,1);
+}
 int me_shadow_available(void)
 {return background_prepare() && background_queue->shadow_protocol==JGR_ME_SHADOW_READY;}
 unsigned me_shadow_begin_published(int (*chunk)(int),int argument)

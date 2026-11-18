@@ -239,8 +239,15 @@ static void runtime_fps_dump(const char *reason)
         reason,city.frames,city.source_builds,city.source_hits,city.source_candidates,city.survivors,
         city.source_fallbacks,city.survivor_fallbacks,city.early_rejected,city.avoided_batches);
 #elif JGR_FPS_SUMMARY
-    static unsigned dumped_frames;
-    FpsFrameSummary t;fps_profile_summary(0,&t);
+    static unsigned dumped_frames,dumped_title_frames;
+    FpsFrameSummary t;fps_profile_summary(FPS_SUMMARY_TITLE_LOGO,&t);
+    if(t.frames!=dumped_title_frames) {
+        runtime_log("FPS_TITLE_LOGO reason=%s frames=%u elapsed_us=%llu fps=%.3f worst_ms=%.3f over_50ms=%u\n",
+            reason,t.frames,(unsigned long long)t.elapsed_us,(double)t.frames*1000000./t.elapsed_us,
+            t.worst_us*.001,t.over_50ms);
+        dumped_title_frames=t.frames;
+    }
+    fps_profile_summary(0,&t);
     if(t.frames==dumped_frames)return;
     dumped_frames=t.frames;
     for(unsigned stage=0;stage<FPS_PROFILE_STAGES;stage++) {

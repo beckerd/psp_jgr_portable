@@ -172,6 +172,16 @@ int main(void)
     assert(fps_profile_zone_summary(59,&s)==1 && s.frames==1 && s.elapsed_us==33367);
     assert(fps_profile_zone_summary(64,&s)==0 && s.frames==1 && s.elapsed_us==50000);
     assert(fps_profile_zone_summary(60,&s)==0 && !s.frames);
+    FpsFrameSummary gameplay;fps_profile_summary(0,&gameplay);
+    for(unsigned i=0;i<3;i++) {
+        now+=33367;fps_profile_frame_begin(now);fps_profile_title_logo();
+        fps_profile_submit();fps_profile_present(now,0,0);
+    }
+    fps_profile_summary(FPS_SUMMARY_TITLE_LOGO,&s);assert(s.frames==2 && s.elapsed_us==66734);
+    fps_profile_summary(0,&s);assert(s.frames==gameplay.frames && s.elapsed_us==gameplay.elapsed_us);
+    runtime_log_checkpoint("title_exit");
+    assert(strstr(output,"FPS_TITLE_LOGO reason=title_exit frames=2 elapsed_us=66734"));
+    now+=2000000;present(1,now);fps_profile_summary(0,&s);assert(s.frames==gameplay.frames);
     assert(!clock_reads);
     puts("summary-only FPS checks passed");return 0;
 }

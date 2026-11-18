@@ -77,11 +77,11 @@ static void check_tiles(int logo)
         gfx_title_tile_begin(tile);
         assert(viewport[0]==SCR_W*2 && viewport[1]==SCR_H*2);
         assert(offset[0]==2048-SCR_W+(int)(tile&1)*SCR_W);
-        assert(offset[1]==2048-SCR_H+(int)(tile>>1)*SCR_H);
+        assert(offset[1]==2048-SCR_H+(int)(tile>>1)*TITLE_TILE_HEIGHT*2);
         assert(target==title_target && gu.depthmask==GU_FALSE);
         /* Synthetic white diagonal spans both horizontal and vertical seams. */
-        if(logo)for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++)
-            if(x+(int)(tile&1)*SCR_W>y+(int)(tile>>1)*SCR_H+201)
+        if(logo)for(int y=0;y<gu_scissor[3];y++)for(int x=0;x<gu_scissor[2];x++)
+            if(x+(int)(tile&1)*SCR_W>y+(int)(tile>>1)*TITLE_TILE_HEIGHT*2+201)
                 pixels[target/4+y*512+x]=0xffffff;
         gfx_title_tile_end(tile);
         assert(target==(unsigned)(uintptr_t)draw_buffer);
@@ -104,7 +104,7 @@ static void check_tiles(int logo)
 }
 int main(void)
 {
-    gfx_title_smoothing(1);assert(title_target==0x178000 && gfx_title_tiles()==4 && fences==1);
+    gfx_title_smoothing(1);assert(title_target==0x190000 && gfx_title_tiles()==6 && fences==1);
     for(unsigned buffer=0;buffer<=0x88000;buffer+=0x88000)for(int logo=0;logo<2;logo++){reset(buffer);check_tiles(logo);}
     gfx_title_smoothing(0);assert(!title_target && gfx_title_tiles()==1);
     reset(0);gfx_title_tile_begin(0);gfx_title_tile_end(0);assert(!gu_used && !target);
