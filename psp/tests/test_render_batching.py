@@ -368,6 +368,11 @@ static void *native_test_calloc(size_t count,size_t bytes)
             self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
         self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs')])
 
+    def test_shibuya_shelter_roof_mip_edges(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
+        self.fixture('stage_shelter_uv', [f'stage1.{ext}' for ext in ('jgs', 'jrs', 'jvo', 'jgm')])
+
     def test_city_forward_distance_bounds_and_saved_views(self):
         self.fixture('stage_distance', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 

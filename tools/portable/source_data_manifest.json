@@ -8460,7 +8460,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
-      "sha256": "82def7f81c38d9e774a18a0ed48b1eb11648b1ef14408856d6f93d2cb642a99d",
+      "sha256": "65d3fe2840f260f591093819436a640d841f6a0613701b7a0c63e46668cb20e9",
       "review": "Declares once-per-city-load sign, roof and detached-poster corrections and their default spacer distances.",
       "kind": "portable_implementation"
     },

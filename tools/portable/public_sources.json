@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "ce8f219115cc32582d6c968abfca4d6d013e48429178bc80ed4d08972a83fceb",
+      "sha256": "196233814f40cca271b7f7503b631bfa86189f79ac7e493c48fae91332d82a3b",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 562193
+      "bytes": 562234
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1089,7 +1089,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
-      "sha256": "ced8d49111f22dedbe49e774f8a353a746ca40399dbe23ee6c7e22059d91bd7f",
+      "sha256": "65d3fe2840f260f591093819436a640d841f6a0613701b7a0c63e46668cb20e9",
       "review": "Declares the existing-vertex sign correction and shared offset as an explicit once-per-city-load operation."
     },
     {
@@ -1337,6 +1337,12 @@
       "review": "Host draw regression checks the graffiti bubble against user-prepared mesh and texture sizes. Includes no original artwork."
     },
     {
+      "path": "psp/tests/stage_shelter_uv.c",
+      "bytes": 4303,
+      "sha256": "e21667fb5ce5c505c9bc9992cf96be630256b7ee7fbf30dd7f6200bd014d89f2",
+      "review": "Host regression verifies the shelter roof on locally prepared geometry and its mipmaps. Contains no texture or model data."
+    },
+    {
       "path": "psp/tests/street_sign_audio_sanitize.c",
       "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
       "review": "Real-bank sign sound tests load user-prepared data, forbid post-load file access/allocation and exercise the production mixer worker through host ME transport; no original audio or table values."
@@ -1465,9 +1471,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "5f337f8cd0a9193bcb605ac02f901c5ce94da326a15c1af84285166b460554f7",
+      "sha256": "16563d92602fba08dd9e2a248c1af526ca82765eb842001361f79a83bf16e988",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 27783
+      "bytes": 28058
     },
     {
       "path": "psp/tests/test_shadow_cost.py",
@@ -2053,7 +2059,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "92c76c6eed0fcf37378bf5fb6cc549d1fac8bd337fd36da61c103238494a3f75",
+      "sha256": "3fe3d1756d4986a436bbe40db67522ef364066d0a7dcfe1610db9dda6284c36d",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2331,7 +2337,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "cc66194d0aca7becdb50f4ba8ad59bf34910d3518c4182da17590e02236ecd29",
+      "sha256": "a784a5f8be30b08c80511bcaafcc28a2f60c37a99ad1d0038fc1a287d4ca6d2e",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 530665
     },

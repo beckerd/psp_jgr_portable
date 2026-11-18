@@ -176,6 +176,34 @@ int stage_render_load(Stage *s,const char *path)
 done:
     free(data);sceIoClose(fd);return result;
 }
+
+/* The Shibuya shelter roof strip repeats U and clamps V in the original.
+   Its PSP batch also contains fascia and signs with other sampler settings.
+   The first quad is the roof. Move it four base texels inside the vertically
+   identical corrugation so the 32px mip cannot wrap into the signs below.
+   Translating all four corners preserves both UV gradients and mip choice. */
+void stage_apply_shelter_uvs(Stage *s)
+{
+    if(!s || source_render.owner!=s || source_render.h->stage!=1 ||
+        source_render.h->key!=0xcc6c6791u)return;
+    int changed=0;
+    for(unsigned i=0;i<s->h->n_batch;i++) {
+        const JgsBatch *b=s->batch+i;
+        if(b->tex!=195 || b->n_vert<4)continue;
+        JgsVert *quad=(JgsVert *)stage_batch_vertices(s,b);
+        float low=quad[0].v,high=quad[0].v;
+        for(unsigned j=1;j<4;j++) {
+            if(quad[j].v<low)low=quad[j].v;
+            if(quad[j].v>high)high=quad[j].v;
+        }
+        if(low>=0.f && low<.5f/32.f && high<=28.f/255.f) {
+            for(unsigned j=0;j<4;j++)quad[j].v+=1.f/32.f;
+            changed=1;
+        }
+    }
+    if(changed)sceKernelDcacheWritebackAll();
+}
+
 void stage_render_sector(Stage *s,int sector)
 {
     if(source_render.owner!=s || sector<0 || (unsigned)sector>=source_render.h->sectors || source_render.sector==sector)return;

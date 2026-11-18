@@ -2179,8 +2179,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 562193,
-      "sha256": "ce8f219115cc32582d6c968abfca4d6d013e48429178bc80ed4d08972a83fceb"
+      "bytes": 562234,
+      "sha256": "196233814f40cca271b7f7503b631bfa86189f79ac7e493c48fae91332d82a3b"
     },
     {
       "path": "psp/src/me.c",
@@ -5999,8 +5999,8 @@
     },
     {
       "path": "psp/src/stage_render.inc",
-      "bytes": 24126,
-      "sha256": "221ab62160f97c1dd73dcf64444cd43e0f2764815b56e2ab1e07d7102d5c794a"
+      "bytes": 25263,
+      "sha256": "81af76d004efc1831204442451a07b7368820dd45201ca762d6fc6d48fd99127"
     },
     {
       "path": "psp/src/stage_replay.inc",
@@ -6019,8 +6019,8 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
-      "sha256": "ced8d49111f22dedbe49e774f8a353a746ca40399dbe23ee6c7e22059d91bd7f",
-      "bytes": 242
+      "sha256": "65d3fe2840f260f591093819436a640d841f6a0613701b7a0c63e46668cb20e9",
+      "bytes": 435
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
@@ -6633,6 +6633,11 @@
       "sha256": "35b00d026adf12e21835b1a45ba44275a106f8404e61aae9bc0790dec61213fb"
     },
     {
+      "path": "psp/tests/stage_shelter_uv.c",
+      "bytes": 4303,
+      "sha256": "e21667fb5ce5c505c9bc9992cf96be630256b7ee7fbf30dd7f6200bd014d89f2"
+    },
+    {
       "path": "psp/tests/stage_texture_mips.c",
       "bytes": 9543,
       "sha256": "86c7ee8dc6c92b8622abb6b092dfefcf073e5c8b40831c8265f75b7b4d722474"
@@ -6824,8 +6829,8 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "bytes": 27783,
-      "sha256": "5f337f8cd0a9193bcb605ac02f901c5ce94da326a15c1af84285166b460554f7"
+      "bytes": 28058,
+      "sha256": "16563d92602fba08dd9e2a248c1af526ca82765eb842001361f79a83bf16e988"
     },
     {
       "path": "psp/tests/test_runtime_optimizations.py",
@@ -7660,7 +7665,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 530665,
-      "sha256": "cc66194d0aca7becdb50f4ba8ad59bf34910d3518c4182da17590e02236ecd29"
+      "sha256": "a784a5f8be30b08c80511bcaafcc28a2f60c37a99ad1d0038fc1a287d4ca6d2e"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
