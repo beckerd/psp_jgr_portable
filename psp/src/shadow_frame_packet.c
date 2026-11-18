@@ -5,7 +5,7 @@ void shadow_packet_begin(ShadowPacketBuilder *b,ShadowFramePackets *out,const fl
 {
     memset(out,0,offsetof(ShadowFramePackets,range));
     out->max_ranges=SHADOW_FRAME_PACKETS;out->max_vertices=SHADOW_FRAME_VERTICES;out->max_indices=SHADOW_FRAME_INDICES;
-    b->count=b->position=0;
+    b->count=b->position=b->sector=b->separate_pieces=0;
     b->previous_group=~0u;
     shadow_clip_setup(&b->clip,projection);
     /* Reused volume geometry moves with the camera and may also follow a
@@ -47,7 +47,7 @@ static void append_boundary(void *context,const float triangle[3][3])
         return;
     }
     memcpy(out->vertices+out->nv,triangle,3*sizeof *triangle);
-    for(unsigned i=0;i<3;i++)out->indices[out->ni++]=(uint16_t)out->nv++;
+    for(unsigned i=0;i<3;i++)out->indices[out->ni++]=(uint16_t)(out->nv++-out->city_vertices);
     out->clipped++;
 }
 static void append_interior(ShadowPacketBuilder *b,ShadowFramePackets *out,const uint16_t *indices)
@@ -57,7 +57,7 @@ static void append_interior(ShadowPacketBuilder *b,ShadowFramePackets *out,const
         unsigned source=indices[k];
         if(b->remap[source]==UINT16_MAX) {
             if(out->nv==out->max_vertices){out->overflow=1;return;}
-            b->remap[source]=(uint16_t)out->nv;
+            b->remap[source]=(uint16_t)(out->nv-out->city_vertices);
             memcpy(out->vertices[out->nv++],b->vertices[source],sizeof *b->vertices);
         }
         out->indices[out->ni++]=b->remap[source];
@@ -71,7 +71,7 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
        can share face passes while the stencil's 128 starting value cannot
        saturate under any coverage or depth pattern. */
     int same=out->count && b->group==b->previous_group;
-    if(same && (b->continuation || (b->actor && out->ni/3<=127))) {
+    if(same && (b->continuation || (b->actor && !b->separate_pieces && out->ni/3<=127))) {
         out->range[out->count-1].count+=n;
         if(b->actor)out->range[out->count-1].pieces++;
     }else {
@@ -80,9 +80,11 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
         if(b->actor) {
             unsigned slot=b->group-SHADOW_CITY_MAX_PLACEMENTS;
             if(slot>=SHADOW_FRAME_ACTORS){out->overflow=1;return;}
-            caster=slot+1u;
+            caster=slot+1u;out->actor_mask|=1u<<slot;
         }
-        out->range[out->count++]=(ShadowFrameRange){b->first,n,caster,1};
+        ShadowFrameRange *r=&out->range[out->count++];
+        *r=(ShadowFrameRange){.first=b->first-out->city_indices,.count=n,.caster=caster,.pieces=1};
+        if(!b->actor)r->sector=(unsigned char)b->sector;
         if(!b->actor)out->city_packets++;
     }
     if(b->actor)out->actor_meshes++;

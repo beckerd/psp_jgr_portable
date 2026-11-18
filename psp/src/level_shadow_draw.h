@@ -2,7 +2,7 @@
 #define JGR_LEVEL_SHADOW_DRAW_H
 #include "level_shadow.h"
 #include "shadow_cost.h"
-#include "shadow_frame_packet.h"
+#include "shadow_frame.h"
 #ifndef JGR_LEVEL_SHADOWS
 #define JGR_LEVEL_SHADOWS 1
 #endif
@@ -12,6 +12,7 @@ typedef struct {unsigned frames,city_meshes,player_meshes,triangles,clipped_tria
    opaque receivers use city+player, actor receivers use city alone. */
 void level_shadow_draw_frame(const float view[16]);
 void level_shadow_draw_resume(void);
+void level_shadow_draw_display(const ShadowFrameDisplay *);
 void level_shadow_draw_import(const ShadowFramePackets *);
 /* Source view is the camera at capture. Actor displacements are in world
    coordinates, one per stable gameplay slot. NULL selects no correction.

@@ -7,6 +7,7 @@
 #include <string.h>
 static void shadow_test_clear(unsigned);
 #include "level_shadow_draw.c"
+#include "shadow_frame.h"
 #include "level_shadow_reference.inc"
 #include "shadow_clip_reference.inc"
 #include "shadow_clip_checks.inc"
@@ -59,7 +60,11 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     for(int i=0;i<count;i+=3) {
         float p[3][3];
         for(unsigned j=0;j<3;j++) {
-            const float *a=v[ix?ix[i+j]:(unsigned)(i+j)];float w=-a[2];assert(w>0);
+            const float *vertex=v[ix?ix[i+j]:(unsigned)(i+j)];
+            const float *view=gu_matrices[GU_VIEW];float a[3];
+            for(unsigned k=0;k<3;k++)
+                a[k]=view[k]*vertex[0]+view[4+k]*vertex[1]+view[8+k]*vertex[2]+view[12+k];
+            float w=-a[2];assert(w>0);
             p[j][0]=(projection[0]*a[0]/w+1)*WIDTH*.5f;
             p[j][1]=(1-projection[5]*a[1]/w)*HEIGHT*.5f;
             p[j][2]=(1-(projection[10]*a[2]+projection[11])/w)*.5f;
@@ -147,6 +152,49 @@ static void replay_restore(void)
         expect_matrix(GU_VIEW,view);expect_matrix(GU_MODEL,identity4);expect_matrix(GU_PROJECTION,projection);
         level_shadow_draw_receivers_begin();level_shadow_draw_receiver(marked);level_shadow_draw_receivers_end();
         expect_matrix(GU_VIEW,view);expect_matrix(GU_MODEL,identity4);expect_matrix(GU_PROJECTION,projection);
+    }
+}
+
+static void replay_box(float v[8][3],float left,float bottom,float camera_x,float camera_y)
+{
+    for(unsigned i=0;i<8;i++) {
+        v[i][0]=left+camera_x+(i%4==1 || i%4==2 ? 1.25f:0.f);
+        v[i][1]=bottom+camera_y+(i%4>=2 ? 1.5f:0.f);
+        v[i][2]=i<4 ? -8.f:-4.f;
+    }
+}
+static void independent_replay_views(void)
+{
+    float city_vertices[16][3],actor_vertices[16][3];
+    uint16_t indices[72];
+    for(unsigned i=0;i<72;i++)indices[i]=cube_indices[i%36]+8*(i/36);
+    float city_view[16],actor_view[16];
+    memcpy(city_view,identity4,sizeof city_view);city_view[3]=2.5f;
+    memcpy(actor_view,identity4,sizeof actor_view);actor_view[7]=-1.75f;
+    replay_box(city_vertices,-3.f,-1.f,city_view[3],0);
+    replay_box(city_vertices+8,-1.5f,-1.f,city_view[3],0);
+    replay_box(actor_vertices,0.f,-.75f,0,actor_view[7]);
+    replay_box(actor_vertices+8,-.25f,.25f,0,actor_view[7]);
+    const ShadowFrameRange city[]={{.first=0,.count=36,.pieces=1,.sector=31},
+                                   {.first=36,.count=36,.pieces=1,.sector=63}};
+    const ShadowFrameRange actors[]={{.first=0,.count=36,.caster=1,.pieces=1},
+                                     {.first=36,.count=36,.caster=2,.pieces=1}};
+    ShadowFrameDisplay display={
+        .city={16,72,2,2,2,0,0,city,city_vertices,indices},
+        .actors={16,72,2,0,0,2,0,actors,actor_vertices,indices},
+        .city_view=city_view,.actor_view=actor_view,.caster_mask=7,
+        .city_sector_mask={0,1u<<31,0,0},.actor_delta={{0},{2.f,0,0}}};
+    for(int show_rival=0;show_rival<=1;show_rival++) {
+        setup();
+        display.caster_mask=show_rival?7u:3u;
+        level_shadow_draw_display(&display);
+        level_shadow_draw_world();
+        for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+            int marked=inside(x,y,-1.5f,-.25f,-1.f,.5f) ||
+                       inside(x,y,0.f,1.25f,-.75f,.75f) ||
+                       (show_rival && inside(x,y,1.75f,3.f,.25f,1.75f));
+            assert(fabsf(colour[y][x]-(marked ? 200*128.f/255:200))<.01f);
+        }
     }
 }
 static unsigned random_state=0x931da173;
@@ -405,7 +453,7 @@ int main(int argc,char **argv)
         return ferror(stdout)!=0;
     }
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();replay_restore();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
+    assert(argc==3);raster();replay_restore();independent_replay_views();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */

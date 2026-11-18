@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "e5ea0a80f83f2258a8855206ee70791244ba55b9874f58509cc04bdfa67e7afd",
+      "sha256": "ce8f219115cc32582d6c968abfca4d6d013e48429178bc80ed4d08972a83fceb",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 561852
+      "bytes": 562193
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1164,9 +1164,9 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "42644f3eba19112a426ed29e4301b7b0d55d436c80a3e175ea91fdf045403621",
+      "sha256": "e0a9038c04665e0b1a2bdd165a01e796f24175b84d39a3c47be0863113d9f26b",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 10986
+      "bytes": 11457
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -1185,9 +1185,9 @@
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
-      "sha256": "4e740b3c2a102795c2531c7651fcdcba58f52ebcdd7a96e0f1f93bf97891e6e7",
+      "sha256": "ecdda2d21a61372f74b9d87904d2219a9d83ec91167c1905057f6e33b44a293b",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 9606
+      "bytes": 10446
     },
     {
       "path": "psp/tests/level_shadow_reference.inc",
@@ -1196,9 +1196,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "6276b5f9a5a06b8edcac65df31f1e1ba258b05e5fd8f2f384bced397e2b2f8dd",
+      "sha256": "6284f2b46f3686c9f415412b9444b13e239e7dc5513a195a4429f9fcd5d3c193",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 26229
+      "bytes": 28553
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -1403,9 +1403,9 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "d97109e07a114de0142402f174739d1c2210045990a5bbf875cf60b04b962082",
+      "sha256": "ef01d2972ea0411d066d6370dd74fdc66a9f76ac5e49689065fea327426aca9f",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 18958
+      "bytes": 19244
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1903,9 +1903,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "6dcacddde91588893a440ae4db1e829488396d4ea8b074f9fb214648bac58d79",
+      "sha256": "2192dc16bf733566dc071074458acc6a8f6c547f334e716f9348845b3db5bb0d",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 16215
+      "bytes": 17077
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -2047,7 +2047,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "de2a9d2f3db8ad46c1510185718bdf0538461d23c0ade3386f517376e51cee4f",
+      "sha256": "1a3b43f314fc4a19324996e1befe6900930f1b6de0939dc19ec0c1bd54d7f602",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,7 +2325,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "a0b4f87718814ab92b48fd504a6565351f4e45211e200cb3d79043382ec63395",
+      "sha256": "97d00c995e237a302db186e3b2c8329f474f7bdfd53c189f0a85d7b9339c2829",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 530665
     },

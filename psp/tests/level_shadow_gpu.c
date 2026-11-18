@@ -20,7 +20,7 @@ static const float identity4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 static const uint16_t indices[36]={0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5};
 void ge_submit_aux(int primitive,int format,int count,const void *ix,const void *v){sceGuDrawArray(primitive,format,count,ix,v);}
 static ShadowPacketBuilder builder;
-static ShadowFramePackets output;
+static ShadowFramePackets output,city_output;
 static unsigned city_group,actor_group;
 static const float capture_view[16]={.96f,0,.28f,.65f, 0,1,0,.2f, -.28f,0,.96f,-.3f, 0,0,0,1};
 static const float moved_view[16]={1,0,0,-.45f, 0,.96f,-.28f,-.2f, 0,.28f,.96f,-.5f, 0,0,0,1};
@@ -70,14 +70,15 @@ int main(void)
     sceGuInit();unsigned failures=0,total=0;
     FILE *progress=fopen("shadow-progress.txt","w");
     float projection[16]={1,0,0,0,0,1,0,0,0,0,-11.f/9.f,-20.f/9.f,0,0,-1,0};
-    enum {CASES=23};
+    enum {CASES=25};
     const float away_view[16]={1,0,0,0, 0,1,0,0, 0,0,1,-.4f, 0,0,0,1};
     for(unsigned test=0;test<CASES;test++) {
         unsigned before_failures=failures;
         int held=test>=17,far_crossing=test==19||test==20;
         const float *view=!held?identity4:test==18?capture_view:test==19?away_view:moved_view;
         capture_camera=far_crossing?identity4:held?capture_view:NULL;
-        unsigned mask=test==21?6u:test==22?5u:~0u;
+        int separate=test>=23;
+        unsigned mask=(test==21 || test==24)?6u:test==22?5u:~0u;
         if(progress){fprintf(progress,"case %u begin\n",test);fflush(progress);}
         sceGuStart(GU_DIRECT,list);
         sceGuDrawBuffer(GU_PSM_8888,0,512);sceGuDepthBuffer((void *)(512*272*4),512);
@@ -94,7 +95,16 @@ int main(void)
         city_group=actor_group=0;shadow_packet_begin(&builder,&output,projection);
         if(held) {
             float far=far_crossing?-20.f:-9.f;
+            builder.sector=3;
             box(-2,-.4f,-2,2,-3,far,NULL);
+            if(separate) {
+                /* A second, now-hidden sector covers the whole sample area. */
+                builder.sector=9;
+                box(-4,4,-3,3,-3,far,NULL);
+                city_output=output;
+                shadow_packet_begin(&builder,&output,projection);
+                capture_camera=identity4;
+            }
             actor_group=0;box(-.4f,.8f,-2,2,-3,far,(void *)1);
             actor_group=1;box(.8f,2,-2,2,-3,far,(void *)1);
         }else if(test>=11) {
@@ -114,7 +124,13 @@ int main(void)
         else if(test==6){box(-2,2,-2,2,-4,-20,0);box(-2,2,-2,2,-4,-8,0);}
         else box(-2,2,-2,2,-4,-8,0);
         if(output.overflow)failures++;
-        else if(held) {
+        else if(separate) {
+            ShadowFrameDisplay display={.city=shadow_packet_view(&city_output),.actors=shadow_packet_view(&output),
+                .city_view=capture_view,.actor_view=identity4,.caster_mask=mask};
+            display.city_sector_mask[0]=test==23 ? 1u<<3:0;
+            memcpy(display.actor_delta,caster_delta,sizeof caster_delta);
+            level_shadow_draw_display(&display);
+        }else if(held) {
             ShadowPacketView mesh=shadow_packet_view(&output);
             level_shadow_draw_replay(&mesh,capture_camera,caster_delta,mask);
         } else level_shadow_draw_import(&output);

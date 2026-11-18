@@ -262,27 +262,28 @@ class LevelShadows(unittest.TestCase):
     def test_all_16_authored_animated_proxies(self):
         assets=os.environ.get('JGR_TEST_ASSETS')
         if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
-        exe=self.work/'animated_proxies'
-        subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
-            '-fsanitize=address,undefined','-fno-sanitize-recover=all',
-            '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0',
-            '-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
-            'psp/tests/shadow_proxy.c','psp/src/level_shadow.c','psp/src/charpose.c',
-            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
-            cwd=ROOT,check=True,capture_output=True,text=True)
-        report=os.environ.get('JGR_TEST_SHADOW_REPORT')
-        args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player),str(Path(assets)/'chars.jgc')]
-        if report:args.append(report)
-        result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
-        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertIn('models=16',result.stdout);print(result.stdout,end='')
+        for shape,flags in [('original',[]),('reduced',['-DJGR_SHADOW_SOURCE_PROXY=0'])]:
+            exe=self.work/f'animated_{shape}'
+            subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
+                '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0',
+                '-include','psp/src/runtime_optimizations.h',*flags,
+                '-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
+                'psp/tests/shadow_proxy.c','psp/src/level_shadow.c','psp/src/charpose.c',
+                '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
+                cwd=ROOT,check=True,capture_output=True,text=True)
+            args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player),str(Path(assets)/'chars.jgc')]
+            if shape=='reduced' and os.environ.get('JGR_TEST_SHADOW_REPORT'):
+                args.append(os.environ['JGR_TEST_SHADOW_REPORT'])
+            result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            self.assertIn(f'shape={shape} models=16',result.stdout);print(result.stdout,end='')
 
     def test_player_screen_coverage_and_clipping_budget(self):
         assets=os.environ.get('JGR_TEST_ASSETS')
         if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
-        # Source geometry retains its frozen pre-optimization pixel oracle.
-        # Reduced geometry intentionally differs: compare the same new
-        # animated caster with original versus batched GE submission order.
+        # Retain the original frozen geometry oracle and exercise ME packet
+        # clipping and GE import for both animated shape configurations.
         for source in (1,0):
             exe=self.work/f'player_screen_{source}'
             subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
@@ -294,9 +295,10 @@ class LevelShadows(unittest.TestCase):
                 '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
                 cwd=ROOT,check=True,capture_output=True,text=True)
             args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player)]
-            if not source:args.append(str(Path(assets)/'chars.jgc'))
-            result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
-            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-            self.assertIn('checks passed',result.stdout);print(result.stdout,end='')
+            modes=[[],[str(Path(assets)/'chars.jgc')]] if source else [[str(Path(assets)/'chars.jgc')]]
+            for motion in modes:
+                result=subprocess.run(args+motion,cwd=ROOT,capture_output=True,text=True,timeout=120)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                self.assertIn('checks passed',result.stdout);print(result.stdout,end='')
 
 if __name__=='__main__':unittest.main()

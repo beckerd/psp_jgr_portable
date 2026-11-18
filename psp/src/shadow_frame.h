@@ -12,21 +12,23 @@ typedef struct {
     struct {unsigned model,event;float position[3];} caster[SHADOW_FRAME_ACTORS];
 } ShadowFrameScene;
 typedef struct {
-    ShadowPacketView packets;
-    const float *source_view;
-    unsigned caster_mask;
+    ShadowPacketView city,actors;
+    const float *city_view,*actor_view;
+    unsigned caster_mask,city_sector_mask[4];
     float actor_delta[SHADOW_FRAME_ACTORS][3];
 } ShadowFrameDisplay;
 typedef struct {
     LevelShadow assets;
     float view[16],projection[16],planes[6][4];
     ShadowCityVisibility visibility;
-    unsigned actors,slot[SHADOW_FRAME_ACTORS];
+    unsigned update_city,update_actors,actors,slot[SHADOW_FRAME_ACTORS];
     unsigned max_ranges,max_vertices,max_indices;
     ShadowActorInput actor[SHADOW_FRAME_ACTORS];
 } ShadowFrameInput;
 typedef struct {unsigned submitted,ready,late,busy,unavailable,overflow,no_memory,empty;
-    unsigned held,blank,expired,cancelled,max_age,storage_limited,ready_by_refresh,max_ready_age;} ShadowFrameStats;
+    unsigned held,blank,expired,cancelled,max_age,storage_limited,ready_by_refresh,max_ready_age;
+    unsigned city_submitted,city_ready,city_held,city_blank,city_filtered,city_all_filtered,city_ready_by_refresh;
+    unsigned actor_submitted,actor_ready,actor_blank,actor_ready_by_refresh;} ShadowFrameStats;
 void shadow_frame_publish_assets(const LevelShadow *);
 ShadowFrameInput *shadow_frame_acquire(LevelShadow *,const float view[16],const float projection[16],
                                        const float planes[6][4],const ShadowFrameScene *scene);

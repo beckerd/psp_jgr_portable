@@ -22,7 +22,8 @@ static ShadowClip clip;
 static float camera[16];
 /* The ME packet is already in the camera space in which it was built. */
 static const float identity4x4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
-static float replay_view[SHADOW_FRAME_ACTORS+1][16];
+/* City, actor capture camera, and one root-motion correction per actor. */
+static float replay_view[SHADOW_FRAME_ACTORS+2][16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
@@ -68,63 +69,109 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     shadow_clip_setup(&clip,projection);
 }
 void level_shadow_draw_resume(void){prepare_started=shadow_clock();}
-void level_shadow_draw_replay(const ShadowPacketView *out,const float source_view[16],
-                              const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask)
+/* These vertices were clipped in their capture camera. The GE applies
+   current_view * inverse(capture_view) before projecting them again. */
+static void replay_camera(float base[16],const float source_view[16])
 {
-    if(!out || !out->count || !caster_mask)return;
-    /* GE applies current_view * inverse(source_view) to the frozen pose;
-       the translation-only root correction keeps each skater's shadow
-       attached. The ordinary world projection and depth buffer are shared
-       with the receiving surfaces. */
-    float *base=replay_view[0];
     memcpy(base,identity4x4,sizeof identity4x4);
-    if(source_view && memcmp(camera,source_view,sizeof camera)) {
-        for(unsigned r=0;r<3;r++) {
-            const float *a=camera+4*r;
-            float *row=base+4*r;
-            for(unsigned c=0;c<3;c++) {
-                const float *b=source_view+4*c;
-                row[c]=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-            }
-            row[3]=a[3]-(row[0]*source_view[3]+row[1]*source_view[7]+row[2]*source_view[11]);
+    if(!source_view || !memcmp(camera,source_view,sizeof camera))return;
+    for(unsigned r=0;r<3;r++) {
+        const float *a=camera+4*r;
+        float *row=base+4*r;
+        for(unsigned c=0;c<3;c++) {
+            const float *b=source_view+4*c;
+            row[c]=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
         }
+        row[3]=a[3]-(row[0]*source_view[3]+row[1]*source_view[7]+row[2]*source_view[11]);
     }
-    unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
-    if(actor_delta)for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++) {
-        const float *d=actor_delta[i];
+}
+
+static void actor_replay_transforms(unsigned transform[SHADOW_FRAME_ACTORS+1],unsigned base,
+                                    const float delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask)
+{
+    for(unsigned slot=0;slot<SHADOW_FRAME_ACTORS;slot++) {
+        unsigned caster=slot+1;
+        transform[caster]=base;
+        if(!delta || !(caster_mask&(1u<<caster)))continue;
+        const float *d=delta[slot];
         if(!d[0]&&!d[1]&&!d[2])continue;
-        float *view=replay_view[i+1];
-        memcpy(view,base,sizeof camera);
+        unsigned index=slot+2;
+        float *view=replay_view[index];
+        memcpy(view,replay_view[base],sizeof camera);
         for(unsigned r=0;r<3;r++) {
             const float *a=camera+4*r;
             view[4*r+3]+=a[0]*d[0]+a[1]*d[1]+a[2]*d[2];
         }
-        transform[i+1]=i+1;
+        transform[caster]=index;
     }
+}
+
+static void replay_packets(const ShadowPacketView *out,const unsigned transform[SHADOW_FRAME_ACTORS+1],
+                           unsigned caster_mask,const unsigned city_sectors[4])
+{
     float (*vertices)[3]=NULL;
     uint16_t *indices=NULL;
+    unsigned previous_caster=0;
     for(unsigned i=0;i<out->count;i++) {
         ShadowFrameRange r=out->range[i];
         if(!(caster_mask&(1u<<r.caster)))continue;
+        if(!r.caster && city_sectors && !(city_sectors[r.sector/32]&(1u<<(r.sector%32))))continue;
         if(!vertices) {
             vertices=sceGuGetMemory(out->nv*sizeof *vertices);
             indices=sceGuGetMemory(out->ni*sizeof *indices);
             memcpy(vertices,out->vertices,out->nv*sizeof *vertices);
             memcpy(indices,out->indices,out->ni*sizeof *indices);
-            work.bytes=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
+            work.bytes+=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
+            work.clipped_triangles+=out->clipped;
         }
-        unsigned player=i>=out->city_packets ? 1+transform[r.caster]:0;
-        packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+        unsigned player=r.caster ? 1+transform[r.caster]:0;
         work.triangles+=r.count/3;
+        /* City and actor captures can come from different frames. Once the
+           visible city prefix is known, adjacent pieces of a skater can
+           share face passes within the 127-triangle stencil headroom. */
+        if(player && r.caster==previous_caster && work.triangles<=127 &&
+           packets[packet_count-1].ix+packets[packet_count-1].count==indices+r.first)
+            packets[packet_count-1].count+=r.count;
+        else packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+        previous_caster=r.caster;
         if(player)work.player_meshes+=r.pieces;
-        else active_city=1;
+        else {work.city_meshes++;active_city=1;}
     }
-    if(active_city)work.city_meshes=out->city_meshes;
-    if(packet_count)work.clipped_triangles=out->clipped;
+}
+
+void level_shadow_draw_display(const ShadowFrameDisplay *display)
+{
+    unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
+    if(display->city.count) {
+        replay_camera(replay_view[0],display->city_view);
+        replay_packets(&display->city,transform,1u,display->city_sector_mask);
+    }
+    if(display->actors.count) {
+        replay_camera(replay_view[1],display->actor_view);
+        unsigned base=memcmp(replay_view[0],replay_view[1],sizeof camera) ? 1:0;
+        actor_replay_transforms(transform,base,display->actor_delta,display->caster_mask);
+        replay_packets(&display->actors,transform,display->caster_mask&~1u,NULL);
+    }
+}
+
+void level_shadow_draw_replay(const ShadowPacketView *out,const float source_view[16],
+                              const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask)
+{
+    if(!out || !out->count || !caster_mask)return;
+    unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
+    replay_camera(replay_view[0],source_view);
+    actor_replay_transforms(transform,0,actor_delta,caster_mask);
+    replay_packets(out,transform,caster_mask,NULL);
 }
 void level_shadow_draw_import(const ShadowFramePackets *out)
 {
     if(!out)return;
+    if(out->city_indices || out->city_vertices) {
+        ShadowFrameDisplay display={.city=shadow_city_packet_view(out),.actors=shadow_actor_packet_view(out),
+            .caster_mask=~0u,.city_sector_mask={~0u,~0u,~0u,~0u}};
+        level_shadow_draw_display(&display);
+        return;
+    }
     ShadowPacketView mesh=shadow_packet_view(out);
     level_shadow_draw_replay(&mesh,NULL,NULL,~0u);
 }

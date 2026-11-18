@@ -37,15 +37,15 @@ PSP adaptation
 --------------
 level_shadow.c owns and validates the installed data, applies source sector
 culling, poses the proxies, and supplies closed volumes to the renderer.
-Asset preparation builds a reduced casting proxy from each PLAY rig and
-writes all 16 to playershadowproxy.bin. Each level loads the finished shapes
-and checks their binding to playershadows.bin. The 20-node animation hierarchy
-drives ten closed pieces covering the torso, head and neck, two upper
-arms, two forearms and hands, two thighs, and two lower legs and skates.
-Combo uses nine pieces because his authored right arm is the boombox.
-Vertices retain their original bone bindings, including the hands, head,
-and skates. This deliberately simplifies the shadow silhouette; the visible
-character model uses its original animation.
+Gameplay reads each original PLAY casting shape from playershadows.bin. The
+20-node rig animates 19 rigid pieces per skater. Combo has 16 because three
+of his right-arm nodes are empty. Level loading expands the authored triangle
+strips and calculates the static face normals once. The Media Engine uses
+these to pose and extrude each occupied bone at the player update cadence.
+
+A build with JGR_SHADOW_SOURCE_PROXY=0 uses the reduced shapes prepared
+in playershadowproxy.bin. Those shapes have ten pieces per skater and nine
+for Combo. Both formats use the original bone bindings.
 
 level_shadow_draw.c uses signed depth-fail stencil counting in an 8888
 framebuffer, followed by fixed-factor darkening. Overlapping volumes form a
@@ -61,6 +61,16 @@ for the actor pass. The character renderer enables the receiver marker only
 around eligible geometry; unrelated later effects do not set new markers.
 If no eligible actor geometry requests a marker, the second city-volume
 draw and resolve are skipped. The normal GU state is still restored.
+
+Gameplay requests an actor update every two frames and a city update every
+three. The Media Engine runs at most one shadow job at a time. Each layer
+keeps its completed geometry and capture camera until a replacement arrives
+or a camera cut, scene change or expiry makes the capture unusable. City
+ranges carry their sector so a change to the visibility mask can retain
+overlapping sectors and immediately hide just the ones that left view.
+SHADOW_REFRESH reports completions, deadlines and missing results separately
+for city and actors. The city filter counters track ranges hidden by the
+current visibility mask.
 
 Consecutive unclipped pieces of one player share an indexed vertex buffer.
 The renderer merges the longest prefix whose total triangle count stays
@@ -97,9 +107,10 @@ when staging an older prepared pack. A fresh disc install builds it once
 during asset conversion. Both paths use portable_shadow_proxy_bake.c.
 
 The city banks use 50,280 bytes for stage 1, 78,432 for stage 2, 25,792
-for stage 5 and 48 each for stages 3, 4 and 6. During gameplay the Media
-Engine reads the loaded proxy allocation, including the saved bone bindings
-and face normals. The LEVEL_SHADOW_LOAD log records the elapsed time for
+for stage 5 and 48 each for stages 3, 4 and 6. Across all original skaters
+there are 301 occupied pieces, 2,448 vertices and 3,692 input triangles.
+The ranges, triangle indices and face normals occupy 57,940 bytes on PSP.
+The LEVEL_SHADOW_LOAD log records the elapsed time for
 loading and publishing the shadow assets in microseconds.
 The renderer also uses packet metadata, stack scratch, and transient GU
 arena storage. Asset size is not a measure of rendering time.
@@ -203,10 +214,14 @@ actor masks, and the separate proxy bind transforms.
 The frozen pre-optimization geometry path is also compared bit for bit
 against the new path for all 16 proxies, 48 camera/pose configurations and
 each of the six installed city banks, with JGR_SHADOW_SOURCE_PROXY selecting
-the original casting geometry for that comparison. The shipping reduced
-proxy is intentionally different from that original geometry. Its all-character
-animation test samples 8,448 authored poses, checking closed oriented volumes
-and identical results from prepared poses and direct animation sampling.
+the original casting geometry used by the game. The all-character animation
+test samples 8,448 authored poses with each shape option, checking the
+per-character piece count, closed oriented volumes, prepared poses and
+direct animation sampling.
+The original shapes produce 3,929,756 closed-volume triangles across those
+poses, compared with 3,107,384 for the reduced shapes. A player plus four
+rivals fit the shared actor packet in 768 camera configurations, reaching
+4,909 of 6,144 vertices, 7,470 of 15,360 indices, and 93 of 512 draw ranges.
 Source/reduced silhouette comparisons cover four poses for every character.
 Across 768 animated camera configurations, batching the same reduced geometry
 preserves every tested pixel and all eight stencil bits. Volume draw calls

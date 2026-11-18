@@ -1161,7 +1161,7 @@ static void level_shadows_offer(Level *level,const float view[16],const float pr
         }
         ShadowFrameInput *in=shadow_frame_acquire(&level->shadows,view,projection,planes,&scene);
         if(in) {
-            for(unsigned slot=0;slot<SHADOW_FRAME_ACTORS;slot++)if(scene.actor_mask&(1u<<slot))
+            if(in->update_actors)for(unsigned slot=0;slot<SHADOW_FRAME_ACTORS;slot++)if(scene.actor_mask&(1u<<slot))
                 level_shadow_skater(in,slot ? &level->rv[slot-1].pl:&level->pl,scene.caster[slot].model,slot);
             shadow_frame_submit(in);
         }
@@ -2532,11 +2532,19 @@ static void level_load(Level *L, int id, const Mission *m)
      unsigned shadow_started=sceKernelGetSystemTimeLow();
      int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
      if(!shadow_result)shadow_frame_publish_assets(&L->shadows);
-     unsigned proxy_pieces=0;
-     if(L->shadows.proxy)for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)proxy_pieces+=L->shadows.proxy->count[i];
-     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u load_us=%u\n",id,shadow_result,
+     unsigned pieces=0,vertices=0,triangles=0;
+     if(L->shadows.proxy) {
+         for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)pieces+=L->shadows.proxy->count[i];
+         vertices=L->shadows.proxy->vertices;triangles=L->shadows.proxy->triangles;
+     }else if(L->shadows.player && L->shadows.topology) {
+         unsigned nodes=L->shadows.player->nodes;
+         for(unsigned i=0;i<nodes;i++)pieces+=L->shadows.nodes[i].nv!=0;
+         vertices=L->shadows.player->vertices;
+         triangles=L->shadows.topology[nodes-1].first+L->shadows.topology[nodes-1].count;
+     }
+     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u detail=%s load_us=%u\n",id,shadow_result,
          L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0,L->shadows.topology_bytes,
-         proxy_pieces,L->shadows.proxy?L->shadows.proxy->vertices:0,L->shadows.proxy?L->shadows.proxy->triangles:0,
+         pieces,vertices,triangles,shadow_result?"unavailable":L->shadows.proxy?"reduced":"authored",
          sceKernelGetSystemTimeLow()-shadow_started);
      jgr_loading_poll();
      if(shadow_result){L->campaign_error=8;loading_end();return;}}
@@ -6343,8 +6351,7 @@ render_bench_redraw:
         shadow_cost_prepare_resume();
         level_shadow_draw_resume();
         {ShadowFrameDisplay display;
-         if(shadow_frame_result(&display))level_shadow_draw_replay(&display.packets,display.source_view,
-             display.source_view ? display.actor_delta:NULL,display.caster_mask);}
+         if(shadow_frame_result(&display))level_shadow_draw_display(&display);}
         level_shadow_draw_prepared();
         shadow_cost_prepare_end();
         level_shadow_draw_world();

@@ -11,7 +11,9 @@
 #include "charanim.h"
 #include "level_shadow_draw.h"
 #include "shadow_frame.h"
-void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3};}
+void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3,
+    .city_submitted=4,.city_ready=3,.city_ready_by_refresh=3,.city_blank=1,.city_filtered=5,
+    .actor_submitted=7,.actor_ready=6,.actor_ready_by_refresh=5,.actor_blank=2};}
 static char output[32768];static unsigned used,clock_reads,snapshots;
 static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
 void level_shadow_draw_profile(LevelShadowProfile *out)
@@ -101,6 +103,8 @@ int main(void)
     assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
     assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
     assert(strstr(output,"SHADOW_ME reason=pause submitted=12 ready=9 late=3"));
+    assert(strstr(output,"SHADOW_REFRESH reason=pause city_period=3 city_submitted=4 city_ready=3 city_ready_by_refresh=3"));
+    assert(strstr(output,"city_blank=1 city_filtered_ranges=5 city_all_filtered=0 actor_period=2 actor_submitted=7 actor_ready=6 actor_ready_by_refresh=5 actor_blank=2"));
     assert(strstr(output,"period=2 ready_by_refresh=8 max_ready_age=3 since_checkpoint=1"));
     const char *shadow_line=strstr(output,"SHADOW_SUMMARY reason=pause");assert(shadow_line);
     const char *shadow_end=strchr(shadow_line,'\n');assert(shadow_end && shadow_end-shadow_line<512);

@@ -104,7 +104,8 @@ static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar 
     while(!done) {
         unsigned before=pieces;
         done=shadow_actor_job_step(&job,s,&input,view,NULL,check_mesh,NULL);
-        assert(done>=0 && ++chunks<=1+(ch->nbones+3)/4+s->proxy->count[model] && pieces-before<=1);
+        unsigned piece_slots=s->proxy?s->proxy->count[model]:ch->nbones;
+        assert(done>=0 && ++chunks<=1+(ch->nbones+3)/4+piece_slots && pieces-before<=1);
     }
     assert(geometry_hash==expected && (int)pieces==count);
 }
@@ -120,7 +121,8 @@ int main(int argc,char **argv)
         for(clip_index=0;clip_index<ch->nmotions;clip_index++)for(sample_index=0;sample_index<3;sample_index++) {
             float frame=(bank.motions[ch->motion0+clip_index].nframes-1)*((float)sample_index*.5f)+.125f;
             int n=run(&s,&bank,NULL,(int)clip_index,frame,0);
-            if(n<8||n>10){fprintf(stderr,"piece budget model=%u motion=%u sample=%u count=%d\n",model,clip_index,sample_index,n);abort();}
+            unsigned expected_pieces=s.proxy?s.proxy->count[model]:(model==2?16:19);
+            if(n!=(int)expected_pieces){fprintf(stderr,"piece count model=%u motion=%u sample=%u count=%d expected=%u\n",model,clip_index,sample_index,n,expected_pieces);abort();}
             uint64_t expected=geometry_hash;unsigned expected_triangles=triangles;
             if(!frames||!counts[model])first_hash=expected;else changes+=first_hash!=expected;
             CharPose prepared[64];for(unsigned j=0;j<ch->nbones;j++)chars_sample_pose(&bank,ch,ch->motion0+clip_index,frame,j,prepared+j);
@@ -138,6 +140,6 @@ int main(int argc,char **argv)
         }
     }
     if(report){fputs("]\n",report);fclose(report);}
-    printf("Animated proxy checks passed: models=%u authored frames=%u closed-volume triangles=%u clipped-triangle oracle checks=%u; every pose 8-10 pieces\n",animated,frames,total_triangles,clip_triangles);
+    printf("Animated shadow checks passed: shape=%s models=%u authored frames=%u closed-volume triangles=%u clipped-triangle oracle checks=%u\n",s.proxy?"reduced":"original",animated,frames,total_triangles,clip_triangles);
     free(bank.base);level_shadow_free(&s);return 0;
 }

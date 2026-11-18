@@ -83,7 +83,11 @@ static void runtime_log_checkpoint(const char *reason)
      runtime_log("SHADOW_ME reason=%s submitted=%u ready=%u late=%u busy=%u unavailable=%u overflow=%u no_memory=%u empty=%u held=%u blank=%u expired=%u cancelled=%u max_age=%u storage_limited=%u period=%u ready_by_refresh=%u max_ready_age=%u since_checkpoint=1\n",
          reason,sh.submitted,sh.ready,sh.late,sh.busy,sh.unavailable,sh.overflow,sh.no_memory,sh.empty,
          sh.held,sh.blank,sh.expired,sh.cancelled,sh.max_age,sh.storage_limited,SHADOW_REFRESH_FRAMES,
-         sh.ready_by_refresh,sh.max_ready_age);}
+         sh.ready_by_refresh,sh.max_ready_age);
+     runtime_log("SHADOW_REFRESH reason=%s city_period=%u city_submitted=%u city_ready=%u city_ready_by_refresh=%u city_held=%u city_blank=%u city_filtered_ranges=%u city_all_filtered=%u actor_period=%u actor_submitted=%u actor_ready=%u actor_ready_by_refresh=%u actor_blank=%u since_checkpoint=1\n",
+         reason,SHADOW_CITY_REFRESH_FRAMES,sh.city_submitted,sh.city_ready,sh.city_ready_by_refresh,
+         sh.city_held,sh.city_blank,sh.city_filtered,sh.city_all_filtered,SHADOW_REFRESH_FRAMES,
+         sh.actor_submitted,sh.actor_ready,sh.actor_ready_by_refresh,sh.actor_blank);}
 #endif
 #if JGR_FPS_SUMMARY || JGR_CITY_PLAN_PROBE
     {unsigned work[6];stage_city_plan_totals(work);

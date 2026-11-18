@@ -164,22 +164,46 @@ static void load_motion_bank(Chars *bank,const char *path)
 
 static ShadowPacketBuilder builder;
 static ShadowFramePackets result;
-static void worker_capture(void *unused,const float (*vertices)[3],unsigned nv,const uint16_t *indices,unsigned ni)
+static void worker_capture(void *slot,const float (*vertices)[3],unsigned nv,const uint16_t *indices,unsigned ni)
 {
-    (void)unused;
-    shadow_packet_source(&builder,&result,1,SHADOW_CITY_MAX_PLACEMENTS,0,vertices,nv,indices,ni);
+    unsigned group=SHADOW_CITY_MAX_PLACEMENTS+(unsigned)(uintptr_t)slot;
+    shadow_packet_source(&builder,&result,1,group,0,vertices,nv,indices,ni);
     while(builder.count && !result.overflow)shadow_packet_step(&builder,&result);
     assert(!result.overflow);
 }
 
+/* Fill the shared actor output the same way a player plus four rivals do.
+   Include different clips, near-plane crossings and overlapping casters. */
+static void cast_five(const LevelShadow *s,const Chars *bank,unsigned trial,
+    const float root[16],const float view[16],const float light[3])
+{
+    shadow_packet_begin(&builder,&result,projection);
+    for(unsigned slot=0;slot<SHADOW_FRAME_ACTORS;slot++) {
+        unsigned model=(trial+slot)%16;
+        const JgcChar *ch=bank->chars+model;
+        unsigned motion=(trial/16+slot)%ch->nmotions;
+        float frame=(bank->motions[ch->motion0+motion].nframes-1)*((trial%7+.31f)/7.f);
+        CharPose pose[64];float matrix[16];
+        memcpy(matrix,root,sizeof matrix);
+        matrix[3]+=((int)slot-2)*8.f;
+        for(unsigned j=0;j<ch->nbones;j++)chars_sample_pose(bank,ch,ch->motion0+motion,frame,j,pose+j);
+        int drawn=level_shadow_player(s,bank,model,pose,-1,0,-1,0,0,-1,0,0,
+            matrix,view,light,projection,worker_capture,(void *)(uintptr_t)slot);
+        assert(drawn>=0);
+    }
+    for(unsigned i=0;i<result.count;i++)assert(result.range[i].caster>=1&&result.range[i].caster<=SHADOW_FRAME_ACTORS);
+}
+
 int main(int argc,char **argv) {
- assert(argc==(JGR_SHADOW_SOURCE_PROXY?3:4));LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],6));
+ int animated=argc==4;assert(animated||(argc==3&&JGR_SHADOW_SOURCE_PROXY));
+ LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],6));
  JgcHeader header={0};header.n_chars=16;JgcChar models[16]={0};JgcBone bones[1024]={0};Chars bank={.h=&header,.chars=models,.bones=bones};
  for(unsigned m=0;m<16;m++){unsigned first=s.ranges[m][0],n=s.ranges[m][1];models[m].bone0=first;models[m].nbones=n;
   for(unsigned j=0;j<n;j++){int p=s.nodes[first+j].parent;bones[first+j].parent=p<0?-1:(int)first+p;}}
- if(!JGR_SHADOW_SOURCE_PROXY)load_motion_bank(&bank,argv[3]);
+ if(animated)load_motion_bank(&bank,argv[3]);
  m_perspective(projection,2.f*atanf(240.f/536.f),480.f/272.f,8.f,6000.f);
  unsigned cases=0,worst=0,changed=0;uint64_t differences=0,clipped[2]={0},bytes[2]={0};static unsigned char expected[H][W],expected_stencil[H][W];uint64_t draws[2]={0};
+ unsigned peak_vertices=0,peak_indices=0,peak_ranges=0;
  for(unsigned trial=0;trial<768;trial++) {
   unsigned model=trial%16;float root[16];m_identity(root);root[7]=(trial/16)%3*45;
   float yaw=trial*.37f,pitch=((int)(trial/3)%7-1)*.12f,dist=trial%9==0?10.f:30.f+trial%4*13.f;
@@ -191,7 +215,7 @@ int main(int argc,char **argv) {
   for(unsigned j=0;j<n;j++){const ShadowPlayerNode *b=s.nodes+first+j;memset(pose+j,0,sizeof *pose);pose[j].keyed=2;
    memcpy(pose[j].pos,b->position,12);memcpy(pose[j].scl,b->scale,12);memcpy(pose[j].ang,b->angle,12);
    for(unsigned k=0;k<3;k++)pose[j].ang[k]+=(int)((trial*977+j*59+k*163)%8192)-4096;}
-  if(!JGR_SHADOW_SOURCE_PROXY) {
+  if(animated) {
    const JgcChar *ch=bank.chars+model;unsigned motion=(trial/16)%ch->nmotions;
    float frame=(bank.motions[ch->motion0+motion].nframes-1)*((trial%7+.31f)/7.f);
    for(unsigned j=0;j<n;j++)chars_sample_pose(&bank,ch,ch->motion0+motion,frame,j,pose+j);
@@ -199,23 +223,36 @@ int main(int argc,char **argv) {
   scene_kind=trial&1;build_scene(eye,view);
   for(unsigned mode=0;mode<2;mode++) {
    gu_used=0;level_shadow_draw_begin(view,projection);memset(shaded,0,sizeof shaded);raster_enabled=0;
-   if(!mode&&JGR_SHADOW_SOURCE_PROXY)reference_level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,level_shadow_draw_capture,(void*)1);
+   if(!mode&&!animated)reference_level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,level_shadow_draw_capture,(void*)1);
    else {
-    int packets=mode && !JGR_SHADOW_SOURCE_PROXY;
+    int packets=mode && animated;
     if(packets)shadow_packet_begin(&builder,&result,projection);
     level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,projection,
-                        packets?worker_capture:level_shadow_draw_capture,(void*)1);
+                        packets?worker_capture:level_shadow_draw_capture,packets?NULL:(void*)1);
     if(packets)level_shadow_draw_import(&result);
    }
    assert(!work.overflow);clipped[mode]+=work.clipped_triangles;bytes[mode]+=work.bytes;
    raster_enabled=1;if(!mode)baseline_world();else level_shadow_draw_world();draws[mode]+=work.draws;
    if(!mode){memcpy(expected,shaded,sizeof expected);memcpy(expected_stencil,stencil,sizeof stencil);}
    else {unsigned d=0;for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)d+=shaded[y][x]!=expected[y][x];
-    if(d>worst)worst=d;if(d)changed++;differences+=d;if(d>(JGR_SHADOW_SOURCE_PROXY?40u:0u)||(!JGR_SHADOW_SOURCE_PROXY&&memcmp(expected_stencil,stencil,sizeof stencil))){fprintf(stderr,"shadow difference trial=%u pixels=%u exact_stencil=%d\n",trial,d,!memcmp(expected_stencil,stencil,sizeof stencil));return 1;}}
-  }cases++;
+    if(d>worst)worst=d;if(d)changed++;differences+=d;if(d>(animated?0u:40u)||(animated&&memcmp(expected_stencil,stencil,sizeof stencil))){fprintf(stderr,"shadow difference trial=%u pixels=%u exact_stencil=%d\n",trial,d,!memcmp(expected_stencil,stencil,sizeof stencil));return 1;}}
+  }
+  if(animated && JGR_SHADOW_SOURCE_PROXY) {
+      cast_five(&s,&bank,trial,root,view,light);
+      if(result.nv>peak_vertices)peak_vertices=result.nv;
+      if(result.ni>peak_indices)peak_indices=result.ni;
+      if(result.count>peak_ranges)peak_ranges=result.count;
+  }
+  cases++;
  }
- if(JGR_SHADOW_SOURCE_PROXY)assert(clipped[1]<clipped[0]*.75 && bytes[1]<bytes[0]);
- else {assert(draws[1]<draws[0]);printf("Animated batch draws=%llu->%llu\n",(unsigned long long)draws[0],(unsigned long long)draws[1]);}
+ if(!animated)assert(clipped[1]<clipped[0]*.75 && bytes[1]<bytes[0]);
+ else {
+     assert(draws[1]<draws[0]);
+     printf("Animated %s batch draws=%llu->%llu\n",
+            s.proxy?"reduced":"original",(unsigned long long)draws[0],(unsigned long long)draws[1]);
+     if(JGR_SHADOW_SOURCE_PROXY)printf("Five-caster high water vertices=%u/%u indices=%u/%u ranges=%u/%u\n",
+         peak_vertices,SHADOW_FRAME_VERTICES,peak_indices,SHADOW_FRAME_INDICES,peak_ranges,SHADOW_FRAME_PACKETS);
+ }
  printf("Player shadow checks passed: frames=%u changed=%u pixels=%llu worst=%u clipped=%llu/%llu bytes=%llu/%llu\n",cases,changed,(unsigned long long)differences,worst,(unsigned long long)clipped[0],(unsigned long long)clipped[1],(unsigned long long)bytes[0],(unsigned long long)bytes[1]);
- if(!JGR_SHADOW_SOURCE_PROXY)free(bank.base);level_shadow_free(&s);return 0;
+ if(animated)free(bank.base);level_shadow_free(&s);return 0;
 }

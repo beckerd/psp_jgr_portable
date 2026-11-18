@@ -26,11 +26,15 @@ typedef struct {
     unsigned stamp,generation[SHADOW_FRAME_ACTORS+1];
 } Capture;
 enum { FRONT_NONE, FRONT_WORKER, FRONT_COPY, FRONT_TAIL };
-static Capture current,pending,shown;
-static ShadowPacketView front;
-static unsigned front_location,ticket,discard,trimming,clock_frame,offered,missed;
-static unsigned last_submit,scheduled,capacity,failed_capacity;
-static unsigned char *storage;
+typedef struct {
+    Capture shown;
+    ShadowPacketView packets;
+    unsigned location,last_submit,scheduled,capacity,failed_capacity,visible_actors;
+    unsigned char *storage;
+} Held;
+static Capture current,pending;
+static Held city_front,actor_front;
+static unsigned ticket,discard,trimming,clock_frame,offered,missed,city_expected;
 static ShadowFrameStats stats;
 static unsigned cache_bytes(unsigned n){return (n+63u)&~63u;}
 /* Inputs occupy their own cache lines and are read-only on the ME. An actor
@@ -56,6 +60,8 @@ static int prepare_chunk(ShadowFrame *f)
         shadow_packet_begin(&w->packet,&f->out,in->projection);
         f->out.max_ranges=in->max_ranges;f->out.max_vertices=in->max_vertices;f->out.max_indices=in->max_indices;
         w->city.placement=w->city.index=w->actor=w->actor_done=w->city_done=w->actor_job.phase=0;
+        w->city_done=!in->update_city;
+        w->packet.separate_pieces=in->assets.city->placements!=0;
         w->phase=1;
     }
     if(f->out.overflow)return 1;
@@ -67,9 +73,15 @@ static int prepare_chunk(ShadowFrame *f)
         if(!w->city_done) {
             w->source_group=w->city.placement;
             w->continuation=w->city.index!=0;
+            if(w->city.placement<in->assets.city->placements)
+                w->packet.sector=in->assets.placements[w->city.placement].sector;
             w->city_done=shadow_city_job_step(&w->city,&in->assets,&in->visibility,in->view,in->planes,capture,f);
             return 0;
         }
+        /* Each layer has local indices, so it can be kept while the other
+           is refreshed with a different camera or vertex count. */
+        f->out.city_vertices=f->out.nv;f->out.city_indices=f->out.ni;
+        f->out.city_clipped=f->out.clipped;
         w->phase=2;
     }
     if(w->actor_done) {
@@ -108,8 +120,9 @@ void shadow_frame_publish_assets(const LevelShadow *s)
 }
 static void free_frame(void)
 {
-    free(storage);storage=NULL;capacity=failed_capacity=0;
-    free(frame);frame=NULL;owner=NULL;trimming=scheduled=front_location=0;
+    free(city_front.storage);free(actor_front.storage);
+    city_front=(Held){0};actor_front=(Held){0};
+    free(frame);frame=NULL;owner=NULL;trimming=0;
     level_shadow_free(&retired);
 }
 static void cancel_pending(void)
@@ -118,7 +131,8 @@ static void cancel_pending(void)
 }
 static void forget_view(void)
 {
-    front_location=FRONT_NONE;scheduled=0;
+    city_front.location=actor_front.location=FRONT_NONE;
+    city_front.scheduled=actor_front.scheduled=0;
     cancel_pending();
 }
 static float distance2(const float a[3],const float b[3])
@@ -132,9 +146,6 @@ static void camera_eye(const float m[16],float eye[3])
 static void update_casters(const ShadowFrameScene *scene)
 {
     const ShadowFrameScene *old=&current.scene;
-    if(old->city.sectors!=scene->city.sectors || old->city.restricted!=scene->city.restricted ||
-       (scene->city.restricted && memcmp(old->city.mask,scene->city.mask,sizeof scene->city.mask)))
-        current.generation[0]++;
     for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++) {
         unsigned bit=1u<<i;
         if(((old->actor_mask^scene->actor_mask)&bit) || ((scene->actor_mask&bit) &&
@@ -178,80 +189,136 @@ static void collect(void)
     ShadowFramePackets *out=&frame->out;
     sceKernelDcacheInvalidateRange(out,offsetof(ShadowFramePackets,range));
     if(out->overflow || out->count>SHADOW_FRAME_PACKETS || out->nv>SHADOW_FRAME_VERTICES ||
-       out->ni>SHADOW_FRAME_INDICES || out->city_packets>out->count){stats.overflow++;return;}
+       out->ni>SHADOW_FRAME_INDICES || out->city_packets>out->count ||
+       out->city_vertices>out->nv || out->city_indices>out->ni || out->city_clipped>out->clipped) {
+        stats.overflow++;return;
+    }
     if(out->count) {
         sceKernelDcacheInvalidateRange(out->range,cache_bytes(out->count*sizeof *out->range));
         sceKernelDcacheInvalidateRange(out->vertices,cache_bytes(out->nv*sizeof *out->vertices));
         sceKernelDcacheInvalidateRange(out->indices,cache_bytes(out->ni*sizeof *out->indices));
     }
-    front=shadow_packet_view(out);shown=pending;front_location=FRONT_WORKER;stats.ready++;
     unsigned age=clock_frame-pending.stamp;
-    if(age<=SHADOW_REFRESH_FRAMES)stats.ready_by_refresh++;
+    if(frame->in.update_city) {
+        city_front.packets=shadow_city_packet_view(out);
+        city_front.shown=pending;city_front.location=FRONT_WORKER;stats.city_ready++;
+        if(age<=SHADOW_CITY_REFRESH_FRAMES)stats.city_ready_by_refresh++;
+    }
+    if(frame->in.update_actors) {
+        actor_front.packets=shadow_actor_packet_view(out);
+        actor_front.visible_actors=out->actor_mask;
+        actor_front.shown=pending;actor_front.location=FRONT_WORKER;stats.actor_ready++;
+        if(age<=SHADOW_REFRESH_FRAMES)stats.actor_ready_by_refresh++;
+    }
+    stats.ready++;
+    if(age<=(frame->in.update_actors?SHADOW_REFRESH_FRAMES:SHADOW_CITY_REFRESH_FRAMES))stats.ready_by_refresh++;
     if(age>stats.max_ready_age)stats.max_ready_age=age;
 }
-/* Preserve only used ranges before lending the output back to the ME.
-   A finished frame can be drawn directly on all the intervening ticks.
-   The GE always uses a separate per-display-list arena copy. */
-static int copy_front(void)
+/* Only the used part of each layer is preserved before loaning the single
+   work buffer to another job. The GE owns a separate display-list copy. */
+static void copy_front(Held *held)
 {
-    if(front_location!=FRONT_WORKER)return 1;
-    if(!front.count){front_location=FRONT_COPY;return 1;}
-    unsigned ranges=front.count*sizeof *front.range,vertex_at=(ranges+3u)&~3u;
-    unsigned vertices=front.nv*sizeof *front.vertices,indices=front.ni*sizeof *front.indices;
+    if(held->location!=FRONT_WORKER)return;
+    ShadowPacketView *v=&held->packets;
+    if(!v->count){held->location=FRONT_COPY;return;}
+    unsigned ranges=v->count*sizeof *v->range,vertex_at=(ranges+3u)&~3u;
+    unsigned vertices=v->nv*sizeof *v->vertices,indices=v->ni*sizeof *v->indices;
     unsigned needed=vertex_at+vertices+indices;
-    if(needed>capacity) {
+    if(needed>held->capacity) {
         unsigned want=(needed+4095u)&~4095u;
-        if(failed_capacity && want>=failed_capacity)return 0;
-        /* The live front is still in the worker slot if growth fails. */
-        free(storage);capacity=0;
-        storage=shadow_buffer_alloc(want);
-        if(!storage){failed_capacity=want;return 0;}
-        capacity=want;
+        if(held->failed_capacity && want>=held->failed_capacity)return;
+        free(held->storage);held->capacity=0;
+        held->storage=shadow_buffer_alloc(want);
+        if(!held->storage){held->failed_capacity=want;return;}
+        held->capacity=want;
     }
-    memcpy(storage,front.range,ranges);
-    memcpy(storage+vertex_at,front.vertices,vertices);
-    memcpy(storage+vertex_at+vertices,front.indices,indices);
-    front.range=(const void *)storage;front.vertices=(const void *)(storage+vertex_at);
-    front.indices=(const void *)(storage+vertex_at+vertices);front_location=FRONT_COPY;
-    return 1;
+    unsigned char *storage=held->storage;
+    memcpy(storage,v->range,ranges);
+    memcpy(storage+vertex_at,v->vertices,vertices);
+    memcpy(storage+vertex_at+vertices,v->indices,indices);
+    v->range=(const void *)storage;v->vertices=(const void *)(storage+vertex_at);
+    v->indices=(const void *)(storage+vertex_at+vertices);held->location=FRONT_COPY;
 }
-/* Low-memory fallback. Keep the old data at the aligned ends of the three
-   shared arrays. The ME is limited to the disjoint prefixes for this job.
-   The ranges use whole cache lines and whole elements (six bytes each). */
-static void keep_front_in_tail(void)
+/* Under heap pressure keep active slices at the back of the worker arrays.
+   Their order in all three arrays matches. Move the rightmost slice first,
+   always towards higher addresses, so no live source can be overwritten. */
+static void reserve_output(ShadowFrameInput *in)
 {
-    ShadowFramePackets *out=&frame->out;
-    unsigned ranges=((front.count+31u)/32u)*32u;
-    unsigned vertices=((front.nv+15u)/16u)*16u;
-    unsigned indices=((front.ni+31u)/32u)*32u;
-    ShadowFrameRange *r=out->range+SHADOW_FRAME_PACKETS-ranges;
-    float (*v)[3]=out->vertices+SHADOW_FRAME_VERTICES-vertices;
-    uint16_t *ix=out->indices+SHADOW_FRAME_INDICES-indices;
-    memmove(r,front.range,front.count*sizeof *r);memmove(v,front.vertices,front.nv*sizeof *v);
-    memmove(ix,front.indices,front.ni*sizeof *ix);
-    sceKernelDcacheWritebackInvalidateRange(r,ranges*sizeof *r);
-    sceKernelDcacheWritebackInvalidateRange(v,vertices*sizeof *v);
-    sceKernelDcacheWritebackInvalidateRange(ix,indices*sizeof *ix);
-    front.range=r;front.vertices=v;front.indices=ix;front_location=FRONT_TAIL;
+    Held *held[2];unsigned n=0;
+    Held *layers[2]={&city_front,&actor_front};
+    for(unsigned i=0;i<2;i++) {
+        copy_front(layers[i]);
+        if(layers[i]->location==FRONT_WORKER || layers[i]->location==FRONT_TAIL)held[n++]=layers[i];
+    }
+    unsigned ranges=SHADOW_FRAME_PACKETS,vertices=SHADOW_FRAME_VERTICES,indices=SHADOW_FRAME_INDICES;
+    if(n) {
+        stats.storage_limited++;
+        if(n==2 && held[0]->packets.range<held[1]->packets.range) {
+            Held *swap=held[0];held[0]=held[1];held[1]=swap;
+        }
+        ShadowFramePackets *out=&frame->out;
+        for(unsigned i=0;i<n;i++) {
+            ShadowPacketView *v=&held[i]->packets;
+            ranges-=v->count;vertices-=v->nv;indices-=v->ni;
+            memmove(out->range+ranges,v->range,v->count*sizeof *out->range);
+            memmove(out->vertices+vertices,v->vertices,v->nv*sizeof *out->vertices);
+            memmove(out->indices+indices,v->indices,v->ni*sizeof *out->indices);
+            v->range=out->range+ranges;v->vertices=out->vertices+vertices;v->indices=out->indices+indices;
+            held[i]->location=FRONT_TAIL;
+        }
+        /* The six-byte ranges, 12-byte vertices, and two-byte indices
+           must end the ME prefix on whole 64-byte cache lines. */
+        ranges&=~31u;vertices&=~15u;indices&=~31u;
+        sceKernelDcacheWritebackInvalidateRange(out->range+ranges,(SHADOW_FRAME_PACKETS-ranges)*sizeof *out->range);
+        sceKernelDcacheWritebackInvalidateRange(out->vertices+vertices,(SHADOW_FRAME_VERTICES-vertices)*sizeof *out->vertices);
+        sceKernelDcacheWritebackInvalidateRange(out->indices+indices,(SHADOW_FRAME_INDICES-indices)*sizeof *out->indices);
+    }
+    in->max_ranges=ranges;in->max_vertices=vertices;in->max_indices=indices;
+}
+static void expire_front(Held *held)
+{
+    if(held->location && clock_frame-held->shown.stamp>SHADOW_MAX_AGE) {
+        held->location=FRONT_NONE;stats.expired++;
+    }
 }
 void shadow_frame_tick(void)
 {
     if(!offered)forget_view();
     offered=0;clock_frame++;
     if(ticket && clock_frame-pending.stamp>SHADOW_JOB_TIMEOUT_FRAMES) {
-        cancel_pending();scheduled=0;
+        cancel_pending();
+        if(frame->in.update_city)city_front.scheduled=0;
+        if(frame->in.update_actors)actor_front.scheduled=0;
     }
-    if(front_location && clock_frame-shown.stamp>SHADOW_MAX_AGE){front_location=FRONT_NONE;stats.expired++;}
+    expire_front(&city_front);expire_front(&actor_front);
     if(discard)collect();
+}
+static void check_front_camera(Held *held,const float view[16])
+{
+    if(held->location && turned(view,held->shown.view,.5f)) {
+        held->location=FRONT_NONE;held->scheduled=0;
+    }
+}
+static int refresh_due(Held *held,int wanted,unsigned period)
+{
+    if(!wanted){held->location=FRONT_NONE;held->scheduled=0;return 0;}
+    return !held->scheduled || clock_frame-held->last_submit>=period;
+}
+static int city_wanted(const ShadowFrameScene *scene)
+{
+    const ShadowCityVisibility *c=&scene->city;
+    return c->sectors && (!c->restricted || c->mask[0] || c->mask[1] || c->mask[2] || c->mask[3]);
 }
 ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const float projection[16],
                                        const float planes[6][4],const ShadowFrameScene *scene)
 {
-    if(owner==s && (front_location || (ticket && !discard) || scheduled)) {
+    if(owner==s && (city_front.scheduled || actor_front.scheduled || ticket)) {
         if(changed_scene(scene,view,projection))forget_view();
         else {
-            if(front_location && turned(view,shown.view,.5f)){front_location=FRONT_NONE;scheduled=0;}
-            if(ticket && !discard && turned(view,pending.view,.5f)){cancel_pending();scheduled=0;}
+            check_front_camera(&city_front,view);check_front_camera(&actor_front,view);
+            if(ticket && !discard && turned(view,pending.view,.5f)) {
+                cancel_pending();city_front.scheduled=actor_front.scheduled=0;
+            }
         }
     }
     collect();
@@ -259,8 +326,11 @@ ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const
     offered=1;
     update_casters(scene);current.scene=*scene;current.stamp=clock_frame;
     memcpy(current.view,view,sizeof current.view);memcpy(current.projection,projection,sizeof current.projection);
+    city_expected=s->city && s->city->placements && city_wanted(scene);
+    int city=refresh_due(&city_front,city_expected,SHADOW_CITY_REFRESH_FRAMES);
+    int actors=refresh_due(&actor_front,scene->actor_mask!=0,SHADOW_REFRESH_FRAMES);
     if(ticket){stats.busy++;return NULL;}
-    if(scheduled && clock_frame-last_submit<SHADOW_REFRESH_FRAMES)return NULL;
+    if(!city && !actors)return NULL;
     if(!s->city || !s->player)return NULL;
     if(!me_shadow_available()){stats.unavailable++;return NULL;}
     if(!frame) {
@@ -271,6 +341,7 @@ ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const
     }
     owner=s;
     frame->in.assets=*s;frame->in.actors=0;frame->in.visibility=scene->city;
+    frame->in.update_city=city;frame->in.update_actors=actors;
     memcpy(frame->in.view,view,sizeof frame->in.view);
     memcpy(frame->in.projection,projection,sizeof frame->in.projection);
     memcpy(frame->in.planes,planes,sizeof frame->in.planes);
@@ -278,16 +349,12 @@ ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const
 }
 void shadow_frame_submit(ShadowFrameInput *in)
 {
-    if(!in->actors && (!in->visibility.sectors || !in->assets.city->placements)) {
-        stats.empty++;front_location=FRONT_NONE;scheduled=1;last_submit=clock_frame;return;
+    if(in->update_actors && !in->actors) {
+        actor_front.location=FRONT_NONE;actor_front.scheduled=1;actor_front.last_submit=clock_frame;
+        in->update_actors=0;stats.empty++;
     }
-    if(!copy_front()){stats.storage_limited++;keep_front_in_tail();}
-    in->max_ranges=SHADOW_FRAME_PACKETS;in->max_vertices=SHADOW_FRAME_VERTICES;in->max_indices=SHADOW_FRAME_INDICES;
-    if(front_location==FRONT_TAIL) {
-        in->max_ranges=(unsigned)(front.range-frame->out.range);
-        in->max_vertices=(unsigned)(front.vertices-frame->out.vertices);
-        in->max_indices=(unsigned)(front.indices-frame->out.indices);
-    }
+    if(!in->update_city && !in->update_actors)return;
+    reserve_output(in);
     frame->work.phase=0;
     sceKernelDcacheWritebackInvalidateRange(&frame->work,64);
     publish_input(in,offsetof(ShadowFrameInput,actor));
@@ -297,31 +364,71 @@ void shadow_frame_submit(ShadowFrameInput *in)
         if(a->overlay_bones)publish_input(a->overlay,a->overlay_bones*sizeof *a->overlay);
     }
     ticket=me_shadow_begin_published(shadow_frame_step,(int)(uintptr_t)frame);
-    if(ticket){pending=current;last_submit=clock_frame;scheduled=1;discard=missed=0;stats.submitted++;}
-    else stats.busy++;
+    if(ticket) {
+        pending=current;discard=missed=0;stats.submitted++;
+        if(in->update_city){city_front.last_submit=clock_frame;city_front.scheduled=1;stats.city_submitted++;}
+        if(in->update_actors){actor_front.last_submit=clock_frame;actor_front.scheduled=1;stats.actor_submitted++;}
+    }else stats.busy++;
+}
+static int visible_city(ShadowFrameDisplay *display)
+{
+    const ShadowCityVisibility *vis=&current.scene.city;
+    for(unsigned i=0;i<4;i++) {
+        unsigned first=i*32,n=vis->sectors>first?vis->sectors-first:0;
+        unsigned mask=n>=32 ? ~0u:(1u<<n)-1u;
+        display->city_sector_mask[i]=vis->restricted ? mask&vis->mask[i]:mask;
+    }
+    if(!city_expected)return 0;
+    if(!city_front.location){stats.city_blank++;return 0;}
+    const ShadowPacketView *v=&city_front.packets;
+    if(!v->count)return 0;
+    const ShadowCityVisibility *old=&city_front.shown.scene.city;
+    if(vis->sectors!=old->sectors || (vis->restricted &&
+       (!old->restricted || memcmp(vis->mask,old->mask,sizeof vis->mask)))) {
+        unsigned filtered=0;
+        for(unsigned i=0;i<v->count;i++) {
+            unsigned sector=v->range[i].sector;
+            if(!(display->city_sector_mask[sector/32]&(1u<<(sector%32))))filtered++;
+        }
+        stats.city_filtered+=filtered;
+        if(filtered==v->count){stats.city_all_filtered++;return 0;}
+    }
+    if(clock_frame!=city_front.shown.stamp)stats.city_held++;
+    display->city=*v;display->city_view=city_front.shown.view;
+    return 1;
 }
 int shadow_frame_result(ShadowFrameDisplay *display)
 {
     if(!offered){forget_view();return 0;}
     collect();
     if(ticket && !discard && !missed){stats.late++;missed=1;}
-    if(!front_location){stats.blank++;return 0;}
-    if(!front.count)return 0;
-    unsigned age=clock_frame-shown.stamp;
-    display->caster_mask=0;
-    for(unsigned i=0;i<=SHADOW_FRAME_ACTORS;i++)
-        if(shown.generation[i]==current.generation[i])display->caster_mask|=1u<<i;
-    if(!((front.city_packets && (display->caster_mask&1u)) ||
-         (front.count>front.city_packets && ((display->caster_mask>>1)&shown.scene.actor_mask)))) {
-        stats.blank++;return 0;
+    *display=(ShadowFrameDisplay){0};
+    unsigned age=0,city_blanks=stats.city_blank,actor_blanks=stats.actor_blank;
+    if(visible_city(display)) {
+        display->caster_mask=1u;age=clock_frame-city_front.shown.stamp;
     }
-    display->packets=front;display->source_view=age ? shown.view:NULL;
-    if(age) {
-        stats.held++;
-        if(age>stats.max_age)stats.max_age=age;
-        for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++)for(unsigned k=0;k<3;k++)
-            display->actor_delta[i][k]=current.scene.caster[i].position[k]-shown.scene.caster[i].position[k];
+    if(current.scene.actor_mask) {
+        if(!actor_front.location)stats.actor_blank++;
+        else if(actor_front.packets.count) {
+            unsigned actors=current.scene.actor_mask&actor_front.visible_actors;
+            for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++)if(actors&(1u<<i)) {
+                if(actor_front.shown.generation[i+1]!=current.generation[i+1])continue;
+                display->caster_mask|=2u<<i;
+                for(unsigned k=0;k<3;k++)
+                    display->actor_delta[i][k]=current.scene.caster[i].position[k]-actor_front.shown.scene.caster[i].position[k];
+            }
+            if(display->caster_mask>>1) {
+                display->actors=actor_front.packets;display->actor_view=actor_front.shown.view;
+                unsigned actor_age=clock_frame-actor_front.shown.stamp;
+                if(actor_age>age)age=actor_age;
+            }else stats.actor_blank++;
+        }
     }
+    if(!display->caster_mask) {
+        if(city_blanks!=stats.city_blank || actor_blanks!=stats.actor_blank)stats.blank++;
+        return 0;
+    }
+    if(age){stats.held++;if(age>stats.max_age)stats.max_age=age;}
     return 1;
 }
 void shadow_frame_trim(LevelShadow *s)

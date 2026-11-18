@@ -6,6 +6,10 @@
    overrides remain available for reference tests. The temporary converter
    and standalone host fixtures do not opt into this gameplay configuration. */
 #if !JGR_DEVICE_SETUP
+/* The PLAY bank already contains each skater's original rigid shadow pieces. */
+#ifndef JGR_SHADOW_SOURCE_PROXY
+#define JGR_SHADOW_SOURCE_PROXY 1
+#endif
 #ifndef JGR_CITY_MESH_REDUCE
 #define JGR_CITY_MESH_REDUCE 1
 #endif
