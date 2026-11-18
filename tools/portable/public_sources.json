@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "d0b8db08e0dff12104f33056b5caf378c64593193ad09729ab22c8323e548ddd",
+      "sha256": "4dfdd010e9fb91f2627ab8e53b35167b0f5a0c2aa5daa706fdc31c3cdd8e3bb8",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 560850
+      "bytes": 560921
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1067,9 +1067,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "6ca25bf5b8ea463a6215bc6e1bd9fdf4112555c46b1250006f5b2e468b3b5e2a",
+      "sha256": "0a6ef9f174b6e903036c1a64ee9e6ea4967f60963bc12f00de97283748002e29",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 116140
+      "bytes": 116167
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1078,9 +1078,9 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "af7fa474af6bfb92abb5eebac3696a97095fb41c9707664cec04f2a5fa193eee",
+      "sha256": "e4740acce11de0ff2cde1f5fb38e8ffb0e73c0638cc2c2780eba9616b50219e2",
       "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
-      "bytes": 41061
+      "bytes": 41157
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1159,8 +1159,9 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "e206a79bc3cd9889018940b2f89dc5eacedc58691e9518f9aebf3e4fd9660ef7",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+      "sha256": "5076aaa048214f20a239c28b7a34b942dfd93f4c73ebee4a73f9d10a5606bbcc",
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
+      "bytes": 10644
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -1824,8 +1825,8 @@
     {
       "path": "tools/portable/grind_far_surfaces.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 10739,
-      "sha256": "9c8ddcc24b1454a31949a945f0b48b4c2d200f8c86650387ca7919adb238eb80"
+      "bytes": 17604,
+      "sha256": "8a7d5895df8df103d200d6fc81847ed817cb0e0868e9dece46d287ecba31dd3a"
     },
     {
       "path": "tools/portable/grind_lighting.txt",
@@ -1850,6 +1851,12 @@
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
       "bytes": 15146,
       "sha256": "59fd77266ac310854f15f7f245e95b10d435a8f3551cc81fd125eac29a29fec2"
+    },
+    {
+      "path": "tools/portable/grind_window_shading.py",
+      "review": "Offline distant-window shading and synthetic regression fixtures. No embedded game assets.",
+      "bytes": 3792,
+      "sha256": "15b6d2031021ed7b4b595c3fb645ff847bc8e6e3c780de19ab1306dd475b02d9"
     },
     {
       "path": "tools/portable/install_plan.py",
@@ -2006,8 +2013,8 @@
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 14690,
-      "sha256": "addb62351a194b9fc65f293341ddc55f445438a80c1cca1f46cef051ab1bab00"
+      "bytes": 17211,
+      "sha256": "ef40885b5c2564dce10bd950e1b03cb80b9dadeaea8c93ff8f326d1dd5c1e4ee"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
@@ -2301,7 +2308,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "e3fefdd3231606c87f3cac8c41337266e2668b12860da1e3d17e9fd863657841",
+      "sha256": "9bb9619597df55112243d1509f7bb4bb5db17478b026e2d684e4acb9659d073b",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 524654
     },
@@ -2503,8 +2510,8 @@
     {
       "path": "tools/portable/test_grind_far_assets.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 12352,
-      "sha256": "50d754c047f27644187896687dc2b91d72ee342586d58d29c672ebd5c8d62820"
+      "bytes": 20840,
+      "sha256": "51340221f132e9a23b8bc9aeddd958df91a75fb8d923de25bae58a0bbf46016a"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
@@ -2529,6 +2536,12 @@
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
       "bytes": 8721,
       "sha256": "19bcb3bfc41a5d101070f5582d7764bea9e082061e338ae12fe6d20b7057a754"
+    },
+    {
+      "path": "tools/portable/test_grind_window_shading.py",
+      "review": "Offline distant-window shading and synthetic regression fixtures. No embedded game assets.",
+      "bytes": 1842,
+      "sha256": "65af467047635889573f4fe7a8a4408b4934be1c0ed3ede493a177531db21325"
     },
     {
       "path": "tools/portable/test_indexed.py",

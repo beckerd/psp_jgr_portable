@@ -1609,4 +1609,5 @@ static const StageSignSet stage_sign_sets[]={
     {0x9bc6fc33u,40,stage6_sign_offsets}, /* prepared windows; sign geometry/aliases unchanged */
     {0xdb07eb9cu,40,stage6_sign_offsets}, /* far facades 703--705 only; sign ranges unchanged */
     {0x28aa01c6u,40,stage6_sign_offsets}, /* expanded prepared far facades; unchanged sign ranges */
+    {0x47ec880bu,40,stage6_sign_offsets}, /* distant windows retain the original sign ranges */
 };

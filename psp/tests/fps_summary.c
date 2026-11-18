@@ -146,5 +146,17 @@ int main(void)
     runtime_log_deferred=1;now+=2000000;present(1,now);now+=40000;present(1,now);
     fps_profile_summary(0,&s);assert(s.frames==125 && s.worst_us==100001);
     assert(used==before && snapshots==14 && !clock_reads);log_batch=NULL;
+    /* Only consecutive active presentations in the same Grind sector count. */
+    const unsigned zones[]={59,59,64,64,59,59};
+    for(unsigned i=0;i<6;i++) {
+        now+=(i==3 ? 50000:33367);
+        fps_profile_frame_begin(now);fps_profile_gameplay(6,1);
+        fps_profile_grind_zone(zones[i]);fps_profile_submit();fps_profile_present(now,0,0);
+        if(i==4)fps_profile_break();
+    }
+    assert(fps_profile_zone_summary(59,&s)==1 && s.frames==1 && s.elapsed_us==33367);
+    assert(fps_profile_zone_summary(64,&s)==0 && s.frames==1 && s.elapsed_us==50000);
+    assert(fps_profile_zone_summary(60,&s)==0 && !s.frames);
+    assert(!clock_reads);
     puts("summary-only FPS checks passed");return 0;
 }

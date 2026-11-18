@@ -76,7 +76,7 @@ def sampler(image, uv):
             image[yy,xx]*a[:,0,None]*a[:,1,None])
 
 
-def raster(triangles, textures, u, v, n, bounds, width, height, supersample=2):
+def raster(triangles, textures, u, v, n, bounds, width, height, supersample=2, alpha_cutoff=0):
     lo,hi=bounds
     w,h=(width-4)*supersample,(height-4)*supersample
     xx,yy=np.meshgrid(lo[0]+(np.arange(w)+.5)*(hi[0]-lo[0])/w,
@@ -125,6 +125,7 @@ def raster(triangles, textures, u, v, n, bounds, width, height, supersample=2):
         assert np.isfinite(rgba).all()
         if t.flags&1:
             alpha=rgba[:,3,None]/255
+            if alpha_cutoff:alpha=np.where(np.rint(rgba[:,3,None])>alpha_cutoff,alpha,0.)
             out[mask]=rgba*alpha+out[mask]*(1-alpha)
         else:
             out[mask]=rgba;depth[mask]=zz[mask]
@@ -223,3 +224,125 @@ def retain_opaque_backing(surface, triangles, max_shift=2.):
     surface['indices']=[mapping[corners.index(tuple(p))] for t in opaque for p in t.vertices[:,6:9]]
     surface['backing_preserved']=True;surface['backing_adjustment']=maximum
     return True
+
+
+def split_attributes(poly, a, b, u, v):
+    """Split attributed vertices by a projected half-plane, keeping both sides."""
+    inside,outside=[],[]
+    def distance(p):
+        x,y=p[6:9]@u,p[6:9]@v
+        return (b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0])
+    for i,p in enumerate(poly):
+        q=poly[(i+1)%len(poly)];dp,dq=distance(p),distance(q)
+        (inside if dp>=0 else outside).append(p)
+        if (dp<0)!=(dq<0):
+            r=p+(q-p)*(dp/(dp-dq));inside.append(r);outside.append(r)
+    return inside,outside
+
+
+def subtract_attributes(poly, boundary, u, v):
+    """Partition one polygon into the part inside a convex boundary and outside."""
+    boundary=list(boundary)
+    if signed_area(boundary)<0:boundary.reverse()
+    remaining=poly;outside=[]
+    for i,a in enumerate(boundary):
+        remaining,part=split_attributes(remaining,a,boundary[(i+1)%len(boundary)],u,v)
+        if len(part)>=3:outside.append(part)
+        if len(remaining)<3:break
+    return remaining,outside
+
+
+def compose_backed_layers(triangles,textures,*,backing_textures=(130,131,132),
+                          overlay_textures=(39,41,90,34),tolerance=2.,max_size=128,pixels_per_unit=.5):
+    """Bake covered portions of one alpha material onto each exact backing quad.
+
+    The ordinary whole-plane pass cannot accept a window that extends beyond
+    its backing, or a wall with another small opaque detail in front of it.
+    Here geometric clipping retains those alpha fragments with interpolated
+    original attributes. Every other opaque triangle remains unchanged. An
+    earlier alpha layer also blocks baking, preserving alpha submission order.
+    No interior opening is inferred from texture samples or filled with a quad.
+    """
+    outputs=[];used=set()
+    def xy(poly,u,v):
+        p=np.asarray(poly)[:,6:9];return np.column_stack((p@u,p@v))
+    def triangulate(poly,original,u,v):
+        out=[]
+        for j in range(1,len(poly)-1):
+            points=np.array([poly[0],poly[j],poly[j+1]])
+            if abs(signed_area(xy(points,u,v)))>1e-7:
+                out.append(Triangle(points,original.texture,original.flags,original.source))
+        return out
+    for first in triangles:
+        if first.texture not in backing_textures or first.source[1]&1:continue
+        pair=[t for t in triangles if t.source in
+              (first.source,(first.source[0],first.source[1]+1))]
+        if len(pair)!=2 or any(t.dynamic or t.flags&(1|4|16) or t.source in used for t in pair):continue
+        pl=plane(first)
+        if pl is None:continue
+        n,d=pl;axis=np.array([0.,1.,0.]) if abs(n[1])<.9 else np.array([1.,0.,0.])
+        u=np.cross(axis,n);u/=np.linalg.norm(u);v=np.cross(n,u)
+        points=np.concatenate([t.vertices for t in pair]);projected=xy(points,u,v)
+        lo,hi=projected.min(axis=0),projected.max(axis=0);extent=hi-lo
+        area=float(np.prod(extent))
+        if area<1 or min(extent)<.1:continue
+        rect=[tuple(lo),(hi[0],lo[1]),tuple(hi),(lo[0],hi[1])]
+        if uncovered_area(rect,[xy(t.vertices,u,v) for t in pair])>area*1e-6:continue
+        candidates={}
+        for t in triangles:
+            if (t.dynamic or not t.flags&1 or t.flags&(4|16) or (first.flags^t.flags)&2 or
+                    t.texture not in overlay_textures or t.source in used):continue
+            p=plane(t)
+            if p is None or n@p[0]<1-1e-7 or not -.002<=p[1]-d<=tolerance:continue
+            q=xy(t.vertices,u,v)
+            if np.any(q.max(axis=0)<=lo) or np.any(q.min(axis=0)>=hi):continue
+            candidates.setdefault(t.source[0],[]).append(t)
+        # One material at a time makes retained alpha ordering explicit.
+        for batch,overlays in sorted(candidates.items()):
+            baked=[];remainders=[];sources=[];saved_area=0.;roundoff_area=0.
+            for t in overlays:
+                inner,remaining=subtract_attributes(list(t.vertices),rect,u,v)
+                pieces=[inner] if len(inner)>=3 else []
+                front=max(t.vertices[:,6:9]@n)
+                for other in triangles:
+                    if other.source in {x.source for x in pair} or other.source[0]==batch:continue
+                    if other.flags&1 and other.source>t.source:continue
+                    depths=other.vertices[:,6:9]@n
+                    if depths.max()<d-.002 or depths.min()>front+.002:continue
+                    boundary=xy(other.vertices,u,v)
+                    if abs(signed_area(boundary))<1e-7:continue
+                    fresh=[]
+                    for poly in pieces:
+                        retained,parts=subtract_attributes(poly,boundary,u,v)
+                        if len(retained)>=3:remaining.append(retained)
+                        fresh.extend(parts)
+                    pieces=fresh
+                    if not pieces:break
+                painted=[q for p in pieces for q in triangulate(p,t,u,v)]
+                if not painted:continue
+                sources.append(t.source);baked.extend(painted)
+                saved_area+=sum(abs(signed_area(xy(q.vertices,u,v))) for q in painted)
+                for q in (q for p in remaining for q in triangulate(p,t,u,v)):
+                    a=abs(signed_area(xy(q.vertices,u,v)))
+                    # Float-authored coplanar edges can create micron-wide
+                    # slivers. Their bounded area is reported, never hidden.
+                    if a<.01:roundoff_area+=a
+                    else:remainders.append(q)
+            if saved_area<1:continue
+            def size(length,minimum):
+                return min(max_size,max(minimum,2**math.ceil(math.log2(max(1,length*pixels_per_unit+4)))))
+            width,height=size(extent[0],16),size(extent[1],8)
+            image=raster(pair+sorted(baked,key=lambda t:t.source),textures,u,v,n,(lo,hi),width,height,
+                         alpha_cutoff=0x20)
+            positions=[u*x+v*y+n*d for x,y in rect]
+            uv=[(2/width,2/height),(1-2/width,2/height),(1-2/width,1-2/height),(2/width,1-2/height)]
+            out=dict(vertices=[(*st,255,255,255,255,*p) for st,p in zip(uv,positions)],
+                     indices=[0,1,2,0,2,3],image=image,
+                     sources=[t.source for t in pair]+sources,
+                     before_triangles=2+len(sources),flags=2 if any(t.flags&2 for t in pair+overlays) else 0,
+                     world_extent=extent.tolist(),normal=n.tolist(),covered_alpha_area=saved_area,
+                     retained=[dict(source=t.source,vertices=t.vertices.tolist()) for t in remainders],
+                     clipped_alpha=True,discarded_roundoff_area=roundoff_area)
+            if not retain_opaque_backing(out,pair+overlays,max_shift=.01):continue
+            outputs.append(out);used.update(out['sources']);break
+    return outputs,used

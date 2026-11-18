@@ -1588,7 +1588,7 @@
       "path": "psp/src/fps_profile.c",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "b43b57b2f51104d234cf7e6486bacf069c8c6b839c59ea47406d3542154f6337"
+      "sha256": "8730986f93489a78e394c168055ab894c2b4a9bdff4dd8a9f40f9533d95f0d3c"
     },
     {
       "path": "psp/src/game_controls.h",
@@ -5122,7 +5122,7 @@
       "path": "psp/src/runtime_fps.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "dfff4631bbc0e986bf645988f21c1aa697dd7cf36bf0cdd4f7efcc4437fc1aa9"
+      "sha256": "a28713d41518ef9c0f917c4d754455e05e1f49ea57680a46d284abd2b660e907"
     },
     {
       "path": "psp/src/runtime_log.inc",
@@ -8190,7 +8190,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "6ca25bf5b8ea463a6215bc6e1bd9fdf4112555c46b1250006f5b2e468b3b5e2a",
+      "sha256": "0a6ef9f174b6e903036c1a64ee9e6ea4967f60963bc12f00de97283748002e29",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8436,7 +8436,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "af7fa474af6bfb92abb5eebac3696a97095fb41c9707664cec04f2a5fa193eee",
+      "sha256": "e4740acce11de0ff2cde1f5fb38e8ffb0e73c0638cc2c2780eba9616b50219e2",
       "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
@@ -8978,7 +8978,7 @@
       "path": "psp/src/stage_grind_facade_residency.inc",
       "kind": "portable_implementation",
       "review": "Optional prepared geometry/texture cache reader; no embedded game assets.",
-      "sha256": "c74f082f9c81fbe150215e9f764295b1e5f1e930e93331b5ecd1a18cd3c213c5"
+      "sha256": "5720c1b0b15586eeca677de01d85a5686cc64615484d0a0a155bdc78caae7e7a"
     },
     {
       "path": "psp/src/collision_subpatch.h",

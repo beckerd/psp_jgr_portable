@@ -251,6 +251,12 @@ static void runtime_fps_dump(const char *reason)
             elapsed>0 ? (double)t.frames*1000000./elapsed:0.,elapsed/(1000.*t.frames),
             t.worst_us*.001,t.over_50ms,t.over_100ms);
     }
+    const unsigned zones[]={59,64};
+    for(unsigned i=0;i<sizeof zones/sizeof *zones;i++) {
+        unsigned on_time=fps_profile_zone_summary(zones[i],&t);
+        if(t.frames)runtime_log("FPS_GRIND_ZONE reason=%s stage=6 zone=%u frames=%u fps=%.3f within_34ms=%u worst_ms=%.3f\n",
+            reason,zones[i],t.frames,(double)t.frames*1000000./t.elapsed_us,on_time,t.worst_us*.001);
+    }
 #else
     (void)reason;
 #endif

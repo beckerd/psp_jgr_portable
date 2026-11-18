@@ -6109,6 +6109,9 @@ render_bench_redraw:
            repeat their pose/vertex work on the main CPU. */
         if(spike_eligible)grind_props_early_prefetch(L.grind_props,eye,planes);
         fps_profile_gameplay((unsigned)L.id,spike_eligible);
+#if JGR_FPS_SUMMARY
+        fps_profile_grind_zone(L.cur_zone);
+#endif
         if(JGR_DIAGNOSTICS && spike_enabled){
             if(spike_fixture==3 && spike_capture.armed_streak>=SPIKE_CAPTURE_WARMUP) {
                 spike_fixture=4;pad.Buttons|=PSP_CTRL_HOME;

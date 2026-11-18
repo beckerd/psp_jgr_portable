@@ -356,21 +356,33 @@ int fps_profile_slow_window(unsigned index,FpsProfileWindow *out)
    Submitted ownership is separate from the next frame's overlapping logic. */
 static struct {
     FpsFrameSummary total[FPS_PROFILE_STAGES];
+    FpsFrameSummary grind[2];
+    unsigned within_34ms[2];
     uint32_t previous_time;
     unsigned frame_stage,pending_stage,previous_stage;
+    unsigned char frame_zone,pending_zone,previous_zone;
 } summary;
 typedef char FpsSummaryBudget[(sizeof summary<=256u)?1:-1];
 void fps_profile_frame_begin(uint32_t now)
-{(void)now;summary.frame_stage=0;}
+{(void)now;summary.frame_stage=summary.frame_zone=0;}
 void fps_profile_break(void)
-{summary.frame_stage=summary.pending_stage=summary.previous_stage=0;}
+{
+    summary.frame_stage=summary.pending_stage=summary.previous_stage=0;
+    summary.frame_zone=summary.pending_zone=summary.previous_zone=0;
+}
 void fps_profile_gameplay(unsigned stage,int active)
 {
     if(!active || !stage || stage>=FPS_PROFILE_STAGES){fps_profile_break();return;}
     summary.frame_stage=stage;
 }
+static unsigned grind_zone_slot(unsigned zone){return zone==59 ? 1u:zone==64 ? 2u:0u;}
+void fps_profile_grind_zone(int zone)
+{summary.frame_zone=summary.frame_stage==6 ? grind_zone_slot((unsigned)zone):0;}
 void fps_profile_submit(void)
-{summary.pending_stage=summary.frame_stage;summary.frame_stage=0;}
+{
+    summary.pending_stage=summary.frame_stage;summary.frame_stage=0;
+    summary.pending_zone=summary.frame_zone;summary.frame_zone=0;
+}
 static void summary_add(FpsFrameSummary *s,unsigned elapsed)
 {
     s->frames++;s->elapsed_us+=elapsed;
@@ -383,9 +395,21 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
     unsigned stage=summary.pending_stage,elapsed=now-summary.previous_time;
     if(stage && stage==summary.previous_stage && elapsed) {
         summary_add(summary.total,elapsed);summary_add(summary.total+stage,elapsed);
+        unsigned zone=summary.pending_zone;
+        if(zone && zone==summary.previous_zone) {
+            summary_add(&summary.grind[zone-1],elapsed);
+            summary.within_34ms[zone-1]+=elapsed<=34000u;
+        }
     }
     summary.previous_time=now;summary.previous_stage=stage;summary.pending_stage=0;
+    summary.previous_zone=summary.pending_zone;summary.pending_zone=0;
 }
 void fps_profile_summary(unsigned stage,FpsFrameSummary *out)
 {*out=stage<FPS_PROFILE_STAGES ? summary.total[stage]:(FpsFrameSummary){0};}
+unsigned fps_profile_zone_summary(unsigned zone,FpsFrameSummary *out)
+{
+    unsigned slot=grind_zone_slot(zone);
+    *out=slot ? summary.grind[slot-1]:(FpsFrameSummary){0};
+    return slot ? summary.within_34ms[slot-1]:0;
+}
 #endif

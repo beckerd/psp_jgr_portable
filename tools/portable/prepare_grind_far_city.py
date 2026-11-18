@@ -11,8 +11,9 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from grind_far_surfaces import Triangle,compose,retain_opaque_backing
+from grind_far_surfaces import Triangle,compose,retain_opaque_backing,compose_backed_layers
 from grind_far_atlas import Atlas,indexed
+from grind_window_shading import bake_window_backings
 from prepare_grind_far_signs import texture_bank,attrs
 H=struct.Struct('<4s11I6f');O=struct.Struct('<4f4I');B=struct.Struct('<2I4H');V=struct.Struct('<2fI3f')
 
@@ -39,10 +40,10 @@ def mip_image(image):
         if base is None:base=bytes(payload)
     return base,bytes(payload),len(pictures)-1
 
-# Existing nine surfaces require 199808 bytes; filling their third page adds
-# only 64 KiB of resident texture storage. No additional atlas allocation/page
-# count is necessary for the default wider pass.
-DEFAULT_TEXTURE_BUDGET = 265344
+# Reserve the first three pages for the previously prepared whole facades.
+# Partially covered windows share at most one more 256x256 indexed mip chain.
+APPROVED_TEXTURE_BUDGET = 265344
+DEFAULT_TEXTURE_BUDGET = 353792
 LEGACY_RECORDS = {36,37}
 
 
@@ -93,38 +94,67 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
         raise ValueError('Texture budget cannot retain existing facade surfaces')
     additions=sorted((p for p in candidates if p['record'] not in LEGACY_RECORDS),
         key=lambda p:(-p['saved_area']/(p['image'].width*p['image'].height),p['record'],p['sources'][0]))
-    skipped_budget=skipped_capacity=0
-    for p in additions:
-        trial=copy.deepcopy(atlas)
-        page,x,y,w,hh=trial.add(p['image'])
-        if atlas_storage(trial)>texture_budget:
-            skipped_budget+=1;continue
-        p.update(page=page,xy=(x,y))
-        trial_removed=removed|set(p['sources']);trial_patches=patches+[p]
-        affected={ownership[bi] for bi,k in trial_removed}
-        fits=True
-        for oi in affected:
+    def fits_slots(trial_patches, trial_removed):
+        # Existing object directories have a fixed number of material slots.
+        # Retaining any part of an alpha triangle also retains its ordered slot.
+        retained={tuple(t['source']) for q in trial_patches for t in q.get('retained',[])}
+        for oi in {ownership[bi] for bi,k in trial_removed}:
             o=objects[oi];opaque=set();alpha=0
             for bi in range(o[4],o[4]+o[5]):
-                if any(t.source not in trial_removed for t in originals[bi]):
+                if any(t.source not in trial_removed or t.source in retained for t in originals[bi]):
                     b=batches[bi]
                     if b[5]&1:alpha+=1
                     else:opaque.add((b[4],b[5]))
             for q in trial_patches:
                 if q['owner']==oi:opaque.add((h[1]+q['page'],q['flags']))
-            if len(opaque)+alpha>o[5]:fits=False;break
-        if not fits:skipped_capacity+=1;continue
-        atlas=trial;removed=trial_removed;patches=trial_patches
+            if len(opaque)+alpha>o[5]:return False
+        return True
+
+    skipped_budget=skipped_capacity=0
+    def place(additions, budget):
+        nonlocal atlas,removed,patches,skipped_budget,skipped_capacity
+        for p in additions:
+            if not removed.isdisjoint(p['sources']):continue
+            trial=copy.deepcopy(atlas)
+            page,x,y,w,hh=trial.add(p['image'])
+            if atlas_storage(trial)>budget:
+                skipped_budget+=1;continue
+            p.update(page=page,xy=(x,y))
+            trial_removed=removed|set(p['sources'])
+            trial_patches=patches+[p]
+            if not fits_slots(trial_patches,trial_removed):
+                skipped_capacity+=1;continue
+            atlas=trial;removed=trial_removed;patches=trial_patches
+    place(additions,min(texture_budget,APPROVED_TEXTURE_BUDGET))
+    # Retain the accepted whole-facade pages first. The bounded additional
+    # page targets translucent panels that only partly overlap their backing.
+    additions=[]
+    for record,ts in records.items():
+        available=[t for t in ts if t.source not in removed]
+        outputs,_=compose_backed_layers(available,textures)
+        for p in outputs:
+            owner=next(ownership[bi] for bi,k in p['sources'] if not batches[bi][5]&1)
+            p.update(owner=owner,record=record,saved_area=p['covered_alpha_area'])
+            additions.append(p)
+    additions.sort(key=lambda p:(not any(originals[bi][k].texture==39 for bi,k in p['sources']),
+                                 -p['saved_area']/(p['image'].width*p['image'].height),p['record'],p['sources'][0]))
+    place(additions,texture_budget)
     pages=atlas.finish()
     # Square pages allow complete, supported PSP chains through 8x8.
     pages=[p.resize((max(p.size),)*2,Image.Resampling.NEAREST) for p in pages]
     changed=[]
+    retained={}
+    for p in patches:
+        for t in p.get('retained',[]):retained.setdefault(tuple(t['source']),[]).append(np.array(t['vertices']))
     changed_objects=sorted({ownership[bi] for bi,k in removed})
     for oi in changed_objects:
         o=objects[oi];runs=[]
         for bi in range(o[4],o[4]+o[5]):
-            ts=[t for t in originals[bi] if t.source not in removed]
-            if ts:runs.append((batches[bi][4],batches[bi][5],[t.vertices for t in ts]))
+            ts=[]
+            for t in originals[bi]:
+                if t.source not in removed:ts.append(t.vertices)
+                else:ts.extend(retained.get(t.source,[]))
+            if ts:runs.append((batches[bi][4],batches[bi][5],ts))
         for p in patches:
             if p['owner']!=oi:continue
             v=np.array(p['vertices']);x,y=p['xy'];page=atlas.finish()[p['page']]
@@ -150,6 +180,7 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
         if points:
             points=np.array(points);o[3]=max(o[3],float(np.sqrt(((points-np.array(o[:3]))**2).sum(axis=1)).max())+.01)
         changed.append(dict(object=oi,triangles_before=sum(len(originals[bi]) for bi in range(o[4],o[4]+o[5])),triangles_after=sum(batches[bi][3]//3 for bi in range(o[4],o[4]+o[5])),batches_before=o[5],batches_after=len(runs),record=o[7]))
+    backing_shading=bake_window_backings(objects,batches,vertices,indices,textures)
     newtex=[];chains=[]
     for p in pages:
         base,chain,levels=mip_image(p);newtex.append(base);chains.append((chain,levels))
@@ -184,8 +215,25 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
             t=originals[bi][k];p=t.vertices[:,6:9];a=np.linalg.norm(np.cross(p[1]-p[0],p[2]-p[0]))
             shares[t.texture]=shares.get(t.texture,0)+a
         extra[patch['page']]+=max(weights[t]*a/area[t] for t,a in shares.items() if area[t]>0)
+    # Reserve scarce VRAM for materials that still have textured draws.
+    textured={b[4] for b in batches if b[3] and not b[5]&4}
+    for texture in {b['texture'] for b in backing_shading['batches']}-textured:
+        weights[texture]=0
     weights.extend(max(1,round(v)) for v in extra)
-    return bytes(out),dict(objects=changed,patches=len(patches),removed_triangles=len(removed),new_texture_bytes=sum(map(len,newtex)),pages=len(pages),residency_weights=weights,texture_budget=texture_budget,resident_texture_bytes=atlas_storage(atlas),candidate_patches=len(candidates),skipped_budget=skipped_budget,skipped_capacity=skipped_capacity,surfaces=[dict(record=p['record'],owner=p['owner'],sources=p['sources'],backing_preserved=p.get('backing_preserved',False),backing_adjustment=p.get('backing_adjustment',0.),saved_world_area=p['saved_area'],world_extent=p['world_extent'],normal=p['normal'],vertices=p['vertices'],image_size=p['image'].size,page=p['page']) for p in patches]),pages,newtex,chains,old_count
+    surfaces=[dict(record=p['record'],owner=p['owner'],sources=p['sources'],
+                   clipped_alpha=p.get('clipped_alpha',False),retained=p.get('retained',[]),
+                   discarded_roundoff_area=p.get('discarded_roundoff_area',0.),
+                   covered_alpha_area=p.get('covered_alpha_area',0.),
+                   backing_preserved=p.get('backing_preserved',False),
+                   backing_adjustment=p.get('backing_adjustment',0.),
+                   saved_world_area=p['saved_area'],world_extent=p['world_extent'],normal=p['normal'],
+                   vertices=p['vertices'],image_size=p['image'].size,page=p['page']) for p in patches]
+    report=dict(objects=changed,backing_shading=backing_shading,patches=len(patches),
+                removed_triangles=len(removed),new_texture_bytes=sum(map(len,newtex)),pages=len(pages),
+                residency_weights=weights,texture_budget=texture_budget,resident_texture_bytes=atlas_storage(atlas),
+                candidate_patches=len(candidates)+len(additions),skipped_budget=skipped_budget,
+                skipped_capacity=skipped_capacity,surfaces=surfaces)
+    return bytes(out),report,pages,newtex,chains,old_count
 
 def mips(original,city,pages,bases,chains,old_count):
     h=list(struct.unpack_from('<8I',original));assert h[0]==int.from_bytes(b'JGM3','little') and h[2]==old_count

@@ -60,12 +60,93 @@ class GrindFarAssetsTests(unittest.TestCase):
         outputs,_=surfaces.compose(base+window,textures)
         self.assertFalse(surfaces.retain_opaque_backing(outputs[0],base+window,max_shift=.01))
 
+    def test_partial_backing_keeps_uncovered_and_intervening_alpha(self):
+        textures=[np.full((16,16,4),[20,40,60,255],float),np.full((16,16,4),[100,0,0,128],float)]
+        base=self.rectangle(0,5,0,0,0,0)
+        window=self.rectangle(0,10,.1,1,1,2)
+        detail=self.rectangle(1,2,.05,0,0,1)
+        outputs,_=surfaces.compose_backed_layers(base+detail+window,textures,
+            backing_textures=(0,),overlay_textures=(1,),pixels_per_unit=4)
+        self.assertEqual(len(outputs),1);p=outputs[0]
+        self.assertTrue(p['backing_preserved']);self.assertAlmostEqual(p['covered_alpha_area'],40)
+        def area(v):
+            q=np.array(v)[:,6:9];return np.linalg.norm(np.cross(q[1]-q[0],q[2]-q[0]))/2
+        self.assertAlmostEqual(sum(area(t['vertices']) for t in p['retained']),60)
+        for t in p['retained']:
+            q=np.array(t['vertices'])
+            np.testing.assert_allclose(q[:,0],q[:,6]/10,atol=1e-10)
+            np.testing.assert_allclose(q[:,1],q[:,7]/10,atol=1e-10)
+            np.testing.assert_allclose(q[:,8],.1,atol=1e-10)
+        self.assertEqual({tuple(t) for t in p['sources']},{(0,0),(0,1),(2,0),(2,1)})
+        # Independent sample ownership: retained alpha covers precisely the
+        # uncovered wall and the detail in front, with no doubled interiors.
+        for x in np.arange(.125,10,.25):
+            for y in np.arange(.125,10,.25):
+                hits=0
+                for t in p['retained']:
+                    q=np.array(t['vertices'])[:,6:8];a,b,c=q
+                    ab,ac=b-a,c-a;uv=np.linalg.solve(np.column_stack((ab,ac)),[x,y]-a)
+                    hits+=bool(min(uv)>1e-8 and sum(uv)<1-1e-8)
+                expected=x>5 or 1<x<2
+                # Samples exactly on fan diagonals belong to an edge; move
+                # the y sample slightly to avoid imposing a raster edge rule.
+                if hits==0 and expected:
+                    for t in p['retained']:
+                        q=np.array(t['vertices'])[:,6:8];a,b,c=q
+                        uv=np.linalg.solve(np.column_stack((b-a,c-a)),[x,y+1e-5]-a)
+                        hits+=bool(min(uv)>0 and sum(uv)<1)
+                self.assertEqual(hits,int(expected))
+        image=np.asarray(p['image'])
+        width,height=p['image'].size
+        sample=lambda x:image[height//2,2+int(x/5*(width-4)),:3]
+        np.testing.assert_allclose(sample(.5),[60,20,30],atol=2)
+        np.testing.assert_allclose(sample(1.5),[20,40,60],atol=2)
+
+    def test_backed_alpha_preserves_earlier_layers_and_requires_full_quad(self):
+        textures=[np.full((16,16,4),[20,40,60,255],float),np.full((16,16,4),[100,0,0,128],float)]
+        base=self.rectangle(0,10,0,0,0,0);window=self.rectangle(0,10,.1,1,1,2)
+        earlier=self.rectangle(0,10,.05,1,1,1)
+        options=dict(backing_textures=(0,),overlay_textures=(1,))
+        self.assertFalse(surfaces.compose_backed_layers(base[:1]+window,textures,**options)[0])
+        # It may bake the first layer, but must leave the later layer for
+        # ordinary ordered alpha submission.
+        outputs,_=surfaces.compose_backed_layers(base+earlier+window,textures,**options)
+        self.assertEqual(len(outputs),1)
+        self.assertEqual({x[0] for x in outputs[0]['sources']},{0,1})
+
+    def test_backed_alpha_respects_coplanar_detail_cutoff_and_sidedness(self):
+        textures=[np.full((16,16,4),[20,40,60,255],float),np.full((16,16,4),[240,0,0,32],float)]
+        base=self.rectangle(0,10,0,0,0,0);window=self.rectangle(0,10,.1,1,1,2)
+        detail=self.rectangle(2,5,0,0,0,1)
+        options=dict(backing_textures=(0,),overlay_textures=(1,))
+        outputs,_=surfaces.compose_backed_layers(base+detail+window,textures,**options)
+        self.assertEqual(len(outputs),1)
+        self.assertAlmostEqual(outputs[0]['covered_alpha_area'],70)
+        np.testing.assert_array_equal(np.asarray(outputs[0]['image'])[8,8,:3],[20,40,60])
+        for t in window:t.flags|=2
+        self.assertFalse(surfaces.compose_backed_layers(base+window,textures,**options)[0])
+        for t in window:t.flags=1
+        base[1].dynamic=True
+        self.assertFalse(surfaces.compose_backed_layers(base+window,textures,**options)[0])
+
     @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
     def test_original_city_geometry_textures_and_material_order_preserved(self):
         work=Path(os.environ['JGR_TEST_FAR_PACKAGE']);assets=Path(os.environ['JGR_TEST_ASSETS'])
         old=(assets/'stage6.jgs').read_bytes();new=(work/'city/stage6.jgs').read_bytes();oh=city.H.unpack_from(old);nh=city.H.unpack_from(new)
         report=json.loads((work/'city/report.json').read_text())
         changed={o['object'] for o in report['objects']}
+        baked={b['batch']:b for b in report.get('backing_shading',{}).get('batches',[])}
+        for bi,item in baked.items():
+            owner=city.O.unpack_from(new,nh[7]+32*item['object'])
+            self.assertEqual(owner[6],2)
+            self.assertLessEqual(owner[4],bi);self.assertLess(bi,owner[4]+owner[5])
+            vo,io,nv,ni,texture,flags=city.B.unpack_from(new,nh[8]+bi*16)
+            self.assertTrue(flags&4);self.assertEqual(texture,item['texture'])
+            self.assertEqual(ni//3,item['triangles'])
+            self.assertLessEqual(item['rms_error'],5);self.assertLessEqual(item['peak_error'],28)
+            for i in range(nv):
+                src=nh[9]+24*(item['source_vertex_offset']+i);dst=nh[9]+24*(vo+i)
+                self.assertEqual(new[src:src+8]+new[src+11:src+24],new[dst:dst+8]+new[dst+11:dst+24])
         self.assertLessEqual(report['resident_texture_bytes'],report['texture_budget'])
         self.assertTrue(changed)
         for oi in changed:
@@ -75,7 +156,12 @@ class GrindFarAssetsTests(unittest.TestCase):
             if oi in changed:continue
             o=city.O.unpack_from(old,oh[7]+oi*32);self.assertEqual(o,city.O.unpack_from(new,nh[7]+oi*32))
             for bi in range(o[4],o[4]+o[5]):
-                b=city.B.unpack_from(old,oh[8]+bi*16);self.assertEqual(b,city.B.unpack_from(new,nh[8]+bi*16))
+                b=city.B.unpack_from(old,oh[8]+bi*16);actual=city.B.unpack_from(new,nh[8]+bi*16)
+                if bi in baked:
+                    self.assertEqual(b[0],baked[bi]['source_vertex_offset'])
+                    self.assertEqual(b[1:5]+(b[5]|4,),actual[1:])
+                else:
+                    self.assertEqual(b,actual)
                 self.assertEqual(old[oh[9]+b[0]*24:oh[9]+(b[0]+b[2])*24],new[nh[9]+b[0]*24:nh[9]+(b[0]+b[2])*24])
         for i in range(oh[1]):
             a=struct.unpack_from('<4H2I',old,oh[6]+i*16);b=struct.unpack_from('<4H2I',new,nh[6]+i*16)
@@ -91,16 +177,28 @@ class GrindFarAssetsTests(unittest.TestCase):
             for bi,k in surface['sources']:
                 owners=[o for o in report['objects'] if city.O.unpack_from(old,oh[7]+o['object']*32)[4]<=bi<sum(city.O.unpack_from(old,oh[7]+o['object']*32)[4:6])]
                 self.assertEqual(len(owners),1);self.assertEqual(owners[0]['record'],surface['record'])
+        retained={}
+        for surface in report['surfaces']:
+            for t in surface.get('retained',[]):retained.setdefault(tuple(t['source']),[]).append(t['vertices'])
+        def packed_vertex(v):
+            color=sum(int(round(v[2+k]))<<(8*k) for k in range(4))
+            return city.V.pack(*v[:2],color,*v[6:9])
         def triangles(data,header,object_index,original):
             o=city.O.unpack_from(data,header[7]+object_index*32);opaque=[];alpha=[]
             for bi in range(o[4],o[4]+o[5]):
                 b=city.B.unpack_from(data,header[8]+bi*16)
                 if not original and b[4]>=oh[1]:continue
+                vo,flags=b[0],b[5]
+                if not original and bi in baked:
+                    vo=baked[bi]['source_vertex_offset'];flags&=~4
                 ix=struct.unpack_from('<%dH'%b[3],data,header[10]+b[1]*2)
                 for k in range(0,len(ix),3):
-                    if original and (bi,k//3) in removed:continue
-                    packet=(b[4],b[5],tuple(data[header[9]+(b[0]+i)*24:header[9]+(b[0]+i+1)*24] for i in ix[k:k+3]))
-                    (alpha if b[5]&1 else opaque).append(packet)
+                    if original and (bi,k//3) in removed:
+                        for t in retained.get((bi,k//3),[]):
+                            (alpha if flags&1 else opaque).append((b[4],flags,tuple(packed_vertex(v) for v in t)))
+                        continue
+                    packet=(b[4],flags,tuple(data[header[9]+(vo+i)*24:header[9]+(vo+i+1)*24] for i in ix[k:k+3]))
+                    (alpha if flags&1 else opaque).append(packet)
             return Counter(opaque),alpha
         for oi in changed:self.assertEqual(triangles(old,oh,oi,True),triangles(new,nh,oi,False))
         for surface in report['surfaces']:
@@ -133,6 +231,44 @@ class GrindFarAssetsTests(unittest.TestCase):
         self.assertEqual(a[:3]+a[4:],b[:3]+b[4:])
         start=36+a[1]*24;end=start+a[2]*80+a[6]*a[7]*128
         self.assertEqual(old[start:end],new[start:end])
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
+    def test_clipped_facades_partition_original_alpha_and_keep_approved_surfaces(self):
+        work=Path(os.environ['JGR_TEST_FAR_PACKAGE']);assets=Path(os.environ['JGR_TEST_ASSETS'])
+        original=(assets/'stage6.jgs').read_bytes();h=city.H.unpack_from(original)
+        report=json.loads((work/'city/report.json').read_text());count=0
+        def source_triangle(source):
+            bi,k=source;b=city.B.unpack_from(original,h[8]+bi*16)
+            indices=struct.unpack_from('<3H',original,h[10]+(b[1]+k*3)*2)
+            return np.array([city.attrs(city.V.unpack_from(original,h[9]+(b[0]+i)*24)) for i in indices])
+        def area(v):
+            p=np.array(v)[:,6:9];return float(np.linalg.norm(np.cross(p[1]-p[0],p[2]-p[0]))/2)
+        for surface in report['surfaces']:
+            if not surface.get('clipped_alpha'):continue
+            count+=1;total=0.
+            for source in surface['sources']:
+                b=city.B.unpack_from(original,h[8]+source[0]*16)
+                if b[5]&1:total+=area(source_triangle(source))
+            retained_area=sum(area(t['vertices']) for t in surface['retained'])
+            self.assertAlmostEqual(total,retained_area+surface['covered_alpha_area']+
+                                   surface['discarded_roundoff_area'],delta=total*1e-7)
+            self.assertLess(surface['discarded_roundoff_area'],.25)
+            for t in surface['retained']:
+                src=source_triangle(t['source']);transform=np.vstack((src[:,6:9].T,np.ones(3)))
+                for vertex in t['vertices']:
+                    weights=np.linalg.lstsq(transform,[*vertex[6:9],1],rcond=None)[0]
+                    self.assertGreaterEqual(weights.min(),-1e-7)
+                    self.assertAlmostEqual(weights.sum(),1,places=7)
+                    np.testing.assert_allclose(weights@src,vertex,atol=1e-6)
+        if report['texture_budget']>=city.DEFAULT_TEXTURE_BUDGET:self.assertGreaterEqual(count,4)
+        reference=os.environ.get('JGR_TEST_CITY_REFERENCE')
+        if reference:
+            prior=json.loads((Path(reference)/'report.json').read_text())
+            by_sources={tuple(map(tuple,p['sources'])):p for p in report['surfaces']}
+            for p in prior['surfaces']:
+                q=by_sources[tuple(map(tuple,p['sources']))]
+                for key in ('record','owner','vertices','world_extent','normal','image_size','page'):
+                    self.assertEqual(p[key],q[key])
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
     def test_original_near_sign_geometry_and_live_updates_preserved(self):

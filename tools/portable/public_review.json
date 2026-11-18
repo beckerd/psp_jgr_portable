@@ -1774,13 +1774,13 @@
     },
     {
       "path": "psp/src/fps_profile.c",
-      "bytes": 18850,
-      "sha256": "b43b57b2f51104d234cf7e6486bacf069c8c6b839c59ea47406d3542154f6337"
+      "bytes": 19852,
+      "sha256": "8730986f93489a78e394c168055ab894c2b4a9bdff4dd8a9f40f9533d95f0d3c"
     },
     {
       "path": "psp/src/fps_profile.h",
-      "bytes": 11113,
-      "sha256": "2c5f40e317177b7463eddfd1d6a2e33d1654f5fee4be06ee05cc0c18dfb92b74"
+      "bytes": 11223,
+      "sha256": "55c4213f910a0e90cde6515e8373e12667f480f141925e8c059d20272fb035e0"
     },
     {
       "path": "psp/src/game_controls.h",
@@ -2164,8 +2164,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 560850,
-      "sha256": "d0b8db08e0dff12104f33056b5caf378c64593193ad09729ab22c8323e548ddd"
+      "bytes": 560921,
+      "sha256": "4dfdd010e9fb91f2627ab8e53b35167b0f5a0c2aa5daa706fdc31c3cdd8e3bb8"
     },
     {
       "path": "psp/src/me.c",
@@ -3489,8 +3489,8 @@
     },
     {
       "path": "psp/src/runtime_fps.inc",
-      "bytes": 23396,
-      "sha256": "dfff4631bbc0e986bf645988f21c1aa697dd7cf36bf0cdd4f7efcc4437fc1aa9"
+      "bytes": 23787,
+      "sha256": "a28713d41518ef9c0f917c4d754455e05e1f49ea57680a46d284abd2b660e907"
     },
     {
       "path": "psp/src/runtime_log.inc",
@@ -5799,8 +5799,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 116140,
-      "sha256": "6ca25bf5b8ea463a6215bc6e1bd9fdf4112555c46b1250006f5b2e468b3b5e2a"
+      "bytes": 116167,
+      "sha256": "0a6ef9f174b6e903036c1a64ee9e6ea4967f60963bc12f00de97283748002e29"
     },
     {
       "path": "psp/src/stage.h",
@@ -5869,8 +5869,8 @@
     },
     {
       "path": "psp/src/stage_grind_facade_residency.inc",
-      "bytes": 2362,
-      "sha256": "c74f082f9c81fbe150215e9f764295b1e5f1e930e93331b5ecd1a18cd3c213c5"
+      "bytes": 3544,
+      "sha256": "5720c1b0b15586eeca677de01d85a5686cc64615484d0a0a155bdc78caae7e7a"
     },
     {
       "path": "psp/src/stage_instances.inc",
@@ -5914,8 +5914,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "bytes": 41061,
-      "sha256": "af7fa474af6bfb92abb5eebac3696a97095fb41c9707664cec04f2a5fa193eee"
+      "bytes": 41157,
+      "sha256": "e4740acce11de0ff2cde1f5fb38e8ffb0e73c0638cc2c2780eba9616b50219e2"
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -6194,8 +6194,8 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "bytes": 9991,
-      "sha256": "e206a79bc3cd9889018940b2f89dc5eacedc58691e9518f9aebf3e4fd9660ef7"
+      "bytes": 10644,
+      "sha256": "5076aaa048214f20a239c28b7a34b942dfd93f4c73ebee4a73f9d10a5606bbcc"
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -6479,8 +6479,8 @@
     },
     {
       "path": "psp/tests/stage_far_batch.c",
-      "bytes": 9835,
-      "sha256": "3a2cde88069bfc269f05882308829a86799e3c855f720f98c8803535a13c8141"
+      "bytes": 9826,
+      "sha256": "0c4bdbfe89084e0b972a961f16658f97d4df6274da0d1f2950690b9d36a04bbb"
     },
     {
       "path": "psp/tests/stage_gpu_focus.c",
@@ -7074,8 +7074,8 @@
     },
     {
       "path": "tools/portable/grind_far_surfaces.py",
-      "bytes": 10739,
-      "sha256": "9c8ddcc24b1454a31949a945f0b48b4c2d200f8c86650387ca7919adb238eb80"
+      "bytes": 17604,
+      "sha256": "8a7d5895df8df103d200d6fc81847ed817cb0e0868e9dece46d287ecba31dd3a"
     },
     {
       "path": "tools/portable/grind_lighting.txt",
@@ -7096,6 +7096,11 @@
       "path": "tools/portable/grind_signs.txt",
       "bytes": 15146,
       "sha256": "59fd77266ac310854f15f7f245e95b10d435a8f3551cc81fd125eac29a29fec2"
+    },
+    {
+      "path": "tools/portable/grind_window_shading.py",
+      "bytes": 3792,
+      "sha256": "15b6d2031021ed7b4b595c3fb645ff847bc8e6e3c780de19ab1306dd475b02d9"
     },
     {
       "path": "tools/portable/install_plan.py",
@@ -7239,8 +7244,8 @@
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
-      "bytes": 14690,
-      "sha256": "addb62351a194b9fc65f293341ddc55f445438a80c1cca1f46cef051ab1bab00"
+      "bytes": 17211,
+      "sha256": "ef40885b5c2564dce10bd950e1b03cb80b9dadeaea8c93ff8f326d1dd5c1e4ee"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
@@ -7525,7 +7530,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 524654,
-      "sha256": "e3fefdd3231606c87f3cac8c41337266e2668b12860da1e3d17e9fd863657841"
+      "sha256": "9bb9619597df55112243d1509f7bb4bb5db17478b026e2d684e4acb9659d073b"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -7719,8 +7724,8 @@
     },
     {
       "path": "tools/portable/test_grind_far_assets.py",
-      "bytes": 12352,
-      "sha256": "50d754c047f27644187896687dc2b91d72ee342586d58d29c672ebd5c8d62820"
+      "bytes": 20840,
+      "sha256": "51340221f132e9a23b8bc9aeddd958df91a75fb8d923de25bae58a0bbf46016a"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
@@ -7741,6 +7746,11 @@
       "path": "tools/portable/test_grind_signs.py",
       "bytes": 8721,
       "sha256": "19bcb3bfc41a5d101070f5582d7764bea9e082061e338ae12fe6d20b7057a754"
+    },
+    {
+      "path": "tools/portable/test_grind_window_shading.py",
+      "bytes": 1842,
+      "sha256": "65af467047635889573f4fe7a8a4408b4934be1c0ed3ede493a177531db21325"
     },
     {
       "path": "tools/portable/test_indexed.py",

@@ -173,6 +173,8 @@ void fps_profile_submit(void);
 void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank);
 void fps_profile_break(void);
 void fps_profile_summary(unsigned stage,FpsFrameSummary *out);
+void fps_profile_grind_zone(int zone);
+unsigned fps_profile_zone_summary(unsigned zone,FpsFrameSummary *out);
 #else
 static inline void fps_profile_frame_begin(uint32_t n){(void)n;}
 static inline void fps_profile_gameplay(unsigned s,int a){(void)s;(void)a;}
