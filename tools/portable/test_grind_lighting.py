@@ -31,6 +31,24 @@ int city(const char *gdi,const char *folder,const char *geometry,const char *own
 '''
 
 
+def color_matches(packed, source):
+    red, green, blue, alpha, tolerance = source
+    return packed >> 24 == alpha and all(
+        abs(((packed >> shift) & 255) - channel) <= tolerance
+        for shift, channel in ((0, red), (8, green), (16, blue))
+    )
+
+
+def collapsed_face_colors(corners, candidates):
+    # Far prop corners keep their UVs and lighting. The four-unit collapse
+    # limit includes a small allowance for positions rounded to 0.001.
+    for face in candidates:
+        if all(math.dist(position, source_position) <= 4.002 and color_matches(packed, source_color)
+               for (_, packed, *position), (_, source_position, source_color) in zip(corners, face)):
+            return [source_color for _, _, source_color in face]
+    return None
+
+
 class GrindLighting(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -86,7 +104,8 @@ class GrindLighting(unittest.TestCase):
     def test_original_near_far_vertex_lighting(self):
         """Match every drawn vertex to independently decoded source normals.
 
-        Source positions locate candidate normals at hard edges. Allow one
+        Source positions locate candidate normals at hard edges. Simplified far
+        props keep source UVs and shading when an endpoint moves. Allow one
         channel unit for host arithmetic at quantization boundaries; authored
         vertex colors and ignore-light surfaces must match exactly.
         """
@@ -133,6 +152,8 @@ class GrindLighting(unittest.TestCase):
                     if not roots or not objects:
                         continue
                     expected = collections.defaultdict(set)
+                    simplified = lod == 1 and tag == 'IT' and record['pid'] not in (4, 5)
+                    source_triangles = collections.defaultdict(list)
                     root = s.words(roots + record['pid'] * 4)[0]
                     matrix = sr.placement_for(6, tag, record['pid'], record['pos'], record['ang'], record)
                     for node, m in sr.tree(s, root, matrix):
@@ -143,7 +164,8 @@ class GrindLighting(unittest.TestCase):
                             continue
                         vertices = nl.parse_vlist(s.image, vl - sr.EB)
                         for texture, flags, material, triangle in nl.parse_plist(s.image, pl - sr.EB):
-                            for index, _ in triangle:
+                            corners = []
+                            for index, uv in triangle:
                                 if index not in vertices:
                                     continue
                                 pos, normal, color = vertices[index]
@@ -161,17 +183,37 @@ class GrindLighting(unittest.TestCase):
                                 # JGS stores binary32 positions; round after that
                                 # conversion, including halfway decimal cases.
                                 position = tuple(round(x, 3) for x in struct.unpack('<3f', struct.pack('<3f', *nl.xform(m, pos))))
-                                expected[position].add((*channels, base >> 24, int(lit)))
+                                rgba = (*channels, base >> 24, int(lit))
+                                expected[position].add(rgba)
+                                if simplified:
+                                    corners.append((struct.pack('<2f', *uv), position, rgba))
+                            if simplified and len(corners) == 3:
+                                key = (texture == 0xffff, tuple(c[0] for c in corners))
+                                source_triangles[key].append(corners)
                     for obj in range(first, first + objects):
                         fb, nb = struct.unpack_from('<2I', g, oo + obj*32 + 16)
                         for batch in range(fb, fb + nb):
-                            vo, io, nv, ni, _, _ = struct.unpack_from('<II4H', g, ob + batch*16)
-                            ids = set(struct.unpack_from('<' + 'H'*ni, g, oi + io*2))
+                            vo, io, nv, ni, _, flags = struct.unpack_from('<II4H', g, ob + batch*16)
+                            indices = struct.unpack_from('<' + 'H'*ni, g, oi + io*2)
+                            ids = set(indices)
+                            moved = collections.defaultdict(set)
+                            if simplified:
+                                # Compare each surviving face to a single original face. Endpoints
+                                # may move up to four world units, with UVs and colors still
+                                # attached to their original corners (portable_mesh_lod.h).
+                                for start in range(0, ni, 3):
+                                    face = indices[start:start+3]
+                                    corners = [struct.unpack_from('<8sI3f', g, ov + (vo+i)*24) for i in face]
+                                    key = (bool(flags & 4), tuple(c[0] for c in corners))
+                                    colors = collapsed_face_colors(corners, source_triangles[key])
+                                    self.assertIsNotNone(colors, ('Far face lost its source colors or UVs', obj, batch, start))
+                                    for index, color in zip(face, colors):
+                                        moved[index].add(color)
                             for index in ids:
                                 _, _, color, x, y, z = struct.unpack_from('<2fI3f', g, ov + (vo+index)*24)
                                 actual = tuple((color >> (k*8)) & 255 for k in range(4))
-                                candidates = expected[tuple(round(v, 3) for v in (x, y, z))]
-                                matches = [c for c in candidates if actual[3] == c[3] and all(abs(actual[k]-c[k]) <= c[4] for k in range(3))]
+                                candidates = moved[index] if simplified else expected[tuple(round(v, 3) for v in (x, y, z))]
+                                matches = [c for c in candidates if color_matches(color, c)]
                                 self.assertTrue(matches, (hex(record['address']), lod, obj, batch, index, (x,y,z), actual, candidates, sorted(expected, key=lambda p: math.dist(p,(x,y,z)))[:2]))
                                 checked['vertices'] += 1
                                 checked['lit' if any(c[4] for c in matches) else 'unlit'] += 1

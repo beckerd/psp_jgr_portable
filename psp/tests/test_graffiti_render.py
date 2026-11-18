@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GraffitiRender(unittest.TestCase):
-    def fixture(self, name, use_assets=False, asset_names=None):
+    def fixture(self, name, use_assets=False, asset_names=None, extra_sources=()):
         with tempfile.TemporaryDirectory(prefix="jgr-paint-") as tmp:
             tmp = Path(tmp)
             stub = (ROOT / "psp/tests/render_stubs/pspgu.h").read_text()
@@ -24,7 +24,7 @@ class GraffitiRender(unittest.TestCase):
                    "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-DJGR_PORTABLE_ASSETS=1",
                    "-DJGR_DIAGNOSTICS=0", "-I" + str(tmp), "-Ipsp/tests/render_stubs", "-Ipsp/tests/stubs",
                    "-Ipsp/src", "-Ipsp/tests", f"psp/tests/{name}.c", "psp/src/charpose.c", "psp/src/object_graffiti.c",
-                   dead, "-lm", "-o", str(exe)]
+                   *extra_sources, dead, "-lm", "-o", str(exe)]
             subprocess.run(cmd, cwd=ROOT, check=True)
             assets = os.environ.get("JGR_TEST_ASSETS")
             args = [str(Path(assets) / f"walltags{i}.bin") for i in (1, 2, 3, 5, 6)] if assets and use_assets else []
@@ -38,6 +38,13 @@ class GraffitiRender(unittest.TestCase):
 
     def test_attached_paint_moving_camera_and_animation_bounds(self):
         self.fixture('graffiti_bounds')
+
+    def test_bubble_binds_selected_art_dimensions(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared game assets')
+        self.fixture('spray_bubble_binding',
+                     asset_names=['spray_bubble.jsd', 'grf/s00.bin', 'grf/m00.bin', 'grf/l00.bin'],
+                     extra_sources=['psp/src/source_data_bubble.c', 'psp/src/source_data_io.c'])
 
     def test_actual_attached_and_final_templates(self):
         if not os.environ.get('JGR_TEST_ASSETS'):

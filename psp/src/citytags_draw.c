@@ -120,7 +120,7 @@ static void citytags_draw_textures(const CityTags *tags,const Graffiti *g,const 
 {
     if(!g || tags->count!=(unsigned)g->n || !tags->mesh || !tags->mask ||
        !tags->art[0] || !tags->art[1] || !tags->art[2])return;
-    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
+    graffiti_model_identity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
     /* Authored paint can sit only .03 units ahead of its wall (Shibuya's
        uphill gate). That separation is below one 16-bit depth step at
        road distance. Bias only the paint by two depth-buffer units; the

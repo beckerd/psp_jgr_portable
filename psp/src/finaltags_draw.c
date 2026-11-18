@@ -37,7 +37,7 @@ typedef struct {float u,v;unsigned colour;float x,y,z;} TagVertex;
 void finaltags_draw(const FinalTags *tags,const Graffiti *g,const FinalTagArt *art)
 {
     if(!g || g->n!=5 || !art->small || !art->large || !art->mask)return;
-    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
+    graffiti_model_identity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
     sceGuDepthOffset(GE_DECAL_DEPTH_BIAS);
     GraffitiMaterial state={0};
     for(unsigned i=0;i<5;i++) {

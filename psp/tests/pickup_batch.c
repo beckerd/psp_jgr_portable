@@ -14,6 +14,9 @@ static void pickup_count_prepared(const CharSampleCursor *sample,unsigned bone,C
 #define chars_sample_prepared pickup_count_prepared
 #endif
 static void sceKernelDcacheWritebackAll(void){}
+#if !JGR_TEST_PROP_ME
+static void sceKernelDcacheWritebackRange(const void *p,unsigned bytes){(void)p;(void)bytes;}
+#endif
 #include "charanim.c"
 #include "charanim_scope.h"
 #include "graffiti.h"

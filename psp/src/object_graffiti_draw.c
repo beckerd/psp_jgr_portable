@@ -66,7 +66,7 @@ static void draw_actor(const GfoObject *o,const unsigned short *texture,const Ch
     if(completed) {
         chars_pose_mesh_matrices(&bank,&ch,pose,root,mats);
     } else chars_mesh_matrices(&bank,&ch,mi,frame,root,mats);
-    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
+    graffiti_model_identity();
     sceGuEnable(GU_TEXTURE_2D);sceGuTexMode(GU_PSM_4444,0,0,0);
     sceGuTexImage(0,128,128,128,texture);sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
     sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_CLAMP,GU_CLAMP);

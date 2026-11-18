@@ -1,5 +1,7 @@
 #include "ge_submit.h"
+#include "graffiti_texture_size.h"
 #include "spray_bubble.h"
+#include "graffiti_render.h"
 #include <pspgu.h>
 #include <pspgum.h>
 #include <math.h>
@@ -26,7 +28,8 @@ void spray_bubble_draw(const SprayBubble *b,const unsigned short *const art[3],c
     for(int r=0;r<3;r++){double n=(double)view[r*4]*b->head[0];n+=(double)view[r*4+1]*b->head[1];n+=(double)view[r*4+2]*b->head[2];n+=view[r*4+3];head[r]=(float)n;}
     if(head[2]>=-5 || head[0]*head[0]+head[1]*head[1]+head[2]*head[2]>500.f*500.f)return;
     const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};bubble_view(identity);
-    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
+    graffiti_model_identity();
+    sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
     /* 02f314 leaves projected XY alone but replaces reciprocal Z with
        -1/(head_source_z-2). PSP view uses the opposite Z convention. */
     float depth=head[2]+2;
@@ -39,8 +42,10 @@ void spray_bubble_draw(const SprayBubble *b,const unsigned short *const art[3],c
         sceGuDisable(GU_CULL_FACE);
         if(batch->texture==65535)sceGuDisable(GU_TEXTURE_2D);
         else {
-            unsigned width=128u<<kind;sceGuEnable(GU_TEXTURE_2D);
-            sceGuTexMode(GU_PSM_4444,0,0,0);sceGuTexImage(0,width,128,width,art[kind]);
+            unsigned width=graffiti_texture_width(kind);
+            sceGuEnable(GU_TEXTURE_2D);
+            sceGuTexMode(GU_PSM_4444,0,0,0);
+            sceGuTexImage(0,width,graffiti_texture_height(kind),width,art[kind]);
             sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
         }
         BubbleVertex *out=sceGuGetMemory(batch->count*sizeof *out);

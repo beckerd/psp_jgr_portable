@@ -180,18 +180,37 @@ int check_visibility(const char *path){
                     h=struct.unpack('<4s16I',header);count,offset=h[6],h[13]
                 elif magic==b'JGS1':
                     h=struct.unpack_from('<4s11I',header);count,offset=h[1],h[6]
-                elif magic==b'FNT2':dimensions=[struct.unpack_from('<2I',header,4)]
+                elif magic==b'FNT2':
+                    width,height=struct.unpack_from('<2I',header,4)
+                    self.assertEqual(path.stat().st_size,24+64+width*height//2,path.name)
+                    dimensions=[(width,height)]
                 elif magic==b'TEX1':
                     count=struct.unpack_from('<I',header,4)[0];offset=8
                     for _ in range(count):
                         stream.seek(offset);size=struct.unpack('<2H',stream.read(4));dimensions.append(size)
                         offset+=4+size[0]*size[1]*2
+                    self.assertEqual(offset,path.stat().st_size,path.name)
                 else:continue
                 if magic.startswith((b'JGC',b'JGS')):
                     stream.seek(offset);table=stream.read(count*16)
-                    dimensions=[struct.unpack_from('<2H',table,i*16) for i in range(count)]
+                    # Both model formats bind swizzled T8 and a 256-entry RGBA CLUT.
+                    # An inflated row stride can run into another texture inside the bank.
+                    spans=set()
+                    for i in range(count):
+                        w,h,_,_,clut,pixels=struct.unpack_from('<4H2I',table,i*16)
+                        dimensions.append((w,h))
+                        self.assertTrue(w>=16 and h>=8,(path.name,i,w,h))
+                        self.assertEqual((clut|pixels)&15,0,(path.name,i))
+                        self.assertLessEqual(clut+1024,pixels,(path.name,i))
+                        spans.update(((clut,clut+1024),(pixels,pixels+w*h)))
+                    previous_end=offset+len(table)
+                    for start,end in sorted(spans):
+                        self.assertLessEqual(previous_end,start,path.name)
+                        previous_end=end
+                    self.assertLessEqual(previous_end,path.stat().st_size,path.name)
                 for i,(width,height) in enumerate(dimensions):
                     limit=512 if path.name in atlases else 256
+                    self.assertFalse((width&(width-1)) or (height&(height-1)),(path.name,i,width,height))
                     self.assertTrue(0<width<=limit and 0<height<=limit,(path.name,i,width,height))
                     checked+=1
         movie=(Path(supplied)/'movie01.jgc').read_bytes()

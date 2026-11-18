@@ -3,6 +3,9 @@
 #include "charanim.h"
 /* Render helpers added for the Shibuya frame-rate work (2026-10). Kept out
    of charanim.h so the native replay source identity stays unchanged. */
+/* Camera-space normal light for PVR intensity-coloured HUD meshes.
+   Use PSP view coordinates and close the scope with NULL. */
+void chars_hud_normal_lighting(const CharLight *light);
 /* One GU state setup for a run of draws from one bank (the pedestrian loop). */
 void chars_actor_scope_begin(const Chars *bank);
 void chars_actor_scope_end(void);

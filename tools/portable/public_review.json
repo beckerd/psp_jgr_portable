@@ -1154,8 +1154,8 @@
     },
     {
       "path": "psp/src/char_arrow.inc",
-      "bytes": 8708,
-      "sha256": "a635ba1c76d008cb02217413be63a68b6042b08130b3fbec578e824df8995378"
+      "bytes": 9669,
+      "sha256": "fcf72774cd595bc7cfaa923674887e672b1caef7591c4f68cb53c206c5e0eebe"
     },
     {
       "path": "psp/src/char_batch_owners.inc",
@@ -1169,8 +1169,8 @@
     },
     {
       "path": "psp/src/char_final_cel_packet.inc",
-      "bytes": 8937,
-      "sha256": "48b1a0dc9043923f7e361633aafa9a6327912c45e66fb8b951d0aad1ff29d024"
+      "bytes": 8935,
+      "sha256": "faeada855cdf37abad5dd6933802b209d428612a5aa7b34cbe30b1b50cdc52c4"
     },
     {
       "path": "psp/src/char_final_floor_bounds.inc",
@@ -1179,18 +1179,18 @@
     },
     {
       "path": "psp/src/char_final_ge_normal.inc",
-      "bytes": 10925,
-      "sha256": "de121477af21bcd0653d35da08492deff4e0922b133ea9f6820680615060bf7d"
+      "bytes": 10923,
+      "sha256": "15a0ce44286c77a8821896953b566748deed8c39a39299560dcaadb23e115c00"
     },
     {
       "path": "psp/src/char_final_indexed.inc",
-      "bytes": 11927,
-      "sha256": "3e3d558bd10215d2141e1deb92a1ac91011a2719ff54d720ecc35a54d7787f7b"
+      "bytes": 11923,
+      "sha256": "1a40bddc5f88d5d409d819dcd9cf2c0965c985a32fa5ea538da837d519e8ce09"
     },
     {
       "path": "psp/src/char_final_vertex.inc",
-      "bytes": 14833,
-      "sha256": "51e4363ba510a26516aa28f0199e68cac9975ee440cbb586ec16b769ceee9f47"
+      "bytes": 14831,
+      "sha256": "45979249ea9a5b7eb867c5f26b08757057dfe00911c6093ee970868016901a96"
     },
     {
       "path": "psp/src/char_grind_static.inc",
@@ -1214,8 +1214,8 @@
     },
     {
       "path": "psp/src/char_material_cache.inc",
-      "bytes": 11789,
-      "sha256": "afa0bf44a0f39e5b26c4b00d59213a8bf12d388c49053124fb53d97c688d4c44"
+      "bytes": 11787,
+      "sha256": "553e34b36be8e971d9ef4e4cd0cedff522f9daf0b8532c8822bcaacf05d20edc"
     },
     {
       "path": "psp/src/char_material_instance.inc",
@@ -1239,8 +1239,8 @@
     },
     {
       "path": "psp/src/char_ped_shared.inc",
-      "bytes": 35360,
-      "sha256": "894c1bf25bd71aa912843208dac8a077772b403ceee4638c361feeb10bb53159"
+      "bytes": 26465,
+      "sha256": "61d61d46cc3fe04f2353194b6485a5cccd0753135e2720de4cd2f5938fad1eff"
     },
     {
       "path": "psp/src/char_preparation.inc",
@@ -1274,8 +1274,8 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 136665,
-      "sha256": "f4d63702affa77c343414045d0c054c39374219415e5548a65a80515c1eefd49"
+      "bytes": 137030,
+      "sha256": "ab2c8544d91db1de803a464719040a4502735acad1ca10932089335bf31b2b3f"
     },
     {
       "path": "psp/src/charanim.h",
@@ -1284,8 +1284,8 @@
     },
     {
       "path": "psp/src/charanim_scope.h",
-      "bytes": 1032,
-      "sha256": "d8d8517e5382c4bd005d51b41123c6d76978fbdab76abc67b26af513d4299ead"
+      "bytes": 2768,
+      "sha256": "738a50c2f9afe9e780c7ab622d240f7437fcf348918137f405680354c3cfed24"
     },
     {
       "path": "psp/src/charpose.c",
@@ -1344,8 +1344,8 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "bytes": 9703,
-      "sha256": "67e961553cd9f4c0cef42befff250437158913b303ba9571eefaa7f045d43df7"
+      "bytes": 9681,
+      "sha256": "71e2dc2949eec2e0d7a17eda6e642299df56e050f427b1fd5a575e231d415d49"
     },
     {
       "path": "psp/src/clip_math.h",
@@ -1624,8 +1624,8 @@
     },
     {
       "path": "psp/src/failure_hud_draw.c",
-      "bytes": 7772,
-      "sha256": "ad369f78cb4dd2370c2c302ac1592db2752c45dcd8a0b85da9bbd7e6758a988d"
+      "bytes": 7988,
+      "sha256": "ca4542f65748921f2a5e76f1d08005a6d643d000caa0e3149a59bc2c8eeb082f"
     },
     {
       "path": "psp/src/failure_hud_draw.h",
@@ -1734,8 +1734,8 @@
     },
     {
       "path": "psp/src/finaltags_draw.c",
-      "bytes": 4315,
-      "sha256": "67c3f6883ba1a088701a4cfac48d8e9eca1ea53e4dab49a5baea86bd33fcde56"
+      "bytes": 4293,
+      "sha256": "4e25b31bc53feacca4a8802af894c76e279628502e760273452b7139fd819291"
     },
     {
       "path": "psp/src/finish_hud.c",
@@ -2349,8 +2349,8 @@
     },
     {
       "path": "psp/src/object_graffiti_draw.c",
-      "bytes": 4147,
-      "sha256": "0c20e1b51cf2e5789ba4a54e5338b836d5558f58813f373094a0a6947755b423"
+      "bytes": 5994,
+      "sha256": "2c3a18f9f3ddd3cd61197c8809e59faf6f15e23e5e2c0a3bc1f367d48ed33932"
     },
     {
       "path": "psp/src/object_graffiti_pose.h",
@@ -5844,8 +5844,8 @@
     },
     {
       "path": "psp/src/spray_bubble.c",
-      "bytes": 3037,
-      "sha256": "90637acde8c92be1141875732789b075aeeb96d56ccd01fac2bef6eaadd47274"
+      "bytes": 3154,
+      "sha256": "f58b7e091e8c3d9575e7d067d0bdcecbc98d615b8a3f0d21d08b04e25e7ad388"
     },
     {
       "path": "psp/src/spray_bubble.h",
@@ -6314,8 +6314,8 @@
     },
     {
       "path": "psp/tests/graffiti_render.c",
-      "bytes": 17680,
-      "sha256": "790632b91cf4e362a6a1f725d5091c9ed0c2f3dabc67f5270f8bd2cea5522bb5"
+      "bytes": 17939,
+      "sha256": "ecb125b9d134d72730bdf53c992fb7941dda53ec479b52fbe41ce8b658a82f85"
     },
     {
       "path": "psp/tests/graffiti_special.c",
@@ -6573,6 +6573,11 @@
       "bytes": 13387
     },
     {
+      "path": "psp/tests/spray_bubble_binding.c",
+      "bytes": 2370,
+      "sha256": "52476fd44e2d16f66f1b01dfd861b5672d807e7430b2ac42522e116f8f0bccc7"
+    },
+    {
       "path": "psp/tests/stage_authored_mesh.c",
       "bytes": 4444,
       "sha256": "b2e2018d0ffb5c8b3c3a5ee9e58337f4b39649a39af128b3a0f0eb584a4578dc"
@@ -6664,8 +6669,8 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "bytes": 10741,
-      "sha256": "125a546ad48cca645965476a73190d47b4b17496b5dfd5bda72dadea3c237b2c"
+      "bytes": 11979,
+      "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526"
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -7655,7 +7660,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 530665,
-      "sha256": "df84d5503b713c8927ae4f7826cc94977ade785a8e7ba810829904858b0af3e7"
+      "sha256": "cc66194d0aca7becdb50f4ba8ad59bf34910d3518c4182da17590e02236ecd29"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -7854,8 +7859,8 @@
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
-      "bytes": 10294,
-      "sha256": "65664e79c95cd07a998650cf04b68dd22578b36b0c583718c02de903d9009a29"
+      "bytes": 12871,
+      "sha256": "f72816273b6aec68c5ae3f6d4178b677b481932fb49692ebb19064d40ab6d01d"
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",

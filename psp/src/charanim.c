@@ -643,7 +643,7 @@ static unsigned recovery_colour(unsigned colour)
         ((unsigned)recovery_sub[(colour>>8)&255]<<8)|((unsigned)recovery_add[(colour>>16)&255]<<16);
 }
 static int event_actor_material;
-static int spray_hud_lighting;
+static const CharLight *hud_normal_light;
 static const CharLight *scene_light[2];
 static int material_uv_texture=-1;
 static float material_uv_u,material_uv_v;
@@ -751,7 +751,13 @@ static float cel_boundary_value(unsigned index)
 #endif
 }
 void chars_final_lighting(int enabled){source_lighting_enabled=enabled;}
-void chars_spray_hud_lighting(int enabled){spray_hud_lighting=enabled;}
+void chars_hud_normal_lighting(const CharLight *light){hud_normal_light=light;}
+void chars_spray_hud_lighting(int enabled)
+{
+    /* 04165c uses a forward light (+Z in Ninja, -Z in the PSP HUD view). */
+    static const CharLight cue={{0,0,-1},1,.5f,{0xffffffff,0},1};
+    chars_hud_normal_lighting(enabled ? &cue:NULL);
+}
 void chars_environment_view(const float *view){memcpy(environment_view,view,sizeof environment_view);}
 
 #include "char_material_cache.inc"
@@ -788,7 +794,7 @@ static int static_cache_slot(const Chars *c,const JgcChar *ch,const JgcBatch *b)
 {
     if(!static_cache_active || static_cache_bank!=c || skin_batch_bone>=ch->nbones)return -1;
     if(!(static_cache_bones[skin_batch_bone>>3]&(1u<<(skin_batch_bone&7))))return -1;
-    if(c->vert_stride!=40 || c->lighting || (b->flags&2048) || recovery_active || event_actor_material || spray_hud_lighting ||
+    if(c->vert_stride!=40 || c->lighting || (b->flags&2048) || recovery_active || event_actor_material || hud_normal_light ||
        source_lighting_enabled || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f)return -1;
     if(scene_light[0] && !(b->flags&8) && ((b->flags>>12)&3)==2)return -1; /* cel batches carry per-vertex sides */
     unsigned slot=(unsigned)(b-c->batch);
@@ -871,24 +877,22 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
     const unsigned char *vertices=chars_batch_vertices(c,b);
     DrawVert *dst = b->n_vert<=CHAR_CPU_SKIN_VERTICES ? cached_skin_vertices:sceGuGetMemory(b->n_vert*sizeof *dst);
     int lighting=source_lighting_enabled && c->vert_stride==40 && !(b->flags&8) ? (b->flags>>12)&3:0;
-    /* Mode 7 -> 234fc6/23471e consumes prelit vertex-cache intensity;
-       unlike mode 2, it does not bypass lighting for strip bit 0.
-       The white reverse faces are intentionally shaded into black. */
-    if(spray_hud_lighting && c->vert_stride==40)lighting=1;
     const PlayerLightVertex *retained=c->lighting ? c->lighting+b->vert_off:NULL;
     if(source_lighting_enabled && retained && b->n_vert && !(b->flags&8))lighting=retained[0].flags&3;
     if(scene_light[0] && c->vert_stride==40 && !(b->flags&8))lighting=(b->flags>>12)&3;
     if(lighting && event_actor_material)lighting=2; /* 0cc7c8: primary typed body uses mode 0. */
+    /* 23471e consumes the vertex-cache intensity for the cue and rank
+       strips even when their strip bit 0 is set. */
+    if(hud_normal_light && c->vert_stride==40)lighting=1;
     cel_values=lighting==2 ? (b->n_vert<=CHAR_CPU_SKIN_VERTICES ? cpu_cel_values:sceGuGetMemory(b->n_vert*sizeof(float))):NULL;
     float direction[3]={.09f,.84f,-.01f},local_light[3]={0};unsigned light_bone=~0u;
     if(lighting==2){direction[0]=-.01f;direction[1]=-.6f;direction[2]=.04f;}
-    else if(spray_hud_lighting){direction[0]=direction[1]=0;direction[2]=1;}
-    else if(lighting) {float length=sqrtf((direction[0]*direction[0]+direction[1]*direction[1])+direction[2]*direction[2]);for(int k=0;k<3;k++)direction[k]/=length;}
-    const CharLight *light=lighting ? scene_light[lighting==2]:NULL;
+    else if(lighting && !hud_normal_light) {float length=sqrtf((direction[0]*direction[0]+direction[1]*direction[1])+direction[2]*direction[2]);for(int k=0;k<3;k++)direction[k]/=length;}
+    const CharLight *light=hud_normal_light ? hud_normal_light:lighting ? scene_light[lighting==2]:NULL;
     if(light){memcpy(direction,light->direction,12);if(lighting!=2 && !light->raw_direction){float n=sqrtf(direction[0]*direction[0]+direction[1]*direction[1]+direction[2]*direction[2]);if(n>0)for(int j=0;j<3;j++)direction[j]/=n;}}
-    float diffuse=light ? light->diffuse:lighting==2 || spray_hud_lighting ? 1.f:.95f;
-    float ambient=light ? light->ambient:lighting==2 ? 0.f:spray_hud_lighting ? .5f:.73f;
-    float rgb[3]={spray_hud_lighting ? 1.f:.64f,spray_hud_lighting ? 1.f:.83f,1.f};
+    float diffuse=light ? light->diffuse:lighting==2 ? 1.f:.95f;
+    float ambient=light ? light->ambient:lighting==2 ? 0.f:.73f;
+    float rgb[3]={.64f,.83f,1.f};
     if(light)for(int j=0;j<3;j++)rgb[j]=((light->color[0]>>(16-j*8))&255)/255.f;
     SourceNormalPalette normal_palette;
     if(lighting && lighting!=2 && !recovery_active)source_normal_palette_begin(&normal_palette,rgb,ambient);
@@ -905,7 +909,7 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
     const FinalIndexedPlan *estimate_plan=c->indexed_prepare;
     int retain_estimate=final_cel_estimate_enabled && lighting==2 && estimate_plan &&
         estimate_plan->header==c->h && !retained && !recovery_active && !event_actor_material &&
-        !spray_hud_lighting && !scene_light[0] && !scene_light[1] && !(b->flags&2048) &&
+        !hud_normal_light && !scene_light[0] && !scene_light[1] && !(b->flags&2048) &&
         hud_reciprocal_scale==1.f && hud_depth_shift==0.f;
 #if JGR_FINAL_CEL_RESOLVED_PREPASS
     cel_prepared_all_resolved=final_cel_resolved_prepass_enabled && retain_estimate;
@@ -960,6 +964,10 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
                 cel_values[i]=source_light_cel_side(local_light,n,diffuse,ambient);
 #endif
             }
+            /* The HUD emitters supply a PVR face colour and a separate vertex
+               intensity. Saturation happens before their product. */
+            else if(hud_normal_light)dst[i].color=source_light_colour(material,rgb,
+                fminf(1.f,source_light_value(local_light,n,diffuse,ambient,0)));
             else dst[i].color=recovery_active ?
                 source_light_colour_offset(material,rgb,source_light_value(local_light,n,diffuse,ambient,0),recovery_offset):
                 source_light_normal_colour_cached(material,&normal_palette,local_light,n,diffuse);
@@ -1082,7 +1090,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     int final_unlit=final_indexed_ge_unlit(c,b);
     if(c->vert_stride<28 || !b->n_vert || background_planes || material_planes ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || (b->flags&2048) ||
-       (c->vert_stride==40 && (spray_hud_lighting ||
+       (c->vert_stride==40 && (hud_normal_light ||
           (!(b->flags&8) && ((b->flags>>12)&3) && (source_lighting_enabled || scene_light[0]) && !final_unlit))) ||
        (source_lighting_enabled && c->lighting && !(b->flags&8)))return 0;
     unsigned started=render_clock();

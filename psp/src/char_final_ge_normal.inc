@@ -109,7 +109,7 @@ static int final_ge_normal_draw(Chars *c,const JgcChar *ch,const JgcBatch *b,flo
 {
     const FinalIndexedPlan *plan=c->indexed_prepare;
     if(!final_ge_normal_enabled || !plan || plan->header!=c->h || c->vert_stride!=40 || c->lighting ||
-       !source_lighting_enabled || recovery_active || event_actor_material || spray_hud_lighting ||
+       !source_lighting_enabled || recovery_active || event_actor_material || hud_normal_light ||
        scene_light[0] || scene_light[1] || fade_active || ped_packet_scope || background_planes || material_planes ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || c->motion_owner || !c->batch_owner_offsets ||
        !ch->nbones || ch->nbones>CHAR_RENDER_MAX_BONES)return 0;

@@ -33,8 +33,35 @@ static void check_material(Chars *c)
         assert(after<=before);old_calls+=before;new_calls+=after;cases++;
     }
 }
+static void check_spray_hud_light(void)
+{
+    Fixture f;Chars c={0};synthetic(&c,&f);
+    struct {SkinVert v;float n[3];} vertices[3]={0};
+    for(unsigned i=0;i<3;i++) {
+        vertices[i].v.color=i ? 0xff00b200:0xffffffff;
+        vertices[i].v.pad=1;
+        vertices[i].n[2]=i==2 ? -1.f:1.f;
+    }
+    c.verts=vertices;c.vert_stride=sizeof vertices[0];
+    f.batch[0].flags=0x1008;
+    float model[1][16];m_ident(model[0]);
+    /* An active world light must survive the HUD draw without tinting it. */
+    CharLight city={{1,0,0},1,.25f,{0xffff0000,0},0};
+    chars_scene_lighting(&city,NULL);
+    chars_spray_hud_lighting(1);
+    DrawVert *v=skin_batch(&c,c.chars,c.batch,model);
+    assert(v[0].color==0xffffffff && v[1].color==0xff00b200 && v[2].color==0xff005900);
+    chars_spray_hud_lighting(0);
+    CharLight dim_rank={{1,-1,-1},.5f,.5f,{0xffffffff,0},1};
+    model[0][0]=model[0][5]=model[0][10]=.025f;
+    chars_hud_normal_lighting(&dim_rank);v=skin_batch(&c,c.chars,c.batch,model);
+    assert(v[0].color==0xff828282 && v[1].color==0xff005b00 && v[2].color==0xff005900);
+    chars_hud_normal_lighting(NULL);assert(scene_light[0]==&city);
+    chars_scene_lighting(NULL,NULL);
+}
 int main(int argc,char **argv)
 {
+    check_spray_hud_light();
     Fixture f;Chars c;synthetic(&c,&f);f.h.n_chars=1;f.model[0].nbones=4;
     for(unsigned config=0;config<16;config++) {
         for(unsigned i=0;i<4;i++)f.batch[i].flags=(config&7)|(config&8 ? (16|((i%3)<<5)|((i%2)<<8)):0);

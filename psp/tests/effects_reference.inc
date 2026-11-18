@@ -25,7 +25,7 @@ void arrow_draw_reference(Chars *c,int model,const float *root,float frame)
 {
     arrow_totals.requests++;
     if(!arrow_enabled || (unsigned)model>=2 || !isfinite(frame) || background_planes || material_planes ||
-       recovery_active || spray_hud_lighting || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || !arrow_prepare(c))goto reference;
+       recovery_active || hud_normal_light || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || !arrow_prepare(c))goto reference;
     for(unsigned r=0;r<4;r++)for(unsigned k=0;k<4;k++)
         if(!isfinite(root[r*4+k]) || (r!=k && k!=3 && root[r*4+k]!=0.f))goto reference;
     if(root[15]!=1.f)goto reference;

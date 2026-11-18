@@ -340,7 +340,7 @@ static int ped_native_eligible(const Chars *c)
 {
     return ge_packets_active && c->vert_stride==28 && !event_actor_material &&
         !batch_planes && !background_planes && !material_planes && !material_sort_forward &&
-        hud_reciprocal_scale==1.f && hud_depth_shift==0.f && !spray_hud_lighting &&
+        hud_reciprocal_scale==1.f && hud_depth_shift==0.f && !hud_normal_light &&
         !(source_lighting_enabled && c->lighting);
 }
 #include "char_ped_me.inc"

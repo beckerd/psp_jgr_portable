@@ -25,7 +25,7 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER|THREAD_ATTR_VFPU);
 typedef struct {float u,v;unsigned color;float x,y,z;} DrawVert;
 typedef struct {float u,v;unsigned color;float x,y,z;unsigned bone;} SkinVert;
 static const float (*background_planes)[4],(*material_planes)[4];
-static int recovery_active,spray_hud_lighting,cur_tex;
+static int recovery_active,hud_normal_light,cur_tex;
 static float hud_reciprocal_scale=1,hud_depth_shift;
 static unsigned bone_uploads,ge_skin_batches,ge_skin_vertices,weighted_vertices,max_weights;
 static unsigned hash,calls,errors;

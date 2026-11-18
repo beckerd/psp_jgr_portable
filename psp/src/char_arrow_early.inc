@@ -38,7 +38,7 @@ int chars_arrow_world_visible(Chars *c,int model,const float descriptor[6],const
     arrow_early_work[0]++;
     if(!c || !c->h || !descriptor || !view || !arrow_enabled || !arrow_planes_valid ||
        (unsigned)model>=2 || !isfinite(frame) || background_planes || material_planes ||
-       recovery_active || spray_hud_lighting || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
+       recovery_active || hud_normal_light || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
        !arrow_prepare(c) || !arrow_envelope_prepare(c))goto fallback;
     for(unsigned i=0;i<6;i++)if(!isfinite(descriptor[i]))goto fallback;
     float center[3],extent[3];

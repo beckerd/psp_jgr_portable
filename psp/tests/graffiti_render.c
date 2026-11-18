@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#define JGR_TEST_GUM_MODEL
 #include "charpose.h"
 static void sceKernelDcacheWritebackRange(const void *p,unsigned bytes){(void)p;(void)bytes;}
 static int fail_cache_alloc;
@@ -50,6 +51,7 @@ static void hash_vertex(uint64_t *h,const CityTagVertex *v,const void *image,uns
 }
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
 {
+    assert(!memcmp(gu_matrices[GU_MODEL],identity,sizeof identity));
     assert(primitive==GU_TRIANGLES && !indices && count>0 && count<=65535 && count%3==0);
     assert(format==(GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D));
     assert(gu.enabled[GU_DEPTH_TEST] && !gu.enabled[GU_ALPHA_TEST] && gu_depthoffset==GE_DECAL_DEPTH_BIAS);
@@ -62,6 +64,9 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
 }
 static void reset(void)
 {
+    const float previous_model[16]={1,0,0,32,0,1,0,-16,0,0,1,8,0,0,0,1};
+    ge_submit_model(previous_model);
+    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
     expected_hash=actual_hash=1469598103934665603ull;expected_vertices=actual_vertices=draws=0;
     gu_used=0;test_tex_images=test_blend_funcs=0;
 }

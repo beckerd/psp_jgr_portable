@@ -10,7 +10,7 @@ PSP_MODULE_INFO("Retained prop GE check",0,1,0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER|THREAD_ATTR_VFPU);
 typedef struct {float u,v;unsigned color;float x,y,z;} DrawVert;
 static const CharLight *scene_light[2];
-static int recovery_active,event_actor_material,spray_hud_lighting,ge_packets_active;
+static int recovery_active,event_actor_material,hud_normal_light,ge_packets_active;
 static float hud_reciprocal_scale=1.f,hud_depth_shift;
 static const float (*material_planes)[4];
 #include "char_material_cache.inc"

@@ -96,7 +96,7 @@ static int material_cache_supported(const Chars *c,const JgcBatch *b)
     if(!material_cache_enabled || !material_cache_instance || (!scene_light[0] && !material_cache_default_light) ||
        c->vert_stride!=40 || c->lighting || ((b->flags>>12)&3)!=1 ||
        (b->flags&(material_cache_default_light ? 2048:(8|2048))) || recovery_active || event_actor_material ||
-       spray_hud_lighting || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
+       hud_normal_light || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
        !b->n_vert || b->n_vert>MATERIAL_CACHE_VERTICES || b->n_vert>CHAR_CPU_SKIN_VERTICES)return 0;
     return 1;
 }

@@ -1,5 +1,6 @@
 #include "hud_layout.h"
 #include "failure_hud_draw.h"
+#include "charanim_scope.h"
 #include <pspgu.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -85,8 +86,11 @@ void result_hud_draw(FailureModels *h,const RecruitResult *s,int kind,int rank,i
         CharPose pose[64];int bones=pose_motion(h,9+i,owner,0,clip ? length-1:t,pose);if(bones<0)continue;
         if(clip)for(int b=0;b<bones;b++)scene_sample_njs(&h->source,h->motion[owner][1],t,b,0,pose+b);
         const float root[16]={.025f,0,0,0,0,.025f,0,0,0,0,.025f,z,0,0,0,1};
-        const CharLight light={{1,1,1},diffuse,ambient,{0xffffffff,0xffffffff},1};
-        chars_scene_lighting(&light,NULL);chars_draw_material(&h->models,9+i,root,pose,-1,0,1,NULL);
+        /* 037df0 installs the dim light for unselected ranks. Ninja's
+           camera-space (1,1,1) converts to (1,-1,-1) in the PSP view. */
+        const CharLight light={{1,-1,-1},diffuse,ambient,{0xffffffff,0xffffffff},1};
+        chars_hud_normal_lighting(&light);chars_draw_material(&h->models,9+i,root,pose,-1,0,1,NULL);
+        chars_hud_normal_lighting(NULL);
     }
     chars_scene_lighting(NULL,NULL);sceGuDepthMask(GU_FALSE);sceGuDepthFunc(GU_GEQUAL);
     matrix(GU_PROJECTION,projection);matrix(GU_VIEW,view);matrix(GU_MODEL,identity);

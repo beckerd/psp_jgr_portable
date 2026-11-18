@@ -1,6 +1,16 @@
 #ifndef JGR_GRAFFITI_RENDER_H
 #define JGR_GRAFFITI_RENDER_H
 #include "object_graffiti.h"
+#include "ge_submit.h"
+
+/* Paint vertices already include the owner transform. Direct GE submissions
+   need a published identity even if the last actor reset only the GUM stack. */
+static inline void graffiti_model_identity(void)
+{
+    static const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
+    ge_submit_model(identity);
+}
 
 /* Exactly the nonzero-alpha cases of gfo_colour, including the alpha-zero
    first reveal step. Keep a whole triangle when ANY corner contributes:

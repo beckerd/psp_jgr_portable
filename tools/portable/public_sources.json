@@ -1331,6 +1331,12 @@
       "review": "Actual-bank ASan/UBSan harness for five cities: validates atomic rejection, aliases, paged/shared storage, reload/idempotence, exact untouched vertices/UVs/colors/indices/materials/occluders and containment in object/batch/clip/visibility bounds; permits only selected radius and extent growth."
     },
     {
+      "path": "psp/tests/spray_bubble_binding.c",
+      "bytes": 2370,
+      "sha256": "52476fd44e2d16f66f1b01dfd861b5672d807e7430b2ac42522e116f8f0bccc7",
+      "review": "Host draw regression checks the graffiti bubble against user-prepared mesh and texture sizes. Includes no original artwork."
+    },
+    {
       "path": "psp/tests/street_sign_audio_sanitize.c",
       "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
       "review": "Real-bank sign sound tests load user-prepared data, forbid post-load file access/allocation and exercise the production mixer worker through host ME transport; no original audio or table values."
@@ -1362,9 +1368,9 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "sha256": "125a546ad48cca645965476a73190d47b4b17496b5dfd5bda72dadea3c237b2c",
+      "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
-      "bytes": 10741
+      "bytes": 11979
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -2047,7 +2053,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "b6bd1898d22c42e857cd684ac063b61f0ac17e80b2955691e8d9a1873deb340c",
+      "sha256": "92c76c6eed0fcf37378bf5fb6cc549d1fac8bd337fd36da61c103238494a3f75",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,7 +2331,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "df84d5503b713c8927ae4f7826cc94977ade785a8e7ba810829904858b0af3e7",
+      "sha256": "cc66194d0aca7becdb50f4ba8ad59bf34910d3518c4182da17590e02236ecd29",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 530665
     },
@@ -2533,8 +2539,8 @@
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
-      "sha256": "65664e79c95cd07a998650cf04b68dd22578b36b0c583718c02de903d9009a29",
-      "bytes": 10294
+      "sha256": "f72816273b6aec68c5ae3f6d4178b677b481932fb49692ebb19064d40ab6d01d",
+      "bytes": 12871
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",

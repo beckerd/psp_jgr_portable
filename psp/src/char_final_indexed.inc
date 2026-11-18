@@ -90,7 +90,7 @@ static int final_indexed_ge_unlit(const Chars *c,const JgcBatch *b)
     const FinalIndexedPlan *p=c->indexed_prepare;
     if(!p || p->header!=c->h || c->vert_stride!=40 || c->lighting ||
        !source_lighting_enabled || recovery_active || event_actor_material ||
-       spray_hud_lighting || scene_light[0] || scene_light[1] ||
+       hud_normal_light || scene_light[0] || scene_light[1] ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f)return 0;
     unsigned i=(unsigned)(b-c->batch);
     if(i>=p->nbatches || p->batch[i].nvert!=b->n_vert || p->batch[i].flags!=b->flags)return 0;
@@ -204,7 +204,7 @@ static const unsigned short *final_indexed_batch(const Chars *c,const JgcChar *c
     if(final_indexed_bank!=c || final_indexed_model!=ch)return NULL;
     const FinalIndexedPlan *p=c->indexed_prepare;unsigned i=(unsigned)(b-c->batch);
     if(!p || p->header!=c->h || i>=p->nbatches || c->vert_stride!=40 || c->lighting ||
-       recovery_active || event_actor_material || spray_hud_lighting || scene_light[0] || scene_light[1] ||
+       recovery_active || event_actor_material || hud_normal_light || scene_light[0] || scene_light[1] ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || !source_lighting_enabled ||
        !p->batch[i].offset || p->batch[i].reserved!=(unsigned)(ch-c->chars)+1 || p->batch[i].nvert!=b->n_vert || p->batch[i].flags!=b->flags) {
         final_indexed_profile.fallback_batches++;return NULL;

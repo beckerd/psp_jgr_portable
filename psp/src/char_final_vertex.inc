@@ -160,7 +160,7 @@ static GePacket *final_vertex_lookup(const Chars *c,const JgcChar *ch,const JgcB
     if(!final_vertex_enabled || !source_lighting_enabled)return NULL;
     unsigned lighting=(b->flags>>12)&3;
     if(!ge_packets_active || c->vert_stride!=40 || c->lighting || (b->flags&(8|2048)) ||
-       (lighting!=1 && lighting!=2) || recovery_active || event_actor_material || spray_hud_lighting ||
+       (lighting!=1 && lighting!=2) || recovery_active || event_actor_material || hud_normal_light ||
        scene_light[0] || scene_light[1] || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
        !b->n_vert || b->n_vert>CHAR_CPU_SKIN_VERTICES || !ch->nbones || ch->nbones>CHAR_RENDER_MAX_BONES) {
         final_vertex_profile.rejections++;return NULL;

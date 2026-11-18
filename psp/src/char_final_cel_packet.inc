@@ -78,7 +78,7 @@ static int final_cel_packet_draw(Chars *c,const JgcChar *ch,const JgcBatch *b,fl
        ch->nmotions || ch->nbones!=19 || memcmp(ch->name,"satellite_0",12) || c->vert_stride!=40 || c->lighting ||
        !source_lighting_enabled || ((b->flags>>12)&3)!=2 || (b->flags&(8|2048)) ||
        !b->n_vert || b->n_vert>CHAR_CPU_SKIN_VERTICES || !b->n_idx || alpha!=1.f || sorted ||
-       material_planes || background_planes || recovery_active || event_actor_material || spray_hud_lighting ||
+       material_planes || background_planes || recovery_active || event_actor_material || hud_normal_light ||
        scene_light[0] || scene_light[1] || hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f)return 0;
     unsigned owners[FINAL_VERTEX_MAX_OWNERS];
     if(final_vertex_owners(c,ch,b,owners)!=1){final_cel_profile.rejected++;return 0;}
