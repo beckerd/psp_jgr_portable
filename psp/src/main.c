@@ -110,6 +110,8 @@
 #include "pathmission.h"
 #include "traffic_draw.h"
 #include "level_shadow_draw.h"
+#include "shadow_frame.h"
+#include "stage_shadow_snapshot.h"
 #include "traffic_me.h"
 #include "me.h"
 #include "pathaudio.h"
@@ -1050,6 +1052,7 @@ static void level_retire_visual_pipeline(Level *L)
 {
     /* Fence borrowed render banks before EVENT or a mission replaces them.
        These optional buffers must not compete with presentation assets. */
+    shadow_frame_trim(&L->shadows);
     chars_me_pipeline_close();chars_pose_async_close();
     L->me_visual_prepared=0;
 }
@@ -1082,7 +1085,7 @@ static void level_unload(Level *L)
     audio_free_hud_voice();
     audio_countdown_voice(-1);
     if (!L->loaded) return;
-    level_shadow_free(&L->shadows);
+    shadow_frame_release(&L->shadows);
     if(!L->gferr)L->score+=graffiti_score_retire(&L->gf);
     demo_free(&L->demo);title_route_free(&L->title_route);
     for(int i=0;i<3;i++)title_route_free(&L->rival_route[i]);
@@ -1125,45 +1128,36 @@ static void level_unload(Level *L)
 }
 #define CAM_LEASH 43.f
 static const int MODEL_OF_CHAR[16] = { 4, 6, 3, 2, 1, 7, 10, 0, 15, 8, 13, 11, 12, 5, 9, 14 };   /* inverse of CHAR_ID_OF_MODEL */
-static int level_shadow_placement_visible(void *context,const ShadowCityPlacement *p)
+static void level_shadow_skater(ShadowFrameInput *in,const Player *p,int model,int distant)
 {
-    const float position[3]={p->matrix[3],p->matrix[7],p->matrix[11]};
-    return stage_render_shadow_visible(context,p->sector,position);
-}
-static void level_shadow_skater(Level *level,const Player *p,int model,const float view[16],const float projection[16],int distant)
-{
-    SHADOW_COST_SCOPE(cost,SC_PLAYER_SETUP);
-    if(!level->shadows.player || (unsigned)model>=16)return;
+    if(!p->pose_valid || p->pose_bank!=&chars || p->pose_model!=model || in->actors>=SHADOW_FRAME_ACTORS)return;
     float root[16];player_root_matrix(p,root);
-    /* 019cfc's flagged distant-player branch stops its modifier at Z=300. */
+    const float *view=in->view;
     if(distant && -(view[8]*root[3]+view[9]*root[7]+view[10]*root[11]+view[11])>=300.f)return;
-    const float *raw=level->shadows.city->light;float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
-    float light[3]={raw[0]/norm,raw[1]/norm,raw[2]/norm};
-    const CharPose *prepared=NULL;CharPose pose[64];
-    if(p->pose_valid && p->pose_bank==&chars && p->pose_model==model) {
-        memcpy(pose,p->pose,sizeof pose);prepared=pose;
-        const Chars *bank=p->spray_variant && p->spray_bank?p->spray_bank:&chars;
-        const JgcChar *ch=bank->chars+(bank==&chars?model:0);
-        if((unsigned)p->overlay_motion<ch->nmotions && p->overlay_blend>0)
-            for(unsigned j=0;j<ch->nbones && j<64;j++)chars_overlay_pose(bank,ch,ch->motion0+p->overlay_motion,p->overlay_frame,j,p->overlay_blend,pose+j);
-    }
-    level_shadow_draw_actor_begin();
-    level_shadow_player(&level->shadows,&chars,model,prepared,p->pose_motion,p->pose_frame,
-        p->pose_motion2,p->pose_frame2,p->pose_blend,prepared?-1:p->overlay_motion,p->overlay_frame,p->overlay_blend,
-        root,view,light,projection,level_shadow_draw_capture,(void *)1);
-    level_shadow_draw_actor_end();
+    const Chars *bank=p->spray_variant && p->spray_bank?p->spray_bank:&chars;
+    in->actors+=shadow_actor_snapshot(&in->actor[in->actors],&in->assets,&chars,model,p->pose,root,
+                                     bank,bank==&chars?model:0,p->overlay_motion,p->overlay_frame,p->overlay_blend);
 }
-static void level_shadows_prepare(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors)
+static void level_shadows_offer(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors,unsigned frame,int gameplay)
 {
-    level_shadow_draw_begin(view,projection);
-    if(!JGR_LEVEL_SHADOWS || savings_probe_hide(SAVINGS_NO_SHADOWS)){level_shadow_draw_prepared();return;}
-    level_shadow_city(&level->shadows,view,planes,level_shadow_placement_visible,&level->st,level_shadow_draw_capture,NULL);
-    if(actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS)) {
-        level_shadow_skater(level,&level->pl,pchar,view,projection,0);
-        for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
-            level_shadow_skater(level,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],view,projection,1);
+    shadow_cost_begin(frame,level->id,CHAR_ID_OF_MODEL[pchar&15],gameplay);
+    level_shadow_draw_frame(view);
+    int want_actors=actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS);
+    if(JGR_LEVEL_SHADOWS && level->shadows.city && (level->shadows.city->placements || want_actors) &&
+       !savings_probe_hide(SAVINGS_NO_SHADOWS)) {
+        ShadowFrameInput *in=shadow_frame_acquire(&level->shadows,view,projection,planes);
+        if(in) {
+            if(in->assets.city->placements)stage_render_shadow_snapshot(&level->st,&in->visibility);
+            if(want_actors) {
+                level_shadow_skater(in,&level->pl,pchar,0);
+                for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
+                    level_shadow_skater(in,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],1);
+            }
+            shadow_frame_submit(in);
+        }
     }
     level_shadow_draw_prepared();
+    shadow_cost_prepare_pause();
 }
 /* start one JMDc chain record: mission image, player at the record start (+0x70 / +0x80); kind 6 (FUN_8c0184f0) = the set's
    first controller stream plays on its own character (mode 4, FUN_8c0273fc): the skater is teleported to the stream's spawn
@@ -2525,6 +2519,7 @@ static void level_load(Level *L, int id, const Mission *m)
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
+     if(!shadow_result)shadow_frame_publish_assets(&L->shadows);
      unsigned proxy_pieces=0;
      if(L->shadows.proxy)for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)proxy_pieces+=L->shadows.proxy->count[i];
      runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u\n",id,shadow_result,
@@ -2797,6 +2792,8 @@ int main(int argc,char **argv)
     /* Original compressed common/PLAY banks stay resident through gameplay.
        The unused legacy sfx.bin PCM bank cost 374 KiB at startup; retiring
        that allocation pays for the complete selected player's two banks. */
+    /* ME startup publishes the immutable animation sine table and callback. */
+    chars_set_pose_sine(player_fsca_sin);
     audio_init("music1.adx");audio_player_cache(0);audio_set_music(0);
     boot_time[4]=sceKernelGetSystemTimeLow();
     /* Gameplay cast is selected after the mission/character is known.
@@ -2815,7 +2812,6 @@ int main(int argc,char **argv)
 #if JGR_TEST_FIXTURES
     /* finaltest can load and draw a level during the probes below. Keep
        its original ordering; fixture graphics time is part of resources. */
-    chars_set_pose_sine(player_fsca_sin);
     gfx_init();
 #endif
     boot_time[5]=sceKernelGetSystemTimeLow();
@@ -3124,7 +3120,6 @@ int main(int argc,char **argv)
 #if JGR_TEST_FIXTURES
     boot_time[7]=boot_time[6];
 #else
-    chars_set_pose_sine(player_fsca_sin);
     gfx_init();
     boot_time[7]=sceKernelGetSystemTimeLow();
 #endif
@@ -3135,6 +3130,8 @@ int main(int argc,char **argv)
         (boot_time[7]-boot_time[6])*.001f,(boot_time[7]-boot_time[0])*.001f,JGR_TEST_FIXTURES);
     runtime_log("BOOT ready stack_free=%d\n",sceKernelCheckThreadStack());
     while (running) {
+        shadow_frame_tick();
+        garage_shadow_stream_poll();
         hang_frame(frames,L.id,state);
         if(state!=1 || !L.loaded || title_mode)fps_profile_break();
         while(power_sleeping && running)sceKernelDelayThread(1000);
@@ -6108,6 +6105,10 @@ render_bench_redraw:
            after city visibility made PSP jobs miss the draw deadline and
            repeat their pose/vertex work on the main CPU. */
         if(spike_eligible)grind_props_early_prefetch(L.grind_props,eye,planes);
+        /* Actor-only stages already have all inputs here. Give them the
+           display wait as well as city rendering in which to finish. */
+        int early_shadows=!JGR_SAVINGS_PROBE && L.shadows.city && !L.shadows.city->placements;
+        if(early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
         fps_profile_gameplay((unsigned)L.id,spike_eligible);
 #if JGR_FPS_SUMMARY
         fps_profile_grind_zone(L.cur_zone);
@@ -6166,6 +6167,7 @@ render_bench_redraw:
             stage_city_profile_end();
             gfx_profile_section(GFX_OTHER);
         }
+        if(!early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
         ObjectView objects;object_view_setup(&objects,L.id,eye,fwd,1.f/proj[0],1.f);
         if(scene_frozen)objects.valid=0;
         /* 0c3498 standard task circle with the 0c3344 wedge, shared by
@@ -6324,8 +6326,10 @@ render_bench_redraw:
           stage_object_batch_end(&prop_batch);
         }
         FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
-        shadow_cost_begin((unsigned)frames,(unsigned)L.id,CHAR_ID_OF_MODEL[pchar&15],spike_eligible);
-        level_shadows_prepare(&L,view,proj,planes,!scene_frozen);
+        shadow_cost_prepare_resume();
+        level_shadow_draw_resume();
+        level_shadow_draw_import(shadow_frame_result());
+        level_shadow_draw_prepared();
         shadow_cost_prepare_end();
         level_shadow_draw_world();
         level_shadow_draw_receivers_begin();

@@ -2,6 +2,7 @@
    JRS1 retains the executable's sector lists and alternate-model choices.
    The PSP still owns GU submission, VFPU bounds and guard-band clipping. */
 #include "kogane_water_visibility.h"
+#include "stage_shadow_snapshot.h"
 #if JGR_PORTABLE_ASSETS
 #include "source_data_ptr_kogane_tunnel_materials.inc"
 #else
@@ -268,22 +269,25 @@ static int source_circle(const StageRenderRecord *r,const float eye[3],float fx,
     float dx=r->position[0]-eye[0]-fx*offset,dz=r->position[2]-eye[2]-fz*offset;
     return dx*dx+dz*dz<radius*radius;
 }
+void stage_render_shadow_snapshot(const Stage *s,ShadowCityVisibility *v)
+{
+    memset(v,0,sizeof *v);
+    if(source_render.owner!=s || !source_render.qualification_valid)return;
+    v->sectors=source_render.h->sectors;v->restricted=source_render.qualification_restrict;
+    memcpy(v->mask,source_render.sector_mask,sizeof v->mask);
+    v->use_range=source_ranges && source_render.view_valid;
+    if(!v->use_range)return;
+    v->bantam=source_render.h->stage==5;
+    unsigned slot=v->bantam?0:1;
+    memcpy(v->eye,source_render.eye,sizeof v->eye);
+    v->forward_x=source_render.forward[0];v->forward_z=source_render.forward[2];
+    v->ahead=source_render.center[slot];v->radius=source_render.radius[slot];
+}
 int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3])
 {
-    if(source_render.owner!=s || !source_render.qualification_valid || sector>=source_render.h->sectors)return 0;
-    if(source_render.qualification_restrict && !(source_render.sector_mask[sector/32]&(1u<<(sector%32))))return 0;
-    if(!source_ranges || !source_render.view_valid)return 1;
-    float fx=source_render.forward[0],fz=source_render.forward[2],length=sqrtf(fx*fx+fz*fz);
-    if(length>.001f){fx/=length;fz/=length;}
-    unsigned slot=source_render.h->stage==5?0:1;
-    float dx=position[0]-source_render.eye[0]-fx*source_render.center[slot];
-    float dz=position[2]-source_render.eye[2]-fz*source_render.center[slot];
-    if(dx*dx+dz*dz>=source_render.radius[slot]*source_render.radius[slot])return 0;
-    if(source_render.h->stage==5) {
-        float d2=0;for(unsigned k=0;k<3;k++){float d=position[k]-source_render.eye[k];d2+=d*d;}
-        if(d2>=400.f*400.f)return 0;
-    }
-    return 1;
+    ShadowCityVisibility v;stage_render_shadow_snapshot(s,&v);
+    ShadowCityRange range=shadow_city_range(&v);
+    return shadow_city_visible(&v,&range,sector,position);
 }
 void stage_render_background(Stage *s,int visible)
 {if(source_render.owner==s && source_render.background_visible!=(visible!=0)){

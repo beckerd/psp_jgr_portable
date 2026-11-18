@@ -17,6 +17,8 @@ static void background_cancel(void)
             background_queue->entry[i].state=JGR_ME_QUEUE_CANCELLED;
     if(background_queue->idle.state==JGR_ME_QUEUE_PENDING)
         background_queue->idle.state=JGR_ME_QUEUE_CANCELLED;
+    if(background_queue->shadow.state==JGR_ME_QUEUE_PENDING)
+        background_queue->shadow.state=JGR_ME_QUEUE_CANCELLED;
     background_queue->read=background_queue->write;
 }
 static int background_prepare(void)
@@ -33,6 +35,7 @@ static int background_prepare(void)
     if(shared->bg_state!=JGR_ME_BG_PENDING) {
         /* Boot/reset acknowledgements fence the old consumer before rearm. */
         background_cancel();
+        background_queue->shadow_protocol=JGR_ME_SHADOW_REQUEST;
         shared->bg_func=0;shared->bg_param=(unsigned)(uintptr_t)background_queue;
         JGR_ME_SYNC();shared->bg_state=JGR_ME_BG_PENDING;
     }
@@ -60,22 +63,30 @@ unsigned me_queue_begin_visual(int (*chunk)(int),int argument)
 {return queue_begin(chunk,argument,0,0);}
 unsigned me_queue_begin_visual_published(int (*chunk)(int),int argument)
 {return queue_begin(chunk,argument,0,1);}
-unsigned me_idle_begin(int (*chunk)(int),int argument)
+static unsigned optional_begin(volatile JgrMeQueueEntry *e,int (*chunk)(int),int argument,int published)
 {
-    if(!chunk || !background_prepare())return 0;
-    volatile JgrMeQueueEntry *e=&background_queue->idle;
     if(e->state!=JGR_ME_QUEUE_FREE)return 0;
     background_sequence+=JGR_ME_QUEUE_CAPACITY;
     if(!background_sequence)background_sequence=JGR_ME_QUEUE_CAPACITY;
-    sceKernelDcacheWritebackAll();
+    if(!published)sceKernelDcacheWritebackAll();
     e->ticket=background_sequence;e->function=(unsigned)(uintptr_t)chunk;e->argument=(unsigned)argument;
     e->chunks=e->ticks=e->maximum=e->cancel=0;
     JGR_ME_SYNC();e->state=JGR_ME_QUEUE_PENDING;return e->ticket;
 }
-int me_idle_poll(unsigned ticket)
+unsigned me_idle_begin(int (*chunk)(int),int argument)
 {
-    if(!ticket || !background_queue)return 0;
-    volatile JgrMeQueueEntry *e=&background_queue->idle;
+    if(!chunk || !background_prepare())return 0;
+    return optional_begin(&background_queue->idle,chunk,argument,0);
+}
+int me_shadow_available(void)
+{return background_prepare() && background_queue->shadow_protocol==JGR_ME_SHADOW_READY;}
+unsigned me_shadow_begin_published(int (*chunk)(int),int argument)
+{
+    if(!chunk || !me_shadow_available())return 0;
+    return optional_begin(&background_queue->shadow,chunk,argument,1);
+}
+static int optional_poll(volatile JgrMeQueueEntry *e,unsigned ticket)
+{
     if(e->ticket!=ticket || e->state==JGR_ME_QUEUE_FREE)return 0;
     if(e->state==JGR_ME_QUEUE_PENDING) {
         if(shared->bg_state==JGR_ME_BG_CANCELLED || shared->stopped)background_cancel();
@@ -84,13 +95,18 @@ int me_idle_poll(unsigned ticket)
     JGR_ME_SYNC();int result=e->state==JGR_ME_QUEUE_DONE;
     e->state=JGR_ME_QUEUE_FREE;return result;
 }
-void me_idle_cancel(unsigned ticket)
+static void optional_cancel(volatile JgrMeQueueEntry *e,unsigned ticket)
 {
-    if(background_queue && background_queue->idle.ticket==ticket &&
-       background_queue->idle.state==JGR_ME_QUEUE_PENDING) {
-        background_queue->idle.cancel=1;JGR_ME_SYNC();
-    }
+    if(e->ticket==ticket && e->state==JGR_ME_QUEUE_PENDING){e->cancel=1;JGR_ME_SYNC();}
 }
+int me_idle_poll(unsigned ticket)
+{return ticket && background_queue ? optional_poll(&background_queue->idle,ticket):0;}
+void me_idle_cancel(unsigned ticket)
+{if(ticket && background_queue)optional_cancel(&background_queue->idle,ticket);}
+int me_shadow_poll(unsigned ticket)
+{return ticket && background_queue ? optional_poll(&background_queue->shadow,ticket):0;}
+void me_shadow_cancel(unsigned ticket)
+{if(ticket && background_queue)optional_cancel(&background_queue->shadow,ticket);}
 int me_idle_wait(unsigned ticket)
 {
     unsigned begin=sceKernelGetSystemTimeLow();int result;

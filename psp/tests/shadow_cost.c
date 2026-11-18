@@ -43,6 +43,9 @@ int main(void)
     shadow_cost_snapshot(3,1,&t);assert(t.frames==2 && t.samples==1 && t.errors);
     before=reads;shadow_cost_begin(105,99,0,1);shadow_cost_finish();shadow_cost_snapshot(99,1,&t);
     assert(!t.frames && reads==before);
+    shadow_cost_begin(106,1,0,1);now+=20;shadow_cost_prepare_pause();
+    now+=90000;shadow_cost_prepare_resume();now+=40;shadow_cost_prepare_end();shadow_cost_finish();
+    shadow_cost_snapshot(1,1,&t);assert(!t.errors && t.prepare_us==80 && t.phase_us[SC_OTHER]==80);
     assert(shadow_cost_storage()<16384);
     puts("shadow cost phases, clock wrap, sampling, checkpoints and exclusion checks passed");return 0;
 }

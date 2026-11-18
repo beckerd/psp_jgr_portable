@@ -36,10 +36,17 @@ static inline unsigned jgr_me_work_step(volatile JgrMeShared *m,unsigned *retain
             }
             volatile JgrMeQueueEntry *e=found ?
                 q->entry+(selected&(JGR_ME_QUEUE_CAPACITY-1u)):&q->idle;
-            if(!found && e->state!=JGR_ME_QUEUE_PENDING)return 0;
             /* Track the actual slot: preempting a visual for another queue
                job must publish its dirty cache, just like an audio switch. */
             unsigned owner=found ? 3u+(selected&(JGR_ME_QUEUE_CAPACITY-1u)):2u;
+            if(!found && e->state!=JGR_ME_QUEUE_PENDING) {
+                /* Only a negotiated game has storage past the sky slot. */
+                if(q->shadow_protocol==JGR_ME_SHADOW_REQUEST)q->shadow_protocol=JGR_ME_SHADOW_READY;
+                if(q->shadow_protocol!=JGR_ME_SHADOW_READY)return 0;
+                e=&q->shadow;
+                if(e->state!=JGR_ME_QUEUE_PENDING)return 0;
+                owner=3u+JGR_ME_QUEUE_CAPACITY;
+            }
             if(*retained!=owner)JGR_ME_WORK_CACHE();
             if(e->cancel) {
                 JGR_ME_WORK_CACHE();*retained=0;

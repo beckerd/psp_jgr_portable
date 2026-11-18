@@ -49,7 +49,7 @@ int endingplay_begin_movie(EndingPlay *e,int movie)
 }
 int endingplay_inspect_movie(EndingPlay *e,int movie){return endingplay_begin_movie(e,movie);}
 static void release_movie(EndingPlay *e)
-{audio_free_movie_voice();chars_free(&e->actors);movie_source_free(&e->movie_source);
+{audio_free_movie_voice();chars_free(&e->actors);movie_shadow_release(&e->movie_source);
  for(int i=0;i<3;i++){free(e->graffiti[i]);e->graffiti[i]=NULL;}memset(&e->movie,0,sizeof e->movie);}
 void endingplay_free(EndingPlay *e)
 {release_movie(e);staff_route_free(&e->staff_route);chars_free(&e->spray_actor);chars_free(&e->sky);free(e->staff_image);for(int i=0;i<3;i++)tex2d_free(e->cards+i);memset(e,0,sizeof *e);chars_scene_lighting(NULL,NULL);chars_external_texture(NULL,0,0);}
@@ -63,6 +63,7 @@ static int load_movie(EndingPlay *e,int id,const unsigned char *save)
     else snprintf(path,sizeof path,"ending%d.bin",id);
     e->load_error=movie_source_load(&e->movie_source,path);if(e->load_error)return 0;
     MovieSource *source=&e->movie_source;
+    movie_shadow_publish_source(source);
     if(!(source->image ? movie_bind(&e->movie,source->image,source->length,id):
          movie_bind_pages(&e->movie,source->paged.pages,source->length,id))){e->load_error=-5;return 0;}
     e->load_step=2;
@@ -286,19 +287,17 @@ void endingplay_draw_movie(EndingPlay *e)
        batches wholly inside it retain hardware skinning. */
     int clip_wall=(m->movie==1 && m->segment==4) ||
         (m->movie==4 && m->segment==4) || (m->movie==6 && m->segment==3);
-    float guard[6][4],visible[6][4];
+    float guard[6][4],visible[6][4],view[16];
     /* Movie banks contain the whole set and cast, including actors behind
        the camera. Cull using their current posed bounds before cel shading.
        The source camera remains live; no distance or animation cutoff. */
-    {SceneCamera camera;float view[16];movie_camera(m,&camera);
+    {SceneCamera camera;movie_camera(m,&camera);
         player_camera_matrix(camera.pos,camera.forward,camera.roll,view);
         ge_camera_guard_planes(view,player_camera_focal(camera.fov,640,1),ge_movie_near(m->movie,m->segment,camera.near_clip),camera.far_clip,guard);
         memcpy(visible,guard,sizeof visible);
         for(unsigned p=0;p<4;p++)for(unsigned j=0;j<4;j++)visible[p][j]=4.f*guard[p][j]+3.f*view[8+j];
         chars_world_frustum(visible);chars_batch_frustum(visible);}
     float root[16];for(int j=0;j<16;j++)root[j]=(j%5==0);
-    int has_shadow=0;
-    for(int i=0;i<m->model_count;i++)has_shadow|=scene_word(s,movie_actor(m,i)+12)==8;
     /* PVR modifiers affect opaque receivers, not cel actors. Preserve
        original order within each list, then draw translucency and cel. */
     for(int pass=0;pass<3;pass++) {
@@ -335,13 +334,9 @@ void endingplay_draw_movie(EndingPlay *e)
         chars_external_texture(NULL,0,0);
         movie_render_us[flags&2 ? 2:1]+=JGR_PROFILE_CLOCK()-sampled;
     }
-    if(pass==0 && has_shadow) {
+    if(pass==0) {
         unsigned started=JGR_PROFILE_CLOCK();
-        SceneCamera camera;movie_camera(m,&camera);float view[16];
-        player_camera_matrix(camera.pos,camera.forward,camera.roll,view);
-        garage_shadow_begin();
-        for(int i=0;i<m->model_count;i++)if(movie_shadow_actor(m,&e->actors,i,view,garage_shadow_submit,NULL)<0){e->error=8;break;}
-        garage_shadow_end(view);
+        movie_shadow_frame(m,&e->actors,view);
         movie_render_us[3]+=JGR_PROFILE_CLOCK()-started;
     }
     }

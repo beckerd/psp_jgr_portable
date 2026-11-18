@@ -9,6 +9,7 @@
 #include <string.h>
 #include "level_shadow_draw.h"
 #include "level_shadow_draw.c"
+#include "shadow_frame_packet.c"
 PSP_MODULE_INFO("Shadow probe",0,1,0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 static unsigned list[512*1024] __attribute__((aligned(64)));
@@ -18,11 +19,20 @@ static unsigned char picture[480*272*3];
 static const float identity4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 static const uint16_t indices[36]={0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5};
 void ge_submit_aux(int primitive,int format,int count,const void *ix,const void *v){sceGuDrawArray(primitive,format,count,ix,v);}
+static ShadowPacketBuilder builder;
+static ShadowFramePackets output;
+static unsigned city_group,actor_group;
+static void capture_test_mesh(void *actor,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
+{
+    unsigned group=actor?SHADOW_CITY_MAX_PLACEMENTS+actor_group:city_group++;
+    shadow_packet_source(&builder,&output,actor!=NULL,group,0,v,nv,ix,ni);
+    while(builder.count && !output.overflow)shadow_packet_step(&builder,&output);
+}
 static void box(float left,float right,float bottom,float top,float near,float far,void *player)
 {
     float v[8][3]={{left,bottom,far},{right,bottom,far},{right,top,far},{left,top,far},
         {left,bottom,near},{right,bottom,near},{right,top,near},{left,top,near}};
-    level_shadow_draw_capture(player,v,8,indices,36);
+    capture_test_mesh(player,v,8,indices,36);
 }
 static void mixed_boxes(unsigned mode)
 {
@@ -33,7 +43,7 @@ static void mixed_boxes(unsigned mode)
             {-edge,-edge,near},{edge,-edge,near},{edge,edge,near},{-edge,edge,near}};
         memcpy(v+j*8,cube,sizeof cube);for(unsigned k=0;k<36;k++)ix[j*36+k]=indices[k]+j*8;
     }
-    level_shadow_draw_capture(NULL,v,256,ix,1152);
+    capture_test_mesh(NULL,v,256,ix,1152);
 }
 static void surface(float x0,float x1)
 {
@@ -61,14 +71,14 @@ int main(void)
         ScePspFMatrix4 matrix;float *m=(float *)&matrix;
         for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)m[c*4+r]=projection[r*4+c];
         sceGuSetMatrix(GU_PROJECTION,&matrix);
-        surface(0,480);level_shadow_draw_begin(identity4,projection);
+        surface(0,480);level_shadow_draw_frame(identity4);
+        city_group=actor_group=0;shadow_packet_begin(&builder,&output,projection);
         if(test>=11) {
             if(test==14)box(-2,0,-2,2,-4,-8,NULL);
             if(test==15)for(unsigned j=0;j<256;j++)box(-2,2,-2,2,-4,-8,NULL);
             for(unsigned actor=0;actor<(test==16?2u:1u);actor++) {
-                level_shadow_draw_actor_begin();
+                actor_group=actor;
                 for(unsigned j=0;j<10;j++)box(test==14?0:-2,2,-2,2,test==13?.5f:-4,test==12?-20:-8,(void *)1);
-                level_shadow_draw_actor_end();
             }
         }
         else if(test>=8)mixed_boxes(test-8);
@@ -79,8 +89,9 @@ int main(void)
         else if(test==5){box(-2,0,-2,2,-4,-8,0);box(0,2,-2,2,-4,-8,(void *)1);}
         else if(test==6){box(-2,2,-2,2,-4,-20,0);box(-2,2,-2,2,-4,-8,0);}
         else box(-2,2,-2,2,-4,-8,0);
-        if(test>=8 && test<=10 && (!work.selective_meshes || work.retained_triangles<=256 || work.overflow))failures++;
-        if(progress){fprintf(progress,"packets=%u first_indices=%u far=%g\n",packet_count,packet_count?packets[0].count:0,clip.far_center[2]);fflush(progress);}
+        if(output.overflow)failures++;
+        else level_shadow_draw_import(&output);
+        if(progress){fprintf(progress,"packets=%u first_indices=%u far=%g\n",packet_count,packet_count?packets[0].count:0,builder.clip.far_center[2]);fflush(progress);}
         level_shadow_draw_world();
         if(test==5||test==14){level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);surface(220,360);level_shadow_draw_receiver(0);level_shadow_draw_receivers_end();}
         if(test==11&&work.draws>=21)failures++; /* batching must save actual GE calls */

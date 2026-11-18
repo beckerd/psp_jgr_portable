@@ -4,7 +4,7 @@
 #include <pspsysreg.h>
 #include <pspsysevent.h>
 #include "../../src/me_protocol.h"
-PSP_MODULE_INFO("JGR Media Engine",0x1000,1,1);
+PSP_MODULE_INFO("JGR Media Engine",0x1000,1,2);
 extern unsigned char me_stub[],me_stub_end[];
 static volatile JgrMeShared *control;
 static int watcher=-1;

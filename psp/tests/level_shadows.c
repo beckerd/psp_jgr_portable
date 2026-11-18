@@ -12,6 +12,8 @@ static void shadow_test_clear(unsigned);
 #include "shadow_clip_checks.inc"
 #include "shadow_capture_reference.inc"
 #include "shadow_topology.h"
+#include "shadow_actor_job.h"
+#include "shadow_city_job.h"
 #define WIDTH 47
 #define HEIGHT 31
 static float depth[HEIGHT][WIDTH],colour[HEIGHT][WIDTH];
@@ -229,6 +231,46 @@ static void digest_mesh(void *context,const float (*v)[3],unsigned nv,const uint
         shadow_clip_check_triangle(&c,triangle);
     }
 }
+/* Compare the full ordered vertex stream across different ME time slices,
+   including when a single model needs several chunks. */
+static void city_triangles(void *context,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
+{
+    GeometryDigest *d=context;
+    for(unsigned i=0;i<ni;i++){assert(ix[i]<nv);digest_add(d,v[ix[i]],12);}
+    d->meshes+=ni/3;
+}
+static int check_city_sector(void *context,const ShadowCityPlacement *p)
+{
+    const ShadowCityVisibility *vis=context;
+    if(p->sector>=vis->sectors ||
+       (vis->restricted && !(vis->mask[p->sector/32]&(1u<<(p->sector%32)))))return 0;
+    if(!vis->use_range)return 1;
+    float fx=vis->forward_x,fz=vis->forward_z,len=sqrtf(fx*fx+fz*fz);
+    if(len>.001f){fx/=len;fz/=len;}
+    float dx=p->matrix[3]-vis->eye[0],dy=p->matrix[7]-vis->eye[1],dz=p->matrix[11]-vis->eye[2];
+    if(vis->bantam && dx*dx+dy*dy+dz*dz>=400.f*400.f)return 0;
+    dx-=fx*vis->ahead;dz-=fz*vis->ahead;
+    return dx*dx+dz*dz<vis->radius*vis->radius;
+}
+static void check_city_steps(const LevelShadow *s,const float view[16],const float planes[6][4],
+                             const float eye[3],unsigned trial)
+{
+    ShadowCityVisibility vis={0};vis.sectors=s->city->sectors;vis.restricted=trial&1;
+    for(unsigned i=0;i<4;i++)vis.mask[i]=0xaaaaaaaaU>>((trial>>1)&1);
+    vis.use_range=trial&2;vis.bantam=s->city->stage==5;
+    memcpy(vis.eye,eye,sizeof vis.eye);
+    vis.forward_x=view[8];vis.forward_z=view[10];vis.ahead=70.f;vis.radius=550.f;
+    GeometryDigest expected={UINT64_C(1469598103934665603),0},actual=expected;
+    level_shadow_city(s,view,planes,check_city_sector,&vis,city_triangles,&expected);
+    ShadowCityJob job={0};int done;
+    do {
+        unsigned count=actual.meshes,placement=job.placement,index=job.index;
+        done=shadow_city_job_step(&job,s,&vis,view,planes,city_triangles,&actual);
+        assert(actual.meshes-count<=64 && job.placement<=placement+1);
+        assert(done || job.placement!=placement || job.index>index);
+    }while(!done);
+    assert(expected.hash==actual.hash && expected.meshes==actual.meshes);
+}
 /* Direct view accumulation may round differently from world-then-view.
    Compare mesh correspondence and bounded positions, without the retired
    world-space sphere rejection. Raster tests cover actual view rejection. */
@@ -273,6 +315,7 @@ static void geometry_equivalence(const LevelShadow *s)
         GeometryDigest a={UINT64_C(1469598103934665603),0},b=a;
         assert(level_shadow_city(s,view,p,NULL,NULL,digest_mesh,&a)==reference_level_shadow_city(s,view,p,NULL,NULL,digest_mesh,&b));
         assert(a.hash==b.hash&&a.meshes==b.meshes);
+        check_city_steps(s,view,p,anchor,trial);
         for(unsigned m=0;m<16;m++) {
             CharPose pose[64];unsigned first=s->ranges[m][0],n=s->ranges[m][1];
             for(unsigned j=0;j<n;j++) {
@@ -286,6 +329,26 @@ static void geometry_equivalence(const LevelShadow *s)
             int expected=reference_level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,save_player,NULL);
             int actual=level_shadow_player(s,&bank,m,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,compare_player,NULL);
             assert(actual==expected && comparison_count==reference_count);
+
+            /* Frame input owns the keyed channels. Recycle the gameplay
+               buffer immediately, as an animation tick may do after launch. */
+            ShadowCityHeader city=*s->city;float norm=sqrtf(light[0]*light[0]+light[1]*light[1]+light[2]*light[2]);
+            memcpy(city.light,light,sizeof light);LevelShadow scene=*s;scene.city=&city;
+            float unit[3]={light[0]/norm,light[1]/norm,light[2]/norm};
+            const float *proj=trial%2?projection:NULL;
+            ShadowActorInput actor;ShadowActorJob job={0};
+            assert(shadow_actor_snapshot(&actor,&scene,&bank,m,pose,root,NULL,0,-1,0,0));
+            int drawn=level_shadow_player(&scene,&bank,m,pose,-1,0,-1,0,0,-1,0,0,
+                root,view,unit,proj,digest_mesh,&a);
+            assert(drawn==(int)a.meshes);
+            memset(pose,0,n*sizeof *pose);
+            int done=0;unsigned chunks=0;
+            while(!done) {
+                unsigned before=b.meshes;
+                done=shadow_actor_job_step(&job,&scene,&actor,view,proj,digest_mesh,&b);
+                assert(done>=0 && ++chunks<=1+(n+3)/4+n && b.meshes-before<=1);
+            }
+            assert(a.hash==b.hash && a.meshes==b.meshes);
         }
     }
 }
@@ -323,6 +386,7 @@ int main(int argc,char **argv)
     assert(!shadow_test_clock_reads); /* Release defaults issue no timing calls. */
 #endif
     LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],1));
+    check_city_steps(&s,identity4,NULL,(const float[3]){0,0,0},0);
     assert(level_shadow_city(&s,identity4,NULL,NULL,NULL,captured,NULL)==1&&meshes==1&&signed_volume>0);
     JgcHeader header={0};header.n_chars=16;JgcChar chars[16]={{0}};JgcBone bones[16]={{0}};Chars bank={0};
     bank.h=&header;bank.chars=chars;bank.bones=bones;chars[0].nbones=1;bones[0].parent=-1;
@@ -333,6 +397,8 @@ int main(int argc,char **argv)
     /* Only rotation is keyed: source shadow bind X=2 must survive the
        visible body's deliberately different unkeyed translation X=999. */
     assert(fabsf(captured_min_x-1)<.0001f&&fabsf(captured_max_x-3)<.0001f);
+    ShadowActorInput missing;
+    assert(!shadow_actor_snapshot(&missing,&s,&bank,0,NULL,identity4,NULL,0,-1,0,0));
     geometry_equivalence(&s);
 #if JGR_SHADOW_COST
     /* Exercise actual callback nesting: city/player preparation must pause

@@ -25,5 +25,9 @@ void garage_shadow_profile(unsigned out[4]); /* pose, transform, volume, submit 
 void garage_shadow_exact(int enabled); /* ordered binary64 vertex transform (host default) or native float (PSP default) */
 void garage_shadow_begin(void);
 void garage_shadow_submit(void *,const float (*)[3],unsigned,const uint16_t *,unsigned);
+const unsigned char *garage_shadow_publish(const void *,unsigned bytes);
+void garage_shadow_draw_mesh(const float (*)[3],const uint16_t *,unsigned);
 void garage_shadow_end(const float view[16]);
+void garage_shadow_view(const float view[16]);
+void garage_shadow_stream_poll(void);
 #endif

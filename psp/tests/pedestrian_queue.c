@@ -220,5 +220,57 @@ int main(void)
     assert(wait_for(first,2) && ram[0].output==34);
     first=me_queue_begin_visual(worker,0);assert(first && cpu_flushes==published_before+1);
     me_queue_cancel(first);run_one();assert(!me_queue_poll(first,&a,&b,&c));
+    /* Both halves must agree on the queue extension. An old helper leaves
+       REQUEST intact; a new helper serving an old game sees zero and must
+       never interpret memory following the smaller game's sky descriptor. */
+    background_queue->shadow_protocol=JGR_ME_SHADOW_REQUEST;
+    assert(!me_shadow_begin_published(worker,0));
+    background_queue->shadow.state=JGR_ME_QUEUE_PENDING; /* unreachable poison job */
+    background_queue->shadow_protocol=0;
+    assert(!jgr_me_work_step(shared,&retained));
+    ram[2]=(Buffer){.count=1,.input=5};idle=me_idle_begin(worker,2);
+    assert(idle);run_one();assert(me_idle_poll(idle)==1 && ram[2].output==5);
+    background_queue->shadow.state=JGR_ME_QUEUE_FREE;
+    background_queue->shadow_protocol=JGR_ME_SHADOW_REQUEST;
+    assert(!me_shadow_available());run_one();
+    assert(me_shadow_available());
+    /* Preempt a partially computed shadow at each boundary. Sky can acquire
+       its own slot during the shadow and has first claim after queue work. */
+    ram[3]=(Buffer){.count=4,.input=7};published_before=cpu_flushes;sleeps=delays;
+    unsigned shadow=me_shadow_begin_published(worker,3);
+    assert(shadow && cpu_flushes==published_before);
+    assert(!me_shadow_begin_published(worker,3));run_one();
+    ram[2]=(Buffer){.count=3,.input=5};idle=me_idle_begin(worker,2);
+    assert(idle);run_one();assert(ram[3].next==1 && ram[3].output==7);
+    ram[1]=(Buffer){.count=2,.input=11};unsigned visual=me_queue_begin_visual_published(worker,1);
+    ram[0]=(Buffer){.count=2,.input=17};first=me_queue_begin(worker,0);
+    assert(first && visual && me_shadow_poll(shadow)==-1);
+    ram[8]=(Buffer){.input=17};mailbox.func=1;mailbox.start=1;mailbox.done=0;
+    assert(jgr_me_work_step(shared,&retained)==1 && ram[8].output==51 && ram[2].next==1);
+    run_one();run_one();assert(me_queue_poll(first,&a,&b,&c)==1 && ram[0].output==34);
+    run_one();run_one();assert(me_queue_poll(visual,&a,&b,&c)==1 && ram[1].output==22);
+    assert(me_idle_poll(idle)==-1 && me_shadow_poll(shadow)==-1);
+    run_one();run_one();assert(me_idle_poll(idle)==1 && ram[2].output==15);
+    assert(ram[3].next==1 && me_shadow_poll(shadow)==-1);
+    run_one();run_one();run_one();
+    assert(me_shadow_poll(shadow)==1 && ram[3].output==28 && delays==sleeps);
+    /* Cancel and physical reset at every possible boundary. Even if a
+       suspend or stop is pending, only the external reset can retire an
+       in-flight job when the worker cannot acknowledge its cancellation. */
+    for(unsigned cut=0;cut<=4;cut++) {
+        ram[3]=(Buffer){.count=4,.input=7};
+        unsigned previous=shadow;shadow=me_shadow_begin_published(worker,3);assert(shadow);
+        me_shadow_cancel(previous);assert(!me_shadow_poll(previous));
+        for(unsigned i=0;i<cut;i++)run_one();
+        me_shadow_cancel(shadow);
+        if(cut<4){assert(me_shadow_poll(shadow)==-1 && !me_shadow_begin_published(worker,3));run_one();}
+        assert(me_shadow_poll(shadow)==(cut==4) && ram[3].next==cut);
+        ram[3]=(Buffer){.count=4,.input=9};shadow=me_shadow_begin_published(worker,3);assert(shadow);
+        for(unsigned i=0;i<cut;i++)run_one();
+        suspended=fail_fence=1;me_shadow_cancel(shadow);
+        if(cut<4)assert(me_shadow_poll(shadow)==-1 && !me_shadow_begin_published(worker,3));
+        fail_fence=0;assert(me_fence());assert(me_shadow_poll(shadow)==(cut==4));
+        assert(delays==sleeps);resume();assert(!me_shadow_available());run_one();assert(me_shadow_available());
+    }
     puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
 }

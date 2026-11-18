@@ -1,0 +1,99 @@
+#include "shadow_frame_packet.h"
+#include <stddef.h>
+
+void shadow_packet_begin(ShadowPacketBuilder *b,ShadowFramePackets *out,const float projection[16])
+{
+    memset(out,0,offsetof(ShadowFramePackets,range));
+    b->count=b->position=0;
+    b->previous_group=~0u;
+    shadow_clip_setup(&b->clip,projection);
+}
+
+void shadow_packet_source(ShadowPacketBuilder *b,ShadowFramePackets *out,unsigned actor,unsigned group,
+                          int continuation,const float (*v)[3],unsigned nv,const uint16_t *indices,unsigned ni)
+{
+    if(nv>SHADOW_CITY_MAX_VERTICES || ni>sizeof b->indices/sizeof *b->indices || ni%3 || b->count) {
+        out->overflow=1;
+        return;
+    }
+    if(!continuation) {
+        unsigned outside=63;
+        for(unsigned i=0;i<nv;i++) {
+            b->remap[i]=UINT16_MAX;
+            b->codes[i]=(unsigned char)shadow_clip_code(&b->clip,v[i]);
+            outside&=b->codes[i];
+        }
+        b->all_outside=outside!=0;
+        if(!outside)memcpy(b->vertices,v,nv*sizeof *v);
+    }
+    if(b->all_outside || !ni)return;
+    b->group=group;b->actor=actor;b->continuation=continuation;
+    b->first=out->ni;b->position=0;b->count=ni;
+    memcpy(b->indices,indices,ni*sizeof *indices);
+}
+static void append_boundary(void *context,const float triangle[3][3])
+{
+    ShadowFramePackets *out=context;
+    if(out->nv+3>SHADOW_FRAME_VERTICES || out->ni+3>SHADOW_FRAME_INDICES) {
+        out->overflow=1;
+        return;
+    }
+    memcpy(out->vertices+out->nv,triangle,3*sizeof *triangle);
+    for(unsigned i=0;i<3;i++)out->indices[out->ni++]=(uint16_t)out->nv++;
+    out->clipped++;
+}
+static void append_interior(ShadowPacketBuilder *b,ShadowFramePackets *out,const uint16_t *indices)
+{
+    if(out->ni+3>SHADOW_FRAME_INDICES){out->overflow=1;return;}
+    for(unsigned k=0;k<3;k++) {
+        unsigned source=indices[k];
+        if(b->remap[source]==UINT16_MAX) {
+            if(out->nv==SHADOW_FRAME_VERTICES){out->overflow=1;return;}
+            b->remap[source]=(uint16_t)out->nv;
+            memcpy(out->vertices[out->nv++],b->vertices[source],sizeof *b->vertices);
+        }
+        out->indices[out->ni++]=b->remap[source];
+    }
+}
+static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
+{
+    unsigned n=out->ni-b->first;
+    if(!n)return;
+    /* Preserve a whole city placement across worker slices. Actor pieces
+       can share face passes while the stencil's 128 starting value cannot
+       saturate under any coverage or depth pattern. */
+    int same=out->count && b->group==b->previous_group;
+    if(same && (b->continuation || (b->actor && out->ni/3<=127)))
+        out->range[out->count-1].count+=n;
+    else {
+        if(out->count==SHADOW_FRAME_PACKETS){out->overflow=1;return;}
+        out->range[out->count++]=(ShadowFrameRange){b->first,n};
+        if(!b->actor)out->city_packets++;
+    }
+    if(b->actor)out->actor_meshes++;
+    else if(!same)out->city_meshes++;
+    b->previous_group=b->group;
+}
+void shadow_packet_step(ShadowPacketBuilder *b,ShadowFramePackets *out)
+{
+    /* A near/far crossing can fan into several triangles. Return to the
+       audio dispatcher after at most sixteen source triangles. */
+    unsigned end=b->position+48;
+    if(end>b->count)end=b->count;
+    while(b->position<end && !out->overflow) {
+        const uint16_t *ix=b->indices+b->position;
+        unsigned codes[3]={b->codes[ix[0]],b->codes[ix[1]],b->codes[ix[2]]};
+        unsigned any=codes[0]|codes[1]|codes[2],all=codes[0]&codes[1]&codes[2];
+        if(!any)append_interior(b,out,ix);
+        else if(!all || ((any&32) && !(all&32))) {
+            float triangle[3][3];
+            for(unsigned k=0;k<3;k++)memcpy(triangle[k],b->vertices[ix[k]],sizeof *triangle);
+            shadow_clip_triangle_codes(&b->clip,triangle,codes,append_boundary,out);
+        }
+        b->position+=3;
+    }
+    if(b->position==b->count) {
+        if(!out->overflow)finish_source(b,out);
+        b->count=0;
+    }
+}

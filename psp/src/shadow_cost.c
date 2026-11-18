@@ -33,12 +33,22 @@ void shadow_cost_begin(unsigned frame,unsigned stage,unsigned character,int game
     for(unsigned i=0;i<8;i++)now=read_clock();
     f->calibration_us=now-start;shadow_cost_phase(SC_OTHER);f->prepare_start=f->last;
 }
-void shadow_cost_prepare_end(void)
+void shadow_cost_prepare_pause(void)
 {
     ShadowCostFrame *f=&shadow_cost_current;if(!f->enabled)return;
     if(f->phase==SC_NONE || f->prepared){f->errors++;return;}
     shadow_cost_phase(SC_NONE);
-    f->prepare_us=f->last-f->prepare_start;f->prepared=1;
+    f->prepare_us+=f->last-f->prepare_start;
+}
+void shadow_cost_prepare_resume(void)
+{
+    ShadowCostFrame *f=&shadow_cost_current;if(!f->enabled)return;
+    shadow_cost_phase(SC_OTHER);f->prepare_start=f->last;
+}
+void shadow_cost_prepare_end(void)
+{
+    if(!shadow_cost_current.enabled)return;
+    shadow_cost_prepare_pause();shadow_cost_current.prepared=1;
 }
 void shadow_cost_finish(void)
 {

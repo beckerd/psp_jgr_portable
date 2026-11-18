@@ -1,5 +1,6 @@
 #include "level_shadow_draw.h"
 #include "shadow_clip.h"
+#include "shadow_frame_packet.h"
 #include "ge_submit.h"
 #include "gfx_buffer.h"
 #include "diagnostics.h"
@@ -47,9 +48,9 @@ static void matrix(int type,const float in[16])
 static void identity(void)
 {const float m[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};matrix(GU_MODEL,m);matrix(GU_VIEW,m);}
 void level_shadow_draw_profile(LevelShadowProfile *out){*out=total;memset(&total,0,sizeof total);}
-void level_shadow_draw_begin(const float view[16],const float projection[16])
+void level_shadow_draw_frame(const float view[16])
 {
-    memcpy(camera,view,64);shadow_clip_setup(&clip,projection);memset(&work,0,sizeof work);
+    memcpy(camera,view,64);memset(&work,0,sizeof work);
     packet_count=receivers=active_city=receiver_marked=0;
     actor_batch.nv=actor_batch.ni=actor_batch.count=actor_batch.active=0;batch_checked=batch_events=0;
 #if JGR_DIAGNOSTICS
@@ -58,6 +59,28 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     work.timed_frames=!(sample_cadence++&31u);
 #endif
     prepare_started=shadow_clock();
+}
+void level_shadow_draw_begin(const float view[16],const float projection[16])
+{
+    level_shadow_draw_frame(view);
+    shadow_clip_setup(&clip,projection);
+}
+void level_shadow_draw_resume(void){prepare_started=shadow_clock();}
+void level_shadow_draw_import(const ShadowFramePackets *out)
+{
+    if(!out || !out->count)return;
+    float (*vertices)[3]=sceGuGetMemory(out->nv*sizeof *out->vertices);
+    uint16_t *indices=sceGuGetMemory(out->ni*sizeof *out->indices);
+    memcpy(vertices,out->vertices,out->nv*sizeof *vertices);
+    memcpy(indices,out->indices,out->ni*sizeof *indices);
+    for(unsigned i=0;i<out->count;i++) {
+        ShadowFrameRange r=out->range[i];
+        packets[i]=(ShadowPacket){vertices,indices+r.first,r.count,i>=out->city_packets};
+    }
+    packet_count=out->count;active_city=out->city_packets!=0;
+    work.player_meshes=out->actor_meshes;work.city_meshes=out->city_meshes;
+    work.triangles=out->ni/3;work.clipped_triangles=out->clipped;
+    work.bytes=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
 }
 static void actor_batch_flush(void)
 {
@@ -116,7 +139,7 @@ void level_shadow_draw_actor_begin(void)
 void level_shadow_draw_actor_end(void)
 {actor_batch_flush();actor_batch.active=0;}
 void level_shadow_draw_prepared(void)
-{level_shadow_draw_actor_end();work.prepare_us=shadow_clock()-prepare_started;}
+{level_shadow_draw_actor_end();work.prepare_us+=shadow_clock()-prepare_started;}
 /* Clip once into bounded reusable stack scratch. Publishing a full chunk
    costs one extra packet, avoiding the old count-then-repeat clipping pass. */
 typedef struct {float vertices[768][3];unsigned count,player;} Clipped;

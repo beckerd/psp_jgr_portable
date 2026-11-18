@@ -298,42 +298,73 @@ void garage_special_scene_update(GarageSelection *s,GarageCast *g,const unsigned
     }
 }
 #ifndef JGR_GARAGE_HOST_TEST
-#include "garage_shadow.h"
+#include "garage_shadow_job.h"
+#include "garage_shadow_stream.h"
+#include <pspkernel.h>
 #include <stdio.h>
+#include <stdlib.h>
 static GarageShadow resident_shadows;
+static GarageShadowJob resident_job;
+static struct {GarageShadow shadow;void *metadata,*motion;} retired_shadow;
+static void release_shadow_storage(void *unused)
+{
+    (void)unused;garage_shadow_free(&retired_shadow.shadow);
+    free(retired_shadow.metadata);free(retired_shadow.motion);
+    retired_shadow.metadata=retired_shadow.motion=NULL;
+}
 void garage_cast_frustum(const float planes[6][4])
 {chars_world_frustum(planes);garage_shadow_frustum(planes);}
 int garage_cast_assets_load(Chars *bank)
 {
-    int err=chars_load(bank,"garage.jgc");if(err)return err;
+    /* The optional worker borrows only the model directory, rest bones and
+       motions. Separate allocations let the texture/geometry bank go back
+       to the game immediately, even on departure with a pending ticket. */
+    int err=chars_load_sections(bank,"garage.jgc");if(err)return err;
     err=garage_shadow_load(&resident_shadows,"garageshadow.bin");
     if(err){chars_free(bank);printf("GARAGE shadow asset load failed: %d\n",err);}
+    else {
+        sceKernelDcacheWritebackRange(bank->base,bank->h->off_verts);
+        if(bank->motion_data)sceKernelDcacheWritebackRange(bank->motion_data,bank->h->off_pix-bank->h->off_motions);
+        sceKernelDcacheWritebackRange(resident_shadows.image,resident_shadows.header->size);
+        if(resident_shadows.radius)sceKernelDcacheWritebackRange(resident_shadows.radius,resident_shadows.header->nodes*sizeof(float));
+    }
     return err;
 }
-void garage_cast_assets_free(Chars *bank){garage_shadow_free(&resident_shadows);chars_free(bank);room_cache_bank=NULL;}
+void garage_cast_assets_free(Chars *bank)
+{
+    if(garage_shadow_stream_retire(&resident_job,release_shadow_storage,NULL)) {
+        retired_shadow.shadow=resident_shadows;memset(&resident_shadows,0,sizeof resident_shadows);
+        retired_shadow.metadata=bank->base;retired_shadow.motion=bank->motion_data;
+        bank->base=bank->motion_data=NULL;
+    }else garage_shadow_free(&resident_shadows);
+    chars_free(bank);room_cache_bank=NULL;
+}
+static void add_shadow_actor(unsigned resident,unsigned motion,float frame,const GarageResident *placement)
+{
+    resident_job.actors[resident_job.count++]=(GarageShadowActor){resident,motion,frame,
+        placement->x,placement->y,placement->z,placement->yaw};
+}
 void garage_cast_shadows(const GarageCast *g,const unsigned char *save,int selected,Chars *bank,const float view[16])
 {
     if(!resident_shadows.header)return;
-    garage_shadow_begin();
-    for(int i=0;i<15;i++)if(garage_cast_shadow_visible(save,selected,i)) {
-        const GarageResident *r=GARAGE_RESIDENTS+i;
-        float yaw=r->yaw*(6.283185307f/65536.f),c=cosf(yaw),s=sinf(yaw);
-        const float root[16]={c,0,s,r->x,0,1,0,r->y,-s,0,c,r->z,0,0,0,1};
-        garage_shadow_resident(&resident_shadows,bank,i,g->draw_motion[i],g->frame[i],root,view,garage_shadow_submit,NULL);
-    }
-    garage_shadow_end(view);
+    unsigned mask=0;
+    for(unsigned i=0;i<15;i++)if(garage_cast_shadow_visible(save,selected,i))mask|=1u<<i;
+    unsigned tag=((unsigned)(selected+2)<<16)|mask;
+    if(!garage_shadow_stream_frame(&resident_job,tag,view) || !mask)return;
+    garage_shadow_job_start(&resident_job,&resident_shadows,bank,view);
+    for(unsigned i=0;i<15;i++)if(mask&(1u<<i))
+        add_shadow_actor(i,g->draw_motion[i],g->frame[i],GARAGE_RESIDENTS+i);
+    garage_shadow_stream_submit(&resident_job,sizeof resident_job,garage_shadow_job_step);
 }
 void garage_departure_shadows(const GarageDeparture *d,Chars *bank,const float view[16])
 {
-    if(!d->phase || !resident_shadows.header)return;
+    if(!d->phase || !resident_shadows.header || (unsigned)d->resident>=15)return;
+    if(!garage_shadow_stream_frame(&resident_job,0x80000000u+d->resident,view))return;
     /* 0264da..026538 deliberately uses placement slot ZERO for every
        confirmed resident. The authored departure camera targets this spot. */
-    const GarageResident *r=GARAGE_RESIDENTS;
-    float yaw=r->yaw*(6.283185307f/65536.f),c=cosf(yaw),s=sinf(yaw);
-    const float root[16]={c,0,s,r->x,0,1,0,r->y,-s,0,c,r->z,0,0,0,1};
-    garage_shadow_begin();
-    garage_shadow_resident(&resident_shadows,bank,d->resident,2,d->frame,root,view,garage_shadow_submit,NULL);
-    garage_shadow_end(view);
+    garage_shadow_job_start(&resident_job,&resident_shadows,bank,view);
+    add_shadow_actor(d->resident,2,d->frame,GARAGE_RESIDENTS);
+    garage_shadow_stream_submit(&resident_job,sizeof resident_job,garage_shadow_job_step);
 }
 void garage_departure_draw(const GarageDeparture *d,Chars *bank)
 {

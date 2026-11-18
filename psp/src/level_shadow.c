@@ -1,4 +1,5 @@
 #include "level_shadow.h"
+#include "shadow_actor_job.h"
 #include "source_shadow.h"
 #include "shadow_topology.h"
 #include "shadow_cost.h"
@@ -319,10 +320,20 @@ static void shadow_local_light(float local_light[3],const float m[16],const floa
             (m[8+a]*m[b]-m[a]*m[8+b])*light[1]+(m[a]*m[4+b]-m[4+a]*m[b])*light[2];
     }
 }
+/* ME jobs share the scalar builder with the synchronous adapter. Only the
+   synchronous caller may access the main thread's profiling state. */
+#if JGR_SHADOW_COST
+static void shadow_actor_scope_end(ShadowCostScope *scope)
+{if(scope->phase!=SC_NONE)shadow_cost_scope_end(scope);}
+#define ACTOR_SCOPE(name,phase) ShadowCostScope name __attribute__((cleanup(shadow_actor_scope_end))) = \
+    measure ? shadow_cost_scope_begin(phase):(ShadowCostScope){SC_NONE}
+#else
+#define ACTOR_SCOPE(name,phase) ((void)0)
+#endif
 static int shadow_player_submit(const float v[32][3],unsigned nv,const unsigned char (*triangles)[3],
     const float (*normals)[3],unsigned nt,const float local_light[3],const unsigned char *normal_bones,
     const float (*bone_lights)[3],const float light[3],float length,unsigned exits,
-    const float exit_plane[4][3],const float exit_scale[4],LevelShadowSubmit submit,void *context)
+    const float exit_plane[4][3],const float exit_scale[4],LevelShadowSubmit submit,void *context,int measure)
 {
     float volume[64][3];
     float nearest=INFINITY,reach[4]={-INFINITY,-INFINITY,-INFINITY,-INFINITY};
@@ -337,20 +348,80 @@ static int shadow_player_submit(const float v[32][3],unsigned nv,const unsigned 
     if(nearest>=8.f) {
         float stop=length;
         for(unsigned e=0;e<exits;e++){float t=reach[e]*exit_scale[e]+.05f;if(t<stop)stop=t;}
-        if(stop<=0){shadow_cost_add(SC_PLAYER_REJECTS,1);return 0;}
+        if(stop<=0){if(measure)shadow_cost_add(SC_PLAYER_REJECTS,1);return 0;}
         if(stop<length && nearest+fminf(light[2]*stop,0.f)>=8.f)node_length=stop;
     }
     uint16_t indices[3072];int count;
-    {SHADOW_COST_SCOPE(volume_cost,SC_VOLUME);
-     shadow_cost_add(SC_VOLUME_TRIANGLES,nt);
+    {ACTOR_SCOPE(volume_cost,SC_VOLUME);
+     if(measure)shadow_cost_add(SC_VOLUME_TRIANGLES,nt);
      int clean=nearest>=1.f && nearest+fminf(light[2]*node_length,0.f)>=1.f;
      count=shadow_topology_volume_bindings(v,nv,triangles,clean?normals:NULL,nt,local_light,
          normal_bones,bone_lights,light,node_length,volume,indices,3072);}
     if(count<0)return -2;
     if(!count)return 0;
-    {SHADOW_COST_SCOPE(axis_cost,SC_PLAYER_TRANSFORM);
+    {ACTOR_SCOPE(axis_cost,SC_PLAYER_TRANSFORM);
      for(unsigned k=0;k<nv*2;k++){volume[k][1]=-volume[k][1];volume[k][2]=-volume[k][2];}}
     submit(context,volume,nv*2,indices,count);return 1;
+}
+static void shadow_actor_space(ShadowActorJob *job,const float root[16],const float view[16],
+    const float light_world[3],const float projection[16])
+{
+    float *light=job->light,*vroot=job->root;
+    for(unsigned r=0;r<3;r++)light[r]=(r ? -1.f:1.f)*(view[r*4]*light_world[0]+view[r*4+1]*light_world[1]+view[r*4+2]*light_world[2]);
+    chars_affine_multiply_distinct(vroot,view,root);
+    for(unsigned k=4;k<12;k++)vroot[k]=-vroot[k];
+    /* A closed cap at twice the visible screen extent remains off-screen.
+       Only outward-facing sides can shorten an extrusion. No near/far cap
+       is removed; near-intersecting limbs retain the source builder. */
+    job->exits=0;
+    if(projection && projection[0]>0 && projection[5]>0 && projection[14]==-1 && projection[15]==0 &&
+       projection[1]==0 && projection[2]==0 && projection[4]==0 && projection[6]==0) {
+        float tx=2.f/projection[0],ty=2.f/projection[5];
+        const float sides[4][3]={{1,0,tx},{-1,0,tx},{0,1,ty},{0,-1,ty}};
+        for(unsigned i=0;i<4;i++) {
+            float d=sides[i][0]*light[0]+sides[i][1]*light[1]+sides[i][2]*light[2];
+            if(d<-.0001f){memcpy(job->exit_plane[job->exits],sides[i],12);job->exit_scale[job->exits++]=-1.f/d;}
+        }
+    }
+}
+static void shadow_actor_bone(ShadowActorJob *job,int parent,unsigned bone,const CharPose *p)
+{
+    float local[16];
+    chars_local_matrix(local,p->ev,p->pos,p->ang,p->scl);
+    chars_affine_multiply_distinct(job->matrices[bone],parent<0?job->root:job->matrices[parent],local);
+    shadow_local_light(job->bone_lights[bone],job->matrices[bone],job->light);
+}
+
+/* Proxy meshes store a bone for each vertex and each rigid normal. The
+   source fallback has a single bone per mesh. Both emit identical finite
+   volumes on the main CPU and ME. */
+static int shadow_actor_piece(const ShadowActorJob *job,const LevelShadow *s,unsigned model,unsigned piece,
+    LevelShadowSubmit submit,void *context,int measure)
+{
+    float v[32][3];unsigned nv,nt;
+    const unsigned char (*triangles)[3],*normal_bones=NULL;
+    const float (*normals)[3],*local_light=NULL;
+    {ACTOR_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
+    if(s->proxy) {
+        const ShadowPlayerProxy *p=s->proxy;
+        const ShadowProxyPiece *q=&p->pieces[model][piece];
+        nv=q->nv;nt=q->nt;triangles=p->triangle+q->triangle;
+        normals=p->normal+q->triangle;normal_bones=p->normal_bone+q->triangle;
+        for(unsigned k=0;k<nv;k++) {
+            const ShadowProxyVertex *b=p->vertex+q->vertex+k;
+            shadow_point(v[k],job->matrices[b->bone],s->vertices[b->vertex]);
+        }
+    } else {
+        unsigned node=s->ranges[model][0]+piece;const ShadowPlayerNode *b=s->nodes+node;
+        nv=b->nv;if(!nv)return 0;
+        const ShadowTopologyRange *topology=s->topology+node;
+        nt=topology->count;triangles=s->triangles+topology->first;normals=s->normals+topology->first;
+        local_light=job->bone_lights[piece];
+        for(unsigned k=0;k<nv;k++)shadow_point(v[k],job->matrices[piece],s->vertices[b->v0+k]);
+    }
+    if(measure)shadow_cost_add(SC_PLAYER_VERTICES,nv);}
+    return shadow_player_submit(v,nv,triangles,normals,nt,local_light,normal_bones,job->bone_lights,
+        job->light,s->city->extrusion,job->exits,job->exit_plane,job->exit_scale,submit,context,measure);
 }
 int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,const CharPose *prepared,
     int motion,float frame,int motion2,float frame2,float blend,int overlay,float overlay_frame,float overlay_blend,
@@ -360,31 +431,16 @@ int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,co
     if(!s||!s->player||!bank||!bank->h||model>=16||model>=bank->h->n_chars||!submit)return 0;
     unsigned first=s->ranges[model][0],n=s->ranges[model][1];const JgcChar *ch=bank->chars+model;
     if(ch->nbones!=n)return -1;
-    float matrices[64][16],bone_lights[64][3],light[3],length=s->city->extrusion,vroot[16];unsigned meshes=0;
-    for(unsigned r=0;r<3;r++)light[r]=(r ? -1.f:1.f)*(view[r*4]*light_world[0]+view[r*4+1]*light_world[1]+view[r*4+2]*light_world[2]);
-    chars_affine_multiply_distinct(vroot,view,root);
-    for(unsigned k=4;k<12;k++)vroot[k]=-vroot[k];
-    /* A closed cap at twice the visible screen extent remains off-screen.
-       Only outward-facing sides can shorten an extrusion. No near/far cap
-       is removed; near-intersecting limbs retain the source builder. */
-    float exit_plane[4][3],exit_scale[4];unsigned exits=0;
-    if(projection && projection[0]>0 && projection[5]>0 && projection[14]==-1 && projection[15]==0 &&
-       projection[1]==0 && projection[2]==0 && projection[4]==0 && projection[6]==0) {
-        float tx=2.f/projection[0],ty=2.f/projection[5];
-        const float sides[4][3]={{1,0,tx},{-1,0,tx},{0,1,ty},{0,-1,ty}};
-        for(unsigned i=0;i<4;i++) {
-            float d=sides[i][0]*light[0]+sides[i][1]*light[1]+sides[i][2]*light[2];
-            if(d<-.0001f){memcpy(exit_plane[exits],sides[i],12);exit_scale[exits++]=-1.f/d;}
-        }
-    }
+    ShadowActorJob job;unsigned meshes=0;
+    shadow_actor_space(&job,root,view,light_world,projection);
     for(unsigned j=0;j<n;j++) {
         shadow_cost_add(SC_PLAYER_BONES,1);
         const ShadowPlayerNode *b=s->nodes+first+j;
         int parent=bank->bones[ch->bone0+j].parent;if(parent>=0)parent-=ch->bone0;
         if(parent!=b->parent)return -1;
-        float local[16];
+        CharPose p;
         {SHADOW_COST_SCOPE(pose_cost,SC_PLAYER_POSE);
-        CharPose p;shadow_bind(b,&p);
+        shadow_bind(b,&p);
         if(prepared)shadow_pose_channels(&p,prepared+j);
         else {
             if((unsigned)motion<ch->nmotions)chars_overlay_pose(bank,ch,ch->motion0+motion,frame,j,1,&p);
@@ -393,40 +449,121 @@ int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,co
                 chars_blend_pose(&p,&q,blend);
             }
         }
-        if((unsigned)overlay<ch->nmotions)chars_overlay_pose(bank,ch,ch->motion0+overlay,overlay_frame,j,overlay_blend,&p);
-        chars_local_matrix(local,p.ev,p.pos,p.ang,p.scl);}
-        float v[32][3];
+        if((unsigned)overlay<ch->nmotions)chars_overlay_pose(bank,ch,ch->motion0+overlay,overlay_frame,j,overlay_blend,&p);}
         {SHADOW_COST_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
-        chars_affine_multiply_distinct(matrices[j],parent<0?vroot:matrices[parent],local);
-        if(s->proxy){shadow_local_light(bone_lights[j],matrices[j],light);continue;}
-        if(!b->nv)continue;
-        shadow_cost_add(SC_PLAYER_VERTICES,b->nv);
-        for(unsigned k=0;k<b->nv;k++) {
-            shadow_point(v[k],matrices[j],s->vertices[b->v0+k]);
-        }
-        }
-        float local_light[3];shadow_local_light(local_light,matrices[j],light);
-        const ShadowTopologyRange *topology=s->topology+first+j;
-        int result=shadow_player_submit(v,b->nv,s->triangles+topology->first,s->normals+topology->first,
-            topology->count,local_light,NULL,NULL,light,length,exits,exit_plane,exit_scale,submit,context);
+        shadow_actor_bone(&job,parent,j,&p);}
+        if(s->proxy)continue;
+        int result=shadow_actor_piece(&job,s,model,j,submit,context,1);
         if(result<0)return result;
         meshes+=(unsigned)result;
     }
     if(s->proxy) {
-        const ShadowPlayerProxy *p=s->proxy;
-        for(unsigned j=0;j<p->count[model];j++) {
-            const ShadowProxyPiece *q=&p->pieces[model][j];float v[32][3];
-            {SHADOW_COST_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
-            shadow_cost_add(SC_PLAYER_VERTICES,q->nv);
-            for(unsigned k=0;k<q->nv;k++) {
-                const ShadowProxyVertex *b=p->vertex+q->vertex+k;
-                shadow_point(v[k],matrices[b->bone],s->vertices[b->vertex]);
-            }}
-            int result=shadow_player_submit(v,q->nv,p->triangle+q->triangle,p->normal+q->triangle,
-                q->nt,NULL,p->normal_bone+q->triangle,bone_lights,light,length,exits,exit_plane,exit_scale,submit,context);
+        for(unsigned j=0;j<s->proxy->count[model];j++) {
+            int result=shadow_actor_piece(&job,s,model,j,submit,context,1);
             if(result<0)return result;
             meshes+=(unsigned)result;
         }
     }
     return (int)meshes;
+}
+
+int shadow_actor_snapshot(ShadowActorInput *out,const LevelShadow *s,const Chars *base,
+    unsigned model,const CharPose *prepared,const float root[16],const Chars *overlay_bank,
+    unsigned overlay_model,int overlay_motion,float overlay_frame,float overlay_blend)
+{
+    if(!out||!prepared||!s||!s->player||!s->city||!base||!base->h||
+       model>=SHADOW_PLAYER_MODELS||model>=base->h->n_chars)return 0;
+    unsigned first=s->ranges[model][0],bones=s->ranges[model][1];
+    const JgcChar *ch=base->chars+model;
+    if(!bones||bones>64||bones!=ch->nbones)return 0;
+    for(unsigned i=0;i<bones;i++) {
+        int parent=base->bones[ch->bone0+i].parent;
+        if(parent>=0)parent-=(int)ch->bone0;
+        if(parent!=s->nodes[first+i].parent)return 0;
+    }
+    out->model=model;out->bones=bones;out->overlay_bones=0;
+    memcpy(out->root,root,sizeof out->root);
+    memcpy(out->pose,prepared,bones*sizeof *prepared);
+    if(overlay_blend>0 && overlay_bank && overlay_bank->h && overlay_model<overlay_bank->h->n_chars) {
+        const JgcChar *over=overlay_bank->chars+overlay_model;
+        if((unsigned)overlay_motion<over->nmotions) {
+            /* An ordinary cached span can join another pose job. Select the
+               frame pair once, then copy the exact source keys while their
+               bank is alive. Interpolation and blending run on the worker. */
+            CharSampleCursor cursor;
+            chars_sample_prepare(overlay_bank,over,over->motion0+overlay_motion,overlay_frame,&cursor);
+            unsigned frame[2]={(unsigned)cursor.k,(unsigned)cursor.k1};
+            out->overlay_t=cursor.t;out->overlay_weight=overlay_blend;
+            for(unsigned i=0;i<bones && i<over->nbones;i++) {
+                const JgcChan *cn=cursor.channels+i;
+                ShadowOverlayKeys *keys=out->overlay+i;
+                keys->keyed=(cn->npos!=0) | ((cn->nang!=0)<<1) | ((cn->nscl!=0)<<2);
+                if(!keys->keyed)continue;
+                out->overlay_bones=i+1;
+                for(unsigned f=0;f<2;f++) {
+                    unsigned k=frame[f];
+                    if(cn->npos)memcpy(keys->pos[f],cursor.keys+cn->off_pos+
+                        (k<cn->npos?k:cn->npos-1)*sizeof keys->pos[f],sizeof keys->pos[f]);
+                    if(cn->nang)memcpy(keys->ang[f],cursor.keys+cn->off_ang+
+                        (k<cn->nang?k:cn->nang-1)*sizeof keys->ang[f],sizeof keys->ang[f]);
+                    if(cn->nscl)memcpy(keys->scl[f],cursor.keys+cn->off_scl+
+                        (k<cn->nscl?k:cn->nscl-1)*sizeof keys->scl[f],sizeof keys->scl[f]);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+static void shadow_actor_pose(CharPose *p,const ShadowActorInput *actor,unsigned i,const ShadowPlayerNode *b)
+{
+    shadow_bind(b,p);
+    if(i>=actor->overlay_bones || !actor->overlay[i].keyed) {
+        shadow_pose_channels(p,actor->pose+i);
+        return;
+    }
+    const ShadowOverlayKeys *keys=actor->overlay+i;
+    float t=actor->overlay_t,weight=actor->overlay_weight;
+    CharPose base=actor->pose[i],over=base;
+    /* Missing channels retain the gameplay pose (even where it differs from
+       the shadow bind). Integer angles use wrapped s16 deltas at both stages. */
+    for(unsigned k=0;k<3;k++) {
+        if(keys->keyed&1)over.pos[k]=keys->pos[0][k]+(keys->pos[1][k]-keys->pos[0][k])*t;
+        if(keys->keyed&2)over.ang[k]=keys->ang[0][k]+(int)((short)(keys->ang[1][k]-keys->ang[0][k])*t);
+        if(keys->keyed&4)over.scl[k]=keys->scl[0][k]+(keys->scl[1][k]-keys->scl[0][k])*t;
+    }
+    over.keyed|=keys->keyed;
+    chars_blend_pose(&base,&over,weight);
+    shadow_pose_channels(p,&base);
+}
+
+int shadow_actor_job_step(ShadowActorJob *job,const LevelShadow *s,const ShadowActorInput *actor,
+    const float view[16],const float projection[16],LevelShadowSubmit submit,void *context)
+{
+    if(!job->phase) {
+        if(!s||!s->player||!s->city||!submit||actor->model>=SHADOW_PLAYER_MODELS||
+           !actor->bones||actor->bones>64||actor->bones!=s->ranges[actor->model][1])return -1;
+        const float *raw=s->city->light;
+        float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
+        float light[3]={raw[0]/norm,raw[1]/norm,raw[2]/norm};
+        shadow_actor_space(job,actor->root,view,light,projection);
+        job->bone=job->piece=0;job->phase=1;
+        return 0;
+    }
+    if(job->phase==1) {
+        unsigned first=s->ranges[actor->model][0];
+        for(unsigned work=0;work<4 && job->bone<actor->bones;work++,job->bone++) {
+            unsigned i=job->bone;const ShadowPlayerNode *b=s->nodes+first+i;
+            CharPose p;shadow_actor_pose(&p,actor,i,b);
+            shadow_actor_bone(job,b->parent,i,&p);
+        }
+        if(job->bone==actor->bones)job->phase=2;
+        return 0;
+    }
+    unsigned pieces=s->proxy?s->proxy->count[actor->model]:actor->bones;
+    if(job->piece<pieces) {
+        int result=shadow_actor_piece(job,s,actor->model,job->piece++,submit,context,0);
+        if(result<0)return -1;
+    }
+    return job->piece==pieces;
 }

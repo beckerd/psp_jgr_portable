@@ -29,6 +29,8 @@ typedef struct {
 #if JGR_SHADOW_COST
 extern ShadowCostFrame shadow_cost_current;
 void shadow_cost_begin(unsigned frame,unsigned stage,unsigned character,int gameplay);
+void shadow_cost_prepare_pause(void);
+void shadow_cost_prepare_resume(void);
 void shadow_cost_prepare_end(void);
 void shadow_cost_finish(void);
 void shadow_cost_snapshot(unsigned stage,int gameplay,ShadowCostTotal *out);
@@ -50,6 +52,8 @@ static inline void shadow_cost_scope_end(ShadowCostScope *scope)
 #define SHADOW_COST_SCOPE(name,phase) ShadowCostScope name __attribute__((cleanup(shadow_cost_scope_end)))=shadow_cost_scope_begin(phase)
 #else
 static inline void shadow_cost_begin(unsigned f,unsigned s,unsigned c,int g){(void)f;(void)s;(void)c;(void)g;}
+static inline void shadow_cost_prepare_pause(void){}
+static inline void shadow_cost_prepare_resume(void){}
 static inline void shadow_cost_prepare_end(void){}
 static inline void shadow_cost_finish(void){}
 static inline void shadow_cost_add(unsigned c,unsigned n){(void)c;(void)n;}

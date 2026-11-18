@@ -162,6 +162,16 @@ static void load_motion_bank(Chars *bank,const char *path)
     bank->motions=(void *)(bank->base+bank->h->off_motions);
 }
 
+static ShadowPacketBuilder builder;
+static ShadowFramePackets result;
+static void worker_capture(void *unused,const float (*vertices)[3],unsigned nv,const uint16_t *indices,unsigned ni)
+{
+    (void)unused;
+    shadow_packet_source(&builder,&result,1,SHADOW_CITY_MAX_PLACEMENTS,0,vertices,nv,indices,ni);
+    while(builder.count && !result.overflow)shadow_packet_step(&builder,&result);
+    assert(!result.overflow);
+}
+
 int main(int argc,char **argv) {
  assert(argc==(JGR_SHADOW_SOURCE_PROXY?3:4));LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],6));
  JgcHeader header={0};header.n_chars=16;JgcChar models[16]={0};JgcBone bones[1024]={0};Chars bank={.h=&header,.chars=models,.bones=bones};
@@ -191,9 +201,11 @@ int main(int argc,char **argv) {
    gu_used=0;level_shadow_draw_begin(view,projection);memset(shaded,0,sizeof shaded);raster_enabled=0;
    if(!mode&&JGR_SHADOW_SOURCE_PROXY)reference_level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,NULL,level_shadow_draw_capture,(void*)1);
    else {
-    if(mode&&!JGR_SHADOW_SOURCE_PROXY)level_shadow_draw_actor_begin();
-    level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,projection,level_shadow_draw_capture,(void*)1);
-    if(mode&&!JGR_SHADOW_SOURCE_PROXY)level_shadow_draw_actor_end();
+    int packets=mode && !JGR_SHADOW_SOURCE_PROXY;
+    if(packets)shadow_packet_begin(&builder,&result,projection);
+    level_shadow_player(&s,&bank,model,pose,-1,0,-1,0,0,-1,0,0,root,view,light,projection,
+                        packets?worker_capture:level_shadow_draw_capture,(void*)1);
+    if(packets)level_shadow_draw_import(&result);
    }
    assert(!work.overflow);clipped[mode]+=work.clipped_triangles;bytes[mode]+=work.bytes;
    raster_enabled=1;if(!mode)baseline_world();else level_shadow_draw_world();draws[mode]+=work.draws;

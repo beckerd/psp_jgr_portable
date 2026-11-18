@@ -1,5 +1,7 @@
 #include "diagnostics.h"
 #include "garage_shadow.h"
+#include "garage_shadow_job.h"
+#include "pose_sample.h"
 #include "charpose.h"
 #include "source_shadow.h"
 #include "render_dot.h"
@@ -74,9 +76,9 @@ invalid:garage_shadow_free(s);return -4;
    themselves may be off screen while their shadows are visible. The source
    near clip has literal register-reuse behavior, so any volume touching
    that plane stays on the unmodified reference path. */
-static int shadow_mesh_visible(const float matrix[16],float radius,const float light[3])
+static int shadow_mesh_visible(const float planes[6][4],const float matrix[16],float radius,const float light[3])
 {
-    if(!shadow_planes || !isfinite(radius))return 1;
+    if(!planes || !isfinite(radius))return 1;
     float center[3],extent[3];
     for(unsigned axis=0;axis<3;axis++) {
         const float *m=matrix+axis*4;float offset=light[axis]*30.f;
@@ -85,15 +87,57 @@ static int shadow_mesh_visible(const float matrix[16],float radius,const float l
         extent[axis]+=.01f+(fabsf(m[3])+extent[axis])*1e-5f;
         if(!isfinite(center[axis]) || !isfinite(extent[axis]))return 1;
     }
-    const float *near=shadow_planes[4];float d=near[3],e=0;
+    const float *near=planes[4];float d=near[3],e=0;
     for(unsigned k=0;k<3;k++){d+=near[k]*center[k];e+=fabsf(near[k])*extent[k];}
     if(d+e<-.05f)return 0; /* source_shadow_prepare rejects both endpoints behind Z=1. */
     if(d-e<=.05f)return 1;
     for(unsigned i=0;i<6;i++) {
-        const float *p=shadow_planes[i];d=p[3];
+        const float *p=planes[i];d=p[3];
         for(unsigned k=0;k<3;k++)d+=p[k]*center[k]+fabsf(p[k])*extent[k];
         if(d<-.05f)return 0;
     }
+    return 1;
+}
+static int emit_mesh(const GarageShadow *s,const GarageShadowNode *b,const float matrix[16],
+    const float view[16],const float light[3],int exact,int timed,GarageShadowSubmit submit,void *context)
+{
+    float v[32][3],volume[64][3];uint16_t indices[3072];unsigned t0=timed?shadow_clock():0;
+    if(exact)for(unsigned k=0;k<b->nv;k++) {
+        const float *input=s->vertices[b->v0+k];
+        float world[4]={0,0,0,1},p[4]={input[0],input[1],input[2],1};
+        for(int r=0;r<3;r++) {
+            const float *m=matrix+r*4;
+            world[r]=render_dot(m,p,4);
+        }
+        for(int r=0;r<3;r++) {
+            const float *m=view+r*4;
+            v[k][r]=render_dot(m,world,4);
+            if(r)v[k][r]=-v[k][r];
+        }
+    } else {
+        /* PSP: one combined view*node matrix in native floats. The
+           ordered binary64 path above cost 13 ms per selection frame
+           and stays the reference for the host tests; corners differ
+           by well under a hundredth of a unit. */
+        float mv[12];const float *m=matrix;
+        for(int r=0;r<3;r++)for(int col=0;col<4;col++) {
+            const float *vr=view+r*4;
+            mv[r*4+col]=vr[0]*m[col]+vr[1]*m[4+col]+vr[2]*m[8+col]+(col==3 ? vr[3]:0.f);
+        }
+        for(unsigned k=0;k<b->nv;k++) {
+            const float *p=s->vertices[b->v0+k];
+            v[k][0]=mv[0]*p[0]+mv[1]*p[1]+mv[2]*p[2]+mv[3];
+            v[k][1]=-(mv[4]*p[0]+mv[5]*p[1]+mv[6]*p[2]+mv[7]);
+            v[k][2]=-(mv[8]*p[0]+mv[9]*p[1]+mv[10]*p[2]+mv[11]);
+        }
+    }
+    unsigned t1=timed?shadow_clock():0;if(timed)shadow_transform_us+=t1-t0;
+    int count=source_shadow_volume(v,b->nv,s->indices+b->i0,b->ni,b->strips,light,30,volume,indices,3072);
+    if(count<0)return -2;
+    unsigned t2=timed?shadow_clock():0;if(timed)shadow_volume_us+=t2-t1;
+    for(unsigned k=0;k<b->nv*2;k++){volume[k][1]=-volume[k][1];volume[k][2]=-volume[k][2];}
+    if(count)submit(context,volume,b->nv*2,indices,count);
+    if(timed)shadow_submit_us+=shadow_clock()-t2;
     return 1;
 }
 int garage_shadow_resident(const GarageShadow *s,const Chars *bank,int resident,int motion,
@@ -123,45 +167,61 @@ int garage_shadow_resident(const GarageShadow *s,const Chars *bank,int resident,
     }
     for(unsigned j=0;j<n;j++) {
         const GarageShadowNode *b=s->nodes+first+j;if(!b->nv)continue;
-        if(s->radius && !shadow_mesh_visible(matrices[j],s->radius[first+j],cel.direction))continue;
-        float v[32][3],volume[64][3];uint16_t indices[3072];unsigned t0=shadow_clock();
-        if(shadow_exact)for(unsigned k=0;k<b->nv;k++) {
-            const float *input=s->vertices[b->v0+k];
-            float world[4]={0,0,0,1},p[4]={input[0],input[1],input[2],1};
-            for(int r=0;r<3;r++) {
-                const float *m=matrices[j]+r*4;
-                world[r]=render_dot(m,p,4);
-            }
-            for(int r=0;r<3;r++) {
-                const float *m=view+r*4;
-                v[k][r]=render_dot(m,world,4);
-                if(r)v[k][r]=-v[k][r];
-            }
-        } else {
-            /* PSP: one combined view*node matrix in native floats. The
-               ordered binary64 path above cost 13 ms per selection frame
-               and stays the reference for the host tests; corners differ
-               by well under a hundredth of a unit. */
-            float mv[12];const float *m=matrices[j];
-            for(int r=0;r<3;r++)for(int col=0;col<4;col++) {
-                const float *vr=view+r*4;
-                mv[r*4+col]=vr[0]*m[col]+vr[1]*m[4+col]+vr[2]*m[8+col]+(col==3 ? vr[3]:0.f);
-            }
-            for(unsigned k=0;k<b->nv;k++) {
-                const float *p=s->vertices[b->v0+k];
-                v[k][0]=mv[0]*p[0]+mv[1]*p[1]+mv[2]*p[2]+mv[3];
-                v[k][1]=-(mv[4]*p[0]+mv[5]*p[1]+mv[6]*p[2]+mv[7]);
-                v[k][2]=-(mv[8]*p[0]+mv[9]*p[1]+mv[10]*p[2]+mv[11]);
-            }
-        }
-        unsigned t1=shadow_clock();shadow_transform_us+=t1-t0;
-        int count=source_shadow_volume(v,b->nv,s->indices+b->i0,b->ni,b->strips,light,30,volume,indices,3072);
-        if(count<0)return -2;
-        unsigned t2=shadow_clock();shadow_volume_us+=t2-t1;
-        for(unsigned k=0;k<b->nv*2;k++){volume[k][1]=-volume[k][1];volume[k][2]=-volume[k][2];}
-        if(count)submit(context,volume,b->nv*2,indices,count);
-        shadow_submit_us+=shadow_clock()-t2;
+        if(s->radius && !shadow_mesh_visible(shadow_planes,matrices[j],s->radius[first+j],cel.direction))continue;
+        int result=emit_mesh(s,b,matrices[j],view,light,shadow_exact,1,submit,context);
+        if(result<0)return result;
         meshes++;
     }
     return meshes;
+}
+void garage_shadow_job_start(GarageShadowJob *j,const GarageShadow *s,const Chars *bank,const float view[16])
+{
+    j->shadow=*s;j->bank=*bank;j->count=0;j->actor=j->node=0;
+    memcpy(j->view,view,sizeof j->view);
+    j->frustum=shadow_planes!=NULL;j->exact=shadow_exact;
+    if(j->frustum)memcpy(j->planes,shadow_planes,sizeof j->planes);
+}
+int garage_shadow_job_step(void *context,GarageShadowSubmit capture,void *out)
+{
+    GarageShadowJob *j=context;
+    if(j->actor>=j->count)return 1;
+    if(!j->actor && !j->node) {
+        CharLight normal,cel;garage_light_values(&normal,&cel);
+        memcpy(j->direction,cel.direction,sizeof j->direction);
+        for(unsigned k=0;k<3;k++) {
+            j->light[k]=render_dot(j->view+k*4,j->direction,3);
+            if(k)j->light[k]=-j->light[k];
+        }
+    }
+    const GarageShadowActor *a=j->actors+j->actor;
+    if(a->resident>=15 || a->resident+1>=j->bank.h->n_chars || !isfinite(a->frame))return -1;
+    unsigned first=j->shadow.residents[a->resident][0],n=j->shadow.residents[a->resident][1];
+    if(!n)return ++j->actor==j->count;
+    const JgcChar *ch=j->bank.chars+a->resident+1;
+    if(n!=ch->nbones || a->motion>=ch->nmotions)return -1;
+    if(!j->node) {
+        chars_sample_prepare(&j->bank,ch,ch->motion0+a->motion,a->frame,&j->cursor);
+        float yaw=a->yaw*(6.283185307f/65536.f),c=cosf(yaw),s=sinf(yaw);
+        const float root[16]={c,0,s,a->x,0,1,0,a->y,-s,0,c,a->z,0,0,0,1};
+        memcpy(j->root,root,sizeof root);
+    }
+    unsigned node=j->node;
+    const GarageShadowNode *b=j->shadow.nodes+first+node;
+    const JgcBone *bone=j->cursor.bones+node;
+    int parent=bone->parent<0?-1:bone->parent-(int)ch->bone0;
+    if(parent!=b->parent)return -1;
+    CharPose pose;chars_sample_prepared(&j->cursor,node,&pose);
+    /* A full-weight overlay still retains each unkeyed shadow bind channel. */
+    if(!(pose.keyed&1)){memcpy(pose.pos,b->pos,12);pose.ev=(pose.ev&~1u)|(b->ev&1u);}
+    if(!(pose.keyed&2)){memcpy(pose.ang,b->ang,12);pose.ev=(pose.ev&~2u)|(b->ev&2u);}
+    if(!(pose.keyed&4)){memcpy(pose.scl,b->scale,12);pose.ev=(pose.ev&~4u)|(b->ev&4u);}
+    float local[16];chars_local_matrix(local,pose.ev,pose.pos,pose.ang,pose.scl);
+    float *matrix=j->matrices[node];
+    chars_affine_multiply_distinct(matrix,parent<0?j->root:j->matrices[parent],local);
+    if(b->nv && (!j->shadow.radius || shadow_mesh_visible(j->frustum?j->planes:NULL,matrix,
+                                                          j->shadow.radius[first+node],j->direction))) {
+        if(emit_mesh(&j->shadow,b,matrix,j->view,j->light,j->exact,0,capture,out)<0)return -1;
+    }
+    if(++j->node==n){j->node=0;j->actor++;}
+    return j->actor==j->count;
 }

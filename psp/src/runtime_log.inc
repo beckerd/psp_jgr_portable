@@ -79,6 +79,9 @@ static void runtime_log_checkpoint(const char *reason)
      runtime_log("SHADOW_SUMMARY reason=%s frames=%u sampled=%u period=32 prepare_sample_ms=%.3f submit_cpu_sample_ms=%.3f city=%u player=%u triangles=%u draws=%u max_packet_bytes=%u actor_passes_skipped=%u overflow=%u selective_meshes=%u retained_triangles=%u detailed_cpu=%d scope=level_render_including_intros since_checkpoint=1 gpu_time_included=0\n",
          reason,shadow.frames,shadow.timed_frames,shadow.prepare_us*scale,shadow.submit_us*scale,
          shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.draws,shadow.bytes,shadow.actor_skips,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles,JGR_SHADOW_COST);}
+    {ShadowFrameStats sh;shadow_frame_stats(&sh);
+     runtime_log("SHADOW_ME reason=%s submitted=%u ready=%u late=%u busy=%u unavailable=%u overflow=%u no_memory=%u empty=%u since_checkpoint=1\n",
+         reason,sh.submitted,sh.ready,sh.late,sh.busy,sh.unavailable,sh.overflow,sh.no_memory,sh.empty);}
 #endif
 #if JGR_FPS_SUMMARY || JGR_CITY_PLAN_PROBE
     {unsigned work[6];stage_city_plan_totals(work);

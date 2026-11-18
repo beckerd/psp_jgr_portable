@@ -44,7 +44,7 @@ class LevelShadows(unittest.TestCase):
         cls.exe=cls.work/'test';command=['cc','-std=gnu99','-O1','-g','-ffp-contract=off',
             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections',
             '-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1','-DJGR_SHADOW_SOURCE_PROXY=1','-I'+str(cls.work),'-Ipsp/src','-Ipsp/tests/stubs',
-            'psp/tests/level_shadows.c','psp/src/level_shadow.c','psp/src/charpose.c',
+            'psp/tests/level_shadows.c','psp/src/level_shadow.c','psp/src/shadow_city_job.c','psp/src/charpose.c',
             '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(cls.exe)]
         subprocess.run(command,cwd=ROOT,check=True,capture_output=True,text=True)
         cls.proxy_exe=cls.work/'proxy_fallback'
@@ -64,8 +64,28 @@ class LevelShadows(unittest.TestCase):
         result=subprocess.run([str(self.exe),*map(str,args)],cwd=ROOT,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         return result.stdout
+    def test_shadow_frame_ownership(self):
+        exe=self.work/'frame'
+        subprocess.run(['cc','-std=gnu99','-O1','-g','-ffp-contract=off',
+            '-fsanitize=address,undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections',
+            '-DJGR_DIAGNOSTICS=0','-Ipsp/tests/stubs','-Ipsp/src','psp/tests/shadow_frame.c',
+            'psp/src/shadow_city_job.c','psp/src/shadow_frame_packet.c','psp/src/level_shadow.c','psp/src/charpose.c',
+            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
+            cwd=ROOT,check=True)
+        subprocess.run([str(exe),str(self.work/'city'),str(self.work/'player')],cwd=ROOT,check=True)
     def test_raster_and_hierarchies(self):
         self.assertIn('checks passed',self.run_probe(self.work/'city',self.work/'player'))
+    def test_garage_and_movie_shadow_stream(self):
+        exe=self.work/'garage-shadow'
+        subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off','-fsanitize=address,undefined',
+            '-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections','-Ipsp/tests/stubs','-Ipsp/src',
+            'psp/tests/garage_shadow_async.c','psp/src/garage_shadow.c','psp/src/charpose.c',
+            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
+            cwd=ROOT,check=True)
+        args=[]
+        if assets:=os.environ.get('JGR_TEST_ASSETS'):
+            args=[str(Path(assets)/name) for name in ('garage.jgc','garageshadow.bin')]
+        subprocess.run([str(exe),*args],cwd=ROOT,check=True)
     def test_unknown_skeleton_retains_original_geometry(self):
         result=subprocess.run([str(self.proxy_exe),str(self.work/'city'),str(self.work/'player')],
                               cwd=ROOT,capture_output=True,text=True)
@@ -163,7 +183,7 @@ class LevelShadows(unittest.TestCase):
                 '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1',
                 f'-DJGR_SHADOW_SOURCE_PROXY={source}',
                 '-I'+str(self.work),'-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
-                'psp/tests/shadow_player_screen.c','psp/src/charpose.c',
+                'psp/tests/shadow_player_screen.c','psp/src/charpose.c','psp/src/shadow_frame_packet.c',
                 '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
                 cwd=ROOT,check=True,capture_output=True,text=True)
             args=[str(exe),str(Path(assets)/'shadows6.bin'),str(Path(assets)/'playershadows.bin')]

@@ -42,12 +42,13 @@ class MovieGraffiti(unittest.TestCase):
         for name in ('movie_assets_check.h','ending_assets_check.h'):
             shutil.copyfile(source/name,work/name)
         exe=work/'probe'
+        shadow=['psp/src/movie_shadow.c'] if 'movie_shadow_frame(' in text else ['-DJGR_MOVIE_GRAFFITI_LEGACY_SHADOW']
         command=['cc','-std=gnu99','-O1','-g','-ffp-contract=off','-fsanitize=address,undefined',
                  '-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections',
                  '-DJGR_PORTABLE_ASSETS=1','-DJGR_DIAGNOSTICS=0',
                  '-DSOURCE_DATA_POINTER_ADDRESS(p)=((uintptr_t)(p)&0x3fffffffu)',
                  '-I'+str(work),'-Ipsp/src','-Ipsp/tests/stubs','-Ipsp/tests/render_stubs',
-                 'psp/tests/movie_graffiti.c','psp/src/movie.c','psp/src/scene.c','psp/src/charpose.c',
+                 'psp/tests/movie_graffiti.c','psp/src/movie.c','psp/src/scene.c','psp/src/charpose.c',*shadow,
                  'psp/src/source_data_ptr_movie_tables.c','psp/src/source_data_pointers.c','psp/src/source_data_io.c',
                  '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)]
         result=subprocess.run(command,cwd=ROOT,capture_output=True,text=True)

@@ -2,6 +2,10 @@
 #define JGR_ME_QUEUE_H
 /* Main-thread producer, ME consumer. Control/descriptors use uncached aliases;
    job buffers retain their existing full-cache-line ownership rules. */
+/* The original queue's header has a dedicated 64-byte cache line. The
+   request and acknowledgement use its previously zero-filled padding. */
+#define JGR_ME_SHADOW_REQUEST 0x53485131u
+#define JGR_ME_SHADOW_READY   0x53484131u
 #define JGR_ME_QUEUE_CAPACITY 8u
 #define JGR_ME_QUEUE_FREE 0u
 #define JGR_ME_QUEUE_PENDING 1u
@@ -11,10 +15,13 @@ typedef struct {
     volatile unsigned state,ticket,function,argument,chunks,ticks,maximum,cancel,priority;
 } __attribute__((aligned(64))) JgrMeQueueEntry;
 typedef struct {
-    volatile unsigned read,write;
+    volatile unsigned read,write,shadow_protocol;
     JgrMeQueueEntry entry[JGR_ME_QUEUE_CAPACITY] __attribute__((aligned(64)));
     JgrMeQueueEntry idle; /* optional work; never precedes foreground tickets */
+    JgrMeQueueEntry shadow; /* appended for negotiated helpers; below idle sky */
 } __attribute__((aligned(64))) JgrMeQueue;
+typedef char JgrMeQueueLegacyLayout[(__builtin_offsetof(JgrMeQueue,entry)==64 &&
+    __builtin_offsetof(JgrMeQueue,shadow)==640)?1:-1];
 /* A nonzero ticket owns its slot and borrowed inputs until wait returns >=0.
    Full/offline returns zero without taking ownership. Wait returns 1 for
    published results, 0 after reset fencing, -1 while the worker still owns it.
@@ -40,4 +47,11 @@ unsigned me_idle_begin(int (*chunk)(int),int argument);
 int me_idle_poll(unsigned ticket);
 void me_idle_cancel(unsigned ticket);
 int me_idle_wait(unsigned ticket);
+/* Shadows use a dedicated slot after sky. The caller must publish its own
+   cache lines before begin. Poll returns 1 on completion, 0 on retirement
+   after cancellation/reset, or -1 while the ME still owns the buffers. */
+int me_shadow_available(void);
+unsigned me_shadow_begin_published(int (*chunk)(int),int argument);
+int me_shadow_poll(unsigned ticket);
+void me_shadow_cancel(unsigned ticket);
 #endif

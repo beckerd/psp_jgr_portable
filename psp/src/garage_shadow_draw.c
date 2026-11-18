@@ -23,6 +23,14 @@ void garage_shadow_submit(void *context,const float (*vertices)[3],unsigned nv,c
     (void)context;
     float (*v)[3]=sceGuGetMemory(nv*12);unsigned short *ix=sceGuGetMemory(ni*2);
     memcpy(v,vertices,nv*12);memcpy(ix,indices,ni*2);
+    garage_shadow_draw_mesh(v,ix,ni);
+}
+const unsigned char *garage_shadow_publish(const void *data,unsigned bytes)
+{
+    void *p=sceGuGetMemory(bytes);memcpy(p,data,bytes);return p;
+}
+void garage_shadow_draw_mesh(const float (*v)[3],const uint16_t *ix,unsigned ni)
+{
     const int format=GU_VERTEX_32BITF|GU_INDEX_16BIT|GU_TRANSFORM_3D;
     sceGuFrontFace(GU_CW);sceGuStencilOp(GU_KEEP,GU_INCR,GU_KEEP);
     ge_submit_aux(GU_TRIANGLES,format,ni,ix,v);
@@ -42,6 +50,10 @@ void garage_shadow_end(const float view[16])
     sceGuPixelMask(0);sceGuDisable(GU_STENCIL_TEST);sceGuDisable(GU_BLEND);
     sceGuEnable(GU_DEPTH_TEST);sceGuDepthMask(GU_FALSE);sceGuFrontFace(GU_CW);sceGuEnable(GU_CULL_FACE);
     sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
+    garage_shadow_view(view);
+}
+void garage_shadow_view(const float view[16])
+{
     ScePspFMatrix4 matrix;float *m=(float*)&matrix;
     for(int r=0;r<4;r++)for(int c=0;c<4;c++)m[c*4+r]=view[r*4+c];
     sceGuSetMatrix(GU_VIEW,&matrix);

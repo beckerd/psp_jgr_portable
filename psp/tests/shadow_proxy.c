@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "level_shadow.h"
+#include "shadow_actor_job.h"
 #include "level_shadow_reference.inc"
 #include "shadow_clip.h"
 #include "shadow_clip_reference.inc"
@@ -74,6 +75,39 @@ static int run(const LevelShadow *s,const Chars *bank,const CharPose *pose,int m
         level_shadow_player(s,bank,model,pose,motion,frame,-1,0,0,-1,0,0,identity,view,light,NULL,check_mesh,NULL);
     assert(n==(int)pieces);return n;
 }
+static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar *ch)
+{
+    const float *raw=s->city->light;
+    float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
+    float light[3]={raw[0]/norm,raw[1]/norm,raw[2]/norm},view[16];
+    memcpy(view,identity,sizeof view);view[11]=-90;
+    CharPose base[64],reference[64];int over=(int)(ch->nmotions-1);float weight=model%2?.625f:1.f;
+    for(unsigned i=0;i<ch->nbones;i++) {
+        chars_sample_pose(bank,ch,ch->motion0,.75f,i,base+i);
+        reference[i]=base[i];
+        chars_overlay_pose(bank,ch,ch->motion0+over,2.25f,i,weight,reference+i);
+    }
+    /* The spray mesh stores a single local model and shares the base motion
+       data. In particular its model number may differ from the skater's. */
+    Chars spray=*bank;JgcHeader header=*bank->h;
+    header.n_chars=1;spray.h=&header;spray.chars=bank->chars+model;spray.motion_owner=bank;
+    ShadowActorInput input;ShadowActorJob job={0};
+    assert(shadow_actor_snapshot(&input,s,bank,model,base,identity,&spray,0,over,2.25f,weight));
+    assert(!memcmp(base,input.pose,ch->nbones*sizeof *base));
+    memset(base,0,sizeof base);memset(&spray,0,sizeof spray);
+    pieces=triangles=0;geometry_hash=UINT64_C(1469598103934665603);
+    int count=level_shadow_player(s,bank,model,reference,-1,0,-1,0,0,-1,0,0,
+        identity,view,light,NULL,check_mesh,NULL);
+    assert(count>0);uint64_t expected=geometry_hash;
+    pieces=triangles=0;geometry_hash=UINT64_C(1469598103934665603);
+    int done=0;unsigned chunks=0;
+    while(!done) {
+        unsigned before=pieces;
+        done=shadow_actor_job_step(&job,s,&input,view,NULL,check_mesh,NULL);
+        assert(done>=0 && ++chunks<=1+(ch->nbones+3)/4+s->proxy->count[model] && pieces-before<=1);
+    }
+    assert(geometry_hash==expected && (int)pieces==count);
+}
 int main(int argc,char **argv)
 {
     assert(argc==4||argc==5);LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],6));Chars bank;load_bank(&bank,argv[3]);
@@ -81,6 +115,7 @@ int main(int argc,char **argv)
     if(argc==5){report=fopen(argv[4],"w");assert(report);fputs("[",report);}
     for(model=0;model<16;model++) {
         const JgcChar *ch=bank.chars+model;assert(ch->nbones<=64&&ch->nbones==s.ranges[model][1]&&ch->nmotions);
+        worker_overlay(&s,&bank,ch);
         uint64_t first_hash=0;unsigned changes=0;
         for(clip_index=0;clip_index<ch->nmotions;clip_index++)for(sample_index=0;sample_index<3;sample_index++) {
             float frame=(bank.motions[ch->motion0+clip_index].nframes-1)*((float)sample_index*.5f)+.125f;
