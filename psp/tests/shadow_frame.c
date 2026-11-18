@@ -41,36 +41,38 @@ static void finish(void)
 int main(int argc,char **argv)
 {
     assert(argc==3);
+    assert(SHADOW_REFRESH_FRAMES==2 && SHADOW_JOB_TIMEOUT_FRAMES==10 && SHADOW_MAX_AGE==20);
     LevelShadow s;assert(level_shadow_load(&s,argv[1],argv[2],1)==0);
     shadow_frame_publish_assets(&s);
+    clock_frame=UINT32_MAX-7;
     available=0;assert(!offer(&s));available=1;
 
     /* The first request misses its own frame, then finishes on frame 1.
        Neither missing the deadline nor the start of another frame cancels it. */
     assert(offer(&s));unsigned first=ticket;
     assert(!prepare_chunk(frame));assert(!shadow_frame_result(&display) && !cancelled);
-    shadow_frame_tick();assert(!offer(&s) && ticket==first && !cancelled);
+    shadow_frame_tick();scene.caster[0].position[0]=12.f;view[3]=-12.f;
+    assert(!offer(&s) && ticket==first && !cancelled);
     finish();assert(shadow_frame_result(&display));
+    assert(display.actor_delta[0][0]==12.f && display.source_view[3]==0);
     assert(display.packets.count==1 && display.packets.city_meshes==1 &&
            display.packets.ni==36 && display.packets.nv==8);
     float original=display.packets.vertices[0][0];
-    /* Track a skater and moving camera continuously over one sample period.
-       Two normal consecutive positions may be far apart across ten frames. */
-    for(unsigned i=2;i<10;i++) {
-        shadow_frame_tick();scene.caster[0].position[0]+=12.f;view[3]-=12.f;
-        assert(!offer(&s) && !ticket);assert(shadow_frame_result(&display));
-        assert(display.actor_delta[0][0]==12.f*(i-1) && display.source_view[3]==0);
-    }
+    /* At frame two the replacement takes the worker buffer. The renderer
+       keeps the first pose in the compact copy throughout missed refreshes. */
     shadow_frame_tick();assert(offer(&s) && ticket!=first);unsigned second=ticket;
-    assert(!prepare_chunk(frame)); /* clears/overwrites worker packet storage */
+    assert(!prepare_chunk(frame));
     assert(shadow_frame_result(&display) && !cancelled);
     assert(display.packets.vertices!=frame->out.vertices && display.packets.vertices[0][0]==original);
-    for(unsigned i=11;i<=20;i++) {
-        shadow_frame_tick();assert(!offer(&s) && ticket==second && !cancelled);
+    for(unsigned age=SHADOW_REFRESH_FRAMES+1;age<=SHADOW_MAX_AGE;age++) {
+        shadow_frame_tick();scene.caster[0].position[0]+=4.f;view[3]-=4.f;
+        assert(!offer(&s) && ticket==second);
+        assert(cancelled==(age-SHADOW_REFRESH_FRAMES>SHADOW_JOB_TIMEOUT_FRAMES));
         assert(shadow_frame_result(&display));
+        assert(display.actor_delta[0][0]==scene.caster[0].position[0] && display.source_view[3]==0);
     }
-    shadow_frame_tick();assert(cancelled);assert(!offer(&s) && ticket==second);
-    assert(!shadow_frame_result(&display)); /* source age 21; no backlog */
+    shadow_frame_tick();assert(cancelled && !offer(&s) && ticket==second);
+    assert(!shadow_frame_result(&display)); /* Only source age 21 expires the old pose. */
     status=0;shadow_frame_tick();view[3]=0.f;assert(offer(&s));finish();assert(shadow_frame_result(&display));
 
     /* A reused actor slot is masked independently; static city geometry
@@ -95,31 +97,55 @@ int main(int argc,char **argv)
     /* Force the compact allocation to fail; the old mesh must survive a
        full real worker run in the free prefixes of the same allocation. */
     failed_capacity=1;
-    for(unsigned n=1;n<=10;n++){shadow_frame_tick();assert(offer(&s)==(n==10));}
+    for(unsigned n=1;n<=SHADOW_REFRESH_FRAMES;n++) {
+        shadow_frame_tick();assert(offer(&s)==(n==SHADOW_REFRESH_FRAMES));
+    }
     assert(front_location==FRONT_TAIL && shadow_frame_result(&display));
     float retained=display.packets.vertices[0][0];finish();
     assert(display.packets.vertices[0][0]==retained && (uintptr_t)display.packets.vertices%64u==0);
     frame->out=(ShadowFramePackets){0};status=1;assert(!shadow_frame_result(&display));
     shadow_frame_release(&s);assert(!frame && !s.city && !storage);
     ShadowFrameStats counts;shadow_frame_stats(&counts);
-    assert(counts.late>=2 && counts.overflow==1 && counts.unavailable==1 && counts.max_age==20);
+    assert(counts.late>=2 && counts.overflow==1 && counts.unavailable==1 && counts.max_age==SHADOW_MAX_AGE);
     assert(counts.held>=19 && counts.cancelled>=3 && counts.expired==1);
-    /* Over 600 eligible frames alternate on-time refreshes and refreshes
-       delayed by 1, 2 and 8 frames, across a wrap of the frame counter. */
+    /* A four-frame ME delay spans two request periods. A completed job
+       can retire and lend its slot to the latest pose on the same frame. */
+    assert(level_shadow_load(&s,argv[1],argv[2],1)==0);
+    assert(offer(&s));finish();assert(shadow_frame_result(&display));
+    shadow_frame_tick();assert(!offer(&s));assert(shadow_frame_result(&display));
+    shadow_frame_tick();assert(offer(&s));unsigned delayed=ticket;
+    assert(shadow_frame_result(&display));
+    for(unsigned i=1;i<4;i++) {
+        shadow_frame_tick();assert(!offer(&s) && ticket==delayed && !cancelled);
+        assert(shadow_frame_result(&display));
+    }
+    shadow_frame_tick();finish();assert(offer(&s) && ticket!=delayed);
+    assert(shadow_frame_result(&display) && shown.stamp==clock_frame-4);
+    finish();assert(shadow_frame_result(&display));shadow_frame_release(&s);
+    shadow_frame_stats(&counts);
+    assert(counts.ready==3 && counts.ready_by_refresh==2 && counts.max_ready_age==4);
+
+    /* Every job in this run finishes by the next refresh. Drive completions
+       at the start of that display frame so a due request can reuse the slot. */
     assert(level_shadow_load(&s,argv[1],argv[2],1)==0);
     unsigned submissions=0,visible=0;
-    const unsigned delays[]={1,0,2,8};
+    const unsigned delays[]={1,0,2,1};
     clock_frame=UINT32_MAX-23;
     for(unsigned i=0;i<600;i++) {
         shadow_frame_tick();
-        int submitted=offer(&s);
-        assert(submitted==(i%10==0));
-        submissions+=(unsigned)submitted;
         if(ticket && clock_frame-pending.stamp==delays[(submissions-1)%4])finish();
+        int submitted=offer(&s);
+        assert(submitted==(i%SHADOW_REFRESH_FRAMES==0));
+        if(submitted) {
+            if(!delays[submissions%4])finish();
+            submissions++;
+        }
         int shown_now=shadow_frame_result(&display);
         assert(shown_now==(i!=0));visible+=(unsigned)shown_now;
     }
-    assert(submissions==60 && visible==599);
+    assert(submissions==300 && visible==599);
+    shadow_frame_stats(&counts);
+    assert(counts.ready==submissions && counts.ready_by_refresh==submissions && counts.max_ready_age==2);
     shadow_frame_release(&s);
     printf("shadow frames: %u refreshes; %u/600 visible, initial job late; ownership and cuts passed\n",submissions,visible);
 }

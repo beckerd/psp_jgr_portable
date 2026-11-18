@@ -1,4 +1,5 @@
 #include "garage_shadow_stream.h"
+#include "shadow_cadence.h"
 #include "me_queue.h"
 #include "shadow_buffer.h"
 #include <pspkernel.h>
@@ -6,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum {PACKET_BYTES=128*1024,PACKET_COUNT=256,SHADOW_REFRESH_FRAMES=10};
+enum {PACKET_BYTES=128*1024,PACKET_COUNT=256};
 typedef struct {unsigned vertices,indices,ni;} Mesh;
 typedef struct {
     const Mesh *meshes;
@@ -126,7 +127,7 @@ int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[1
     float relative[16];
     int changed=owner!=stream.owner || tag!=stream.tag;
     /* Compare consecutive displayed cameras for cuts. Smooth camera travel
-       over ten frames may span much farther than one frame's cut threshold. */
+       over a held pose may span much farther than one frame's cut threshold. */
     if(changed || !relative_view(relative,stream.view,view)) {
         if(stream.ticket && !stream.discard){me_shadow_cancel(stream.ticket);stream.discard=1;}
         stream.front=-1;stream.scheduled=0;
@@ -136,14 +137,14 @@ int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[1
     memcpy(stream.view,view,sizeof stream.view);
     if(stream.front>=0) {
         int near=relative_view(relative,stream.shown_view,view);
-        if(stream.frame-stream.shown_frame<=2*SHADOW_REFRESH_FRAMES && (near || !stream.shown.clipped))
+        if(stream.frame-stream.shown_frame<=SHADOW_MAX_AGE && (near || !stream.shown.clipped))
             replay(&stream.shown,relative,view);
         else {
             stream.front=-1;
             if(!stream.ticket)stream.scheduled=0;
         }
     }
-    if(stream.ticket && !stream.discard && stream.frame-stream.pending_frame>SHADOW_REFRESH_FRAMES) {
+    if(stream.ticket && !stream.discard && stream.frame-stream.pending_frame>SHADOW_JOB_TIMEOUT_FRAMES) {
         me_shadow_cancel(stream.ticket);stream.discard=1;
     }
     if(stream.ticket || (stream.scheduled && stream.frame-stream.pending_frame<SHADOW_REFRESH_FRAMES) ||

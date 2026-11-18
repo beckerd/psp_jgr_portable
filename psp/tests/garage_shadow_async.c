@@ -56,7 +56,7 @@ static void check_low_memory(void)
     assert(garage_shadow_stream_frame(&owner_a,2,ident));
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
     deny_alloc=1;
-    for(unsigned age=1;age<10;age++) {
+    for(unsigned age=1;age<SHADOW_REFRESH_FRAMES;age++) {
         assert(!garage_shadow_stream_frame(&owner_a,2,ident));assert(marker==1);
     }
     assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;job.marker=2;
@@ -64,16 +64,14 @@ static void check_low_memory(void)
     assert(attempts==before+3 && !stream.slots[1]);
     /* The ME has written a mesh into the only slot. Both old meshes must
        still render on each late frame, from their separately owned bytes. */
-    for(unsigned age=11;age<=12;age++) {
+    for(unsigned age=1;age<=SHADOW_REFRESH_FRAMES+1;age++) {
         unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
-        assert(drawn==n+2 && marker==1);
+        assert(drawn==n+2 && marker==1 && !hw_cancel);
     }
     tick();
-    for(unsigned age=13;age<20;age++) {
-        unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
-        assert(drawn==n+2 && marker==2);
-    }
-    assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;job.fail=1;
+    unsigned completed=drawn;
+    assert(garage_shadow_stream_frame(&owner_a,2,ident));
+    assert(drawn==completed+2 && marker==2);job.step=0;job.fail=1;
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
     assert(drawn==n+2 && marker==2 && attempts==before+3);
@@ -83,25 +81,25 @@ static void check_low_memory(void)
 static void check_stream(void)
 {
     TestJob job={0};float view[16];memcpy(view,ident,sizeof view);
+    assert(SHADOW_REFRESH_FRAMES==2 && SHADOW_JOB_TIMEOUT_FRAMES==10 && SHADOW_MAX_AGE==20);
+    stream.frame=UINT32_MAX-4;
     available=0;assert(!garage_shadow_stream_frame(&owner_a,1,view));available=1;
     assert(garage_shadow_stream_frame(&owner_a,1,view));
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(!drawn);
     tick();
-    /* Motion is two units per frame. A smooth pan spanning more than the
-       single-frame cut threshold must still show the same uncut meshes. */
-    for(unsigned age=2;age<10;age++) {
-        unsigned n=drawn;view[3]=2.f*age;
-        assert(!garage_shadow_stream_frame(&owner_a,1,view));
-        assert(drawn==n+2 && transform[3]==view[3]);
-    }
-    assert(copies==8 && garage_shadow_stream_frame(&owner_a,1,view));
+    /* Refresh on frame two. A continuous pan is valid through both the
+       job's ten-frame deadline and the previous pose's longer display age. */
+    view[3]=4.f;
+    assert(garage_shadow_stream_frame(&owner_a,1,view));
+    assert(copies==1 && drawn==2 && transform[3]==view[3]);
     job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     unsigned pending=hw_ticket;
-    for(unsigned age=11;age<=20;age++) {
+    for(unsigned age=SHADOW_REFRESH_FRAMES+1;age<=SHADOW_MAX_AGE;age++) {
         unsigned n=drawn;view[3]+=2;
         assert(!garage_shadow_stream_frame(&owner_a,1,view));
-        assert(drawn==n+2 && hw_ticket==pending && !hw_cancel);
+        assert(drawn==n+2 && transform[3]==view[3] && hw_ticket==pending);
+        assert(hw_cancel==(age-SHADOW_REFRESH_FRAMES>SHADOW_JOB_TIMEOUT_FRAMES));
     }
     unsigned before=drawn;
     assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before && hw_cancel);

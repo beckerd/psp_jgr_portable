@@ -5126,7 +5126,7 @@
     },
     {
       "path": "psp/src/runtime_log.inc",
-      "sha256": "9b96550207370200e6bc90143ffd2370a9f9f79db3d49c591b2e60d697449001",
+      "sha256": "b24ad7bdf5e474b48a1597a8a14bad559dfeec263b109a78a78c762ad36ae282",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9008,7 +9008,7 @@
       "path": "psp/src/garage_shadow_stream.c",
       "kind": "portable_implementation",
       "review": "Garage and movie shadow job data, packet preparation, scheduling and retirement. Geometry and animation come from loaded assets.",
-      "sha256": "da9e0c95a18ef70d1b8af95e9402d0ce3a5e899a548a94b980d4211d1c72e70b"
+      "sha256": "e0bf297843f4254729eac399ce6817aedb4b51388ba1e5c9822b6ee7a524b0e6"
     },
     {
       "path": "psp/src/garage_shadow_stream.h",
@@ -9056,13 +9056,13 @@
       "path": "psp/src/shadow_frame.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "e84442ffb86dcca7ed7e54b856455d76fe7843e76c6ce205cf20d1fdee4dd377"
+      "sha256": "c27be1bf88cd1a93e041c5e61d0d9b5320bb206bb27ade9d11176f1eebe1d939"
     },
     {
       "path": "psp/src/shadow_frame.h",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "427b7c4cf2c092e465218af290da0ce0744a2f89370ac3fdeeb8e63cdeea05ba"
+      "sha256": "0df26ae1e9dbd398560c1ebdf21a4ada5e6584e865ef508d1deb2a2f7611f8e2"
     },
     {
       "path": "psp/src/shadow_frame_packet.c",
@@ -9087,6 +9087,12 @@
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
       "sha256": "34d36b1b32d2902e4a13dd1024e60d20087bb0df59e89d2fc4387d5304f792a8"
+    },
+    {
+      "path": "psp/src/shadow_cadence.h",
+      "kind": "portable_implementation",
+      "review": "Frame intervals for shadow refresh, worker timeout and maximum display age.",
+      "sha256": "dfabdecbedf0a0669deb366312850117fbcee635867dc664664b9417a2b64e09"
     }
   ]
 }

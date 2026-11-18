@@ -185,6 +185,9 @@ static void collect(void)
         sceKernelDcacheInvalidateRange(out->indices,cache_bytes(out->ni*sizeof *out->indices));
     }
     front=shadow_packet_view(out);shown=pending;front_location=FRONT_WORKER;stats.ready++;
+    unsigned age=clock_frame-pending.stamp;
+    if(age<=SHADOW_REFRESH_FRAMES)stats.ready_by_refresh++;
+    if(age>stats.max_ready_age)stats.max_ready_age=age;
 }
 /* Preserve only used ranges before lending the output back to the ME.
    A finished frame can be drawn directly on all the intervening ticks.
@@ -235,7 +238,7 @@ void shadow_frame_tick(void)
 {
     if(!offered)forget_view();
     offered=0;clock_frame++;
-    if(ticket && clock_frame-pending.stamp>SHADOW_REFRESH_FRAMES) {
+    if(ticket && clock_frame-pending.stamp>SHADOW_JOB_TIMEOUT_FRAMES) {
         cancel_pending();scheduled=0;
     }
     if(front_location && clock_frame-shown.stamp>SHADOW_MAX_AGE){front_location=FRONT_NONE;stats.expired++;}

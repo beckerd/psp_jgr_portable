@@ -3,10 +3,8 @@
 #include "shadow_actor_job.h"
 #include "shadow_city_visibility.h"
 #include "shadow_frame_packet.h"
+#include "shadow_cadence.h"
 
-#define SHADOW_REFRESH_FRAMES 10u
-/* A completed pose stays drawable while its scheduled replacement finishes. */
-#define SHADOW_MAX_AGE (2u*SHADOW_REFRESH_FRAMES)
 typedef struct {
     ShadowCityVisibility city;
     unsigned actor_mask;
@@ -28,7 +26,7 @@ typedef struct {
     ShadowActorInput actor[SHADOW_FRAME_ACTORS];
 } ShadowFrameInput;
 typedef struct {unsigned submitted,ready,late,busy,unavailable,overflow,no_memory,empty;
-    unsigned held,blank,expired,cancelled,max_age,storage_limited;} ShadowFrameStats;
+    unsigned held,blank,expired,cancelled,max_age,storage_limited,ready_by_refresh,max_ready_age;} ShadowFrameStats;
 void shadow_frame_publish_assets(const LevelShadow *);
 ShadowFrameInput *shadow_frame_acquire(LevelShadow *,const float view[16],const float projection[16],
                                        const float planes[6][4],const ShadowFrameScene *scene);

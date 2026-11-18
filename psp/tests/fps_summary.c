@@ -11,7 +11,7 @@
 #include "charanim.h"
 #include "level_shadow_draw.h"
 #include "shadow_frame.h"
-void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){.submitted=12,.ready=9,.late=3};}
+void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3};}
 static char output[32768];static unsigned used,clock_reads,snapshots;
 static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
 void level_shadow_draw_profile(LevelShadowProfile *out)
@@ -101,6 +101,7 @@ int main(void)
     assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
     assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
     assert(strstr(output,"SHADOW_ME reason=pause submitted=12 ready=9 late=3"));
+    assert(strstr(output,"period=2 ready_by_refresh=8 max_ready_age=3 since_checkpoint=1"));
     const char *shadow_line=strstr(output,"SHADOW_SUMMARY reason=pause");assert(shadow_line);
     const char *shadow_end=strchr(shadow_line,'\n');assert(shadow_end && shadow_end-shadow_line<512);
     const char *shadow_tail=strstr(shadow_line,"gpu_time_included=0");assert(shadow_tail && shadow_tail<shadow_end);

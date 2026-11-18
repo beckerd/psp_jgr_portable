@@ -1164,9 +1164,9 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "2ad65e73386750789b231f0be1f0545be243766a72f91bfcb6bb0671dbe9c3d4",
+      "sha256": "42644f3eba19112a426ed29e4301b7b0d55d436c80a3e175ea91fdf045403621",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 10856
+      "bytes": 10986
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -2047,7 +2047,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "791d6aa67a74f187696989ae160de60b4686b320491b27b85f5316e2c899608c",
+      "sha256": "a1845693e3bbf802a6e38b9b1d36ab1c33423a3bb7c8615372d4764ec19fec46",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,9 +2325,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "834929789e8b7e167f029c11f8195c87bb3609d07e8c78ae3c8730385ea90094",
+      "sha256": "742db1aad3d12650c2cc60cca7880b7b67c91f8145ece2fce806357c498202ec",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 529509
+      "bytes": 529783
     },
     {
       "path": "tools/portable/source_data_mixed.json",
