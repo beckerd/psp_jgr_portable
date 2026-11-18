@@ -4,9 +4,17 @@
 void shadow_packet_begin(ShadowPacketBuilder *b,ShadowFramePackets *out,const float projection[16])
 {
     memset(out,0,offsetof(ShadowFramePackets,range));
+    out->max_ranges=SHADOW_FRAME_PACKETS;out->max_vertices=SHADOW_FRAME_VERTICES;out->max_indices=SHADOW_FRAME_INDICES;
     b->count=b->position=0;
     b->previous_group=~0u;
     shadow_clip_setup(&b->clip,projection);
+    /* Reused volume geometry moves with the camera and may also follow a
+       skater. A cap right on the GE far plane can be lost on its next
+       draw, opening the volume and corrupting the signed stencil count.
+       Reserve the outer eighth of the shadow depth range for that motion.
+       World/receiver projection and the shared depth buffer stay original. */
+    b->clip.p[5][3]*=.875f;
+    b->clip.far_center[2]*=.875f;
 }
 
 void shadow_packet_source(ShadowPacketBuilder *b,ShadowFramePackets *out,unsigned actor,unsigned group,
@@ -34,7 +42,7 @@ void shadow_packet_source(ShadowPacketBuilder *b,ShadowFramePackets *out,unsigne
 static void append_boundary(void *context,const float triangle[3][3])
 {
     ShadowFramePackets *out=context;
-    if(out->nv+3>SHADOW_FRAME_VERTICES || out->ni+3>SHADOW_FRAME_INDICES) {
+    if(out->nv+3>out->max_vertices || out->ni+3>out->max_indices) {
         out->overflow=1;
         return;
     }
@@ -44,11 +52,11 @@ static void append_boundary(void *context,const float triangle[3][3])
 }
 static void append_interior(ShadowPacketBuilder *b,ShadowFramePackets *out,const uint16_t *indices)
 {
-    if(out->ni+3>SHADOW_FRAME_INDICES){out->overflow=1;return;}
+    if(out->ni+3>out->max_indices){out->overflow=1;return;}
     for(unsigned k=0;k<3;k++) {
         unsigned source=indices[k];
         if(b->remap[source]==UINT16_MAX) {
-            if(out->nv==SHADOW_FRAME_VERTICES){out->overflow=1;return;}
+            if(out->nv==out->max_vertices){out->overflow=1;return;}
             b->remap[source]=(uint16_t)out->nv;
             memcpy(out->vertices[out->nv++],b->vertices[source],sizeof *b->vertices);
         }
@@ -63,11 +71,18 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
        can share face passes while the stencil's 128 starting value cannot
        saturate under any coverage or depth pattern. */
     int same=out->count && b->group==b->previous_group;
-    if(same && (b->continuation || (b->actor && out->ni/3<=127)))
+    if(same && (b->continuation || (b->actor && out->ni/3<=127))) {
         out->range[out->count-1].count+=n;
-    else {
-        if(out->count==SHADOW_FRAME_PACKETS){out->overflow=1;return;}
-        out->range[out->count++]=(ShadowFrameRange){b->first,n};
+        if(b->actor)out->range[out->count-1].pieces++;
+    }else {
+        if(out->count==out->max_ranges){out->overflow=1;return;}
+        unsigned caster=0;
+        if(b->actor) {
+            unsigned slot=b->group-SHADOW_CITY_MAX_PLACEMENTS;
+            if(slot>=SHADOW_FRAME_ACTORS){out->overflow=1;return;}
+            caster=slot+1u;
+        }
+        out->range[out->count++]=(ShadowFrameRange){b->first,n,caster,1};
         if(!b->actor)out->city_packets++;
     }
     if(b->actor)out->actor_meshes++;

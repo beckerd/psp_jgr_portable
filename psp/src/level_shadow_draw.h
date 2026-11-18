@@ -13,6 +13,11 @@ typedef struct {unsigned frames,city_meshes,player_meshes,triangles,clipped_tria
 void level_shadow_draw_frame(const float view[16]);
 void level_shadow_draw_resume(void);
 void level_shadow_draw_import(const ShadowFramePackets *);
+/* Source view is the camera at capture. Actor displacements are in world
+   coordinates, one per stable gameplay slot. NULL selects no correction.
+   Bit 0 enables city ranges; bits 1..5 enable the individual skaters. */
+void level_shadow_draw_replay(const ShadowPacketView *,const float source_view[16],
+                              const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask);
 void level_shadow_draw_begin(const float view[16],const float projection[16]);
 /* Consecutive unclipped pieces may share one indexed packet. Clipped or
    capacity-limited pieces retain the ordinary capture path and ordering. */

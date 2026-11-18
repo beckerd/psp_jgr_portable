@@ -8,13 +8,26 @@
 #define SHADOW_FRAME_VERTICES 6144u
 #define SHADOW_FRAME_INDICES 15360u
 #define SHADOW_FRAME_PACKETS 512u
-typedef struct {unsigned short first,count;} ShadowFrameRange;
+#define SHADOW_FRAME_ACTORS 5u /* player plus four rival slots */
+typedef struct {unsigned short first,count;unsigned char caster,pieces;} ShadowFrameRange;
 typedef struct {
     unsigned nv,ni,count,city_packets,city_meshes,actor_meshes,clipped,overflow;
+    unsigned max_ranges,max_vertices,max_indices;
     ShadowFrameRange range[SHADOW_FRAME_PACKETS] __attribute__((aligned(64)));
     float vertices[SHADOW_FRAME_VERTICES][3] __attribute__((aligned(64)));
     uint16_t indices[SHADOW_FRAME_INDICES] __attribute__((aligned(64)));
 } ShadowFramePackets;
+typedef struct {
+    unsigned nv,ni,count,city_packets,city_meshes,actor_meshes,clipped;
+    const ShadowFrameRange *range;
+    const float (*vertices)[3];
+    const uint16_t *indices;
+} ShadowPacketView;
+static inline ShadowPacketView shadow_packet_view(const ShadowFramePackets *p)
+{
+    return (ShadowPacketView){p->nv,p->ni,p->count,p->city_packets,p->city_meshes,p->actor_meshes,
+                              p->clipped,p->range,p->vertices,p->indices};
+}
 
 typedef struct {
     ShadowClip clip;

@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "8fa5a36e30863f72d58bedbc699b15eade53eed980333218afabb67b280739a8",
+      "sha256": "2b777a49b18e6f20ea33479188f9c43d5f524ac5305b6fceb1bd18760c1199ca",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 560904
+      "bytes": 561680
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1185,9 +1185,9 @@
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
-      "sha256": "e14c0ada794dc7a66dd74062a562b3fda11ed7f01af2ff2b322fbda355a1a6e1",
+      "sha256": "4e740b3c2a102795c2531c7651fcdcba58f52ebcdd7a96e0f1f93bf97891e6e7",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 6953
+      "bytes": 9606
     },
     {
       "path": "psp/tests/level_shadow_reference.inc",
@@ -1196,9 +1196,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "19f8671f708280ba75d61cff9663b7cdcbb91fe0ed4308a781c47020e89714d1",
+      "sha256": "8b9a45beae5b819f9532ae85ffbfb7da5ed18fb983d6d1cc367e9596fe6df31d",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 24369
+      "bytes": 25537
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -2047,7 +2047,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "cfdb7d2444f0e89d44b0f0a2c0068b83f44dcbde067eee374335667d09fa696e",
+      "sha256": "791d6aa67a74f187696989ae160de60b4686b320491b27b85f5316e2c899608c",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,7 +2325,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "78748f7fba201169eeb0df4f82a31e08a06bfe7eae322ca96fa184e968d06e7c",
+      "sha256": "834929789e8b7e167f029c11f8195c87bb3609d07e8c78ae3c8730385ea90094",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 529509
     },

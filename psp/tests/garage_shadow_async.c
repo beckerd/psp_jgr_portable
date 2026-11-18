@@ -29,17 +29,18 @@ void me_shadow_cancel(unsigned ticket){assert(ticket==hw_ticket);hw_cancel=1;}
 static void tick(void){assert(hw_state==1);if(hw_cancel)hw_state=3;else if(worker(0))hw_state=2;}
 void garage_shadow_begin(void){}
 void garage_shadow_end(const float view[16]){(void)view;}
-static float transform[16];
+static float transform[16],marker;
 void garage_shadow_view(const float m[16]){memcpy(transform,m,64);}
 const unsigned char *garage_shadow_publish(const void *p,unsigned n){assert(n);copies++;return p;}
 void garage_shadow_draw_mesh(const float (*v)[3],const uint16_t *ix,unsigned ni)
-{assert(ni==3 && ix[0]==2 && v[ix[0]][0]==7);drawn++;}
+{assert(ni==3 && ix[0]==2 && v[ix[0]][0]==7);marker=v[1][1];drawn++;}
 static const float ident[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 static int owner_a,owner_b;
-typedef struct __attribute__((aligned(64))) {unsigned step,fail;} TestJob;
+typedef struct __attribute__((aligned(64))) {unsigned step,fail;float marker;} TestJob;
 static int prepare(void *job,GarageShadowSubmit emit,void *context)
 {
     TestJob *j=job;float v[3][3]={{3},{4},{7}};uint16_t ix[3]={2,1,0};
+    v[1][1]=j->marker;
     if(j->fail){emit(context,v,PACKET_BYTES,ix,3);return 1;}
     emit(context,v,3,ix,3);return ++j->step==2;
 }
@@ -51,15 +52,31 @@ static void check_low_memory(void)
     assert(!garage_shadow_stream_submit(&job,sizeof job,prepare));
     assert(!garage_shadow_stream_frame(&owner_a,1,ident));
     assert(attempts==before+1);
-    deny_alloc=0;assert(garage_shadow_stream_frame(&owner_a,2,ident));
+    deny_alloc=0;job.marker=1;
+    assert(garage_shadow_stream_frame(&owner_a,2,ident));
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
     deny_alloc=1;
-    assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;
-    assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
+    for(unsigned age=1;age<10;age++) {
+        assert(!garage_shadow_stream_frame(&owner_a,2,ident));assert(marker==1);
+    }
+    assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;job.marker=2;
+    assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     assert(attempts==before+3 && !stream.slots[1]);
-    assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;
-    assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
-    garage_shadow_stream_poll();assert(attempts==before+3);
+    /* The ME has written a mesh into the only slot. Both old meshes must
+       still render on each late frame, from their separately owned bytes. */
+    for(unsigned age=11;age<=12;age++) {
+        unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
+        assert(drawn==n+2 && marker==1);
+    }
+    tick();
+    for(unsigned age=13;age<20;age++) {
+        unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
+        assert(drawn==n+2 && marker==2);
+    }
+    assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;job.fail=1;
+    assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
+    unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
+    assert(drawn==n+2 && marker==2 && attempts==before+3);
     assert(!garage_shadow_stream_retire(&owner_a,NULL,NULL));
     assert(!stream.allocation_failed);deny_alloc=0;
 }
@@ -70,11 +87,35 @@ static void check_stream(void)
     assert(garage_shadow_stream_frame(&owner_a,1,view));
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(!drawn);
-    tick();view[3]=2.f;assert(garage_shadow_stream_frame(&owner_a,1,view));
-    assert(drawn==2 && copies==1 && transform[3]==2.f);
-    view[3]=50;assert(garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==2);
-    view[3]=0;for(unsigned i=0;i<5;i++)garage_shadow_stream_frame(&owner_a,1,view);
-    assert(drawn==4);
+    tick();
+    /* Motion is two units per frame. A smooth pan spanning more than the
+       single-frame cut threshold must still show the same uncut meshes. */
+    for(unsigned age=2;age<10;age++) {
+        unsigned n=drawn;view[3]=2.f*age;
+        assert(!garage_shadow_stream_frame(&owner_a,1,view));
+        assert(drawn==n+2 && transform[3]==view[3]);
+    }
+    assert(copies==8 && garage_shadow_stream_frame(&owner_a,1,view));
+    job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
+    unsigned pending=hw_ticket;
+    for(unsigned age=11;age<=20;age++) {
+        unsigned n=drawn;view[3]+=2;
+        assert(!garage_shadow_stream_frame(&owner_a,1,view));
+        assert(drawn==n+2 && hw_ticket==pending && !hw_cancel);
+    }
+    unsigned before=drawn;
+    assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before && hw_cancel);
+    tick();garage_shadow_stream_poll();
+    /* Rebuild immediately after the overdue job retires; on a camera cut
+       even a one-frame-old result cannot reappear or throttle the next shot. */
+    assert(garage_shadow_stream_frame(&owner_a,1,view));
+    job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
+    assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before+2);
+    view[3]+=50;assert(garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before+2);
+    job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
+    view[3]-=50;assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before+2 && hw_cancel);
+    tick();assert(garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before+2);
+    before=drawn;
     job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     assert(!garage_shadow_stream_frame(&owner_b,2,view));assert(hw_cancel);
     assert(garage_shadow_stream_retire(&owner_a,release,&owner_b));
@@ -82,7 +123,7 @@ static void check_stream(void)
     assert(!released);tick();garage_shadow_stream_poll();assert(released==1);
     assert(garage_shadow_stream_frame(&owner_b,2,view));job.fail=1;
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
-    assert(garage_shadow_stream_frame(&owner_b,2,view));assert(drawn==4);
+    assert(!garage_shadow_stream_frame(&owner_b,2,view));assert(drawn==before);
     assert(!garage_shadow_stream_retire(&owner_b,NULL,NULL));assert(!stream.slots[0]&&!stream.slots[1]);
 }
 

@@ -13,12 +13,16 @@
 #if JGR_COLOR_16BIT && JGR_LEVEL_SHADOWS
 #error Gameplay modifier volumes require the 8888 framebuffer stencil channel
 #endif
+/* City uses 0. For actors, 1 + transform selects the held skater's view. */
 typedef struct {float (*v)[3];uint16_t *ix;unsigned count,player;} ShadowPacket;
 /* At most 512 city placements plus 16 complete 20-node PLAY proxies.
    Clipped triangles are batched per mesh, not turned into GU calls. */
 static ShadowPacket packets[1024];static unsigned packet_count;
 static ShadowClip clip;
 static float camera[16];
+/* The ME packet is already in the camera space in which it was built. */
+static const float identity4x4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+static float replay_view[SHADOW_FRAME_ACTORS+1][16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
@@ -45,12 +49,10 @@ static unsigned shadow_clock(void)
 }
 static void matrix(int type,const float in[16])
 {ScePspFMatrix4 m;float *p=(float *)&m;for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)p[c*4+r]=in[r*4+c];sceGuSetMatrix(type,&m);}
-static void identity(void)
-{const float m[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};matrix(GU_MODEL,m);matrix(GU_VIEW,m);}
 void level_shadow_draw_profile(LevelShadowProfile *out){*out=total;memset(&total,0,sizeof total);}
 void level_shadow_draw_frame(const float view[16])
 {
-    memcpy(camera,view,64);memset(&work,0,sizeof work);
+    memcpy(camera,view,64);memcpy(replay_view[0],identity4x4,64);memset(&work,0,sizeof work);
     packet_count=receivers=active_city=receiver_marked=0;
     actor_batch.nv=actor_batch.ni=actor_batch.count=actor_batch.active=0;batch_checked=batch_events=0;
 #if JGR_DIAGNOSTICS
@@ -66,21 +68,65 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     shadow_clip_setup(&clip,projection);
 }
 void level_shadow_draw_resume(void){prepare_started=shadow_clock();}
-void level_shadow_draw_import(const ShadowFramePackets *out)
+void level_shadow_draw_replay(const ShadowPacketView *out,const float source_view[16],
+                              const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask)
 {
-    if(!out || !out->count)return;
-    float (*vertices)[3]=sceGuGetMemory(out->nv*sizeof *out->vertices);
-    uint16_t *indices=sceGuGetMemory(out->ni*sizeof *out->indices);
-    memcpy(vertices,out->vertices,out->nv*sizeof *vertices);
-    memcpy(indices,out->indices,out->ni*sizeof *indices);
+    if(!out || !out->count || !caster_mask)return;
+    /* GE applies current_view * inverse(source_view) to the frozen pose;
+       the translation-only root correction keeps each skater's shadow
+       attached. The ordinary world projection and depth buffer are shared
+       with the receiving surfaces. */
+    float *base=replay_view[0];
+    memcpy(base,identity4x4,sizeof identity4x4);
+    if(source_view && memcmp(camera,source_view,sizeof camera)) {
+        for(unsigned r=0;r<3;r++) {
+            const float *a=camera+4*r;
+            float *row=base+4*r;
+            for(unsigned c=0;c<3;c++) {
+                const float *b=source_view+4*c;
+                row[c]=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+            }
+            row[3]=a[3]-(row[0]*source_view[3]+row[1]*source_view[7]+row[2]*source_view[11]);
+        }
+    }
+    unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
+    if(actor_delta)for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++) {
+        const float *d=actor_delta[i];
+        if(!d[0]&&!d[1]&&!d[2])continue;
+        float *view=replay_view[i+1];
+        memcpy(view,base,sizeof camera);
+        for(unsigned r=0;r<3;r++) {
+            const float *a=camera+4*r;
+            view[4*r+3]+=a[0]*d[0]+a[1]*d[1]+a[2]*d[2];
+        }
+        transform[i+1]=i+1;
+    }
+    float (*vertices)[3]=NULL;
+    uint16_t *indices=NULL;
     for(unsigned i=0;i<out->count;i++) {
         ShadowFrameRange r=out->range[i];
-        packets[i]=(ShadowPacket){vertices,indices+r.first,r.count,i>=out->city_packets};
+        if(!(caster_mask&(1u<<r.caster)))continue;
+        if(!vertices) {
+            vertices=sceGuGetMemory(out->nv*sizeof *vertices);
+            indices=sceGuGetMemory(out->ni*sizeof *indices);
+            memcpy(vertices,out->vertices,out->nv*sizeof *vertices);
+            memcpy(indices,out->indices,out->ni*sizeof *indices);
+            work.bytes=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
+        }
+        unsigned player=i>=out->city_packets ? 1+transform[r.caster]:0;
+        packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+        work.triangles+=r.count/3;
+        if(player)work.player_meshes+=r.pieces;
+        else active_city=1;
     }
-    packet_count=out->count;active_city=out->city_packets!=0;
-    work.player_meshes=out->actor_meshes;work.city_meshes=out->city_meshes;
-    work.triangles=out->ni/3;work.clipped_triangles=out->clipped;
-    work.bytes=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
+    if(active_city)work.city_meshes=out->city_meshes;
+    if(packet_count)work.clipped_triangles=out->clipped;
+}
+void level_shadow_draw_import(const ShadowFramePackets *out)
+{
+    if(!out)return;
+    ShadowPacketView mesh=shadow_packet_view(out);
+    level_shadow_draw_replay(&mesh,NULL,NULL,~0u);
 }
 static void actor_batch_flush(void)
 {
@@ -245,7 +291,8 @@ void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,cons
 }
 static void volume_state(int actors)
 {
-    identity();sceGuDisable(GU_TEXTURE_2D);sceGuDisable(GU_LIGHTING);sceGuDisable(GU_BLEND);sceGuDisable(GU_ALPHA_TEST);
+    matrix(GU_MODEL,identity4x4);matrix(GU_VIEW,replay_view[0]);
+    sceGuDisable(GU_TEXTURE_2D);sceGuDisable(GU_LIGHTING);sceGuDisable(GU_BLEND);sceGuDisable(GU_ALPHA_TEST);
     sceGuEnable(GU_DEPTH_TEST);sceGuDepthMask(GU_TRUE);sceGuDepthFunc(GU_GEQUAL);sceGuDepthOffset(0);
     sceGuEnable(GU_STENCIL_TEST);sceGuEnable(GU_CULL_FACE);
     sceGuStencilFunc(actors?GU_EQUAL:GU_ALWAYS,128,actors?128:255);
@@ -253,8 +300,11 @@ static void volume_state(int actors)
 }
 static void draw_volumes(int actors)
 {
+    unsigned transform=0;
     for(unsigned i=0;i<packet_count;i++) {
         const ShadowPacket *p=packets+i;if(actors&&p->player)continue;
+        unsigned next=p->player ? p->player-1:0;
+        if(next!=transform){transform=next;matrix(GU_VIEW,replay_view[transform]);}
         int format=GU_VERTEX_32BITF|GU_TRANSFORM_3D|(p->ix?GU_INDEX_16BIT:0);
         sceGuFrontFace(GU_CW);sceGuStencilOp(GU_KEEP,GU_INCR,GU_KEEP);
         ge_submit_aux(GU_TRIANGLES,format,p->count,p->ix,p->v);

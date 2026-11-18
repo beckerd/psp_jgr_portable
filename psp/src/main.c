@@ -1128,13 +1128,20 @@ static void level_unload(Level *L)
 }
 #define CAM_LEASH 43.f
 static const int MODEL_OF_CHAR[16] = { 4, 6, 3, 2, 1, 7, 10, 0, 15, 8, 13, 11, 12, 5, 9, 14 };   /* inverse of CHAR_ID_OF_MODEL */
-static void level_shadow_skater(ShadowFrameInput *in,const Player *p,int model,int distant)
+static void level_shadow_track(ShadowFrameScene *scene,const Player *p,int model,unsigned slot,
+                               unsigned event,const float view[16])
 {
-    if(!p->pose_valid || p->pose_bank!=&chars || p->pose_model!=model || in->actors>=SHADOW_FRAME_ACTORS)return;
+    if(!p->pose_valid || p->pose_bank!=&chars || p->pose_model!=model)return;
+    if(slot && -(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11])>=300.f)return;
+    scene->actor_mask|=1u<<slot;
+    scene->caster[slot].model=model;scene->caster[slot].event=event;
+    float *at=scene->caster[slot].position;at[0]=p->x;at[1]=p->y;at[2]=p->z;
+}
+static void level_shadow_skater(ShadowFrameInput *in,const Player *p,int model,unsigned slot)
+{
     float root[16];player_root_matrix(p,root);
-    const float *view=in->view;
-    if(distant && -(view[8]*root[3]+view[9]*root[7]+view[10]*root[11]+view[11])>=300.f)return;
     const Chars *bank=p->spray_variant && p->spray_bank?p->spray_bank:&chars;
+    in->slot[in->actors]=slot;
     in->actors+=shadow_actor_snapshot(&in->actor[in->actors],&in->assets,&chars,model,p->pose,root,
                                      bank,bank==&chars?model:0,p->overlay_motion,p->overlay_frame,p->overlay_blend);
 }
@@ -1145,14 +1152,17 @@ static void level_shadows_offer(Level *level,const float view[16],const float pr
     int want_actors=actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS);
     if(JGR_LEVEL_SHADOWS && level->shadows.city && (level->shadows.city->placements || want_actors) &&
        !savings_probe_hide(SAVINGS_NO_SHADOWS)) {
-        ShadowFrameInput *in=shadow_frame_acquire(&level->shadows,view,projection,planes);
+        ShadowFrameScene scene={.scene=actors ? -1:level->scene.vm.id};
+        if(level->shadows.city->placements)stage_render_shadow_snapshot(&level->st,&scene.city);
+        if(want_actors) {
+            level_shadow_track(&scene,&level->pl,pchar,0,0,view);
+            for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
+                level_shadow_track(&scene,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],i+1,level->rv[i].source_event,view);
+        }
+        ShadowFrameInput *in=shadow_frame_acquire(&level->shadows,view,projection,planes,&scene);
         if(in) {
-            if(in->assets.city->placements)stage_render_shadow_snapshot(&level->st,&in->visibility);
-            if(want_actors) {
-                level_shadow_skater(in,&level->pl,pchar,0);
-                for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
-                    level_shadow_skater(in,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],1);
-            }
+            for(unsigned slot=0;slot<SHADOW_FRAME_ACTORS;slot++)if(scene.actor_mask&(1u<<slot))
+                level_shadow_skater(in,slot ? &level->rv[slot-1].pl:&level->pl,scene.caster[slot].model,slot);
             shadow_frame_submit(in);
         }
     }
@@ -6328,7 +6338,9 @@ render_bench_redraw:
         FPS_PROP_PHASE(FPS_PROP_TRAFFIC);
         shadow_cost_prepare_resume();
         level_shadow_draw_resume();
-        level_shadow_draw_import(shadow_frame_result());
+        {ShadowFrameDisplay display;
+         if(shadow_frame_result(&display))level_shadow_draw_replay(&display.packets,display.source_view,
+             display.source_view ? display.actor_delta:NULL,display.caster_mask);}
         level_shadow_draw_prepared();
         shadow_cost_prepare_end();
         level_shadow_draw_world();

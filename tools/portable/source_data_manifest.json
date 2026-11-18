@@ -2573,13 +2573,13 @@
       "path": "psp/src/level_shadow_draw.c",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "8cf366fc2878033d31fb67c0d809451c0e6cdcbfd1bb9636920af098f778486a"
+      "sha256": "00c56becc3c6e65fcc3422e86df3090fa73f8bbe2f2afa22d5b015365a404029"
     },
     {
       "path": "psp/src/level_shadow_draw.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "936a11a3fedf34f5f2b05616f0271025620a9c3e4457dd497f88f9f34d091714"
+      "sha256": "5f397636d55f46b5982635a4e718d61d1a330c8d4110266ea919d76921b62fc9"
     },
     {
       "path": "psp/src/list2d.c",
@@ -5126,7 +5126,7 @@
     },
     {
       "path": "psp/src/runtime_log.inc",
-      "sha256": "bd57bfb098c557ddb9a330ade716d567ecddf54685efd120ad4c29372170b35e",
+      "sha256": "9b96550207370200e6bc90143ffd2370a9f9f79db3d49c591b2e60d697449001",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9008,7 +9008,7 @@
       "path": "psp/src/garage_shadow_stream.c",
       "kind": "portable_implementation",
       "review": "Garage and movie shadow job data, packet preparation, scheduling and retirement. Geometry and animation come from loaded assets.",
-      "sha256": "1b06c6716f404f4faf00dba264af45f1172acc48581e4fee81db3af3019ec782"
+      "sha256": "da9e0c95a18ef70d1b8af95e9402d0ce3a5e899a548a94b980d4211d1c72e70b"
     },
     {
       "path": "psp/src/garage_shadow_stream.h",
@@ -9056,25 +9056,25 @@
       "path": "psp/src/shadow_frame.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "e9730677f84989915a6314876ed1f404ff577e352ebbd31293f1501821810150"
+      "sha256": "e84442ffb86dcca7ed7e54b856455d76fe7843e76c6ce205cf20d1fdee4dd377"
     },
     {
       "path": "psp/src/shadow_frame.h",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "51784da252abb348d586426ba249ec43e0115e9d764bc863dd42914416da99f6"
+      "sha256": "427b7c4cf2c092e465218af290da0ce0744a2f89370ac3fdeeb8e63cdeea05ba"
     },
     {
       "path": "psp/src/shadow_frame_packet.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "51afd5799b6ebcef54c8361c49291b8229123e6a71eee1cb49b0d59d6ae70eb8"
+      "sha256": "66f1c44f1fe4d0c5ebc7a446b8680e3db736117f4cc3acb884306201ec72193b"
     },
     {
       "path": "psp/src/shadow_frame_packet.h",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "39bc29a67b9c6a30bde42f1411dc304e9d033a9724854670e51ec9239d8446eb"
+      "sha256": "db9c3e3f2d023d25331ecb601f14193750c87cf3bdaa94cf07fa371bce7cd0fd"
     },
     {
       "path": "psp/src/stage_shadow_snapshot.h",

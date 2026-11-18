@@ -126,6 +126,29 @@ static void raster(void)
         assert(fabsf(colour[y][x]-(shaded?200*128.f/255:200))<.01f);
     }
 }
+static void expect_matrix(int mode,const float source[16])
+{
+    for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)
+        assert(gu_matrices[mode][4*c+r]==source[4*r+c]);
+}
+static void replay_restore(void)
+{
+    const float view[16]={.8f,0,.6f,-3,0,1,0,2,-.6f,0,.8f,-5,0,0,0,1};
+    const float vertices[3][3]={{-.2f,0,-5},{.2f,0,-5},{0,.2f,-5}};
+    const uint16_t indices[]={0,1,2,2,1,0};
+    const ShadowFrameRange range[]={{0,3,0,1},{3,3,1,1}};
+    const ShadowPacketView result={3,6,2,1,1,1,0,range,vertices,indices};
+    float delta[SHADOW_FRAME_ACTORS][3]={{5,-3,4}};
+    for(int marked=0;marked<=1;marked++) {
+        setup();matrix(GU_PROJECTION,projection);
+        level_shadow_draw_frame(view);
+        level_shadow_draw_replay(&result,identity4,delta,~0u);
+        level_shadow_draw_world();
+        expect_matrix(GU_VIEW,view);expect_matrix(GU_MODEL,identity4);expect_matrix(GU_PROJECTION,projection);
+        level_shadow_draw_receivers_begin();level_shadow_draw_receiver(marked);level_shadow_draw_receivers_end();
+        expect_matrix(GU_VIEW,view);expect_matrix(GU_MODEL,identity4);expect_matrix(GU_PROJECTION,projection);
+    }
+}
 static unsigned random_state=0x931da173;
 static unsigned random_word(void){random_state=random_state*1664525u+1013904223u;return random_state;}
 static float random_float(void){return ((int)(random_word()>>16)-32768)/1024.f;}
@@ -367,7 +390,7 @@ static void captured(void *context,const float (*v)[3],unsigned nv,const uint16_
 int main(int argc,char **argv)
 {
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
+    assert(argc==3);raster();replay_restore();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */
