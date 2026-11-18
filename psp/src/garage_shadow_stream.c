@@ -147,7 +147,7 @@ int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[1
     if(stream.ticket && !stream.discard && stream.frame-stream.pending_frame>SHADOW_JOB_TIMEOUT_FRAMES) {
         me_shadow_cancel(stream.ticket);stream.discard=1;
     }
-    if(stream.ticket || (stream.scheduled && stream.frame-stream.pending_frame<SHADOW_REFRESH_FRAMES) ||
+    if(stream.ticket || (stream.scheduled && stream.frame-stream.pending_frame<SHADOW_GARAGE_REFRESH_FRAMES) ||
        !me_shadow_available())return 0;
     stream.back=stream.front==0?1:0;
     if(stream.allocation_failed && !stream.slots[stream.back]) {

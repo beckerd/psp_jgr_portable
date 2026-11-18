@@ -56,7 +56,7 @@ static void check_low_memory(void)
     assert(garage_shadow_stream_frame(&owner_a,2,ident));
     assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();tick();
     deny_alloc=1;
-    for(unsigned age=1;age<SHADOW_REFRESH_FRAMES;age++) {
+    for(unsigned age=1;age<SHADOW_GARAGE_REFRESH_FRAMES;age++) {
         assert(!garage_shadow_stream_frame(&owner_a,2,ident));assert(marker==1);
     }
     assert(garage_shadow_stream_frame(&owner_a,2,ident));job.step=0;job.marker=2;
@@ -64,7 +64,7 @@ static void check_low_memory(void)
     assert(attempts==before+3 && !stream.slots[1]);
     /* The ME has written a mesh into the only slot. Both old meshes must
        still render on each late frame, from their separately owned bytes. */
-    for(unsigned age=1;age<=SHADOW_REFRESH_FRAMES+1;age++) {
+    for(unsigned age=1;age<=SHADOW_GARAGE_REFRESH_FRAMES+1;age++) {
         unsigned n=drawn;assert(!garage_shadow_stream_frame(&owner_a,2,ident));
         assert(drawn==n+2 && marker==1 && !hw_cancel);
     }
@@ -81,7 +81,7 @@ static void check_low_memory(void)
 static void check_stream(void)
 {
     TestJob job={0};float view[16];memcpy(view,ident,sizeof view);
-    assert(SHADOW_REFRESH_FRAMES==2 && SHADOW_JOB_TIMEOUT_FRAMES==10 && SHADOW_MAX_AGE==20);
+    assert(SHADOW_GARAGE_REFRESH_FRAMES==2 && SHADOW_JOB_TIMEOUT_FRAMES==10 && SHADOW_MAX_AGE==20);
     stream.frame=UINT32_MAX-4;
     available=0;assert(!garage_shadow_stream_frame(&owner_a,1,view));available=1;
     assert(garage_shadow_stream_frame(&owner_a,1,view));
@@ -95,11 +95,11 @@ static void check_stream(void)
     assert(copies==1 && drawn==2 && transform[3]==view[3]);
     job.step=0;assert(garage_shadow_stream_submit(&job,sizeof job,prepare));tick();
     unsigned pending=hw_ticket;
-    for(unsigned age=SHADOW_REFRESH_FRAMES+1;age<=SHADOW_MAX_AGE;age++) {
+    for(unsigned age=SHADOW_GARAGE_REFRESH_FRAMES+1;age<=SHADOW_MAX_AGE;age++) {
         unsigned n=drawn;view[3]+=2;
         assert(!garage_shadow_stream_frame(&owner_a,1,view));
         assert(drawn==n+2 && transform[3]==view[3] && hw_ticket==pending);
-        assert(hw_cancel==(age-SHADOW_REFRESH_FRAMES>SHADOW_JOB_TIMEOUT_FRAMES));
+        assert(hw_cancel==(age-SHADOW_GARAGE_REFRESH_FRAMES>SHADOW_JOB_TIMEOUT_FRAMES));
     }
     unsigned before=drawn;
     assert(!garage_shadow_stream_frame(&owner_a,1,view));assert(drawn==before && hw_cancel);

@@ -5138,7 +5138,7 @@
     },
     {
       "path": "psp/src/runtime_log.inc",
-      "sha256": "3369b01bb6591b86ef92541324ac702d5da07ad1a645c055353c4ca34ac7383b",
+      "sha256": "7355144bfa2e4498fd9d3e8d5ef40b3ed1da3246642e1fe83ff159049fe6ce71",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9026,7 +9026,7 @@
       "path": "psp/src/garage_shadow_stream.c",
       "kind": "portable_implementation",
       "review": "Garage and movie shadow job data, packet preparation, scheduling and retirement. Geometry and animation come from loaded assets.",
-      "sha256": "e0bf297843f4254729eac399ce6817aedb4b51388ba1e5c9822b6ee7a524b0e6"
+      "sha256": "6e2d9c07c4499cdcf8e1965e33da26230c0085fb64ea1eeeaaaeaafc2739296d"
     },
     {
       "path": "psp/src/garage_shadow_stream.h",
@@ -9074,13 +9074,13 @@
       "path": "psp/src/shadow_frame.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "b4d080eca79f571260d1762de84d5d6b5d546b6ca39f856719d7a56e7faebb18"
+      "sha256": "8390e9771ef42c4715693795aca580d203516530e0ed3bd9c80ecda0bc1ccd2d"
     },
     {
       "path": "psp/src/shadow_frame.h",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "0a031aa16d435488a7f24aba4157a3ba1af1f383a77bbb341edd0db1c4e994ad"
+      "sha256": "4d7f8df5d037be6098c129b6fb98ade2de86dd349e03938fe305b709ce653f42"
     },
     {
       "path": "psp/src/shadow_frame_packet.c",
@@ -9110,7 +9110,7 @@
       "path": "psp/src/shadow_cadence.h",
       "kind": "portable_implementation",
       "review": "Frame intervals for shadow refresh, worker timeout and maximum display age.",
-      "sha256": "537a7c2d67e83941697b5dff19480ea11ea92699c4ae14b900b7c088c34b51bd"
+      "sha256": "92bc65cc62750120a86a11833525afa87b1d4e8a0b046cff253571e18e50db6f"
     }
   ]
 }

@@ -1164,9 +1164,9 @@
     },
     {
       "path": "psp/tests/fps_summary.c",
-      "sha256": "e0a9038c04665e0b1a2bdd165a01e796f24175b84d39a3c47be0863113d9f26b",
+      "sha256": "fbffd487da36edcd25144ac73c52218b63fd74e96fe3d4748f378aff10d775ce",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 11457
+      "bytes": 12101
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -1903,9 +1903,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "2192dc16bf733566dc071074458acc6a8f6c547f334e716f9348845b3db5bb0d",
+      "sha256": "acb6757ddf34598a0fb6735b6f1b642aff7c65c2ba291f2836003a2e6a5a38ba",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 17077
+      "bytes": 17176
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -2047,7 +2047,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "1a3b43f314fc4a19324996e1befe6900930f1b6de0939dc19ec0c1bd54d7f602",
+      "sha256": "b6bd1898d22c42e857cd684ac063b61f0ac17e80b2955691e8d9a1873deb340c",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,7 +2325,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "97d00c995e237a302db186e3b2c8329f474f7bdfd53c189f0a85d7b9339c2829",
+      "sha256": "df84d5503b713c8927ae4f7826cc94977ade785a8e7ba810829904858b0af3e7",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 530665
     },

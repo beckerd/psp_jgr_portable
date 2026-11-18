@@ -208,10 +208,10 @@ static void collect(void)
         actor_front.packets=shadow_actor_packet_view(out);
         actor_front.visible_actors=out->actor_mask;
         actor_front.shown=pending;actor_front.location=FRONT_WORKER;stats.actor_ready++;
-        if(age<=SHADOW_REFRESH_FRAMES)stats.actor_ready_by_refresh++;
+        if(age<=SHADOW_ACTOR_REFRESH_FRAMES)stats.actor_ready_by_refresh++;
     }
     stats.ready++;
-    if(age<=(frame->in.update_actors?SHADOW_REFRESH_FRAMES:SHADOW_CITY_REFRESH_FRAMES))stats.ready_by_refresh++;
+    if(age<=(frame->in.update_actors?SHADOW_ACTOR_REFRESH_FRAMES:SHADOW_CITY_REFRESH_FRAMES))stats.ready_by_refresh++;
     if(age>stats.max_ready_age)stats.max_ready_age=age;
 }
 /* Only the used part of each layer is preserved before loaning the single
@@ -328,7 +328,7 @@ ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const
     memcpy(current.view,view,sizeof current.view);memcpy(current.projection,projection,sizeof current.projection);
     city_expected=s->city && s->city->placements && city_wanted(scene);
     int city=refresh_due(&city_front,city_expected,SHADOW_CITY_REFRESH_FRAMES);
-    int actors=refresh_due(&actor_front,scene->actor_mask!=0,SHADOW_REFRESH_FRAMES);
+    int actors=refresh_due(&actor_front,scene->actor_mask!=0,SHADOW_ACTOR_REFRESH_FRAMES);
     if(ticket){stats.busy++;return NULL;}
     if(!city && !actors)return NULL;
     if(!s->city || !s->player)return NULL;
@@ -420,6 +420,10 @@ int shadow_frame_result(ShadowFrameDisplay *display)
             if(display->caster_mask>>1) {
                 display->actors=actor_front.packets;display->actor_view=actor_front.shown.view;
                 unsigned actor_age=clock_frame-actor_front.shown.stamp;
+                if(!actor_age)stats.actor_draw_age0++;
+                else if(actor_age==1)stats.actor_draw_age1++;
+                else stats.actor_draw_age2plus++;
+                if(actor_age>stats.actor_draw_max_age)stats.actor_draw_max_age=actor_age;
                 if(actor_age>age)age=actor_age;
             }else stats.actor_blank++;
         }

@@ -62,15 +62,16 @@ around eligible geometry; unrelated later effects do not set new markers.
 If no eligible actor geometry requests a marker, the second city-volume
 draw and resolve are skipped. The normal GU state is still restored.
 
-Gameplay requests an actor update every two frames and a city update every
+Gameplay requests an actor update every frame and a city update every
 three. The Media Engine runs at most one shadow job at a time. Each layer
 keeps its completed geometry and capture camera until a replacement arrives
 or a camera cut, scene change or expiry makes the capture unusable. City
 ranges carry their sector so a change to the visibility mask can retain
 overlapping sectors and immediately hide just the ones that left view.
 SHADOW_REFRESH reports completions, deadlines and missing results separately
-for city and actors. The city filter counters track ranges hidden by the
-current visibility mask.
+for city and actors. The actor draw counters record the age of the visible
+pose in frames when it is handed to the renderer. The city filter counters
+track ranges hidden by the current visibility mask.
 
 Consecutive unclipped pieces of one player share an indexed vertex buffer.
 The renderer merges the longest prefix whose total triangle count stays

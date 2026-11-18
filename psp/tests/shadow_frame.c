@@ -101,23 +101,33 @@ static void independent_cadence(LevelShadow *s)
         view[3]=.01f*(int)(i%12);
         scene.caster[0].position[0]=.015f*(int)(i%12);
         unsigned due=offer(s);
-        assert(due==((i%3==0?CITY:0)|(i%2==0?ACTORS:0)));
-        if(due) {
-            finish();jobs++;
-            city+=(due&CITY)!=0;actors+=(due&ACTORS)!=0;
-        }
+        assert(due==(i%3==0?BOTH:ACTORS));
+        finish();jobs++;
+        city+=(due&CITY)!=0;actors+=(due&ACTORS)!=0;
         assert(read_display() && displayed_sectors()==1 && shows_player());
-        unsigned city_frame=i-i%3,actor_frame=i-i%2;
+        unsigned city_frame=i-i%3;
         float city_x=display.city_view?display.city_view[3]:view[3];
         float actor_x=display.actor_view?display.actor_view[3]:view[3];
-        assert(city_x==.01f*(int)(city_frame%12) && actor_x==.01f*(int)(actor_frame%12));
-        if(actor_frame!=i)assert(display.actor_delta[0][0]==scene.caster[0].position[0]-.015f*(int)(actor_frame%12));
+        assert(city_x==.01f*(int)(city_frame%12) && actor_x==view[3]);
+        assert(!display.actor_delta[0][0]);
     }
-    assert(city==200 && actors==300 && jobs==400);
+    assert(city==200 && actors==600 && jobs==600);
     ShadowFrameStats counts;shadow_frame_stats(&counts);
     assert(counts.submitted==jobs && counts.ready==jobs && !counts.overflow && !counts.blank);
     assert(counts.city_submitted==city && counts.city_ready==city && counts.city_ready_by_refresh==city);
     assert(counts.actor_submitted==actors && counts.actor_ready==actors && counts.actor_ready_by_refresh==actors);
+    assert(counts.actor_draw_age0==600 && !counts.actor_draw_age1 && !counts.actor_draw_age2plus && !counts.actor_draw_max_age);
+
+    scene.actor_mask=0;
+    for(unsigned i=0;i<6;i++) {
+        shadow_frame_tick();
+        assert(offer(s)==(i%3==0?CITY:0));
+        if(i%3==0)finish();
+        assert(read_display() && displayed_sectors()==1 && !shows_player());
+    }
+    shadow_frame_stats(&counts);
+    assert(counts.city_submitted==2 && counts.city_ready==2 && !counts.actor_submitted);
+    assert(!counts.actor_blank && !counts.actor_draw_age0 && !counts.actor_draw_age1 && !counts.actor_draw_age2plus);
 }
 
 static void late_refresh(LevelShadow *s)
@@ -126,8 +136,10 @@ static void late_refresh(LevelShadow *s)
     shadow_frame_tick();assert(!offer(s));finish();assert(read_display());
     shadow_frame_tick();view[3]=.25f;assert(offer(s)==ACTORS);unsigned late_id=ticket;
     for(unsigned age=0;age<3;age++) {
+        scene.caster[0].position[0]+=.125f;
         if(age){shadow_frame_tick();assert(!offer(s));}
         assert(read_display() && displayed_sectors()==1 && shows_player() && ticket==late_id && !cancelled);
+        if(age)assert(display.actor_delta[0][0]==scene.caster[0].position[0]);
     }
     /* A five-frame-old city must survive the actor-only completion until
        the new combined result arrives. Retire the old job before reusing its slot. */
@@ -138,6 +150,7 @@ static void late_refresh(LevelShadow *s)
     assert(counts.ready==3 && counts.max_ready_age==3);
     assert(counts.city_ready_by_refresh==2 && counts.city_ready==2);
     assert(counts.actor_ready_by_refresh==2 && counts.actor_ready==3);
+    assert(counts.actor_draw_age0==1 && counts.actor_draw_age1==1 && counts.actor_draw_age2plus==4 && counts.actor_draw_max_age==4);
 }
 
 static void delayed_and_expired(LevelShadow *s)
@@ -176,10 +189,11 @@ static void visibility_changes(LevelShadow *s)
     assert(offer(s)==BOTH);finish();
     assert(read_display() && displayed_sectors()==3 && shows_player());
     shadow_frame_tick();scene.city.mask[0]=6;
-    assert(!offer(s) && read_display() && displayed_sectors()==2 && shows_player());
+    assert(offer(s)==ACTORS && read_display() && displayed_sectors()==2 && shows_player());
+    finish();assert(read_display() && displayed_sectors()==2 && shows_player());
     shadow_frame_tick();assert(offer(s)==ACTORS);finish();
     assert(read_display() && displayed_sectors()==2 && shows_player());
-    shadow_frame_tick();assert(offer(s)==CITY);
+    shadow_frame_tick();assert(offer(s)==BOTH);
     scene.caster[0].event++;shadow_frame_tick();assert(!offer(s));
     assert(read_display() && displayed_sectors()==2 && !shows_player());
     finish();assert(read_display() && displayed_sectors()==6 && !shows_player());
@@ -214,10 +228,10 @@ static void storage_and_overflow(LevelShadow *s)
     size_t city_bytes=display.city.nv*sizeof *city_vertices,actor_bytes=display.actors.nv*sizeof *actor_vertices;
     memcpy(city_vertices,display.city.vertices,city_bytes);memcpy(actor_vertices,display.actors.vertices,actor_bytes);
     city_front.failed_capacity=actor_front.failed_capacity=1;
-    shadow_frame_tick();assert(!offer(s));
     scene.caster[0].position[0]=.5f;view[3]=1.f;
     shadow_frame_tick();assert(offer(s)==ACTORS);
     assert(read_display() && displayed_sectors() && shows_player());
+    shadow_frame_tick();assert(!offer(s));
     finish(); /* The completed write must not overlap either held layer. */
     assert(!memcmp(display.city.vertices,city_vertices,city_bytes) && !memcmp(display.actors.vertices,actor_vertices,actor_bytes));
     frame->out.overflow=1;

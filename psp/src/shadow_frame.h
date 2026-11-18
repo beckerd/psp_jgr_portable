@@ -28,7 +28,8 @@ typedef struct {
 typedef struct {unsigned submitted,ready,late,busy,unavailable,overflow,no_memory,empty;
     unsigned held,blank,expired,cancelled,max_age,storage_limited,ready_by_refresh,max_ready_age;
     unsigned city_submitted,city_ready,city_held,city_blank,city_filtered,city_all_filtered,city_ready_by_refresh;
-    unsigned actor_submitted,actor_ready,actor_blank,actor_ready_by_refresh;} ShadowFrameStats;
+    unsigned actor_submitted,actor_ready,actor_blank,actor_ready_by_refresh;
+    unsigned actor_draw_age0,actor_draw_age1,actor_draw_age2plus,actor_draw_max_age;} ShadowFrameStats;
 void shadow_frame_publish_assets(const LevelShadow *);
 ShadowFrameInput *shadow_frame_acquire(LevelShadow *,const float view[16],const float projection[16],
                                        const float planes[6][4],const ShadowFrameScene *scene);

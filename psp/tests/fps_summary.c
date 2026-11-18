@@ -11,9 +11,11 @@
 #include "charanim.h"
 #include "level_shadow_draw.h"
 #include "shadow_frame.h"
-void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3,
+static ShadowFrameStats shadow_frame_work={.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3,
     .city_submitted=4,.city_ready=3,.city_ready_by_refresh=3,.city_blank=1,.city_filtered=5,
-    .actor_submitted=7,.actor_ready=6,.actor_ready_by_refresh=5,.actor_blank=2};}
+    .actor_submitted=7,.actor_ready=6,.actor_ready_by_refresh=5,.actor_blank=2,
+    .actor_draw_age0=4,.actor_draw_age1=3,.actor_draw_age2plus=2,.actor_draw_max_age=5};
+void shadow_frame_stats(ShadowFrameStats *out){*out=shadow_frame_work;}
 static char output[32768];static unsigned used,clock_reads,snapshots;
 static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
 void level_shadow_draw_profile(LevelShadowProfile *out)
@@ -104,8 +106,9 @@ int main(void)
     assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
     assert(strstr(output,"SHADOW_ME reason=pause submitted=12 ready=9 late=3"));
     assert(strstr(output,"SHADOW_REFRESH reason=pause city_period=3 city_submitted=4 city_ready=3 city_ready_by_refresh=3"));
-    assert(strstr(output,"city_blank=1 city_filtered_ranges=5 city_all_filtered=0 actor_period=2 actor_submitted=7 actor_ready=6 actor_ready_by_refresh=5 actor_blank=2"));
-    assert(strstr(output,"period=2 ready_by_refresh=8 max_ready_age=3 since_checkpoint=1"));
+    assert(strstr(output,"city_blank=1 city_filtered_ranges=5 city_all_filtered=0 actor_period=1 actor_submitted=7 actor_ready=6 actor_ready_by_refresh=5 actor_blank=2"));
+    assert(strstr(output,"actor_draw_age0=4 actor_draw_age1=3 actor_draw_age2plus=2 actor_draw_max_age=5 since_checkpoint=1\n"));
+    assert(strstr(output,"period=1 ready_by_refresh=8 max_ready_age=3 since_checkpoint=1"));
     const char *shadow_line=strstr(output,"SHADOW_SUMMARY reason=pause");assert(shadow_line);
     const char *shadow_end=strchr(shadow_line,'\n');assert(shadow_end && shadow_end-shadow_line<512);
     const char *shadow_tail=strstr(shadow_line,"gpu_time_included=0");assert(shadow_tail && shadow_tail<shadow_end);
@@ -144,7 +147,11 @@ int main(void)
     for(unsigned i=0;i<6;i++)assert(plan_work[i]==UINT_MAX && prepare_reuse[i]==UINT_MAX && frustum_work[i]==UINT_MAX);
     for(unsigned i=0;i<8;i++)assert(replay_work[i]==UINT_MAX);
     assert(!runtime_log_queue.used && !log_batch_used && !clock_reads);
+    memset(&shadow_frame_work,0xff,sizeof shadow_frame_work);
     unsigned before=used;runtime_log_checkpoint("exit");
+    const char *refresh=strstr(output+before,"SHADOW_REFRESH reason=exit");assert(refresh);
+    const char *refresh_end=strchr(refresh,'\n'),*refresh_tail=strstr(refresh,"actor_draw_max_age=4294967295 since_checkpoint=1\n");
+    assert(refresh_end && refresh_end-refresh<512 && refresh_tail && refresh_tail<refresh_end);
     assert(!strstr(output+before,"FPS_FRAME_SUMMARY") && snapshots==14);
     assert(strstr(output+before,"sampled=0 period=32 prepare_sample_ms=0.000 submit_cpu_sample_ms=0.000"));
     assert(shadow_snapshots==2);
