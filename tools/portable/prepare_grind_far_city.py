@@ -10,7 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from grind_far_surfaces import Triangle,compose,retain_opaque_backing,compose_backed_layers
+from grind_far_surfaces import Triangle,city_clamp_mask,compose,retain_opaque_backing,compose_backed_layers
 from grind_far_atlas import Atlas,indexed
 from grind_window_shading import bake_window_backings
 from grind_opaque_materials import bake_building_materials
@@ -68,7 +68,9 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
         if o[6]!=2 or not o[7]:continue
         for bi in range(o[4],o[4]+o[5]):
             b=batches[bi];ix=struct.unpack_from('<%dH'%b[3],indices,b[1]*2);ownership[bi]=oi
-            originals[bi]=[Triangle(np.array([attrs(V.unpack_from(vertices,(b[0]+i)*24)) for i in ix[k:k+3]]),b[4],b[5],(bi,k//3)) for k in range(0,len(ix),3)]
+            rows=np.asarray([attrs(row) for row in V.iter_unpack(vertices[b[0]*24:(b[0]+b[2])*24])])
+            mode=city_clamp_mask(rows[:,:2],b[4]) if len(ix) and not b[5]&4 else 0
+            originals[bi]=[Triangle(rows[list(ix[k:k+3])],b[4],b[5],(bi,k//3),clamp_mask=mode) for k in range(0,len(ix),3)]
             records[o[7]].extend(originals[bi])
     candidates=[]
     for record,ts in records.items():

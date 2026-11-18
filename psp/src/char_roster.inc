@@ -140,7 +140,7 @@ int chars_load_roster(Chars *c,const char *path,unsigned long long mask)
     }
     if(!chars_validate_source_lod(c))goto failed;
     sceIoClose(fd);c->resident_mask=mask;c->resident_bytes=size+h.n_batches*4;
-    prepare_render_bounds(c);prepare_motion_bounds(c,size);prepare_batch_owners(c);sceKernelDcacheWritebackAll();return 0;
+    restore_actor_glow(c);prepare_char_samplers(c);prepare_render_bounds(c);prepare_motion_bounds(c,size);prepare_batch_owners(c);sceKernelDcacheWritebackAll();return 0;
 failed:
     sceIoClose(fd);chars_free(c);return result;
 }

@@ -77,7 +77,7 @@ GrindStatic *grind_static_load(Chars *c,const char *path,unsigned binding)
     p->h->checksum=head.checksum;
     if(head.version==3) {
         const unsigned *tail=(const void *)((char *)p->image+head.bytes-16);
-        if(tail[0]!=0x31545047u || tail[1]>16 || tail[3] ||
+        if(tail[0]!=0x31545047u || tail[1]>16 || tail[3]>1 ||
            !grind_static_range(tail[2],tail[1],sizeof(JgcTex),head.bytes-16) ||
            tail[2]<head.map_offset+head.batches*4)goto fail;
         p->textures=(void *)((char *)p->image+tail[2]);p->texture_count=tail[1];
@@ -321,19 +321,28 @@ int grind_static_draw(GrindStatic *p,Chars *c,unsigned placement,unsigned model,
         }else if(grind_static_state.blend!=-1){fade_blend();grind_static_state.blend=-1;}
         int textured=!(b->flags&4);if(grind_static_state.texture!=textured){if(textured)sceGuEnable(GU_TEXTURE_2D);else sceGuDisable(GU_TEXTURE_2D);grind_static_state.texture=textured;}
         if(textured) {
-            if(grind_static_state.tex!=b->tex) {
+            float u=(int)b->tex==material_uv_texture?material_uv_u:0,v=(int)b->tex==material_uv_texture?material_uv_v:0;
+            int rebound=grind_static_state.tex!=b->tex;
+            if(rebound) {
                 if(b->tex&0x8000) {
                     const JgcTex *t=p->textures+(b->tex&0x7fff);
                     if(!grind_static_state.bound){sceGuClutMode(GU_PSM_8888,0,0xff,0);sceGuTexMode(GU_PSM_T8,0,0,1);
-                        sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);}
+                        sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
+                    char_set_wrap(0); /* atlas regions already contain the original filter footprint */
                     sceGuClutLoad(32,(char *)p->image+t->off_clut);
                     sceGuTexImage(0,t->w,t->h,t->w,(char *)p->image+t->off_pix);
-                }else if(!grind_static_state.bound)bind_tex(c,b->tex);else bind_tex_image(c,b->tex);
+                }else{
+                    unsigned wrap=scrolling_wrap(c,b->tex,u,v);
+                    if(!grind_static_state.bound)bind_tex_sampler(c,b->tex,wrap);
+                    else bind_tex_image_sampler(c,b->tex,wrap);
+                }
                 grind_static_state.bound=1;
                 grind_static_state.tex=b->tex;cur_tex=b->tex;
             }
-            float u=(int)b->tex==material_uv_texture?material_uv_u:0,v=(int)b->tex==material_uv_texture?material_uv_v:0;
-            if(u!=grind_static_state.u || v!=grind_static_state.v){sceGuTexOffset(u,v);grind_static_state.u=u;grind_static_state.v=v;}
+            if(u!=grind_static_state.u || v!=grind_static_state.v){
+                if(!rebound && !(b->tex&0x8000))char_set_wrap(scrolling_wrap(c,b->tex,u,v));
+                sceGuTexOffset(u,v);grind_static_state.u=u;grind_static_state.v=v;
+            }
         }
         int culled=!(b->flags&2);if(grind_static_state.cull!=culled){if(culled)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);grind_static_state.cull=culled;}
         if(culled && !grind_static_state.front){sceGuFrontFace(GU_CCW);grind_static_state.front=1;}

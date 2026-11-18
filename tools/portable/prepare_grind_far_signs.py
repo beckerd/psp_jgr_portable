@@ -106,7 +106,12 @@ def prepare(image,jgc,descriptors,poses):
                         # submissions and increases the resident texture bank.
                         shape=np.ceil((uv.max(axis=0)-uv.min(axis=0))*textures[d[4]].shape[1::-1])+6
                         if max(shape)>128 or np.prod(shape)>8192:continue
-                        picture,mapped,detail=crop_texture(textures[d[4]],uv)
+                        # These sign crops reach at most one texture boundary on
+                        # each clamped axis. The authored long trim repeats U.
+                        # Evaluate U and V separately so its short V still clamps.
+                        contained=(uv.min(axis=0)>=-1/32)&(uv.max(axis=0)<=1+1/32)
+                        clamp_mask=2*int(contained[0])+int(contained[1])
+                        picture,mapped,detail=crop_texture(textures[d[4]],uv,clamp_mask=clamp_mask)
                         region=(picture,ids,mapped)
                         regions.append(dict(texture=d[4],**detail))
                 packets.append([d,[i+d[0] for i in ix],region])
@@ -163,7 +168,7 @@ def prepare(image,jgc,descriptors,poses):
     for i,page in enumerate(pages):
         encoded,q=indexed(page);quality.append(q);at=len(out);out.extend(encoded);out.extend(bytes((-len(out))%64))
         struct.pack_into('<4H2I',out,texture_offset+i*16,page.width,page.height,0,0,at,at+1024)
-    out.extend(struct.pack('<4I',0x31545047,len(pages),texture_offset,0))
+    out.extend(struct.pack('<4I',0x31545047,len(pages),texture_offset,1))
     h[2],h[4]=len(out),0;H.pack_into(out,0,*h)
     checksum=2166136261
     for x in out:checksum=((checksum^x)*16777619)&0xffffffff

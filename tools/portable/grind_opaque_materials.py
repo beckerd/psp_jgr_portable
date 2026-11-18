@@ -4,7 +4,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from grind_far_surfaces import sampler
+from grind_far_surfaces import city_clamp_mask, sampler
 from grind_window_shading import VERTEX, triangle_samples
 
 
@@ -24,13 +24,14 @@ def mip_chain(image):
     return chain
 
 
-def shade_triangles(vertices, triangles, mips, samples):
+def shade_triangles(vertices, triangles, mips, samples, texture=None):
     """Fit broad colour variation on each triangle, weighted at shared corners."""
     uv = np.array([p[:2] for p in vertices])
     color = np.array([[(p[2] >> shift) & 255 for shift in (0, 8, 16)] for p in vertices])
     xyz = np.array([p[3:] for p in vertices])
     if not np.isfinite(uv).all() or not np.isfinite(xyz).all():
         raise ValueError('Non-finite distant building vertex')
+    clamp_mask = city_clamp_mask(uv, texture) if texture is not None else 0
     height, width = mips[0].shape[:2]
     # Average repeated brick/window patterns before sampling; otherwise a
     # regular fitting lattice aliases to a particular row of windows. Choose
@@ -43,7 +44,7 @@ def shade_triangles(vertices, triangles, mips, samples):
     for tri, level in zip(triangles, levels):
         texcoords = np.einsum('ij,jk->ik', samples, uv[tri])
         light = np.einsum('ij,jk->ik', samples, color[tri])
-        observed = sampler(mips[level], texcoords) * light / 255
+        observed = sampler(mips[level], texcoords, clamp_mask) * light / 255
         fitted = np.einsum('ij,jk->ik', inverse, observed)
         area = np.linalg.norm(np.cross(xyz[tri[1]]-xyz[tri[0]], xyz[tri[2]]-xyz[tri[0]]))
         if area > 0:
@@ -90,7 +91,7 @@ def bake_building_materials(objects, batches, vertices, indices, textures):
             else:
                 if texture not in chains:
                     chains[texture] = mip_chain(textures[texture])
-                packed = shade_triangles(rows, ix.reshape(-1, 3), chains[texture], samples)
+                packed = shade_triangles(rows, ix.reshape(-1, 3), chains[texture], samples, texture)
             groups[flags | 4].append((bi, packed, ix))
 
         # One packet per matching opaque raster state in this object. Keep its

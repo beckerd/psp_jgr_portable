@@ -12,6 +12,14 @@ import test_native_pose
 
 
 class EffectDashHistoryTests(unittest.TestCase):
+    def test_trail_sampler_clamps_to_each_character(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / 'sampler'
+            subprocess.run(['cc', '-std=c11', '-fsanitize=address,undefined',
+                            '-Ipsp/tests/render_stubs', '-Ipsp/tests/stubs', '-Ipsp/src',
+                            'psp/tests/skate_trail_sampler.c', '-o', str(exe)], cwd=ROOT, check=True)
+            subprocess.run([str(exe)], check=True)
+
     def test_all_characters_stops_restarts_recorded_inputs_and_audio(self):
         source = (ROOT/'psp/src/player.c').read_text()
         effects = (ROOT/'psp/src/skatefx.inc').read_text()

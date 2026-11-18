@@ -131,7 +131,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         draw_pass_scan(s,visible,planes,guard,clip,cullmode,pass,visibility,batch_visibility);return;
     }
 #endif
-    int texture=-1,two=-1;unsigned depth_bias=0;
+    int texture=-1,two=-1;unsigned depth_bias=0;int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     sceGuEnable(GU_TEXTURE_2D);
     profile.city_object_visits+=stage_prepared.visible_count;
     const StageChainCache *chains=stage_chain_prepare(s,pass,cullmode,planes);unsigned chain_cursor=0;
@@ -155,20 +155,20 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
                 entry->mask,(entry->flags&STAGE_DRAW_INSTANCE) ? 0:s->batch[entry->index].n_idx/3):(GeCityBatchSample){0};
 #endif
         if(entry->flags&STAGE_DRAW_INSTANCE) {
-            stage_decal_end(depth_bias);depth_bias=0;
+            stage_decal_end(depth_bias);depth_bias=0;stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
             stage_draw_shared_object(s,entry->index,clip,entry->mask,pass,cullmode,&texture,&two);continue;
         }
         const JgsBatch *b=s->batch+entry->index;
         if(entry->flags&STAGE_DRAW_OBJECT)s->drawn_obj++;
-        if(pass)stage_decal_apply(s,b,&depth_bias);
+        if(pass){stage_decal_apply(s,b,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,b),&blend_dst);}
         if(draw_cached_material(s,b,entry->mask,cullmode,&texture,&two,planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
         if((b->flags&JGS_B_NOTEX) || stage_flat) {if(texture!=-2){sceGuDisable(GU_TEXTURE_2D);texture=-2;}}
-        else {if(texture==-2)sceGuEnable(GU_TEXTURE_2D);if(b->tex!=texture){bind_tex(s,b->tex);texture=b->tex;}}
+        else {if(texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,stage_sampler_key(s,b),&texture);}
         int target=(b->flags&JGS_B_2SIDED) || cullmode==0;
         if(target!=two){if(target)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);two=target;}
         }
         draw_batch(s,b,planes,guard,entry->mask);
     }
-    stage_decal_end(depth_bias);
+    stage_decal_end(depth_bias);stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
 }

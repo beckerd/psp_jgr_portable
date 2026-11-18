@@ -46,7 +46,7 @@ void spray_bubble_draw(const SprayBubble *b,const unsigned short *const art[3],c
             sceGuEnable(GU_TEXTURE_2D);
             sceGuTexMode(GU_PSM_4444,0,0,0);
             sceGuTexImage(0,width,graffiti_texture_height(kind),width,art[kind]);
-            sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
+            sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_CLAMP,GU_CLAMP);
         }
         BubbleVertex *out=sceGuGetMemory(batch->count*sizeof *out);
         for(unsigned k=0;k<batch->count;k++) {

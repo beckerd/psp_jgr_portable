@@ -8,6 +8,7 @@
 #define GU_TRUE 1
 #define GU_TRIANGLES 3
 #define GU_TRIANGLE_STRIP 4
+#define GU_TRIANGLE_FAN 5
 #define GU_SPRITES 6
 #define GU_VIEW 1
 #define GU_STENCIL_TEST 2
@@ -59,7 +60,7 @@
 typedef struct { float m[16]; } ScePspFMatrix4;
 static struct { int enabled[10],depthmask,frontface,op,src,dst; unsigned sf,df;
     int texmode,texwidth,texheight,texstride; const void *texture;
-    int maxmips,minfilter,magfilter,levelmode; float levelbias;
+    int wrap_u,wrap_v,maxmips,minfilter,magfilter,levelmode; float levelbias;
     int mipwidth[8],mipheight[8],mipstride[8]; const void *miptexture[8]; } gu;
 /* Includes large STAGELAST background submissions, not only tiny effects. */
 _Alignas(16) static unsigned char gu_memory[2*1024*1024];
@@ -101,7 +102,7 @@ static inline void sceGuTexImage(int a,int b,int c,int d,const void *p)
 static inline void sceGuTexFunc(int a,int b) {}
 static inline void sceGuTexFilter(int a,int b) {gu.minfilter=a;gu.magfilter=b;}
 static inline void sceGuTexLevelMode(int a,float b) {gu.levelmode=a;gu.levelbias=b;}
-static inline void sceGuTexWrap(int a,int b) {}
+static inline void sceGuTexWrap(int u,int v) {gu.wrap_u=u;gu.wrap_v=v;}
 static float gu_uv_offset[2];
 static inline void sceGuTexOffset(float u,float v){gu_uv_offset[0]=u;gu_uv_offset[1]=v;}
 static int gu_scissor[4];

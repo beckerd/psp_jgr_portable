@@ -12,10 +12,19 @@ from grind_sign_atlas import SignAtlas
 from grind_sign_optimize import H, S, D, V
 from prepare_grind_far_signs import texture_bank
 from grind_far_surfaces import sampler
-from grind_far_atlas import indexed
+from grind_far_atlas import crop_texture, indexed
 
 
 class GrindSignRunsTests(unittest.TestCase):
+    def test_far_sign_crop_preserves_original_edge_color_and_horizontal_tiling(self):
+        image = np.arange(8*16*4, dtype=np.uint16).reshape(8,16,4).astype(np.uint8)
+        uv = np.array([[0., 0.], [2., 0.], [0., 1.]])
+        packed, mapped, _ = crop_texture(image, uv, clamp_mask=1)
+        points = np.array([[.94, .05, .01], [.49, .5, .01], [.02, .01, .97]])
+        original = sampler(image.astype(float), points @ uv, 1)
+        actual = sampler(np.asarray(packed).astype(float), (points @ mapped)/packed.size)
+        np.testing.assert_allclose(actual, original, atol=1e-10)
+
     def test_later_run_can_duplicate_an_image_to_preserve_one_binding(self):
         def picture(first, count):
             rgba = np.array([[i, i//2, 255-i, 255] for i in range(first, first+count)], np.uint8)

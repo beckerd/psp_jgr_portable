@@ -232,6 +232,13 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
+    def test_original_actor_and_train_blend_layers(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared model banks')
+        self.fixture('model_blend_layers', ['recruitmouth12.jgc', 'chars_compact.jgc',
+                     'chars_roster.bin', 'benten_train.jgc'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
+
     def test_material_classification_preserves_exact_clipped_stream(self):
         self.fixture('material_classify', ['shibuya_gates.jgc', 'shibuya_doors.jgc',
                      'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],
@@ -332,6 +339,11 @@ static void *native_test_calloc(size_t count,size_t bytes)
         self.fixture('pickup_batch', ['cans.jgc', 'healthpickups.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
+    def test_placed_object_texture_addressing(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
+        self.fixture('placed_object_wrap', [f'stage{i}_obj.jgs' for i in (1, 2, 3, 5, 6)]+['grind_lights.jgs'])
+
     def test_prop_passes_clipping_uv_overrides_and_empty_models(self):
         self.fixture('prop_passes', [f'stage{i}_obj.jgs' for i in (1, 2, 3, 5, 6)]+['grind_lights.jgs'])
 
@@ -367,6 +379,11 @@ static void *native_test_calloc(size_t count,size_t bytes)
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
         self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs')])
+
+    def test_city_sampler_source_verified_batches(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
+        self.fixture('stage_city_sampler', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 
     def test_shibuya_shelter_roof_mip_edges(self):
         if not os.environ.get('JGR_TEST_ASSETS'):

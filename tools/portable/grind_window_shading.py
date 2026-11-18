@@ -3,7 +3,7 @@ import struct
 
 import numpy as np
 
-from grind_far_surfaces import sampler
+from grind_far_surfaces import city_clamp_mask, sampler
 
 
 VERTEX = struct.Struct('<2fI3f')
@@ -18,7 +18,7 @@ def triangle_samples(steps, inset):
                      for i in range(steps) for j in range(steps - i)])
 
 
-def fit_backing(packed, indices, image, fit, check):
+def fit_backing(packed, indices, image, fit, check, texture=None):
     rows = list(VERTEX.iter_unpack(packed))
     uv = np.array([row[:2] for row in rows])
     rgba = np.array([[(row[2] >> shift) & 255 for shift in (0, 8, 16, 24)]
@@ -26,6 +26,7 @@ def fit_backing(packed, indices, image, fit, check):
     if not np.isfinite(uv).all():
         return None
     triangles = np.asarray(indices).reshape(-1, 3)
+    clamp_mask = city_clamp_mask(uv, texture) if texture is not None else 0
 
     def observations(samples):
         weights = np.zeros((len(triangles), len(samples), len(rows)))
@@ -34,7 +35,7 @@ def fit_backing(packed, indices, image, fit, check):
         weights = weights.reshape(-1, len(rows))
         sample_uv = np.einsum('ij,jk->ik', weights, uv)
         lighting = np.einsum('ij,jk->ik', weights, rgba[:, :3])
-        colors = sampler(image, sample_uv)[:, :3] * lighting / 255.
+        colors = sampler(image, sample_uv, clamp_mask)[:, :3] * lighting / 255.
         return weights, colors
 
     weights, target = observations(fit)
@@ -74,7 +75,7 @@ def bake_window_backings(objects, batches, vertices, indices, textures):
             if tex not in eligible or flags & (1 | 4 | 16) or owners[bi] != 1 or not ni:
                 continue
             ix = struct.unpack_from(f'<{ni}H', indices, 2 * io)
-            result = fit_backing(vertices[vo*24:(vo+nv)*24], ix, textures[tex], fit, check)
+            result = fit_backing(vertices[vo*24:(vo+nv)*24], ix, textures[tex], fit, check, tex)
             if result is None:
                 continue
             replacement, rms, peak = result

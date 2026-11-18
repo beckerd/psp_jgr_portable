@@ -172,7 +172,7 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
     if(ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS){chars_ped_me_kick();chars_ped_me_submit();ped_me_collecting=1;}
     PedNativePlan *p=ped_native_plan(c,(unsigned)ci);if(!p)return 0;
     unsigned vertices=(p->nvertices*24u+63u)&~63u;
-    unsigned bytes=(vertices+(p->ngroups*16u+5u)*4u+63u)&~63u;
+    unsigned bytes=(vertices+(p->ngroups*PED_ME_GROUP_WORDS+5u)*4u+63u)&~63u;
 #if defined(__PSP__) || defined(JGR_TEST_PED_LIST)
     if(bytes+128u+64u*1024u>gfx_list_available())return 0;
 #endif

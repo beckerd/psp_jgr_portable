@@ -17,6 +17,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     }
     if(!gu.enabled[GU_TEXTURE_2D])return;
     assert(primitive==GU_TRIANGLES && (format&GU_TEXTURE_32BITF)==GU_TEXTURE_32BITF && !indices);
+    assert(gu.wrap_u==GU_CLAMP && gu.wrap_v==GU_CLAMP);
     assert(gu.texture==art[art_index] && gu.texmode==GU_PSM_4444);
     assert(gu.texheight==128 && gu.texwidth==gu.texstride);
     assert((size_t)gu.texstride*gu.texheight*sizeof(unsigned short)==art_bytes[art_index]);

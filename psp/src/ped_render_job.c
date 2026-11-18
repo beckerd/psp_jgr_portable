@@ -150,7 +150,7 @@ int ped_render_step(PedMeJob *j)
             command(j,e,0xb0,clut);command(j,e,0xb1,(clut>>8)&0xf0000);command(j,e,0xc4,32);
             command(j,e,0xa0,pixels);command(j,e,0xa8,((pixels>>8)&0xf0000)|t->width[lod]);
             command(j,e,0xb8,(31u-__builtin_clz(t->width[lod]))|((31u-__builtin_clz(t->height[lod]))<<8));
-            command(j,e,0xcb,0);
+            command(j,e,0xc7,t->wrap);command(j,e,0xcb,0);
             if(lod) {
                 if(t->pixels[0]!=t->pixels[1]){j->texture_binds++;j->source_texels+=t->width[0]*t->height[0];j->lod_texels+=t->width[1]*t->height[1];}
                 else if(t->width[0]>32 && t->height[0]>16)j->texture_fallbacks++;

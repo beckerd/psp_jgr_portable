@@ -43,10 +43,24 @@ static void test_free(void *p){if(p){assert(allocations>0);allocations--;}free(p
 #undef calloc
 #undef free
 
+static float sampled_uv[4];
 void tex2d_batch_begin(void){}
 void tex2d_batch_end(void){}
 void tex2d_draw_entry(const Tex2d *t,float x,float y,float w,float h,float pu,float pv,unsigned argb,float u0,float v0,float u1,float v1)
-{(void)t;(void)x;(void)y;(void)w;(void)h;(void)pu;(void)pv;(void)argb;(void)u0;(void)v0;(void)u1;(void)v1;}
+{(void)t;(void)x;(void)y;(void)w;(void)h;(void)pu;(void)pv;(void)argb;sampled_uv[0]=u0;sampled_uv[1]=v0;sampled_uv[2]=u1;sampled_uv[3]=v1;}
+
+static void check_reflections(void)
+{
+    unsigned char entry[64]={0};
+    const float uv[4]={.25f,.375f,.75f,.875f};memcpy(entry+0x30,uv,sizeof uv);
+    Tex2dSet tex={.n=1};List2d list={.n=1,.sx=1,.sy=1,.e=entry};List2dSet lists={.n=1,.l=&list};
+    for(unsigned flags=0;flags<=24;flags+=8) {
+        entry[2]=(unsigned char)flags;
+        list2d_draw(&lists,0,&tex,0,0);
+        assert(sampled_uv[0]==uv[flags&16 ? 2:0] && sampled_uv[2]==uv[flags&16 ? 0:2]);
+        assert(sampled_uv[1]==uv[flags&8 ? 3:1] && sampled_uv[3]==uv[flags&8 ? 1:3]);
+    }
+}
 
 static void configure(const unsigned char *data,size_t size)
 {
@@ -106,5 +120,6 @@ int main(int argc,char **argv)
         configure(b,n);run(1);configure(b,n);chunk=13;run(1);
         printf("valid asset %s: %u lists, %zu bytes\n",argv[i],rd32(b+4),n);free(b);
     }
+    check_reflections();
     puts("list2d bounds, short reads, allocation failures and ownership checks passed");return 0;
 }

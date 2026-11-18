@@ -12,8 +12,8 @@ unsigned savings_probe_mode(void){return selected;}
 int savings_probe_active(void){return selected!=0;}
 void stage_object_batch_begin(StageObjectBatch *batch,Stage *stage){(void)batch;(void)stage;}
 void stage_object_batch_end(StageObjectBatch *batch){(void)batch;}
-void stage_object_batch_draw_uv(StageObjectBatch *batch,int obj,const float *clip,int texture,float u,float v)
-{(void)batch;(void)obj;(void)clip;(void)texture;(void)u;(void)v;light_calls++;}
+void stage_draw_placed_object(Stage *stage,StageObjectBatch *batch,int obj,const float *clip,int texture,float v)
+{(void)stage;(void)batch;(void)obj;(void)clip;(void)texture;(void)v;light_calls++;}
 static void reset_clocks(GrindProps *h)
 {
     memset(h->clocks,0,sizeof h->clocks);memset(h->sign_clocks,0,sizeof h->sign_clocks);

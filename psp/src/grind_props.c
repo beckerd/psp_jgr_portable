@@ -6,7 +6,7 @@
 #include "player_body.h"
 #include "source_body.h"
 #include "source_trs.h"
-#include "stage.h"
+#include "stage_placed_draw.h"
 #include "audio.h"
 #include "gfx.h"
 #include "grind_signs_format.h"
@@ -507,7 +507,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
             if(!(l->source_flags&8) && !object_circle_visible(medium,l->position[0],l->position[1],l->position[2]))continue;
             for(unsigned k=0;k<7;k++)if(clock>=l->times[k])offset+=30;
             if(clock>=l->times[7])offset=0;
-            if(!hide)for(unsigned j=0;j<l->count;j++)stage_object_batch_draw_uv(&light_batch,l->first+j,clip,l->texture,0.f,offset/256.f);
+            if(!hide)for(unsigned j=0;j<l->count;j++)stage_draw_placed_object(&h->lights,&light_batch,l->first+j,clip,l->texture,offset/256.f);
             if(advance)h->clocks[i]=(clock+1)%l->period;
         }
         if(!hide)stage_object_batch_end(&light_batch);

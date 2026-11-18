@@ -12,7 +12,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <float.h>
-#include "stage.h"
+#include "stage_placed_draw.h"
 #include "object_view.h"
 #include "asset_progress.h"
 #include "hang.h"
@@ -141,6 +141,7 @@ static const unsigned char *texture_pixels[STAGE_TEXTURE_CACHE_SLOTS];
 static unsigned texture_count,texture_bytes,texture_hits,texture_misses;
 #include "stage_mips.inc"
 #include "stage_palette.inc"
+#include "stage_city_sampler.inc"
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
 static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
 {
@@ -163,6 +164,21 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
     unsigned bytes=(unsigned)sceGuFinish();
     if(bytes>(STAGE_COMMAND_PREFIX_WORDS+1u)*4u)command_material_valid=0;
     for(unsigned j=0;j<STAGE_COMMAND_PREFIX_WORDS;j++)if((packet[j]>>24)==0x0b)packet[j]=0;
+    if(stage_sampler_owner==s && !(b->flags&JGS_B_NOTEX)) {
+        /* TexMode and TexImage both flush the SDK texture cache. The final
+           flush covers both and follows the image pointer. Use a spare word
+           (or the earlier redundant flush) without growing the packet. */
+        unsigned free_word=STAGE_COMMAND_PREFIX_WORDS,flush=STAGE_COMMAND_PREFIX_WORDS;
+        for(unsigned j=0;j<STAGE_COMMAND_PREFIX_WORDS;j++) {
+            if(!packet[j])free_word=j;
+            if((packet[j]>>24)==0xcb){
+                if(flush<STAGE_COMMAND_PREFIX_WORDS)free_word=flush;
+                flush=j;
+            }
+        }
+        if(free_word<STAGE_COMMAND_PREFIX_WORDS)packet[free_word]=stage_sampler_word(stage_sampler_mode(s,b));
+        else command_material_valid=0;
+    }
 }
 #endif
 static void stage_visibility_forget(const Stage *s);
@@ -194,7 +210,7 @@ static const unsigned *texture_usage_weights(const Stage *s)
 #ifndef JGR_TEXTURE_RESIDENCY_REFERENCE
     unsigned key=2166136261u;
     for(unsigned i=0;i<s->h->off_vert;i++)key=(key^s->base[i])*16777619u;
-    const StageTextureUsage facades[]={STAGE_GRIND_SHELL_USAGE,STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
+    const StageTextureUsage facades[]={STAGE_GRIND_SAMPLED_USAGE,STAGE_GRIND_SHELL_USAGE,STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
     for(unsigned i=0;i<sizeof facades/sizeof *facades;i++)
         if(key==facades[i].key && s->h->n_tex==facades[i].count)return facades[i].weight;
     for(unsigned i=0;i<sizeof stage_texture_usage/sizeof *stage_texture_usage;i++)
@@ -319,6 +335,31 @@ static void stage_prepared_forget(void)
 void stage_set_scenery_mode(int enabled)
 {
     mesh_clipping=!!enabled;
+}
+
+/* Most city strips use ordinary alpha. A handful of lights in the original
+   combine source alpha with either the full destination or its alpha. The
+   texture plus strip flags distinguish both users of Benten texture 108. */
+static int stage_city_blend_dst(const Stage *s,const JgsBatch *b)
+{
+    if(source_render.owner==s && source_render.h) {
+        switch(source_render.h->key) {
+        case 0xcc6c6791u:
+            if(b->tex==1 && b->flags==9)return GU_FIX;
+            break;
+        case 0xf543dfb7u:
+            if(b->tex==8 || b->tex==35 || b->tex==126)return GU_FIX;
+            if(b->tex==1 || b->tex==52 || (b->tex==108 && b->flags==9))return GU_DST_ALPHA;
+            break;
+        }
+    }
+    return GU_ONE_MINUS_SRC_ALPHA;
+}
+static void stage_blend_dst(int dst,int *current)
+{
+    if(*current==dst)return;
+    sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,dst,0,dst==GU_FIX ? 0xffffff:0);
+    *current=dst;
 }
 
 /* Only offline-verified surface overlays receive the paint depth treatment.
@@ -1357,18 +1398,21 @@ static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],c
 
 /* Invariant within each stage draw: keep palette/pixel uploads per texture,
    but emit filtering/format/wrap commands only once for the draw invocation. */
-static void stage_texture_state(void)
+static void stage_texture_sampler(int wrap_u,int wrap_v)
 {
     CITY_SCOPE(NULL,CITY_MATERIAL);
     sceGuClutMode(GU_PSM_8888,0,0xff,0);
     sceGuTexMode(GU_PSM_T8,0,0,1);
     sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
     sceGuTexFilter(GU_LINEAR,GU_LINEAR);
-    sceGuTexWrap(GU_REPEAT,GU_REPEAT);
+    sceGuTexWrap(wrap_u,wrap_v);
     if(stage_mips.owner)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
 }
-static void bind_tex(Stage *s, int t)
+static void stage_texture_state(void){stage_texture_sampler(GU_REPEAT,GU_REPEAT);}
+static void bind_tex(Stage *s, int key)
 {
+    int t=(int)stage_sampler_texture(s,(unsigned)key);
+    if(stage_sampler_owner==s)stage_sampler_apply((unsigned)key);
     CITY_SCOPE(s,CITY_MATERIAL);
     JgsTex *tx = &s->tex[t];
     stage_mip_state(s,(unsigned)t);
@@ -1384,6 +1428,16 @@ static void bind_tex(Stage *s, int t)
     stage_palette_record(s,(unsigned)t);
     sceGuTexImage(0, tx->w, tx->h, texture_stride(s,(unsigned)t), cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
+}
+
+/* Changing only the addressing mode takes one GE word. Retain the image,
+   palette and mip binding when adjacent batches share their texture. */
+static void stage_bind_material(Stage *s,int key,int *current)
+{
+    if(*current==key)return;
+    if(stage_sampler_only(s,*current,key))stage_sampler_apply((unsigned)key);
+    else bind_tex(s,key);
+    *current=key;
 }
 
 extern int stage_flat;
@@ -1406,10 +1460,10 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
     if(fallback || planned==2 || (planned ? screen.indices!=b->n_idx:stage_screen_runs(s,b,planes,&screen))) {
         if(!fallback && !screen.indices)return 1;
         {CITY_SCOPE(s,CITY_MATERIAL);
-        int target=b->flags&JGS_B_NOTEX ? -2:b->tex;
+        int target=stage_sampler_key(s,b);
         if(*tex!=target) {
             if(target==-2)sceGuDisable(GU_TEXTURE_2D);
-            else {if(*tex==-2)sceGuEnable(GU_TEXTURE_2D);bind_tex(s,target);}
+            else {if(*tex==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,target,tex);}
             *tex=target;
         }
         if(*two!=1){sceGuDisable(GU_CULL_FACE);*two=1;}
@@ -1433,19 +1487,21 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
        submission operation. Splitting this tiny path doubled timer reads
        without separating the GPU work encoded by the resident packet. */
     CITY_SCOPE(s,CITY_SUBMISSION);
-    int target=b->flags&JGS_B_NOTEX ? -2:b->tex;
+    int target=stage_sampler_key(s,b);
     unsigned offset=STAGE_COMMAND_PREFIX_WORDS;
     if(*tex!=target || *two!=1) {
         /* A mip material cannot fit the fixed prefix. Bind it
            normally, then reuse the unchanged cached geometry packet. */
-        if(target>=0 && stage_mip_slot(s,(unsigned)target)) {
+        if(*two==1 && stage_sampler_only(s,*tex,target)) {
+            stage_sampler_apply((unsigned)target);*tex=target;
+        } else if(target>=0 && stage_mip_slot(s,b->tex)) {
             sceGuDisable(GU_CULL_FACE);sceGuEnable(GU_TEXTURE_2D);
             bind_tex(s,target);*tex=target;*two=1;
         } else {
             offset=0;
             if(target!=-2) {
-                stage_palette_record(s,(unsigned)target);
-                if(texture_owner==s && (unsigned)target<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[target])texture_hits++;else texture_misses++;
+                stage_palette_record(s,b->tex);
+                if(texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[b->tex])texture_hits++;else texture_misses++;
                 s->texswitch++;
             }
             *tex=target;*two=1;
@@ -1642,18 +1698,21 @@ static void stage_draw_prepared_object(Stage *s,unsigned object,const StagePropP
            every static instance; later GUM draws cannot overwrite them. */
         ge_submit_model(stage_object_instance(s,object)->matrix);
     }}
+    int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     unsigned before=s->drawn_batches;
     for(unsigned bi=o->first_batch;bi<o->first_batch+o->n_batch;bi++) {
         const JgsBatch *b=s->batch+bi;if(stage_batch_alpha(s,b)!=pass || !b->n_idx)continue;
+        if(pass)stage_blend_dst(stage_city_blend_dst(s,b),&blend_dst);
         if(draw_cached_material(s,b,prepared->mask,cullmode,&cur_tex,&two,prepared->planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
         if((b->flags&JGS_B_NOTEX) || stage_flat){if(cur_tex!=-2){sceGuDisable(GU_TEXTURE_2D);cur_tex=-2;}}
-        else {if(cur_tex==-2)sceGuEnable(GU_TEXTURE_2D);if(cur_tex!=b->tex){bind_tex(s,b->tex);cur_tex=b->tex;}}
+        else {if(cur_tex==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,stage_sampler_key(s,b),&cur_tex);}
         int target=(b->flags&JGS_B_2SIDED) || cullmode==0;
         if(two!=target){if(target)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);two=target;}
         }
         draw_batch(s,b,prepared->planes,prepared->guard,(unsigned)prepared->mask);
     }
+    stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
     if(s->drawn_batches!=before){s->drawn_obj++;if(stage_object_instance(s,object))profile.prop_instance_draws++;}
     {CITY_SCOPE(s,CITY_SUBMISSION);
     if(standalone) {
@@ -1711,7 +1770,7 @@ static const unsigned short *stage_visible_objects(const Stage *s,const signed c
 #include "stage_order.inc"
 static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
 {
-    StageOrder order={.tex=-1,.two=-1,.clip=clip};unsigned depth_bias=0;
+    StageOrder order={.tex=-1,.two=-1,.clip=clip};unsigned depth_bias=0;int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     int refined=!cullmode && stage_visibility_boxes(s)!=NULL;
     int grouping=texture_grouping_enabled && !alpha_pass && !stage_flat && s->batch_bounds;
     if(grouping) {
@@ -1743,7 +1802,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         if (mask<0) continue;
         if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
         if(o->flags&JGS_O_INSTANCE) {
-            flush_order(s,&order,planes,guard,cullmode);stage_decal_end(depth_bias);depth_bias=0;
+            flush_order(s,&order,planes,guard,cullmode);stage_decal_end(depth_bias);depth_bias=0;stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
             stage_draw_shared_object(s,i,clip,mask,alpha_pass,cullmode,&order.tex,&order.two);continue;
         }
         if(visible_list_enabled && s->object_passes && !(s->object_passes[i]&(4u<<alpha_pass))) {
@@ -1768,7 +1827,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
                 if(batch_mask<0){profile.rejected_batches++;continue;}
             }
             if (!counted) { s->drawn_obj++; counted = 1; }
-            if(alpha_pass)stage_decal_apply(s,bt,&depth_bias);
+            if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
             if(grouping && !batch_mask && !(bt->flags&JGS_B_NOTEX)) {
                 const StageBatchBound *bound=s->batch_bounds+b;StageOrderEntry entry={.batch=bt,.bound=bound,.mask=0};
                 if(isfinite(bound->cx) && isfinite(bound->cz) && fabsf(bound->cx)<1e8f && fabsf(bound->cz)<1e8f) {
@@ -1783,13 +1842,13 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         }
     }
     flush_order(s,&order,planes,guard,cullmode);
-    stage_decal_end(depth_bias);
+    stage_decal_end(depth_bias);stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
 }
 
 #else
 static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes[6][4],const float guard[6][4],const float clip[16],int cullmode,int alpha_pass,signed char *visibility,const signed char *batch_visibility)
 {
-    (void)clip;int cur_tex = -1, cur_2s = -1;unsigned depth_bias=0;
+    (void)clip;int cur_tex = -1, cur_2s = -1;unsigned depth_bias=0;int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     int refined=!cullmode && stage_visibility_boxes(s)!=NULL;
     /* Each pass has a fresh software texture cache, so give it a matching GU
        state too.  The opaque pass can finish on a JGS_B_NOTEX batch and leave
@@ -1816,7 +1875,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
         STAGE_GEOMETRY_SCOPE(s,o->flags&JGS_O_FAR);
         if(o->flags&JGS_O_INSTANCE) {
-            stage_decal_end(depth_bias);depth_bias=0;
+            stage_decal_end(depth_bias);depth_bias=0;stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
             stage_draw_shared_object(s,i,clip,mask,alpha_pass,cullmode,&cur_tex,&cur_2s);continue;
         }
         if(visible_list_enabled && s->object_passes && !(s->object_passes[i]&(4u<<alpha_pass))) {
@@ -1841,11 +1900,11 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
                 if(batch_mask<0){profile.rejected_batches++;continue;}
             }
             if (!counted) { s->drawn_obj++; counted = 1; }
-            if(alpha_pass)stage_decal_apply(s,bt,&depth_bias);
+            if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
             if(draw_cached_material(s,bt,batch_mask,cullmode,&cur_tex,&cur_2s,planes))continue;
             {CITY_SCOPE(s,CITY_MATERIAL);
             if ((bt->flags & JGS_B_NOTEX) || stage_flat) { if (cur_tex != -2) { sceGuDisable(GU_TEXTURE_2D); cur_tex = -2; } }
-            else { if (cur_tex == -2) sceGuEnable(GU_TEXTURE_2D); if (bt->tex != cur_tex) { bind_tex(s, bt->tex); cur_tex = bt->tex; } }
+            else { if (cur_tex == -2) sceGuEnable(GU_TEXTURE_2D); stage_bind_material(s,stage_sampler_key(s,bt),&cur_tex); }
             int two = (bt->flags & JGS_B_2SIDED) || cullmode == 0;
             if (two != cur_2s) {
                 if (two) sceGuDisable(GU_CULL_FACE); else sceGuEnable(GU_CULL_FACE);
@@ -1855,7 +1914,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
         }
     }
-    stage_decal_end(depth_bias);
+    stage_decal_end(depth_bias);stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
 }
 
 #endif
@@ -1868,7 +1927,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
    rails or walls. A world-space sphere test alone cannot protect the GE. */
-static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass,StageObjectBatch *batch)
+static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass,StageObjectBatch *batch,int placed)
 {
     if (!s->base || idx < 0 || idx >= (int)s->h->n_obj) return;
     JgsObj *o=&s->obj[idx];if(!o->n_batch)return;
@@ -1886,15 +1945,22 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
         if(sphere_clip_mask(planes,s->obj+idx)<0)return;
         mask=sphere_clip_mask(guard,s->obj+idx);if(mask<0)return;
     }
-    if(batch && batch->uv && uvtex<0){sceGuTexOffset(0.f,0.f);batch->uv=0;}
-    if(batch && uvtex>=0)batch->uv=1;
+    if(batch) {
+        if(batch->uv && uvtex<0)sceGuTexOffset(0.f,0.f);
+        /* A placement can reuse the bound image with a different scroll
+           selection. Update its sampler even if no image bind follows. */
+        if(placed && batch->texture>=0 && batch->uv!=uvtex+1)
+            sceGuTexWrap(batch->texture==uvtex ? GU_REPEAT:GU_CLAMP,GU_CLAMP);
+        batch->uv=uvtex+1;
+    }
     int cur_tex=batch ? batch->texture:-1,textured=batch ? batch->textured:1;
     if(!batch || !batch->started) {
-        stage_texture_state();
+        if(placed)stage_texture_sampler(GU_CLAMP,GU_CLAMP);else stage_texture_state();
         sceGuDisable(GU_CULL_FACE);sceGuEnable(GU_TEXTURE_2D);sceGuEnable(GU_DEPTH_TEST);
         sceGuDepthMask(GU_FALSE);
         if(batch)batch->started=1;
     }
+    int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     for (int pass = 0; pass < 2; pass++) {
         if(selected_pass>=0 && pass!=selected_pass)continue;
         if(!(passes&(1u<<pass)))continue;
@@ -1918,12 +1984,25 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
                 batch_mask=batch_clip_mask(guard,s->batch_bounds+b);if(batch_mask<0){profile.rejected_batches++;continue;}
             }
             if (bt->flags & JGS_B_NOTEX) { if (textured) { sceGuDisable(GU_TEXTURE_2D); textured = 0; } }
-            else { if (!textured) { sceGuEnable(GU_TEXTURE_2D); textured = 1; } if (bt->tex != cur_tex) { bind_tex(s, bt->tex); cur_tex = bt->tex; } }
+            else {
+                if(!textured){sceGuEnable(GU_TEXTURE_2D);textured=1;}
+                int key=stage_sampler_key(s,bt);
+                if(key!=cur_tex) {
+                    stage_bind_material(s,key,&cur_tex);
+                    if(placed && uvtex>=0)sceGuTexWrap(bt->tex==uvtex ? GU_REPEAT:GU_CLAMP,GU_CLAMP);
+                }
+            }
             if(uvtex>=0)sceGuTexOffset(bt->tex==uvtex ? u:0.f,bt->tex==uvtex ? v:0.f);
+            /* The two-sided, vertex-coloured light on the Benten and Grind
+               set objects uses source-alpha plus destination at both LODs. */
+            int add_light=placed && pass && bt->flags==(JGS_B_ALPHA|JGS_B_2SIDED|JGS_B_NOTEX) &&
+                          bt->n_vert==40 && bt->n_idx==108;
+            if(pass)stage_blend_dst(add_light ? GU_FIX:stage_city_blend_dst(s,bt),&blend_dst);
             if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
         }
     }
+    stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
     if(batch){batch->texture=cur_tex;batch->textured=textured;return;}
     /* An empty alpha pass used to leave these defaults behind. Preserve
        them for subsequent draws without its enable/disable churn. */
@@ -1935,7 +2014,7 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND); sceGuDisable(GU_TEXTURE_2D); sceGuEnable(GU_CULL_FACE);
 }
 static void draw_object(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass)
-{draw_object_shared(s,idx,clip,uvtex,u,v,selected_pass,NULL);}
+{draw_object_shared(s,idx,clip,uvtex,u,v,selected_pass,NULL,0);}
 void stage_draw_obj(Stage *s,int idx){draw_object(s,idx,NULL,-1,0,0,-1);}
 void stage_draw_obj_clipped(Stage *s,int idx,const float clip[16]){draw_object(s,idx,clip,-1,0,0,-1);}
 void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,float u,float v)
@@ -1943,9 +2022,14 @@ void stage_draw_obj_uv_clipped(Stage *s,int idx,const float clip[16],int tex,flo
 void stage_object_batch_begin(StageObjectBatch *batch,Stage *s)
 {*batch=(StageObjectBatch){.stage=s,.texture=-1,.textured=1,.pass=-1};}
 void stage_object_batch_draw(StageObjectBatch *batch,int idx,const float clip[16])
-{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,-1,0,0,-1,batch);}
+{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,-1,0,0,-1,batch,0);}
 void stage_object_batch_draw_uv(StageObjectBatch *batch,int idx,const float clip[16],int tex,float u,float v)
-{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,tex,u,v,-1,batch);}
+{if(batch && batch->stage)draw_object_shared(batch->stage,idx,clip,tex,u,v,-1,batch,0);}
+void stage_draw_placed_object(Stage *s,StageObjectBatch *batch,int idx,const float clip[16],
+                              int scrolling_texture,float scroll_v)
+{
+    draw_object_shared(s,idx,clip,scrolling_texture,0.f,scroll_v,-1,batch,1);
+}
 void stage_object_batch_end(StageObjectBatch *batch)
 {
     if(!batch)return;
@@ -2160,7 +2244,7 @@ void stage_free(Stage *s) {gfx_wait_idle();forget_textures(s);release_stage_data
 void stage_draw_sky(Stage *s)
 {
     if (!s->base) return;
-    int cur_tex = -1;
+    int cur_tex = -1,blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     stage_texture_state();
     sceGuDisable(GU_CULL_FACE); sceGuEnable(GU_TEXTURE_2D); sceGuDisable(GU_DEPTH_TEST); sceGuDepthMask(GU_TRUE);
     for (int pass = 0; pass < 2; pass++) {
@@ -2172,10 +2256,12 @@ void stage_draw_sky(Stage *s)
                 JgsBatch *bt = &s->batch[b];
                 if (stage_batch_alpha(s,bt) != pass) continue;
                 if (bt->flags & JGS_B_FALLBACK) continue;   /* unresolved sky slot: leave the stage back colour instead */
-                if (bt->tex != cur_tex) { bind_tex(s, bt->tex); cur_tex = bt->tex; }
+                if(pass)stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);
+                int key=bt->flags&JGS_B_NOTEX ? bt->tex:stage_sampler_key(s,bt);stage_bind_material(s,key,&cur_tex);
                 ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
             }
         }
     }
+    stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
     sceGuDisable(GU_BLEND); sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE); sceGuEnable(GU_CULL_FACE);
 }

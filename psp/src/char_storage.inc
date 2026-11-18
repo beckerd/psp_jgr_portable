@@ -1,6 +1,49 @@
 /* Last-resort immutable JGC storage for fragmented movie handoffs. Each
    batch stays contiguous; neighbouring batches share 128 KiB pages. */
 struct CharGeometryPage {struct CharGeometryPage *next;};
+
+/* Early JGC banks omitted the blend factors for two mode-0 actor meshes.
+   Restore the original Ninja strip material after roster offsets are resolved. */
+static int actor_glow_geometry(const JgcChar *ch)
+{
+    if(ch->nbones==4 && ch->nmotions==3 && !memcmp(ch->name,"NoiseTank",10))return 1;
+    if(ch->nbones==14 && ch->nmotions==16 && !memcmp(ch->name,"Bike",5))return 3;
+    return 0;
+}
+static void restore_actor_glow(Chars *c)
+{
+    static const unsigned short face_indices[3]={96,240,144};
+    for(unsigned ci=0;ci<c->h->n_chars;ci++) {
+        const JgcChar *ch=c->chars+ci;
+        int first=actor_glow_geometry(ch);
+        if(!first || ch->bone0>c->h->n_bones || ch->nbones>c->h->n_bones-ch->bone0)continue;
+        for(unsigned i=first;i<=3;i++) {
+            const JgcBone *bone=c->bones+ch->bone0+i;
+            if(bone->nbatch!=1 || bone->batch0>=c->h->n_batches)continue;
+            JgcBatch *b=c->batch+bone->batch0;
+            if((b->flags&15)!=9 || b->n_idx!=(first==1 ? face_indices[i-1]:24))continue;
+            unsigned factors=16|(4<<5)|(1<<8);
+            if(!(b->flags&16))b->flags|=factors;
+        }
+    }
+}
+
+static void restore_train_materials(Chars *c,const char *path)
+{
+    const char *name=strrchr(path,'/');name=name ? name+1:path;
+    if(strcmp(name,"benten_train.jgc") || c->h->n_chars!=1 || c->h->n_bones!=4 ||
+       c->h->n_batches!=9 || c->h->n_tex!=1)return;
+    /* Each carriage begins with 32 opaque triangles. Its atlas also holds the
+       front lamp, so early converters assigned the lamp's pass to the body. */
+    for(unsigned car=0;car<4;car++) {
+        unsigned first=c->bones[car].batch0;
+        if(first>=c->h->n_batches || !c->bones[car].nbatch)continue;
+        JgcBatch *b=c->batch+first;
+        if(b->tex==0 && b->n_vert==32 && b->n_idx==96 && (b->flags&0x7f0)==(16|(4<<5)|(1<<8)))
+            b->flags&=~1u;
+    }
+}
+
 static void release_char_pages(Chars *c)
 {
     while(c->geometry_pages){CharGeometryPage *p=c->geometry_pages;c->geometry_pages=p->next;free(p);}
@@ -48,7 +91,7 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size)
         }
     }
     unsigned bytes=h->off_motions-h->off_tex;
-    c->texture_metadata=memalign(64,(bytes+63)&~63u);if(bytes && !c->texture_metadata)return -2;
+    c->texture_metadata=memalign(64,(bytes+h->n_tex+63)&~63u);if(bytes && !c->texture_metadata)return -2;
     if(char_read_at(fd,c->texture_metadata,h->off_tex,bytes))return -3;
     bytes=h->off_pix-h->off_motions;
     if(bytes){c->motion_data=memalign(64,(bytes+63)&~63u);if(!c->motion_data)return -2;

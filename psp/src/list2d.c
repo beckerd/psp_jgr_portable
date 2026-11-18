@@ -49,7 +49,11 @@ static void draw_entry(const List2dSet *s, int idx, int ent, const Tex2dSet *tex
     float x = rdf(e + 4) * l->sx, y = rdf(e + 8) * l->sy, w = rdf(e + 12) * l->sx, h = rdf(e + 16) * l->sy;
     unsigned col = argb ? argb : rd32(e + 0x20);
     /* the pivot (e+0x18) is the rotation/scale centre, not a position offset: the 640x480 backgrounds sit at (0,0) */
-    tex2d_draw_hud(&tex->t[slot],anchor,ox + l->x + x, oy + l->y + y, w, h, 0.f, 0.f, col, rdf(e + 0x30), rdf(e + 0x34), rdf(e + 0x38), rdf(e + 0x3c));
+    /* 0b1070 swaps the texture corners of reflected list entries. */
+    unsigned flags=e[2];
+    float u0=rdf(e+0x30),v0=rdf(e+0x34),u1=rdf(e+0x38),v1=rdf(e+0x3c);
+    tex2d_draw_hud(&tex->t[slot],anchor,ox + l->x + x, oy + l->y + y, w, h, 0.f, 0.f, col,
+                   flags&16 ? u1:u0,flags&8 ? v1:v0,flags&16 ? u0:u1,flags&8 ? v0:v1);
 }
 void list2d_draw_entry(const List2dSet *s,int idx,int ent,const Tex2dSet *tex,float ox,float oy,unsigned argb)
 {draw_entry(s,idx,ent,tex,ox,oy,argb,HUD_FULL);}

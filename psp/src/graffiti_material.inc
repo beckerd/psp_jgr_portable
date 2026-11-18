@@ -14,7 +14,7 @@ static unsigned graffiti_material(GraffitiMaterial *state,const unsigned short *
     if(!state->live) {
         sceGuEnable(GU_TEXTURE_2D);sceGuTexMode(GU_PSM_4444,0,0,0);
         sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);
-        sceGuTexWrap(GU_REPEAT,GU_REPEAT);
+        sceGuTexWrap(GU_CLAMP,GU_CLAMP);
     }
     if(!state->live || state->image!=image || state->width!=width || state->height!=height) {
         sceGuTexImage(0,width,height,width,image);

@@ -2,17 +2,18 @@
    including material state, topology, animation and every emitted vertex. */
 #define CHAR_GE_SKINNING 1
 static void sceKernelDcacheWritebackAll(void){}
+static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(void)n;}
 #include "../src/charanim.c"
 #include <assert.h>
 #include <stdio.h>
-typedef struct {int primitive,count,texture,cull,face,blend;unsigned sf,df;unsigned short index[2048];DrawVert vertices[512];} RecordedDraw;
+typedef struct {int primitive,count,texture,cull,face,blend;unsigned sf,df,wrap;unsigned short index[2048];DrawVert vertices[512];} RecordedDraw;
 static RecordedDraw expected[128];static unsigned calls,check_mode;
 static void check_commands(const PedMeEntry *e)
 {
     const PedNativePlan *p=(const void *)e->plan;
-    assert(e->command_words<=p->ngroups*16u+5u);
+    assert(e->command_words<=p->ngroups*PED_ME_GROUP_WORDS+5u);
     if(!e->visible){assert(!e->command_words);return;}
-    int texture=-1,cull=-1,face=1,blend=-1;unsigned sf=0,df=0,draw=0;
+    int texture=-1,cull=-1,face=1,blend=-1;unsigned sf=0,df=0,draw=0,wrap=~0u;
     for(unsigned i=0;i<e->command_words;i++) {
         unsigned word=e->commands[i],value=word&0xffffffu;
         switch(word>>24) {
@@ -20,6 +21,7 @@ static void check_commands(const PedMeEntry *e)
         case 0x1d:cull=value;break;
         case 0x9b:face=!value;break;
         case 0x21:blend=value;break;
+        case 0xc7:wrap=value;break;
         case 0xe0:sf=value;break;
         case 0xe1:df=value;break;
         case 0xdf:assert(value==0xaa);break;
@@ -28,6 +30,7 @@ static void check_commands(const PedMeEntry *e)
             assert(draw<128);const RecordedDraw *r=expected+draw++;
             assert((value&65535)==(unsigned)r->count && (value>>16)==(unsigned)r->primitive);
             assert(texture==r->texture && cull==r->cull && blend==r->blend);
+            if(texture)assert(wrap==r->wrap);
             if(cull)assert(face==r->face);
             if(blend)assert(sf==r->sf && df==r->df);
             break;
@@ -45,7 +48,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     assert(calls<128 && count<=2048 && indices);const unsigned short *idx=indices;unsigned n=0;
     for(int i=0;i<count;i++)if(idx[i]>=n)n=idx[i]+1;assert(n<=512);
     RecordedDraw d={.primitive=primitive,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],.cull=gu.enabled[GU_CULL_FACE],
-        .face=gu.frontface,.blend=gu.enabled[GU_BLEND],.sf=gu.sf,.df=gu.df};
+        .face=gu.frontface,.blend=gu.enabled[GU_BLEND],.sf=gu.sf,.df=gu.df,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8)};
     memcpy(d.index,idx,count*2);memcpy(d.vertices,vertices,n*sizeof(DrawVert));
     if(check_mode){
         RecordedDraw *r=expected+calls;

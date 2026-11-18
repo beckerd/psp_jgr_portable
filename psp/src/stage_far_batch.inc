@@ -17,8 +17,8 @@ static int stage_far_batch_eligible(const Stage *s,const StageDrawEntry *e,int t
 {
     if(e->mask || (e->flags&STAGE_DRAW_FAR)!=far || (e->flags&STAGE_DRAW_INSTANCE))return 0;
     const JgsBatch *b=s->batch+e->index;
-    int key=b->flags&JGS_B_NOTEX ? -2:b->tex;
-    if(!savings_probe_far_texture(!!far,key))return 0;
+    int key=stage_sampler_key(s,b);
+    if(!savings_probe_far_texture(!!far,b->flags&JGS_B_NOTEX ? -2:b->tex))return 0;
     return key==texture && b->n_idx && b->n_idx%3==0 &&
         b->vert_off<=s->h->n_vert && b->n_vert<=s->h->n_vert-b->vert_off &&
         (!pass || stage_decal_bias(s,b)==bias) &&
@@ -38,7 +38,7 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
     const StageDrawEntry *first=stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-at:at);
     if(first->mask || (!ordered_batch_enabled && !(first->flags&STAGE_DRAW_FAR)) || (first->flags&STAGE_DRAW_INSTANCE))return 0;
     const JgsBatch *b=s->batch+first->index;
-    int key=b->flags&JGS_B_NOTEX ? -2:b->tex;
+    int key=stage_sampler_key(s,b);
     unsigned far=first->flags&STAGE_DRAW_FAR,bias=pass ? stage_decal_bias(s,b):0;
     unsigned short batches[32];unsigned count=0,indices=0,objects=0;
     for(unsigned i=at;i<stage_prepared.draw_count[pass] && count<32;i++) {
@@ -86,7 +86,7 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
     {CITY_SCOPE(s,CITY_MATERIAL);
     if(*texture!=key) {
         if(key==-2)sceGuDisable(GU_TEXTURE_2D);
-        else {if(*texture==-2)sceGuEnable(GU_TEXTURE_2D);bind_tex(s,key);}
+        else {if(*texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,key,texture);}
         *texture=key;
     }
     if(*two!=1){sceGuDisable(GU_CULL_FACE);*two=1;}

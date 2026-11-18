@@ -206,7 +206,7 @@ static PedNativePlan *ped_native_plan(Chars *c,unsigned ci)
     for(unsigned i=0;i<p.ngroups;i++) {
         PedMeMaterial *m=materials+i;memset(m,0,sizeof *m);if(groups[i].flags&4)continue;
         unsigned ti=groups[i].tex;const JgcTex *t=c->tex+ti;
-        m->palette=chars_texture_address(c,t,t->off_clut);
+        m->palette=chars_texture_address(c,t,t->off_clut);m->wrap=char_wrap_ge(char_model_wrap(c,ti));
         for(unsigned k=0;k<2;k++){m->pixels[k]=chars_texture_address(c,t,t->off_pix);m->width[k]=t->w;m->height[k]=t->h;}
         const LodTexture *lod=lod_texture_slot(c,ti);
         if(lod && lod->bank==c){m->pixels[1]=lod_pixels+lod->page*256;m->width[1]=lod->w;m->height[1]=lod->h;}

@@ -35,7 +35,7 @@ class Atlas:
         return images
 
 
-def crop_texture(image,uv,max_size=252):
+def crop_texture(image,uv,max_size=252,clamp_mask=0):
     """Repack a used region, including repeated UVs, with a two-pixel gutter.
 
     Small source regions retain their resolution. Only an individually oversized
@@ -47,14 +47,16 @@ def crop_texture(image,uv,max_size=252):
     # rectangles directly at the far resolution instead of huge temporaries.
     scale=min(1.,max_size/max(size));out=np.maximum(2,np.rint(size*scale).astype(int))
     if max(size)<=2048:
-        x=np.arange(lo[0],hi[0])%w;y=np.arange(lo[1],hi[1])%h
+        x=np.arange(lo[0],hi[0]);y=np.arange(lo[1],hi[1])
+        x=x.clip(0,w-1) if clamp_mask&2 else x%w
+        y=y.clip(0,h-1) if clamp_mask&1 else y%h
         picture=Image.fromarray(np.uint8(image[y[:,None],x[None,:]]),'RGBA')
         if tuple(out)!=picture.size:picture=picture.resize(tuple(out),Image.Resampling.LANCZOS)
     else:
         from grind_far_surfaces import sampler
         x=(lo[0]+(np.arange(out[0])+.5)*size[0]/out[0])/w
         y=(lo[1]+(np.arange(out[1])+.5)*size[1]/out[1])/h
-        xx,yy=np.meshgrid(x,y);q=sampler(image,np.stack((xx.ravel(),yy.ravel()),axis=1)).reshape(out[1],out[0],4)
+        xx,yy=np.meshgrid(x,y);q=sampler(image,np.stack((xx.ravel(),yy.ravel()),axis=1),clamp_mask).reshape(out[1],out[0],4)
         picture=Image.fromarray(np.uint8(np.clip(np.rint(q),0,255)),'RGBA')
     picture=Image.fromarray(np.pad(np.asarray(picture),((2,2),(2,2),(0,0)),mode='edge'),'RGBA')
     mapped=(uv*[w,h]-lo)*out/size+2

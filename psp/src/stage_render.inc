@@ -100,6 +100,7 @@ void stage_set_source_rendering(int sectors,int lod,int ranges)
  source_sectors=sectors;source_lod=lod;source_ranges=ranges;}
 static void stage_render_forget(const Stage *s)
 {
+    if(stage_sampler_owner==s)stage_sampler_owner=NULL;
     if(source_objects.owner==s)source_objects.ready=0;
     stage_capture_forget();
     stage_prepared_forget();
@@ -172,6 +173,10 @@ int stage_render_load(Stage *s,const char *path)
     source_render.radius[2]=header.stage==3 ? 600.f:header.stage>=5 ? 200.f:header.stage==2 ? 300.f:120.f;
     if(header.stage==2 && header.near_objects==1051)
         printf("WATER_SURFACE load=%d bytes=66624\n",stage_water_load(s,path));
+    stage_sampler_prepare(s,header.stage,header.key);
+#if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
+    if(command_owner==s)cache_commands(s);
+#endif
     data=NULL;result=0;
 done:
     free(data);sceIoClose(fd);return result;

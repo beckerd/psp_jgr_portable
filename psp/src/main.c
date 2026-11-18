@@ -42,7 +42,7 @@
 #include "render_capture.h"
 #include "ge_projection.h"
 #include "font.h"
-#include "stage.h"
+#include "stage_placed_draw.h"
 #include "set_object_render.h"
 #include "stage_sign_offsets.h"
 #include "vfpu_profile.h"
@@ -3713,7 +3713,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                             int oi=L.sobrec[i].type,nt=L.sobst.h->n_obj/2;if(oi<0 || oi>=nt)continue;
                             float x=L.sobrec[i].x-camera.pos[0],y=L.sobrec[i].y-camera.pos[1],z=L.sobrec[i].z-camera.pos[2];
                             if(x*x+y*y+z*z>=90000)oi+=nt;
-                            sceGumMatrixMode(GU_MODEL);sceGumLoadMatrix(&L.sobrec[i].model);stage_draw_obj(&L.sobst,oi);
+                            sceGumMatrixMode(GU_MODEL);sceGumLoadMatrix(&L.sobrec[i].model);stage_draw_placed_object(&L.sobst,NULL,oi,NULL,-1,0.f);
                         }
                         endingplay_draw_player(&ending,&chars);
                         draw_skate_effects(&ending.player);
@@ -6344,7 +6344,7 @@ render_bench_redraw:
             if (autopilot == 5 && !lookat_live && frames >= 700) break;   /* self-test: second screenshot without the objects */
             sceGumMatrixMode(GU_MODEL);sceGumPushMatrix();sceGumLoadMatrix(&L.sobrec[i].model);
             float model[16],local_clip[16];set_object_model(L.sobrec+i,model);m_mul(local_clip,clip,model);
-            stage_object_batch_draw(&prop_batch,oi,local_clip); sceGumPopMatrix();
+            stage_draw_placed_object(&L.sobst,&prop_batch,oi,local_clip,-1,0.f); sceGumPopMatrix();
           }
           stage_object_batch_end(&prop_batch);
         }

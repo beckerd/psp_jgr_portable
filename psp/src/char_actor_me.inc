@@ -75,7 +75,7 @@ static void actor_me_drain(void)
 static int actor_me_eligible(const Chars *c,int ci)
 {
     return CHAR_GE_SKINNING && c && c->h && (unsigned)ci<c->h->n_chars &&
-        c->vert_stride==28 && ge_packets_active &&
+        c->vert_stride==28 && ge_packets_active && !actor_glow_geometry(c->chars+ci) &&
         !recovery_active && !background_planes && !material_planes && !batch_planes &&
         !event_actor_material && !source_lighting_enabled && final_floor_bank!=c &&
         !g_pose && !g_xf && !pose_batch_bank && !ped_packet_scope &&
@@ -198,7 +198,7 @@ int chars_actor_me_prepare(const void *owner,Chars *c,int ci,const float root[16
                 .strip=!!(p.flags&GE_PACKET_STRIP),.source=bt,.draw_nidx=p.nidx};
             memcpy(v->bones,p.bones,sizeof v->bones);
             if(!(b->flags&4)) {
-                const JgcTex *t=c->tex+b->tex;v->width=t->w;v->height=t->h;
+                const JgcTex *t=c->tex+b->tex;v->width=t->w;v->height=t->h;v->wrap=char_wrap_ge(char_model_wrap(c,b->tex));
                 v->palette=chars_texture_address(c,t,t->off_clut);v->pixels=chars_texture_address(c,t,t->off_pix);
             }
         }

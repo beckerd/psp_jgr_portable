@@ -3,6 +3,9 @@
 #define CHAR_GE_SKINNING 1
 #define JGR_TEST_GUM_MODEL 1
 static void sceKernelDcacheWritebackAll(void){}
+#if !defined(JGR_TEST_VISUAL_PIPELINE) && !defined(JGR_TEST_ACTOR_TRANSPORT)
+static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(void)n;}
+#endif
 #include "../src/charanim.c"
 #include "ge_matrix.h"
 #include <assert.h>
@@ -12,7 +15,7 @@ static unsigned test_gu_calls,test_clut_loads;
 #undef sceGuDrawArray
 typedef struct {
     unsigned format,count,texture,cull,face;float bones[8][16];
-    const void *palette,*pixels,*vertices,*indices;unsigned width,height;
+    const void *palette,*pixels,*vertices,*indices;unsigned width,height,wrap;
 } Draw;
 static Draw reference[128];static unsigned recording;
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
@@ -22,7 +25,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
         Draw *d=reference+draw_calls;
         *d=(Draw){.format=format,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],
             .cull=gu.enabled[GU_CULL_FACE],.face=gu.frontface,.palette=gu_clut,.pixels=gu.texture,
-            .vertices=vertices,.indices=indices,.width=gu.texwidth,.height=gu.texheight};
+            .vertices=vertices,.indices=indices,.width=gu.texwidth,.height=gu.texheight,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8)};
         memcpy(d->bones,gu_bones,sizeof d->bones);
     }
     /* Compare the rendered world geometry/materials, not weighted vs
@@ -62,13 +65,13 @@ static void commands(const ActorMeEntry *e,unsigned expected)
     assert(e->words<=e->nbatches*ACTOR_ME_BATCH_WORDS+1);
     if(!e->visible){assert(!e->words && !expected);return;}
     unsigned texture=0,cull=0,face=0,format=0,draw=0,base=0,idx=0,vert=0,clut=0,pix=0,width=0,height=0;
-    unsigned vertex_offset=0,part=0,submissions=0;
+    unsigned vertex_offset=0,part=0,submissions=0,wrap=~0u;
     for(unsigned i=0;i<e->words;i++) {
         unsigned w=e->commands[i],v=w&0xffffff,op=w>>24;
         switch(op) {
         case 0x1e:texture=v;break;case 0x1d:cull=v;break;case 0x9b:face=!v;break;
         case 0x2a:case 0x2b:assert(!"ME vertices must not upload GPU bones");break;
-        case 0x12:format=v;break;
+        case 0x12:format=v;break;case 0xc7:wrap=v;break;
         case 0x10:base=(v&0xf0000)<<8;break;
         case 0x01:vert=base|v;break;case 0x02:idx=base|v;break;
         case 0xb0:clut=v;break;case 0xb1:clut|=(v&0xf0000)<<8;break;
@@ -88,7 +91,7 @@ static void commands(const ActorMeEntry *e,unsigned expected)
                 assert(draw<expected);const Draw *d=reference+draw++;
                 unsigned plain=d->format&~((3u<<9)|(7u<<14));assert(format==plain);
                 assert(texture==d->texture && cull==d->cull && (!cull || face==d->face));
-                if(texture)assert(clut==((uintptr_t)d->palette&0xfffffff) && pix==((uintptr_t)d->pixels&0xfffffff) && width==d->width && height==d->height);
+                if(texture)assert(wrap==d->wrap && clut==((uintptr_t)d->palette&0xfffffff) && pix==((uintptr_t)d->pixels&0xfffffff) && width==d->width && height==d->height);
                 consumed+=d->count;
             }
             assert(consumed==(v&65535));
@@ -159,8 +162,8 @@ static void vertex_chunks(void)
     for(unsigned count=1;count<=8;count++) {
         unsigned char source[65*32]={0},saved[sizeof source];
         ActorMeVertex guarded[67];memset(guarded,0xa5,sizeof guarded);
-        ActorMeVertex sentinel=guarded[0];unsigned words[19];
-        for(unsigned i=0;i<19;i++)words[i]=0xdeadbeef;
+        ActorMeVertex sentinel=guarded[0];unsigned words[ACTOR_ME_BATCH_WORDS+3];
+        for(unsigned i=0;i<ACTOR_ME_BATCH_WORDS+3;i++)words[i]=0xdeadbeef;
         float mats[8][16],before[8][16];unsigned short idx[195];
         unsigned prefix=(count+3u)&~3u,stride=prefix+24;
         for(unsigned b=0;b<8;b++)for(unsigned k=0;k<16;k++)mats[b][k]=(b+1)*.1234567f+(k+1)*.0765432f;
@@ -194,8 +197,8 @@ static void vertex_chunks(void)
                 assert(!memcmp(guarded+1+i,&expected,24));
             }
         }
-        assert(j.entry[0].vertices==65 && j.entry[0].words<=17 && j.next==1);
-        assert(words[0]==0xdeadbeef && words[18]==0xdeadbeef);
+        assert(j.entry[0].vertices==65 && j.entry[0].words<=ACTOR_ME_BATCH_WORDS+1 && j.next==1);
+        assert(words[0]==0xdeadbeef && words[ACTOR_ME_BATCH_WORDS+2]==0xdeadbeef);
         assert(!memcmp(guarded,&sentinel,24) && !memcmp(guarded+66,&sentinel,24));
         assert(!memcmp(before,mats,sizeof mats) && !memcmp(saved,source,sizeof source));
         for(unsigned i=0;i<j.entry[0].words;i++)assert((j.entry[0].commands[i]>>24)!=0x2a && (j.entry[0].commands[i]>>24)!=0x2b);

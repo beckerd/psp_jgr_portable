@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "196233814f40cca271b7f7503b631bfa86189f79ac7e493c48fae91332d82a3b",
+      "sha256": "de9979655ce760e3bc2548a4b211a089498d61528251b4fecb5be273522a9c9d",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 562234
+      "bytes": 562290
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1072,9 +1072,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "54bf9432ad5f3ae67dc116913fbb7747068bc8ee6f27716535004d1b48b3a5e4",
+      "sha256": "3f9116428753b7a0bda98fbe150f2114e6d0cfcef1079393310cbc83281838d5",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 116191
+      "bytes": 120716
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1083,9 +1083,9 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "01577ee7140f77920e85c817dd5bafdb69771f25dd150f61a99154af1ae460c7",
+      "sha256": "c2da95ae00ad6d21a69ddb11744fbfa73efa874a6a36080989ace9bc5e0c825a",
       "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
-      "bytes": 41256
+      "bytes": 40449
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1094,7 +1094,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "88a5f6ec0ff5e874ba9b799a4b83fb7b06680ef54509966db1b8d666737707fd",
+      "sha256": "f60d8c38eb068fc07dff93f17a9b1ffe867e61fd3548237766b8ebd003539289",
       "review": "Selects the exact verified city bank and translates certified existing quads 0.25 along their normals once per load. Preserves material/draw paths, handles shared/paged aliases, and grows existing object/batch/clip radii and box extents without changing centers, group/grid/occluder data. No allocation, file I/O or per-frame hook."
     },
     {
@@ -1111,6 +1111,12 @@
       "path": "psp/src/vehicle_shadow_data.inc",
       "sha256": "0f61e026fb892c20b6d5e328151c16b8d55f513d900bfae3b7db456f12a6e7de",
       "review": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload."
+    },
+    {
+      "path": "psp/tests/actor_render.c",
+      "bytes": 18618,
+      "sha256": "c3db8785ac2b34bf37d19f17c22abbdc72febb43657ca23babe03c9353ec9190",
+      "review": "Host regression comparing actor transform output and graphics command state."
     },
     {
       "path": "psp/tests/animated_props.c",
@@ -1148,6 +1154,18 @@
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
     },
     {
+      "path": "psp/tests/city_blend_modes.c",
+      "bytes": 2350,
+      "sha256": "cfe783a50875d6367f1bbe546306809d2530f9f47f0c4ee96a8517220f0f85ad",
+      "review": "Host regression checking blend factors for the prepared city geometry, with no embedded mesh or texture data."
+    },
+    {
+      "path": "psp/tests/city_chain_ge.c",
+      "bytes": 8331,
+      "sha256": "03393e881c6badf9f52b231c13e8c76439898a160cca08b120b10d4ad671ef73",
+      "review": "Host regression decoding batched city graphics commands."
+    },
+    {
       "path": "psp/tests/citytags_offset.c",
       "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb",
       "review": "Actual external Shibuya stage/graffiti-bank regression harness: load-time bus and bridge-poster paint separation, preserved paint-to-poster and layer gaps, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
@@ -1179,6 +1197,18 @@
       "review": "Synthetic navigation regressions against production helpers; no game data. Covers pursuit stopping, graph exits and re-entry, authored portals and removal of artificial wall steering."
     },
     {
+      "path": "psp/tests/graffiti_render.c",
+      "bytes": 17995,
+      "sha256": "1423db575d48b1f1c948c4fa10dcb6f2770a2a27a7c42ec497fa84faeb7aeee6",
+      "review": "Host regression exercising graffiti rendering with prepared wall data."
+    },
+    {
+      "path": "psp/tests/grind_components.c",
+      "bytes": 5702,
+      "sha256": "16d7ff9a9937ca8186e5a1fa05b6b63543bf4a0891f443b8c2baa03b6a9b2013",
+      "review": "Host regression exercising prepared Grind street objects and animation clocks."
+    },
+    {
       "path": "psp/tests/host_hud_tables.h",
       "sha256": "a7aa077db93a6d32d332c670f37f435c5b01d2ab885698a758a9e521b3776a4f",
       "review": "Host-only declarations for unused HUD dependencies in native pose/route tests; no storage or game payload; PSP pointer ABI assertions remain unchanged."
@@ -1201,6 +1231,12 @@
       "bytes": 28553
     },
     {
+      "path": "psp/tests/list2d_loader.c",
+      "bytes": 5903,
+      "sha256": "d24cdecdb4c0003f1504cd85f128bc5c4e4ef8110ea896bf38f6dd2b563721bb",
+      "review": "Host checks for 2D sprite decoding, draw orientation and texture state."
+    },
+    {
       "path": "psp/tests/message_async_psp.h",
       "sha256": "d45496dbb3cc34dbbdeed764c7eed11559524ae5b611bb7f7bd5277f62484f7f",
       "review": "PSP threading and I/O shims for the host asynchronous-message tests."
@@ -1216,6 +1252,18 @@
       "review": "Synthetic sanitizer harness for mission enemy preload-mask selection."
     },
     {
+      "path": "psp/tests/model_blend_layers.c",
+      "bytes": 1686,
+      "sha256": "71f4114a92073ebb6dac4f78c453fb7f017cb282bd866d83e4179ced9732b42f",
+      "review": "Host regression checking source-derived opaque and emissive draw state for prepared actor and train models."
+    },
+    {
+      "path": "psp/tests/model_texture_wrap.c",
+      "bytes": 3151,
+      "sha256": "6a243cb4596eff06a933c235227713255125d20d2e2f292bbe18bf290834b50b",
+      "review": "Host regression checking sampler axes selected on locally prepared character and traffic models."
+    },
+    {
       "path": "psp/tests/opening_reactive.c",
       "sha256": "4f51b4e3bc9b7e1751cc1b85d37df967f46e917ba84c7ee329c04ad1b69da16c",
       "review": "Synthetic contact-scenery clock regression test; no original placements, geometry or keyframes."
@@ -1229,6 +1277,18 @@
       "path": "psp/tests/pause_map_progress.c",
       "sha256": "63ac7993d2f0321f5d9501571623981080339970a0e280d52f54f321050bbc2f",
       "review": "Synthetic source-only pause-map progression harness with inert rendering storage; exercises production selection and objective visibility."
+    },
+    {
+      "path": "psp/tests/pedestrian_render.c",
+      "bytes": 10638,
+      "sha256": "e3eff774fb662ff4d178a5de974cd411349b540ee8c18bc90a4815d3308ff29c",
+      "review": "Host regression comparing pedestrian transforms, textures and graphics commands."
+    },
+    {
+      "path": "psp/tests/placed_object_wrap.c",
+      "bytes": 3202,
+      "sha256": "578aa1b6909ef1c6130e58330006ed34c388dc1c51b9c8ec48237f72f386d4b6",
+      "review": "Host regression checking texture addressing and blend state in direct and batched object draws."
     },
     {
       "path": "psp/tests/player_burn_render.c",
@@ -1297,7 +1357,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "6d4c587f65ebe5a0bbb7241b0aebaa7fb22dc16cac898ff4ac71e4022e88e3b1",
+      "sha256": "b91aef4833a510f30d006f2283b26736e916822f95b6cc9e47eef09c4352a0f9",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1331,10 +1391,28 @@
       "review": "Actual-bank ASan/UBSan harness for five cities: validates atomic rejection, aliases, paged/shared storage, reload/idempotence, exact untouched vertices/UVs/colors/indices/materials/occluders and containment in object/batch/clip/visibility bounds; permits only selected radius and extent growth."
     },
     {
+      "path": "psp/tests/skate_trail_sampler.c",
+      "bytes": 1653,
+      "sha256": "3a91d7d5b9a210e865999609ae5398d6a3304df9313dbb0efd3fe0b05c27df33",
+      "review": "Host regression checking clamped trail tile selection and UV range using constructed textures."
+    },
+    {
       "path": "psp/tests/spray_bubble_binding.c",
-      "bytes": 2370,
-      "sha256": "52476fd44e2d16f66f1b01dfd861b5672d807e7430b2ac42522e116f8f0bccc7",
+      "bytes": 2426,
+      "sha256": "31a5d5cdc8992677357f64e8c8fe0e2f279595b1d5582f1ab67913f4610fd2a3",
       "review": "Host draw regression checks the graffiti bubble against user-prepared mesh and texture sizes. Includes no original artwork."
+    },
+    {
+      "path": "psp/tests/stage_city_sampler.c",
+      "bytes": 2208,
+      "sha256": "19315f458e908da76a372ceefb8bcbd10c330c9ed7f7f99010afbfc15fb26051",
+      "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
+    },
+    {
+      "path": "psp/tests/stage_screen_cached.c",
+      "bytes": 3632,
+      "sha256": "b251866b81a3ad555111d92eb5e8f27807bd5670c87f91c1ccaa20227af2db8f",
+      "review": "Host regression checking city rendering using cached graphics commands."
     },
     {
       "path": "psp/tests/stage_shelter_uv.c",
@@ -1384,6 +1462,12 @@
       "review": "Synthetic contact-scenery clock regression test; no original placements, geometry or keyframes."
     },
     {
+      "path": "psp/tests/test_city_material_order.py",
+      "bytes": 836,
+      "sha256": "1670101abba56b795cb83cb947e9c12f19451b84dbce49457fc2cc1f44341497",
+      "review": "Test driver for ordered material, blend, and palette state in all five cities."
+    },
+    {
       "path": "psp/tests/test_citytags_offset.py",
       "sha256": "4f7c13410382cdfc1f15f1bf1ce24c554fa0a5e5b4c4fb4a19074c0661a7c0b0",
       "review": "Builds and runs bus/poster-paint host regression with ASan/UBSan against user-prepared stage and graffiti banks."
@@ -1392,6 +1476,12 @@
       "path": "psp/tests/test_clock_policy.py",
       "review": "Synthetic sanitizer tests of default, higher, unknown, failed and firmware-overridden clock requests; no hardware-frequency claim.",
       "sha256": "3fe0aab3c6d420be82a1fdbf4e50989dce9ddf34a77ca5f0a4b4fb42ff8ef571"
+    },
+    {
+      "path": "psp/tests/test_effect_dash_history.py",
+      "bytes": 4182,
+      "sha256": "e426c69e11b4a083b6810ee8489510cdde756cf00880e94d565c25b335192adb",
+      "review": "Host regression driver for game effect geometry and trail sampling."
     },
     {
       "path": "psp/tests/test_enemy_audio_preload.py",
@@ -1450,6 +1540,12 @@
       "review": "Sanitizer-backed host tests for cleared sections, local-map re-entry, retry, and objective filtering in multi-section missions."
     },
     {
+      "path": "psp/tests/test_pedestrian_me.py",
+      "bytes": 4840,
+      "sha256": "35589843234d3c89276800475e0e944d945f9d99def8e1e780eb3222bd088dd1",
+      "review": "Host regression driver for model textures, pedestrians and Media Engine rendering."
+    },
+    {
       "path": "psp/tests/test_player_burn.py",
       "sha256": "627e94e10bb7686314129002813be6fe998f153f527f077e3bafa24d470a7e07",
       "review": "Builds and runs the player fire renderer checks with address and undefined-behavior sanitizers."
@@ -1471,9 +1567,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "16563d92602fba08dd9e2a248c1af526ca82765eb842001361f79a83bf16e988",
+      "sha256": "770f2d2e88d096c76a1002c66eeeb93d1fcdef72b1ed773f2cd1274fb9ccf13e",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 28058
+      "bytes": 29046
     },
     {
       "path": "psp/tests/test_shadow_cost.py",
@@ -1836,14 +1932,14 @@
     {
       "path": "tools/portable/grind_far_atlas.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 4298,
-      "sha256": "170ceb18ce6f3d0d39d4a93036bff7727add484edfb1ea231d55b89856ab77d3"
+      "bytes": 4416,
+      "sha256": "53e440073f7546e21997c142e97a781be85374811b97e2057edf95d68b3c325c"
     },
     {
       "path": "tools/portable/grind_far_surfaces.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 17604,
-      "sha256": "8a7d5895df8df103d200d6fc81847ed817cb0e0868e9dece46d287ecba31dd3a"
+      "bytes": 18257,
+      "sha256": "e0ea67659b62d2e0598f115ab821600da87bc403cde8f62173418cd269f1cb16"
     },
     {
       "path": "tools/portable/grind_lighting.txt",
@@ -1854,8 +1950,8 @@
     {
       "path": "tools/portable/grind_opaque_materials.py",
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
-      "bytes": 5612,
-      "sha256": "eaea588869813ad40762777506002548e95db9dd0ed8b258d77f86b262cae3c1"
+      "bytes": 5740,
+      "sha256": "75f347465c4caabdda22597c13cdc039b8589706e2ba0ee587b69312cae6c01d"
     },
     {
       "path": "tools/portable/grind_opaque_shells.py",
@@ -1884,8 +1980,8 @@
     {
       "path": "tools/portable/grind_window_shading.py",
       "review": "Offline distant-window shading and synthetic regression fixtures. No embedded game assets.",
-      "bytes": 3792,
-      "sha256": "15b6d2031021ed7b4b595c3fb645ff847bc8e6e3c780de19ab1306dd475b02d9"
+      "bytes": 3916,
+      "sha256": "5fc9c7dcf43cb9d2634d2a71a7c1d36a6dd6336b6577a05baa88b48dc9ad4ff3"
     },
     {
       "path": "tools/portable/install_plan.py",
@@ -2042,14 +2138,14 @@
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 18405,
-      "sha256": "ec30282f92d52c85594cc509e09d3029dddf15ab8eabff260b35aca61031d68e"
+      "bytes": 18569,
+      "sha256": "5091a24dacaf037339c1dc9a0cd2dbaee40704e786e860816599a148fa8e6fd8"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 10899,
-      "sha256": "be1e844ead1a64891607864844b1f9e7599e2d92165088005003599db31a8a61"
+      "bytes": 11320,
+      "sha256": "432771486754bb1f4f9ffd5a6cb31a51b5b42a14beefbefbe43aaf2e066e1b97"
     },
     {
       "path": "tools/portable/prepare_grind_signs.py",
@@ -2059,7 +2155,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "3fe3d1756d4986a436bbe40db67522ef364066d0a7dcfe1610db9dda6284c36d",
+      "sha256": "5d99519586a2084e396f68a1886ae58c3ef869222acf2a7dceaffa024d17722b",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2337,9 +2433,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "a784a5f8be30b08c80511bcaafcc28a2f60c37a99ad1d0038fc1a287d4ca6d2e",
+      "sha256": "04fc18c199f574571d8df65a625daf098199be63ff89a49d5b60a49494a519c3",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 530665
+      "bytes": 533448
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2569,8 +2665,8 @@
     {
       "path": "tools/portable/test_grind_sign_runs.py",
       "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
-      "bytes": 5470,
-      "sha256": "9215cbcc262e1e6d5348aa7fa14ff44b28ecfcd16e293975ea124185ea4a5dc0"
+      "bytes": 6072,
+      "sha256": "f4d1d317b3168f0a87e60d53fcccec740b8b0ac0d0c886c1333cf2ae51e30f2c"
     },
     {
       "path": "tools/portable/test_grind_signs.py",

@@ -56,6 +56,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     assert(format==(GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D));
     assert(gu.enabled[GU_DEPTH_TEST] && !gu.enabled[GU_ALPHA_TEST] && gu_depthoffset==GE_DECAL_DEPTH_BIAS);
     assert(gu.texmode==GU_PSM_4444 && gu.enabled[GU_TEXTURE_2D]);
+    assert(gu.wrap_u==GU_CLAMP && gu.wrap_v==GU_CLAMP);
     const CityTagVertex *v=vertices;draws++;
     for(int i=0;i<count;i++)hash_vertex(&actual_hash,v+i,gu.texture,gu.texwidth,gu.texheight,
         gu.enabled[GU_BLEND],gu.enabled[GU_BLEND]?gu.src:0,gu.enabled[GU_BLEND]?gu.dst:0,

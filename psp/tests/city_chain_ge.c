@@ -32,6 +32,7 @@ static int stage_mip_slot(const Stage *s,unsigned tex){return 0;}
 static int city_plan_active(const Stage *s,const float planes[6][4]){return 1;}
 static unsigned stage_palette_count(const Stage *s,unsigned tex){return palette_blocks[tex];}
 static void ge_submit_city_chain(const void *p,unsigned batches){sceGuCallList(p);}
+#include "stage_city_sampler.inc"
 #include "stage_command_chain.inc"
 static unsigned list[65536] __attribute__((aligned(64)));
 static unsigned short reference[480*272];

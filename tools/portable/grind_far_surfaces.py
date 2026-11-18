@@ -17,6 +17,7 @@ class Triangle:
     flags: int
     source: tuple
     dynamic: bool = False
+    clamp_mask: int = 0
 
 
 def plane(triangle):
@@ -66,10 +67,23 @@ def uncovered_area(rect,triangles):
     return sum(abs(signed_area(p)) for p in uncovered_polygons(rect,triangles))
 
 
-def sampler(image, uv):
+def city_clamp_mask(uv, texture):
+    """Match the runtime's audited Grind city UV bounds before baking a surface."""
+    if texture == 131:
+        return 3
+    limits = (.125, .031373) if texture == 14 else (.0156863, .125) if texture == 116 else (.125, .125)
+    extent = np.maximum(-uv.min(axis=0), uv.max(axis=0)-1.)
+    u, v = extent <= limits
+    return 2*int(u) + int(v)
+
+
+def sampler(image, uv, clamp_mask=0):
     h,w=image.shape[:2]
     p=uv*np.array([w,h])-.5;lo=np.floor(p).astype(np.int64);a=p-lo
-    x,y=lo[:,0]%w,lo[:,1]%h;xx,yy=(x+1)%w,(y+1)%h
+    def address(p, size, clamped):
+        return p.clip(0,size-1) if clamped else p%size
+    x=address(lo[:,0],w,clamp_mask&2);xx=address(lo[:,0]+1,w,clamp_mask&2)
+    y=address(lo[:,1],h,clamp_mask&1);yy=address(lo[:,1]+1,h,clamp_mask&1)
     return (image[y,x]*(1-a[:,0,None])*(1-a[:,1,None])+
             image[y,xx]*a[:,0,None]*(1-a[:,1,None])+
             image[yy,x]*(1-a[:,0,None])*a[:,1,None]+
@@ -121,7 +135,7 @@ def raster(triangles, textures, u, v, n, bounds, width, height, supersample=2, a
         assert np.isfinite(weights).all() and np.max(np.abs(weights))<1.00001
         color=np.sum(weights[:,:,None]*t.vertices[None,:,2:6],axis=1)
         uv=np.sum(weights[:,:,None]*t.vertices[None,:,:2],axis=1)
-        rgba=color if t.flags&4 else sampler(textures[t.texture],uv)*color/255
+        rgba=color if t.flags&4 else sampler(textures[t.texture],uv,t.clamp_mask)*color/255
         assert np.isfinite(rgba).all()
         if t.flags&1:
             alpha=rgba[:,3,None]/255
@@ -271,7 +285,7 @@ def compose_backed_layers(triangles,textures,*,backing_textures=(130,131,132),
         for j in range(1,len(poly)-1):
             points=np.array([poly[0],poly[j],poly[j+1]])
             if abs(signed_area(xy(points,u,v)))>1e-7:
-                out.append(Triangle(points,original.texture,original.flags,original.source))
+                out.append(Triangle(points,original.texture,original.flags,original.source,clamp_mask=original.clamp_mask))
         return out
     for first in triangles:
         if first.texture not in backing_textures or first.source[1]&1:continue

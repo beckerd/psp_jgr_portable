@@ -33,6 +33,11 @@ class PedestrianMeTests(unittest.TestCase):
         args = [Path(assets) / f'stage{n}.col' for n in (1, 2, 3, 5)] if assets else []
         self.run_fixture('pedestrian_ground', ['psp/src/collision_read.c'], args)
 
+    def test_model_texture_wrap(self):
+        assets = os.environ.get('JGR_TEST_ASSETS')
+        args = [Path(assets) / 'chars_compact.jgc'] if assets else []
+        self.run_fixture('model_texture_wrap', [], args)
+
     def test_native_render_matches_cpu(self):
         assets = os.environ.get('JGR_TEST_ASSETS')
         args = [Path(assets) / f'people{n}_compact.jgc' for n in (1, 2, 3, 5)] if assets else []
@@ -78,7 +83,7 @@ class PedestrianMeTests(unittest.TestCase):
                          'psp/src/pedestrian_me.c'])
 
     def test_empty_and_compacted_occlusion(self):
-        self.run_fixture('pedestrian_occlusion', ['psp/src/collision_read.c',
+        self.run_fixture('pedestrian_occlusion', ['psp/src/collision_read.c', 'psp/src/collide.c',
                          'psp/src/source_data_npc_squad_anim.c'])
 
     def test_cache_publication_and_audio_priority(self):

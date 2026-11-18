@@ -17,10 +17,11 @@ typedef struct {
 } PedNativePlan;
 
 #define PED_ME_MAX_ACTORS 32u
+#define PED_ME_GROUP_WORDS 17u
 #define PED_ME_MAX_BONES 64u
 /* Texture descriptors are compiled into the pinned model plan. */
 typedef struct {
-    const void *palette,*pixels[2];unsigned short width[2],height[2];
+    const void *palette,*pixels[2];unsigned short width[2],height[2];unsigned wrap;
 } PedMeMaterial;
 typedef struct {
     const unsigned char *plan;const Chars *bank;

@@ -99,6 +99,9 @@ static void basic_text(int x,int y,const char *s,const char *glyphs,const void *
     typedef struct {float u,v;unsigned color;float x,y,z;} V;
     V *v=sceGuGetMemory(strlen(s)*2*sizeof *v);int n=0;
     for(int i=0;s[i];i++) {
+        /* A blank advances normally. Drawing its compact cell would let the
+           neighboring glyph bleed into the space under linear filtering. */
+        if(s[i]==' ')continue;
         const char *p=strchr(glyphs,s[i]);if(!p)continue;
         int k=p-glyphs,u=k%21*12,t=k/21*24;
         /* 0c0fb0 truncates each source advance (12*.75 = 9). */

@@ -6,6 +6,18 @@
   "review_note": "Source/data inventory with exact file hashes. Categories describe retained implementation and separately generated inputs; regeneration_status records validation of each generated input.",
   "files": [
     {
+      "path": "psp/src/actor_render_job.h",
+      "sha256": "4d5c338b13ba28d59d246f197d3fcf2db2a576047d3d6e7c6fd541cc84f5f2cc",
+      "kind": "portable_implementation",
+      "review": "Data structures and limits for Media Engine actor drawing."
+    },
+    {
+      "path": "psp/src/actor_render_job.inc",
+      "sha256": "b5903146e534c4389842152a5c6b2b511399e7cf7c0bd7269435215a4922be0c",
+      "kind": "portable_implementation",
+      "review": "Actor skinning and graphics command generation for PSP Media Engine jobs."
+    },
+    {
       "path": "psp/src/adx.c",
       "sha256": "dd97ff033bd66fd299dbef2ee3918eca36d5f88bbd2427cb7e4a42371cf1086b",
       "kind": "portable_implementation",
@@ -508,6 +520,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/char_actor_me.inc",
+      "sha256": "1c6d2e0db412248978f76bf2afbbf484fb7932a2f775281f420c00279667687d",
+      "kind": "portable_implementation",
+      "review": "Runtime actor draw submission and Media Engine result ownership."
+    },
+    {
       "path": "psp/src/char_arrow.inc",
       "sha256": "fcf72774cd595bc7cfaa923674887e672b1caef7591c4f68cb53c206c5e0eebe",
       "kind": "portable_implementation",
@@ -559,7 +577,7 @@
       "path": "psp/src/char_grind_static.inc",
       "kind": "portable_implementation",
       "review": "Prepared world-geometry format, runtime bounds/material submission and desktop-only source transforms; no game payload.",
-      "sha256": "d24f95079ac7c9453b52e93a21cc1317155f72130b4085a439ac06ba652402cb"
+      "sha256": "3fd578a0c447663aa56900968362e24c75e236036c60309cb17e84d14fe6b8f0"
     },
     {
       "path": "psp/src/char_lod.inc",
@@ -580,6 +598,12 @@
       "review": "Bounded offline geometry reduction and exact owner-local rendering preparation reuse. Algorithms only; no embedded mesh, texture or animation payload."
     },
     {
+      "path": "psp/src/char_ped_me.inc",
+      "sha256": "eb5e97310944dc6cd7143d8f04a8565e653aeca73ecc52c0cd0ff26ef5d64313",
+      "kind": "portable_implementation",
+      "review": "Runtime pedestrian draw submission and Media Engine result ownership."
+    },
+    {
       "path": "psp/src/char_ped_native.h",
       "sha256": "fbd598c2732671327c6dd669fb3f1c57eb03a8ae8182dbfb8a97fff83832ec6f",
       "kind": "portable_implementation",
@@ -593,7 +617,7 @@
     },
     {
       "path": "psp/src/char_ped_shared.inc",
-      "sha256": "61d61d46cc3fe04f2353194b6485a5cccd0753135e2720de4cd2f5938fad1eff",
+      "sha256": "d3a0507c7634a5dc16be8a03618ae6405cc71f85f36566442f549ee6ff14af2e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -611,13 +635,13 @@
     },
     {
       "path": "psp/src/char_roster.inc",
-      "sha256": "0a8e06fc4317ad16220a885ae9b166b1865991b540011d8231b8d0895dd6cf0f",
+      "sha256": "f05dfa62bf891632f7edaac784ac8563eeb0a683fe914b43f5e5dc58601e45e1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/char_storage.inc",
-      "sha256": "fcfc0aba5635a68a453293d3628f9de5bb1910a4bd6bfe0334b1622126043686",
+      "sha256": "00cd0c9bf22526488b0f284c03f0af5191f2d91158a5d6a413eb81eb8eaf4191",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -628,6 +652,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/char_texture_wrap.inc",
+      "sha256": "63ac352af7cd5a920ed74b0303f7c32a9ab4528b30d3311565200e64a6987a4d",
+      "kind": "portable_implementation",
+      "review": "Sampler recovery from model UV extents and verified material identities. Contains no source image data."
+    },
+    {
       "path": "psp/src/char_vehicle_shadows.inc",
       "kind": "portable_implementation",
       "review": "Once-per-load traffic/event/movie vehicle-shadow correction, with complete selection validation, bone scale compensation and unchanged body/material/animation bytes.",
@@ -635,7 +665,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "ab2c8544d91db1de803a464719040a4502735acad1ca10932089335bf31b2b3f",
+      "sha256": "950e9a0e4e4aabb0224bc5c51c5a9517568e73adb09faeae8a06c1da14d49cb9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2200,6 +2230,12 @@
       ]
     },
     {
+      "path": "psp/src/graffiti_material.inc",
+      "sha256": "ada318ddd6070c3fdcb5a352a7dc20b4ffdcd90bdba1ba9c566bef19a4f136d6",
+      "kind": "portable_implementation",
+      "review": "Graphics state for drawing graffiti using externally loaded paint images."
+    },
+    {
       "path": "psp/src/grind_lift_state.h",
       "sha256": "4c89deaeff153e44d8325921d34134ae57d76c51fb87660af4edda4f2b101542",
       "kind": "portable_implementation",
@@ -2207,7 +2243,7 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "3cda7083374869ba131edeb4e42b4632f867b13fc6edf4991b684ef98cc6a8e8",
+      "sha256": "d48a13f5527fe66f51a36eef2446e4e23e5161362783458402e45192e9741f04",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2583,7 +2619,7 @@
     },
     {
       "path": "psp/src/list2d.c",
-      "sha256": "a48838981bdf5ce387baac1a22266135dc8b1de65d6f112d87aaa21a5010f967",
+      "sha256": "38cc171a4e36673e0d5b2ad9bd673917800e05932e55c520f15064723cb05103",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3450,6 +3486,18 @@
         "receipt_sha256": "b39fd5fb14bad5444900a5f52589e243e929178a85a766e140c315b1fc3c8197",
         "scope": "Byte-for-byte regeneration of this runtime blob from isolated disc/reference inputs."
       }
+    },
+    {
+      "path": "psp/src/ped_render_job.c",
+      "sha256": "49cfe9050d609514a6da9eee3f1354757b0d9e3b60f4d52d4ab489b7b20abd8f",
+      "kind": "portable_implementation",
+      "review": "Media Engine pedestrian transforms and graphics command generation."
+    },
+    {
+      "path": "psp/src/ped_render_job.h",
+      "sha256": "bf91236aeeac8f0575254e5b0c5918ccb40c2e44efb5218dd1327601f5731ac4",
+      "kind": "portable_implementation",
+      "review": "Runtime data structures for pedestrian draw jobs."
     },
     {
       "path": "psp/src/player.c",
@@ -5460,7 +5508,7 @@
     },
     {
       "path": "psp/src/skatefx_draw.c",
-      "sha256": "1480687c281d07f0ae95a2ddbcc29fdfd30287bcd5da58cc0bbf8077d88ab0f9",
+      "sha256": "f5006fa7f2232ce65ffd3885a7938a43453842bd18f6834d8067e3e882a4e239",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8054,7 +8102,7 @@
     },
     {
       "path": "psp/src/spray_bubble.c",
-      "sha256": "f58b7e091e8c3d9575e7d067d0bdcecbc98d615b8a3f0d21d08b04e25e7ad388",
+      "sha256": "2f12c2d08bc15f89e8390080afac56c24e4a539a1324257145c83ed05b2c7ca3",
       "kind": "portable_implementation",
       "review": "Reviewed PSP spray-bubble drawing implementation with portable-only external mutable BSS geometry and readiness check; legacy builds include separately classified original mesh. No original mesh values occur directly in this C implementation."
     },
@@ -8208,7 +8256,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "54bf9432ad5f3ae67dc116913fbb7747068bc8ee6f27716535004d1b48b3a5e4",
+      "sha256": "3f9116428753b7a0bda98fbe150f2114e6d0cfcef1079393310cbc83281838d5",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8261,6 +8309,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/stage_city_sampler.inc",
+      "sha256": "dd075c439ee09ffffd9cc2946e6233f0d6b8a10c905ad47796343eab275feef3",
+      "kind": "portable_implementation",
+      "review": "Builds a compact city sampler table at load time from UV bounds and verified bank identities. Contains no mesh or image payload."
+    },
+    {
       "path": "psp/src/stage_clip_groups.inc",
       "sha256": "c1fe2fe0f41a930ca89fa3277df8f36176891975a2623555c327543e5953db7c",
       "kind": "portable_implementation",
@@ -8270,7 +8324,7 @@
       "path": "psp/src/stage_command_chain.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "53ad110b5f466701810e7bf9922f27e64a5e93e276f61e6883448dd967a58492"
+      "sha256": "bc8ed3a2fdb13779fbb91cf6cfe7db346b7ce222adab25addd816c256d091e09"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
@@ -8288,7 +8342,7 @@
       "path": "psp/src/stage_draw_list.inc",
       "kind": "portable_implementation",
       "review": "Joins compatible guard-safe Grind Square far-city opaque draws after current visibility admission; retains original clipping, ordering and fallback paths. No game payload.",
-      "sha256": "2fa479c7bf873b182cbb3346536a38c0938dbd36cecc21ccf97669570cec53af"
+      "sha256": "9cdbfc72dd2afdca3a0ccd5a558daafb6e3f0d22f8946fb0fb92253c24c3eb70"
     },
     {
       "path": "psp/src/stage_exit.h",
@@ -8317,7 +8371,7 @@
     {
       "path": "psp/src/stage_far_batch.inc",
       "kind": "portable_implementation",
-      "sha256": "e59554259592d75a2a43d459a8f0e12a5c64da45d6b430d06b62efbd545863f5",
+      "sha256": "12e41d5c10381ff25c7de52887656f8b7323fd66181486658f0ed5a17a78f0bb",
       "review": "Consecutive same-material far-city indexed batching for Grind Square, with unchanged vertices and primitive order; bounded retained indices, fence-safe cache pressure and diagnostic reference fallback. No game payload."
     },
     {
@@ -8387,6 +8441,12 @@
       }
     },
     {
+      "path": "psp/src/stage_placed_draw.h",
+      "sha256": "31992fde942ed5cc9894ddd0b382e72bbcd4385dca918adf3fb45c5310ebe940",
+      "kind": "portable_implementation",
+      "review": "Shared sampler-aware drawing interface for placed objects and animated stage lights."
+    },
+    {
       "path": "psp/src/stage_portal.h",
       "sha256": "4ed94280bc6a545ed999e76a6fcbbbcf582a2b940dce11975320fb5ef0cd443b",
       "kind": "portable_implementation",
@@ -8454,7 +8514,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "01577ee7140f77920e85c817dd5bafdb69771f25dd150f61a99154af1ae460c7",
+      "sha256": "c2da95ae00ad6d21a69ddb11744fbfa73efa874a6a36080989ace9bc5e0c825a",
       "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
@@ -8466,7 +8526,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "aaadc1ba9fff891f722a2b634b83dbb1be7c738c3041f80e59ad31128ac48845",
+      "sha256": "f60d8c38eb068fc07dff93f17a9b1ffe867e61fd3548237766b8ebd003539289",
       "review": "Bank-bound load-time sign, roof and detached-poster vertex corrections. Original offsets keep their quarter-unit defaults; detached signs carry validated per-panel distances to clear separate near/far backing models. Preserves materials/draw paths, shared/paged storage, bounds and idempotence; no per-frame hook.",
       "kind": "portable_implementation"
     },
@@ -8996,7 +9056,7 @@
       "path": "psp/src/stage_grind_facade_residency.inc",
       "kind": "portable_implementation",
       "review": "Optional prepared geometry/texture cache reader; no embedded game assets.",
-      "sha256": "70a4fc4a1acd4853e7f36557696665ae6e2a5d1236a13affe70b92d7c5a34c17"
+      "sha256": "9294919dbf7cea2dd91a2a84c9f8cc827567e970ab551c1a76f4987f88bfcef1"
     },
     {
       "path": "psp/src/collision_subpatch.h",

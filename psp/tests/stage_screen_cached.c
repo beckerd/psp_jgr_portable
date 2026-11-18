@@ -26,11 +26,16 @@ static void ge_submit_call(const void *p)
             for(unsigned i=0;i<r->count;i++) {
                 unsigned index=city_chain_cache.snapshot[r->first+i].index;
                 const JgsBatch *b=command_owner->batch+index;
-                int target=b->flags&JGS_B_NOTEX ? -2:b->tex;
+                int target=stage_sampler_key(command_owner,b);
                 unsigned skip=i ? target==previous:offset!=r->word;
-                unsigned prefix=skip ? 0:STAGE_COMMAND_PREFIX_WORDS;
+                unsigned prefix=skip ? 0:(i && stage_sampler_only(command_owner,previous,target) ? 1:STAGE_COMMAND_PREFIX_WORDS);
                 unsigned count=prefix+STAGE_COMMAND_WORDS-STAGE_COMMAND_PREFIX_WORDS-1;
-                const unsigned *packet=command_packets[index]+(skip ? STAGE_COMMAND_PREFIX_WORDS:0);
+                const unsigned *packet=command_packets[index]+(prefix==STAGE_COMMAND_PREFIX_WORDS ? 0:STAGE_COMMAND_PREFIX_WORDS);
+                if(prefix==1) {
+                    unsigned wrap=city_chain_cache.words[cursor++];count--;
+                    assert(wrap==stage_sampler_word(stage_sampler_mode(command_owner,b)));
+                    sceGuTexWrap(wrap&1,(wrap>>8)&1);
+                }
                 assert(cursor+count<city_chain_cache.used);
                 assert(!memcmp(city_chain_cache.words+cursor,packet,count*4));cursor+=count;
                 ge_submit_call(packet);previous=target;
@@ -47,6 +52,13 @@ static void ge_submit_call(const void *p)
         sceGuDisable(GU_CULL_FACE);
         if(b->flags&JGS_B_NOTEX)sceGuDisable(GU_TEXTURE_2D);
         else {
+            if(stage_sampler_owner==s) {
+                int wrapped=0;
+                for(unsigned i=0;i<STAGE_COMMAND_PREFIX_WORDS;i++)if(words[i]>>24==0xc7) {
+                    sceGuTexWrap(words[i]&1,(words[i]>>8)&1);wrapped++;
+                }
+                assert(wrapped==1);
+            }
             sceGuEnable(GU_TEXTURE_2D);const JgsTex *t=s->tex+b->tex;
             sceGuClutLoad(stage_palette_count(s,b->tex),texture_address(s,t,t->off_clut));
             sceGuTexImage(0,t->w,t->h,t->w,texture_address(s,t,t->off_pix));

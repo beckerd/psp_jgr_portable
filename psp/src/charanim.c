@@ -504,6 +504,7 @@ static int chars_validate_source_lod(Chars *c)
     }
     c->source_lod=map;c->source_lod_count=count;return 1;
 }
+#include "char_texture_wrap.inc"
 #include "char_storage.inc"
 #include "char_vehicle_shadows.inc"
 static int chars_load_storage(Chars *c, const char *path,int sections)
@@ -555,6 +556,7 @@ storage_ready:
     sceIoClose(fd);c->resident_bytes=(unsigned)size;
     int shadows=chars_offset_vehicle_shadows(c,path);
     if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
+    restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
     prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
     load_ped_native(c,path);sceKernelDcacheWritebackAll();return 0;
 failed:
@@ -1727,19 +1729,30 @@ static void draw_skin(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned shor
 static unsigned material_applied,material_reused;
 void chars_material_profile(unsigned out[2])
 {out[0]=material_applied;out[1]=material_reused;material_applied=material_reused=0;}
-static void bind_tex_image(Chars *c,int t)
+static unsigned scrolling_wrap(const Chars *c,unsigned tex,float u,float v)
+{
+    unsigned wrap=char_model_wrap(c,tex);
+    if(u)wrap&=~CHAR_CLAMP_U;
+    if(v)wrap&=~CHAR_CLAMP_V;
+    return wrap;
+}
+static void bind_tex_image_sampler(Chars *c,int t,unsigned wrap)
 {
     const JgcTex *tx=c->tex+t;
     sceGuClutLoad(32,chars_texture_address(c,tx,tx->off_clut));
-    lod_bind_image(c,(unsigned)t);
+    lod_bind_image(c,(unsigned)t);char_set_wrap(wrap);
 }
-static void bind_tex(Chars *c, int t)
+static void bind_tex_image(Chars *c,int t)
+{bind_tex_image_sampler(c,t,char_model_wrap(c,(unsigned)t));}
+static void bind_tex_sampler(Chars *c,int t,unsigned wrap)
 {
     JgcTex *tx = &c->tex[t];
     sceGuClutMode(GU_PSM_8888, 0, 0xff, 0); sceGuClutLoad(32, chars_texture_address(c,tx,tx->off_clut));
     sceGuTexMode(GU_PSM_T8, 0, 0, 1); lod_bind_image(c,(unsigned)t);
-    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR); sceGuTexWrap(GU_REPEAT, GU_REPEAT);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR); char_set_wrap(wrap);
 }
+static void bind_tex(Chars *c,int t)
+{bind_tex_sampler(c,t,char_model_wrap(c,(unsigned)t));}
 
 int getenv_nocull = 0, getenv_nohull = 0, getenv_hullcw = 0;   /* debug toggles (files nocull / nohull / hullcw) */
 /* 06dd7c class-3 actors write (fade-depth)/(far-fade) to the material alpha
@@ -1976,7 +1989,8 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
            cel outline.  Draw every bone's shell before any body surface.
            Per-bone body-then-shell ordering let a later arm/shoulder shell
            overwrite the torso and produced large black wedges. */
-        unsigned plan_kind=event_actor_material ? 1:0;
+        int actor_layers=event_actor_material || actor_glow_geometry(ch);
+        unsigned plan_kind=actor_layers ? 1:0;
         DrawPlan *plan=draw_plan_get(c,ci,plan_kind);
         unsigned group_limit=plan ? plan->group_limit:ge_group_limit(c,ch);
         int texture_on=-1,cull_on=-1,front_face=-1,event_flags=-1,texture_setup=0;
@@ -1984,14 +1998,14 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
            external draw changes GU state inside a bank run. Geometry,
            pass order and each actor's bone palette remain independent. */
         PoseBatchState *reuse=NULL;
-        if(!event_actor_material && !floor_clip && c->vert_stride>=28) {
+        if(!actor_layers && !floor_clip && c->vert_stride>=28) {
             if(pose_batch_reuse_enabled && pose_batch_bank==c && g_pose) {
                 reuse=&pose_batch_state;traffic_reuse_profile.state_draws++;
             } else if(pickup_draw_active)reuse=&pickup_state;
         }
         if(reuse){texture_on=reuse->texture_on;cull_on=reuse->cull_on;
             front_face=reuse->front_face;texture_setup=reuse->texture_setup;}
-        for (int pass = 0; pass < (event_actor_material ? 3:2); pass++) {
+        for (int pass = 0; pass < (actor_layers ? 3:2); pass++) {
             int want_hull = pass == 0;
             unsigned skip=0;
             if (want_hull && getenv_nohull) continue;
@@ -2024,9 +2038,9 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                        Their strip alpha bit must not turn the entire officer
                        into a depthless translucent object. Retain explicit
                        additive siren materials after the solid body. */
-                    int additive=event_actor_material && (B->flags&17)==17 && ((B->flags>>8)&7)==1;
+                    int additive=actor_layers && (B->flags&17)==17 && ((B->flags>>8)&7)==1;
                     int ef=additive ? (int)(B->flags&0x1f1):0;
-                    if(event_actor_material && event_flags!=ef) {
+                    if(actor_layers && event_flags!=ef) {
                         event_flags=ef;
                         if(shadow_receiver)shadow_receiver(!additive);
                         if(additive) {
@@ -2067,6 +2081,10 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     if(c->vert_stride>=28){unsigned skin_started=render_clock();draw_skin(c,B,v,chars_batch_indices(c,B));draw_skin_us+=render_clock()-skin_started;}
                     else {ge_submit_draw(GU_TRIANGLES,VFMT,B->n_idx,chars_batch_indices(c,B),v);c->drawn_tris+=B->n_idx/3;}
             }
+        }
+        if(!event_actor_material && actor_layers && event_flags>0) {
+            fade_blend();sceGuEnable(GU_ALPHA_TEST);sceGuDepthMask(GU_FALSE);
+            if(shadow_receiver)shadow_receiver(1);
         }
         if(reuse){reuse->texture_on=texture_on;reuse->cull_on=cull_on;
             reuse->front_face=front_face;reuse->texture_setup=texture_setup;}
@@ -2251,6 +2269,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     /* State is owned only by this synchronous material traversal. The
        skin/clip emitters change matrices and lighting, not these fields. */
     int blend_state=-2,depth_state=-1,texture_state=-1,cull_state=-1,front_set=0,external_bound=0;
+    int source_tex=-1;
     /* PVR submits opaque geometry before its translucent list, regardless
        of hierarchy order. This applies to rooms as well as HUD masks:
        garage walls must not overwrite the already-drawn chain-link alpha. */
@@ -2311,8 +2330,14 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
                 unsigned t=texture_map ? texture_map[b->tex]:b->tex;
                 if(t>=c->h->n_tex)continue;
                 if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
-                if(cur_tex!=(int)t){bind_tex(c,t);cur_tex=t;
-                    if(material_uv_texture>=0)sceGuTexOffset((int)t==material_uv_texture?material_uv_u:0.f,(int)t==material_uv_texture?material_uv_v:0.f);}
+                if(cur_tex!=(int)t || (texture_map && source_tex!=(int)b->tex)){
+                    unsigned wrap=(int)t==material_uv_texture ? scrolling_wrap(c,b->tex,material_uv_u,material_uv_v):char_model_wrap(c,b->tex);
+                    if(cur_tex!=(int)t){
+                        bind_tex_sampler(c,t,wrap);cur_tex=t;
+                        if(material_uv_texture>=0)sceGuTexOffset((int)t==material_uv_texture?material_uv_u:0.f,(int)t==material_uv_texture?material_uv_v:0.f);
+                    }else char_set_wrap(wrap);
+                    source_tex=b->tex;
+                }
             }
             int cull=!(b->flags&2);
             if(cull_state!=cull) {

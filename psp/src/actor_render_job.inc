@@ -88,7 +88,7 @@ int actor_render_step(ActorMeJob *j)
                 actor_command(j,e,0xb0,p);actor_command(j,e,0xb1,(p>>8)&0xf0000);actor_command(j,e,0xc4,32);
                 actor_command(j,e,0xa0,v);actor_command(j,e,0xa8,((v>>8)&0xf0000)|b->width);
                 actor_command(j,e,0xb8,(31u-__builtin_clz(b->width))|((31u-__builtin_clz(b->height))<<8));
-                actor_command(j,e,0xcb,0);
+                actor_command(j,e,0xc7,b->wrap);actor_command(j,e,0xcb,0);
             }
             /* float UV, RGBA8888, world position, u16 indices; no GPU skinning. */
             actor_command(j,e,0x12,3u|(7u<<2)|(3u<<7)|(2u<<11));
