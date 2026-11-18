@@ -502,20 +502,21 @@ python3 tools/portable/prepare_grind_far_signs.py --assets /path/to/data/assets 
 python3 tools/portable/prepare_grind_far_city.py --assets /path/to/data/assets --out /path/to/grind_city
 ```
 
-The city pass combines covered window/backing layers within authored far records.
-The default texture budget retains the nine surfaces in objects 703–705 and adds
-four surfaces in records 25–27 and 82. New surfaces use the exact original opaque
-backing corners, plane, diagonal and winding; the generated occluders and cell
-candidates remain byte-identical to the preceding package. Small edge adaptation
-is limited to two world units; internal holes and unsupported surfaces stay
-separate. The far representation uses tiles up to 128 pixels on three pages up
-to 256, with prepared mip chains through 8. Its complete added texture storage
-is capped at 265,344 bytes. Original near geometry, base textures and mip payloads
-remain byte-exact. The generated `texture-usage.inc` supplies a binding for
-`stage_grind_facade_residency.inc`: existing residency priorities are retained,
-with area-share estimates for the added pages. Keep the preceding binding for
-cache compatibility. Register the visibility key in `stage_sign_offset_data.inc`
-after checking that all 40 banner ranges/aliases remain unchanged.
+The city pass combines covered window and wall layers within each authored far
+record. It bakes broad paint colours and lighting into the vertices of distant
+buildings and groups opaque surfaces that use the same raster state within one
+object. It removes duplicate faces and redundant subdivisions on planar walls.
+Openings and roof edges constrain simplification. Uncovered glass keeps its
+ordered transparent draw. The towers, purple window facade, and green shopfront
+keep patterned textures at a distance.
+
+The desktop converter can use up to 353,792 bytes of facade textures to prepare
+colours. The PSP loads only the composite pages still sampled by the final
+meshes. The default build uses one 128-pixel page and its mips through 8 pixels,
+totalling 22,912 bytes. The generated `texture-usage.inc` contains the new
+residency binding for `stage_grind_facade_residency.inc`. Keep the entries for
+older caches. Verify the 40 banner ranges and aliases before registering the
+visibility key in `stage_sign_offset_data.inc`.
 
 Deploy with `--grind-city-cache /path/to/grind_city` as well as `--grind-signs-cache`. The computer verifies and installs the four city files, then publishes a small receipt bound to the original asset catalog. The game reads their headers at level load and uses the existing city loaders; no preparation or new per-frame culling runs on PSP. Missing or mismatched packages use the original city. These are optional private prepared caches, separate from the original asset pack. Work-count and image comparisons do not establish a hardware FPS gain.
 

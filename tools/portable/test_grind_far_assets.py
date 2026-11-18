@@ -1,5 +1,6 @@
 """Far-cache fidelity boundaries and corruption handling, on host fixtures."""
 import json,os,struct,sys,tempfile,unittest,subprocess,shutil,zlib
+from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -9,6 +10,46 @@ import grind_far_atlas as atlas
 import prepare_grind_far_city as city
 import prepare_grind_far_signs as signs
 import deploy_prepared as deploy
+
+@lru_cache(maxsize=1)
+def prepared_before_buildings(source, budget):
+    return city.prepare(source.read_bytes(),budget,opaque_buildings=False)[0]
+
+
+def checked_shell_coverage(test, reference, candidate):
+    # Compare the unions in both directions. Shared edges and duplicate
+    # triangles may disappear, but a hole, flipped face or new wall fails.
+    for src, dst in ((reference,candidate),(candidate,reference)):
+        points=lambda tri: tuple(tuple(corner) for corner in tri)
+        present={points(tri) for tri in dst}
+        for tri in src:
+            if points(tri) in present:continue
+            normal=np.cross(tri[1]-tri[0],tri[2]-tri[0])
+            area=np.linalg.norm(normal)
+            if area<1e-8:continue
+            normal/=area
+            axis=int(np.argmax(np.abs(normal)));flat=np.delete(tri,axis,axis=1)
+            cover=[]
+            for face in dst:
+                direction=np.cross(face[1]-face[0],face[2]-face[0])
+                if direction @ normal<=.99999*np.linalg.norm(direction):continue
+                projected=np.delete(face,axis,axis=1)
+                mask=list(projected)
+                if surfaces.signed_area(mask)<0:mask.reverse()
+                intersection=list(flat)
+                for i in range(3):
+                    intersection,_=surfaces.split(intersection,mask[i],mask[(i+1)%3])
+                    if len(intersection)<3:break
+                if len(intersection)<3 or abs(surfaces.signed_area(intersection))<1e-9:continue
+                # Compare depth over the actual common footprint. On long
+                # narrow panels, extending either triangle's float plane
+                # beyond that footprint exaggerates its depth difference.
+                uv=np.linalg.solve((projected[1:]-projected[0]).T,(intersection-projected[0]).T)
+                lifts=(face-tri[0]) @ normal
+                depths=lifts[0]+(lifts[1:]-lifts[0]) @ uv
+                if np.max(np.abs(depths))<=.002:cover.append(projected)
+            test.assertLessEqual(surfaces.uncovered_area(flat,cover),max(.005,area*.00001))
+
 
 class GrindFarAssetsTests(unittest.TestCase):
     def test_palette_and_repeated_uv_region_are_lossless(self):
@@ -132,8 +173,13 @@ class GrindFarAssetsTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
     def test_original_city_geometry_textures_and_material_order_preserved(self):
         work=Path(os.environ['JGR_TEST_FAR_PACKAGE']);assets=Path(os.environ['JGR_TEST_ASSETS'])
-        old=(assets/'stage6.jgs').read_bytes();new=(work/'city/stage6.jgs').read_bytes();oh=city.H.unpack_from(old);nh=city.H.unpack_from(new)
+        old=(assets/'stage6.jgs').read_bytes();new=(work/'city/stage6.jgs').read_bytes()
         report=json.loads((work/'city/report.json').read_text())
+        if report.get('opaque_materials') is not None:
+            # Inspect composition and gradients before the subsequent material
+            # pass regroups them. A separate test verifies that pass to disk.
+            new=prepared_before_buildings(assets/'stage6.jgs',report['texture_budget'])
+        oh=city.H.unpack_from(old);nh=city.H.unpack_from(new)
         changed={o['object'] for o in report['objects']}
         baked={b['batch']:b for b in report.get('backing_shading',{}).get('batches',[])}
         for bi,item in baked.items():
@@ -223,14 +269,102 @@ class GrindFarAssetsTests(unittest.TestCase):
         m=(assets/'stage6.jgm').read_bytes();n=(work/'city/stage6.jgm').read_bytes();mh=struct.unpack_from('<8I',m);nn=struct.unpack_from('<8I',n)
         self.assertEqual(m[32:mh[5]],n[32:32+mh[2]*8]);self.assertEqual(m[mh[6]:],n[nn[6]:nn[6]+mh[4]])
 
+    @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
+    def test_packaged_opaque_buildings_keep_source_triangles_and_coverage(self):
+        work=Path(os.environ['JGR_TEST_FAR_PACKAGE']);assets=Path(os.environ['JGR_TEST_ASSETS'])
+        report=json.loads((work/'city/report.json').read_text())
+        if report.get('opaque_materials') is None:self.skipTest('Package predates opaque building conversion')
+        before=prepared_before_buildings(assets/'stage6.jgs',report['texture_budget'])
+        final=(work/'city/stage6.jgs').read_bytes()
+        oh,nh=map(city.H.unpack_from,(before,final))
+        original_tex=city.H.unpack_from((assets/'stage6.jgs').read_bytes())[1]
+        self.assertEqual(oh[2:4],nh[2:4])
+        self.assertEqual(before[oh[7]:oh[7]+32*oh[2]],final[nh[7]:nh[7]+32*nh[2]])
+        # Appended vertices/indices cannot modify payload borrowed by other
+        # objects. Unaffected descriptors below still point to these bytes.
+        self.assertEqual(before[oh[9]:oh[9]+24*oh[4]],final[nh[9]:nh[9]+24*oh[4]])
+        self.assertEqual(before[oh[10]:oh[10]+2*oh[5]],final[nh[10]:nh[10]+2*oh[5]])
+        groups=report['opaque_materials']['groups']
+        shells={s['batch']:s for s in report['opaque_shells']['batches']}
+        self.assertTrue(groups and shells)
+        owned=set()
+        def batch(data,header,i):
+            return city.B.unpack_from(data,header[8]+16*i)
+        def corners(data,h,b):
+            indices=struct.unpack_from(f'<{b[3]}H',data,h[10]+b[1]*2)
+            return [city.V.unpack_from(data,h[9]+24*(b[0]+k)) for k in indices]
+        def unsimplified(bi,b):
+            if bi not in shells:return b
+            entry=shells[bi]
+            return (b[0],entry['source_index_offset'],b[2],entry['triangles_before']*3,*b[4:])
+        for group in groups:
+            obj=city.O.unpack_from(before,oh[7]+32*group['object'])
+            self.assertEqual(obj[6],2);self.assertIn(obj[7],range(1,83))
+            expected=[]
+            slots=group['slots'];self.assertEqual(len(slots),len(group['before']))
+            dest=unsimplified(slots[0],batch(final,nh,slots[0]))
+            for bi,reported in zip(slots,group['before']):
+                self.assertNotIn(bi,owned);owned.add(bi)
+                self.assertIn(bi,range(obj[4],obj[4]+obj[5]))
+                old=batch(before,oh,bi);self.assertEqual(old,tuple(reported))
+                self.assertEqual(old[5]|4,dest[5]);self.assertFalse(old[5]&1)
+                expected.extend(corners(before,oh,old))
+                if bi!=slots[0]:self.assertEqual(batch(final,nh,bi)[3],0)
+            # Changed colour and UV are expected. Exact corner order, XYZ,
+            # and alpha prove each grouped primitive retains its winding.
+            signature=lambda r:(r[2]>>24,*r[3:])
+            self.assertEqual(list(map(signature,expected)),list(map(signature,corners(final,nh,dest))))
+        page_map={original_tex+p:original_tex+i for i,p in enumerate(report['stored_facade_pages'])}
+        for bi in range(nh[3]):
+            old=batch(before,oh,bi);new=batch(final,nh,bi)
+            if bi not in owned:
+                reference=(*old[:4],old[4] if old[4]<original_tex else page_map.get(old[4],0),old[5])
+                self.assertEqual(reference,unsimplified(bi,new))
+            if old[5]&1:
+                self.assertNotIn(bi,owned);self.assertNotIn(bi,shells)
+                self.assertEqual(old,new)
+            if bi in shells:
+                obj=city.O.unpack_from(before,oh[7]+32*shells[bi]['object'])
+                self.assertEqual(obj[6],2);self.assertIn(obj[7],range(1,83))
+                self.assertIn(bi,range(obj[4],obj[4]+obj[5]));self.assertFalse(new[5]&1)
+                source=unsimplified(bi,new)
+                self.assertLess(new[3],source[3]);self.assertEqual(new[3],shells[bi]['triangles_after']*3)
+                def positions(b):
+                    return np.array([r[3:] for r in corners(final,nh,b)]).reshape(-1,3,3)
+                checked_shell_coverage(self,positions(source),positions(new))
+        self.assertEqual(sum(p['triangles_before']-p['triangles_after'] for p in shells.values()),
+                         report['opaque_shells']['triangles_removed'])
+
     @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE') and os.environ.get('JGR_TEST_CITY_REFERENCE'), 'Prepared city and prior optimized reference required')
     def test_expansion_keeps_original_occluders_and_cell_candidates(self):
         old=(Path(os.environ['JGR_TEST_CITY_REFERENCE'])/'stage6.jvo').read_bytes()
         new=(Path(os.environ['JGR_TEST_FAR_PACKAGE'])/'city/stage6.jvo').read_bytes()
         a=struct.unpack_from('<4s8I',old);b=struct.unpack_from('<4s8I',new)
         self.assertEqual(a[:3]+a[4:],b[:3]+b[4:])
-        start=36+a[1]*24;end=start+a[2]*80+a[6]*a[7]*128
-        self.assertEqual(old[start:end],new[start:end])
+        start=36+a[1]*24;end=start+a[2]*80
+        self.assertEqual(old[36:start],new[36:start])
+        self.assertEqual(old[end:],new[end:])  # grid candidate order and visibility groups
+        city_data=(Path(os.environ['JGR_TEST_FAR_PACKAGE'])/'city/stage6.jgs').read_bytes()
+        header=city.H.unpack_from(city_data)
+        for at in range(start,end,80):
+            left,right=old[at:at+80],new[at:at+80]
+            if left==right:continue
+            owner,old_flags=struct.unpack_from('<HH',left,76)
+            new_owner,new_flags=struct.unpack_from('<HH',right,76)
+            self.assertEqual(owner,new_owner);self.assertEqual(old_flags%8,new_flags%8)
+            count=old_flags%8
+            corners=lambda rec: sorted(struct.unpack_from('<3f',rec,i*12) for i in range(count))
+            np.testing.assert_allclose(corners(left),corners(right),atol=.0001,rtol=0)
+            if old_flags!=new_flags:
+                # An exact near/far match may acquire a second eligible
+                # owner when duplicate faces are removed from its far LOD.
+                self.assertEqual(old_flags>>3,0)
+                alias=(new_flags>>3)-1
+                self.assertGreaterEqual(alias,0);self.assertLess(alias,header[2])
+                obj=city.O.unpack_from(city_data,header[7]+owner*32)
+                alt=city.O.unpack_from(city_data,header[7]+alias*32)
+                self.assertEqual(obj[7],alt[7]);self.assertTrue((obj[6]^alt[6])&2)
+
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_FAR_PACKAGE'),'Prepared far package not configured')
     def test_clipped_facades_partition_original_alpha_and_keep_approved_surfaces(self):

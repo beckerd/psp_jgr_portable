@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Prepare optional far facade replacements on the computer.
 
-Covered far surfaces are selected within each authored record and a bounded
-texture budget. Nearby geometry, source textures,
-LOD distances, sectors and signs retain their original data. Covered windows and
-backing become a single opaque surface, with prepared mips down to eight pixels.
+Combine backed windows within each authored record. Bake distant opaque city
+blocks into shaded geometry and retain patterned materials on landmarks. Ship
+only sampled composite pages, with prepared mips down to eight pixels.
 """
 import argparse,json,struct,subprocess,sys,hashlib,re,copy
 from collections import defaultdict
@@ -14,6 +13,8 @@ from PIL import Image
 from grind_far_surfaces import Triangle,compose,retain_opaque_backing,compose_backed_layers
 from grind_far_atlas import Atlas,indexed
 from grind_window_shading import bake_window_backings
+from grind_opaque_materials import bake_building_materials
+from grind_opaque_shells import simplify_opaque_shells
 from prepare_grind_far_signs import texture_bank,attrs
 H=struct.Struct('<4s11I6f');O=struct.Struct('<4f4I');B=struct.Struct('<2I4H');V=struct.Struct('<2fI3f')
 
@@ -56,7 +57,7 @@ def atlas_storage(atlas):
     return total
 
 
-def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
+def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
     h=list(H.unpack_from(data));textures=texture_bank(data,h[6],h[1]);objects=[list(O.unpack_from(data,h[7]+i*32)) for i in range(h[2])]
     batches=[list(B.unpack_from(data,h[8]+i*16)) for i in range(h[3])]
     vertices=bytearray(data[h[9]:h[9]+h[4]*24]);indices=bytearray(data[h[10]:h[10]+h[5]*2]);atlas=Atlas(False);patches=[];removed=set()
@@ -181,9 +182,25 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
             points=np.array(points);o[3]=max(o[3],float(np.sqrt(((points-np.array(o[:3]))**2).sum(axis=1)).max())+.01)
         changed.append(dict(object=oi,triangles_before=sum(len(originals[bi]) for bi in range(o[4],o[4]+o[5])),triangles_after=sum(batches[bi][3]//3 for bi in range(o[4],o[4]+o[5])),batches_before=o[5],batches_after=len(runs),record=o[7]))
     backing_shading=bake_window_backings(objects,batches,vertices,indices,textures)
+    opaque_materials=None
+    opaque_shells=None
+    stored_pages=list(range(len(pages)))
+    if opaque_buildings:
+        page_textures=[np.asarray(p.convert('RGBA'),dtype=float) for p in pages]
+        opaque_materials=bake_building_materials(objects,batches,vertices,indices,textures+page_textures)
+        opaque_shells=simplify_opaque_shells(objects,batches,vertices,indices)
+        # The colour-only walls no longer need their composite atlas on the
+        # PSP. Keep just the pages still sampled by a live material, with one
+        # lower base mip for the far landmark windows. UVs remain normalized.
+        live_pages={b[4]-h[1] for b in batches if b[4]>=h[1] and b[3] and not b[5]&4}
+        stored_pages=sorted(live_pages)
+        new_id={h[1]+page:h[1]+i for i,page in enumerate(stored_pages)}
+        for b in batches:
+            if b[4]>=h[1]:b[4]=new_id.get(b[4],0)
+        pages=[pages[i].resize((min(128,pages[i].width),)*2,Image.Resampling.BOX) for i in stored_pages]
     newtex=[];chains=[]
-    for p in pages:
-        base,chain,levels=mip_image(p);newtex.append(base);chains.append((chain,levels))
+    for page in pages:
+        base,chain,levels=mip_image(page);newtex.append(base);chains.append((chain,levels))
     oldtex=[list(struct.unpack_from('<4H2I',data,h[6]+i*16)) for i in range(h[1])]
     out=bytearray(80);h[6]=len(out);out.extend(bytes((h[1]+len(pages))*16));align(out)
     h[7]=len(out);out.extend(b''.join(O.pack(*o) for o in objects));align(out)
@@ -208,7 +225,7 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
         ix=np.frombuffer(data,dtype='<u2',count=b[3],offset=oldh[10]+b[1]*2).reshape(-1,3)
         vs=np.array([V.unpack_from(data,oldh[9]+(b[0]+k)*24)[3:] for k in range(b[2])]);p=vs[ix]
         area[b[4]]+=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1).sum()
-    extra=np.zeros(len(pages))
+    extra=np.zeros(len(atlas.finish()))
     for patch in patches:
         shares={}
         for bi,k in patch['sources']:
@@ -217,9 +234,9 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
         extra[patch['page']]+=max(weights[t]*a/area[t] for t,a in shares.items() if area[t]>0)
     # Reserve scarce VRAM for materials that still have textured draws.
     textured={b[4] for b in batches if b[3] and not b[5]&4}
-    for texture in {b['texture'] for b in backing_shading['batches']}-textured:
-        weights[texture]=0
-    weights.extend(max(1,round(v)) for v in extra)
+    weights.extend(max(1,round(extra[i])) for i in stored_pages)
+    for texture in range(len(weights)):
+        if texture not in textured:weights[texture]=0
     surfaces=[dict(record=p['record'],owner=p['owner'],sources=p['sources'],
                    clipped_alpha=p.get('clipped_alpha',False),retained=p.get('retained',[]),
                    discarded_roundoff_area=p.get('discarded_roundoff_area',0.),
@@ -228,9 +245,9 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET):
                    backing_adjustment=p.get('backing_adjustment',0.),
                    saved_world_area=p['saved_area'],world_extent=p['world_extent'],normal=p['normal'],
                    vertices=p['vertices'],image_size=p['image'].size,page=p['page']) for p in patches]
-    report=dict(objects=changed,backing_shading=backing_shading,patches=len(patches),
+    report=dict(objects=changed,opaque_materials=opaque_materials,opaque_shells=opaque_shells,stored_facade_pages=stored_pages,backing_shading=backing_shading,patches=len(patches),
                 removed_triangles=len(removed),new_texture_bytes=sum(map(len,newtex)),pages=len(pages),
-                residency_weights=weights,texture_budget=texture_budget,resident_texture_bytes=atlas_storage(atlas),
+                residency_weights=weights,texture_budget=texture_budget,resident_texture_bytes=sum(len(chain) for chain,_ in chains),
                 candidate_patches=len(candidates)+len(additions),skipped_budget=skipped_budget,
                 skipped_capacity=skipped_capacity,surfaces=surfaces)
     return bytes(out),report,pages,newtex,chains,old_count

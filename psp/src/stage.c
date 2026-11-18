@@ -194,7 +194,7 @@ static const unsigned *texture_usage_weights(const Stage *s)
 #ifndef JGR_TEXTURE_RESIDENCY_REFERENCE
     unsigned key=2166136261u;
     for(unsigned i=0;i<s->h->off_vert;i++)key=(key^s->base[i])*16777619u;
-    const StageTextureUsage facades[]={STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
+    const StageTextureUsage facades[]={STAGE_GRIND_SHELL_USAGE,STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
     for(unsigned i=0;i<sizeof facades/sizeof *facades;i++)
         if(key==facades[i].key && s->h->n_tex==facades[i].count)return facades[i].weight;
     for(unsigned i=0;i<sizeof stage_texture_usage/sizeof *stage_texture_usage;i++)

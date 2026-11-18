@@ -8190,7 +8190,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "0a6ef9f174b6e903036c1a64ee9e6ea4967f60963bc12f00de97283748002e29",
+      "sha256": "54bf9432ad5f3ae67dc116913fbb7747068bc8ee6f27716535004d1b48b3a5e4",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8436,7 +8436,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "e4740acce11de0ff2cde1f5fb38e8ffb0e73c0638cc2c2780eba9616b50219e2",
+      "sha256": "01577ee7140f77920e85c817dd5bafdb69771f25dd150f61a99154af1ae460c7",
       "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
@@ -8978,7 +8978,7 @@
       "path": "psp/src/stage_grind_facade_residency.inc",
       "kind": "portable_implementation",
       "review": "Optional prepared geometry/texture cache reader; no embedded game assets.",
-      "sha256": "5720c1b0b15586eeca677de01d85a5686cc64615484d0a0a155bdc78caae7e7a"
+      "sha256": "70a4fc4a1acd4853e7f36557696665ae6e2a5d1236a13affe70b92d7c5a34c17"
     },
     {
       "path": "psp/src/collision_subpatch.h",

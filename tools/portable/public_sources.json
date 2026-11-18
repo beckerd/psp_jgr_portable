@@ -1067,9 +1067,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "0a6ef9f174b6e903036c1a64ee9e6ea4967f60963bc12f00de97283748002e29",
+      "sha256": "54bf9432ad5f3ae67dc116913fbb7747068bc8ee6f27716535004d1b48b3a5e4",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 116167
+      "bytes": 116191
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1078,9 +1078,9 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "e4740acce11de0ff2cde1f5fb38e8ffb0e73c0638cc2c2780eba9616b50219e2",
+      "sha256": "01577ee7140f77920e85c817dd5bafdb69771f25dd150f61a99154af1ae460c7",
       "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
-      "bytes": 41157
+      "bytes": 41256
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1566,9 +1566,9 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "0f272948db4693614635141e96251ead9791128c45d3c918e23b60cb1bb41c48",
+      "sha256": "62522fdf2133e568d18d347587b569f2375db0275bb4d5b223bc76a6624f5187",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 36241
+      "bytes": 36160
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1835,6 +1835,18 @@
       "bytes": 4323
     },
     {
+      "path": "tools/portable/grind_opaque_materials.py",
+      "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
+      "bytes": 5612,
+      "sha256": "eaea588869813ad40762777506002548e95db9dd0ed8b258d77f86b262cae3c1"
+    },
+    {
+      "path": "tools/portable/grind_opaque_shells.py",
+      "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
+      "bytes": 8679,
+      "sha256": "68315a5dfa7460d670a5fff0cc957f9eac7459cd2569640508e29c3ef0561e04"
+    },
+    {
       "path": "tools/portable/grind_sign_atlas.py",
       "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
       "bytes": 3191,
@@ -2013,8 +2025,8 @@
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 17211,
-      "sha256": "ef40885b5c2564dce10bd950e1b03cb80b9dadeaea8c93ff8f326d1dd5c1e4ee"
+      "bytes": 18405,
+      "sha256": "ec30282f92d52c85594cc509e09d3029dddf15ab8eabff260b35aca61031d68e"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
@@ -2308,7 +2320,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "9bb9619597df55112243d1509f7bb4bb5db17478b026e2d684e4acb9659d073b",
+      "sha256": "467fc11145d9d2138a39965819c2b6fc219d1dc3c12e5c4a823f5e1f71d5851c",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 524654
     },
@@ -2510,14 +2522,26 @@
     {
       "path": "tools/portable/test_grind_far_assets.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 20840,
-      "sha256": "51340221f132e9a23b8bc9aeddd958df91a75fb8d923de25bae58a0bbf46016a"
+      "bytes": 28875,
+      "sha256": "43b8206232be03597bbfb1b6dc772199cc5053327ce406b11788f87a108c329f"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
       "sha256": "65664e79c95cd07a998650cf04b68dd22578b36b0c583718c02de903d9009a29",
       "bytes": 10294
+    },
+    {
+      "path": "tools/portable/test_grind_opaque_materials.py",
+      "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
+      "bytes": 2669,
+      "sha256": "5e32ed59ee0b7963c32142e252a4d99766420d07e7bcbbda9981c37f67f16f26"
+    },
+    {
+      "path": "tools/portable/test_grind_opaque_shells.py",
+      "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
+      "bytes": 3485,
+      "sha256": "37a67071f5b7ac490fcebd73cc21df5dae6f564adabcbff253d9aa8df7f53a58"
     },
     {
       "path": "tools/portable/test_grind_sign_optimize.py",
