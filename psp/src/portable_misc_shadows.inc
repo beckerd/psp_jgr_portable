@@ -2,15 +2,17 @@
    converter preserves instancing: transform node geometry once, retain
    the original sector/placement records and their independent TRS. */
 #include "portable_shadow_data.h"
+#include "portable_shadow_proxy_bake.h"
 static int shadow_player_source(Misc *m,JgrDisc *d,unsigned slot)
 {
  JgrDiscFile archive;memset(m,0,sizeof *m);m->disc=d;
  unsigned entry=slot*2+(slot>=8?2:0);
  return jgr_disc_find(d,"1ST_READ.BIN",&m->exe)||jgr_disc_find(d,"JETRADIO/PLAYER.AFS",&archive)||jgr_disc_afs(d,&archive,entry,&m->data)?-1:0;
 }
-static int player_shadows(JgrDisc *d,FILE *out)
+static int player_shadows(JgrDisc *d,FILE *out,int bake_proxy)
 {
  Shadows *s=calloc(1,sizeof *s);if(!s)return -1;unsigned ranges[16][2];int result=-1;
+ unsigned char *bank=NULL;
  for(unsigned slot=0;slot<16;slot++) {
   if(shadow_player_source(&s->source,d,slot)||mw(&s->source,0)!=0x59414c50u)goto done;
   unsigned end=mw(&s->source,8),root=0,body=0,objects=0;
@@ -28,19 +30,23 @@ static int player_shadows(JgrDisc *d,FILE *out)
  }
  unsigned on=32+16*8,ov=on+s->count*60,oi=ov+s->nv*12;
  unsigned head[7]={s->count,s->nv,s->ni,on,ov,oi,oi+s->ni*2};
- if(fwrite("PSH1",1,4,out)!=4)goto done;
- for(unsigned i=0;i<7;i++)if(mword(out,head[i]))goto done;
- for(unsigned i=0;i<16;i++)if(mword(out,ranges[i][0])||mword(out,ranges[i][1]))goto done;
- for(unsigned i=0;i<s->count;i++)if(fwrite(s->nodes[i].row,1,60,out)!=60)goto done;
+ bank=malloc(head[6]);if(!bank)goto done;
+ memcpy(bank,"PSH1",4);
+ for(unsigned i=0;i<7;i++)mput(bank+4+i*4,head[i]);
+ for(unsigned i=0;i<16;i++){mput(bank+32+i*8,ranges[i][0]);mput(bank+36+i*8,ranges[i][1]);}
+ for(unsigned i=0;i<s->count;i++)memcpy(bank+on+i*60,s->nodes[i].row,60);
+ unsigned offset=ov;
  for(unsigned part=0;part<2;part++)for(unsigned slot=0;slot<16;slot++) {
   if(shadow_player_source(&s->source,d,slot))goto done;
   for(unsigned i=ranges[slot][0];i<ranges[slot][0]+ranges[slot][1];i++) {
    const ShadowNode *n=s->nodes+i;unsigned bytes=part?n->ni*2:n->nv*12;
-   if(bytes&&mcopy(&s->source,part?n->indices:n->vertices,bytes,out))goto done;
+   if(bytes&&mread(&s->source,part?n->indices:n->vertices,bank+offset,bytes))goto done;
+   offset+=bytes;
   }
  }
- result=0;
-done:free(s);return result;
+ if(offset==head[6])
+  result=bake_proxy?jgr_shadow_proxy_bake(bank,offset,out):(fwrite(bank,1,offset,out)==offset?0:-1);
+done:free(bank);free(s);return result;
 }
 typedef struct {Misc *source;float (*vertices)[3];uint16_t *indices;unsigned nv,ni;} CityShadowBuild;
 static int city_shadow_mesh(const JgrModelNode *node,const double matrix[16],unsigned ordinal,int parent,void *opaque)

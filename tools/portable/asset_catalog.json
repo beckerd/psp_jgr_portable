@@ -5500,6 +5500,12 @@
       "crc32": 1403363912
     },
     {
+      "path": "playershadowproxy.bin",
+      "bytes": 58748,
+      "sha256": "4f779e8461ad1f7d6c43da20fada0daa87105d5c3d5ab98192fc29b3ab271124",
+      "crc32": 2892977352
+    },
+    {
       "path": "playershadows.bin",
       "bytes": 61274,
       "sha256": "5baa331a1b1c22497b586596b3da3ea8c76feacd43047fcf5f09f3a193f5f828",

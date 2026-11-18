@@ -37,15 +37,15 @@ PSP adaptation
 --------------
 level_shadow.c owns and validates the installed data, applies source sector
 culling, poses the proxies, and supplies closed volumes to the renderer.
-Gameplay uses a reduced casting proxy derived from the installed PLAY bank
-at load time. The 20-node animation hierarchy is retained, while adjoining
-geometry is joined into ten closed pieces: torso, head and neck, two upper
+Asset preparation builds a reduced casting proxy from each PLAY rig and
+writes all 16 to playershadowproxy.bin. Each level loads the finished shapes
+and checks their binding to playershadows.bin. The 20-node animation hierarchy
+drives ten closed pieces covering the torso, head and neck, two upper
 arms, two forearms and hands, two thighs, and two lower legs and skates.
 Combo uses nine pieces because his authored right arm is the boombox.
 Vertices retain their original bone bindings, including the hands, head,
 and skates. This deliberately simplifies the shadow silhouette; the visible
-character model and its animation are unchanged. Installed source assets
-and the native converter identity remain unchanged.
+character model uses its original animation.
 
 level_shadow_draw.c uses signed depth-fail stencil counting in an 8888
 framebuffer, followed by fixed-factor darkening. Overlapping volumes form a
@@ -90,19 +90,17 @@ wholly inside use the original direct indexed path.
 
 Assets and cost
 ---------------
-playershadows.bin: 61,274 bytes (all 16 proxies).
-shadows1.bin: 50,280 bytes; shadows2.bin: 78,432 bytes;
-shadows5.bin: 25,792 bytes; shadows3/4/6.bin: 48 bytes each.
-Total added install data: 215,922 bytes. Each loaded level keeps its city
-bank plus the shared proxy bank, at most 139,706 bytes of asset data.
-Load-time topology preprocessing adds 13,636 bytes: 320 node ranges and
-3,692 ordered triangles, three bytes per triangle. Asset data plus these
-tables peaks at 153,342 bytes, excluding allocator overhead. No additional
-installed files are needed. Signed strip decoding, static index validation
-and winding selection are done once at load. The per-frame builder retains
-the original facing tests, active adjacency rules, face order, degenerates
-and near-plane behavior; back-face scratch stores triangle IDs instead of
-copying all three indices.
+playershadows.bin holds 61,274 bytes of original PLAY data. The 58,748-byte
+playershadowproxy.bin stores 159 pieces, 1,878 vertex bindings and 3,120
+triangles across the 16 skaters. The desktop packager also bakes this file
+when staging an older prepared pack. A fresh disc install builds it once
+during asset conversion. Both paths use portable_shadow_proxy_bake.c.
+
+The city banks use 50,280 bytes for stage 1, 78,432 for stage 2, 25,792
+for stage 5 and 48 each for stages 3, 4 and 6. During gameplay the Media
+Engine reads the loaded proxy allocation, including the saved bone bindings
+and face normals. The LEVEL_SHADOW_LOAD log records the elapsed time for
+loading and publishing the shadow assets in microseconds.
 The renderer also uses packet metadata, stack scratch, and transient GU
 arena storage. Asset size is not a measure of rendering time.
 

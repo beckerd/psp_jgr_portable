@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "2b777a49b18e6f20ea33479188f9c43d5f524ac5305b6fceb1bd18760c1199ca",
+      "sha256": "e5ea0a80f83f2258a8855206ee70791244ba55b9874f58509cc04bdfa67e7afd",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 561680
+      "bytes": 561852
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1196,9 +1196,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "8b9a45beae5b819f9532ae85ffbfb7da5ed18fb983d6d1cc367e9596fe6df31d",
+      "sha256": "6276b5f9a5a06b8edcac65df31f1e1ba258b05e5fd8f2f384bced397e2b2f8dd",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 25537
+      "bytes": 26229
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -1403,9 +1403,9 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "7a4a20ffe55b09038d630feac00a4fbe6cc57edf14cf9283a67769ac6fb77c29",
+      "sha256": "d97109e07a114de0142402f174739d1c2210045990a5bbf875cf60b04b962082",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 13203
+      "bytes": 18958
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1587,9 +1587,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "bba51ff1d3369afe2ac8b462b7da69a9c47f6eb19c969ee8bf76ac4134d544e8",
+      "sha256": "5f16fdd8804e2c9caa156869801c6651acee858103df37fb2c6b5ac4689c9f38",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 350485
+      "bytes": 350669
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -1741,7 +1741,7 @@
     },
     {
       "path": "tools/portable/build_install_probe.py",
-      "sha256": "cd8b2a75a7e5658b3ef017fc47a0a923614afb58ef6faa770202c1d5532d13cf",
+      "sha256": "594a038b80c733f8b1cce7f7b5961fba49758b57c3cbc98fbda26e6858873dcc",
       "review": "Builds the native installer probe, including optional warning-image conversion."
     },
     {
@@ -1903,9 +1903,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "770459dc0885885d75b399fa69c80dc5cbdc1293369466805b098539cf1a3bc4",
+      "sha256": "6dcacddde91588893a440ae4db1e829488396d4ea8b074f9fb214648bac58d79",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 16359
+      "bytes": 16215
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -1914,7 +1914,7 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "sha256": "8af4d37f9a4088e036a9878ba53c13895f7eecd9a92dd834060920a5d9019c04",
+      "sha256": "3b47784c1ea98baa8511f8683355239fd8680000a00c7c9252a8518bb3e9f63a",
       "review": "Source-format recipes for miscellaneous native asset converters."
     },
     {
@@ -1952,9 +1952,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "1d081837b7891e4f40a9f01b40e9fbfa629d9a412d620691ebc726ea38ad03b4",
+      "sha256": "f75604cbbd85273321b3b9669f752e13915b21284aa26b72fbee2e61d7581d75",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 47369
+      "bytes": 47801
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2008,7 +2008,7 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "982170c00383c2494307ee3b1ac2ab07335eeadbfd6b23416a9890e605e8ec3d",
+      "sha256": "5f38ffa133bb10e22c142d210adbcdf88bba1eb3827ac5ccee8cfd72081f67ee",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
@@ -2047,7 +2047,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "a1845693e3bbf802a6e38b9b1d36ab1c33423a3bb7c8615372d4764ec19fec46",
+      "sha256": "de2a9d2f3db8ad46c1510185718bdf0538461d23c0ade3386f517376e51cee4f",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2325,9 +2325,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "742db1aad3d12650c2cc60cca7880b7b67c91f8145ece2fce806357c498202ec",
+      "sha256": "a0b4f87718814ab92b48fd504a6565351f4e45211e200cb3d79043382ec63395",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 529783
+      "bytes": 530665
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2579,7 +2579,7 @@
     },
     {
       "path": "tools/portable/test_misc.py",
-      "sha256": "938986689b9dcbb6588571d08908ff6fe77fecb05ff769f6129e89b9bcb81cf9",
+      "sha256": "48ee4da6a3da261114bd6a1518b563cf73ce5e95c922a3f49d347c590d3ee782",
       "review": "Tests miscellaneous native serializers, invalid requests, and optional source-disc parity."
     },
     {
@@ -2645,7 +2645,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "368e0ad8d7f57ee83f0893b62939618442be02d261c065a0fce2d7ed0c5f9d6b",
+      "sha256": "564ab7d10e7b0afa1bf76e9a9a4235f443452a107c8d465f59720452df65ab3c",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {

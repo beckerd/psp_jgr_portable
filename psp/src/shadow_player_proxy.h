@@ -6,6 +6,7 @@
 #define SHADOW_PROXY_VERTICES 32u
 #define SHADOW_PROXY_FACES 60u
 #define SHADOW_PROXY_BRIDGE 255u
+#define SHADOW_PROXY_MAX_BYTES (96u*1024u)
 typedef struct {uint16_t vertex;unsigned char bone,pad;} ShadowProxyVertex;
 typedef struct {uint16_t vertex,triangle;unsigned char nv,nt,pad[2];} ShadowProxyPiece;
 typedef struct {

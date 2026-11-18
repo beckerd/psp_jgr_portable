@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import shutil
+import subprocess
 import tempfile
 import zlib
 import re
@@ -89,6 +90,15 @@ def identity_from_catalog(catalog, path, replay_profile='original', native_ident
     return {'files': len(rows), 'replay_profile': replay_profile, 'manifest_crc32': '%08x' % (zlib.crc32(manifest) & 0xffffffff)}
 
 
+def bake_player_shadow_proxy(source, output):
+    baker_source = Path(__file__).resolve().parents[2] / 'psp/src/portable_shadow_proxy_bake.c'
+    with tempfile.TemporaryDirectory(prefix='jgr-shadow-baker-') as work:
+        baker = Path(work) / 'bake'
+        subprocess.run(['cc', '-std=gnu99', '-O2', '-ffp-contract=off', '-DJGR_SHADOW_PROXY_BAKE_CLI',
+                        str(baker_source), '-lm', '-o', str(baker)], check=True)
+        subprocess.run([str(baker), str(source), str(output)], check=True)
+
+
 def stage_assets(source, catalog, destination, identity=None, reference=False):
     if destination.exists():
         raise ValueError('Destination must not exist: ' + str(destination))
@@ -109,13 +119,20 @@ def stage_assets(source, catalog, destination, identity=None, reference=False):
             src, dst = source / name, temporary / name
             if not reference and not src.resolve().is_relative_to(source.resolve()):
                 raise ValueError('Asset escapes generated root: ' + name)
-            size, sha, crc = checksums(src)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if name == 'playershadowproxy.bin' and not src.exists():
+                bank = source / 'playershadows.bin'
+                if not reference and not bank.resolve().is_relative_to(source.resolve()):
+                    raise ValueError('Player shadow bank escapes generated root')
+                bake_player_shadow_proxy(bank, dst)
+                size, sha, crc = checksums(dst)
+            else:
+                size, sha, crc = checksums(src)
+                shutil.copyfile(src, dst)
+                if checksums(dst) != (size, sha, crc):
+                    raise ValueError('Copy verification failed: ' + name)
             if row.get('bytes') != size or row.get('sha256') != sha:
                 raise ValueError('Asset differs from catalog: ' + name)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
-            if checksums(dst) != (size, sha, crc):
-                raise ValueError('Copy verification failed: ' + name)
             output.append({'path': name, 'bytes': size, 'sha256': sha, 'crc32': crc})
         manifest = asset_manifest(output)
         (temporary / MANIFEST_NAME).write_bytes(manifest)

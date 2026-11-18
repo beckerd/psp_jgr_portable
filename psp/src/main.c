@@ -2528,13 +2528,17 @@ static void level_load(Level *L, int id, const Mission *m)
     runtime_log("GRIND_FAR_CITY prepared=%d\n",prepared_city);
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
+     jgr_loading_poll();
+     unsigned shadow_started=sceKernelGetSystemTimeLow();
      int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
      if(!shadow_result)shadow_frame_publish_assets(&L->shadows);
      unsigned proxy_pieces=0;
      if(L->shadows.proxy)for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)proxy_pieces+=L->shadows.proxy->count[i];
-     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u\n",id,shadow_result,
+     runtime_log("LEVEL_SHADOW_LOAD stage=%d result=%d city_bytes=%u player_bytes=%u topology_bytes=%u proxy_pieces=%u proxy_vertices=%u proxy_triangles=%u load_us=%u\n",id,shadow_result,
          L->shadows.city?L->shadows.city->size:0,L->shadows.player?L->shadows.player->size:0,L->shadows.topology_bytes,
-         proxy_pieces,L->shadows.proxy?L->shadows.proxy->vertices:0,L->shadows.proxy?L->shadows.proxy->triangles:0);
+         proxy_pieces,L->shadows.proxy?L->shadows.proxy->vertices:0,L->shadows.proxy?L->shadows.proxy->triangles:0,
+         sceKernelGetSystemTimeLow()-shadow_started);
+     jgr_loading_poll();
      if(shadow_result){L->campaign_error=8;loading_end();return;}}
     if(id!=4 && (L->err || L->hferr)) {
         L->campaign_error=8;

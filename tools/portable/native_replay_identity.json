@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "07541727",
+  "baseline_manifest_crc32": "ea7139e2",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "4371ee5dd9040ab51d6b95057ba9f829640c40eedb2bd149a8770b50def6a237",
+  "generator_sha256": "8105a4b266ef228ade9792f70c42add1b8ea64b55ac82931bd4a2e603e736598",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
@@ -504,11 +504,11 @@
     "psp/src/portable_install.h": "0a4d295a2366e2d202b96677a28e293f8565c4633265bc63f0ca0b6f8e1b8d56",
     "psp/src/portable_launcher.c": "fcac0e2010a1f7c9b603b0c76e5ad5db977877a2832e9b79524c38c9fe2fe21b",
     "psp/src/portable_mesh_lod.h": "fd60c6318c1ecb397fc266a0998a998494b7af95db91219f87377459b64d70d7",
-    "psp/src/portable_misc.c": "a4e277b83ed556492e6a939d5c99af3f2a22973797e7a37f3dc1583981b264b4",
+    "psp/src/portable_misc.c": "fe9f8d8735539e7930dacd24b58b6a4cb837781ca0105a36d6a553f99a3c0724",
     "psp/src/portable_misc.h": "d4231ac82b3fe443938343cde0ece0ba5eeb72cd6fd47cdf316fb427e1b7baf1",
     "psp/src/portable_misc_extra.inc": "9a317687274643435ddf807e058c572118668b5f1764bc24fb758a6cdee3d143",
     "psp/src/portable_misc_final.inc": "696968357578f1c8444f1503ade6765e9309879c5f03421051ca07e8f63de04d",
-    "psp/src/portable_misc_shadows.inc": "b1c2758995a0d8bc37e0c7075cc916e87d4fb11454fbbec94f522da6945e5cb1",
+    "psp/src/portable_misc_shadows.inc": "d072090259963bb902d8277a75e093bc935688bae3dc06d19e5258a7042009e1",
     "psp/src/portable_mission_cast.c": "78d215d7bad52fb359a7fa5723a00535983cb47fff4010c3f1611be8541a50ef",
     "psp/src/portable_mission_cast.h": "8b97ac76912b5bfbc9a7b24beedac0f953d9dc4a32de133e9860d811c951b719",
     "psp/src/portable_mission_convert.c": "4675b0954902db037217ac2998e8b6050f8e4948df73a7fbfb6a6c91c2f162a0",
@@ -593,6 +593,8 @@
     "psp/src/portable_setup_me.c": "0c7c48a2f7487eb4d3905611f3015d719dd4f3d32f4226a2a7b67bc6e850ed73",
     "psp/src/portable_setup_me.h": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e",
     "psp/src/portable_shadow_data.h": "8fc5d77a00dac96ec10e3cf1ea88966041aaaabc08926cf8d084adb271127466",
+    "psp/src/portable_shadow_proxy_bake.c": "de8a84c2ad04c567d9f44e3289ed84509ad7a69a2e4e280bf50edba8f17c9b91",
+    "psp/src/portable_shadow_proxy_bake.h": "d782bee7d095e377e628a09beb33bfb2f28e1284c1128e56ad3f9905ea81dafb",
     "psp/src/portable_stage.c": "0182cfeb2eb2cec18a9fe81de806672d20b73653ae93f1084750d37e477c22a2",
     "psp/src/portable_stage.h": "622f1261b4fe133f53196a63f310df5b10d0d1e921c3e9108169fdcc89bc173c",
     "psp/src/portable_stage_derived.c": "2791f00ae58e2a7e90fd6d0aa0dde77a60d6aa5139d55adb7c9d9de18e8cb185",
@@ -644,6 +646,8 @@
     "psp/src/scene_njs_cel.inc": "24fe6349083d9ae698838d0544b2c04f1a1562b5c4e8fc1aeb8978989b3f75ea",
     "psp/src/set_collision.h": "68962f66332fb29676c164e0de0571f3e132a3c5de1094cd2d9a1e08157c0498",
     "psp/src/setup_module.h": "8f148ec491cd5237024cf6553d6e757cab321dba9bc32814974f6a711ae872fd",
+    "psp/src/shadow_player_proxy.h": "1e3e3f37f91336269a9375ae5878f262f136261e5a4f8f0e0849dbc7e10ca339",
+    "psp/src/shadow_proxy_disk.h": "fc817ebaf1256c82bb389d06a21c1252ddeceaeb34b7a61db24fd90074eb2e5f",
     "psp/src/skatefx.h": "b8f86fa3e633ecb1a84f80739bdd2f2f49de17f44a72fd8bcaa17c554fca8341",
     "psp/src/skatefx.inc": "eb45d12acf900dc6700baa1838b5c7450c740e0168ff97ddc95be33bf5d7838a",
     "psp/src/small_spray.h": "4807b49742fbca24b2f66aaedcd81c19b73c355f051ff7c036378b110ecc80db",
@@ -750,7 +754,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "ed1fb9c02af5452a76c855e02080d697e99b27f79b22ad35bf658a0a351dfc13",
+    "receipt_sha256": "519989428b8761b0960d945d937fe1c69b79cc898cfbfd0f5899e325e3f75ca5",
     "target": "psp"
   }
 }

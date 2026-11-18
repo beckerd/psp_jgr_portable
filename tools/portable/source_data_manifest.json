@@ -2561,7 +2561,7 @@
       "path": "psp/src/level_shadow.c",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "d8e454b894e0a4240a1997041f294f00b839d76ca4e50fcde6ebddd90d1e0dc2"
+      "sha256": "1f2013e8ea2d7a5692115d5cc2e06dd7ab90843941596b93cbe28d1e3259f1fb"
     },
     {
       "path": "psp/src/level_shadow.h",
@@ -3798,7 +3798,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "61fdc9ba86db2cb7710c34a0826b51cada81cbdf15446d92474e31c1ae4e65c3",
+      "sha256": "9f363374a7f1757cae7375154f9b02dc6218734530a28ec5eca0f894f4684f12",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -3978,7 +3978,7 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "sha256": "a4e277b83ed556492e6a939d5c99af3f2a22973797e7a37f3dc1583981b264b4",
+      "sha256": "fe9f8d8735539e7930dacd24b58b6a4cb837781ca0105a36d6a553f99a3c0724",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4004,7 +4004,7 @@
       "path": "psp/src/portable_misc_shadows.inc",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "b1c2758995a0d8bc37e0c7075cc916e87d4fb11454fbbec94f522da6945e5cb1"
+      "sha256": "d072090259963bb902d8277a75e093bc935688bae3dc06d19e5258a7042009e1"
     },
     {
       "path": "psp/src/portable_mission_cast.c",
@@ -4509,6 +4509,18 @@
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
       "sha256": "8fc5d77a00dac96ec10e3cf1ea88966041aaaabc08926cf8d084adb271127466"
+    },
+    {
+      "path": "psp/src/portable_shadow_proxy_bake.c",
+      "sha256": "de8a84c2ad04c567d9f44e3289ed84509ad7a69a2e4e280bf50edba8f17c9b91",
+      "kind": "portable_implementation",
+      "review": "Builds skinned shadow hulls from the supplied player bank and serializes portable records during asset preparation."
+    },
+    {
+      "path": "psp/src/portable_shadow_proxy_bake.h",
+      "sha256": "d782bee7d095e377e628a09beb33bfb2f28e1284c1128e56ad3f9905ea81dafb",
+      "kind": "portable_implementation",
+      "review": "Declares the player shadow asset preparation interface."
     },
     {
       "path": "psp/src/portable_stage.c",
@@ -5355,6 +5367,12 @@
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
       "sha256": "b0058e134db88bcd36a99e086d3f7b30d0908299f2d837149e1bd04fe5444c24"
+    },
+    {
+      "path": "psp/src/shadow_proxy_disk.h",
+      "sha256": "fc817ebaf1256c82bb389d06a21c1252ddeceaeb34b7a61db24fd90074eb2e5f",
+      "kind": "portable_implementation",
+      "review": "Defines the source-bound disk format for prepared shadow pieces and their bone bindings."
     },
     {
       "path": "psp/src/shadow_topology.h",
@@ -8990,7 +9008,7 @@
       "path": "psp/src/shadow_player_proxy.h",
       "kind": "portable_implementation",
       "review": "Bounded animated shadow simplification and batching; no embedded game assets.",
-      "sha256": "13a5c67a12dbc577a6178b0b1286c355c896ba62dff50f7bf2d8986e8d7eb001"
+      "sha256": "1e3e3f37f91336269a9375ae5878f262f136261e5a4f8f0e0849dbc7e10ca339"
     },
     {
       "path": "psp/src/graffiti_texture_size.h",

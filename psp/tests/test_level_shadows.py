@@ -1,5 +1,6 @@
 """Exercise actual shadow adapter commands and hostile asset boundaries."""
 from pathlib import Path
+import hashlib
 import os
 import struct
 import subprocess
@@ -8,6 +9,8 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
+# Counts, pieces, bindings, faces and normals from the former runtime builder.
+AUTHORED_PROXY_SHA256='7ec1997f9558830c3905312e8e74065ed32c2f040fee1f21f12166864275fcf0'
 VERTICES=((-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1))
 INDICES=(0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5)
 
@@ -24,6 +27,30 @@ def assets():
     player+=vertices*16+strips*16
     assert len(city)==304 and len(player)==4192
     return city,player
+
+def play_skeletons():
+    """An authored-skeleton-shaped fixture that exercises all ten hull groups."""
+    parents=(-1,0,1,2,3,1,5,6,1,8,9,10,9,12,13,14,9,16,17,18)
+    ranges=bytearray()
+    nodes=bytearray()
+    vertices=bytearray()
+    indices=bytearray()
+    strips=b''.join(struct.pack('<4h',3,*INDICES[i:i+3]) for i in range(0,36,3))
+    for model in range(16):
+        ranges+=struct.pack('<2I',model*len(parents),len(parents))
+        for bone,parent in enumerate(parents):
+            nv,ni,ns=(8,48,12) if bone else (0,0,0)
+            nodes+=struct.pack('<hH3f3i3f5I',parent,0,0,0,0,0,0,0,1,1,1,
+                               len(vertices)//12,nv,len(indices)//2,ni,ns)
+            if bone:
+                vertices+=b''.join(struct.pack('<3f',x*(1+model/16),y,z) for x,y,z in VERTICES)
+                indices+=strips
+    node_offset=32+len(ranges)
+    vertex_offset=node_offset+len(nodes)
+    index_offset=vertex_offset+len(vertices)
+    return (struct.pack('<4s7I',b'PSH1',len(nodes)//60,len(vertices)//12,len(indices)//2,
+                        node_offset,vertex_offset,index_offset,index_offset+len(indices))+
+            ranges+nodes+vertices+indices)
 
 class LevelShadows(unittest.TestCase):
     @classmethod
@@ -57,6 +84,15 @@ class LevelShadows(unittest.TestCase):
         subprocess.run(command[:-1]+[str(cls.cost_exe),'-DJGR_FPS_SUMMARY=1','-DJGR_SHADOW_COST=1','psp/src/shadow_cost.c'],
                        cwd=ROOT,check=True,capture_output=True,text=True)
         cls.city,cls.player=assets();(cls.work/'city').write_bytes(cls.city);(cls.work/'player').write_bytes(cls.player)
+        cls.baker=cls.work/'bake'
+        subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-DJGR_SHADOW_PROXY_BAKE_CLI',
+                        '-Ipsp/src','psp/src/portable_shadow_proxy_bake.c','-lm','-o',str(cls.baker)],
+                       cwd=ROOT,check=True)
+        if prepared:=os.environ.get('JGR_TEST_ASSETS'):
+            cls.prepared_player=cls.work/'prepared'/'playershadows.bin'
+            cls.prepared_player.parent.mkdir()
+            cls.prepared_player.write_bytes((Path(prepared)/'playershadows.bin').read_bytes())
+            subprocess.run([cls.baker,cls.prepared_player,cls.prepared_player.with_name('playershadowproxy.bin')],check=True)
 
     @classmethod
     def tearDownClass(cls):cls.temp.cleanup()
@@ -91,6 +127,73 @@ class LevelShadows(unittest.TestCase):
                               cwd=ROOT,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('checks passed',result.stdout)
+
+    def proxy_bytes(self,city,player,stage=1,expected_status=0,exe=None):
+        result=subprocess.run([exe or self.proxy_exe,'--proxy-bytes',city,player,str(stage)],capture_output=True)
+        self.assertEqual(result.returncode,expected_status,result.stderr.decode())
+        return result.stdout
+
+    def test_baked_bank_roundtrip_and_boundaries(self):
+        directory=self.work/'baked_fixture'
+        directory.mkdir()
+        city=self.work/'city'
+        player=directory/'playershadows.bin'
+        proxy=directory/'playershadowproxy.bin'
+        player.write_bytes(play_skeletons())
+        self.assertEqual(self.proxy_bytes(city,player),b'')
+        subprocess.run([self.baker,player,proxy],check=True)
+        encoded=proxy.read_bytes()
+        geometry=self.proxy_bytes(city,player)
+        self.assertEqual(geometry[:16],bytes([10])*16)
+        self.assertEqual(hashlib.sha256(geometry).hexdigest(),
+                         '07956ccf17fa352c5d28ff96faeb49008f86e0a90d479d9a01a431b11e7493f6')
+        subprocess.run([self.baker,player,proxy],check=True)
+        self.assertEqual(encoded,proxy.read_bytes())
+
+        # Structural faults whose outer file size is still correct.
+        _,_,_,nv,nt=struct.unpack_from('<4s4I',encoded)
+        pieces=20+16
+        vertices=pieces+16*10*8
+        faces=vertices+nv*4
+        normal_bones=faces+nt*3
+        normals=normal_bones+nt
+        for offset,fmt,value in [(0,'4s',b'BAD!'),(4,'I',len(encoded)-1),(12,'I',0xffffffff),
+                                 (20,'B',11),(pieces,'H',1),(vertices,'H',65535),
+                                 (vertices+2,'B',254),(faces,'B',255),(normal_bones,'B',254),
+                                 (normals,'I',0x7f800000)]:
+            with self.subTest(offset=offset):
+                bad=bytearray(encoded)
+                struct.pack_into('<'+fmt,bad,offset,value)
+                proxy.write_bytes(bad)
+                self.proxy_bytes(city,player,expected_status=1)
+        for size in (0,19,vertices-1,len(encoded)-1):
+            with self.subTest(size=size):
+                proxy.write_bytes(encoded[:size])
+                self.proxy_bytes(city,player,expected_status=1)
+        # Source-only debug rendering ignores the sidecar.
+        self.assertEqual(self.proxy_bytes(city,player,exe=self.exe),b'')
+        proxy.write_bytes(encoded)
+        other=bytearray(player.read_bytes())
+        struct.pack_into('<f',other,struct.unpack_from('<I',other,20)[0],-.875)
+        player.write_bytes(other)
+        self.proxy_bytes(city,player,expected_status=1)
+        proxy.unlink()
+        self.assertEqual(self.proxy_bytes(city,player),b'')
+
+        # A failed rebuild must preserve the previous usable output.
+        proxy.write_bytes(encoded)
+        for bad_source in (other[:159],self.player):
+            player.write_bytes(bad_source)
+            result=subprocess.run([self.baker,player,proxy],capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(encoded,proxy.read_bytes())
+
+    def test_baked_geometry_for_all_authored_characters(self):
+        prepared=os.environ.get('JGR_TEST_ASSETS')
+        if not prepared:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        geometry=self.proxy_bytes(Path(prepared)/'shadows6.bin',self.prepared_player,6)
+        self.assertEqual(sum(geometry[:16]),159)
+        self.assertEqual(hashlib.sha256(geometry).hexdigest(),AUTHORED_PROXY_SHA256)
     def test_prepared_city_banks_preserve_original_geometry(self):
         assets=os.environ.get('JGR_TEST_ASSETS')
         if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
@@ -147,9 +250,13 @@ class LevelShadows(unittest.TestCase):
         from test_misc import Misc
         Misc.setUpClass()
         try:
-            for name in ['playershadows.bin']+[f'shadows{i}.bin' for i in range(1,7)]:
-                self.assertEqual(Misc.lib.convert(os.fsencode(gdi),name.encode(),os.fsencode(self.work/name)),0)
-            for stage in range(1,7):self.run_probe(self.work/f'shadows{stage}.bin',self.work/'playershadows.bin',stage,1)
+            disc_banks=self.work/'disc_banks'
+            disc_banks.mkdir()
+            for name in ['playershadows.bin','playershadowproxy.bin']+[f'shadows{i}.bin' for i in range(1,7)]:
+                self.assertEqual(Misc.lib.convert(os.fsencode(gdi),name.encode(),os.fsencode(disc_banks/name)),0)
+            for stage in range(1,7):self.run_probe(disc_banks/f'shadows{stage}.bin',disc_banks/'playershadows.bin',stage,1)
+            geometry=self.proxy_bytes(disc_banks/'shadows6.bin',disc_banks/'playershadows.bin',6)
+            self.assertEqual(hashlib.sha256(geometry).hexdigest(),AUTHORED_PROXY_SHA256)
         finally:Misc.tearDownClass()
 
     def test_all_16_authored_animated_proxies(self):
@@ -164,7 +271,7 @@ class LevelShadows(unittest.TestCase):
             '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
             cwd=ROOT,check=True,capture_output=True,text=True)
         report=os.environ.get('JGR_TEST_SHADOW_REPORT')
-        args=[str(exe),str(Path(assets)/'shadows6.bin'),str(Path(assets)/'playershadows.bin'),str(Path(assets)/'chars.jgc')]
+        args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player),str(Path(assets)/'chars.jgc')]
         if report:args.append(report)
         result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
@@ -186,7 +293,7 @@ class LevelShadows(unittest.TestCase):
                 'psp/tests/shadow_player_screen.c','psp/src/charpose.c','psp/src/shadow_frame_packet.c',
                 '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
                 cwd=ROOT,check=True,capture_output=True,text=True)
-            args=[str(exe),str(Path(assets)/'shadows6.bin'),str(Path(assets)/'playershadows.bin')]
+            args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player)]
             if not source:args.append(str(Path(assets)/'chars.jgc'))
             result=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=120)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)

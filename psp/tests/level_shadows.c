@@ -389,6 +389,21 @@ static void captured(void *context,const float (*v)[3],unsigned nv,const uint16_
 }
 int main(int argc,char **argv)
 {
+    if(argc==5 && !strcmp(argv[1],"--proxy-bytes")) {
+        LevelShadow s;
+        if(level_shadow_load(&s,argv[2],argv[3],atoi(argv[4])))return 1;
+        const ShadowPlayerProxy *p=s.proxy;
+        if(p) {
+            fwrite(p->count,1,sizeof p->count,stdout);
+            fwrite(p->pieces,1,sizeof p->pieces,stdout);
+            fwrite(p->vertex,sizeof *p->vertex,p->vertices,stdout);
+            fwrite(p->triangle,sizeof *p->triangle,p->triangles,stdout);
+            fwrite(p->normal_bone,sizeof *p->normal_bone,p->triangles,stdout);
+            fwrite(p->normal,sizeof *p->normal,p->triangles,stdout);
+        }
+        level_shadow_free(&s);
+        return ferror(stdout)!=0;
+    }
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
     assert(argc==3);raster();replay_restore();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST

@@ -2139,8 +2139,8 @@
     },
     {
       "path": "psp/src/level_shadow.c",
-      "bytes": 31374,
-      "sha256": "d8e454b894e0a4240a1997041f294f00b839d76ca4e50fcde6ebddd90d1e0dc2"
+      "bytes": 26940,
+      "sha256": "1f2013e8ea2d7a5692115d5cc2e06dd7ab90843941596b93cbe28d1e3259f1fb"
     },
     {
       "path": "psp/src/level_shadow.h",
@@ -2179,8 +2179,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 561680,
-      "sha256": "2b777a49b18e6f20ea33479188f9c43d5f524ac5305b6fceb1bd18760c1199ca"
+      "bytes": 561852,
+      "sha256": "e5ea0a80f83f2258a8855206ee70791244ba55b9874f58509cc04bdfa67e7afd"
     },
     {
       "path": "psp/src/me.c",
@@ -2580,7 +2580,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 257,
-      "sha256": "61fdc9ba86db2cb7710c34a0826b51cada81cbdf15446d92474e31c1ae4e65c3"
+      "sha256": "9f363374a7f1757cae7375154f9b02dc6218734530a28ec5eca0f894f4684f12"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -2729,8 +2729,8 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "bytes": 8329,
-      "sha256": "a4e277b83ed556492e6a939d5c99af3f2a22973797e7a37f3dc1583981b264b4"
+      "bytes": 8444,
+      "sha256": "fe9f8d8735539e7930dacd24b58b6a4cb837781ca0105a36d6a553f99a3c0724"
     },
     {
       "path": "psp/src/portable_misc.h",
@@ -2749,8 +2749,8 @@
     },
     {
       "path": "psp/src/portable_misc_shadows.inc",
-      "bytes": 8133,
-      "sha256": "b1c2758995a0d8bc37e0c7075cc916e87d4fb11454fbbec94f522da6945e5cb1"
+      "bytes": 8394,
+      "sha256": "d072090259963bb902d8277a75e093bc935688bae3dc06d19e5258a7042009e1"
     },
     {
       "path": "psp/src/portable_mission_cast.c",
@@ -3166,6 +3166,16 @@
       "path": "psp/src/portable_shadow_data.h",
       "bytes": 1035,
       "sha256": "8fc5d77a00dac96ec10e3cf1ea88966041aaaabc08926cf8d084adb271127466"
+    },
+    {
+      "path": "psp/src/portable_shadow_proxy_bake.c",
+      "bytes": 13926,
+      "sha256": "de8a84c2ad04c567d9f44e3289ed84509ad7a69a2e4e280bf50edba8f17c9b91"
+    },
+    {
+      "path": "psp/src/portable_shadow_proxy_bake.h",
+      "bytes": 262,
+      "sha256": "d782bee7d095e377e628a09beb33bfb2f28e1284c1128e56ad3f9905ea81dafb"
     },
     {
       "path": "psp/src/portable_stage.c",
@@ -3699,8 +3709,13 @@
     },
     {
       "path": "psp/src/shadow_player_proxy.h",
-      "bytes": 818,
-      "sha256": "13a5c67a12dbc577a6178b0b1286c355c896ba62dff50f7bf2d8986e8d7eb001"
+      "bytes": 861,
+      "sha256": "1e3e3f37f91336269a9375ae5878f262f136261e5a4f8f0e0849dbc7e10ca339"
+    },
+    {
+      "path": "psp/src/shadow_proxy_disk.h",
+      "bytes": 918,
+      "sha256": "fc817ebaf1256c82bb389d06a21c1252ddeceaeb34b7a61db24fd90074eb2e5f"
     },
     {
       "path": "psp/src/shadow_topology.h",
@@ -6374,8 +6389,8 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "bytes": 25537,
-      "sha256": "8b9a45beae5b819f9532ae85ffbfb7da5ed18fb983d6d1cc367e9596fe6df31d"
+      "bytes": 26229,
+      "sha256": "6276b5f9a5a06b8edcac65df31f1e1ba258b05e5fd8f2f384bced397e2b2f8dd"
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -6734,8 +6749,8 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "bytes": 13203,
-      "sha256": "7a4a20ffe55b09038d630feac00a4fbe6cc57edf14cf9283a67769ac6fb77c29"
+      "bytes": 18958,
+      "sha256": "d97109e07a114de0142402f174739d1c2210045990a5bbf875cf60b04b962082"
     },
     {
       "path": "psp/tests/test_list2d.py",
@@ -6939,8 +6954,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 350485,
-      "sha256": "bba51ff1d3369afe2ac8b462b7da69a9c47f6eb19c969ee8bf76ac4134d544e8"
+      "bytes": 350669,
+      "sha256": "5f16fdd8804e2c9caa156869801c6651acee858103df37fb2c6b5ac4689c9f38"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -7089,8 +7104,8 @@
     },
     {
       "path": "tools/portable/build_install_probe.py",
-      "bytes": 2675,
-      "sha256": "cd8b2a75a7e5658b3ef017fc47a0a923614afb58ef6faa770202c1d5532d13cf"
+      "bytes": 2340,
+      "sha256": "594a038b80c733f8b1cce7f7b5961fba49758b57c3cbc98fbda26e6858873dcc"
     },
     {
       "path": "tools/portable/build_loadexec_probe.py",
@@ -7239,8 +7254,8 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "bytes": 16359,
-      "sha256": "770459dc0885885d75b399fa69c80dc5cbdc1293369466805b098539cf1a3bc4"
+      "bytes": 16215,
+      "sha256": "6dcacddde91588893a440ae4db1e829488396d4ea8b074f9fb214648bac58d79"
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -7249,8 +7264,8 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "bytes": 621,
-      "sha256": "8af4d37f9a4088e036a9878ba53c13895f7eecd9a92dd834060920a5d9019c04"
+      "bytes": 644,
+      "sha256": "3b47784c1ea98baa8511f8683355239fd8680000a00c7c9252a8518bb3e9f63a"
     },
     {
       "path": "tools/portable/mission_sets.json",
@@ -7279,8 +7294,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "bytes": 47369,
-      "sha256": "1d081837b7891e4f40a9f01b40e9fbfa629d9a412d620691ebc726ea38ad03b4"
+      "bytes": 47801,
+      "sha256": "f75604cbbd85273321b3b9669f752e13915b21284aa26b72fbee2e61d7581d75"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -7334,8 +7349,8 @@
     },
     {
       "path": "tools/portable/package.py",
-      "bytes": 16116,
-      "sha256": "982170c00383c2494307ee3b1ac2ab07335eeadbfd6b23416a9890e605e8ec3d"
+      "bytes": 17074,
+      "sha256": "5f38ffa133bb10e22c142d210adbcdf88bba1eb3827ac5ccee8cfd72081f67ee"
     },
     {
       "path": "tools/portable/patches/flycast-fast-forward.patch",
@@ -7639,8 +7654,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 529783,
-      "sha256": "742db1aad3d12650c2cc60cca7880b7b67c91f8145ece2fce806357c498202ec"
+      "bytes": 530665,
+      "sha256": "a0b4f87718814ab92b48fd504a6565351f4e45211e200cb3d79043382ec63395"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -7879,8 +7894,8 @@
     },
     {
       "path": "tools/portable/test_misc.py",
-      "bytes": 2323,
-      "sha256": "938986689b9dcbb6588571d08908ff6fe77fecb05ff769f6129e89b9bcb81cf9"
+      "bytes": 2352,
+      "sha256": "48ee4da6a3da261114bd6a1518b563cf73ce5e95c922a3f49d347c590d3ee782"
     },
     {
       "path": "tools/portable/test_mission_cast.py",
@@ -7939,8 +7954,8 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "bytes": 87173,
-      "sha256": "368e0ad8d7f57ee83f0893b62939618442be02d261c065a0fce2d7ed0c5f9d6b"
+      "bytes": 90645,
+      "sha256": "564ab7d10e7b0afa1bf76e9a9a4235f443452a107c8d465f59720452df65ab3c"
     },
     {
       "path": "tools/portable/test_native_pose.py",

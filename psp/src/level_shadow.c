@@ -3,6 +3,8 @@
 #include "source_shadow.h"
 #include "shadow_topology.h"
 #include "shadow_cost.h"
+#include "portable_assets.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,140 +23,85 @@ static int finite_values(const float *v,unsigned n)
 {for(unsigned i=0;i<n;i++)if(!isfinite(v[i]) || fabsf(v[i])>1e7f)return 0;return 1;}
 
 #if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
-/* Incremental hull of at most 32 authored points, once at load. The small
-   tetrahedron seed and every outward face are checked before use. No frame
-   allocates memory or constructs a hull. Skin bindings remain per vertex. */
-typedef struct {float point[32][3];ShadowProxyVertex bind[32];unsigned char faces[60][3];unsigned nv,nt;} ProxyHull;
-static double proxy_side(const ProxyHull *h,const unsigned char f[3],const float p[3])
+#include "shadow_proxy_disk.h"
+
+static int shadow_proxy_valid(const LevelShadow *s,const ShadowPlayerProxy *p)
 {
-    const float *a=h->point[f[0]],*b=h->point[f[1]],*c=h->point[f[2]];
-    double ab[3],ac[3],ap[3];for(unsigned k=0;k<3;k++){ab[k]=(double)b[k]-a[k];ac[k]=(double)c[k]-a[k];ap[k]=(double)p[k]-a[k];}
-    return (ab[1]*ac[2]-ab[2]*ac[1])*ap[0]+(ab[2]*ac[0]-ab[0]*ac[2])*ap[1]+(ab[0]*ac[1]-ab[1]*ac[0])*ap[2];
-}
-static int proxy_hull(ProxyHull *h)
-{
-    if(h->nv<4||h->nv>32)return 0;
-    unsigned seed[4]={0,0,0,0};double best=0;
-    for(unsigned i=1;i<h->nv;i++){double d=0;for(unsigned k=0;k<3;k++){double e=(double)h->point[i][k]-h->point[0][k];d+=e*e;}if(d>best){best=d;seed[1]=i;}}
-    if(best<1e-10)return 0;
-    best=0;
-    for(unsigned i=0;i<h->nv;i++) {
-        double a[3],b[3],d=0;for(unsigned k=0;k<3;k++){a[k]=(double)h->point[seed[1]][k]-h->point[0][k];b[k]=(double)h->point[i][k]-h->point[0][k];}
-        for(unsigned k=0;k<3;k++){double e=a[(k+1)%3]*b[(k+2)%3]-a[(k+2)%3]*b[(k+1)%3];d+=e*e;}if(d>best){best=d;seed[2]=i;}
-    }
-    if(best<1e-10)return 0;
-    unsigned char face[3]={0,(unsigned char)seed[1],(unsigned char)seed[2]};best=0;
-    for(unsigned i=0;i<h->nv;i++){double d=fabs(proxy_side(h,face,h->point[i]));if(d>best){best=d;seed[3]=i;}}
-    if(best<1e-8)return 0;
-    float inside[3];for(unsigned k=0;k<3;k++){inside[k]=0;for(unsigned i=0;i<4;i++)inside[k]+=h->point[seed[i]][k]*.25f;}
-    h->nt=0;
-    for(unsigned omit=0;omit<4;omit++) {
-        unsigned char *f=h->faces[h->nt++];unsigned at=0;for(unsigned j=0;j<4;j++)if(j!=omit)f[at++]=(unsigned char)seed[j];
-        if(proxy_side(h,f,inside)>0){unsigned char t=f[1];f[1]=f[2];f[2]=t;}
-    }
-    for(unsigned i=0;i<h->nv;i++) {
-        unsigned char edges[180][2];unsigned ne=0,out=0;
-        for(unsigned j=0;j<h->nt;j++) {
-            unsigned char *f=h->faces[j];
-            if(proxy_side(h,f,h->point[i])<=1e-7){memcpy(h->faces[out++],f,3);continue;}
-            for(unsigned k=0;k<3;k++) {
-                unsigned a=f[k],b=f[(k+1)%3],e;
-                for(e=0;e<ne;e++)if(edges[e][0]==b&&edges[e][1]==a)break;
-                if(e<ne){memcpy(edges[e],edges[--ne],2);}
-                else {if(ne>=180)return 0;edges[ne][0]=(unsigned char)a;edges[ne++][1]=(unsigned char)b;}
+    unsigned vertex=0,triangle=0;
+    for(unsigned model=0;model<SHADOW_PLAYER_MODELS;model++) {
+        unsigned first=s->ranges[model][0],bones=s->ranges[model][1];
+        if(p->count[model]<8 || p->count[model]>SHADOW_PROXY_PIECES)return 0;
+        for(unsigned j=0;j<p->count[model];j++) {
+            const ShadowProxyPiece *piece=&p->pieces[model][j];
+            if(piece->vertex!=vertex || piece->triangle!=triangle ||
+               piece->nv<4 || piece->nv>SHADOW_PROXY_VERTICES || piece->nv>p->vertices-vertex ||
+               piece->nt!=2*piece->nv-4 || piece->nt>p->triangles-triangle)return 0;
+            const ShadowProxyVertex *bindings=p->vertex+vertex;
+            for(unsigned k=0;k<piece->nv;k++) {
+                if(bindings[k].bone>=bones)return 0;
+                const ShadowPlayerNode *bone=&s->nodes[first+bindings[k].bone];
+                if(bindings[k].vertex<bone->v0 || bindings[k].vertex-bone->v0>=bone->nv)return 0;
             }
-        }
-        if(out+ne>60)return 0;
-        for(unsigned e=0;e<ne;e++){h->faces[out][0]=edges[e][0];h->faces[out][1]=edges[e][1];h->faces[out++][2]=(unsigned char)i;}
-        h->nt=out;
-    }
-    /* Reject a degenerate/nonmanifold result, including same-directed edges.
-       Also ensure the hull still encloses every authored input point. */
-    unsigned char used[32]={0};unsigned n=0;
-    for(unsigned j=0;j<h->nt;j++) {
-        const unsigned char *f=h->faces[j];if(proxy_side(h,f,inside)>=-1e-9)return 0;
-        for(unsigned i=0;i<h->nv;i++)if(proxy_side(h,f,h->point[i])>2e-6)return 0;
-        for(unsigned k=0;k<3;k++) {
-            unsigned a=f[k],b=f[(k+1)%3],reverse=0,same=0;
-            for(unsigned t=0;t<h->nt;t++)for(unsigned e=0;e<3;e++){const unsigned char *q=h->faces[t];reverse+=q[e]==b&&q[(e+1)%3]==a;same+=q[e]==a&&q[(e+1)%3]==b;}
-            if(reverse!=1||same!=1)return 0;
-            used[a]=1;
-        }
-    }
-    unsigned char map[32];
-    for(unsigned i=0;i<h->nv;i++)if(used[i]){map[i]=(unsigned char)n;memcpy(h->point[n],h->point[i],12);h->bind[n++]=h->bind[i];}
-    if(n<4||h->nt!=2*n-4)return 0;
-    for(unsigned j=0;j<h->nt;j++)for(unsigned k=0;k<3;k++)h->faces[j][k]=map[h->faces[j][k]];
-    h->nv=n;return 1;
-}
-static const unsigned char proxy_groups[10][3]={{1,8,9},{10,11,255},{2,255,255},{3,4,255},{5,255,255},{6,7,255},{12,13,255},{14,15,255},{16,17,255},{18,19,255}};
-static int proxy_group(const LevelShadow *s,unsigned first,unsigned group,const float matrices[20][16],ProxyHull *h)
-{
-    memset(h,0,sizeof *h);
-    for(unsigned g=0;g<3&&proxy_groups[group][g]!=255;g++) {
-        unsigned j=proxy_groups[group][g];const ShadowPlayerNode *b=s->nodes+first+j;
-        if(b->nv>32-h->nv)return 0;
-        for(unsigned i=0;i<b->nv;i++) {
-            unsigned at=h->nv++;h->bind[at].vertex=(uint16_t)(b->v0+i);h->bind[at].bone=(unsigned char)j;
-            const float *m=matrices[j],*v=s->vertices[b->v0+i];
-            for(unsigned k=0;k<3;k++)h->point[at][k]=m[k*4]*v[0]+m[k*4+1]*v[1]+m[k*4+2]*v[2]+m[k*4+3];
-        }
-    }
-    return !h->nv||proxy_hull(h);
-}
-static ShadowPlayerProxy *shadow_proxy_build(const LevelShadow *s)
-{
-    static const signed char parent[20]={-1,0,1,2,3,1,5,6,1,8,9,10,9,12,13,14,9,16,17,18};
-    /* Recognise the gameplay PLAY skeleton, leaving other/synthetic banks on
-       the source path. Combo's three empty right-arm nodes produce 9 pieces. */
-    for(unsigned m=0;m<16;m++) {
-        unsigned first=s->ranges[m][0];if(s->ranges[m][1]!=20)return NULL;
-        for(unsigned j=0;j<20;j++)if(s->nodes[first+j].parent!=parent[j])return NULL;
-        if(s->nodes[first].nv)return NULL;
-    }
-    unsigned vertices=0,triangles=0;ShadowPlayerProxy *p=NULL;
-    for(unsigned pass=0;pass<2;pass++) {
-        unsigned vo=0,to=0;
-        for(unsigned m=0;m<16;m++) {
-            unsigned first=s->ranges[m][0],count=0,source_vertices=0,source_triangles=0,mv=0,mt=0;float matrices[20][16];
-            for(unsigned j=0;j<20;j++) {
-                const ShadowPlayerNode *b=s->nodes+first+j;float local[16];int angles[3];
-                memcpy(angles,b->angle,sizeof angles);
-                chars_local_matrix(local,b->eval,b->position,angles,b->scale);
-                if(b->parent<0)memcpy(matrices[j],local,sizeof local);
-                else chars_affine_multiply_distinct(matrices[j],matrices[b->parent],local);
-                source_vertices+=b->nv;source_triangles+=s->topology[first+j].count;
+            for(unsigned k=0;k<piece->nt;k++) {
+                const unsigned char *face=p->triangle[triangle+k];
+                if(face[0]>=piece->nv || face[1]>=piece->nv || face[2]>=piece->nv ||
+                   face[0]==face[1] || face[1]==face[2] || face[2]==face[0])return 0;
+                unsigned bone=bindings[face[0]].bone;
+                if(bindings[face[1]].bone!=bone || bindings[face[2]].bone!=bone)bone=SHADOW_PROXY_BRIDGE;
+                if(p->normal_bone[triangle+k]!=bone)return 0;
             }
-            for(unsigned g=0;g<10;g++) {
-                ProxyHull h;if(!proxy_group(s,first,g,matrices,&h))goto failed;if(!h.nv)continue;
-                if(pass) {
-                    ShadowProxyPiece *q=&p->pieces[m][count];q->vertex=(uint16_t)vo;q->triangle=(uint16_t)to;q->nv=(unsigned char)h.nv;q->nt=(unsigned char)h.nt;
-                    memcpy(p->vertex+vo,h.bind,h.nv*sizeof *h.bind);memcpy(p->triangle+to,h.faces,h.nt*sizeof *h.faces);
-                    for(unsigned t=0;t<h.nt;t++) {
-                        const unsigned char *f=h.faces[t];unsigned bone=h.bind[f[0]].bone;
-                        p->normal_bone[to+t]=bone==h.bind[f[1]].bone&&bone==h.bind[f[2]].bone?(unsigned char)bone:255;
-                        if(p->normal_bone[to+t]!=255) {
-                            const float *a=s->vertices[h.bind[f[0]].vertex],*b=s->vertices[h.bind[f[1]].vertex],*c=s->vertices[h.bind[f[2]].vertex];float ab[3],bc[3];
-                            for(unsigned k=0;k<3;k++){ab[k]=b[k]-a[k];bc[k]=c[k]-b[k];}
-                            for(unsigned k=0;k<3;k++)p->normal[to+t][k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
-                        }
-                    }
-                }
-                vo+=h.nv;to+=h.nt;mv+=h.nv;mt+=h.nt;count++;
-            }
-            if(count<8||count>10||mv>=source_vertices||mt>=source_triangles)goto failed;
-            if(pass)p->count[m]=(unsigned char)count;
+            vertex+=piece->nv;
+            triangle+=piece->nt;
         }
-        if(!pass) {
-            vertices=vo;triangles=to;
-            size_t bytes=sizeof *p+vertices*sizeof *p->vertex+triangles*(sizeof *p->triangle+sizeof *p->normal_bone+sizeof *p->normal);
-            if(vertices>65535||triangles>65535||bytes>96*1024)goto failed;
-            p=calloc(1,bytes);if(!p)return NULL;p->bytes=(unsigned)bytes;p->vertices=vertices;p->triangles=triangles;
-            p->vertex=(void *)(p+1);p->triangle=(void *)(p->vertex+vertices);p->normal_bone=(void *)(p->triangle+triangles);p->normal=(void *)(p->normal_bone+triangles);
-        }else if(vo!=vertices||to!=triangles)goto failed;
+    }
+    return vertex==p->vertices && triangle==p->triangles &&
+           finite_values((const float *)p->normal,3*triangle);
+}
+
+static ShadowPlayerProxy *shadow_proxy_read(FILE *file,const LevelShadow *s)
+{
+    ShadowProxyDiskHeader header;
+    if(fread(&header,1,sizeof header,file)!=sizeof header || memcmp(header.magic,"SPX1",4) ||
+       header.vertices>SHADOW_PLAYER_MODELS*SHADOW_PROXY_PIECES*SHADOW_PROXY_VERTICES ||
+       header.triangles>SHADOW_PLAYER_MODELS*SHADOW_PROXY_PIECES*SHADOW_PROXY_FACES)return NULL;
+    size_t payload=header.vertices*sizeof(ShadowProxyVertex)+header.triangles*(3+1+3*sizeof(float));
+    if(header.size!=sizeof header+payload || sizeof(ShadowPlayerProxy)+payload>SHADOW_PROXY_MAX_BYTES ||
+       header.source_hash!=shadow_proxy_source_hash(s->player_image,s->player->size))return NULL;
+
+    /* Keep all borrowed ME pointers in the single cache-published allocation. */
+    ShadowPlayerProxy *p=malloc(sizeof *p+payload);
+    if(!p)return NULL;
+    p->bytes=sizeof *p+payload;
+    p->vertices=header.vertices;
+    p->triangles=header.triangles;
+    memcpy(p->count,header.count,sizeof p->count);
+    memcpy(p->pieces,header.pieces,sizeof p->pieces);
+    p->vertex=(void *)(p+1);
+    p->triangle=(void *)(p->vertex+p->vertices);
+    p->normal_bone=(void *)(p->triangle+p->triangles);
+    p->normal=(void *)(p->normal_bone+p->triangles);
+    if(fread(p->vertex,1,payload,file)!=payload || fgetc(file)!=EOF || ferror(file) ||
+       !shadow_proxy_valid(s,p)) {
+        free(p);
+        return NULL;
     }
     return p;
-failed:free(p);return NULL;
+}
+
+static int shadow_proxy_load(LevelShadow *s,const char *players)
+{
+    char path[JGR_PORTABLE_PATH_MAX];
+    const char name[]="playershadowproxy.bin";
+    const char *slash=strrchr(players,'/');
+    size_t dir=slash?(size_t)(slash+1-players):0;
+    if(dir+sizeof name>sizeof path)return -1;
+    memcpy(path,players,dir);
+    memcpy(path+dir,name,sizeof name);
+    FILE *file=fopen(path,"rb");
+    if(!file)return errno==ENOENT ? 0:-1;
+    s->proxy=shadow_proxy_read(file,s);
+    fclose(file);
+    return s->proxy ? 0:-1;
 }
 
 #endif
@@ -229,6 +176,15 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         }
     }
     if(node!=b->nodes||vertex!=b->vertices||index!=b->indices||!finite_values(&s->vertices[0][0],vertex*3))goto invalid;
+#if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
+    if(shadow_proxy_load(s,players))goto invalid;
+    if(s->proxy) {
+        free(s->topology);
+        s->topology=NULL;
+        s->topology_bytes=s->proxy->bytes;
+        return 0;
+    }
+#endif
     /* Decode signed strips only once. Three bytes retain every triangle's
        ordered vertices/edges, including duplicate and degenerate faces.
        Active adjacency still depends on this frame's light-facing tests. */
@@ -251,14 +207,6 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         }
     }
     s->topology_bytes=b->nodes*sizeof *s->topology+triangles*(sizeof *s->triangles+sizeof *s->normals);
-#if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
-    s->proxy=shadow_proxy_build(s);
-    if(s->proxy) {
-        free(s->topology);free(s->triangles);free(s->normals);
-        s->topology=NULL;s->triangles=NULL;s->normals=NULL;
-        s->topology_bytes=s->proxy->bytes;
-    }
-#endif
     return 0;
 invalid:level_shadow_free(s);return -1;
 }

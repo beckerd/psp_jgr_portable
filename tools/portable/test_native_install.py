@@ -200,7 +200,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
  free(s.recipe_keys);if(fclose(s.plan))result=-4;return result;
 }
 ''')
-        sources=['portable_startup_cache','portable_startup_warning','portable_copy_worker','portable_disc','portable_convert','portable_resources','portable_misc','portable_hardware','portable_mission_convert','portable_tables','portable_tables_cached','portable_mission_cast','portable_scene_convert','portable_graffiti_convert','portable_grind_convert','portable_roster_convert','portable_bubble','portable_people_convert',
+        sources=['portable_startup_cache','portable_startup_warning','portable_copy_worker','portable_disc','portable_convert','portable_resources','portable_misc','portable_shadow_proxy_bake','portable_hardware','portable_mission_convert','portable_tables','portable_tables_cached','portable_mission_cast','portable_scene_convert','portable_graffiti_convert','portable_grind_convert','portable_roster_convert','portable_bubble','portable_people_convert',
                  'portable_models','portable_models_jobs','portable_models_colors','portable_models_pack','portable_scratch','portable_indexed','portable_world_convert','portable_stage','portable_stage_pack','portable_stage_derived','portable_stage_props']
         sources.extend(p.stem for p in sorted((ROOT/'psp/src').glob('portable_replay*.c')))
         command=['cc','-shared','-pthread','-fPIC','-O2','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off','-DJGR_INSTALL_TESTING','-DJGR_DISC_TESTING','-DJGR_MODELS_STATS=1','-DJGR_INSTALL_WORK_STATS=1','-Ipsp/src',str(bridge)]

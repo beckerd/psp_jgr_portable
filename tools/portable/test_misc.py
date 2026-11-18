@@ -18,7 +18,7 @@ int convert(const char *gdi,const char *name,const char *out){JgrDisc *d=0;char 
  if(jgr_disc_open(&d,gdi,error,sizeof error))return -1;FILE *f=fopen(out,"wb");int r=f?jgr_misc_convert(d,name,f):-1;
  if(f&&fclose(f))r=-1;jgr_disc_close(d);return r;}
 ''')
-  subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-Wall','-Wextra','-Werror','-shared','-fPIC','-I'+str(ROOT/'psp/src'),str(bridge),*[str(ROOT/'psp/src'/(n+'.c')) for n in ('portable_misc','portable_hardware','portable_models','portable_disc','portable_convert')],'-lm','-o',str(cls.work/'native.so')],check=True)
+  subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-Wall','-Wextra','-Werror','-shared','-fPIC','-I'+str(ROOT/'psp/src'),str(bridge),*[str(ROOT/'psp/src'/(n+'.c')) for n in ('portable_misc','portable_shadow_proxy_bake','portable_hardware','portable_models','portable_disc','portable_convert')],'-lm','-o',str(cls.work/'native.so')],check=True)
   cls.lib=C.CDLL(str(cls.work/'native.so'));cls.lib.convert.argtypes=[C.c_char_p]*3;cls.lib.jgr_misc_known.argtypes=[C.c_char_p]
  @classmethod
  def tearDownClass(cls):cls.temp.cleanup()
