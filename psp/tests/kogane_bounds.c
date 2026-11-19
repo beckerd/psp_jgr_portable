@@ -70,6 +70,68 @@ static void synthetic_checks(void)
     float planes[6][4]={{0,0,0,-100}};assert(chars_bind_bound_visible(&b,planes,0));
 }
 #ifndef JGR_KOGANE_FIXTURE_NO_MAIN
+#if JGR_SAVINGS_PROBE
+static unsigned fixture_savings_mode;
+unsigned savings_probe_mode(void){return fixture_savings_mode;}
+#endif
+
+static void check_window_openings(KoganeHouse *h,const char *zones)
+{
+    const float eye[3]={-337,280,618},forward[3]={0,0,-1};
+    const float outside[6][4]={{1,0,0,-1000}};
+    unsigned windows=0;
+    assert(!kogane_house_needs_window_openings(NULL,eye,forward,NULL,NULL,NULL));
+    activate(h,zones,89);
+    for(unsigned i=0;i<HOUSE_COUNT;i++) {
+        const HousePlacement *p=house_placements+i;
+        if(!h->objects[i].active)continue;
+        /* Admit this placement only. A steep view disables the pickup
+           wedge while retaining the original task circle. */
+        ObjectView view={.valid=1,.fy=1,.cx=p->position[0],.cz=p->position[2],.radius2=1.f};
+        int window=house_types[p->type].type==18 && p->sector==86;
+        HouseObject *o=h->objects+i;
+        o->state=(HouseState){.mirror=1};
+        chars_frame_begin();
+        assert(kogane_house_needs_window_openings(h,eye,forward,outside,&view,&view)==window);
+        /* Screening an intact window by its mesh bounds still leaves the
+           opening visible. The masonry is selected at building granularity. */
+        if(window)assert(!h->draw_count);
+        chars_frame_end();
+        if(!window)continue;
+        windows++;
+        unsigned frames=house_types[p->type].frames;
+        o->state.contact=1;
+        assert(house_state_tick(&o->state,18,frames,0,0) && o->state.phase==1);
+        for(unsigned phase=1;phase<=2;phase++) {
+            HouseState before=o->state;
+            chars_frame_begin();
+            assert(kogane_house_needs_window_openings(h,eye,forward,NULL,&view,&view));
+            assert(h->draw_count==1 && h->draw_order[0]==i);
+            assert(!memcmp(&before,&o->state,sizeof before));
+            chars_frame_end();
+            if(phase==1) {
+                for(unsigned f=0;f<frames;f++)house_state_tick(&o->state,18,frames,0,0);
+                assert(o->state.phase==2);
+            }
+        }
+    }
+    assert(windows==6);
+    ObjectView distant={.valid=1,.fy=1,.cx=5000,.cz=5000,.radius2=1.f};
+    chars_frame_begin();assert(!kogane_house_needs_window_openings(h,eye,forward,NULL,&distant,&distant));
+    chars_frame_end();
+    activate(h,zones,1);
+    chars_frame_begin();assert(!kogane_house_needs_window_openings(h,eye,forward,NULL,NULL,NULL));
+    chars_frame_end();
+    activate(h,zones,89);
+#if JGR_SAVINGS_PROBE
+    fixture_savings_mode=SAVINGS_NO_HOUSES;
+    chars_frame_begin();assert(!kogane_house_needs_window_openings(h,eye,forward,NULL,NULL,NULL));
+    chars_frame_end();fixture_savings_mode=SAVINGS_NORMAL;
+#endif
+    chars_frame_begin();
+    assert(kogane_house_needs_window_openings(h,eye,forward,NULL,NULL,NULL));chars_frame_end();
+}
+
 int main(int argc,char **argv)
 {
     house_cadence_enabled=0;
@@ -89,6 +151,7 @@ int main(int argc,char **argv)
             check_bound(&h->models,p->type*2+lod,o->root,o->bind_bound+lod);
         }
     }
+    check_window_openings(h,argv[3]);
     unsigned total_before=0,total_after=0,rejected=0;
     for(unsigned frame=0;frame<240;frame++) {
         /* First view uses the upper-area capture's eye/heading. Sweep moving

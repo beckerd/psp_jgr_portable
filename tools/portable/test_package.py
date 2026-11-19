@@ -226,7 +226,17 @@ class StarterTests(unittest.TestCase):
         self.assertEqual((self.destination / 'data/setup/background.jbg').stat().st_size, 261144)
         self.assertFalse((self.destination / 'data/assets').exists())
 
-    def test_packaged_artwork_requires_explicit_opt_in_again(self):
+    def test_default_build_artwork_is_preserved_without_options(self):
+        from build_device_setup import with_artwork
+        root = Path(__file__).resolve().parents[2]
+        data, _ = with_artwork(self.data, root/'icon/ICON0.png', root/'icon/PIC1.png')
+        (self.build / 'EBOOT.PBP').write_bytes(data)
+        (self.build / '.setup/build-receipt.json').write_text(json.dumps({
+            'eboot_sha256': hashlib.sha256(data).hexdigest(), 'bundle': self.bundle}))
+        self.package()
+        self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), data)
+
+    def test_custom_artwork_requires_explicit_opt_in_again(self):
         from build_device_setup import with_artwork
         icon = self.root / 'icon.png'
         Image.new('RGB', (144, 80)).save(icon)

@@ -22,9 +22,29 @@ FORBIDDEN_SUFFIXES = {'.bin', '.gdi', '.cdi', '.chd', '.afs', '.adx', '.png',
 # This is an exact identity exception, not permission for game-disc artwork,
 # other PNGs, or replacements. Normal reviewed_files binding still applies.
 PROJECT_ARTWORK = {
+    'icon/ICON0.png': '8d258ff3b66e3fba137180c119e8249fcd9dc2fb37fdf677994a85d212a3dc28',
+    'icon/PIC1.png': 'be859e9b194b8fe440f297e0d6271cabd3ba1b5aa78ab74d312aaeeba5d005b0',
+}
+# Older EBOOTs may carry the artwork from the initial release.
+_PREVIOUS_XMB_ARTWORK = {
     'icon/ICON0.png': '6958841a6c9ee93bb36d84332456c1bd774d858a5148bd1a324a9846dfb5ac31',
     'icon/PIC1.png': 'a0989ceaf1a38e702870583e4a4642289707e806041efdffc6ce78d1190caec3',
 }
+
+
+def check_xmb_artwork(data, offsets, replace_icon=False, replace_background=False):
+    """Check the XMB slots of a PBP whose section offsets are already validated."""
+    if any(offsets[i] != offsets[i + 1] for i in (2, 3, 5)):
+        raise ValueError('Executable contains unreviewed XMB artwork or sound')
+    for i, name, replacing in ((1, 'icon/ICON0.png', replace_icon),
+                               (4, 'icon/PIC1.png', replace_background)):
+        if replacing or offsets[i] == offsets[i + 1]:
+            continue
+        digest = hashlib.sha256(data[offsets[i]:offsets[i + 1]]).hexdigest()
+        if digest not in (PROJECT_ARTWORK[name], _PREVIOUS_XMB_ARTWORK[name]):
+            raise ValueError('Executable contains unreviewed XMB artwork in ' + name)
+
+
 # Model-spec texture bindings must read the mapping from the supplied disc.
 # A literal map is decoded asset data even when it has only one texture slot.
 # Limit this classification to public spec files: converter code and synthetic

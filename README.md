@@ -154,7 +154,8 @@ Use `make` instead of `gmake` where GNU make is installed as `make`. Copy the
 built `EBOOT.PBP` to `PSP/GAME/JGR_PORTABLE/` with your supported GDI and all
 its tracks, then follow **Prepare on the PSP** above.
 
-For release packaging with the XMB artwork, install Pillow **11.3.0**.
+The build embeds the project's XMB icon and background from `icon/ICON0.png`
+and `icon/PIC1.png`. Packaging with custom images requires Pillow **11.3.0**.
 Building the optional browser preparer also requires Emscripten **6.0.12**;
 build it from the same checkout as the EBOOT. The
 [build guide](tools/portable/README.md) covers artwork packaging, source and

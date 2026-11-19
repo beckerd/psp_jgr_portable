@@ -1,5 +1,6 @@
 #include "hud_layout.h"
 #include "pause_map.h"
+#include "charanim_scope.h"
 #include "graffiti.h"
 #include "font.h"
 #include <pspgu.h>
@@ -41,10 +42,27 @@ const PauseMapEntry *pause_map_entry(const PauseMap *p)
     if((unsigned)p->stage>=6 || (unsigned)p->layout>=PAUSE_MAP_COUNTS[p->stage])return NULL;
     return &PAUSE_MAPS[p->stage][p->layout];
 }
-int pause_map_load(Chars *b)
+int pause_map_load(Chars *b,const PauseMapEntry *entry)
 {
-    if(chars_load(b,"pausemap.jgc")){chars_free(b);return -1;}
-    if(b->h->n_chars!=25 || b->h->n_tex || b->h->n_motions!=6){chars_free(b);return -1;}
+    enum { model_count=25 };
+    if(!entry)return -4;
+    /* Layout and marker model IDs stay in the source directory. Load the
+       geometry for this pause screen, including markers that blink. */
+    unsigned rows=0;
+    for(unsigned i=0;i<sizeof entry->models/sizeof entry->models[0];i++){
+        int model=entry->models[i];
+        if(model<0)break;
+        if((unsigned)model>=model_count)return -4;
+        rows|=1u<<model;
+    }
+    for(unsigned i=0;i<sizeof PAUSE_MAP_ICONS/sizeof PAUSE_MAP_ICONS[0];i++){
+        unsigned model=(unsigned)PAUSE_MAP_ICONS[i];
+        if(model>=model_count)return -4;
+        rows|=1u<<model;
+    }
+    int error=chars_load_rows(b,"pausemap.jgc",rows);
+    if(error)return error;
+    if(b->h->n_chars!=model_count || b->h->n_tex || b->h->n_motions!=6){chars_free(b);return -4;}
     return 0;
 }
 void pause_map_marker_matrix(const PauseMapEntry *e,const PauseMapMarker *p,float (*sine)(int),float m[16])

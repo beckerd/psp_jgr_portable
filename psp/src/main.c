@@ -1310,6 +1310,7 @@ static int level_prepare_gameplay_resources(Level *L)
         runtime_log("GRAFFITI_ARROWS load=%d models=%u\n",L->tag_arrows_error,L->tag_arrows.h ? L->tag_arrows.h->n_chars:0);
     }
     level_prepare_enemy_resources(L);
+    if(L->house)kogane_house_prepare_windows(L->house);
     return 1;
 }
 static void level_surface_contact(void *ctx,int triangle)
@@ -4055,8 +4056,12 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             gfx_profile_section(GFX_EFFECTS);
             if(garage_ok)garage_cast_shadows(&garage_cast,story,-1,&garage,view);
             gfx_profile_section(GFX_ACTORS);
-            if (garage_ok) garage_cast_draw(&garage_cast,story,&garage);
-            if (garage_ok) garage_pet_draw(&garage_cast,story,&garage);
+            if (garage_ok) {
+                chars_batch_frustum(room_planes);
+                garage_cast_draw(&garage_cast,story,&garage);
+                chars_batch_frustum(NULL);
+                garage_pet_draw(&garage_cast,story,&garage);
+            }
             /* PVR modifier volumes affect the opaque receiver list, not
                a fence already blended over that list. Room alpha is last. */
             gfx_profile_section(GFX_STAGE);
@@ -4457,8 +4462,15 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             gfx_profile_section(GFX_ACTORS);
             if (garage_ok) {
                 if(garage_departure.phase)garage_departure_draw(&garage_departure,&garage);
-                else if(cspecial)garage_cast_draw(&garage_cast,story,&garage);else garage_selection_draw(&garage_cast,story,garage_cast_character(garage_selection_display(&garage_selection)),&garage);
-                if(!cspecial && !garage_departure.phase)garage_pet_draw(&garage_cast,story,&garage);
+                else {
+                    /* During a pan, only a limb may be in view. Cull whole
+                       material batches before skinning the rest of the cast. */
+                    chars_batch_frustum(room_planes);
+                    if(cspecial)garage_cast_draw(&garage_cast,story,&garage);
+                    else garage_selection_draw(&garage_cast,story,garage_cast_character(garage_selection_display(&garage_selection)),&garage);
+                    chars_batch_frustum(NULL);
+                    if(!cspecial)garage_pet_draw(&garage_cast,story,&garage);
+                }
             }
             gfx_profile_section(GFX_STAGE);
             if (garage_ok) garage_room_draw_pass(&garage,garage_departure.phase ? garage_departure.room_frame:garage_cast.room_frame,1,room_planes);
@@ -4625,24 +4637,25 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             /* 03345c selects 03527c for task-6 stage 0 / chapter 4.
                S1M05 is that chapter's original file (its public mid is 32). */
             int practice=L.id==1 && !strcmp(L.mrec->name,"S1M05");
-            if(practice && practice_hud_load(&L.practice_hud)){
-                L.campaign_error=10;runtime_log("HUD original practice assets unavailable\n");continue;
-            }
-            if(!practice){
-            if(!pause_models.h && chars_load(&pause_models,"pausehud.jgc")){
-                L.campaign_error=10;printf("HUD original pause assets unavailable\n");continue;
-            }
-            if(pause_map_load(&L.pause_map_models)){
-                L.campaign_error=10;runtime_log("HUD original pause map assets unavailable\n");continue;
-            }
-            if(!font_real_wide_ready()){
-                if(font_real_load_wide("fontwide.bin")){chars_free(&L.pause_map_models);L.campaign_error=10;continue;}
-                L.pause_map_wide_owned=1;
-            }
-            int area=L.zerr ? 0:zone_area(&L.zones,L.cur_zone);
-            L.pause_map=(PauseMap){.stage=L.id-1,.chapter=L.mrec->mid,.kind=L.mrec->kind,.remaining=L.ms.nreq-L.ms.ntagged};
-            pause_map_select(&L.pause_map,area,&L.gf);
-            if(!pause_map_entry(&L.pause_map)){L.campaign_error=10;runtime_log("HUD invalid source pause map stage=%d chapter=%d area=%d\n",L.id,L.mrec->mid,area);continue;}
+            if(practice){
+                int error=practice_hud_load(&L.practice_hud);
+                if(error)runtime_log("HUD practice pause assets unavailable error=%d\n",error);
+            }else{
+                int error=pause_models.h ? 0:chars_load(&pause_models,"pausehud.jgc");
+                if(error)runtime_log("HUD pause controls unavailable error=%d heap=%u\n",error,(unsigned)mallinfo().fordblks);
+                int area=L.zerr ? 0:zone_area(&L.zones,L.cur_zone);
+                L.pause_map=(PauseMap){.stage=L.id-1,.chapter=L.mrec->mid,.kind=L.mrec->kind,.remaining=L.ms.nreq-L.ms.ntagged};
+                pause_map_select(&L.pause_map,area,&L.gf);
+                const PauseMapEntry *entry=pause_map_entry(&L.pause_map);
+                if(entry){
+                    error=pause_map_load(&L.pause_map_models,entry);
+                    if(error)runtime_log("HUD pause map unavailable stage=%d chapter=%d layout=%d error=%d heap=%u\n",L.id,L.mrec->mid,L.pause_map.layout,error,(unsigned)mallinfo().fordblks);
+                }else runtime_log("HUD invalid pause map entry stage=%d chapter=%d layout=%d area=%d\n",L.id,L.mrec->mid,L.pause_map.layout,area);
+                if(!font_real_wide_ready()){
+                    error=font_real_load_wide("fontwide.bin");
+                    if(error)runtime_log("HUD pause map font unavailable error=%d heap=%u\n",error,(unsigned)mallinfo().fordblks);
+                    else L.pause_map_wide_owned=1;
+                }
             }
             pause_hud_init(&L.pause,pause_volume);memset(&L.pause_wipe,0,sizeof L.pause_wipe);L.pause_tick=0;L.pause_edge=0;
             L.pause.practice=practice;
@@ -4690,7 +4703,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     audio_pause_music(0);L.pause_resume_tick=pl->logic_tick;chars_free(&L.pause_map_models);
                     chars_free(&pause_models);
                     practice_hud_free(&L.practice_hud);
-                    if(L.pause_map_wide_owned){font_real_free_wide();L.pause_map_wide_owned=0;}
+                    /* The resumed gameplay HUD uses this same sheet. */
+                    if(L.pause_map_wide_owned){L.hud_wide_owned=1;L.pause_map_wide_owned=0;}
                 }
                 if(action==2){pause_wipe_init(&L.pause_wipe,0);}
                 /* 033efc waits for child 218 to reach phase 0, then spends
@@ -6216,7 +6230,6 @@ render_bench_redraw:
         if(!L.err) {
             gfx_profile_section(GFX_STAGE);
             FPS_PHASE(FPS_CPU_CITY_PREP);
-            stage_city_profile_begin(&L.st,0);
             if(!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT && !L.zerr) {
                 const Scene *scene=&L.scene.vm;
                 const float *event_forward=scene_frozen && scene->camera.active ? scene->camera.forward:NULL;
@@ -6229,11 +6242,7 @@ render_bench_redraw:
              street_props_set_view(L.street_props,eye,fwd,1.f/proj[0]);}
             stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? savings_probe_city_distance(STAGE_CITY_FORWARD_LIMIT):0.f);
             stage_render_background(&L.st,L.sky.visible);
-            stage_prepare_draw(&L.st,planes,clip,cullmode);
-            stage_city_profile_end();
-            gfx_profile_section(GFX_OTHER);
         }
-        if(!early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
         ObjectView objects;object_view_setup(&objects,L.id,eye,fwd,1.f/proj[0],1.f);
         if(scene_frozen)objects.valid=0;
         /* 0c3498 standard task circle with the 0c3344 wedge, shared by
@@ -6244,6 +6253,21 @@ render_bench_redraw:
          traffic_view_setup(&range_view,&objects,ahead,radius);}
         {float ahead=INFINITY,radius=INFINITY;stage_render_large_circle(&L.st,&ahead,&radius);
          traffic_view_setup(&large_view,&objects,ahead,radius);}
+        if(!L.err){
+            if(L.id==2){
+                gfx_profile_section(GFX_PROPS);
+                FPS_PHASE(FPS_CPU_DRAW+GFX_PROPS);FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
+                int windows=kogane_house_needs_window_openings(L.house,eye,fwd,planes,&objects,&range_view);
+                stage_kogane_window_openings(&L.st,windows);
+                gfx_profile_section(GFX_STAGE);
+                FPS_PHASE(FPS_CPU_CITY_PREP);
+            }
+            stage_city_profile_begin(&L.st,0);
+            stage_prepare_draw(&L.st,planes,clip,cullmode);
+            stage_city_profile_end();
+            gfx_profile_section(GFX_OTHER);
+        }
+        if(!early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
         if(L.house) {
             /* Charge preparation to its prop family too, so moving work
                ahead of city drawing cannot look like a timing saving. */
@@ -6821,7 +6845,7 @@ render_bench_redraw:
                     }
                 }
             }
-            if(!font_real_wide_ready()){
+            if(!L.pause.active && !font_real_wide_ready()){
                 if(font_real_load_wide("fontwide.bin")){L.campaign_error=10;runtime_log("HUD original wide font unavailable scene=%d phase=%d resident=%d heap=%u\n",L.scene.vm.id,L.scene.vm.phase,sceneplay_resident(&L.scene),(unsigned)mallinfo().fordblks);}
                 else L.hud_wide_owned=1;
             }
@@ -7011,7 +7035,8 @@ render_bench_redraw:
             if(L.failure_fade>0)gfx_quad(0,0,480,272,GCOLOR(0,0,0,(int)(255.f*L.failure_fade)));
         }
         if(L.pause.active){
-            if(L.pause.phase>=2 && !L.pause.practice){
+            int draw_map=L.pause.phase>=2 && !L.pause.practice && L.pause_map_models.h;
+            if(draw_map){
                 L.pause_map.clock=L.pause.clock;
                 int capacity=1+L.nrv+L.ngangs*GANG_MAX_MEMBERS+(L.gferr ? 0:L.gf.n);
                 PauseMapMarker *markers=malloc(capacity*sizeof *markers);int n=0;
@@ -7042,13 +7067,28 @@ render_bench_redraw:
             }
             gfx_mode3d();
             if(L.pause.practice)practice_hud_draw(&L.practice_hud,&L.pause,proj,view);
-            else pause_hud_draw(&pause_models,&L.pause,L.id-1,L.mrec && L.mrec->mid!=0,proj,view,L.pause.phase>=2);
+            else pause_hud_draw(&pause_models,&L.pause,L.id-1,L.mrec && L.mrec->mid!=0,proj,view,draw_map);
             gfx_mode2d();
             /* Original text has its own reciprocal depth (-.4). The
                PSP's 2D font pass composites it over the menu panel. */
             if(L.pause.phase>=2){
                 if(L.pause.practice)list2d_draw_hud(&L.practice_hud.lists,0,&L.practice_hud.textures,0,0,HUD_CENTRE);
-                else pause_map_text(&L.pause_map);
+                else if(font_real_wide_ready())pause_map_text(&L.pause_map);
+                if(!L.pause.practice && (!draw_map || !font_real_wide_ready()))
+                    font_draw_center(120,138,1,0xffffffff,draw_map ? "MAP LABELS UNAVAILABLE":"MAP UNAVAILABLE");
+            }
+            if(!(L.pause.practice ? L.practice_hud.models.h:pause_models.h)){
+                unsigned selected=GCOLOR(255,235,80,255);
+                gfx_quad(246,75,215,116,GCOLOR(0,0,0,224));
+                font_draw(257,87,2,0xffffffff,"PAUSED");
+                font_draw(257,112,1,L.pause.selection==0 ? selected:0xffffffff,"CONTINUE");
+                if(L.mrec && L.mrec->mid!=0)
+                    font_draw(335,112,1,L.pause.selection==1 ? selected:0xffffffff,"RETURN TO GARAGE");
+                if(!L.pause.practice){
+                    snprintf(buf,sizeof buf,"MUSIC VOLUME %d OF 16",(int)lroundf(16.f*L.pause.volume));
+                    font_draw(257,138,1,L.pause.selection==5 ? selected:0xffffffff,buf);
+                }
+                font_draw(257,168,1,0xffffffff,"X TO SELECT  START TO RESUME");
             }
             /* Pause hides cans/alerts, not the source health/score/time.
                Their 2D port draws must follow the opaque menu backdrop. */
@@ -7453,7 +7493,7 @@ render_bench_presented:;
                 if(logfd>=0)runtime_log_write(logfd,line,n);
                 runtime_log("PAUSE_MAP stage=%d region=%d layout=%d triangles=%d remaining=%d wide=%d heap=%d\n",
                     L.pause_map.stage,L.pause_map.region,L.pause_map.layout,L.pause_map_models.drawn_tris,L.pause_map.remaining,font_real_wide_ready(),mallinfo().fordblks);
-                if(L.pause.practice)runtime_log("PRACTICE_HUD clock=%d selection=%d models=%u textures=%d lists=%u\n",L.pause.clock,L.pause.selection,L.practice_hud.models.h->n_chars,L.practice_hud.textures.n,L.practice_hud.lists.n);
+                if(L.pause.practice)runtime_log("PRACTICE_HUD clock=%d selection=%d models=%u textures=%d lists=%u\n",L.pause.clock,L.pause.selection,L.practice_hud.models.h ? L.practice_hud.models.h->n_chars:0,L.practice_hud.textures.n,L.practice_hud.lists.n);
             }
             if(changed)printf("PAUSE_HUD ERROR world advanced while paused\n");
         }else if(pausehudtest && pausehud_phase==4 && pl->logic_tick>pausehud_tick+2){

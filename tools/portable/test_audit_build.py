@@ -7,7 +7,7 @@ import struct
 from unittest.mock import patch
 from audit_build import symbols, check_storage, check_setup_storage, source_binding, audit_split, digest, pbp_parts, check_release_config
 import bundle
-from build_device_setup import setup_sources
+from build_device_setup import setup_sources, with_artwork
 
 
 class SetupSourceClosure(unittest.TestCase):
@@ -107,6 +107,19 @@ class AssetStorageAudit(unittest.TestCase):
         for at, value in ((12, 43), (8, 39), (36, len(data))):
             bad = bytearray(data);struct.pack_into('<I', bad, at, value)
             with self.assertRaises(ValueError):pbp_parts(bad)
+
+    def test_pbp_accepts_project_images_only_in_their_xmb_slots(self):
+        root = Path(__file__).resolve().parents[2]
+        data = b'\0PBP' + b'\0'*4 + struct.pack('<8I', 40, 44, 44, 44, 44, 44, 44, 48) + b'SFO!codebundle'
+        packed, _ = with_artwork(data, root/'icon/ICON0.png', root/'icon/PIC1.png')
+        self.assertEqual(pbp_parts(packed), (b'code', b'bundle'))
+        offsets = struct.unpack_from('<8I', packed, 8)
+        for slot in (1, 4):
+            with self.subTest(slot=slot):
+                changed = bytearray(packed)
+                changed[offsets[slot]] ^= 1
+                with self.assertRaisesRegex(ValueError, 'artwork'):
+                    pbp_parts(changed)
 
 
 class SplitAudit(unittest.TestCase):

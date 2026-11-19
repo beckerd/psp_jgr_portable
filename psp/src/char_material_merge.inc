@@ -4,7 +4,7 @@
    separate for per-strip depth sorting; ordered owners may also join them.
    Uses the bank's existing
    storage; temporary compilation buffers are released before returning. */
-static unsigned merge_material_batches(Chars *c,int merge_transparent)
+static unsigned merge_material_batches(Chars *c,int merge_transparent,int ordered_pair)
 {
     if(!c || !c->h || c->geometry || c->lighting || c->lighting_source || c->indexed_prepare ||
        c->vert_stride<28 || !c->h->n_batches || !c->h->n_idx)return 0;
@@ -57,7 +57,7 @@ static unsigned merge_material_batches(Chars *c,int merge_transparent)
                     /* Bound each joined span to the CPU vertex workspace.
                        The ordered path packs away gaps between strips. */
                     unsigned start=merge_transparent ? vertex_used:b->vert_off;
-                    int join=(!pass || merge_transparent) && previous && b->n_vert && b->n_idx && previous->n_idx &&
+                    int join=(!pass || (merge_transparent && (ordered_pair<0 || ci/2==(unsigned)ordered_pair))) && previous && b->n_vert && b->n_idx && previous->n_idx &&
                         !(b->n_idx%3) && !(previous->n_idx%3) && previous->flags==b->flags && previous->tex==b->tex &&
                         start>=previous->vert_off && start-previous->vert_off<=CHAR_CPU_SKIN_VERTICES &&
                         b->n_vert<=CHAR_CPU_SKIN_VERTICES-(start-previous->vert_off) &&
@@ -109,9 +109,12 @@ done:
     free(vertices);free(indices);free(bones);free(batches);return merged;
 }
 unsigned chars_merge_material_batches(Chars *c)
-{return merge_material_batches(c,0);}
+{return merge_material_batches(c,0,-1);}
 /* Only for owners that never depth-sort individual material strips.
    Adjacent equal-state translucent triangles retain their exact order; a
    merge changes submission boundaries, never the PVR list or blend state. */
 unsigned chars_merge_material_ordered(Chars *c)
-{return merge_material_batches(c,1);}
+{return merge_material_batches(c,1,-1);}
+/* Other models in the same bank may depth-sort their individual alpha strips. */
+unsigned chars_merge_material_pair(Chars *c,unsigned pair)
+{return merge_material_batches(c,1,(int)pair);}

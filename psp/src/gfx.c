@@ -4,6 +4,7 @@
 #include <pspge.h>
 #include <stdint.h>
 #include "gfx.h"
+#include "garage_render_list.h"
 #include "gfx_buffer.h"
 #include "diagnostics.h"
 #include "geometry_probe.h"
@@ -59,6 +60,7 @@
    This replaces stage.c's separate static array: total RAM is unchanged. */
 static unsigned int __attribute__((aligned(64))) dlist[(WORLD_LIST_BYTES+STAGE_COMMAND_BYTES)/4];
 static unsigned list_capacity=WORLD_LIST_BYTES;
+int gfx_room_list_active;
 void *gfx_stage_command_memory(void){return (unsigned char *)dlist+WORLD_LIST_BYTES;}
 unsigned gfx_list_available(void)
 {
@@ -358,6 +360,35 @@ void gfx_begin_room(void)
     gfx_begin(); /* fences the previous GE list before borrowing its tail */
     stage_forget_commands();
     list_capacity=sizeof dlist;
+#ifdef JGR_TEST_ROOM_LIST_LIMIT
+    if(JGR_TEST_ROOM_LIST_LIMIT<list_capacity)list_capacity=JGR_TEST_ROOM_LIST_LIMIT;
+#endif
+    gfx_room_list_active=1;
+}
+
+void gfx_room_reserve(unsigned bytes)
+{
+    if(gfx_list_available()>=bytes)return;
+    /* Finish this part before recycling its vertices. The next DIRECT list
+       continues with the same GE registers, draw target, depth and stencil.
+       Presentation, simulation and persistent packet pins remain per frame. */
+#if JGR_GPU_REPLAY
+    if(replay.recording)replay_error(REPLAY_OVERFLOW);
+#endif
+#if JGR_GPU_FOCUS
+    gpu_focus_close();
+#endif
+    sceGuFinish();
+#if JGR_GEOMETRY_PROBE
+    ge_writeback_release();
+#endif
+    ge_writeback_end();
+    unsigned phase=hang_mark(HANG_GE_WAIT);
+    sceGuSync(0,0);
+    hang_mark(phase);
+    chars_forget_list_packets();
+    sceGuStart(GU_DIRECT,dlist);
+    ge_writeback_begin(dlist);
 }
 
 void gfx_end(void)
@@ -366,6 +397,7 @@ void gfx_end(void)
 }
 void gfx_end_vsync(int enabled)
 {
+    gfx_room_list_active=0;
     replay_finish_list();
 #if JGR_DIAGNOSTICS
     unsigned submitted=sceKernelGetSystemTimeLow(),bytes=sceGuCheckList();
@@ -412,6 +444,7 @@ void gfx_mode3d(void)
 
 void gfx_mode2d(void)
 {
+    if(gfx_room_list_active)gfx_room_reserve(64u*1024u);
     sceGuDisable(GU_DEPTH_TEST);
     sceGuDepthMask(GU_TRUE);
     sceGuDisable(GU_CULL_FACE);

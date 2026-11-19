@@ -43,7 +43,7 @@ static inline int pause_map_enemy_icon(int kind,unsigned flags,int animation)
 void pause_map_marker_matrix(const PauseMapEntry *,const PauseMapMarker *,float (*sine)(int),float[16]);
 struct Graffiti;
 void pause_map_select(PauseMap *,int area,const struct Graffiti *);
-int pause_map_load(Chars *);
+int pause_map_load(Chars *,const PauseMapEntry *);
 const PauseMapEntry *pause_map_entry(const PauseMap *);
 void pause_map_draw(Chars *,const PauseMap *,const PauseMapMarker *,int,float (*sine)(int),const float[16],const float[16]);
 void pause_map_text(const PauseMap *);

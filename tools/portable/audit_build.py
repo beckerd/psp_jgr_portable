@@ -17,6 +17,7 @@ import tempfile
 
 from bundle import validate as validate_bundle, HEADER as BUNDLE_HEADER, ENTRY as BUNDLE_ENTRY
 from build_device_setup import setup_sources
+from public_review import check_xmb_artwork
 
 SOURCE_SUFFIXES = {'.c', '.h', '.inc', '.cc', '.cpp', '.cxx', '.hxx', '.hpp', '.hh', '.s', '.asm'}
 
@@ -131,8 +132,7 @@ def pbp_parts(data):
     offsets = struct.unpack_from('<8I', data, 8)
     if offsets[0] != 40 or list(offsets) != sorted(offsets) or offsets[-1] >= len(data):
         raise ValueError('Invalid PSP executable offsets')
-    if len(set(offsets[1:7])) != 1:
-        raise ValueError('Split executable contains unreviewed artwork or sound')
+    check_xmb_artwork(data, offsets)
     return data[offsets[6]:offsets[7]], data[offsets[7]:]
 
 

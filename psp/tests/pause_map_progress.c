@@ -1,5 +1,4 @@
-/* Source-only progression tests. Map artwork/text storage and drawing are
-   inert: these tests exercise production selection and objective visibility. */
+/* Exercise pause-map progression and the model IDs its renderer requests. */
 #include <assert.h>
 #include "../src/pause_map.h"
 #define JGR_SOURCE_DATA_PTR_PAUSE_MAP_ENTRIES_INC
@@ -11,13 +10,28 @@ static char PAUSE_MAP_DIGITS[11][3];
 static float PAUSE_MAP_TEXT_XY[4];
 #include "../src/pause_map.c"
 
-int chars_load(Chars *c,const char *p){(void)c;(void)p;return -1;}
-void chars_free(Chars *c){(void)c;}
+static JgcHeader header={.n_chars=25,.n_motions=6};
+static JgcChar models[25];
+static unsigned loaded_rows,drawn_rows;
+static int load_error;
+int chars_load_rows(Chars *c,const char *path,unsigned rows)
+{
+    assert(!strcmp(path,"pausemap.jgc"));
+    loaded_rows=rows;
+    if(load_error)return load_error;
+    c->h=&header;c->chars=models;
+    return 0;
+}
+void chars_free(Chars *c){c->h=NULL;}
 void chars_scene_lighting(const CharLight *a,const CharLight *b){(void)a;(void)b;}
 void chars_hud_depth(float a,float b){(void)a;(void)b;}
 void chars_draw_material(Chars *c,int i,const float *m,const struct CharPose *p,
                          int motion,float f,float alpha,const unsigned short *t)
-{(void)c;(void)i;(void)m;(void)p;(void)motion;(void)f;(void)alpha;(void)t;}
+{
+    (void)c;(void)m;(void)p;(void)motion;(void)f;(void)alpha;(void)t;
+    assert((unsigned)i<25 && (loaded_rows&(1u<<i)));
+    drawn_rows|=1u<<i;
+}
 void font_real_draw_xy(float x,float y,float sx,float sy,unsigned c,const char *s)
 {(void)x;(void)y;(void)sx;(void)sy;(void)c;(void)s;}
 
@@ -100,6 +114,53 @@ static void scope(void)
     p.stage=1;p.chapter=4;check(&p,1,&g,1,1,0);
 }
 
+static float zero_sine(int angle){(void)angle;return 0;}
+
+static void artwork(void)
+{
+    Chars bank={0};
+    PauseMap map={0};
+    PauseMapEntry *entry=&PAUSE_MAPS[0][0];
+    PAUSE_MAP_COUNTS[0]=1;
+    entry->scale=1.f;
+    PauseMapMarker markers[9]={0};
+    float matrix[16]={0};
+
+    /* Exercise the production draw's row selection for single-map views and
+       multilayer overviews, every legal model ID, and all nine marker types. */
+    for(int row=0;row<25;row++){
+        unsigned expected=0;
+        int layers=1+row%6;
+        for(int i=0;i<6;i++){
+            entry->models[i]=(row+3*i)%25;
+            if(i<layers)expected|=1u<<entry->models[i];
+            else if(i==layers)entry->models[i]=-1;
+        }
+        for(int i=0;i<9;i++){
+            PAUSE_MAP_ICONS[i]=(row+24-i)%25;
+            markers[i].icon=i;
+            expected|=1u<<PAUSE_MAP_ICONS[i];
+        }
+        assert(!pause_map_load(&bank,pause_map_entry(&map)));
+        assert(loaded_rows==expected);
+        drawn_rows=0;
+        pause_map_draw(&bank,&map,markers,9,zero_sine,matrix,matrix);
+        assert(drawn_rows==expected);
+        chars_free(&bank);
+    }
+    load_error=-2;
+    assert(pause_map_load(&bank,entry)==load_error && !bank.h);
+    load_error=0;
+    header.n_chars=24;
+    assert(pause_map_load(&bank,entry)==-4 && !bank.h);
+    header.n_chars=25;
+    loaded_rows=0;entry->models[0]=25;
+    assert(pause_map_load(&bank,entry)==-4 && !loaded_rows);
+    entry->models[0]=0;PAUSE_MAP_ICONS[8]=-1;
+    assert(pause_map_load(&bank,entry)==-4 && !loaded_rows);
+    assert(pause_map_load(&bank,NULL)==-4 && !loaded_rows);
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==2);
@@ -108,6 +169,7 @@ int main(int argc,char **argv)
     case 'f':progression(1,8,3);break; /* Fight or Flight */
     case 'b':progression(2,12,4);break; /* Benten Burning */
     case 's':scope();break;
+    case 'a':artwork();break;
     default:assert(0);
     }
     return 0;

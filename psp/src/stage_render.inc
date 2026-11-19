@@ -20,6 +20,7 @@ static struct {
     const StageRenderHeader *h;const unsigned *neighbours;const StageRenderRecord *record;
     const JgsObj *task_template;
     float graffiti_lod2[2];int graffiti_repaired;
+    float window_lod2[2];int window_openings;
     unsigned short *qualified;
     unsigned qualified_count,prop_count,sector_rejected,prop_sector_rejected;
     unsigned sector_mask[4],qualification_builds;
@@ -111,6 +112,23 @@ static void stage_render_forget(const Stage *s)
 }
 unsigned stage_render_near_objects(const Stage *s)
 {return source_render.owner==s ? source_render.h->near_objects:s->h ? s->h->n_obj:0;}
+void stage_kogane_window_openings(Stage *s,int needed)
+{
+    if(source_render.owner!=s || !source_render.h || source_render.h->stage!=2 ||
+       source_render.h->key!=0xd7ce59d8u || source_render.h->records<102 ||
+       source_render.window_openings==!!needed)return;
+    /* Records 101 and 102 are the exterior and interior of the same
+       factory. The far exterior fills all six openings with one opaque
+       painted wall. Keep the ordinary sector and range rules for both. */
+    StageRenderRecord *shell=(StageRenderRecord *)source_render.record+100;
+    if(shell[0].source!=0x8cd6b2b0u || shell[1].source!=0x8cd6b320u)return;
+    stage_prepared_forget();
+    for(unsigned i=0;i<2;i++){
+        if(needed){source_render.window_lod2[i]=shell[i].lod2;shell[i].lod2=0.f;}
+        else shell[i].lod2=source_render.window_lod2[i];
+    }
+    source_render.window_openings=!!needed;
+}
 int stage_render_load(Stage *s,const char *path)
 {
     stage_prepared_forget();

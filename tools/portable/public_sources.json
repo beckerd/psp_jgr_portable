@@ -14,9 +14,9 @@
     },
     {
       "path": "README.md",
-      "sha256": "81705b5b2417fbdde1101af1111bdac61e475440bdbcbc8092edc9dd3f471fd5",
+      "sha256": "db2e6db3b882224294d3f2b6f6f365353809f4a36468e4a32122341feef962df",
       "review": "Project overview, installation steps, build requirements, and development links.",
-      "bytes": 7543
+      "bytes": 7627
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -954,19 +954,19 @@
     },
     {
       "path": "icon/ICON0.png",
-      "sha256": "6958841a6c9ee93bb36d84332456c1bd774d858a5148bd1a324a9846dfb5ac31",
+      "sha256": "8d258ff3b66e3fba137180c119e8249fcd9dc2fb37fdf677994a85d212a3dc28",
       "review": "XMB artwork created by the maintainer for this project."
     },
     {
       "path": "icon/PIC1.png",
-      "sha256": "a0989ceaf1a38e702870583e4a4642289707e806041efdffc6ce78d1190caec3",
+      "sha256": "be859e9b194b8fe440f297e0d6271cabd3ba1b5aa78ab74d312aaeeba5d005b0",
       "review": "XMB artwork created by the maintainer for this project."
     },
     {
       "path": "psp/Makefile",
-      "sha256": "90fa9107955fbfc178ca8ad63933f61cce361d4c48b75d86e56d4dd13bc807b6",
+      "sha256": "831dc05b0fbd5f8a7737a33114d73dfd914ee22a2fdf2584c510d9742b59fc6d",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 7558
+      "bytes": 7551
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1703,9 +1703,9 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "62522fdf2133e568d18d347587b569f2375db0275bb4d5b223bc76a6624f5187",
+      "sha256": "b6982a35ff7e5b6ea8bd1a2bee89ba4f7620409d56797ed4dfd6c9e5a8bb94a4",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 36160
+      "bytes": 35976
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1731,9 +1731,9 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "41949a501c835104bb80b6826211048deba0a3691813191058b83abf690d56fa",
+      "sha256": "486b2cf6c6c07a1c7a4eb43159371cf8c9a58558312d7b1c4e54e864716eb500",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 17200
+      "bytes": 17163
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -1868,7 +1868,7 @@
     },
     {
       "path": "tools/portable/build_device_setup.py",
-      "sha256": "6a948efd63d57e2674f0e52eecc2d15fee0b4bf22b701eec0c0eaa58a9f0840c",
+      "sha256": "b1cd6dc70aa52b8d03bba75620632333c43021b0a581626b0d9569d84ed224d1",
       "review": "Builds the temporary converter with explicit module exports and packages the game in DATA.PSP; no disc data."
     },
     {
@@ -2140,7 +2140,7 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "5f38ffa133bb10e22c142d210adbcdf88bba1eb3827ac5ccee8cfd72081f67ee",
+      "sha256": "ee3efe61f97b65df5f757c006f5764f1219c65d4d4ab785807bb4a414216096b",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
@@ -2179,12 +2179,12 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ecc1d45d68d0e18db4f6194bca4c06f57fffe8f6143291683f0231ac5bb86534",
+      "sha256": "5a2368edd17000cd9263fbc3435332e73304511d21a03aa73507114063de73d5",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
       "path": "tools/portable/public_review.py",
-      "sha256": "863ef0bc85b03f0bc33b3ea63a3055d2ce966c9f436bb8a18a00ac8e1b720a34",
+      "sha256": "14c4aeadfd849e047088cf63d135301679fc07575c1e62379bad89dd06252df9",
       "review": "Checks the source inventory, retained-data findings, and review receipts separately from compiled-data audits."
     },
     {
@@ -2568,9 +2568,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "2e5ac5e71fd703b3f63e4ebfc4254427306cf7ed3511c8ef0964c2e9729864a0",
+      "sha256": "b88e9a53ea59013130084f3263564d4eb3cc4647e37a30cef6dec1f95a82f033",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 11674
+      "bytes": 12388
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2802,7 +2802,7 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "sha256": "d620393eb8fffb1613a6f9f6b2082458e7fbe80434f08ff4a33ba81a8eba24f1",
+      "sha256": "1f8a4c396a91265e894cee0f99ac2b935fde9c8794a4d960fedbd87bc8e53a49",
       "review": "Tests manifest identity and starter EBOOT packaging boundaries with synthetic modules and recipes."
     },
     {

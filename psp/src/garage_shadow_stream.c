@@ -1,4 +1,5 @@
 #include "garage_shadow_stream.h"
+#include "garage_render_list.h"
 #include "shadow_cadence.h"
 #include "me_queue.h"
 #include "shadow_buffer.h"
@@ -112,6 +113,9 @@ static int relative_view(float relative[16],const float old[16],const float view
 static void replay(const Display *p,const float relative[16],const float view[16])
 {
     if(!p->count)return;
+#ifdef __PSP__
+    if(gfx_room_list_active)gfx_room_reserve(p->used+p->count*128u+4096u);
+#endif
     const unsigned char *data=garage_shadow_publish(p->data,p->used);
     garage_shadow_begin();garage_shadow_view(relative);
     for(unsigned i=0;i<p->count;i++) {

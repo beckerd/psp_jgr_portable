@@ -207,6 +207,7 @@ def starter_image(build, destination, icon0=None, pic1=None, setup_background=No
     """Stage an EBOOT-only folder; this checks layout, not publication approval."""
     from bundle import validate, module, HEADER as BUNDLE_HEADER, ENTRY
     from install_plan import make_plan
+    from public_review import check_xmb_artwork
     if destination.exists() or destination.is_symlink():
         raise ValueError('Destination must not exist: ' + str(destination))
     executable = build / 'EBOOT.PBP'
@@ -219,12 +220,8 @@ def starter_image(build, destination, icon0=None, pic1=None, setup_background=No
     offsets = struct.unpack_from('<8I', data, 8)
     if offsets[0] != 40 or list(offsets) != sorted(offsets) or offsets[-1] >= len(data):
         raise ValueError('Invalid PSP executable offsets')
-    # Public artwork has not been selected/reviewed. The starter contains no
-    # ICON0, ICON1, PIC0, PIC1 or SND0 copied from the original game.
-    if (offsets[2] != offsets[3] or offsets[3] != offsets[4] or offsets[5] != offsets[6] or
-            (offsets[1] != offsets[2] and icon0 is None) or
-            (offsets[4] != offsets[5] and pic1 is None)):
-        raise ValueError('Starter contains unreviewed XMB artwork or sound')
+    check_xmb_artwork(data, offsets, replace_icon=icon0 is not None,
+                      replace_background=pic1 is not None)
     module(data[offsets[6]:offsets[7]])
     packed = data[offsets[7]:]
     bundle_report = validate(packed)

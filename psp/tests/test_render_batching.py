@@ -232,6 +232,9 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      'traffic1.jgc', 'paintspray.jgc', 'kogane_house.jgc', 'tagarrows.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
+    def test_garage_cel_batching_preserves_lit_triangles(self):
+        self.fixture('garage_cel', [])
+
     def test_original_actor_and_train_blend_layers(self):
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared model banks')
@@ -252,7 +255,8 @@ static void *native_test_calloc(size_t count,size_t bytes)
 
     def test_kogane_closed_bounds_preserve_moving_and_breaking_geometry(self):
         self.fixture('kogane_bounds', ['kogane_house.jgc', 'source_data_ptr_kogane_house_data.jsd', 'zones2.bin'],
-                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/fps_profile.c'],
+                     ['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
 
     def test_grind_sign_preparation_preserves_every_animation_frame(self):
         self.fixture('grind_signs_prepared', ['grind_signs.jgc', 'grind_signs.bin'],
@@ -379,6 +383,11 @@ static void *native_test_calloc(size_t count,size_t bytes)
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
         self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs', 'jvo')])
+
+    def test_kogane_window_handoff_preserves_sector_range_and_other_city_lods(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared Kogane assets')
+        self.fixture('stage_kogane_windows', ['stage2.jgs', 'stage2.jrs'])
 
     def test_city_sampler_source_verified_batches(self):
         if not os.environ.get('JGR_TEST_ASSETS'):

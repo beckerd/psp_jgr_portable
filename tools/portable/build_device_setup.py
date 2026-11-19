@@ -16,6 +16,11 @@ import struct
 import re
 
 from bundle import validate
+from public_review import PROJECT_ARTWORK
+
+ART_DIR = Path(__file__).resolve().parents[2] / 'icon'
+DEFAULT_ICON0 = ART_DIR / 'ICON0.png'
+DEFAULT_PIC1 = ART_DIR / 'PIC1.png'
 
 NATIVE_CORE = ('collide.c', 'ctrl.c', 'pathworld.c', 'pathobject.c', 'pathcoll.c',
                'pathmission.c', 'mission.c', 'mission_quad.c', 'scene.c', 'graffiti.c',
@@ -72,13 +77,15 @@ def setup_sources(psp):
                 pending.append(included)
     return sorted(units), sorted(files), tables
 
-def artwork_png(path, size):
-    """Read explicit private artwork; never discover or load game images."""
-    from PIL import Image
+def artwork_png(path, slot, size):
+    """The project PNGs are known by digest. Validate custom images with Pillow."""
     path = Path(path)
     if path.is_symlink():
         raise ValueError('Artwork input must not be linked')
     data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() == PROJECT_ARTWORK[f'icon/{slot}.png']:
+        return data
+    from PIL import Image
     with Image.open(BytesIO(data)) as image:
         if image.format != 'PNG' or image.size != size or getattr(image, 'is_animated', False):
             raise ValueError('Artwork must be a single %dx%d PNG' % size)
@@ -97,7 +104,7 @@ def with_artwork(data, icon0=None, pic1=None):
     artwork = []
     for slot, name, path, size in ((1, 'ICON0', icon0, (144, 80)), (4, 'PIC1', pic1, (480, 272))):
         if path is not None:
-            sections[slot] = artwork_png(path, size)
+            sections[slot] = artwork_png(path, name, size)
             artwork.append({'slot': name, 'source_name': Path(path).name,
                             'bytes': len(sections[slot]),
                             'sha256': hashlib.sha256(sections[slot]).hexdigest(),
@@ -169,7 +176,7 @@ include $(PSPSDK)/lib/build.mak
     return report
 
 
-def build(psp, bundle, output, sdk, icon0=None, pic1=None):
+def build(psp, bundle, output, sdk, icon0=DEFAULT_ICON0, pic1=DEFAULT_PIC1):
     if any(p.is_symlink() for p in (psp,bundle,output)):
         raise ValueError('Build inputs must not be linked')
     psp=psp.resolve();bundle=bundle.resolve();output=output.resolve()
@@ -187,12 +194,17 @@ def build(psp, bundle, output, sdk, icon0=None, pic1=None):
     (psp/'.setup/build-receipt.json').write_text(json.dumps(report,indent=2)+'\n')
     return report
 
+def artwork_argument(value):
+    # Match pack-pbp's explicit empty-slot argument for SDK build overrides.
+    return None if value in ('', 'NULL') else Path(value)
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--psp',type=Path,required=True);p.add_argument('--bundle',type=Path)
     p.add_argument('--out',type=Path);p.add_argument('--pspdev',type=Path,default=Path(os.environ.get('PSPDEV',Path.home()/'pspdev')))
-    p.add_argument('--icon0',type=Path,help='Explicit private 144x80 PNG for the XMB icon')
-    p.add_argument('--pic1',type=Path,help='Explicit private 480x272 PNG for the XMB background')
+    p.add_argument('--icon0',type=artwork_argument,default=DEFAULT_ICON0,help='144x80 XMB icon (default: project ICON0)')
+    p.add_argument('--pic1',type=artwork_argument,default=DEFAULT_PIC1,help='480x272 XMB background (default: project PIC1)')
     p.add_argument('--module-only',action='store_true')
     a=p.parse_args()
     try:

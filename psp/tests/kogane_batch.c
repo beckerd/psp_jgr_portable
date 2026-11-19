@@ -1,3 +1,11 @@
+#include <malloc.h>
+static int fail_window_allocation=-1;
+static void *window_memalign(size_t alignment,size_t bytes)
+{
+    if(fail_window_allocation>=0 && !fail_window_allocation--)return NULL;
+    return memalign(alignment,bytes);
+}
+#define memalign window_memalign
 #define JGR_TEST_TRIANGLE_STREAM 1
 #define JGR_KOGANE_FIXTURE_NO_MAIN 1
 #include "kogane_bounds.c"
@@ -21,6 +29,51 @@ static void check_merge_validation(void)
     assert(f.indices[9]==0 && f.indices[10]==1 && f.indices[11]==2);
     forget_packets(&c);owner_storage_bytes-=c.batch_owner_bytes;free(c.batch_owner_offsets);
 }
+static void check_closed_windows(KoganeHouse *houses)
+{
+    unsigned vertices[2]={0},calls[2]={0};unsigned placements=0;
+    fail_window_allocation=2;
+    kogane_house_prepare_windows(houses+1);
+    for(unsigned i=0;i<HOUSE_COUNT;i++)assert(!houses[1].objects[i].closed_window);
+    houses[1].windows_prepared=0;fail_window_allocation=-1;
+    kogane_house_prepare_windows(houses+1);
+    for(unsigned i=0;i<HOUSE_COUNT;i++) {
+        const HouseObject *o=houses[1].objects+i;
+        if(house_types[house_placements[i].type].type==18){assert(o->closed_window);placements++;}
+        else assert(!o->closed_window);
+    }
+    assert(placements==6);
+    for(unsigned frame=0;frame<100;frame++) {
+        float distance=frame<25 ? 135.f:frame<50 ? 82.f:frame<75 ? 42.f:240.f;
+        float eye[3]={-295.f+sinf(frame*.16f)*18.f,282.f,588.8226f+distance},forward[3],planes[6][4];
+        view_planes(eye,3.14159265f+cosf(frame*.13f)*.22f,-.04f,planes,forward);
+        uint64_t expected=0;
+        for(unsigned mode=0;mode<2;mode++) {
+            KoganeHouse *h=houses+mode;h->sector=frame==48 ? 87:86;
+            for(unsigned i=0;i<HOUSE_COUNT;i++) {
+                HouseObject *o=h->objects+i;o->active=house_types[house_placements[i].type].type==18;
+                o->state=(HouseState){.mirror=1};
+                if(i==36 && frame>=50 && frame<80) {
+                    o->state.phase=1;o->state.frame=frame-50;
+                }
+            }
+            record_reset();chars_frame_begin();actual_draw_calls=0;unsigned before=cpu_skin_vertices;
+            chars_static_props_mode(1);chars_material_cache_mode(mode);
+            for(unsigned pass=0;pass<2;pass++)kogane_house_draw(h,eye,forward,planes,NULL,NULL,pass);
+            if(mode && (frame==48 || (frame>=50 && frame<80))) {
+                CharLight light=house_render_light(h);
+                assert(!house_closed_window(h->objects+36,&light));
+            }
+            if(frame<25){vertices[mode]+=cpu_skin_vertices-before;calls[mode]+=actual_draw_calls;}
+            if(!mode)expected=draw_hash;
+            else if(expected!=draw_hash){fprintf(stderr,"window mismatch frame=%u\n",frame);abort();}
+            chars_frame_end();
+        }
+    }
+    printf("100 camera/light/breaking views of all six windows equivalent, near CPU-skinned vertices %u -> %u, draws %u -> %u\n",
+        vertices[0],vertices[1],calls[0],calls[1]);
+    assert(vertices[0] && vertices[1]<vertices[0]/100 && calls[1] && calls[1]<calls[0]);
+}
 static void check_scenes(Chars banks[2],const char *data,const char *zones)
 {
     KoganeHouse *houses=calloc(2,sizeof *houses);assert(houses);
@@ -35,6 +88,7 @@ static void check_scenes(Chars banks[2],const char *data,const char *zones)
             for(unsigned lod=0;lod<2;lod++)chars_bind_bound_prepare(&houses[mode].models,p->type*2+lod,o->root,o->bind_bound+lod);
         }
     }
+    check_closed_windows(houses);
     unsigned total[2]={0};
     for(unsigned frame=0;frame<240;frame++) {
         float eye[3]={-69.62f,178.f,386.90f},planes[6][4],forward[3];
@@ -63,7 +117,8 @@ static void check_scenes(Chars banks[2],const char *data,const char *zones)
         if(!frame)printf("combined upper-area camera: draws=%u->%u bone visits=%u->%u\n",calls[0],calls[1],bones[0],bones[1]);
     }
     assert(total[1]<total[0]);printf("240 scene/cache/animation views equivalent: draws=%u->%u\n",total[0],total[1]);
-    for(unsigned i=0;i<2;i++){forget_packets(&houses[i].models);forget_preparation(&houses[i].models);}
+    for(unsigned i=0;i<2;i++){forget_packets(&houses[i].models);forget_preparation(&houses[i].models);
+        for(unsigned j=0;j<HOUSE_COUNT;j++)free(houses[i].objects[j].closed_window);}
     free(houses);
 }
 int main(int argc,char **argv)
@@ -76,7 +131,7 @@ int main(int argc,char **argv)
     /* One texture identity so byte comparisons measure state, not the two
        fixture allocations. The production bank retains its own textures. */
     banks[1].texture_data=banks[0].base+banks[0].h->off_pix;
-    unsigned old=banks[1].h->n_batches,merged=chars_merge_material_batches(banks+1);
+    unsigned old=banks[1].h->n_batches,merged=chars_merge_material_pair(banks+1,3);
     assert(merged && banks[1].h->n_batches==old-merged);
     printf("Kogane batch directory: %u -> %u (opaque fragments retain owner IDs)\n",old,banks[1].h->n_batches);
     unsigned cases=0,calls[2]={0};

@@ -44,6 +44,8 @@ PSP_LARGE_MEMORY = 0
 EXTRA_TARGETS = EBOOT.PBP
 SFOFLAGS = -s DISC_ID=JGRV00001
 PSP_EBOOT_TITLE = JGR Portable
+PSP_EBOOT_ICON ?= ../icon/ICON0.png
+PSP_EBOOT_PIC1 ?= ../icon/PIC1.png
 ifeq ($(DEVICE_SETUP),1)
 GAME_SOURCES += src/startup_module.c
 LDFLAGS += -Wl,--wrap=__libcglue_init
@@ -57,10 +59,9 @@ portable_helpers.psar: .setup/jgrsetup.prx jgr_me.prx jgr_crash.prx runtime-noti
 .PHONY: converter_module_force
 .setup/jgrsetup.prx: converter_module_force src/portable_asset_identity.h src/crash_build.inc
 	python3 ../tools/portable/build_device_setup.py --psp . --module-only
-EBOOT.PBP: jgrview.prx PARAM.SFO portable_helpers.psar ../tools/portable/build_device_setup.py $(wildcard src/portable_*.c src/portable_*.h src/portable_*.inc) src/source_fmac.h src/source_float_fast.h src/stage_texture_usage.inc .portable-config $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)
-	python3 ../tools/portable/build_device_setup.py --psp . --bundle portable_helpers.psar --out $@ $(if $(filter-out NULL,$(PSP_EBOOT_ICON)),--icon0 "$(PSP_EBOOT_ICON)") $(if $(filter-out NULL,$(PSP_EBOOT_PIC1)),--pic1 "$(PSP_EBOOT_PIC1)")
+EBOOT.PBP: jgrview.prx PARAM.SFO portable_helpers.psar ../tools/portable/build_device_setup.py ../tools/portable/public_review.py $(wildcard src/portable_*.c src/portable_*.h src/portable_*.inc) src/source_fmac.h src/source_float_fast.h src/stage_texture_usage.inc .portable-config
+	python3 ../tools/portable/build_device_setup.py --psp . --bundle portable_helpers.psar --out $@ --icon0 "$(PSP_EBOOT_ICON)" --pic1 "$(PSP_EBOOT_PIC1)"
 endif
-# Leave XMB artwork unset until separately reviewed project artwork is added.
 PSPSDK = $(shell psp-config --pspsdk-path)
 $(OBJS): Makefile src/portable_asset_identity.h src/runtime_optimizations.h .portable-config
 src/portable_asset_identity.h: ../tools/portable/package.py ../tools/portable/asset_catalog.json $(REPLAY_PROFILE_INPUTS) .portable-config
@@ -82,6 +83,7 @@ src/crash_build.inc: crash_build_force
 src/crash.o: src/crash_build.inc
 PARAM.SFO EBOOT.PBP: Makefile
 include $(PSPSDK)/lib/build.mak
+$(sort EBOOT.PBP $(PSP_EBOOT)): $(filter-out NULL,$(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1))
 -include $(OBJS:.o=.d)
 
 src/portable_stage_derived.o: src/portable_stage_derived.h src/portable_stage_visibility.inc src/stage_texture_usage.inc

@@ -29,9 +29,8 @@ image before playing. Keep local builds and release packages under ignored
 - A C compiler for host C tests; Node **22+** and desktop Google Chrome for
   browser tests.
 
-Compiling the PSP executable and browser converter uses Python's standard
-library. Packaging a release with the project's ICON0 and PIC1 images requires
-Pillow **11.3.0**:
+The standard PSP build includes the project artwork and uses Python's standard
+library. Install Pillow **11.3.0** to package custom XMB images.
 
 ```sh
 python3 -m venv .venv
@@ -83,14 +82,12 @@ python3 tools/portable/audit_build.py --build psp \
   --nm psp-nm --out build/build-audit.json
 python3 tools/portable/package.py starter --build psp \
   --native-identity tools/portable/native_replay_identity.json \
-  --icon0 icon/ICON0.png --pic1 icon/PIC1.png \
   --out build/release/JGR_PORTABLE
 ```
 
-The build creates an internal, artwork-free `psp/EBOOT.PBP`. Packaging adds
-the project's `icon/ICON0.png` and `icon/PIC1.png` to the release copy
-in `build/release/JGR_PORTABLE/`, preserving its executable and bundled-module
-bytes. The EBOOT includes the game, on-device installer, project helper modules,
+The build embeds `icon/ICON0.png` and `icon/PIC1.png` in `psp/EBOOT.PBP`.
+The starter command copies that EBOOT to `build/release/JGR_PORTABLE/`.
+The EBOOT includes the game, on-device installer, project helper modules,
 conversion instructions and required runtime notices. No separate PRX files
 or disc-extracted game assets belong in the public release folder.
 
@@ -368,8 +365,7 @@ The optional `data/setup/startup-warning.jbg` comes from the user's disc. It
 preserves the original 4:3 image, centered at 360×270 on a black 480×272 screen.
 Missing or invalid artwork does not prevent launch. It is not embedded in the
 executable, HTML or source repository. ICON0 and PIC1 are XMB artwork created
-by the maintainer for this project. They are included under `icon/` and added
-during release packaging.
+by the maintainer for this project. The PSP build embeds both images from `icon/`.
 The browser can derive the setup background from the packaged PIC1 image;
 the original startup warning still comes from the user's disc.
 

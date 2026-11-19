@@ -1,4 +1,4 @@
-"""Pause-map progression against production C, with no game asset dependency."""
+"""Pause-map progression and selective artwork loading against production C."""
 from pathlib import Path
 import os
 import subprocess
@@ -40,6 +40,9 @@ class PauseMapProgress(unittest.TestCase):
 
     def test_objective_filtering_and_other_missions(self):
         self.run_case('scope')
+
+    def test_artwork_loads_the_rows_used_by_the_map_and_markers(self):
+        self.run_case('artwork')
 
 
 if __name__ == '__main__':
