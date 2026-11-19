@@ -70,14 +70,7 @@ int sky_render_step(SkyMeJob *j)
             o->x=m[0]*v->x+m[1]*v->y+m[2]*v->z+m[3];
             o->y=m[4]*v->x+m[5]*v->y+m[6]*v->z+m[7];
             o->z=m[8]*v->x+m[9]*v->y+m[10]*v->z+m[11];
-            unsigned code=0;
-            for(unsigned p=0;p<6;p++) {
-                const float *plane=j->planes[p];
-                float d=plane[0]*o->x+plane[1]*o->y+plane[2]*o->z+plane[3];
-                if(!isfinite(d))code|=64;
-                else if(d<0)code|=1u<<p;
-            }
-            j->outcodes[j->vertex]=code;
+            j->outcodes[j->vertex]=(unsigned char)skyclip_vertex_code(o,j->planes);
         }
         if(j->vertex==b->n_vert)j->phase=4;
         return 0;
@@ -94,9 +87,10 @@ int sky_render_step(SkyMeJob *j)
            need no polygon clipping: either wholly inside or behind a plane.
            Keep the four-triangle yield bound for audio/foreground priority. */
         if(all || (any&64))continue;
-        unsigned n=any ? skyclip_triangle_masked_inner(tri,j->planes,any,out,&vectors):3;
+        int cut=skyclip_needs_cut(any,b->flags,tri,tri+1,tri+2);
+        unsigned n=cut ? skyclip_triangle_masked_inner(tri,j->planes,any,out,&vectors):3;
         if(n>SKY_ME_OUTPUT_VERTICES-j->nvertices){j->failed=1;return 1;}
-        memcpy(j->output+j->nvertices,any ? out:tri,n*sizeof *out);j->nvertices+=n;
+        memcpy(j->output+j->nvertices,cut ? out:tri,n*sizeof *out);j->nvertices+=n;
     }
     if(j->triangle==b->n_idx) {
         SkyMeDraw *d=j->draws+j->ndraws;d->count=j->nvertices-d->first;

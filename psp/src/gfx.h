@@ -113,7 +113,7 @@ void gfx_clear(unsigned int color);
 /* 2D helpers (GU_TRANSFORM_2D, use inside gfx_mode2d) */
 void gfx_quad(float x, float y, float w, float h, unsigned int color);
 /* EVENT 60/61: per-channel RGB bounds, before the scene's captions. */
-void gfx_colour_clamp(unsigned int maximum, unsigned int minimum, unsigned int overlay);
+void gfx_colour_clamp(unsigned int maximum, unsigned int minimum, unsigned int overlay, int top, int bottom);
 void gfx_quad_grad(float x, float y, float w, float h,
                    unsigned int tl, unsigned int tr,
                    unsigned int bl, unsigned int br);

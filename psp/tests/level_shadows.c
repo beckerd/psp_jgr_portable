@@ -119,13 +119,15 @@ static void raster(void)
     setup();box(-2,2,-2,2,-4,-8,0);check_world(-2,2,-2,2);
     {unsigned before=work.draws;level_shadow_draw_receivers_begin();
      level_shadow_draw_receiver(0);level_shadow_draw_receivers_end();
-     assert(work.draws==before); /* no marked actor: no city replay or resolve */
+     assert(work.draws==before && work.world_triangles==24 && !work.receiver_triangles);
+     assert(work.stencil_clears==2 && work.resolve_sprites==1); /* no marked actor: no city replay or resolve */
      for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)
         assert(fabsf(colour[y][x]-(inside(x,y,-2,2,-2,2)?200*128.f/255:200))<.01f);}
     setup();box(-2,0,-2,2,-4,-8,0);box(0,2,-2,2,-4,-8,(void *)1);
     level_shadow_draw_world();level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)if(x%2) {stencil[y][x]=192;colour[y][x]=200;}
     level_shadow_draw_receivers_end();
+    assert(work.world_triangles==48 && work.receiver_triangles==24 && work.stencil_clears==2 && work.resolve_sprites==2);
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
         int shaded=inside(x,y,-2,x%2?0:2,-2,2);
         assert(fabsf(colour[y][x]-(shaded?200*128.f/255:200))<.01f);
@@ -146,7 +148,7 @@ static void replay_restore(void)
     float delta[SHADOW_FRAME_ACTORS][3]={{5,-3,4}};
     for(int marked=0;marked<=1;marked++) {
         setup();matrix(GU_PROJECTION,projection);
-        level_shadow_draw_frame(view);
+        level_shadow_draw_frame(view,projection);
         level_shadow_draw_replay(&result,identity4,delta,~0u);
         level_shadow_draw_world();
         expect_matrix(GU_VIEW,view);expect_matrix(GU_MODEL,identity4);expect_matrix(GU_PROJECTION,projection);
@@ -162,6 +164,24 @@ static void replay_box(float v[8][3],float left,float bottom,float camera_x,floa
         v[i][1]=bottom+camera_y+(i%4>=2 ? 1.5f:0.f);
         v[i][2]=i<4 ? -8.f:-4.f;
     }
+}
+/* The same published geometry may move on or off the display without a
+   new ME job. Test the actor root correction and the projection fallback. */
+static void projected_packet_rejection(void)
+{
+    float vertices[8][3];replay_box(vertices,-1.f,-1.f,0,0);
+    ShadowFrameRange range={.count=36,.caster=1,.pieces=1,.box={{-2,-2,-9},{2,2,-3}}};
+    ShadowPacketView result={.nv=8,.ni=36,.count=1,.range=&range,
+        .vertices=vertices,.indices=cube_indices};
+    float delta[SHADOW_FRAME_ACTORS][3]={{25,0,0}};
+    setup();level_shadow_draw_replay(&result,identity4,delta,2);level_shadow_draw_world();
+    assert(work.offscreen_triangles==12 && !work.world_triangles && work.stencil_clears==1 && !work.resolve_sprites);
+    setup();level_shadow_draw_replay(&result,identity4,NULL,2);level_shadow_draw_world();
+    assert(!work.offscreen_triangles && work.world_triangles==24 && work.resolve_sprites==1);
+    setup();level_shadow_draw_frame(identity4,NULL);level_shadow_draw_replay(&result,identity4,delta,2);
+    level_shadow_draw_world();assert(!work.offscreen_triangles && work.world_triangles==24);
+    setup();memset(range.box,0,sizeof range.box);level_shadow_draw_replay(&result,identity4,delta,2);
+    level_shadow_draw_world();assert(!work.offscreen_triangles && work.world_triangles==24);
 }
 static void independent_replay_views(void)
 {
@@ -453,7 +473,7 @@ int main(int argc,char **argv)
         return ferror(stdout)!=0;
     }
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();replay_restore();independent_replay_views();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
+    assert(argc==3);raster();replay_restore();projected_packet_rejection();independent_replay_views();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */

@@ -91,7 +91,7 @@ int main(void)
         ScePspFMatrix4 matrix;float *m=(float *)&matrix;
         for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)m[c*4+r]=projection[r*4+c];
         sceGuSetMatrix(GU_PROJECTION,&matrix);
-        surface(0,480);level_shadow_draw_frame(view);
+        surface(0,480);level_shadow_draw_frame(view,projection);
         city_group=actor_group=0;shadow_packet_begin(&builder,&output,projection);
         if(held) {
             float far=far_crossing?-20.f:-9.f;

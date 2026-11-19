@@ -446,24 +446,24 @@ void gfx_quad(float x, float y, float w, float h, unsigned int color)
     ge_submit_aux(GU_SPRITES, VFMT, 2, 0, v);
 }
 
-void gfx_colour_clamp(unsigned int maximum, unsigned int minimum, unsigned int overlay)
+void gfx_colour_clamp(unsigned int maximum, unsigned int minimum, unsigned int overlay, int top, int bottom)
 {
     /* PVR clamp registers BC/C0 (224fd6), expressed as two GE RGB
        min/max sprite passes. No readback, texture copy or CPU pixel loop.
        The caller has entered 2D; leave its ordinary alpha blend intact. */
     if ((maximum & 0xffffffu) != 0xffffffu) {
         sceGuBlendFunc(GU_MIN, GU_FIX, GU_FIX, 0xffffff, 0xffffff);
-        gfx_quad(0, 0, SCR_W, SCR_H, maximum | 0xff000000u);
+        gfx_quad(0, top, SCR_W, bottom-top, maximum | 0xff000000u);
     }
     if (minimum & 0xffffffu) {
         sceGuBlendFunc(GU_MAX, GU_FIX, GU_FIX, 0xffffff, 0xffffff);
-        gfx_quad(0, 0, SCR_W, SCR_H, minimum | 0xff000000u);
+        gfx_quad(0, top, SCR_W, bottom-top, minimum | 0xff000000u);
     }
     /* 0fd03c selects destination mode 10; 22a4c0 maps it to PVR
        factor ONE (TSP bits 26..28 = 1). The blue lift is additive. */
     if(overlay>>24) {
         sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffff);
-        gfx_quad(0, 0, SCR_W, SCR_H, overlay);
+        gfx_quad(0, top, SCR_W, bottom-top, overlay);
     }
     sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 }

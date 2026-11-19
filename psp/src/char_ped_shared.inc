@@ -116,7 +116,7 @@ static int ped_native_validate(const Chars *c,unsigned bytes)
                 if(g->strip && j>=2 && indices[j]!=indices[j-1] && indices[j]!=indices[j-2] && indices[j-1]!=indices[j-2])triangles++;
             }
             if(!g->strip)triangles=g->nindices/3;
-            if(triangles!=g->triangles)return 0;
+            if(!triangles || triangles!=g->triangles)return 0;
         }
     }
     return 1;
@@ -145,7 +145,6 @@ static void load_ped_native(Chars *c,const char *path)
     if(!fseek(f,0,SEEK_END))length=ftell(f);
     if(length>0 && length<=PED_NATIVE_FILE_BYTES && !fseek(f,0,SEEK_SET) &&
        fread(ped_native_file,1,(unsigned)length,f)==(unsigned)length && ped_native_validate(c,(unsigned)length)) {
-        ped_native_repack();
         ped_native_bank=c;ped_native_bytes=(unsigned)length;ped_native_status=2;
     }
     fclose(f);
@@ -169,14 +168,22 @@ static PedNativePlan *ped_native_plan(Chars *c,unsigned ci)
     const PedNativeVertex *references=(const PedNativeVertex *)(ped_native_file+model->off_vertices);
     unsigned nruns=0;
     for(unsigned i=0;i<model->npositions;i++)nruns+=!i || definitions[i].owner!=definitions[i-1].owner;
+    const PedNativeGroup *source_groups=(const void *)(ped_native_file+model->off_groups);
+    const unsigned short *source_indices=(const void *)(ped_native_file+model->off_indices);
+    unsigned nindices=0,index_bytes=1;
+    for(unsigned i=0;i<model->ngroups;i++) {
+        nindices+=ped_native_plan_count(source_groups+i);
+        if(source_groups[i].nvertices>256)index_bytes=2;
+    }
+    if(nindices>65535u)return NULL; /* Plan and group offsets are unsigned shorts. */
     PedNativePlan p={.npositions=model->npositions,.nvertices=model->nvertices,.ngroups=model->ngroups,
-        .nindices=model->nindices,.nruns=nruns,.source_vertices=model->source_vertices,.nbones=model->nbones};
+        .nindices=nindices,.index_bytes=index_bytes,.nruns=nruns,.source_vertices=model->source_vertices,.nbones=model->nbones};
     p.positions=ped_native_align(sizeof p);
     p.attributes=p.positions+p.npositions*sizeof(PedNativePoint);
     p.runs=p.attributes+p.nvertices*sizeof(PedNativeAttribute);
     p.groups=ped_native_align(p.runs+p.nruns*sizeof(PedNativeRun));
     p.indices=p.groups+p.ngroups*sizeof(PedNativeGroup);
-    p.materials=ped_native_align(p.indices+p.nindices*2);
+    p.materials=ped_native_align(p.indices+p.nindices*index_bytes);
     p.bytes=ped_native_align(p.materials+p.ngroups*sizeof(PedMeMaterial));
     unsigned page,pages;unsigned char *blob=packet_memory(p.bytes,&page,&pages,slot);
     if(!blob)return NULL;
@@ -199,10 +206,13 @@ static PedNativePlan *ped_native_plan(Chars *c,unsigned ci)
            Keep the source position ID too, so the reference stays unchanged. */
         attributes[i].position_offset=references[i].position*sizeof(PedNativePoint);
     }
-    memcpy(blob+p.groups,ped_native_file+model->off_groups,p.ngroups*sizeof(PedNativeGroup));
-    memcpy(blob+p.indices,ped_native_file+model->off_indices,p.nindices*2);
+    PedNativeGroup *groups=(void *)(blob+p.groups);
+    unsigned char *indices=blob+p.indices;unsigned first=0;
+    for(unsigned i=0;i<p.ngroups;i++) {
+        ped_native_plan_group(groups+i,indices+first*index_bytes,index_bytes,source_groups+i,source_indices,first);
+        first+=groups[i].nindices;
+    }
     PedMeMaterial *materials=(void *)(blob+p.materials);
-    const PedNativeGroup *groups=(const void *)(blob+p.groups);
     for(unsigned i=0;i<p.ngroups;i++) {
         PedMeMaterial *m=materials+i;memset(m,0,sizeof *m);if(groups[i].flags&4)continue;
         unsigned ti=groups[i].tex;const JgcTex *t=c->tex+ti;
@@ -353,7 +363,8 @@ static int draw_ped_shared(Chars *c,unsigned ci,float mats[][16],RenderMathScope
     const unsigned char *blob=(const unsigned char *)p;
     const PedNativeAttribute *attributes=(const PedNativeAttribute *)(blob+p->attributes);
     const PedNativeGroup *groups=(const PedNativeGroup *)(blob+p->groups);
-    const unsigned short *indices=(const unsigned short *)(blob+p->indices);
+    const unsigned char *indices=blob+p->indices;
+    unsigned format=p->index_bytes==1 ? (VFMT&~GU_INDEX_16BIT)|GU_INDEX_8BIT:VFMT;
     unsigned bytes=p->nvertices*sizeof(DrawVert);
 #if defined(__PSP__) || defined(JGR_TEST_PED_LIST)
     if(bytes+p->ngroups*256u+64u*1024u>gfx_list_available())goto fallback;
@@ -402,8 +413,8 @@ static int draw_ped_shared(Chars *c,unsigned ci,float mats[][16],RenderMathScope
         int face=(g->flags&8) && getenv_hullcw ? GU_CW:GU_CCW;
         if(culled && face!=front_face){sceGuFrontFace(face);front_face=face;material_applied++;}
         else if(culled)material_reused++;
-        ge_submit_draw(g->strip ? GU_TRIANGLE_STRIP:GU_TRIANGLES,VFMT,g->nindices,
-            indices+g->first_index,out+g->first_vertex);
+        ge_submit_draw(g->strip ? GU_TRIANGLE_STRIP:GU_TRIANGLES,format,g->nindices,
+            indices+g->first_index*p->index_bytes,out+g->first_vertex);
         c->drawn_tris+=g->triangles;ped_shared_skin_draws++;ped_shared_skin_vertices+=g->nvertices;
         cpu_skin_batches++;PED_SHARED_ADD(draws,1);PED_SHARED_ADD(triangles,g->triangles);PED_SHARED_ADD(indices,g->nindices);
     }

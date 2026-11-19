@@ -52,12 +52,36 @@ static void release_char_pages(Chars *c)
 }
 static int char_read_at(SceUID fd,unsigned char *dest,unsigned offset,unsigned bytes)
 {return sceIoLseek(fd,offset,PSP_SEEK_SET)<0 ? -3:read_char_part(fd,dest,bytes);}
-static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size)
+/* Keep public model indices stable while loading the near skins actually
+   referenced by this mission and their shared far model. A batch can be
+   shared between rows. Mark from all live rows before dropping any range. */
+static int char_select_rows(Chars *c,const JgcHeader *h,unsigned mask)
+{
+    if(!h->n_chars || h->n_chars>32 || (h->n_chars<32 && (mask>>h->n_chars)))return -4;
+    JgcChar *chars=(void *)(c->base+h->off_chars);
+    const JgcBone *bones=(const void *)(c->base+h->off_bones);
+    unsigned char *used=calloc(h->n_batches ? h->n_batches:1,1);if(!used)return -2;
+    for(unsigned ci=0;ci<h->n_chars;ci++){
+        JgcChar *ch=chars+ci;
+        if(!(mask&(1u<<ci))){ch->nbones=ch->nmotions=0;continue;}
+        if(ch->bone0>h->n_bones || ch->nbones>h->n_bones-ch->bone0)goto invalid;
+        for(unsigned bi=0;bi<ch->nbones;bi++) {
+            const JgcBone *bone=bones+ch->bone0+bi;
+            if(bone->batch0>h->n_batches || bone->nbatch>h->n_batches-bone->batch0)goto invalid;
+            memset(used+bone->batch0,1,bone->nbatch);
+        }
+    }
+    for(unsigned b=0;b<h->n_batches;b++)if(!used[b])c->batch[b].n_vert=c->batch[b].n_idx=0;
+    free(used);return 0;
+invalid:
+    free(used);return -4;
+}
+static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,unsigned mask)
 {
     /* JGC2 skaters use PLT1 lighting bound to the complete vertex bank.
        Preserve their existing contiguous/section path and failure behavior;
        the movie casts needing this fallback carry JGC3 local normals. */
-    if(!memcmp(h->magic,"JGC2",4))return -2;
+    if(!mask && !memcmp(h->magic,"JGC2",4))return -2;
     c->base=memalign(64,(h->off_verts+63)&~63u);if(!c->base)return -2;
     if(char_read_at(fd,c->base,0,h->off_verts))return -3;
     c->h=(JgcHeader *)c->base;c->batch=(JgcBatch *)(c->base+h->off_batches);
@@ -67,14 +91,18 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size)
         if(b->vert_off>h->n_verts || b->n_vert>h->n_verts-b->vert_off ||
            b->idx_off>h->n_idx || b->n_idx>h->n_idx-b->idx_off)return -4;
     }
+    if(mask){int error=char_select_rows(c,h,mask);if(error)return error;}
+    c->resident_bytes=h->off_verts;
     c->geometry=calloc(h->n_batches ? h->n_batches:1,sizeof *c->geometry);if(!c->geometry)return -2;
     for(unsigned kind=0;kind<2;kind++) {
         unsigned width=kind ? 2:stride,offset=kind ? h->off_idx:h->off_verts;
         for(unsigned first=0;first<h->n_batches;) {
             const JgcBatch *b=c->batch+first;
+            if(mask && !b->n_idx){first++;continue;}
             unsigned start=kind ? b->idx_off:b->vert_off,end=start+(kind ? b->n_idx:b->n_vert),last=first+1;
             while(last<h->n_batches) {
                 b=c->batch+last;unsigned at=kind ? b->idx_off:b->vert_off,stop=at+(kind ? b->n_idx:b->n_vert);
+                if(mask && !b->n_idx)break;
                 if(at<start || stop<end || (stop-start)*width>128u*1024u)break;
                 end=stop;last++;
             }
@@ -82,6 +110,7 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size)
             CharGeometryPage *page=memalign(64,64+((bytes+63)&~63u));if(!page)return -2;
             page->next=c->geometry_pages;c->geometry_pages=page;unsigned char *data=(unsigned char *)page+64;
             if(char_read_at(fd,data,offset+start*width,bytes))return -3;
+            c->resident_bytes+=bytes;
             for(unsigned i=first;i<last;i++) {
                 b=c->batch+i;
                 if(kind)c->geometry[i].indices=(unsigned short *)data+b->idx_off-start;
@@ -96,13 +125,18 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size)
     bytes=h->off_pix-h->off_motions;
     if(bytes){c->motion_data=memalign(64,(bytes+63)&~63u);if(!c->motion_data)return -2;
         if(char_read_at(fd,c->motion_data,h->off_motions,bytes))return -3;}
+    c->resident_bytes+=h->off_pix-h->off_tex;
     c->tex=(JgcTex *)c->texture_metadata;
     c->texture_parts=calloc(h->n_tex ? h->n_tex:1,sizeof *c->texture_parts);if(!c->texture_parts)return -2;
     for(unsigned i=0;i<h->n_tex;i++) {
         const JgcTex *t=c->tex+i;unsigned pixels=(unsigned)t->w*t->h;
         if(t->off_clut<h->off_pix || t->off_clut>size || size-t->off_clut<1024 ||
            t->off_pix<t->off_clut+1024 || t->off_pix>size || pixels>size-t->off_pix || ((t->off_pix-t->off_clut)&15))return -4;
-        bytes=t->off_pix-t->off_clut+pixels;
+        if(mask) {
+            unsigned b=0;while(b<h->n_batches && (!c->batch[b].n_idx || (c->batch[b].flags&4) || c->batch[b].tex!=i))b++;
+            if(b==h->n_batches)continue;
+        }
+        bytes=t->off_pix-t->off_clut+pixels;c->resident_bytes+=bytes;
         c->texture_parts[i]=memalign(64,(bytes+63)&~63u);if(!c->texture_parts[i])return -2;
         if(char_read_at(fd,c->texture_parts[i],t->off_clut,bytes))return -3;
     }

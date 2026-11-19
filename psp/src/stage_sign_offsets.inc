@@ -32,7 +32,7 @@ static const StageSignSet *detached_offset_set;
 static const StageSignSet grind_sign_variants[]={
     GRIND_SIGN_SET(0x9f2e9920u), GRIND_SIGN_SET(0x56a8465eu), GRIND_SIGN_SET(0x8e236946u),
     GRIND_SIGN_SET(0x615738f4u), GRIND_SIGN_SET(0xdb07eb9cu), GRIND_SIGN_SET(0x28aa01c6u),
-    GRIND_SIGN_SET(0x47ec880bu), GRIND_SIGN_SET(0xdffe5da8u), GRIND_SIGN_SET(0xff4119feu),
+    GRIND_SIGN_SET(0x47ec880bu), GRIND_SIGN_SET(0xdffe5da8u), GRIND_SIGN_SET(0xff4119feu), GRIND_SIGN_SET(0xa761fbbbu),
 };
 #undef GRIND_SIGN_SET
 

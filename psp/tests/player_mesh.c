@@ -5,9 +5,10 @@
 #define CHAR_GE_SKINNING 1
 #define JGR_TEST_GUM_MODEL 1
 static void sceKernelDcacheWritebackAll(void){}
+static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(void)n;}
 #include "charanim.c"
 static uint64_t digest;
-static unsigned submitted,triangles;
+static unsigned submitted,triangles,slots,draws,index_bytes;
 static void bytes(const void *p,unsigned n)
 {const unsigned char *b=p;while(n--)digest=(digest^*b++)*UINT64_C(1099511628211);}
 static DrawVert decode(const unsigned char *p,unsigned weights)
@@ -29,11 +30,11 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     assert(primitive==GU_TRIANGLES || primitive==GU_TRIANGLE_STRIP);
     unsigned weights=(format&GU_WEIGHT_8BIT) ? ((format>>14)&7)+1:0;
     unsigned stride=24+((weights+3)&~3u);const unsigned short *idx=indices;
-    submitted+=count;
+    submitted+=count;draws++;index_bytes+=count*((format&GU_INDEX_8BIT) ? 1:2);slots+=primitive==GU_TRIANGLES ? count/3:count-2;
     for(unsigned i=primitive==GU_TRIANGLES ? 0:2;i<(unsigned)count;i+=primitive==GU_TRIANGLES ? 3:1) {
         unsigned at[3]={i,i+1,i+2};
         if(primitive==GU_TRIANGLE_STRIP){at[0]=i-2;at[1]=i-1;at[2]=i;if(i&1){at[0]=i-1;at[1]=i-2;}}
-        DrawVert t[3];for(unsigned k=0;k<3;k++)t[k]=decode((const unsigned char *)vertices+(idx ? idx[at[k]]:at[k])*stride,weights);
+        DrawVert t[3];for(unsigned k=0;k<3;k++)t[k]=decode((const unsigned char *)vertices+(idx ? (format&GU_INDEX_8BIT ? ((const unsigned char *)idx)[at[k]]:idx[at[k]]):at[k])*stride,weights);
         if(!memcmp(t,t+1,sizeof *t) || !memcmp(t,t+2,sizeof *t) || !memcmp(t+1,t+2,sizeof *t))continue;
         for(unsigned k=0;k<3;k++)bytes(t+k,sizeof *t);
         bytes(gu.enabled,sizeof gu.enabled);bytes(&gu.depthmask,sizeof gu.depthmask);
@@ -56,7 +57,7 @@ static uint64_t run(Chars *c,unsigned ci,unsigned frame,int mode)
 {
     gu_used=0;memset(&gu,0,sizeof gu);memset(gu_bones,0,sizeof gu_bones);
     memset(gum_matrices,0,sizeof gum_matrices);memset(gum_dirty,0,sizeof gum_dirty);gum_mode=GU_MODEL;gum_depth=0;
-    sceGumLoadIdentity();sceGumUpdateMatrix();submitted=triangles=0;digest=UINT64_C(1469598103934665603);
+    sceGumLoadIdentity();sceGumUpdateMatrix();index_bytes=draws=slots=submitted=triangles=0;digest=UINT64_C(1469598103934665603);
     chars_frame_begin();chars_player_mesh_mode(mode);chars_player_mesh_scope(1);
     chars_recovery_flash(frame&1 ? .7f:0.f);chars_fade_begin(frame&2 ? .4f:1.f);
     chars_draw_one(c,ci,1,2,3,.37f,frame%3,frame*3.25f);
@@ -66,11 +67,15 @@ int main(int argc,char **argv)
 {
     assert(argc==2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
     for(unsigned ci=0;ci<c.h->n_chars;ci++)for(unsigned f=0;f<4;f++) {
-        uint64_t ref=run(&c,ci,f,0);unsigned n=triangles;old+=submitted;
+        uint64_t ref=run(&c,ci,f,0);unsigned n=triangles,original_slots=slots,original_draws=draws;old+=submitted;
         for(unsigned repeat=0;repeat<2;repeat++) {
             uint64_t got=run(&c,ci,f,1);
             if(got!=ref || triangles!=n){fprintf(stderr,"mesh mismatch model=%u frame=%u triangles=%u/%u\n",ci,f,n,triangles);abort();}
-            if(!repeat)new+=submitted;
+            assert(original_slots==slots && draws>=original_draws);
+            if(!repeat) {
+                new+=submitted;
+                if(getenv("JGR_MESH_REPORT"))printf("model,%u,%s,%u,%u,%u,%u,%u,%u\n",ci,c.chars[ci].name,f,slots,submitted,draws,triangles,index_bytes);
+            }
         }
         cases++;
     }

@@ -5,8 +5,8 @@
 #include <string.h>
 #include <math.h>
 
-static unsigned random15(uint32_t *s)
-{*s=*s*0x41c64e6du+0x3039u;return (*s>>16)&32767;}
+static unsigned random15(void *context)
+{uint32_t *s=context;*s=*s*0x41c64e6du+0x3039u;return (*s>>16)&32767;}
 static int32_t approach(int32_t old,int32_t next,int limit)
 {
     int delta=(int16_t)(next-old);
@@ -33,12 +33,12 @@ static void steer(FinalEmitter *s,const float a[6])
     s->angle[0]=approach(s->angle[0],pitch,0x2aaa);
     s->angle[1]=approach(s->angle[1],yaw,0x2aaa);s->angle[2]=0;
 }
-static void evolve(FinalEmitter *s,const float a[6],uint32_t *rng)
+static void evolve(FinalEmitter *s,const float a[6],unsigned (*random_sample)(void *),void *rng)
 {
     /* 0ec0ec decrements the rounded spacing, rather than recomputing it
        for each index. The old direction/size/alpha/scale follow the head. */
-    float spacing=(float)s->last*.6f+2.5f;
-    for(int j=s->last;j>=1;j--,spacing-=.6f) {
+    float spacing=(float)s->last*s->spacing_step+s->spacing_start;
+    for(int j=s->last;j>=1;j--,spacing-=s->spacing_step) {
         memcpy(s->direction[j],s->direction[j-1],12);
         s->size[j]=s->size[j-1];s->alpha[j]=s->alpha[j-1];
         s->scale[j]=s->scale[j-1];s->variant[j]=s->variant[j-1];
@@ -53,8 +53,8 @@ static void evolve(FinalEmitter *s,const float a[6],uint32_t *rng)
     float sx=player_fsca_sin(s->angle[0]),cx=player_fsca_sin(s->angle[0]+16384);
     s->direction[0][0]=-(sy*cx)*3.f;s->direction[0][1]=sx*3.f;s->direction[0][2]=-(cy*cx)*3.f;
     memcpy(s->position[0],a,12);
-    s->size[0]=s->alpha[0]=((float)random15(rng)/32768.f)*.5f+.5f;
-    s->variant[0]=(float)random15(rng)/32768.f<.5f ? 0:2;
+    s->size[0]=s->alpha[0]=((float)random_sample(rng)/32768.f)*.5f+.5f;
+    s->variant[0]=(float)random_sample(rng)/32768.f<.5f ? 0:2;
     s->texture+=2;if(s->texture>=8)s->texture=0;
     if(++s->head_texture>=8)s->head_texture=0;
 }
@@ -69,7 +69,29 @@ static void contacts(FinalEmitter *s,const float a[6],const FinalEmitterContact 
         while(s->last>s->first && distance(a,s->position[s->last])>d)s->last--;
     }else s->flags&=~8u;
 }
-void finalemitter_init(FinalEmitter *s){memset(s,0,sizeof *s);}
+void finalemitter_init(FinalEmitter *s)
+{
+    memset(s,0,sizeof *s);s->spacing_start=2.5f;s->spacing_step=.6f;
+}
+void eventemitter_init(FinalEmitter *s)
+{
+    memset(s,0,sizeof *s);s->spacing_start=.5f;s->spacing_step=.05f;
+}
+/* 0e2ebc / 0e2f04 / 0e2f80. The EVENT has no arena contact queries.
+   Its own 10,000-tick lifetime is usually cut short by the two motion tracks. */
+void eventemitter_step(FinalEmitter *s,const float a[6],unsigned (*random_sample)(void *),void *rng)
+{
+    switch(s->state) {
+    case 0:s->state=1;s->scale[0]=1.5f;break;
+    case 1:
+        if(s->last<29)s->last++;
+        if(s->age++>=10000){s->state=2;s->flags|=4;}
+        break;
+    case 2:if(++s->first>=--s->last)s->state=3;break;
+    case 3:s->flags|=2;return;
+    }
+    evolve(s,a,random_sample,rng);
+}
 unsigned finalemitter_step(FinalEmitter *s,const float a[6],unsigned duration,
                            const FinalEmitterContact *c,uint32_t *rng)
 {
@@ -80,15 +102,15 @@ unsigned finalemitter_step(FinalEmitter *s,const float a[6],unsigned duration,
     unsigned request=0;
     switch(s->state) {
     case 0:s->state=1;s->age=s->cadence=s->flags=0;s->first=s->last=0;s->scale[0]=1.5f;
-        evolve(s,a,rng);request=FINAL_EMITTER_REGISTER;break;
+        evolve(s,a,random15,rng);request=FINAL_EMITTER_REGISTER;break;
     case 1:
         if(s->flags&4)s->state=2; /* still run this active callback */
         contacts(s,a,c);
         if(!(s->flags&24) && s->last<29)s->last++;
-        evolve(s,a,rng);
+        evolve(s,a,random15,rng);
         if(s->age++>=duration){s->state=2;s->flags|=4;request|=FINAL_EMITTER_STOP_VOICE;}
         request|=FINAL_EMITTER_REGISTER;break;
-    case 2:if(++s->first>=--s->last)s->state=3;evolve(s,a,rng);break;
+    case 2:if(++s->first>=--s->last)s->state=3;evolve(s,a,random15,rng);break;
     case 3:s->flags|=2;return FINAL_EMITTER_DELETE;
     }
     if((request&FINAL_EMITTER_REGISTER) && ++s->cadence>=3)request|=FINAL_EMITTER_LINE;
@@ -97,8 +119,8 @@ unsigned finalemitter_step(FinalEmitter *s,const float a[6],unsigned duration,
 float finalemitter_draw_radius(const FinalEmitter *s)
 {
     if(!s || s->first<0 || s->first>30 || s->last<-1 || s->last>=30)return 3.f;
-    float radius=3.f,spacing=2.5f;
-    for(int j=0;j<s->last-1 && j<30;j++,spacing+=.6f)
+    float radius=3.f,spacing=s->spacing_start;
+    for(int j=0;j<s->last-1 && j<30;j++,spacing+=s->spacing_step)
         if(j>=s->first)radius=(spacing*s->size[j])*3.f;
     return radius;
 }
@@ -129,8 +151,8 @@ int finalemitter_render(const FinalEmitter *s,const float forward[3],FinalEmitte
     const float *direction=s->last>0 ? s->direction[s->last-1]:s->position[29+s->last];
     direction_angles(direction,tail);
     int side=(int16_t)(tail[1]-camera[1])<0 ? 0:1;
-    int texture=s->texture,j=0,count=0;float spacing=2.5f,alpha=1.f;
-    for(;j<s->last-1;j++,spacing+=.6f) {
+    int texture=s->texture,j=0,count=0;float spacing=s->spacing_start,alpha=1.f;
+    for(;j<s->last-1;j++,spacing+=s->spacing_step) {
         if(j>=s->first) {
             if(s->variant[j]!=0 && s->variant[j]!=2)return -1;
             float amount=spacing*s->size[j],scale[3]={amount,amount,amount},root[16];

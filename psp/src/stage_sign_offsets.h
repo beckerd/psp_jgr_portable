@@ -8,5 +8,6 @@
 int stage_apply_sign_offsets(Stage *s);
 int stage_apply_shadow_offsets(Stage *s);
 int stage_apply_detached_offsets(Stage *s);
+int stage_apply_graffiti_backings(Stage *s);
 void stage_apply_shelter_uvs(Stage *s);
 #endif

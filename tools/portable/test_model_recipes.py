@@ -22,9 +22,12 @@ int main(int argc,char **argv){
  fseek(plan,0,SEEK_END);long n=ftell(plan);if(n<0||n>0x7fffffff)return 4;fseek(plan,7,SEEK_SET);
  if(!strcmp(argv[1],"validate")){int r=jgr_model_recipe_validate(plan,0,(uint32_t)n);if(ftell(plan)!=7)return 5;fclose(plan);return r?1:0;}
  if(argc!=6 && argc!=7)return 6;JgrDisc *disc=NULL;char error[256];if(jgr_disc_open(&disc,argv[3],error,sizeof error)){fprintf(stderr,"disc: %s\n",error);return 7;}
- jgr_scratch_setup_phase(0);FILE *out=fopen(argv[5],"wb"),*lighting=argc==7?fopen(argv[6],"wb"):NULL;int r=out && (argc==6 || lighting)?jgr_models_convert_with_lighting(disc,plan,0,(uint32_t)n,argv[4],out,lighting):-1;
+ jgr_scratch_setup_phase(0);
+ int spill=!strcmp(argv[1],"spill");
+ if(spill){JgrScratchPool *pool=jgr_scratch_begin();if(!pool)return 10;pool->budget=0;}
+ FILE *out=fopen(argv[5],"wb"),*lighting=argc==7?fopen(argv[6],"wb"):NULL;int r=out && (argc==6 || lighting)?jgr_models_convert_with_lighting(disc,plan,0,(uint32_t)n,argv[4],out,lighting):-1;
  if(r)fprintf(stderr,"%s\n",jgr_models_error());
- if(lighting)fclose(lighting);if(out)fclose(out);jgr_disc_close(disc);fclose(plan);return r?8:0;
+ if(spill)jgr_scratch_end();if(lighting)fclose(lighting);if(out)fclose(out);jgr_disc_close(disc);fclose(plan);return r?8:0;
 }
 '''
 
@@ -161,12 +164,16 @@ class ModelRecipes(unittest.TestCase):
         missing.mkdir()
         (missing/'jgc-setup-00.tmp').mkdir()
         output = self.work/'scratch-failure.jgc'
-        run = subprocess.run([self.driver, 'convert', plan, os.environ['JGR_TEST_GDI'], missing, output],
+        run = subprocess.run([self.driver, 'spill', plan, os.environ['JGR_TEST_GDI'], missing, output],
                              capture_output=True, text=True)
         self.assertEqual(run.returncode, 8)
-        self.assertIn('Model conversion: inspect scratch stream (item 0, errno ', run.stderr)
+        # Scratch files open on their first write. The forced spill fails
+        # during conversion, and cleanup must preserve that original stage.
+        self.assertRegex(run.stderr, r'Model conversion: encode texture \(item [0-9]+, errno [1-9][0-9]*\)')
         self.assertTrue((missing/'jgc-setup-00.tmp').is_dir())
-        self.assertEqual(output.read_bytes(), b'')
+        catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+        size=next(r['bytes'] for r in catalog['files'] if r['path']=='bantam_openings.jgc')
+        self.assertLess(output.stat().st_size, size)  # the caller owns this incomplete output stream
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_cast_and_lighting_share_geometry_with_exact_output(self):

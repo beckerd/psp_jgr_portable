@@ -3,6 +3,8 @@
 #include "charanim.h"
 /* Render helpers added for the Shibuya frame-rate work (2026-10). Kept out
    of charanim.h so the native replay source identity stays unchanged. */
+/* Load only geometry and textures used by the selected JGC rows. */
+int chars_load_rows(Chars *,const char *path,unsigned model_mask);
 /* Camera-space normal light for PVR intensity-coloured HUD meshes.
    Use PSP view coordinates and close the scope with NULL. */
 void chars_hud_normal_lighting(const CharLight *light);

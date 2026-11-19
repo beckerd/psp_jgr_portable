@@ -18,6 +18,8 @@ typedef struct {
 static struct {
     const Stage *owner;unsigned char *data,*choice,*prop_hidden;
     const StageRenderHeader *h;const unsigned *neighbours;const StageRenderRecord *record;
+    const JgsObj *task_template;
+    float graffiti_lod2[2];int graffiti_repaired;
     unsigned short *qualified;
     unsigned qualified_count,prop_count,sector_rejected,prop_sector_rejected;
     unsigned sector_mask[4],qualification_builds;
@@ -157,9 +159,17 @@ int stage_render_load(Stage *s,const char *path)
             goto done;
         }
     }
-    for(unsigned i=0;i<header.records;i++)if(stage_graffiti_keep_near(header.stage,header.key,i+1))
+    for(unsigned i=0;i<header.records;i++) {
+        int slot=stage_graffiti_lod_slot(header.stage,header.key,i+1);
+        if(slot<0)continue;
+        source_render.graffiti_lod2[slot]=records[i].lod2;
         ((StageRenderRecord *)records)[i].lod2=0.f;
+    }
     source_render.owner=s;source_render.data=data;source_render.h=(const void *)data;
+    /* Shibuya model 8cbe94c8 belongs to pickup tasks. Its unplaced bank
+       entry has no static city owner. The task renderer uses its own copy. */
+    if(header.stage==1 && header.key==0xcc6c6791u && header.near_objects>395)
+        source_render.task_template=s->obj+395;
     source_render.neighbours=(const void *)(data+sizeof header);source_render.record=records;
     source_render.choice=data+size;memset(source_render.choice,1,header.records);
     source_render.prop_hidden=source_render.choice+header.records;memset(source_render.prop_hidden,0,header.records);
@@ -445,7 +455,8 @@ static int stage_render_object(const Stage *s,const JgsObj *o)
         if(o==s->obj+261)return (source_render.water_mask&1)!=0;
         if(o==s->obj+262)return (source_render.water_mask&2)!=0;
     }
-    if(source_render.owner!=s || !o->pad)return !(o->flags&JGS_O_FAR);
+    if(source_render.owner!=s)return !(o->flags&JGS_O_FAR);
+    if(!o->pad)return !(o->flags&JGS_O_FAR) && o!=source_render.task_template;
     if(source_render.prop_hidden[o->pad-1])return 0;
     return source_render.choice[o->pad-1]==((o->flags&JGS_O_FAR) ? 2:1);
 }

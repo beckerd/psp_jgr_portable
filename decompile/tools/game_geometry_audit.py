@@ -8,15 +8,12 @@ out subdivision inflation; it is not a proof of identical vertex attributes.
 """
 import argparse
 from collections import Counter
-import ctypes
 from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
 import struct
-import subprocess
 import sys
-import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -254,59 +251,37 @@ def roster_inventory(assets):
 
 
 def pedestrian_packing_probe(assets):
-    """Try the existing C strip helper in host memory, without changing assets.
-
-    Retain each original group unless its ordered triangle list or rebuilt
-    strip has fewer indices (or equal indices with fewer connector slots).
-    Keep triangle order, winding, provoking vertices and draw boundaries.
-    Counts are totals over the banks, not measurements of any frame.
-    """
+    """Reproduce the pinned JPN1 plan and compare all ordered source triangles."""
     from ped_native_assets import Jgc, decode_sidecar, expand_strip
     rows = []
-    with tempfile.TemporaryDirectory(prefix='jgr-strip-audit-') as directory:
-        directory = Path(directory)
-        source, library = directory / 'probe.c', directory / 'probe.so'
-        source.write_text('#include "char_strip.h"\n'
-                          'unsigned audit_strip(unsigned short *out, unsigned capacity, '
-                          'const unsigned short *in, unsigned count)\n'
-                          '{return char_strip_indices(out,capacity,in,count);}\n')
-        subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-I', str(ROOT / 'psp/src'),
-                        str(source), '-o', str(library)], check=True, capture_output=True)
-        loaded = ctypes.CDLL(str(library))
-        repack = loaded.audit_strip
-        repack.argtypes = [ctypes.POINTER(ctypes.c_ushort), ctypes.c_uint,
-                          ctypes.POINTER(ctypes.c_ushort), ctypes.c_uint]
-        repack.restype = ctypes.c_uint
-        for stage in (1, 2, 3, 5):
-            bank = Jgc((assets / f'people{stage}_compact.jgc').read_bytes())
-            models = decode_sidecar(bank, (assets / f'people{stage}_native.jpn').read_bytes())
-            for ci, model in enumerate(models):
-                for gi, group in enumerate(model['groups']):
-                    _, _, first, count, _, _, ntri, strip = group
-                    original = list(model['indices'][first:first + count])
-                    triangles = (list(expand_strip(original)) if strip else
-                                 [tuple(original[k:k + 3]) for k in range(0, count, 3)])
-                    assert len(triangles) == ntri
-                    flat = [i for triangle in triangles for i in triangle]
-                    encoded = (ctypes.c_ushort * 1024)()
-                    size = repack(encoded, len(encoded),
-                                  (ctypes.c_ushort * len(flat))(*flat), len(flat))
-                    before = len(original) - 2 - ntri if strip else 0
-                    candidates = [(original, bool(strip), before), (flat, False, 0)]
-                    if size:
-                        candidates.append((list(encoded[:size]), True, size - 2 - ntri))
-                    selected, output_strip, after = min(candidates, key=lambda c: (len(c[0]), c[2]))
-                    decoded = (list(expand_strip(selected)) if output_strip else
-                               [tuple(selected[k:k + 3]) for k in range(0, len(selected), 3)])
-                    assert decoded == triangles, (stage, ci, gi)
-                    rows.append(dict(stage=stage, model=ci, group=gi, triangles=ntri,
-                                     indices_before=count, indices_after=len(selected),
-                                     connectors_before=before, connectors_after=after,
-                                     output_strip=output_strip, same_ordered_triangles=True))
+    for stage in (1, 2, 3, 5):
+        bank = Jgc((assets / f'people{stage}_compact.jgc').read_bytes())
+        models = decode_sidecar(bank, (assets / f'people{stage}_native.jpn').read_bytes())
+        for ci, model in enumerate(models):
+            width = 1 if all(g[1] <= 256 for g in model['groups']) else 2
+            for gi, group in enumerate(model['groups']):
+                _, _, first, count, _, _, ntri, strip = group
+                original = list(model['indices'][first:first+count])
+                triangles = (list(expand_strip(original)) if strip else
+                             [tuple(original[i:i+3]) for i in range(0, count, 3)])
+                assert len(triangles) == ntri
+                before = count-2-ntri if strip else 0
+                output_strip = bool(strip and before == 0)
+                selected = original if before == 0 else [i for tri in triangles for i in tri]
+                assert all(0 <= i < (256 if width == 1 else 65536) for i in selected)
+                decoded = (list(expand_strip(selected)) if output_strip else
+                           [tuple(selected[i:i+3]) for i in range(0, len(selected), 3)])
+                assert decoded == triangles, (stage,ci,gi)
+                rows.append(dict(stage=stage, model=ci, group=gi, triangles=ntri,
+                                 indices_before=count, indices_after=len(selected),
+                                 index_bytes_before=count*2, index_bytes_after=len(selected)*width,
+                                 connectors_before=before, connectors_after=0,
+                                 output_strip=output_strip, same_ordered_triangles=True))
     def totals(items):
         return dict(groups=len(items),
                     **{k: sum(r[k] for r in items) for k in
-                       ('triangles', 'indices_before', 'indices_after', 'connectors_before', 'connectors_after')},
+                       ('triangles', 'indices_before', 'indices_after', 'index_bytes_before', 'index_bytes_after',
+                        'connectors_before', 'connectors_after')},
                     changed_groups=sum(r['indices_after'] != r['indices_before'] or
                                        r['connectors_after'] != r['connectors_before'] for r in items))
     return dict(summary=totals(rows),
@@ -420,6 +395,6 @@ if __name__ == '__main__':
     parser.add_argument('--assets', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--probe-strip-packing', action='store_true',
-                        help='compile the existing strip helper with cc and test repacking in host memory')
+                        help='check the runtime pedestrian index layout and ordered triangles')
     args = parser.parse_args()
     audit(args.gdi, args.assets, args.out, args.probe_strip_packing)

@@ -350,7 +350,7 @@ void garage_cast_shadows(const GarageCast *g,const unsigned char *save,int selec
     unsigned mask=0;
     for(unsigned i=0;i<15;i++)if(garage_cast_shadow_visible(save,selected,i))mask|=1u<<i;
     unsigned tag=((unsigned)(selected+2)<<16)|mask;
-    if(!garage_shadow_stream_frame(&resident_job,tag,view) || !mask)return;
+    if(!garage_shadow_stream_frame(&resident_job,tag,view,1) || !mask)return;
     garage_shadow_job_start(&resident_job,&resident_shadows,bank,view);
     for(unsigned i=0;i<15;i++)if(mask&(1u<<i))
         add_shadow_actor(i,g->draw_motion[i],g->frame[i],GARAGE_RESIDENTS+i);
@@ -359,7 +359,7 @@ void garage_cast_shadows(const GarageCast *g,const unsigned char *save,int selec
 void garage_departure_shadows(const GarageDeparture *d,Chars *bank,const float view[16])
 {
     if(!d->phase || !resident_shadows.header || (unsigned)d->resident>=15)return;
-    if(!garage_shadow_stream_frame(&resident_job,0x80000000u+d->resident,view))return;
+    if(!garage_shadow_stream_frame(&resident_job,0x80000000u+d->resident,view,1))return;
     /* 0264da..026538 deliberately uses placement slot ZERO for every
        confirmed resident. The authored departure camera targets this spot. */
     garage_shadow_job_start(&resident_job,&resident_shadows,bank,view);

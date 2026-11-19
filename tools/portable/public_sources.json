@@ -1010,13 +1010,13 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "bcf2282fb84ac19aa5018f10a241d749b313f69d448a550ed856baff2132d347",
+      "sha256": "8461a43790395ee8d6bd11f0571b5fa802add74bf7299d29b26572549f463a18",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration.",
-      "bytes": 18656
+      "bytes": 18698
     },
     {
       "path": "psp/src/gfx.h",
-      "sha256": "baa884fe194326e286db83fe5e116389c970ec380bb86670be749dbef2362e3e",
+      "sha256": "e94b8d5dbdee6eef2aa35477469d15030ae2842ba15f978adef72a58170fbe33",
       "review": "Graphics API, including title-only smoothing setup and tile boundaries."
     },
     {
@@ -1031,9 +1031,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "dfb8116faeeace0b64455972d357d70354147c2074877663bc3e31c808301de5",
+      "sha256": "9f701cfa6dda8855af6afab1c65b82b2cf8c9983c4b6c3033c04a4ed7a8e31af",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 562662
+      "bytes": 563768
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1072,9 +1072,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "3f9116428753b7a0bda98fbe150f2114e6d0cfcef1079393310cbc83281838d5",
+      "sha256": "a802466a7af4320018688811f7cbd328eb90c60e25f0fa42fde8f67ee5ac699f",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 120716
+      "bytes": 123147
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1089,12 +1089,12 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
-      "sha256": "65d3fe2840f260f591093819436a640d841f6a0613701b7a0c63e46668cb20e9",
+      "sha256": "dcefbec3cc5d2421ecdc056ffbe1ce5064be35f0e8f0be28e02a519d5bc274e1",
       "review": "Declares the existing-vertex sign correction and shared offset as an explicit once-per-city-load operation."
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "f60d8c38eb068fc07dff93f17a9b1ffe867e61fd3548237766b8ebd003539289",
+      "sha256": "6f55f13e4762cc57d1b676901bf785d19c9e6f9a932c66015fc7201423f68eda",
       "review": "Selects the exact verified city bank and translates certified existing quads 0.25 along their normals once per load. Preserves material/draw paths, handles shared/paged aliases, and grows existing object/batch/clip radii and box extents without changing centers, group/grid/occluder data. No allocation, file I/O or per-frame hook."
     },
     {
@@ -1215,9 +1215,9 @@
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
-      "sha256": "ecdda2d21a61372f74b9d87904d2219a9d83ec91167c1905057f6e33b44a293b",
+      "sha256": "4cdc8b25c00768f9e37107c3a3cacaceadad44dafdc927dc5cdc7a38ade174e5",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 10446
+      "bytes": 10457
     },
     {
       "path": "psp/tests/level_shadow_reference.inc",
@@ -1226,9 +1226,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "6284f2b46f3686c9f415412b9444b13e239e7dc5513a195a4429f9fcd5d3c193",
+      "sha256": "76b45023d62c807613a44fe306671363b2ff82002c390b174444b87e4e188e45",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 28553
+      "bytes": 30137
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -1286,8 +1286,8 @@
     },
     {
       "path": "psp/tests/pedestrian_render.c",
-      "bytes": 10638,
-      "sha256": "e3eff774fb662ff4d178a5de974cd411349b540ee8c18bc90a4815d3308ff29c",
+      "bytes": 10832,
+      "sha256": "73f30d90d26c6c5cc8de66e07fc89e0e4b006aeaa6a977b00a175eea8705e04b",
       "review": "Host regression comparing pedestrian transforms, textures and graphics commands."
     },
     {
@@ -1363,7 +1363,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "b91aef4833a510f30d006f2283b26736e916822f95b6cc9e47eef09c4352a0f9",
+      "sha256": "a0cbb3ab427a54c34aebcc6bc4af6fa6e5b30c71bb6f42fa5c24d773a6f9cd7a",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1404,8 +1404,8 @@
     },
     {
       "path": "psp/tests/sky_render.c",
-      "bytes": 8491,
-      "sha256": "fa2dc8ae94707fa773faaaaa6be84a8c90d4bf191bcdeb5ed33d763076ca9f8c",
+      "bytes": 8457,
+      "sha256": "bd454ba0bc70e6df481f76c1d714f39f2e1b3116931dbc9b38591dfef8890d22",
       "review": "Regression comparing Media Engine sky geometry with CPU reference rendering."
     },
     {
@@ -1422,8 +1422,8 @@
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 2208,
-      "sha256": "19315f458e908da76a372ceefb8bcbd10c330c9ed7f7f99010afbfc15fb26051",
+      "bytes": 2285,
+      "sha256": "cc9fff7c5c8337414e30d545b60011d7d6d91d627304681b7d2eebaa14e6696b",
       "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
     },
     {
@@ -1585,9 +1585,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "770f2d2e88d096c76a1002c66eeeb93d1fcdef72b1ed773f2cd1274fb9ccf13e",
+      "sha256": "9607be3c2eecfcb99748f2eb6139c2e94d660c5213d0141d6521a0e776058c8e",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 29046
+      "bytes": 29053
     },
     {
       "path": "psp/tests/test_shadow_cost.py",
@@ -1636,8 +1636,8 @@
     },
     {
       "path": "psp/tests/title_logo_render.c",
-      "bytes": 5067,
-      "sha256": "ee49f286a75a51e29b286d24790229f9306ceeed83cd2b0948cb851104f57426",
+      "bytes": 6817,
+      "sha256": "318cff8552a80e0b4b9d081e40ff0699671431d3975a7aeec2ddb43f344575a4",
       "review": "Title drawing and coverage regression exercising locally prepared logo geometry."
     },
     {
@@ -1719,9 +1719,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "5f16fdd8804e2c9caa156869801c6651acee858103df37fb2c6b5ac4689c9f38",
+      "sha256": "802a4403d09e112b568ae2250145e905cd162d6fbc60b297bb2c5203a8584642",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 350669
+      "bytes": 351206
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2057,9 +2057,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "d74845f6d63d09cdde17ee45a384c804ff8ef295fa5d1cf904d8a948cc0c33b1",
+      "sha256": "f555932f9e9524fcb1c5df91b941ae3ae25cc2cf728fe4d747a9effdf072bddd",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 673614
+      "bytes": 676137
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2068,9 +2068,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "c34c2eca179f7115625c67cd5a8255aae1743a08dcc3b6b5679bc0d8bd34d26f",
+      "sha256": "40110b2484cfb625c9d7a18b33f7ee0ef0ab9315d30eb15adb86a716146836b4",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 41852
+      "bytes": 42831
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2084,7 +2084,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "f75604cbbd85273321b3b9669f752e13915b21284aa26b72fbee2e61d7581d75",
+      "sha256": "ab3e4e80ff19acd99f639c57ed762b3fccc534183bd8219c5e9cc4aa60914ea1",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 47801
     },
@@ -2162,8 +2162,8 @@
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 18569,
-      "sha256": "5091a24dacaf037339c1dc9a0cd2dbaee40704e786e860816599a148fa8e6fd8"
+      "bytes": 20181,
+      "sha256": "1e422212f70a737da659d4ede56722c9374a88ee908ee79ae3c5316619210ae4"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
@@ -2179,7 +2179,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "2bb32e0185333e3a7253796eff1c026a35204a63f011156dcd5e5fb9752fd597",
+      "sha256": "ecc1d45d68d0e18db4f6194bca4c06f57fffe8f6143291683f0231ac5bb86534",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2457,9 +2457,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "532c076f0f53b1152d417aae84acd0b0ca57e880247604e8e79a8c879a706e26",
+      "sha256": "31a8eaee9ddf8f52e91332c627c19a908307a3b225f276a73bca549eb0ed4f7e",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 534820
+      "bytes": 535377
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2659,8 +2659,8 @@
     {
       "path": "tools/portable/test_grind_far_assets.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 28875,
-      "sha256": "43b8206232be03597bbfb1b6dc772199cc5053327ce406b11788f87a108c329f"
+      "bytes": 30555,
+      "sha256": "438868fdce6152b2fdcd0861ff8388865315e2da4505139ffc743b2d127a0c69"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
@@ -2746,9 +2746,9 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "9435ffaa1fa0516aadfc95a76d1839eb5d8e012e028bcc47e13243599449f6b5",
+      "sha256": "b2cecb095fa233f7b7ba93fe7b01c50e6d5db2a8f87c0b5e895ab19ce4adcd78",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 14005
+      "bytes": 14548
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2777,7 +2777,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "564ab7d10e7b0afa1bf76e9a9a4235f443452a107c8d465f59720452df65ab3c",
+      "sha256": "6926a59d692968c1c1605825bf7ece1529e98d1c9d85e6c035f89eda7d797e1b",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {

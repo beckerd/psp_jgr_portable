@@ -98,7 +98,7 @@ static void solo_tick(Gang *g,const float *ppos,int police_attack,float (*ground
     switch(g->state){
     case 2:
         if((g->flags&0x10) || gang_triggered(g,ppos)){
-            g->state=3;g->unit_state=1;m->solo.target=m->solo.angles[1]+16384;g->flags|=0x40000;
+            g->solo_departed=1;g->state=3;g->unit_state=1;m->solo.target=m->solo.angles[1]+16384;g->flags|=0x40000;
             m->solo.angles[0]=m->solo.angles[2]=0;m->pitch=m->roll=0;
         }break;
     case 3:solo_turn_depart(g);break;

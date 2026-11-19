@@ -4,6 +4,7 @@
 #include "scene_storage.h"
 #include "charanim.h"
 #include "player.h"
+#include "finalemitter.h"
 typedef struct {
     int type;uint32_t root,texlist,flags;const char *file;
 } SceneModelBinding;
@@ -27,6 +28,7 @@ typedef struct {
     unsigned typed_serial[30];int typed_active[30];
     unsigned aux_serial[32];int aux_active[32];
     unsigned effect_serial[16];int effect_active[16];
+    FinalEmitter *flames[32];Chars flame_bank;
     Chars flare,blast,alternate;int flare_loaded,blast_loaded,alternate_loaded;
 } ScenePlay;
 void sceneplay_free(ScenePlay *);

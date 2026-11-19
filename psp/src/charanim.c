@@ -103,15 +103,17 @@ typedef struct {
     const Chars *bank;
     const JgcBatch *batch;
     void *vertices;
-    unsigned short bones[8],nbones;
-    unsigned char count,flags;
+    unsigned short bones[8];
+    /* nbones is bounded by CHAR_RENDER_MAX_BONES on every render path.
+       Preserve the full byte used by the cel packet's cut counter. */
+    unsigned nbones:15,count:8,flags:9;
     unsigned short page,pages; /* zero pages: transient live-list storage */
     const unsigned short *indices;
     unsigned end; /* exclusive source batch index; zero for a single batch */
     unsigned short nvert,nidx;
     unsigned short source_nvert,source_nidx;
 } GePacket;
-enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128 };
+enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128,GE_PACKET_RUNS=256 };
 static CharFinalVertexProfile final_vertex_profile;
 static int final_vertex_enabled=1;
 void chars_final_vertex_mode(int enabled){final_vertex_enabled=!!enabled;}
@@ -507,7 +509,7 @@ static int chars_validate_source_lod(Chars *c)
 #include "char_texture_wrap.inc"
 #include "char_storage.inc"
 #include "char_vehicle_shadows.inc"
-static int chars_load_storage(Chars *c, const char *path,int sections)
+static int chars_load_storage(Chars *c, const char *path,int sections,unsigned model_mask)
 {
     forget_packets(c);memset(c,0,sizeof *c);
 #ifdef JGR_CHAR_ALLOC_LIMIT
@@ -517,6 +519,7 @@ static int chars_load_storage(Chars *c, const char *path,int sections)
     SceOff size=sceIoLseek(fd,0,PSP_SEEK_END);JgcHeader header;int result=-4;
     if(sceIoLseek(fd,0,PSP_SEEK_SET)<0 || size<(SceOff)sizeof header || size>0x02000000 ||
        read_char_part(fd,(unsigned char *)&header,sizeof header) || !char_layout_valid(&header,(unsigned)size))goto failed;
+    if(model_mask){result=read_char_pages(c,fd,&header,(unsigned)size,model_mask);goto storage_ready;}
     if(sceIoLseek(fd,0,PSP_SEEK_SET)<0){result=-3;goto failed;}
 #ifndef JGR_CHAR_SPLIT_ALLOC
     if(!sections)c->base=memalign(64,((unsigned)size+63)&~63u);
@@ -533,7 +536,7 @@ static int chars_load_storage(Chars *c, const char *path,int sections)
             for(unsigned j=0;j<5;j++)if(!(allocated&(1u<<j)) && (best==5 || offsets[j+1]-offsets[j]>offsets[best+1]-offsets[best]))best=j;
             allocated|=1u<<best;unsigned length=offsets[best+1]-offsets[best];
             if(length && !(parts[best]=memalign(64,(length+63)&~63u))){for(unsigned j=0;j<5;j++)free(parts[j]);
-                result=read_char_pages(c,fd,&header,(unsigned)size);goto storage_ready;}
+                result=read_char_pages(c,fd,&header,(unsigned)size,0);goto storage_ready;}
         }
         c->base=parts[0];c->vertex_data=parts[1];c->index_data=parts[2];c->motion_data=parts[3];c->texture_data=parts[4];
         for(unsigned j=0;j<5;j++)if((result=read_char_part(fd,parts[j],offsets[j+1]-offsets[j])))goto failed;
@@ -553,7 +556,7 @@ storage_ready:
            t->off_pix<c->h->off_pix || t->off_pix>(unsigned)size || (unsigned)t->w*t->h>(unsigned)size-t->off_pix){result=-4;goto failed;}
     }
     if(c->geometry)printf("CHAR_ALLOC paged path=%s batches=%u textures=%u\n",path,c->h->n_batches,c->h->n_tex);
-    sceIoClose(fd);c->resident_bytes=(unsigned)size;
+    sceIoClose(fd);if(!model_mask)c->resident_bytes=(unsigned)size;
     int shadows=chars_offset_vehicle_shadows(c,path);
     if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
@@ -562,8 +565,9 @@ storage_ready:
 failed:
     sceIoClose(fd);chars_free(c);return result;
 }
-int chars_load(Chars *c,const char *path){return chars_load_storage(c,path,0);}
-int chars_load_sections(Chars *c,const char *path){return chars_load_storage(c,path,1);}
+int chars_load(Chars *c,const char *path){return chars_load_storage(c,path,0,0);}
+int chars_load_rows(Chars *c,const char *path,unsigned mask){return chars_load_storage(c,path,0,mask);}
+int chars_load_sections(Chars *c,const char *path){return chars_load_storage(c,path,1,0);}
 
 #include "char_roster.inc"
 
@@ -1101,7 +1105,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     const unsigned short *indices=chars_batch_indices(c,b);
     int grouped=limit>first+1;
     int player_compact=player_mesh_scope && player_mesh_enabled;
-    int compact=(ped_packet_scope && ped_packet_enabled) || player_compact;
+    int compact=!capture && ((ped_packet_scope && ped_packet_enabled) || player_compact);
     unsigned flags=(compact ? GE_PACKET_PED:0)|(final_unlit ? GE_PACKET_FINAL_UNLIT:0),source_nvert=nvert,source_nidx=nidx;
     /* Local owners/UVs/colours are immutable for the bank's lifetime.
        Persistent pages survive list reuse; fallback list allocations do
@@ -1175,10 +1179,23 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         vo+=part->n_vert;io+=part->n_idx;
     }
     if(compact) {
-        if(compact_ped_packet(vertices,stride,joined,&nvert,&nidx))flags|=GE_PACKET_STRIP;
+        int strip=compact_ped_packet(vertices,stride,joined,&nvert,&nidx);
         unsigned short *packed=(unsigned short *)(vertices+nvert*stride);
-        memmove(packed,joined,nidx*sizeof *packed);joined=packed;
-        bytes=nvert*stride+nidx*sizeof *packed;
+        unsigned width=nvert<=256 ? 1u:2u,index_bytes=0;
+        if(!strip && player_compact)
+            index_bytes=char_packet_runs((unsigned char *)packed,joined,nidx,width,
+                                         bytes-nvert*stride,&nidx);
+        if(index_bytes)flags|=GE_PACKET_RUNS;
+        else {
+            if(strip)flags|=GE_PACKET_STRIP;
+            if(width==1){
+                unsigned char *out=(unsigned char *)packed;
+                for(unsigned i=0;i<nidx;i++)out[i]=(unsigned char)joined[i];
+            } else memmove(packed,joined,nidx*2u);
+            index_bytes=nidx*width;
+        }
+        bytes=nvert*stride+index_bytes;
+        joined=packed;
         trim_ped_packet(page,&pages,bytes);
     }
     if(joined)indices=joined;
@@ -1230,7 +1247,13 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         palette->valid|=1u<<i;palette->bone[i]=bones[i];bone_uploads++;
         ge_submit_bone(i,transformed ? ped_identity:mats[bones[i]]);
     }
-    ge_submit_draw(flags&GE_PACKET_STRIP ? GU_TRIANGLE_STRIP:GU_TRIANGLES,VFMT|GU_WEIGHT_8BIT|GU_WEIGHTS(count),nidx,indices,vertices);
+    unsigned format=VFMT|GU_WEIGHT_8BIT|GU_WEIGHTS(count);
+    if(compact && nvert<=256)format=(format&~GU_INDEX_16BIT)|GU_INDEX_8BIT;
+    if(compact && (flags&GE_PACKET_RUNS)) {
+        unsigned width=nvert<=256 ? 1u:2u;
+        const GeIndexRuns *runs=(const void *)((const unsigned char *)indices+((nidx*width+3u)&~3u));
+        ge_submit_runs(format,runs,indices,vertices,width);
+    } else ge_submit_draw(flags&GE_PACKET_STRIP ? GU_TRIANGLE_STRIP:GU_TRIANGLES,format,nidx,indices,vertices);
     if(player_mesh_scope){player_mesh_work[0]++;player_mesh_work[1]+=source_nidx;player_mesh_work[2]+=nidx;}
     c->drawn_tris+=source_nidx/3;ge_skin_batches++;ge_skin_vertices+=nvert;
     if(transformed)ped_transform_draw_profile(nidx,source_nidx/3,render_clock()-transform_submit_started);
@@ -1298,57 +1321,56 @@ static unsigned draw_clipped_material(const DrawVert *v,const unsigned short *id
     vfpu_profile_clip_end(stamp,vectors);
     return (total+used)/3;
 }
-/* Background (sky) batches: classify every vertex against the active planes
-   once, draw the fully inside triangles as one indexed GE batch, drop the
-   triangles entirely outside one plane and run the exact clipper only on the
-   crossing ones. The clipper leaves accepted vertices untouched, so inside
-   triangles are byte-identical, and it uses the same VFPU distances. */
+/* The CPU fallback follows the same primitive order as a completed ME
+   job. Keep one original index run between clipped polygons and drop
+   faces wholly outside the viewport before considering the wider guard. */
 static unsigned char clip_codes[4096];
-static unsigned draw_clipped_material_indexed(const DrawVert *v,const unsigned short *idx,unsigned count,unsigned nvert,
-                                             const float planes[6][4],unsigned clip_mask)
+static unsigned draw_sky_material(const DrawVert *v,const unsigned short *idx,unsigned count,unsigned nvert,unsigned flags,
+                                  const float planes[6][4])
 {
-    if(!idx || !nvert || nvert>sizeof clip_codes || count>8192u)return draw_clipped_material(v,idx,count,planes,clip_mask);
-    unsigned vectors=0,stamp=vfpu_profile_clip_begin();
+    if(!idx || !nvert || nvert>sizeof clip_codes || count>8192u)return draw_clipped_material(v,idx,count,planes,63);
+    for(unsigned i=0;i<nvert;i++)clip_codes[i]=(unsigned char)skyclip_vertex_code((const JgsVert *)(v+i),planes);
+    unsigned short *inside=sceGuGetMemory(count*sizeof *inside);
+    unsigned written=0,start=0,used=0,total=0,vectors=0,stamp=vfpu_profile_clip_begin();
+    const DrawVert *resident=NULL;DrawVert packet[192];
 #if CLIP_MATH_VFPU
     RenderMathState state;render_math_begin(&state);
 #endif
-    memset(clip_codes,0,nvert);
-    for(unsigned p=0;p<6;p++) {
-        if(!(clip_mask&(1u<<p)))continue;
-        for(unsigned i=0;i<nvert;i+=12) {
-            unsigned n=nvert-i<12 ? nvert-i:12;JgsVert tail[12];const JgsVert *src=(const JgsVert *)(v+i);
-            if(n<12){memcpy(tail,src,n*sizeof *tail);src=tail;} /* the helper reads whole groups of four */
-            float distance[12] __attribute__((aligned(16)));vectors+=(n+3)/4;
-            clip_math_polygon_distances(src,n,planes[p],distance);
-            for(unsigned k=0;k<n;k++){if(!isfinite(distance[k]))clip_codes[i+k]|=64;else if(distance[k]<0.f)clip_codes[i+k]|=1u<<p;}
-        }
-    }
-    unsigned short *inside=sceGuGetMemory(count*sizeof *inside);unsigned in_count=0,total=0;
-    DrawVert packet[192];unsigned used=0;
-    for(unsigned j=0;j+2<count;j+=3) {
+    for(unsigned j=0;j+2<count;j+=3){
         unsigned a=idx[j],b=idx[j+1],c=idx[j+2];
-        unsigned ca=a<nvert ? clip_codes[a]:64,cb=b<nvert ? clip_codes[b]:64,cc=c<nvert ? clip_codes[c]:64;
-        if(!(ca|cb|cc)){inside[in_count++]=(unsigned short)a;inside[in_count++]=(unsigned short)b;inside[in_count++]=(unsigned short)c;continue;}
-        if(ca&cb&cc&63u)continue;
-        JgsVert tri[3],out[27];
-        for(unsigned k=0;k<3;k++)memcpy(tri+k,v+idx[j+k],sizeof *tri);
-        unsigned n=skyclip_triangle_masked_inner(tri,planes,clip_mask,out,&vectors);
-        if(used+n>192) {
+        if(a>=nvert || b>=nvert || c>=nvert)continue;
+        unsigned ca=clip_codes[a],cb=clip_codes[b],cc=clip_codes[c],any=ca|cb|cc;
+        if((ca&cb&cc&63u) || (any&64u))continue;
+        const JgsVert *src=(const JgsVert *)v;
+        if(!skyclip_needs_cut(any,flags,src+a,src+b,src+c)){
+            if(used){
+                ge_submit_draw(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,used,NULL,publish_vertices(packet,used));
+                total+=used;used=0;
+            }
+            inside[written++]=a;inside[written++]=b;inside[written++]=c;continue;
+        }
+        JgsVert tri[3]={src[a],src[b],src[c]},out[27];
+        unsigned n=skyclip_triangle_masked_inner(tri,planes,any,out,&vectors);
+        if(!n)continue;
+        if(written>start){
+            if(!resident)resident=v==cached_skin_vertices ? publish_vertices(v,nvert):v;
+            ge_submit_draw(GU_TRIANGLES,VFMT,written-start,inside+start,resident);start=written;
+        }
+        if(used+n>192){
             ge_submit_draw(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,used,NULL,publish_vertices(packet,used));
             total+=used;used=0;
         }
         memcpy(packet+used,out,n*sizeof *out);used+=n;
     }
-    if(in_count) {
-        const DrawVert *resident=v==cached_skin_vertices ? publish_vertices(v,nvert):v;
-        ge_submit_draw(GU_TRIANGLES,VFMT,in_count,inside,resident);total+=in_count;
+    if(written>start){
+        if(!resident)resident=v==cached_skin_vertices ? publish_vertices(v,nvert):v;
+        ge_submit_draw(GU_TRIANGLES,VFMT,written-start,inside+start,resident);
     }
     if(used)ge_submit_draw(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,used,NULL,publish_vertices(packet,used));
 #if CLIP_MATH_VFPU
     render_math_end(&state);
 #endif
-    vfpu_profile_clip_end(stamp,vectors);
-    return (total+used)/3;
+    vfpu_profile_clip_end(stamp,vectors);return (total+used+written)/3;
 }
 static unsigned final_floor_scalar_code(const DrawVert *v)
 {
@@ -1637,17 +1659,7 @@ static int draw_cel_mixed(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned 
 static void draw_skin(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned short *indices)
 {
     if(background_planes) {
-#ifdef JGR_SKY_BATCH_REFERENCE
-        for(unsigned j=0;j+2<b->n_idx;j+=3) {
-            JgsVert tri[3],out[27];
-            for(int k=0;k<3;k++)memcpy(tri+k,v+indices[j+k],sizeof *tri);
-            int n=skyclip_triangle(tri,background_planes,out);if(!n)continue;
-            void *dest=publish_vertices(out,n);
-            ge_submit_draw(GU_TRIANGLES,VFMT & ~GU_INDEX_16BIT,n,NULL,dest);c->drawn_tris+=n/3;
-        }
-#else
-        c->drawn_tris+=draw_clipped_material_indexed(v,indices,b->n_idx,b->n_vert,background_planes,63);
-#endif
+        c->drawn_tris+=draw_sky_material(v,indices,b->n_idx,b->n_vert,b->flags,background_planes);
         return;
     }
     if(!cel_values) {
@@ -2532,6 +2544,7 @@ void chars_draw_vehicle(Chars *c,int ci,const float *xf,int motion,float frame)
 
 void chars_free(Chars *c)
 {gfx_wait_idle();
+    title_forget(c);
     if(final_floor_bank==c)chars_final_floor_clip(NULL,NULL);
     if(static_cache_bank==c)static_cache_release();
     final_indexed_forget(c);

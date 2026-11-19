@@ -133,6 +133,7 @@
 #include "police_hud.h"
 #include "bgm.h"
 #include "gang.h"
+#include "gang_view.h"
 #include "patcar_animation.h"
 #include "onishima_draw.h"
 #include "enemycombat.h"
@@ -423,23 +424,7 @@ static int gang_model(int kind);
 static int gang_detail_model(int model)
 {return model==16 || model==17 || model==48 || model==18 || model==34;} /* officers, dogs, motorcycle/rider */
 static int gang_motion(const Gang *,const GangMember *,int);
-/* 06dd7c / 0c9d50 draw gate: 0 when the original would not draw the member,
-   otherwise the opacity its additive material alpha would carry. */
-static float gang_view_alpha(const Gang *g,const float root[16],const float view[16],int *model_mode)
-{
-    GangViewGate gate=gang_view_gate(g);
-    *model_mode=1;
-    if(!(gate.far>0.f))return 1.f;
-    float p[3];
-    for(int k=0;k<3;k++)p[k]=root[k*4]*gate.centre[0]+root[k*4+1]*gate.centre[1]+root[k*4+2]*gate.centre[2]+root[k*4+3];
-    float depth=-(view[8]*p[0]+view[9]*p[1]+view[10]*p[2]+view[11]);
-    int mode=source_fade_class(depth,gate.near,gate.fade,gate.far);
-    /* The bank's solo skaters are the running pair selected by0dfe2c.
-       Their distinct waiting trees remain on the existing near path. */
-    *model_mode=g->mode==1 && g->state<=2 ? 1:mode;
-    return source_fade_opacity(mode,depth,gate.fade,gate.far);
-}
-static void prepare_gang_poses(Chars *chars,Gang *gangs,int count,const float view[16])
+static void prepare_gang_poses(Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16])
 {
     for(int i=0;i<count;i++) {
         Gang *g=gangs+i;int ch=gang_model(g->kind);
@@ -454,26 +439,27 @@ static void prepare_gang_poses(Chars *chars,Gang *gangs,int count,const float vi
             float root[16];gang_member_matrix(g,m,root);
             int view_mode;
             if(!(gang_view_alpha(g,root,view,&view_mode)>0.f))continue; /* beyond the source gate */
-            int draw_model=chars_source_lod_model(chars,ch,view_mode);
-            const JgcChar *model=chars->chars+draw_model;
-            int visible=chars_actor_visible(chars,draw_model,root);
+            int draw_model=ch;
+            Chars *bank=gang_render_model(chars,waiting,g,view_mode,&draw_model);
+            const JgcChar *model=bank->chars+draw_model;
+            int visible=chars_actor_visible(bank,draw_model,root);
             if(!visible || (g->mode==7 && (m->flags&0x200000)))continue;
             int motion=gang_motion(g,m,ch);float frame=gang_render_frame(g,m,motion,chars,ch);
             if((gang_source_member(g) && model->nbones<=20) || g->mode==8) {
-                chars_pose_prefetch_channels(chars,draw_model,motion,frame);
+                chars_pose_prefetch_channels(bank,draw_model,motion,frame);
                 if(gang_source_member(g)) {
                     if(m->police.blend>0 && m->police.old_motion>=0 && (unsigned)m->police.old_motion<model->nmotions)
-                        chars_pose_prefetch_channels(chars,draw_model,m->police.old_motion,m->police.old_frame);
-                    else if((g->kind==0 || g->kind==4 || g->type==3 || g->type==7 || m->police.bomb || m->police.fire || m->police.kairiki) && (m->anim==1 || (g->kind==4 && m->speed!=0 && gang_riot_overlay(m)>=0)) && m->police.gait>0)chars_pose_prefetch_channels(chars,draw_model,gang_police_gait_motion(m),frame);
-                    if(g->kind==4 && m->speed!=0 && gang_riot_overlay(m)>=0)chars_pose_prefetch_channels(chars,draw_model,gang_riot_overlay(m),gang_riot_overlay_frame(m));
-                    if(g->kind==2 && m->anim==8 && m->police.head)chars_pose_prefetch_channels(chars,draw_model,1,gang_dog_turn_frame(m));
+                        chars_pose_prefetch_channels(bank,draw_model,m->police.old_motion,m->police.old_frame);
+                    else if((g->kind==0 || g->kind==4 || g->type==3 || g->type==7 || m->police.bomb || m->police.fire || m->police.kairiki) && (m->anim==1 || (g->kind==4 && m->speed!=0 && gang_riot_overlay(m)>=0)) && m->police.gait>0)chars_pose_prefetch_channels(bank,draw_model,gang_police_gait_motion(m),frame);
+                    if(g->kind==4 && m->speed!=0 && gang_riot_overlay(m)>=0)chars_pose_prefetch_channels(bank,draw_model,gang_riot_overlay(m),gang_riot_overlay_frame(m));
+                    if(g->kind==2 && m->anim==8 && m->police.head)chars_pose_prefetch_channels(bank,draw_model,1,gang_dog_turn_frame(m));
                 }
             } else if(g->mode==7 && m->secondary_anim>=17 && m->secondary_anim<=19) {
-                chars_pose_prefetch_channels(chars,draw_model,motion,frame);
-                chars_pose_prefetch_channels(chars,draw_model,m->secondary_anim-8,m->secondary_frame);
+                chars_pose_prefetch_channels(bank,draw_model,motion,frame);
+                chars_pose_prefetch_channels(bank,draw_model,m->secondary_anim-8,m->secondary_frame);
             } else if(!(g->mode==1 && g->kind>=18 && g->kind<=20 &&
-                        chars_actor_me_prepare(m,chars,draw_model,root,motion,frame)))
-                chars_pose_prefetch(chars,draw_model,motion,frame);
+                        chars_actor_me_prepare(m,bank,draw_model,root,motion,frame)))
+                chars_pose_prefetch(bank,draw_model,motion,frame);
         }
     }
 }
@@ -523,6 +509,7 @@ typedef struct {
     ShibuyaGates *gates;CityOpenings *openings;
     StreetProps *street_props;
     PathCampaign *traffic;unsigned char *traffic_data,*traffic_grip_data;Chars traffic_models;int traffic_models_attempted;
+    Chars rival_wait[3];unsigned rival_wait_attempted;
     BentenTrain *trains;BentenCrane *crane;GrindProps *grind_props;
     CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
     Trial trial; int done_ticks, play_tick, campaign_error, story_retired,result_scene,recorded,record_place; unsigned ctl_bank; float camtick;
@@ -1075,6 +1062,8 @@ static void level_prepare_visual_pipeline(Level *L)
 static void level_unload(Level *L)
 {
     level_retire_visual_pipeline(L);
+    for(unsigned i=0;i<3;i++)chars_free(L->rival_wait+i);
+    L->rival_wait_attempted=0;
     npcs_update_finish(); /* retire borrowed geometry and sound owners first */
     gameplay_audio_preload_finish(NULL);
     result_camera_free(&L->result_camera);L->follow.result_tracks=NULL;
@@ -1149,7 +1138,7 @@ static void level_shadow_skater(ShadowFrameInput *in,const Player *p,int model,u
 static void level_shadows_offer(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors,unsigned frame,int gameplay)
 {
     shadow_cost_begin(frame,level->id,CHAR_ID_OF_MODEL[pchar&15],gameplay);
-    level_shadow_draw_frame(view);
+    level_shadow_draw_frame(view,projection);
     int want_actors=actors && !cherr && !savings_probe_hide(SAVINGS_NO_ACTORS);
     if(JGR_LEVEL_SHADOWS && level->shadows.city && (level->shadows.city->placements || want_actors) &&
        !savings_probe_hide(SAVINGS_NO_SHADOWS)) {
@@ -1523,6 +1512,25 @@ static int group_record_size(const Level *L,int rec)
     GroupRecord record;
     return L->groups_len<0 || group_record_read(L->groups,(unsigned)L->groups_len,rec,&record) ? -1:(int)record.count;
 }
+static unsigned rival_mission_rows(const Level *L,int kind,unsigned skin)
+{
+    unsigned rows=8u|(1u<<skin);
+    unsigned count=grd32(L->groups+4);
+    for(unsigned r=0;r<count;r++) {
+        GroupRecord rec;
+        if(group_record_read(L->groups,L->groups_len,r,&rec))break;
+        const unsigned char *q=rec.subs;
+        for(unsigned j=0;j<rec.count;j++) {
+            unsigned entries=grd32(q+40);
+            if(entries && grd32(q)==(unsigned)kind) {
+                unsigned variant=grd32(q+44+24);
+                rows|=1u<<(variant<3 ? variant:0);
+            }
+            q+=44+28*entries;
+        }
+    }
+    return rows;
+}
 static int gangs_spawn_record(Level *L, int rec)
 {
     int handled = 0;
@@ -1621,6 +1629,17 @@ static int gangs_spawn_record(Level *L, int rec)
                    ENEMY rivals, not PLAY actors with a travel-axis offset. */
                 Gang *g=&L->gangs[L->ngangs++];
                 gang_spawn_solo(g, typ, pos, yaw, nent, trig, quad);
+                unsigned skin=grd32(ent+24),faction=typ-18;
+                g->solo_skin=skin<3 ? skin:0;
+                if(!(L->rival_wait_attempted&(1u<<faction))) {
+                    L->rival_wait_attempted|=1u<<faction;
+                    char path[32];snprintf(path,sizeof path,"rival_wait%u.jgc",faction+1);
+                    unsigned rows=rival_mission_rows(L,typ,g->solo_skin);
+                    Chars *bank=L->rival_wait+faction;int error=chars_load_rows(bank,path,rows);
+                    if(!error && bank->h->n_chars!=4)error=-5;
+                    if(error)chars_free(bank);
+                    runtime_log("RIVAL_WAIT_BANK file=%s status=%d rows=%x bytes=%u\n",path,error,rows,bank->resident_bytes);
+                }
                 g->m[0].pitch=grdf(ent+12);g->m[0].roll=grdf(ent+20);
                 g->nwp=nent-1;
                 if(g->nwp>GANG_MAX_WAYPOINTS)g->nwp=GANG_MAX_WAYPOINTS;
@@ -2569,6 +2588,7 @@ static void level_load(Level *L, int id, const Mission *m)
         runtime_log("SHADOW_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SHADOW_OFFSET,shadow_panels);
         int detached_panels=stage_apply_detached_offsets(&L->st);
         runtime_log("DETACHED_SIGN_OFFSETS stage=%d panels=%d\n",id,detached_panels);
+        stage_apply_graffiti_backings(&L->st);
         stage_apply_shelter_uvs(&L->st);
         int binding=citysky_bind_stage(&L->st,id);
         unsigned texture_space;void *texture_memory=gfx_stage_texture_memory(&texture_space);
@@ -2738,6 +2758,24 @@ static unsigned int stage_back_color(int id)
     case 6:
     default: return GCOLOR(0, 0, 0, 255);
     }
+}
+
+static void title_logo_matrices(float tproj[16],float tview[16],float logo_xf[16])
+{
+    float teye[3] = { -10.6342239f, 28.193449f, 604.963745f }, tfwd[3] = { 13.8656473f, -23.7004757f, -607.210876f };
+    /* U_TITLE camera angle is 0x471c (017e08). Preserve its
+       authored camera/root, then map the logo and prompt through
+       the same uniform, centered HUD canvas. */
+    float logo_focal=player_camera_focal(0x471c,640.f,1.f);
+    m_perspective(tproj,2.f*atanf(240.f/logo_focal),640.f/480.f,.1f,32768.f);
+    hud_projection(tproj,HUD_CENTRE);
+    player_camera_matrix(teye,tfwd,0,tview);
+    /* 0180d6 translates and scales the bank just in front of the
+       logo camera. Preserve that transform instead of compensating
+       for a missing transform with an enlarged focal distance. */
+    m_identity(logo_xf);
+    logo_xf[0]=logo_xf[5]=logo_xf[10]=.0170000009f;
+    logo_xf[3]=-10.6000004f;logo_xf[7]=28.1499996f;logo_xf[11]=600.f;
 }
 
 int main(int argc,char **argv)
@@ -3310,9 +3348,9 @@ int main(int argc,char **argv)
             runtime_log("PERF_SUBMIT draws=%u stall_updates=%u\n",submit[0],submit[1]);
             {LevelShadowProfile shadow;level_shadow_draw_profile(&shadow);
              float per_frame=shadow.frames?.001f/shadow.frames:0;
-             runtime_log("PERF_LEVEL_SHADOW frames=%u enabled=%d city=%u player=%u triangles=%u clipped=%u draws=%u max_packet_bytes=%u prepare_ms=%.3f submit_cpu_ms=%.3f overflow=%u selective_meshes=%u retained_triangles=%u\n",
+             runtime_log("PERF_LEVEL_SHADOW frames=%u enabled=%d city=%u player=%u triangles=%u clipped=%u draws=%u max_packet_bytes=%u prepare_ms=%.3f submit_cpu_ms=%.3f overflow=%u selective_meshes=%u retained_triangles=%u world_ge_triangles=%u receiver_ge_triangles=%u resolve_sprites=%u stencil_clears=%u offscreen_packet_triangles=%u\n",
                  shadow.frames,JGR_LEVEL_SHADOWS,shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.clipped_triangles,
-                 shadow.draws,shadow.bytes,shadow.prepare_us*per_frame,shadow.submit_us*per_frame,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles);}
+                 shadow.draws,shadow.bytes,shadow.prepare_us*per_frame,shadow.submit_us*per_frame,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles,shadow.world_triangles,shadow.receiver_triangles,shadow.resolve_sprites,shadow.stencil_clears,shadow.offscreen_triangles);}
             {unsigned writes[3];ge_writeback_profile(writes);
              runtime_log("PERF_GE_WRITEBACK frames=%u publications=%u ms=%.3f\n",writes[2],writes[0],writes[1]*scale);
              struct mallinfo mi=mallinfo();
@@ -3754,7 +3792,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
 
         if (state == 2) {   /* title task 0xf: stage 1 + mission file 0 played back behind the animated logo bank; START/A leaves (pad bits 0xc) */
             if(!tlogo_ok){tlogo_ok=chars_load(&tlogo,"title.jgc")==0;
-                if(tlogo_ok)chars_title_prepare(&tlogo);}
+                if(tlogo_ok){float p[16],v[16],root[16];title_logo_matrices(p,v,root);chars_title_prepare(&tlogo,root,p,v);}}
             title_stage_load=1;level_load(&L, 1, nmis > 0 ? &missions[0] : 0);title_stage_load=0;
             if(!title_ui.data)tex2d_load(&title_ui,"title_ui.bin");
             if(!title_lists.data)list2d_load(&title_lists,"title_lists.bin");
@@ -6233,7 +6271,7 @@ render_bench_redraw:
                 L.hferr ? NULL:&L.col,eye);
             FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
-            prepare_gang_poses(&chars,L.gangs,L.ngangs,view);
+            prepare_gang_poses(&chars,L.rival_wait,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
             FPS_PHASE(FPS_CPU_PED_OCCLUSION);if(!savings_probe_hide(SAVINGS_NO_PEDS))npcs_occlusion_finish();
@@ -6413,7 +6451,7 @@ render_bench_redraw:
                     int view_mode;
                     float gate_alpha=gang_view_alpha(g,root,view,&view_mode);
                     if(!(gate_alpha>0.f))continue;
-                    int source_model=ch;ch=chars_source_lod_model(&chars,ch,view_mode);
+                    int source_model=ch;Chars *bank=gang_render_model(&chars,L.rival_wait,g,view_mode,&ch);
                     /* Encounter children do not pass through npcs_draw.
                        Their custom police poses and full bike/rider meshes
                        must opt into the same scoped visual detail tier. */
@@ -6464,13 +6502,13 @@ render_bench_redraw:
                     } else {
                         unsigned posed_before=chars_posed_serial();
                         if(g->mode==1 && g->kind>=18 && g->kind<=20)rival_probe_begin(i,j,g->kind,ch);
-                        int actor_handled=chars_actor_me_draw(m,&chars,ch,root,motion,frame);
-                        if(!actor_handled)chars_draw_one_xf(&chars,ch,root,motion,frame);
+                        int actor_handled=chars_actor_me_draw(m,bank,ch,root,motion,frame);
+                        if(!actor_handled)chars_draw_one_xf(bank,ch,root,motion,frame);
                         rival_probe_end(actor_handled);
                         if(i<64 && chars_posed_serial()!=posed_before) {
                             rival_drawn[i]=1; /* posed, so at least its bounds were on screen */
                             /* The paint mist reuses this draw's node 15 instead of posing the hierarchy again. */
-                            if(g->mode==1 && g->kind>=18 && g->kind<=20 && ch==gang_model(g->kind) && chars_posed_matrix(15,rival_can_matrix[i]))rival_can_valid[i]=1;
+                            if(g->mode==1 && g->kind>=18 && g->kind<=20 && chars_posed_matrix(15,rival_can_matrix[i]))rival_can_valid[i]=1;
                         }
                     }
                     if(gate_alpha<1.f)chars_fade_end();
@@ -6654,25 +6692,12 @@ render_bench_redraw:
             police_hud_draw_alert(&hudpol,L.police.level,L.police.lframe,&L.police.arrow,L.police.arrow_frame,proj,view);
         if(!title_mode && !scene_frozen && !render_bench_repeat && L.police.level>=4)police_alert_kill(&L.police); /* 049684 */
         if (title_mode && tlogo_ok && L.demo_tick_n<465) {   /* FUN_8c017e08: logo bank drawn with its own camera over the demo (eye/target from the bank's camera motion) */
-            float tproj[16], tview[16], teye[3] = { -10.6342239f, 28.193449f, 604.963745f }, tfwd[3] = { 13.8656473f, -23.7004757f, -607.210876f };
-            /* U_TITLE camera angle is 0x471c (017e08). Preserve its
-               authored camera/root, then map the logo and prompt through
-               the same uniform, centered HUD canvas. */
-            float logo_focal=player_camera_focal(0x471c,640.f,1.f);
-            m_perspective(tproj,2.f*atanf(240.f/logo_focal),640.f/480.f,.1f,32768.f);
-            hud_projection(tproj,HUD_CENTRE);
-            player_camera_matrix(teye,tfwd,0,tview);
+            float tproj[16],tview[16],logo_xf[16];title_logo_matrices(tproj,tview,logo_xf);
             gu_set(GU_PROJECTION, tproj); gu_set(GU_VIEW, tview);
             /* 017774 plays 0..159 once, then loops 160..259 while the
                large title panel is alive (through its idle/fade states). */
             float logo_frame=(float)L.demo_tick_n+L.replay_clock.remainder*30.f;
             if(logo_frame>=260.f)logo_frame=160.f+fmodf(logo_frame-160.f,100.f);
-            /* 0180d6 translates and scales the bank just in front of the
-               logo camera. Preserve that transform instead of compensating
-               for a missing transform with an enlarged focal distance. */
-            float logo_xf[16];m_identity(logo_xf);
-            logo_xf[0]=logo_xf[5]=logo_xf[10]=.0170000009f;
-            logo_xf[3]=-10.6000004f;logo_xf[7]=28.1499996f;logo_xf[11]=600.f;
             if(!chars_title_draw(&tlogo,logo_xf,tproj,tview,logo_frame,L.demo_tick_n>=221))
             for(unsigned tile=0;tile<gfx_title_tiles();tile++) {
                 gfx_title_tile_begin(tile);

@@ -210,7 +210,7 @@ static const unsigned *texture_usage_weights(const Stage *s)
 #ifndef JGR_TEXTURE_RESIDENCY_REFERENCE
     unsigned key=2166136261u;
     for(unsigned i=0;i<s->h->off_vert;i++)key=(key^s->base[i])*16777619u;
-    const StageTextureUsage facades[]={STAGE_GRIND_SAMPLED_USAGE,STAGE_GRIND_SHELL_USAGE,STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
+    const StageTextureUsage facades[]={STAGE_GRIND_COMPACT_USAGE,STAGE_GRIND_SAMPLED_USAGE,STAGE_GRIND_SHELL_USAGE,STAGE_GRIND_DISTANCE_USAGE,STAGE_GRIND_FACADE_USAGE,STAGE_GRIND_FACADE_USAGE_LEGACY};
     for(unsigned i=0;i<sizeof facades/sizeof *facades;i++)
         if(key==facades[i].key && s->h->n_tex==facades[i].count)return facades[i].weight;
     for(unsigned i=0;i<sizeof stage_texture_usage/sizeof *stage_texture_usage;i++)
@@ -441,6 +441,7 @@ next_bound:;
 
 #include "stage_clip_groups.inc"
 #include "stage_sign_offsets.inc"
+#include "stage_graffiti_backings.inc"
 #include "stage_mesh_reduce.inc"
 #include "stage_water_mesh.inc"
 #include "stage_native_mesh.inc"
@@ -999,20 +1000,72 @@ static void draw_indexed(Stage *s,const JgsVert *vertices,const unsigned short *
     ge_submit_gum(GU_TRIANGLES,VFMT,count,indices,vertices);
     s->drawn_tris+=count/3;s->drawn_batches++;profile.draw_calls++;
 }
-static void draw_clipped(Stage *s,const JgsVert *vertices,unsigned count)
+/* Clipping one source triangle yields an ordered fan. For a fan with N
+   triangles its N+2 corners are sufficient for the same GE triangle list.
+   Record source boundaries so different fans never share attribute seams. */
+typedef struct {unsigned char faces[192/3];unsigned count,corners;} StageClipFans;
+static void stage_clip_fan_add(StageClipFans *fans,unsigned emitted)
+{
+    if(emitted) {
+        unsigned count=emitted/3;
+        fans->faces[fans->count++]=(unsigned char)count;
+        fans->corners+=count+2;
+    }
+}
+static int stage_clip_same_position(const JgsVert *a,const JgsVert *b)
+{return a->x==b->x && a->y==b->y && a->z==b->z;}
+static unsigned stage_clip_keep_fan(StageClipFans *fans,JgsVert *vertices,unsigned count)
+{
+    /* A near-endpoint intersection can round to the exact source position.
+       Such a triangle covers zero samples. Keep each surviving run as its
+       own fan, including any UV/color discontinuity across the collapsed edge. */
+    unsigned kept=0,run=0;
+    for(unsigned at=0;at<count;at+=3) {
+        const JgsVert *v=vertices+at;
+        if(stage_clip_same_position(v,v+1) || stage_clip_same_position(v+1,v+2) ||
+           stage_clip_same_position(v,v+2)) {
+            stage_clip_fan_add(fans,run);run=0;continue;
+        }
+        if(kept!=at)memcpy(vertices+kept,v,3*sizeof *v);
+        kept+=3;run+=3;
+    }
+    stage_clip_fan_add(fans,run);return kept;
+}
+static void stage_clip_vertex(JgsVert *out,const JgsVert *v)
+{
+    /* Full-word stores to uncached list memory. */
+    out->u=v->u;out->v=v->v;out->color=v->color;
+    out->x=v->x;out->y=v->y;out->z=v->z;
+}
+static void draw_clipped(Stage *s,const JgsVert *vertices,unsigned count,StageClipFans *fans)
 {
     if(!count)return;
     CITY_SCOPE(s,CITY_GEOMETRY);
-    JgsVert *out=sceGuGetMemory(count*sizeof *out);
-    for(unsigned i=0;i<count;i++) {
-        /* Aligned full-word stores into uncached GU memory, as for actor
-           packets. Avoid memcpy's Allegrex partial-word read/modify/write. */
-        out[i].u=vertices[i].u;out[i].v=vertices[i].v;out[i].color=vertices[i].color;
-        out[i].x=vertices[i].x;out[i].y=vertices[i].y;out[i].z=vertices[i].z;
+    unsigned dense=count*sizeof(JgsVert),packed=fans->corners*sizeof(JgsVert)+count*sizeof(unsigned short);
+    JgsVert *out=sceGuGetMemory(packed<dense ? packed:dense);
+    unsigned short *indices=NULL;
+    if(packed<dense) {
+        indices=(unsigned short *)(out+fans->corners);
+        unsigned first=0,at=0;
+        for(unsigned i=0;i<fans->count;i++) {
+            unsigned faces=fans->faces[i];
+            stage_clip_vertex(out+first,vertices+at);
+            stage_clip_vertex(out+first+1,vertices+at+1);
+            for(unsigned j=0;j<faces;j++,at+=3) {
+                stage_clip_vertex(out+first+j+2,vertices+at+2);
+                indices[at]=(unsigned short)first;
+                indices[at+1]=(unsigned short)(first+j+1);
+                indices[at+2]=(unsigned short)(first+j+2);
+            }
+            first+=faces+2;
+        }
+    } else {
+        for(unsigned i=0;i<count;i++)stage_clip_vertex(out+i,vertices+i);
     }
-    {CITY_SCOPE(s,CITY_SUBMISSION);ge_submit_gum(GU_TRIANGLES,VFMT & ~GU_INDEX_16BIT,count,NULL,out);}
+    {CITY_SCOPE(s,CITY_SUBMISSION);ge_submit_gum(GU_TRIANGLES,indices ? VFMT:(VFMT & ~GU_INDEX_16BIT),count,indices,out);}
     s->drawn_tris+=count/3;s->drawn_batches++;profile.draw_calls++;
     profile.clipped_vertices+=count;
+    fans->count=fans->corners=0;
 }
 /* Rejected triangles split a source mesh into many indexed draws. Retain
    their surviving spans, in order, and join only the index stream. Vertices
@@ -1239,6 +1292,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
     unsigned short codes[192];unsigned codes_start=0,codes_end=0;
     ClipMathPlanes packed;int codes_ready=0,vector_codes=cache.reuse.entry || !!(mask&(mask-1));
     /* Index 65535 cannot address a batch: n_vert itself is a ushort. */
+    StageClipFans fans;fans.count=fans.corners=0;
     JgsVert clipped[192];unsigned used=0,start=0,inside=0;
     StageIndexRuns runs={0};
     StageClipScope clip_scope;clip_scope.active=0;
@@ -1277,7 +1331,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
             }
             if(group_mask<=0) {
                 if(!group_mask) {
-                    if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used);used=0;}
+                    if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used,&fans);used=0;}
                     if(!inside)start=j;
                     inside+=end-j;profile.fast_triangles+=(end-j)/3;profile.accepted_groups++;
                 } else {
@@ -1291,7 +1345,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         if(run) {
             unsigned count=(run&STAGE_RUN_LENGTH)*3;
             if((run&STAGE_RUN_KIND)==STAGE_RUN_INSIDE) {
-                if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used);used=0;}
+                if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used,&fans);used=0;}
                 if(!inside)start=j;
                 inside+=count;profile.fast_triangles+=count/3;
             } else {
@@ -1325,7 +1379,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         }
         if(!((a|b|c)&63u)) {
             point_cache_record_guard(&cache.reuse,j/3,point_mask,(a|b|c)|((a&b&c&63u)<<12));
-            if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used);used=0;}
+            if(used){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used,&fans);used=0;}
             if(!inside)start=j;
             inside+=3;profile.fast_triangles++;continue;
         }
@@ -1333,7 +1387,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         if(a&b&c&63u){point_cache_record_guard(&cache.reuse,j/3,point_mask,(a|b|c)|((a&b&c&63u)<<12));profile.rejected_triangles++;continue;}
         /* A clipped triangle produces at most 27 vertices. Keep bounded
            scratch and preserve primitive order, including alpha batches. */
-        if(used+27>192){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used);used=0;}
+        if(used+27>192){stage_clip_scope_end(&clip_scope);draw_clipped(s,clipped,used,&fans);used=0;}
         profile.clipped_triangles++; /* guard-crossing candidates, including early rejects */
         if(clip_reject_enabled) {
             profile.clip_reject_tests++;
@@ -1343,13 +1397,14 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         }
         JgsVert tri[3]={vertices[indices[j]],vertices[indices[j+1]],vertices[indices[j+2]]};
         unsigned emitted=stage_clip_triangle(&clip_scope,tri,planes,clipped+used);
+        emitted=stage_clip_keep_fan(&fans,clipped+used,emitted);
         if(emitted && runs.count){stage_clip_scope_end(&clip_scope);flush_index_runs(s,vertices,indices,&runs);}
         used+=emitted;
     }
     stage_clip_scope_end(&clip_scope);
     append_index_run(s,vertices,indices,&runs,start,inside);
     flush_index_runs(s,vertices,indices,&runs);
-    draw_clipped(s,clipped,used);
+    draw_clipped(s,clipped,used,&fans);
 }
 
 #include "stage_partial_draw.inc"

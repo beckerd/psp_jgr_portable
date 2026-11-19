@@ -114,6 +114,7 @@ typedef struct Gang {
     struct Gang *formation_lead,*formation_next; /* original route group +ec/+f0 */
     int floor_initialized; /* route proxy: perform initial placement once */
     int active, kind, type;             /* record kind (character bank) / record type (4 or 0x17: parameter block) */
+    unsigned char solo_skin,solo_departed; /* ENEMY spawn +18, model switch at 0dfe5e */
     int solo_contact,solo_drops; /* previous body pass / pending 0e0580 emission */
     unsigned parent_handle, *parent_flags; /* source record parent +18 / +6e; not inferred from AI state numbers */
     unsigned graffiti_handle; const GfoProgress *graffiti; /* source group +108, separate from parent +6e */

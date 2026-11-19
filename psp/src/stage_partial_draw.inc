@@ -25,6 +25,7 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
 {
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
+    StageClipFans fans;fans.count=fans.corners=0;
     JgsVert clipped[192];unsigned used=0;
     StageIndexRuns runs={0};
     RenderMathScope math={0};
@@ -62,7 +63,7 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
         visited+=span->count/3;
         if(!(plan->live_spans&(1u<<r))) {
             render_math_scope_end(&math);
-            if(used){draw_clipped(s,clipped,used);used=0;}
+            if(used){draw_clipped(s,clipped,used,&fans);used=0;}
             if(inside){append_index_run(s,vertices,indices,&runs,start,inside);inside=0;}
             append_index_run(s,vertices,indices,&runs,span->first,span->count);
             profile.fast_triangles+=span->count/3;city_partial_work[2]+=span->count/3;
@@ -72,7 +73,7 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
             unsigned ca=codes[indices[j]],cb=codes[indices[j+1]],cc=codes[indices[j+2]];
             profile.tested_triangles++;city_partial_work[3]++;
             if(!(ca|cb|cc)) {
-                if(used){render_math_scope_end(&math);draw_clipped(s,clipped,used);used=0;}
+                if(used){render_math_scope_end(&math);draw_clipped(s,clipped,used,&fans);used=0;}
                 if(!inside)start=j;
                 inside+=3;profile.fast_triangles++;continue;
             }
@@ -103,11 +104,12 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
                 }
             }
             if(used+27>192) {
-                render_math_scope_end(&math);draw_clipped(s,clipped,used);used=0;
+                render_math_scope_end(&math);draw_clipped(s,clipped,used,&fans);used=0;
             }
             if(!math.active)render_math_scope_begin(&math);
             JgsVert tri[3]={*a,*b,*c};unsigned vectors=0;
             unsigned emitted=skyclip_triangle_inner(tri,planes,clipped+used,&vectors);
+            emitted=stage_clip_keep_fan(&fans,clipped+used,emitted);
             screen_loaded=0; /* Polygon clipping borrows the same VFPU registers. */
             city_partial_work[4]++;city_partial_work[5]+=emitted;
             if(emitted && runs.count) {
@@ -118,7 +120,7 @@ static void __attribute__((noinline)) draw_city_partial(Stage *s,const JgsBatch 
     }
     render_math_scope_end(&math);
     if(inside)append_index_run(s,vertices,indices,&runs,start,inside);
-    flush_index_runs(s,vertices,indices,&runs);draw_clipped(s,clipped,used);
+    flush_index_runs(s,vertices,indices,&runs);draw_clipped(s,clipped,used,&fans);
     profile.rejected_triangles+=batch->n_idx/3-visited;
 }
 

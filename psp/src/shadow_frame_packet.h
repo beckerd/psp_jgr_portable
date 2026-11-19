@@ -9,7 +9,11 @@
 #define SHADOW_FRAME_INDICES 15360u
 #define SHADOW_FRAME_PACKETS 512u
 #define SHADOW_FRAME_ACTORS 5u /* player plus four rival slots */
-typedef struct {unsigned short first,count;unsigned char caster;union {unsigned char pieces,sector;};} ShadowFrameRange;
+typedef struct {unsigned short first,count;unsigned char caster;union {unsigned char pieces,sector;};
+    /* Outward-rounded capture-space bounds, including any far-cap anchor.
+       Equal X limits denote an unbounded or legacy range. */
+    int16_t box[2][3];
+} ShadowFrameRange;
 typedef struct {
     unsigned nv,ni,count,city_packets,city_meshes,actor_meshes,clipped,overflow;
     unsigned max_ranges,max_vertices,max_indices;
@@ -52,6 +56,7 @@ typedef struct {
     unsigned char codes[SHADOW_CITY_MAX_VERTICES];
     unsigned position,count,first,group,previous_group,actor,continuation,all_outside;
     unsigned sector,separate_pieces;
+    int16_t box[2][3];
 } ShadowPacketBuilder;
 
 void shadow_packet_begin(ShadowPacketBuilder *,ShadowFramePackets *,const float projection[16]);

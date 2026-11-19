@@ -7,6 +7,7 @@ only sampled composite pages, with prepared mips down to eight pixels.
 """
 import argparse,json,struct,subprocess,sys,hashlib,re,copy
 from collections import defaultdict
+from bisect import bisect_right
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -57,7 +58,30 @@ def atlas_storage(atlas):
     return total
 
 
-def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
+def compact_geometry(pool, stride, batches, start_field, count_field):
+    """Move live contiguous ranges together, retaining every shared alias."""
+    ranges=sorted((b[start_field],b[start_field]+b[count_field]) for b in batches if b[3] and b[count_field])
+    spans=[]
+    for start,end in ranges:
+        if spans and start<=spans[-1][1]:
+            spans[-1][1]=max(end,spans[-1][1])
+        else:
+            spans.append([start,end])
+    starts=[start for start,end in spans]
+    offsets=[]
+    packed=bytearray()
+    for start,end in spans:
+        offsets.append(len(packed)//stride-start)
+        packed.extend(pool[start*stride:end*stride])
+    for b in batches:
+        if b[3] and b[count_field]:
+            b[start_field]+=offsets[bisect_right(starts,b[start_field])-1]
+        else:
+            b[start_field]=b[count_field]=0
+    return packed
+
+
+def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True,compact=True):
     h=list(H.unpack_from(data));textures=texture_bank(data,h[6],h[1]);objects=[list(O.unpack_from(data,h[7]+i*32)) for i in range(h[2])]
     batches=[list(B.unpack_from(data,h[8]+i*16)) for i in range(h[3])]
     vertices=bytearray(data[h[9]:h[9]+h[4]*24]);indices=bytearray(data[h[10]:h[10]+h[5]*2]);atlas=Atlas(False);patches=[];removed=set()
@@ -113,11 +137,16 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
             if len(opaque)+alpha>o[5]:return False
         return True
 
-    skipped_budget=skipped_capacity=0
+    skipped_budget=skipped_capacity=skipped_topology=0
     def place(additions, budget):
-        nonlocal atlas,removed,patches,skipped_budget,skipped_capacity
+        nonlocal atlas,removed,patches,skipped_budget,skipped_capacity,skipped_topology
         for p in additions:
             if not removed.isdisjoint(p['sources']):continue
+            retained=[tuple(t['source']) for t in p.get('retained',[])]
+            # Keep the original ordered translucent surface when baking the
+            # overlap would split any single input triangle into a fan.
+            if len(retained)!=len(set(retained)) or 2+len(retained)>len(p['sources']):
+                skipped_topology+=1;continue
             trial=copy.deepcopy(atlas)
             page,x,y,w,hh=trial.add(p['image'])
             if atlas_storage(trial)>budget:
@@ -200,6 +229,11 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
         for b in batches:
             if b[4]>=h[1]:b[4]=new_id.get(b[4],0)
         pages=[pages[i].resize((min(128,pages[i].width),)*2,Image.Resampling.BOX) for i in stored_pages]
+    old_geometry_bytes=len(vertices)+len(indices)
+    if compact:
+        vertices=compact_geometry(vertices,V.size,batches,0,2)
+        indices=compact_geometry(indices,2,batches,1,3)
+    compacted_bytes=old_geometry_bytes-len(vertices)-len(indices)
     newtex=[];chains=[]
     for page in pages:
         base,chain,levels=mip_image(page);newtex.append(base);chains.append((chain,levels))
@@ -251,7 +285,7 @@ def prepare(data,texture_budget=DEFAULT_TEXTURE_BUDGET,opaque_buildings=True):
                 removed_triangles=len(removed),new_texture_bytes=sum(map(len,newtex)),pages=len(pages),
                 residency_weights=weights,texture_budget=texture_budget,resident_texture_bytes=sum(len(chain) for chain,_ in chains),
                 candidate_patches=len(candidates)+len(additions),skipped_budget=skipped_budget,
-                skipped_capacity=skipped_capacity,surfaces=surfaces)
+                skipped_capacity=skipped_capacity,skipped_topology=skipped_topology,compacted_bytes=compacted_bytes,surfaces=surfaces)
     return bytes(out),report,pages,newtex,chains,old_count
 
 def mips(original,city,pages,bases,chains,old_count):

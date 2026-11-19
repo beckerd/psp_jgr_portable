@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdint.h>
 static void sceKernelDcacheWritebackAll(void){}
+static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(void)n;}
 static void sceKernelDcacheWritebackInvalidateRange(void *,unsigned);
 static void sceKernelDcacheInvalidateRange(void *,unsigned);
 static void sceKernelDelayThread(unsigned);

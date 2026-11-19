@@ -25,7 +25,7 @@ static void check_commands(const PedMeEntry *e)
         case 0xe0:sf=value;break;
         case 0xe1:df=value;break;
         case 0xdf:assert(value==0xaa);break;
-        case 0x12:assert(value==VFMT);break;
+        case 0x12:assert(value==(unsigned)(p->index_bytes==1 ? (VFMT&~GU_INDEX_16BIT)|GU_INDEX_8BIT:VFMT));break;
         case 0x04: {
             assert(draw<128);const RecordedDraw *r=expected+draw++;
             assert((value&65535)==(unsigned)r->count && (value>>16)==(unsigned)r->primitive);
@@ -45,7 +45,8 @@ static void check_commands(const PedMeEntry *e)
 }
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
 {
-    assert(calls<128 && count<=2048 && indices);const unsigned short *idx=indices;unsigned n=0;
+    assert(calls<128 && count<=2048 && indices);unsigned short idx[2048];unsigned n=0;
+    for(int i=0;i<count;i++)idx[i]=(format&GU_INDEX_8BIT) ? ((const unsigned char *)indices)[i]:((const unsigned short *)indices)[i];
     for(int i=0;i<count;i++)if(idx[i]>=n)n=idx[i]+1;assert(n<=512);
     RecordedDraw d={.primitive=primitive,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],.cull=gu.enabled[GU_CULL_FACE],
         .face=gu.frontface,.blend=gu.enabled[GU_BLEND],.sf=gu.sf,.df=gu.df,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8)};

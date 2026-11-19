@@ -378,7 +378,7 @@ static void *native_test_calloc(size_t count,size_t bytes)
     def test_graffiti_backing_keeps_only_certified_detailed_meshes(self):
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared city assets')
-        self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs')])
+        self.fixture('stage_graffiti_lod', [f'stage{i}.{ext}' for i in (1, 2, 3, 5, 6) for ext in ('jgs', 'jrs', 'jvo')])
 
     def test_city_sampler_source_verified_batches(self):
         if not os.environ.get('JGR_TEST_ASSETS'):

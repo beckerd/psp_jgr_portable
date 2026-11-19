@@ -1,72 +1,36 @@
-/* Cold, load-time adaptation of JPN1 strip joins. Preserve the exact ordered
-   visible index triples (including winding/provoking vertex), material groups
-   and vertex records. Choose a shorter strip or triangle list only within a
-   group. No draw-time work, persistent scratch, or change to the disk format. */
-#include "char_strip.h"
-typedef struct {
-    PedNativeGroup groups[PED_NATIVE_MAX_GROUPS];
-    unsigned short indices[PED_NATIVE_MAX_INDICES];
-    unsigned short triangles[CHAR_STRIP_MAX_INDICES],strip[CHAR_STRIP_MAX_INDICES];
-} PedNativeRepack;
-
-static int ped_native_repack_model(unsigned char *file,PedNativeModel *model,PedNativeRepack *work)
+/* Legacy JPN1 files can join disconnected strips with repeated indices.
+   Compile validated source groups into the pinned GE plan once. Both the
+   CPU and ME draw that same immutable data. */
+static unsigned ped_native_plan_count(const PedNativeGroup *g)
 {
-    const PedNativeGroup *groups=(const void *)(file+model->off_groups);
-    const unsigned short *indices=(const void *)(file+model->off_indices);
-    unsigned used=0,changed=0;
-    for(unsigned i=0;i<model->ngroups;i++) {
-        const PedNativeGroup *g=groups+i;
-        const unsigned short *source=indices+g->first_index,*best=source;
-        unsigned count=g->nindices,strip=g->strip;
-        if(g->triangles && g->triangles<=CHAR_STRIP_MAX_INDICES/3) {
-            unsigned n=0;
-            if(g->strip) {
-                for(unsigned j=2;j<g->nindices;j++) {
-                    unsigned short a=source[j-2],b=source[j-1],c=source[j];
-                    if(a==b || a==c || b==c)continue;
-                    if(n+3>CHAR_STRIP_MAX_INDICES)return 0;
-                    work->triangles[n++]=j&1 ? b:a;
-                    work->triangles[n++]=j&1 ? a:b;
-                    work->triangles[n++]=c;
-                }
-            } else {
-                n=g->nindices;
-                if(n>CHAR_STRIP_MAX_INDICES)return 0;
-                memcpy(work->triangles,source,n*2u);
-            }
-            if(n!=g->triangles*3u)return 0;
-            /* On a tie the list eliminates connector primitives. On a
-               strip/list comparison, fewer indices take precedence. */
-            if(n<count || (n==count && strip && count>g->triangles+2u)) {
-                best=work->triangles;count=n;strip=0;
-            }
-            unsigned packed=char_strip_indices(work->strip,CHAR_STRIP_MAX_INDICES,work->triangles,n);
-            if(packed && packed<count){best=work->strip;count=packed;strip=1;}
-        }
-        /* Validation permits shared/overlapping spans. Read the original
-           model until every new group fits; commit the model atomically. */
-        if(count>model->nindices-used)return 0;
-        memcpy(work->indices+used,best,count*2u);
-        work->groups[i]=*g;
-        work->groups[i].first_index=used;
-        work->groups[i].nindices=count;
-        work->groups[i].strip=strip;
-        changed|=g->first_index!=used || g->nindices!=count || g->strip!=strip;
-        used+=count;
-    }
-    if(!changed)return 0;
-    memcpy(file+model->off_indices,work->indices,used*2u);
-    memcpy(file+model->off_groups,work->groups,model->ngroups*sizeof *groups);
-    model->nindices=used;
-    return 1;
+    if(g->strip && g->nindices!=g->triangles+2u)return 3u*g->triangles;
+    return g->nindices;
 }
 
-static void ped_native_repack(void)
+static void ped_native_write_index(unsigned char *out,unsigned width,unsigned i,unsigned short index)
 {
-    PedNativeRepack *work=malloc(sizeof *work);
-    if(!work)return; /* The validated original strips remain usable. */
-    const PedNativeHeader *h=(const void *)ped_native_file;
-    PedNativeModel *models=(void *)(ped_native_file+h->off_models);
-    for(unsigned i=0;i<h->nmodels;i++)ped_native_repack_model(ped_native_file,models+i,work);
-    free(work);
+    if(width==1)out[i]=(unsigned char)index;
+    else ((unsigned short *)out)[i]=index;
+}
+static void ped_native_plan_group(PedNativeGroup *group,unsigned char *out,unsigned width,
+                                  const PedNativeGroup *source,const unsigned short *indices,
+                                  unsigned first)
+{
+    *group=*source;
+    group->first_index=first;
+    group->nindices=ped_native_plan_count(source);
+    const unsigned short *idx=indices+source->first_index;
+    if(!source->strip || source->nindices==source->triangles+2u) {
+        if(width==2)memcpy(out,idx,source->nindices*sizeof *idx);
+        else for(unsigned i=0;i<source->nindices;i++)out[i]=(unsigned char)idx[i];
+        return;
+    }
+    group->strip=0;unsigned used=0;
+    for(unsigned j=2;j<source->nindices;j++) {
+        unsigned short a=idx[j-2],b=idx[j-1],c=idx[j];
+        if(a==b || a==c || b==c)continue;
+        ped_native_write_index(out,width,used++,j&1 ? b:a);
+        ped_native_write_index(out,width,used++,j&1 ? a:b);
+        ped_native_write_index(out,width,used++,c);
+    }
 }

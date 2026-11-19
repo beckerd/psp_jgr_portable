@@ -51,7 +51,7 @@ static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
     static const unsigned keys[]={0,0xcc6c6791u,0xd7ce59d8u,0xf543dfb7u,0,0x6f21f855u,0xe2db52f8u};
     stage_sampler_owner=NULL;
     if(stage>=sizeof keys/sizeof *keys || !keys[stage] ||
-       (keys[stage]!=key && !(stage==6 && (key==0x68f02265u || key==0x1c52d959u))) ||
+       (keys[stage]!=key && !(stage==6 && (key==0x68f02265u || key==0x1c52d959u || key==0xb2f38b65u))) ||
        s->h->n_batch>STAGE_SAMPLER_BATCHES || s->h->n_tex>STAGE_SAMPLER_STRIDE)return;
     float limits[STAGE_SAMPLER_STRIDE][2];
     for(unsigned i=0;i<s->h->n_tex;i++)limits[i][0]=limits[i][1]=.125f;

@@ -109,6 +109,22 @@ static void scene_flare(ScenePlay *p,unsigned model,const float pos[3])
     for(unsigned j=0;j<3;j++){m[j*4]=x[j];m[j*4+1]=-y[j];m[j*4+2]=z[j];m[j*4+3]=pos[j];}m[15]=1;
     chars_draw_material(&p->flare,model,m,NULL,-1,0,1,NULL);
 }
+static void scene_flame_step(Scene *s,unsigned slot)
+{
+    ScenePlay *p=(ScenePlay *)s; /* vm is the leading member */
+    struct SceneAuxEffect *e=s->aux+slot;
+    FinalEmitter *flame=p->flames[slot];
+    if(!flame)flame=p->flames[slot]=malloc(sizeof *flame);
+    if(!flame || !s->random15){s->error=1;return;}
+    if(e->age==0)eventemitter_init(flame);
+    float endpoints[6];memcpy(endpoints,e->pos,sizeof endpoints);
+    eventemitter_step(flame,endpoints,s->random15,s->random_ctx);
+}
+static void scene_flame_mesh(void *ctx,int model,const float root[16],float alpha,unsigned texture)
+{
+    unsigned short remap[8];for(unsigned i=0;i<8;i++)remap[i]=texture;
+    chars_draw_material(ctx,model,root,NULL,-1,0,alpha,remap);
+}
 static void scene_draw_aux(ScenePlay *p)
 {
     for(unsigned i=0;i<32;i++) {
@@ -122,10 +138,8 @@ static void scene_draw_aux(ScenePlay *p)
             if(e->frame<last-2)chars_draw_material(&p->blast,variant,m,NULL,0,e->frame,1,NULL);
             float alpha=e->frame>=60?1.f-(e->frame-60)/59.f:1.f;if(alpha<0)alpha=0;
             chars_draw_material(&p->blast,variant+1,m,NULL,0,e->frame,alpha,NULL);
-        } else if(p->flare_loaded && e->kind==0x5d) {
-            /* PSP flame strip follows both original dense endpoint tracks.
-               The Dreamcast's procedural ribbon tessellation is separate. */
-            for(unsigned j=0;j<16;j++){float pos[3];for(unsigned k=0;k<3;k++)pos[k]=e->pos[0][k]+(e->pos[1][k]-e->pos[0][k])*(j/15.f);scene_flare(p,((unsigned)e->age+j)&7,pos);}
+        } else if(e->kind==0x5d) {
+            if(p->flames[i])finalemitter_render(p->flames[i],p->vm.camera.forward,scene_flame_mesh,&p->flame_bank);
         } else if(p->flare_loaded && e->slot>=0) {
             for(unsigned bone=9;bone<=11;bone+=2){float pos[3];if(scene_attachment(p,e->slot,bone,pos))scene_flare(p,e->mesh*8+e->frame,pos);}
         } else if(p->flare_loaded)scene_flare(p,e->mesh*8+e->frame,e->pos[0]);

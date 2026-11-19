@@ -124,7 +124,8 @@ void chars_ped_me_submit(void)
 #else
         /* Host GU adapter uses the same completed vertices/materials. */
         const PedNativeGroup *groups=(const void *)(e->plan+p->groups);
-        const unsigned short *indices=(const void *)(e->plan+p->indices);
+        const unsigned char *indices=e->plan+p->indices;
+        unsigned format=p->index_bytes==1 ? (VFMT&~GU_INDEX_16BIT)|GU_INDEX_8BIT:VFMT;
         lod_level=e->lod;chars_fade_begin(e->opacity);fade_blend();
         for(unsigned g=0;g<p->ngroups;g++) {
             const PedNativeGroup *v=groups+g;
@@ -132,8 +133,8 @@ void chars_ped_me_submit(void)
             if(v->flags&4)sceGuDisable(GU_TEXTURE_2D);else {sceGuEnable(GU_TEXTURE_2D);bind_tex(c,v->tex);}
             if((v->flags&2) || ped_me_job.nocull)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);
             sceGuFrontFace((v->flags&8) && ped_me_job.hullcw ? GU_CW:GU_CCW);
-            ge_submit_draw(v->strip?GU_TRIANGLE_STRIP:GU_TRIANGLES,VFMT,v->nindices,
-                indices+v->first_index,e->out+v->first_vertex*24u);
+            ge_submit_draw(v->strip?GU_TRIANGLE_STRIP:GU_TRIANGLES,format,v->nindices,
+                indices+v->first_index*p->index_bytes,e->out+v->first_vertex*24u);
         }
 #endif
         c->drawn_tris+=e->triangles;ped_me_submitted++;

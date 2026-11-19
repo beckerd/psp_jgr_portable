@@ -272,6 +272,17 @@ void endingplay_draw_sky(EndingPlay *e,const SceneCamera *camera,const float pla
 void endingplay_draw_movie(EndingPlay *e)
 {
     Movie *m=&e->movie;if(!e->actors.h || m->phase<14)return;
+    /* Every movie frame starts with a black color/depth clear. During a
+       completely opaque fade there is no visible set, text or letterbox.
+       Advance the shadow producer even on this frame so its next visible
+       draw can use the same completed pose. */
+    if(m->fade>=1.f) {
+        SceneCamera camera;float view[16];movie_camera(m,&camera);
+        player_camera_matrix(camera.pos,camera.forward,camera.roll,view);
+        movie_shadow_frame(m,&e->actors,view);
+        gfx_mode2d();
+        return;
+    }
     /* Render-thread-only scratch: cached RAM, never submitted to the GE.
        Reading poses back from uncached sceGuGetMemory was very expensive
        on hardware. Its budget is deducted from gfx.c's frame arena. */
@@ -345,7 +356,8 @@ void endingplay_draw_movie(EndingPlay *e)
     chars_batch_frustum(NULL);
     gfx_mode2d();
     float top=m->letterbox*70*(272.f/480.f),bottom=m->letterbox*90*(272.f/480.f);
-    gfx_quad(0,0,480,top,0xff000000);gfx_quad(0,272-bottom,480,bottom,0xff000000);
+    if((int)top>0)gfx_quad(0,0,480,top,0xff000000);
+    if((int)(272-bottom)<272)gfx_quad(0,272-bottom,480,bottom,0xff000000);
     char text[256];int x,y;movie_caption(m,text,&x,&y);
     if(text[0]){char *line=text;while(line && *line){char *next=strstr(line,"$n");if(next){*next=0;next+=2;}
         int cx=x<0 ? (640-(int)strlen(line)*12)/2:x;

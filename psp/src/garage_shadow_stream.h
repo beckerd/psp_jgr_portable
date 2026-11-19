@@ -5,7 +5,7 @@
 typedef int (*GarageShadowStep)(void *job,GarageShadowSubmit capture,void *context);
 /* Garage and movies share one optional producer. Only fill a job after frame
    returns true. A changed owner/tag discards stale results immediately. */
-int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16]);
+int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16],int visible);
 /* Job storage is isolated on complete cache lines and lives until terminal
    poll. Pointed-to immutable inputs must already be published for the ME. */
 int garage_shadow_stream_submit(void *job,unsigned bytes,GarageShadowStep step);

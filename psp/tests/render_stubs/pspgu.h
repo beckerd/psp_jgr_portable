@@ -31,6 +31,7 @@
 #define GU_TEXTURE_32BITF 3
 #define GU_COLOR_8888 (7<<2)
 #define GU_VERTEX_32BITF (3<<7)
+#define GU_INDEX_8BIT (1<<11)
 #define GU_INDEX_16BIT (2<<11)
 #define GU_WEIGHT_8BIT (1<<9)
 #define GU_WEIGHTS(n) ((((n)-1)&7)<<14)

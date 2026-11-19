@@ -22,7 +22,7 @@ static unsigned char TRICK_GRIND_IDS[16][2][6],TRICK_AIR_IDS[16][2][4];
 #include "font.h"
 #include "audio.h"
 static CharPose movie_pose[CHAR_RENDER_MAX_BONES];
-static unsigned movie_render_us[4],binds[3],draws,flushes;
+static unsigned movie_render_us[4],binds[3],draws,flushes,quads;
 static const unsigned short *selected_pixels[3];
 static unsigned selected_bytes[3];
 static unsigned short *bound_pixels;static unsigned bound_width,bound_height;
@@ -77,7 +77,7 @@ static void shadow_finish(void){}
 static GarageShadowStep shadow_step;
 static void *shadow_job,*release_arg;
 static void (*shadow_release)(void *);
-static unsigned shadow_meshes,shadow_retirements;
+static unsigned shadow_meshes,shadow_retirements,hidden_frames;
 int me_shadow_available(void){return 1;}
 static void shadow_capture(void *ctx,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)
 {
@@ -94,8 +94,8 @@ static void shadow_finish(void)
     assert(done==1);shadow_step=NULL;
     if(shadow_release){shadow_release(release_arg);shadow_release=NULL;shadow_retirements++;}
 }
-int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16])
-{assert(owner && tag && view);shadow_finish();return 1;}
+int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16],int visible)
+{assert(owner && tag && view);hidden_frames+=!visible;shadow_finish();return 1;}
 int garage_shadow_stream_submit(void *job,unsigned bytes,GarageShadowStep step)
 {
     assert(!shadow_step && job && !((uintptr_t)job&63) && bytes && !(bytes&63));
@@ -109,7 +109,7 @@ int garage_shadow_stream_retire(const void *owner,void (*release)(void *),void *
 }
 #endif
 void gfx_mode2d(void){}
-void gfx_quad(float x,float y,float w,float h,unsigned colour){(void)x;(void)y;(void)w;(void)h;(void)colour;}
+void gfx_quad(float x,float y,float w,float h,unsigned colour){(void)x;(void)y;(void)w;(void)h;(void)colour;quads++;}
 void font_real_draw_xy(float x,float y,float sx,float sy,unsigned colour,const char *s)
 {(void)x;(void)y;(void)sx;(void)sy;(void)colour;(void)s;}
 #include "movie_graffiti_runtime.inc"
@@ -142,7 +142,10 @@ static void playback(int id,int ending,const unsigned char *save)
        normalized S/M/L bindings even when movie33 itself does not use one. */
     for(unsigned frame=0;frame<200000&&!e.movie.done&&!e.movie.error;frame++) {
         movie_step(&e.movie,1);
-        if(e.movie.phase>=14&&!(visited&(1u<<e.movie.segment))) {
+        if(e.movie.phase==14 && e.movie.fade==1.f) {
+            unsigned before=draws,sprites=quads;endingplay_draw_movie(&e);assert(!e.error && draws==before && quads==sprites);
+        }
+        if(e.movie.phase>=14 && e.movie.fade<1.f && !(visited&(1u<<e.movie.segment))) {
             endingplay_draw_movie(&e);assert(!e.error);visited|=1u<<e.movie.segment;
         }
     }

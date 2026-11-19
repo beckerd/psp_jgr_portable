@@ -15,3 +15,5 @@ static const unsigned stage_texture_weight_6_shells[]={1079025,1742381,1223604,9
 #define STAGE_GRIND_SHELL_USAGE {0x68f02265u,134,stage_texture_weight_6_shells}
 /* Corrected texture-edge sampling retains the same residency weights. */
 #define STAGE_GRIND_SAMPLED_USAGE {0x1c52d959u,134,stage_texture_weight_6_shells}
+/* Compact live geometry retains the same sampled materials. */
+#define STAGE_GRIND_COMPACT_USAGE {0xb2f38b65u,134,stage_texture_weight_6_shells}

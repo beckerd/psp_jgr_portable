@@ -1,4 +1,5 @@
-/* Frozen 2026-10-26 scalar, separate-pass finalization oracle. */
+/* Scalar, separate-pass finalization oracle from 2026-10-26. The draw
+   record also preserves the owning object's distance-LOD classification. */
 static unsigned stage_guard_box_inside_before(const float planes[6][4],const float center[3],
                                        const float extent[3],unsigned mask)
 {
@@ -87,11 +88,12 @@ static void stage_prepare_draw_lists_before(const Stage *s)
     for(unsigned at=0;at<stage_prepared.visible_count;at++) { finish_work.old_objects++;
         unsigned i=stage_prepared.visible_objects[at];const JgsObj *o=s->obj+i;
         unsigned mask=(unsigned)stage_prepared.objects[i];
+        unsigned lod=(o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0;
         if(o->flags&JGS_O_INSTANCE) {
             /* Even an empty instance pass ends a decal run in the original
                traversal. Keep that barrier and its model/state adapter. */
             for(unsigned pass=0;pass<2;pass++)
-                if(!stage_draw_list_append_before(pass,i,mask,STAGE_DRAW_INSTANCE))return;
+                if(!stage_draw_list_append_before(pass,i,mask,lod|STAGE_DRAW_INSTANCE))return;
             continue;
         }
         unsigned passes=s->object_passes ? (s->object_passes[i]>>2)&3u:3u,seen=0;
@@ -112,7 +114,7 @@ static void stage_prepare_draw_lists_before(const Stage *s)
             }
             unsigned pass=(unsigned)stage_batch_alpha(s,s->batch+b),bit=1u<<pass;
             if(!(passes&bit))continue;
-            if(!stage_draw_list_append_before(pass,b,(unsigned)bm,seen&bit ? 0:STAGE_DRAW_OBJECT))return;
+            if(!stage_draw_list_append_before(pass,b,(unsigned)bm,lod|((seen&bit) ? 0:STAGE_DRAW_OBJECT)))return;
             seen|=bit;
         }
     }

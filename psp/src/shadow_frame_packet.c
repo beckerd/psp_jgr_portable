@@ -25,14 +25,33 @@ void shadow_packet_source(ShadowPacketBuilder *b,ShadowFramePackets *out,unsigne
         return;
     }
     if(!continuation) {
-        unsigned outside=63;
+        unsigned outside=63,any=0;
+        float low[3]={FLT_MAX,FLT_MAX,FLT_MAX},high[3]={-FLT_MAX,-FLT_MAX,-FLT_MAX};
         for(unsigned i=0;i<nv;i++) {
             b->remap[i]=UINT16_MAX;
             b->codes[i]=(unsigned char)shadow_clip_code(&b->clip,v[i]);
-            outside&=b->codes[i];
+            outside&=b->codes[i];any|=b->codes[i];
+            for(unsigned k=0;k<3;k++){
+                if(v[i][k]<low[k])low[k]=v[i][k];
+                if(v[i][k]>high[k])high[k]=v[i][k];
+            }
         }
         b->all_outside=outside!=0;
-        if(!outside)memcpy(b->vertices,v,nv*sizeof *v);
+        if(!outside) {
+            memcpy(b->vertices,v,nv*sizeof *v);
+            for(unsigned k=0;k<3;k++) {
+                /* A far crossing can emit a fan to this anchor outside the
+                   input box. Every other clip vertex is on a polygon edge. */
+                if(any&32) {
+                    if(b->clip.far_center[k]<low[k])low[k]=b->clip.far_center[k];
+                    if(b->clip.far_center[k]>high[k])high[k]=b->clip.far_center[k];
+                }
+                if(!(low[k]>=-32766.f && high[k]<=32766.f)) {
+                    memset(b->box,0,sizeof b->box);break;
+                }
+                b->box[0][k]=(int)low[k]-1;b->box[1][k]=(int)high[k]+1;
+            }
+        }
     }
     if(b->all_outside || !ni)return;
     b->group=group;b->actor=actor;b->continuation=continuation;
@@ -72,7 +91,15 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
        saturate under any coverage or depth pattern. */
     int same=out->count && b->group==b->previous_group;
     if(same && (b->continuation || (b->actor && !b->separate_pieces && out->ni/3<=127))) {
-        out->range[out->count-1].count+=n;
+        ShadowFrameRange *previous=out->range+out->count-1;
+        previous->count+=n;
+        if(previous->box[0][0]<previous->box[1][0]) {
+            if(b->box[0][0]>=b->box[1][0])memset(previous->box,0,sizeof previous->box);
+            else for(unsigned k=0;k<3;k++) {
+                if(b->box[0][k]<previous->box[0][k])previous->box[0][k]=b->box[0][k];
+                if(b->box[1][k]>previous->box[1][k])previous->box[1][k]=b->box[1][k];
+            }
+        }
         if(b->actor)out->range[out->count-1].pieces++;
     }else {
         if(out->count==out->max_ranges){out->overflow=1;return;}
@@ -84,6 +111,7 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
         }
         ShadowFrameRange *r=&out->range[out->count++];
         *r=(ShadowFrameRange){.first=b->first-out->city_indices,.count=n,.caster=caster,.pieces=1};
+        memcpy(r->box,b->box,sizeof r->box);
         if(!b->actor)r->sector=(unsigned char)b->sector;
         if(!b->actor)out->city_packets++;
     }

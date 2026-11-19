@@ -266,7 +266,7 @@ static void reserve_output(ShadowFrameInput *in)
             v->range=out->range+ranges;v->vertices=out->vertices+vertices;v->indices=out->indices+indices;
             held[i]->location=FRONT_TAIL;
         }
-        /* The six-byte ranges, 12-byte vertices, and two-byte indices
+        /* The 18-byte ranges, 12-byte vertices, and two-byte indices
            must end the ME prefix on whole 64-byte cache lines. */
         ranges&=~31u;vertices&=~15u;indices&=~31u;
         sceKernelDcacheWritebackInvalidateRange(out->range+ranges,(SHADOW_FRAME_PACKETS-ranges)*sizeof *out->range);

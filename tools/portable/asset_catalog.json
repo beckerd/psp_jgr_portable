@@ -5782,6 +5782,24 @@
       "crc32": 3861535387
     },
     {
+      "path": "rival_wait1.jgc",
+      "bytes": 421344,
+      "sha256": "9a09fc539d609fb53566795efe19dd6ae375bec0afe573a0473240f114e3f717",
+      "crc32": 3856594065
+    },
+    {
+      "path": "rival_wait2.jgc",
+      "bytes": 401616,
+      "sha256": "7aeb2fdd35b320257366ac07839c510d9691b3f3bb764207a504bedb38b0bd57",
+      "crc32": 2830766370
+    },
+    {
+      "path": "rival_wait3.jgc",
+      "bytes": 474864,
+      "sha256": "f9b87834f43325c35c115245de35d3cf57d02cefcd6e9a44faa6b657b46d18cc",
+      "crc32": 1207632701
+    },
+    {
       "path": "rivaltag0.bin",
       "bytes": 131072,
       "sha256": "d5499180adb233f03e2d4512922ddba2961f9eab03cf677aeccf244856857b69",

@@ -17,11 +17,18 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 static unsigned raster_mask,masked_packets,packets;
+static unsigned geometry[FPS_GEOMETRY_GROUPS];
+void fps_profile_geometry(unsigned group,unsigned triangles){assert(group<FPS_GEOMETRY_GROUPS);geometry[group]=triangles;}
 void gfx_raster_override(int masked){raster_mask=!!masked;}
 static void ge_submit_call(const void *p)
 {packets++;masked_packets+=raster_mask;record_bytes(&p,sizeof p);}
 static void draw_hunt(Stage *s,const float planes[6][4],const float *clip)
-{stage_frame_begin();record_reset();packets=masked_packets=0;stage_draw(s,planes,clip,0);assert(!raster_mask);}
+{
+    stage_frame_begin();record_reset();packets=masked_packets=0;
+    geometry[FPS_GEOMETRY_CITY_NEAR]=geometry[FPS_GEOMETRY_CITY_FAR]=~0u;
+    stage_draw(s,planes,clip,0);assert(!raster_mask);
+    assert(geometry[FPS_GEOMETRY_CITY_NEAR]==3 && geometry[FPS_GEOMETRY_CITY_FAR]==0);
+}
 int main(void)
 {
     unsigned char pixels[2048]={0};JgsTex tex[2]={{.w=32,.h=32,.off_pix=1024},{.w=32,.h=32,.off_pix=1024,.flags=JGS_TEX_ALPHA}};

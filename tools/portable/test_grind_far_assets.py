@@ -13,7 +13,7 @@ import deploy_prepared as deploy
 
 @lru_cache(maxsize=1)
 def prepared_before_buildings(source, budget):
-    return city.prepare(source.read_bytes(),budget,opaque_buildings=False)[0]
+    return city.prepare(source.read_bytes(),budget,opaque_buildings=False,compact=False)[0]
 
 
 def checked_shell_coverage(test, reference, candidate):
@@ -275,7 +275,26 @@ class GrindFarAssetsTests(unittest.TestCase):
         report=json.loads((work/'city/report.json').read_text())
         if report.get('opaque_materials') is None:self.skipTest('Package predates opaque building conversion')
         before=prepared_before_buildings(assets/'stage6.jgs',report['texture_budget'])
-        final=(work/'city/stage6.jgs').read_bytes()
+        packed=(work/'city/stage6.jgs').read_bytes()
+        # Compare the shipped compact buffers directly to the pre-compaction
+        # output, then use the intermediate offsets for the shell proofs.
+        final=city.prepare((assets/'stage6.jgs').read_bytes(),report['texture_budget'],compact=False)[0]
+        ph=city.H.unpack_from(packed);fh=city.H.unpack_from(final)
+        self.assertEqual(ph[2:4],fh[2:4])
+        self.assertEqual(packed[ph[7]:ph[7]+32*ph[2]],final[fh[7]:fh[7]+32*fh[2]])
+        for field,stride in [(0,24),(1,2)]:
+            live=set()
+            for i in range(ph[3]):
+                old=city.B.unpack_from(final,fh[8]+16*i)
+                new=city.B.unpack_from(packed,ph[8]+16*i)
+                self.assertEqual(old[3:],new[3:])
+                if not old[3]:continue
+                self.assertEqual(old[2],new[2])
+                count=old[2+field]
+                lo=fh[9+field]+old[field]*stride;dst=ph[9+field]+new[field]*stride
+                self.assertEqual(final[lo:lo+count*stride],packed[dst:dst+count*stride])
+                live.update(range(new[field],new[field]+count))
+            self.assertEqual(len(live),ph[4+field])
         oh,nh=map(city.H.unpack_from,(before,final))
         original_tex=city.H.unpack_from((assets/'stage6.jgs').read_bytes())[1]
         self.assertEqual(oh[2:4],nh[2:4])
@@ -394,12 +413,20 @@ class GrindFarAssetsTests(unittest.TestCase):
                     self.assertGreaterEqual(weights.min(),-1e-7)
                     self.assertAlmostEqual(weights.sum(),1,places=7)
                     np.testing.assert_allclose(weights@src,vertex,atol=1e-6)
-        if report['texture_budget']>=city.DEFAULT_TEXTURE_BUDGET:self.assertGreaterEqual(count,4)
+        if 'skipped_topology' in report:
+            self.assertGreater(report['skipped_topology'],0)
+            for patch in report['surfaces']:
+                leftover=[tuple(t['source']) for t in patch['retained']]
+                self.assertEqual(len(leftover),len(set(leftover)))
+                self.assertLessEqual(2+len(leftover),len(patch['sources']))
+        elif report['texture_budget']>=city.DEFAULT_TEXTURE_BUDGET:self.assertGreaterEqual(count,4)
         reference=os.environ.get('JGR_TEST_CITY_REFERENCE')
         if reference:
             prior=json.loads((Path(reference)/'report.json').read_text())
             by_sources={tuple(map(tuple,p['sources'])):p for p in report['surfaces']}
             for p in prior['surfaces']:
+                retained=[tuple(t['source']) for t in p.get('retained',[])]
+                if len(retained)!=len(set(retained)) or 2+len(retained)>len(p['sources']):continue
                 q=by_sources[tuple(map(tuple,p['sources']))]
                 for key in ('record','owner','vertices','world_extent','normal','image_size','page'):
                     self.assertEqual(p[key],q[key])

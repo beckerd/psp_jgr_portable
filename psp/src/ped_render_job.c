@@ -156,8 +156,8 @@ int ped_render_step(PedMeJob *j)
                 else if(t->width[0]>32 && t->height[0]>16)j->texture_fallbacks++;
             }
         }
-        command(j,e,0x12,3u|(7u<<2)|(3u<<7)|(2u<<11));
-        address(j,e,0x02,blob+p->indices+g->first_index*2u);address(j,e,0x01,e->out+g->first_vertex*24u);
+        command(j,e,0x12,3u|(7u<<2)|(3u<<7)|((unsigned)p->index_bytes<<11));
+        address(j,e,0x02,blob+p->indices+g->first_index*p->index_bytes);address(j,e,0x01,e->out+g->first_vertex*24u);
         command(j,e,0x04,((g->strip?4u:3u)<<16)|g->nindices);
         e->draws++;e->triangles+=g->triangles;e->indices+=g->nindices;e->vertices+=g->nvertices;
     }

@@ -1,6 +1,5 @@
 /* Compare the ME's complete output to the existing sky renderer, including
    topology, clipping, interpolated UV/colour and opaque/translucent order. */
-#define JGR_SKY_BATCH_REFERENCE 1
 #define CHAR_GE_SKINNING 1
 static void sceKernelDcacheWritebackAll(void){}
 static void sceKernelDcacheWritebackRange(const void *p,unsigned bytes){(void)p;(void)bytes;}

@@ -71,8 +71,34 @@ static void test_rejected_group(const float planes[6][4],const StageBatchBound *
     }
     assert(!"Unmapped rejected group");
 }
+static const JgsVert *packet_reference;
+static unsigned packet_expected,packet_indexed;
+static void check_clip_packet(unsigned fan_count)
+{
+    Stage stage={0};StageClipFans fans={0};
+    JgsVert corners[5],expanded[18];unsigned used=0;
+    for(unsigned fan=0;fan<fan_count;fan++) {
+        for(unsigned k=0;k<fan+3;k++) {
+            float value=(float)(10*fan+k);
+            corners[k]=(JgsVert){value,-value,0x13u+fan+k,9.f,value,.5f};
+        }
+        for(unsigned face=0;face<=fan;face++){
+            expanded[used++]=corners[0];expanded[used++]=corners[face+1];expanded[used++]=corners[face+2];
+        }
+        stage_clip_fan_add(&fans,(fan+1)*3);
+    }
+    packet_reference=expanded;packet_expected=used;packet_indexed=fan_count>1;
+    draw_clipped(&stage,expanded,used,&fans);
+    assert(!packet_reference && !fans.count && !fans.corners);
+}
 static void observe_draw(int primitive,int format,int count,const void *indices,const void *vertices)
 {
+    if(packet_reference) {
+        const JgsVert *v=vertices;const unsigned short *ix=indices;
+        assert(primitive==GU_TRIANGLES && (unsigned)count==packet_expected && !!ix==packet_indexed);
+        for(int i=0;i<count;i++)assert(!memcmp(v+(ix ? ix[i]:i),packet_reference+i,sizeof *v));
+        packet_reference=NULL;return;
+    }
     assert(primitive==GU_TRIANGLES && count%3==0);
     const JgsVert *v=vertices;const unsigned short *ix=indices;
     const float *m=gu_matrices[GU_MODEL];
@@ -244,6 +270,14 @@ static void screen_limits(void)
 #ifndef STAGE_CLIP_TEST_NO_MAIN
 int main(int argc,char **argv)
 {
+    check_clip_packet(1);check_clip_packet(3);
+    /* Two fans separated by a geometrically empty triangle can still
+       have distinct colours/UVs at the shared world-space position. */
+    StageClipFans split={0};JgsVert x={.x=1},a={.y=1},b={.z=1},seam=b,c={.x=2};
+    seam.color=0xff00ff00;JgsVert raw[9]={x,a,b,x,b,seam,x,seam,c};
+    assert(stage_clip_keep_fan(&split,raw,9)==6 && split.count==2);
+    assert(raw[2].color==b.color && raw[4].color==seam.color);
+
     screen_limits();
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
     load_numbers(directory,"source_data_mixed_object_view_h__small_0.jsd",test_small,sizeof test_small);

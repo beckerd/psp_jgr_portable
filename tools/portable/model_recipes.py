@@ -213,6 +213,26 @@ def grind_sign_recipe(exe):
     return recipe(rows, {'motions':1,'texmax':512,'source-material':1,'source-environment':1,'keep-textures':'mapped'})
 
 
+def waiting_rival_jobs(exe, shared):
+    """Original ENEMY constructor 0df5ac selects three near skins and one far skin."""
+    word = lambda address: struct.unpack_from('<I', exe, address-0x8c010000)[0]
+    jobs = {}
+    for faction in range(3):
+        fields = shared[42+faction].split(':')
+        rows = []
+        for variant in range(4):
+            far = variant == 3
+            root = word((0x8c1b6554 if far else 0x8c1b653c)+4*faction)
+            texlist = word(0x8c1b6590+4*faction if far else 0x8c1b656c+12*faction+4*variant)
+            row = fields[:8]
+            row[0] += 'Low' if far else ''
+            row[3], row[6] = '0,0,0,0', f'{root:x}'
+            row.extend(['mot=3', f'texbinding=1,8c010000,0,{texlist:x},8ca00000,2'])
+            rows.append(':'.join(row))
+        jobs[f'rival_wait{faction+1}.jgc'] = recipe(rows, {'texmax':256})
+    return jobs
+
+
 def recipes(tree=None):
     """Basic banks with no postprocessing; requires freshly derived specs.
 
@@ -254,6 +274,7 @@ def recipes(tree=None):
     jobs.update(movie_recipes(tree))
     jobs.update(additional_recipes(tree))
     shared=shared_specs(tree)
+    jobs.update(waiting_rival_jobs((tree/'decompile/extracted/1ST_READ.BIN').read_bytes(),shared))
     jobs['chars.jgc']=recipe(shared,{'texmax':256,'shared-cast':1})
     jobs['chars_compact.jgc']=recipe(shared,{'texmax':256,'shared-cast':1,'compact':1})
     jobs['playerlight.bin']=recipe(shared,{'texmax':256,'output-lighting':1})

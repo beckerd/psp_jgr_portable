@@ -30,7 +30,8 @@ static int load_mouth(Chars *bank,int character)
 void sceneplay_free(ScenePlay *p)
 {
     if(p->event_audio_loaded)audio_free_event();
-    chars_free(&p->flare);chars_free(&p->blast);chars_free(&p->alternate);
+    for(unsigned i=0;i<32;i++)free(p->flames[i]);
+    chars_free(&p->flame_bank);chars_free(&p->flare);chars_free(&p->blast);chars_free(&p->alternate);
     for(unsigned i=0;i<p->model_count;i++){chars_free(&p->models[i].bank);chars_free(&p->models[i].mouth);}free(p->models);
     if(p->actors_loaded)chars_free(&p->actors);if(p->effects_loaded)chars_free(&p->effects);if(p->mouth_loaded)chars_free(&p->mouth);if(p->player_mouth_loaded)chars_free(&p->player_mouth);if(p->audio_loaded || p->recruit_audio_loaded)audio_free_scene_banks();if(p->object_audio_loaded)audio_free_final_voice();if(p->object_bank_loaded)audio_free_final_objects();if(p->wide_font_owned)font_real_free_wide();scene_storage_free(&p->image);memset(p,0,sizeof *p);
 }
@@ -101,8 +102,15 @@ static int begin(ScenePlay *p,int id,int character,int preload,int final_route,i
         if(p->audio_error || (err=audio_load_event(id))){sceneplay_free(p);return -32;}
         p->event_audio_loaded=1;
         if(scene_load_models(p)){sceneplay_free(p);return -34;}
-        if(scene_has_command(&p->vm,0x5e) || scene_has_command(&p->vm,0x5f) || scene_has_command(&p->vm,0x5d)) {
+        if(scene_has_command(&p->vm,0x5e) || scene_has_command(&p->vm,0x5f)) {
             if(scene_load_bank(&p->flare,"eventflare.jgc")){sceneplay_free(p);return -35;}p->flare_loaded=1;
+        }
+        if(scene_has_command(&p->vm,0x5d)) {
+            /* The arena bank contains exactly the same eight ENEMY flame
+               shapes and texture frames, with no unrelated actor payload. */
+            if(scene_load_bank(&p->flame_bank,"finalemitter.jgc") ||
+               p->flame_bank.h->n_chars!=8 || p->flame_bank.h->n_tex!=8){sceneplay_free(p);return -35;}
+            p->vm.flame_step=scene_flame_step;
         }
         if(scene_has_command(&p->vm,0x5b)) {
             if(scene_load_bank(&p->blast,"eventblast.jgc")){sceneplay_free(p);return -35;}p->blast_loaded=1;
@@ -428,15 +436,17 @@ static void draw_glyphs(const SceneGlyph *glyph,unsigned count)
 void sceneplay_overlay(const ScenePlay *p)
 {
     const Scene *s=&p->vm;
+    int top=(int)(s->letterbox*70.f*(272.f/480.f));
+    int bottom_start=(int)(272.f-s->letterbox*90.f*(272.f/480.f));
     if(s->colour_active) {
         unsigned hi=s->colour_max,lo=s->colour_min,c=s->colour_overlay?s->overlay_argb:0;
         gfx_colour_clamp(GCOLOR(hi>>16&255,hi>>8&255,hi&255,255),
                          GCOLOR(lo>>16&255,lo>>8&255,lo&255,255),
-                         GCOLOR(c>>16&255,c>>8&255,c&255,c>>24));
+                         GCOLOR(c>>16&255,c>>8&255,c&255,c>>24),top,bottom_start);
     }
     /* 026dc8 defaults are asymmetric: 70 pixels above, 90 below. */
-    float top=s->letterbox*70.f*(272.f/480.f),bottom=s->letterbox*90.f*(272.f/480.f);
-    if(top>0){gfx_quad(0,0,480,top,GCOLOR(0,0,0,255));gfx_quad(0,272-bottom,480,bottom,GCOLOR(0,0,0,255));}
+    if(top>0)gfx_quad(0,0,480,top,GCOLOR(0,0,0,255));
+    if(bottom_start<272)gfx_quad(0,bottom_start,480,272-bottom_start,GCOLOR(0,0,0,255));
     SceneGlyph glyph[512];unsigned count=scene_dialog_glyphs(s,glyph,512);draw_glyphs(glyph,count);
     count=scene_caption_glyphs(s,glyph,512);draw_glyphs(glyph,count);
 }

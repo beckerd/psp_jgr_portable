@@ -2,9 +2,7 @@
 #include "ge_submit.h"
 #include "gpu_replay.h"
 #include "rival_probe.h"
-#if defined(__PSP__) || defined(JGR_TEST_GE_COMMANDS)
 #include "ge_list.h"
-#endif
 #if JGR_GPU_REPLAY
 static unsigned replay_nested;
 void __real_sceGuDrawArray(int,int,int,const void *,const void *);
@@ -72,6 +70,27 @@ static void submit_call(const void *list,unsigned batches)
 }
 void ge_submit_call(const void *list){submit_call(list,1);}
 void ge_submit_city_chain(const void *list,unsigned batches){submit_call(list,batches);}
+/* PRIM advances IADDR for indexed geometry, as in sceGuDrawArrayN.
+   One stable VADDR and palette cover the whole material packet. */
+void ge_submit_runs(int format,const GeIndexRuns *runs,const void *indices,
+                    const void *vertices,unsigned index_bytes)
+{
+#if defined(__PSP__) && !JGR_GPU_REPLAY && !defined(JGR_IMMEDIATE_GE_SUBMIT)
+    if(!runs->count)return;
+    unsigned *p=gu_list->current;uintptr_t v=(uintptr_t)vertices;
+    *p++=0x12000000u|format;
+    *p++=0x10000000u|((v>>8)&0x000f0000u);*p++=0x01000000u|(v&0x00ffffffu);
+    gu_list->current=p;
+    /* Each cached list begins with BASE/IADDR and ends in RET. */
+    ge_submit_call(&runs->index_base);(void)indices;(void)index_bytes;
+#else
+    const unsigned char *idx=indices;
+    for(unsigned j=0;j<runs->count;j++) {
+        unsigned word=runs->primitives[j],count=word&65535u;
+        ge_submit_draw((word>>16)&7u,format,count,idx,vertices);idx+=count*index_bytes;
+    }
+#endif
+}
 void ge_submit_draw(int primitive,int format,int count,const void *indices,const void *vertices)
 {
     count=rival_probe_draw(count);

@@ -1380,6 +1380,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         expected={r['path']:r for r in json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files']}
         for name,(op,source,args) in dict(CONVERSIONS,**resource_recipes()).items():
             output=self.root/name
+            output.parent.mkdir(parents=True,exist_ok=True)
             with self.subTest(asset=name):
                 self.assertEqual(self.lib.convert_file(os.fsencode(supplied),source.encode(),op,*args,os.fsencode(output)),0)
                 data=output.read_bytes();self.assertEqual(len(data),expected[name]['bytes'])

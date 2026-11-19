@@ -12,7 +12,7 @@ typedef struct {float x,y,z,w;} PedNativePoint;
 typedef struct {unsigned u,v,color;unsigned short position,position_offset;} PedNativeAttribute;
 typedef struct {unsigned short owner,first,count,pad;} PedNativeRun;
 typedef struct {
-    unsigned short npositions,nvertices,ngroups,nindices,nruns,source_vertices,nbones,pad;
+    unsigned short npositions,nvertices,ngroups,nindices,nruns,source_vertices,nbones,index_bytes;
     unsigned positions,attributes,runs,groups,indices,materials,bytes;
 } PedNativePlan;
 

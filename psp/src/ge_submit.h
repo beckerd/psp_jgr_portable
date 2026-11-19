@@ -1,6 +1,7 @@
 #ifndef JGR_GE_SUBMIT_H
 #define JGR_GE_SUBMIT_H
 #include <pspgu.h>
+#include "ge_list.h"
 #include <pspgum.h>
 #ifdef __PSP__
 void ge_submit_bone(unsigned bone,const float *row_major);
@@ -29,6 +30,8 @@ void ge_submit_reset(void);
 void ge_submit_profile(unsigned out[2]);
 unsigned ge_submit_count(void); /* non-resetting diagnostic scope snapshot */
 void ge_submit_draw(int primitive,int format,int count,const void *indices,const void *vertices);
+void ge_submit_runs(int format,const GeIndexRuns *runs,const void *indices,
+                    const void *vertices,unsigned index_bytes);
 /* Former SDK-direct HUD/effect calls. The reference switch is diagnostic:
    existing city/actor batching is unchanged for a same-build A/B test. */
 void ge_submit_aux(int primitive,int format,int count,const void *indices,const void *vertices);
@@ -45,6 +48,15 @@ static inline void ge_submit_reset(void){}
 static inline void ge_submit_profile(unsigned out[2]){out[0]=out[1]=0;}
 static inline unsigned ge_submit_count(void){return 0;}
 #define ge_submit_draw sceGuDrawArray
+static inline void ge_submit_runs(int format,const GeIndexRuns *runs,const void *indices,
+                                  const void *vertices,unsigned index_bytes)
+{
+    const unsigned char *idx=indices;
+    for(unsigned i=0;i<runs->count;i++){
+        unsigned word=runs->primitives[i],count=word&65535u;
+        sceGuDrawArray((word>>16)&7u,format,count,idx,vertices);idx+=count*index_bytes;
+    }
+}
 #define ge_submit_aux sceGuDrawArray
 static inline void ge_submit_aux_mode(int enabled){(void)enabled;}
 static inline int ge_submit_aux_batched(void){return 1;}

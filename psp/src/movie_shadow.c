@@ -181,7 +181,7 @@ static int movie_shadow_chunk(void *request,GarageShadowSubmit submit,void *cont
 void movie_shadow_frame(const Movie *movie,const Chars *bank,const float view[16])
 {
     if((bound_descriptor==movie->descriptor && !asset.actor_count) || !me_shadow_available())return;
-    if(!garage_shadow_stream_frame(&asset,movie->descriptor,view))return;
+    if(!garage_shadow_stream_frame(&asset,movie->descriptor,view,movie->fade<1.f))return;
     if(bound_descriptor!=movie->descriptor) {
         bound_descriptor=movie->descriptor;
         if(!bind_segment(movie,bank))asset.actor_count=0;

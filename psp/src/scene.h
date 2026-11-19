@@ -81,6 +81,7 @@ typedef struct Scene {
     int colour_phase,colour_active,colour_overlay;
     float clamp_max[4],clamp_min[4],clamp_max_step[4],clamp_min_step[4],overlay_step;
     uint32_t colour_max,colour_min,overlay_argb;
+    void (*flame_step)(struct Scene *,unsigned slot);
     void *ctx;
     void (*command)(void *ctx, const struct Scene *, const uint32_t command[5]);
     /* EVENT playback owns small pages; other source consumers may still

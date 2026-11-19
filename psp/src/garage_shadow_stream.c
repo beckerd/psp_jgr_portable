@@ -120,7 +120,7 @@ static void replay(const Display *p,const float relative[16],const float view[16
     }
     garage_shadow_end(view);
 }
-int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16])
+int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[16],int visible)
 {
     stream.frame++;
     garage_shadow_stream_poll();
@@ -137,9 +137,9 @@ int garage_shadow_stream_frame(const void *owner,unsigned tag,const float view[1
     memcpy(stream.view,view,sizeof stream.view);
     if(stream.front>=0) {
         int near=relative_view(relative,stream.shown_view,view);
-        if(stream.frame-stream.shown_frame<=SHADOW_MAX_AGE && (near || !stream.shown.clipped))
-            replay(&stream.shown,relative,view);
-        else {
+        if(stream.frame-stream.shown_frame<=SHADOW_MAX_AGE && (near || !stream.shown.clipped)) {
+            if(visible)replay(&stream.shown,relative,view);
+        }else {
             stream.front=-1;
             if(!stream.ticket)stream.scheduled=0;
         }

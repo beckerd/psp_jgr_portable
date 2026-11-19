@@ -5252,6 +5252,39 @@
         "face-expression": 1
       }
     },
+    "rival_wait1.jgc": {
+      "specs": [
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d032c,8ca00000,2",
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d02a4,8ca00000,2",
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d02f4,8ca00000,2",
+        "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca190f4:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d0358,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256
+      }
+    },
+    "rival_wait2.jgc": {
+      "specs": [
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0438,8ca00000,2",
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d03d0,8ca00000,2",
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0410,8ca00000,2",
+        "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca163b0:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0460,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256
+      }
+    },
+    "rival_wait3.jgc": {
+      "specs": [
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0550,8ca00000,2",
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d04d8,8ca00000,2",
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0528,8ca00000,2",
+        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca15bf0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0578,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256
+      }
+    },
     "scene0092.jgc": {
       "specs": [
         "final_intro:afs/EVENT/006_event_0092.bin:afs/EVENT/007_event_0092txr.bin:0,0,0,0:rawat:8c900000:8c91aeb8:8c90c89c,8c903ff8:lighting=2:tex=0"

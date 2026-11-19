@@ -683,8 +683,11 @@ static void aux_tick(Scene *s,struct SceneAuxEffect *e)
             if(frame<scene_word(s,md+12)) {
                 if(!scene_read(s,keys+frame*16+4,e->pos[j],12)){s->error=1;return;}
             }
-            done+=e->age>=last;
+            /* 0e2a7c samples first, advances/clamps both clocks, then retires
+               the task when both advanced clocks reach their last key. */
+            done+=frame+1>=last;
         }
+        if(s->flame_step)s->flame_step(s,(unsigned)(e-s->aux));
         if(done==2)e->active=0;
     } else if(e->kind==0x5b) {
         if(e->mode==0)e->mode=1;
