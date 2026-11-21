@@ -1,4 +1,5 @@
 #include "level_shadow.h"
+#include "render_math.h"
 #include "shadow_actor_job.h"
 #include "source_shadow.h"
 #include "shadow_topology.h"
@@ -22,17 +23,59 @@ static unsigned char *shadow_read(const char *path,unsigned *size)
 static int finite_values(const float *v,unsigned n)
 {for(unsigned i=0;i<n;i++)if(!isfinite(v[i]) || fabsf(v[i])>1e7f)return 0;return 1;}
 
+/* Preserve signed strip winding, face order and degenerates. */
+static void shadow_decode_node(const LevelShadow *s,const ShadowPlayerNode *node,
+                              unsigned char (*faces)[3],float (*normals)[3])
+{
+    const int16_t *strip=s->strips+node->i0;
+    const float (*v)[3]=s->vertices+node->v0;
+    for(unsigned i=0;i<node->strips;i++) {
+        int count=*strip++,flip=count<0;
+        if(flip)count=-count;
+        for(int t=0;t<count-2;t++) {
+            const int16_t *ix=strip+t;
+            unsigned char *face=*faces++;
+            float *normal=*normals++;
+            face[0]=ix[0];face[1]=ix[((t&1)^flip)?2:1];face[2]=ix[((t&1)^flip)?1:2];
+            float ab[3],bc[3];
+            for(unsigned k=0;k<3;k++) {
+                ab[k]=v[face[1]][k]-v[face[0]][k];
+                bc[k]=v[face[2]][k]-v[face[1]][k];
+            }
+            for(unsigned k=0;k<3;k++)
+                normal[k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
+        }
+        strip+=count;
+    }
+}
+
 #if !defined(JGR_SHADOW_SOURCE_PROXY) || !JGR_SHADOW_SOURCE_PROXY
 #include "shadow_proxy_disk.h"
 
-static int shadow_proxy_valid(const LevelShadow *s,const ShadowPlayerProxy *p)
+static LevelShadowProxy *shadow_proxy_alloc(unsigned vertices,unsigned triangles,unsigned stride)
+{
+    size_t slots=SHADOW_PLAYER_MODELS*stride;
+    size_t size=sizeof(LevelShadowProxy)+slots*sizeof(ShadowProxyPiece)+
+                vertices*sizeof(ShadowProxyVertex)+triangles*(3+1+3*sizeof(float));
+    if(size>SHADOW_PROXY_MAX_BYTES)return NULL;
+    LevelShadowProxy *p=malloc(size);
+    if(!p)return NULL;
+    p->bytes=(unsigned)size;p->vertices=vertices;p->triangles=triangles;p->stride=stride;
+    p->vertex=(void *)(p->pieces+slots);
+    p->triangle=(void *)(p->vertex+vertices);
+    p->normal_bone=(void *)(p->triangle+triangles);
+    p->normal=(void *)(p->normal_bone+triangles);
+    return p;
+}
+
+static int shadow_proxy_valid(const LevelShadow *s,const LevelShadowProxy *p)
 {
     unsigned vertex=0,triangle=0;
     for(unsigned model=0;model<SHADOW_PLAYER_MODELS;model++) {
         unsigned first=s->ranges[model][0],bones=s->ranges[model][1];
         if(p->count[model]<8 || p->count[model]>SHADOW_PROXY_PIECES)return 0;
         for(unsigned j=0;j<p->count[model];j++) {
-            const ShadowProxyPiece *piece=&p->pieces[model][j];
+            const ShadowProxyPiece *piece=p->pieces+model*p->stride+j;
             if(piece->vertex!=vertex || piece->triangle!=triangle ||
                piece->nv<4 || piece->nv>SHADOW_PROXY_VERTICES || piece->nv>p->vertices-vertex ||
                piece->nt!=2*piece->nv-4 || piece->nt>p->triangles-triangle)return 0;
@@ -58,28 +101,20 @@ static int shadow_proxy_valid(const LevelShadow *s,const ShadowPlayerProxy *p)
            finite_values((const float *)p->normal,3*triangle);
 }
 
-static ShadowPlayerProxy *shadow_proxy_read(FILE *file,const LevelShadow *s)
+static LevelShadowProxy *shadow_proxy_read(FILE *file,const LevelShadow *s)
 {
     ShadowProxyDiskHeader header;
     if(fread(&header,1,sizeof header,file)!=sizeof header || memcmp(header.magic,"SPX1",4) ||
        header.vertices>SHADOW_PLAYER_MODELS*SHADOW_PROXY_PIECES*SHADOW_PROXY_VERTICES ||
        header.triangles>SHADOW_PLAYER_MODELS*SHADOW_PROXY_PIECES*SHADOW_PROXY_FACES)return NULL;
     size_t payload=header.vertices*sizeof(ShadowProxyVertex)+header.triangles*(3+1+3*sizeof(float));
-    if(header.size!=sizeof header+payload || sizeof(ShadowPlayerProxy)+payload>SHADOW_PROXY_MAX_BYTES ||
+    if(header.size!=sizeof header+payload ||
        header.source_hash!=shadow_proxy_source_hash(s->player_image,s->player->size))return NULL;
 
-    /* Keep all borrowed ME pointers in the single cache-published allocation. */
-    ShadowPlayerProxy *p=malloc(sizeof *p+payload);
+    LevelShadowProxy *p=shadow_proxy_alloc(header.vertices,header.triangles,SHADOW_PROXY_PIECES);
     if(!p)return NULL;
-    p->bytes=sizeof *p+payload;
-    p->vertices=header.vertices;
-    p->triangles=header.triangles;
     memcpy(p->count,header.count,sizeof p->count);
-    memcpy(p->pieces,header.pieces,sizeof p->pieces);
-    p->vertex=(void *)(p+1);
-    p->triangle=(void *)(p->vertex+p->vertices);
-    p->normal_bone=(void *)(p->triangle+p->triangles);
-    p->normal=(void *)(p->normal_bone+p->triangles);
+    memcpy(p->pieces,header.pieces,sizeof header.pieces);
     if(fread(p->vertex,1,payload,file)!=payload || fgetc(file)!=EOF || ferror(file) ||
        !shadow_proxy_valid(s,p)) {
         free(p);
@@ -87,6 +122,74 @@ static ShadowPlayerProxy *shadow_proxy_read(FILE *file,const LevelShadow *s)
     }
     return p;
 }
+
+#if JGR_SHADOW_TWELVE_PIECES
+/* SPX1 groups 0/1 cover the torso/head and groups 6–9 the arms. The
+   empty right forearm/hand group is omitted from Combo's SPX1 row. */
+enum { BAKED_GROUP=64 };
+static const unsigned char skater_layout[SHADOW_SKATER_PIECES]={
+    BAKED_GROUP+0,BAKED_GROUP+1,2,3,4,5,6,7,
+    BAKED_GROUP+6,BAKED_GROUP+7,BAKED_GROUP+8,BAKED_GROUP+9
+};
+static const unsigned char combo_layout[SHADOW_SKATER_PIECES]={
+    BAKED_GROUP+0,BAKED_GROUP+1,2,3,4,5,6,7,
+    12,13,BAKED_GROUP+7,BAKED_GROUP+8
+};
+
+static LevelShadowProxy *shadow_skater_bank(const LevelShadow *s,const LevelShadowProxy *baked)
+{
+    /* Size the final bank before copying. Only the selected meshes stay
+       resident, and the worker can traverse them in submission order. */
+    ShadowProxyPiece table[SHADOW_PLAYER_MODELS][SHADOW_SKATER_PIECES];
+    const unsigned char *layout[SHADOW_PLAYER_MODELS];
+    unsigned vertices=0,triangles=0;
+    for(unsigned model=0;model<SHADOW_PLAYER_MODELS;model++) {
+        if(s->ranges[model][1]!=20)return NULL;
+        unsigned first=s->ranges[model][0];
+        const ShadowPlayerNode *nodes=s->nodes+first;
+        int short_arm=!nodes[17].nv && !nodes[18].nv && !nodes[19].nv;
+        if(baked->count[model]!=(short_arm?9:10))return NULL;
+        layout[model]=short_arm?combo_layout:skater_layout;
+        for(unsigned i=0;i<SHADOW_SKATER_PIECES;i++) {
+            unsigned id=layout[model][i],nv,nt;
+            if(id>=BAKED_GROUP) {
+                const ShadowProxyPiece *group=baked->pieces+model*baked->stride+(id-BAKED_GROUP);
+                nv=group->nv;nt=group->nt;
+            } else {
+                nv=nodes[id].nv;nt=s->topology[first+id].count;
+                if(!nv || !nt || nt>UINT8_MAX)return NULL;
+            }
+            table[model][i]=(ShadowProxyPiece){.vertex=vertices,.triangle=triangles,.nv=nv,.nt=nt};
+            vertices+=nv;triangles+=nt;
+        }
+    }
+
+    LevelShadowProxy *result=shadow_proxy_alloc(vertices,triangles,SHADOW_SKATER_PIECES);
+    if(!result)return NULL;
+    memcpy(result->pieces,table,sizeof table);
+    memset(result->count,SHADOW_SKATER_PIECES,sizeof result->count);
+    for(unsigned model=0;model<SHADOW_PLAYER_MODELS;model++) {
+        const ShadowPlayerNode *nodes=s->nodes+s->ranges[model][0];
+        for(unsigned i=0;i<SHADOW_SKATER_PIECES;i++) {
+            const ShadowProxyPiece *out=&table[model][i];
+            unsigned id=layout[model][i],v=out->vertex,t=out->triangle;
+            if(id>=BAKED_GROUP) {
+                const ShadowProxyPiece *group=baked->pieces+model*baked->stride+(id-BAKED_GROUP);
+                memcpy(result->vertex+v,baked->vertex+group->vertex,out->nv*sizeof *result->vertex);
+                memcpy(result->triangle+t,baked->triangle+group->triangle,out->nt*sizeof *result->triangle);
+                memcpy(result->normal_bone+t,baked->normal_bone+group->triangle,out->nt);
+                memcpy(result->normal+t,baked->normal+group->triangle,out->nt*sizeof *result->normal);
+            } else {
+                for(unsigned k=0;k<out->nv;k++)
+                    result->vertex[v+k]=(ShadowProxyVertex){.vertex=nodes[id].v0+k,.bone=id};
+                memset(result->normal_bone+t,id,out->nt);
+                shadow_decode_node(s,nodes+id,result->triangle+t,result->normal+t);
+            }
+        }
+    }
+    return result;
+}
+#endif
 
 static int shadow_proxy_load(LevelShadow *s,const char *players)
 {
@@ -99,14 +202,58 @@ static int shadow_proxy_load(LevelShadow *s,const char *players)
     memcpy(path+dir,name,sizeof name);
     FILE *file=fopen(path,"rb");
     if(!file)return errno==ENOENT ? 0:-1;
-    s->proxy=shadow_proxy_read(file,s);
+    LevelShadowProxy *baked=shadow_proxy_read(file,s);
     fclose(file);
+    if(!baked)return -1;
+#if JGR_SHADOW_TWELVE_PIECES
+    s->proxy=shadow_skater_bank(s,baked);
+    free(baked);
+#else
+    s->proxy=baked;
+#endif
     return s->proxy ? 0:-1;
 }
 
 #endif
+#include "shadow_city_mesh.inc"
+
+static void prepare_city_placements(LevelShadow *s)
+{
+    unsigned count=s->city->placements;
+    if(!count)return;
+    s->city_prepared=calloc(count,sizeof *s->city_prepared);
+    if(!s->city_prepared)return;
+    int reduce=city_mesh_bank_supported(s);
+    unsigned slots=0;
+    for(unsigned i=0;i<count;i++) {
+        const ShadowCityPlacement *p=s->placements+i;
+        const ShadowCityModel *m=s->models+p->model;
+        for(unsigned k=0;k<3;k++) {
+            const float *row=p->matrix+k*4,*v=m->center;
+            s->city_prepared[i].center[k]=row[0]*v[0]+row[1]*v[1]+row[2]*v[2]+row[3];
+        }
+        if(slots==SHADOW_CITY_ROTATIONS || s->city_prepared[i].rotation_slot || m->nv>SHADOW_CITY_ROTATED_VERTICES)continue;
+        /* Instances with exactly the same model and rotation share the
+           camera-space linear terms. Keep each instance's own translation. */
+        unsigned slot=0,placements=1;
+        for(unsigned j=i+1;j<count;j++) {
+            const ShadowCityPlacement *other=s->placements+j;
+            if(other->model!=p->model || memcmp(p->matrix,other->matrix,12) ||
+               memcmp(p->matrix+4,other->matrix+4,12) || memcmp(p->matrix+8,other->matrix+8,12))continue;
+            placements++;if(!slot)slot=++slots;
+            s->city_prepared[j].rotation_slot=slot;
+        }
+        s->city_prepared[i].rotation_slot=slot;
+        if(reduce && slot && placements>=16) {
+            const float (*vertices)[3]=(const void *)(s->city_image+m->vertices);
+            const uint16_t *indices=(const void *)(s->city_image+m->indices);
+            s->city_mesh[slot-1]=city_reduced_mesh(vertices,m->nv,indices,m->ni);
+        }
+    }
+}
 void level_shadow_free(LevelShadow *s)
-{free(s->proxy);free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);}
+{for(unsigned i=0;i<SHADOW_CITY_ROTATIONS;i++)free(s->city_mesh[i]);
+ free(s->proxy);free(s->city_prepared);free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);}
 int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsigned stage)
 {
     memset(s,0,sizeof *s);unsigned size;
@@ -132,7 +279,14 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
             float d=0;for(unsigned k=0;k<3;k++){float e=v[j][k]-m->center[k];d+=e*e;}
             if(d>(m->radius+.01f)*(m->radius+.01f))goto invalid;
         }
-        for(unsigned j=0;j<m->ni;j++)if(ix[j]>=m->nv)goto invalid;
+        uint32_t used[(SHADOW_CITY_MAX_VERTICES+31)/32]={0};
+        unsigned distinct=0;
+        for(unsigned j=0;j<m->ni;j++) {
+            unsigned v=ix[j];if(v>=m->nv)goto invalid;
+            uint32_t bit=1u<<(v%32);
+            distinct+=(used[v/32]&bit)==0;used[v/32]|=bit;
+        }
+        if(distinct==m->nv)s->dense_city_models[i/32]|=1u<<(i%32);
         end=(m->indices+m->ni*2+3)&~3u;if(end>size)goto invalid;
     }
     if(end!=size)goto invalid;
@@ -144,6 +298,21 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         for(unsigned r=0;r<3;r++)for(unsigned c=0;c<3;c++) {
             float d=0;for(unsigned k=0;k<3;k++)d+=p->matrix[r*4+k]*p->matrix[c*4+k];
             if(fabsf(d-(r==c))>.002f)goto invalid;
+        }
+    }
+    /* Shibuya lists the same modifier in two sectors. Keep both original
+       stencil operations, including their positions among the other volumes. */
+    if(stage==1) {
+        const ShadowCityPlacement *first=NULL;
+        for(unsigned i=0;i<h->placements;i++) {
+            const ShadowCityPlacement *p=s->placements+i;
+            if(p->source==0x8cdcc1f4u)first=p;
+            if(p->source==0x8cdcc754u && first && p->sector!=first->sector &&
+               p->model==first->model && !memcmp(p->matrix,first->matrix,sizeof p->matrix)) {
+                s->shared_city_first=(unsigned short)(first-s->placements);
+                s->shared_city_second=(unsigned short)i;
+                break;
+            }
         }
     }
     s->player_image=shadow_read(players,&size);if(!s->player_image)goto invalid;
@@ -182,6 +351,7 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         free(s->topology);
         s->topology=NULL;
         s->topology_bytes=s->proxy->bytes;
+        prepare_city_placements(s);
         return 0;
     }
 #endif
@@ -192,26 +362,39 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         s->triangles=malloc(triangles*sizeof *s->triangles);if(!s->triangles)goto invalid;
         s->normals=malloc(triangles*sizeof *s->normals);if(!s->normals)goto invalid;
         for(unsigned j=0;j<b->nodes;j++) {
-            const ShadowPlayerNode *p=s->nodes+j;unsigned at=0,out=s->topology[j].first;
-            for(unsigned strip=0;strip<p->strips;strip++) {
-                int count=s->strips[p->i0+at++],flip=count<0;if(flip)count=-count;
-                for(int t=0;t<count-2;t++) {
-                    unsigned char *face=s->triangles[out++];const int16_t *ix=s->strips+p->i0+at+t;
-                    face[0]=ix[0];face[1]=ix[((t&1)^flip)?2:1];face[2]=ix[((t&1)^flip)?1:2];
-                    const float (*v)[3]=s->vertices+p->v0;float ab[3],bc[3];
-                    for(unsigned k=0;k<3;k++){ab[k]=v[face[1]][k]-v[face[0]][k];bc[k]=v[face[2]][k]-v[face[1]][k];}
-                    for(unsigned k=0;k<3;k++)s->normals[out-1][k]=ab[(k+1)%3]*bc[(k+2)%3]-ab[(k+2)%3]*bc[(k+1)%3];
-                }
-                at+=(unsigned)count;
-            }
+            unsigned first=s->topology[j].first;
+            shadow_decode_node(s,s->nodes+j,s->triangles+first,s->normals+first);
         }
     }
     s->topology_bytes=b->nodes*sizeof *s->topology+triangles*(sizeof *s->triangles+sizeof *s->normals);
+    prepare_city_placements(s);
     return 0;
 invalid:level_shadow_free(s);return -1;
 }
 static void shadow_point(float out[3],const float *m,const float in[3])
 {for(unsigned k=0;k<3;k++)out[k]=m[k*4]*in[0]+m[k*4+1]*in[1]+m[k*4+2]*in[2]+m[k*4+3];}
+/* Only the synchronous renderer uses the main CPU's VFPU. Keep x, y and
+   z in separate lanes and preserve the scalar multiply/add order. */
+static void shadow_city_points(float (*out)[3],const float matrix[16],const float (*points)[3],unsigned n)
+{
+#if defined(__PSP__) && !defined(JGR_SCALAR_RENDER_MATH)
+    RenderMathState saved;
+    render_math_begin(&saved);
+    __asm__ volatile("lv.q C000, 0 + %0\nlv.q C010, 16 + %0\nlv.q C020, 32 + %0\n"
+        : : "m"(*(const float (*)[16])matrix) : "memory");
+    for(unsigned i=0;i<n;i++) {
+        __asm__ volatile(
+            "lv.s S100, 0 + %1\nlv.s S101, 4 + %1\nlv.s S102, 8 + %1\n"
+            "vscl.t C200, R000, S100\nvscl.t C210, R001, S101\nvadd.t C200, C200, C210\n"
+            "vscl.t C210, R002, S102\nvadd.t C200, C200, C210\nvadd.t C200, C200, R003\n"
+            "sv.s S200, 0 + %0\nsv.s S201, 4 + %0\nsv.s S202, 8 + %0\n"
+            : "=m"(out[i]) : "m"(points[i]) : "memory");
+    }
+    render_math_end(&saved);
+#else
+    for(unsigned i=0;i<n;i++)shadow_point(out[i],matrix,points[i]);
+#endif
+}
 static void shadow_plane_lengths(float lengths[6],const float planes[6][4])
 {
     if(!planes)return;
@@ -240,12 +423,16 @@ unsigned level_shadow_city(const LevelShadow *s,const float view[16],const float
         shadow_cost_add(SC_CITY_TESTS,1);
         const ShadowCityPlacement *p=s->placements+i;const ShadowCityModel *m=s->models+p->model;
         if(visible&&!visible(visibility,p)){shadow_cost_add(SC_SECTOR_REJECTS,1);continue;}
-        float center[3];shadow_point(center,p->matrix,m->center);
+        float fallback_center[3];
+        const float *center;
+        if(s->city_prepared)center=s->city_prepared[i].center;
+        else {shadow_point(fallback_center,p->matrix,m->center);center=fallback_center;}
         if(!shadow_sphere(center,m->radius,planes,lengths)){shadow_cost_add(SC_CITY_REJECTS,1);continue;}
         {SHADOW_COST_SCOPE(transform_cost,SC_CITY_TRANSFORM);
-        float matrix[16];chars_affine_multiply_distinct(matrix,view,p->matrix);
+        float matrix[16] __attribute__((aligned(16)));
+        chars_affine_multiply_distinct(matrix,view,p->matrix);
         const float (*v)[3]=(const void *)(s->city_image+m->vertices);
-        for(unsigned j=0;j<m->nv;j++)shadow_point(transformed[j],matrix,v[j]);
+        shadow_city_points(transformed,matrix,v,m->nv);
         shadow_cost_add(SC_CITY_VERTICES,m->nv);}
         submit(context,transformed,m->nv,(const void *)(s->city_image+m->indices),m->ni);drawn++;
     }return drawn;
@@ -351,8 +538,8 @@ static int shadow_actor_piece(const ShadowActorJob *job,const LevelShadow *s,uns
     const float (*normals)[3],*local_light=NULL;
     {ACTOR_SCOPE(transform_cost,SC_PLAYER_TRANSFORM);
     if(s->proxy) {
-        const ShadowPlayerProxy *p=s->proxy;
-        const ShadowProxyPiece *q=&p->pieces[model][piece];
+        const LevelShadowProxy *p=s->proxy;
+        const ShadowProxyPiece *q=p->pieces+model*p->stride+piece;
         nv=q->nv;nt=q->nt;triangles=p->triangle+q->triangle;
         normals=p->normal+q->triangle;normal_bones=p->normal_bone+q->triangle;
         for(unsigned k=0;k<nv;k++) {

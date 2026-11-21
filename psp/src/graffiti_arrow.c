@@ -69,8 +69,7 @@ int graffiti_arrow_draw_at(Chars *bank,const float descriptor[6],const float par
 int graffiti_arrow_draw_object(Chars *bank,const GfoObject *o,const float parent[16],
                               const float view[16],int required,float frame,int hidden)
 {
-    if(hidden || !o || !o->handle || !o->tpl || o->progress.complete ||
-       (required && o->progress.busy))return 0;
+    if(hidden || !graffiti_arrow_object_available(bank,o,required))return 0;
     float descriptor[6];memcpy(descriptor,o->tpl->descriptor+0x3c,sizeof descriptor);
     /* 06e074 and the final-stage drawers have NO city-arrow distance gate. */
     return graffiti_arrow_draw_at(bank,descriptor,parent,view,required,frame);

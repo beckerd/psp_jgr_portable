@@ -90,7 +90,7 @@ void chars_ped_me_submit(void)
     if(!ped_me_count)return;
     if(!me_visual.active && !ped_me_join())ped_me_replay();
     unsigned started=render_clock();int previous_lod=lod_level,previous_fade=fade_active;unsigned previous_colour=fade_colour;
-    actor_scope_break();state_begin();cur_tex=-1;gu_model(ped_identity);
+    actor_scope_break();state_begin(1);cur_tex=-1;gu_model(ped_identity);
     /* Initialize SDK-owned texture context once. The worker lists only
        alter image/palette addresses and explicit material enable bits. */
     sceGuClutMode(GU_PSM_8888,0,0xff,0);sceGuTexMode(GU_PSM_T8,0,0,1);
@@ -119,6 +119,12 @@ void chars_ped_me_submit(void)
         const PedNativePlan *p=(const void *)e->plan;
         ped_occlusion_tested+=!!(e->occlusion&1);ped_occlusion_hidden+=!!(e->occlusion&2);
         if(!e->visible){actors_culled++;continue;}
+        if(shadow_bounds) {
+            /* Ordinary pedestrian roots have only translation and yaw.
+               An all-motion sphere has the same extent at every yaw. */
+            const float root[16]={1,0,0,e->x,0,1,0,e->y,0,0,1,e->z,0,0,0,1};
+            shadow_motion_bounds(c,e->model,root);
+        }
 #if defined(__PSP__) || defined(JGR_TEST_GE_SUBMIT)
         ge_submit_call(e->commands);
 #else

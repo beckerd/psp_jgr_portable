@@ -37,7 +37,7 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "e1b21055b3685c19bc8c3963c7d266fe8b6e5b95ec595ed477990e18b05ad0ed",
+      "sha256": "a16c25452eecad6b93a58175d2370ff3fc8e64d2b20a3e1bc70b3cd00513e5b4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -97,7 +97,7 @@
     },
     {
       "path": "psp/src/audio_job.c",
-      "sha256": "68f8f69fd8deee771c0255a683ab9ac4c6e5833e9aa4f3a213a900ea4cb052ac",
+      "sha256": "d9292f6ef56104420ed24746945be128f0117713c4bff88a946e3490e348d830",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -635,7 +635,7 @@
     },
     {
       "path": "psp/src/char_roster.inc",
-      "sha256": "f05dfa62bf891632f7edaac784ac8563eeb0a683fe914b43f5e5dc58601e45e1",
+      "sha256": "0495e7b1298257d58feee205109e93cd84f919324ba445c63f12ac72561da7f8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3858,7 +3858,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "9e0070e27c08a8c3c94288c4ae46d9b66f2f2bbdcb5a07ec153d58e0493e758b",
+      "sha256": "f9c2b40c4137be4731ff300e9386e93e3ced50dd2dbde210c15343c898d99b38",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4517,8 +4517,14 @@
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
+      "path": "psp/src/portable_roster_anim.inc",
+      "kind": "portable_implementation",
+      "review": "Constructs shared character key and bone-channel groups in the PSP setup converter.",
+      "sha256": "b9e284b13207a72a3d2be1fc824b04efc1e8cd50a89bc364c80d760e337c8be7"
+    },
+    {
       "path": "psp/src/portable_roster_convert.c",
-      "sha256": "58b848e9b67e1336d32865ba3a96d67aa532434fa8d7badec48c6b1c97086983",
+      "sha256": "f8b9f7de806152dffa4456878a1149af60c54fabadc84558321c7fe2d5fe0dda",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -5562,13 +5568,13 @@
     },
     {
       "path": "psp/src/smsb.c",
-      "sha256": "ee8f2698340a9cbd09d971ecadcd85245248b45431058781e3277cbe2a95ccd0",
+      "sha256": "f5bcaa36556a74098c288b4261dcdb2b50240e82181ea8673ab9c4930b7ec413",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/smsb.h",
-      "sha256": "42669cec36c19a0f5c3668241e7bb295a9173a6fa105d821e80360038f711e1d",
+      "sha256": "10ed3af96117e063a227c2a5b5aede407d77b93321516219c3cbc61c8a1bbec2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8327,6 +8333,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/stage_city_plan.inc",
+      "sha256": "2a6587f04b07c15c2c1aa6163844f526779de3d825eee8e4884d05ccc5f8ab57",
+      "kind": "portable_implementation",
+      "review": "Builds and repairs reusable indexed draw runs from city batches and the current camera planes."
+    },
+    {
       "path": "psp/src/stage_city_profile.inc",
       "sha256": "2b1283904469a528792b614bfacf091bd18af95427cedeffb2ce619d86e5aa00",
       "kind": "portable_implementation",
@@ -8367,6 +8379,12 @@
       "kind": "portable_implementation",
       "review": "Joins compatible guard-safe Grind Square far-city opaque draws after current visibility admission; retains original clipping, ordering and fallback paths. No game payload.",
       "sha256": "9cdbfc72dd2afdca3a0ccd5a558daafb6e3f0d22f8946fb0fb92253c24c3eb70"
+    },
+    {
+      "path": "psp/src/stage_draw_planes.h",
+      "sha256": "19a7093d2aed215978fefdf3b928f4cbc53641ff097a98629f5fa88be7d8774e",
+      "kind": "portable_implementation",
+      "review": "Reuses packed world-camera clipping planes and prepares local-space planes for transformed draws."
     },
     {
       "path": "psp/src/stage_exit.h",
@@ -8423,6 +8441,12 @@
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
+      "path": "psp/src/stage_material_order.inc",
+      "sha256": "461e672860ff12bb705207c3b4aef541950c0c4b6636e0029b4a5a51abae4231",
+      "kind": "portable_implementation",
+      "review": "Orders opaque draw entries by texture within an instance-free span, using the active texture directory."
+    },
+    {
       "path": "psp/src/stage_mips.inc",
       "sha256": "847a3eae1017110615cd00590b3a8a6275b1d80d5ce25b5240ff74672d2d05de",
       "kind": "portable_implementation",
@@ -8445,6 +8469,12 @@
       "kind": "portable_implementation",
       "review": "Once-per-load parked-vehicle shadow correction for four verified city banks; excludes mascot props, preserves original object bounds and exact Shibuya behavior.",
       "sha256": "ee20f8c6c521422641d59da9282af42d6726340b5fe6b75893cc12370c5d32d5"
+    },
+    {
+      "path": "psp/src/stage_partial_draw.inc",
+      "sha256": "ffcf05ce3ac5f4e5e8a3c9cf82b331004187fcc72310c91dd989cca2e7f2c689",
+      "kind": "portable_implementation",
+      "review": "Clips city batches with exact conservative plane and triangle tests, preserving source vertices and draw order."
     },
     {
       "path": "psp/src/stage_ped_proxy.inc",
@@ -8535,6 +8565,12 @@
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
       "sha256": "bc2d9903a3fb32c71408e0ec995c18b95a333399233841eb313c8d64e7e98bd2"
+    },
+    {
+      "path": "psp/src/stage_screen_groups.inc",
+      "sha256": "8375257fe26161e0b9fba186dd4433eaa8b2518db73932f8d1b8cfbcb8140589",
+      "kind": "portable_implementation",
+      "review": "Skips groups only when their bounds prove they fall outside the city camera view."
     },
     {
       "path": "psp/src/stage_shadow_offset_data.inc",

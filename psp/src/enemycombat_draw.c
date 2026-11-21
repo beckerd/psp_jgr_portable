@@ -1,5 +1,6 @@
 #include "ge_submit.h"
 #include "enemycombat.h"
+#include "view_probe.h"
 #include "source_trs.h"
 #include "enemyshot_transform.h"
 #include "skyclip.h"
@@ -26,7 +27,11 @@ void enemycombat_draw_denki(EnemyCombatWorld *w,Gang *g,const float planes[6][4]
 {
     if(g->mode!=6 || (g->flags&0x10120) || !w->models.h || !w->actors || !w->actors->h || w->actors->h->n_chars<=41)return;
     GangMember *m=g->m;Chars *actors=w->actors;const JgcChar *ch=actors->chars+41;
-    if(ch->nbones!=12)return;float root[16],matrices[12][16],point[3][3];CharPose pose[12];gang_member_matrix(g,m,root);
+    if(ch->nbones!=12)return;
+    int texture=m->denki.texture;
+    if(advance)m->denki.texture=(texture+1)%10;
+    if(view_mode_hides(view_probe_mode(),VIEW_NO_ENEMIES))return;
+    float root[16],matrices[12][16],point[3][3];CharPose pose[12];gang_member_matrix(g,m,root);
     for(unsigned b=0;b<12;b++)chars_sample_pose(actors,ch,ch->motion0+(m->anim<0?0:m->anim),m->frame,b,pose+b);
     chars_attachment_matrices(actors,ch,pose,root,matrices);
     for(int i=0;i<3;i++){
@@ -35,13 +40,12 @@ void enemycombat_draw_denki(EnemyCombatWorld *w,Gang *g,const float planes[6][4]
     }
     for(int i=0;i<3;i++)if(m->denki.arc[i]>0){
         root_at(root,point[2],0,m->denki.yaw[i]);
-        for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->models,13+i*10+m->denki.texture,root,-1,0,pass,planes);
+        for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->models,13+i*10+texture,root,-1,0,pass,planes);
     }
     if(g->state!=5)for(int i=0;i<2;i++){
         root_at(root,point[i],0,0);root[0]=root[5]=root[10]=m->denki.scale;
         for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->models,43,root,0,m->denki.frame,pass,planes);
     }
-    if(advance)m->denki.texture=(m->denki.texture+1)%10;
 }
 /* 07bcd8 substitutes the authored disintegrating body during anim 20. */
 void enemycombat_draw_bomb(EnemyCombatWorld *w,const Gang *g,const GangMember *m,const float planes[6][4])

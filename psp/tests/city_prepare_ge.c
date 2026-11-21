@@ -101,8 +101,7 @@ static unsigned timeline(FILE *out,Stage *s,int reuse)
         sceGuFinish();ge_writeback_end();sceGuSync(0,0);
         assert(!stage_prepared.pending);
         uint64_t admission=UINT64_C(1469598103934665603);
-        admission=hash_bytes(admission,stage_prepared.objects,sizeof stage_prepared.objects);
-        admission=hash_bytes(admission,stage_prepared.batches,sizeof stage_prepared.batches);
+        admission=hash_bytes(admission,stage_prepared.masks,sizeof stage_prepared.masks);
         admission=hash_bytes(admission,stage_prepared.draw_count,sizeof stage_prepared.draw_count);
         for(unsigned pass=0;pass<2;pass++)for(unsigned i=0;i<stage_prepared.draw_count[pass];i++)
             admission=hash_bytes(admission,stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-i:i),sizeof(StageDrawEntry));

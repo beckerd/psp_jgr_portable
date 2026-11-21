@@ -3,6 +3,10 @@
 #include "charanim.h"
 /* Render helpers added for the Shibuya frame-rate work (2026-10). Kept out
    of charanim.h so the native replay source identity stays unchanged. */
+enum { CHAR_SHADOW_UNBOUNDED=1, CHAR_SHADOW_BOUNDED=2 };
+/* Each bounded opaque draw supplies its posed box or an all-motion
+   envelope. An unknown box requires the complete city shadow pass. */
+void chars_shadow_bounds(void (*hook)(const float box[2][3]));
 /* Load only geometry and textures used by the selected JGC rows. */
 int chars_load_rows(Chars *,const char *path,unsigned model_mask);
 /* Camera-space normal light for PVR intensity-coloured HUD meshes.

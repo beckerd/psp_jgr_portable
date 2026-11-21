@@ -15,10 +15,10 @@ static void check_selection(Stage *s,int exterior,int interior)
     clip[3]=295.f*.002f;clip[7]=-251.f*.002f;clip[11]=-528.f*.002f;
     clip_planes(clip,planes,guard);stage_prepare_draw(s,planes,clip,0);
     assert(source_render.choice[100]==exterior && source_render.choice[101]==interior);
-    assert((stage_prepared.objects[109]>=0)==(exterior==1));
-    assert((stage_prepared.objects[1151]>=0)==(exterior==2));
-    assert((stage_prepared.batches[3053]>=0)==(exterior==2));
-    assert((stage_prepared.objects[110]>=0)==(interior==1));
+    assert((stage_prepared.masks[109]>=0)==(exterior==1));
+    assert((stage_prepared.masks[1151]>=0)==(exterior==2));
+    assert((stage_batch_masks()[3053]>=0)==(exterior==2));
+    assert((stage_prepared.masks[110]>=0)==(interior==1));
 }
 
 int main(int argc,char **argv)

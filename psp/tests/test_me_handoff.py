@@ -4,6 +4,8 @@ Each translation unit has independent kernel-module static state. This checks
 ownership and failure paths; PSP cache/electrical timing still needs hardware.
 """
 from pathlib import Path
+import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -96,6 +98,71 @@ int main(int argc,char **argv){
 
 
 class MeHandoff(unittest.TestCase):
+    def test_shutdown_retains_handler_on_error_and_retries_unload(self):
+        runtime = (ROOT / 'psp/src/me.c').read_text()
+        start = runtime.index('int me_shutdown(void)\n{')
+        end = runtime.index('\n}', start) + 2
+        fixture = r'''
+#include <assert.h>
+#include <stddef.h>
+static int module=11,module_stopped,ack,stop_result,hook_result,unload_result;
+static int stops,unloads;
+static int me_stop(void){return ack;}
+static int sceKernelStopModule(int id,int size,void *arg,int *status,void *opts)
+{assert(id==11);++stops;*status=hook_result;return stop_result;}
+static int sceKernelUnloadModule(int id){assert(id==11);++unloads;return unload_result;}
+static void me_boot_log(const char *event,int a,int b){}
+static void me_boot_log_flush(void){}
+'''
+        checks = r'''
+int main(void){
+    hook_result=-7;
+    assert(!me_shutdown() && module==11 && unloads==0);
+    ack=1;
+    assert(me_shutdown() && module==11 && unloads==0);
+    hook_result=0;stop_result=-8;
+    assert(me_shutdown() && module==11 && unloads==0);
+    stop_result=0;unload_result=-9;ack=0;
+    assert(me_shutdown() && module_stopped && module==11 && stops==4 && unloads==1);
+    unload_result=0;
+    assert(me_shutdown() && module==-1 && !module_stopped && stops==4 && unloads==2);
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='jgr-me-stop-') as tmp:
+            test = Path(tmp) / 'stop.c'
+            test.write_text(fixture + runtime[start:end] + checks)
+            subprocess.run(['cc', '-std=c99', str(test), '-o', str(test.with_suffix(''))], check=True)
+            subprocess.run([str(test.with_suffix(''))], check=True)
+
+    @unittest.skipUnless(shutil.which('psp-gcc'), 'PSP toolchain required to inspect the compiled helper')
+    def test_compiled_helper_exports_its_stop_callback(self):
+        # A C symbol in the ELF does not make it an entry in the PSP loader's
+        # syslib table. Check the stripped PRX that the game actually loads.
+        with tempfile.TemporaryDirectory(prefix='jgr-me-exports-') as tmp:
+            psp = Path(tmp) / 'psp'
+            helper = psp / 'tools/meprx'
+            shutil.copytree(ROOT / 'psp/tools/meprx', helper,
+                            ignore=shutil.ignore_patterns('*.o', '*.elf', '*.prx'))
+            src = psp / 'src'
+            src.mkdir()
+            for header in (ROOT / 'psp/src').glob('me_*.h'):
+                shutil.copyfile(header, src / header.name)
+            subprocess.run(['make', '-C', str(helper)], check=True, capture_output=True)
+            def section(name):
+                path = Path(tmp) / name
+                subprocess.run(['psp-objcopy', '-O', 'binary', '-j', name,
+                                str(helper / 'jgr_me.prx'), str(path)], check=True)
+                return path.read_bytes()
+            name, version, flags, words, variables, functions, pointer = struct.unpack('<IHHBBHI', section('.lib.ent'))
+            self.assertEqual((name, flags, words, variables, functions), (0, 0x8000, 4, 1, 2))
+            symbols = subprocess.check_output(['psp-nm', '--format=posix', str(helper / 'jgr_me.elf')], text=True)
+            values = {parts[0]: int(parts[2], 16) for line in symbols.splitlines()
+                      if len(parts := line.split()) >= 3}
+            self.assertEqual(pointer, values['__syslib_exports'])
+            table = struct.unpack_from('<6I', section('.rodata.sceResident'))
+            self.assertEqual(table, (0xd632acdb, 0xcee8593c, 0xf01d73a7, values['module_start'],
+                                     values['module_stop'], values['module_info']))
+
     def test_two_helper_lifetimes_power_events_and_failures(self):
         with tempfile.TemporaryDirectory(prefix='jgr-me-handoff-') as tmp:
             d = Path(tmp)

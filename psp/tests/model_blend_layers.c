@@ -18,9 +18,9 @@ static void observe_layer(int count)
     }
 }
 
-static void check_layers(const char *path,int model,int train,unsigned expected_glow)
+static void check_layers(const char *path,int model,int train,unsigned expected_glow,int roster)
 {
-    Chars bank={0};int roster=!!strstr(path,"roster");
+    Chars bank={0};
     assert(!(roster ? chars_load_roster(&bank,path,1ULL<<model):chars_load(&bank,path)));
     record_reset();chars_frame_begin();float root[16];m_ident(root);opaque=glow=alpha=0;
     if(train) {
@@ -38,10 +38,10 @@ static void check_layers(const char *path,int model,int train,unsigned expected_
 int main(int argc,char **argv)
 {
     assert(argc==5);
-    check_layers(argv[1],0,0,160);
-    check_layers(argv[2],34,0,8);
-    check_layers(argv[3],34,0,8);
-    check_layers(argv[4],0,1,8);
+    check_layers(argv[1],0,0,160,0);
+    check_layers(argv[2],34,0,8,0);
+    check_layers(argv[3],34,0,8,1);
+    check_layers(argv[4],0,1,8,0);
     puts("Model glow, alpha and opaque draw-state checks passed");
     return 0;
 }

@@ -88,6 +88,8 @@ void chars_skin_profile(unsigned out[4]);
    Preserves triangle corner order, pose, animation and material state. */
 void chars_player_mesh_mode(int enabled);
 void chars_player_mesh_scope(int active);
+/* Optional output for one skater draw, in world coordinates. */
+void chars_player_mesh_capture_bounds(float box[2][3]);
 void chars_player_mesh_totals(unsigned out[4]); /* draws, source indices, GE indices, builds */
 void chars_material_profile(unsigned out[2]);
 /* Borrow 416 KiB from the existing GU arena for immutable vertex packets.

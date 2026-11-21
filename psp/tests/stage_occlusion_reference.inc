@@ -214,11 +214,10 @@ static void stage_prepare_draw_occlusion_reference(Stage *s,const float visible[
     {CITY_SCOPE(s,CITY_SOURCE);stage_render_prepare(s);}
     /* Unused and source-rejected entries are explicitly invalid, including
        batches beyond a culled object. A published blocker must be submitted. */
-    memset(stage_prepared.objects,-1,sizeof stage_prepared.objects);
-    memset(stage_prepared.batches,-1,sizeof stage_prepared.batches);
-    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility(s,visible,stage_prepared.guard,stage_prepared.objects,stage_prepared.batches,cullmode==0);}
-    if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail_reference(s,visible,clip,stage_prepared.objects,STAGE_VISIBILITY_CACHE,
-        stage_prepared.batches,STAGE_VISIBILITY_CACHE,
+    stage_reset_masks(s);
+    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility(s,visible,stage_prepared.guard,stage_prepared.masks,stage_batch_masks(),cullmode==0);}
+    if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail_reference(s,visible,clip,stage_prepared.masks,stage_object_mask_capacity(&stage_prepared),
+        stage_batch_masks(),stage_prepared.batch_capacity,
         stage_prepared.visible_valid ? stage_prepared.visible_objects:NULL,stage_prepared.visible_count,stage_visibility_boxes(s)!=NULL);}
     {CITY_SCOPE(s,CITY_FRUSTUM);stage_finish_guard_masks(s);}
     {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list(s);stage_prepare_draw_lists(s);}

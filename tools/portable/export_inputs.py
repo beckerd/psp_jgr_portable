@@ -73,7 +73,7 @@ def names(root):
               'decompile/tools/crash_build_id.py'}
     for directory in ('psp/tools/meprx', 'psp/tools/crashprx'):
         for path in (root / directory).iterdir():
-            if path.suffix in {'.c', '.h', '.S', '.inc'} or path.name == 'Makefile':
+            if path.suffix in {'.c', '.h', '.S', '.inc', '.exp'} or path.name == 'Makefile':
                 result.add(path.relative_to(root).as_posix())
     result.update('decompile/tools/' + name for name in select(root))
     result.update('decompile/' + name for name in SPECS)

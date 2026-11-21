@@ -9,8 +9,8 @@
 #define SHADOW_ACTOR_BATCH_BYTES 14208u
 typedef struct {unsigned frames,city_meshes,player_meshes,triangles,clipped_triangles,bytes,draws,prepare_us,submit_us,overflow,timed_frames,actor_skips,retained_triangles,selective_meshes;
     unsigned world_triangles,receiver_triangles,resolve_sprites,stencil_clears,offscreen_triangles;} LevelShadowProfile;
-/* Every frame owns its packets in the existing GU arena. Prepare once;
-   opaque receivers use city+player, actor receivers use city alone. */
+/* Packets reference GU arena data or completed geometry pinned for this
+   frame. The world receives city and skater shadows. Actors receive city. */
 void level_shadow_draw_frame(const float view[16],const float projection[16]);
 void level_shadow_draw_resume(void);
 void level_shadow_draw_display(const ShadowFrameDisplay *);
@@ -21,15 +21,26 @@ void level_shadow_draw_import(const ShadowFramePackets *);
 void level_shadow_draw_replay(const ShadowPacketView *,const float source_view[16],
                               const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask);
 void level_shadow_draw_begin(const float view[16],const float projection[16]);
+void level_shadow_draw_cpu_projection(const float projection[16]);
 /* Consecutive unclipped pieces may share one indexed packet. Clipped or
    capacity-limited pieces retain the ordinary capture path and ordering. */
 void level_shadow_draw_actor_begin(void);
 void level_shadow_draw_actor_end(void);
 void level_shadow_draw_prepared(void);
 void level_shadow_draw_capture(void *player,const float (*)[3],unsigned,const uint16_t *,unsigned);
-void level_shadow_draw_world(void);
-void level_shadow_draw_receivers_begin(void);
+enum { SHADOW_DRAWN_CITY=1, SHADOW_DRAWN_SKATER=2 };
+unsigned level_shadow_draw_world(void);
+int level_shadow_draw_receivers_begin(void);
+void level_shadow_draw_receiver_bounds(const float box[2][3]);
+/* Opt in before importing city packets for a native 480x272 view. With
+   bound_receivers off, the GE masks the full replay at marked pixels. */
+void level_shadow_draw_native_view(int bound_receivers);
+/* Retain only receiver lighting during a continuous native-resolution gameplay view. */
+void level_shadow_draw_receiver_cadence(unsigned frame,int mission,int set,unsigned trial);
+int level_shadow_draw_skater_begin(void);
+void level_shadow_draw_skater_end(const float box[2][3]);
 void level_shadow_draw_receiver(int opaque);
 void level_shadow_draw_receivers_end(void);
+void level_shadow_submission_counts(unsigned *world,unsigned *receivers);
 void level_shadow_draw_profile(LevelShadowProfile *);
 #endif

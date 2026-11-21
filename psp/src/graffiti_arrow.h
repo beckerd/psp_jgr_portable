@@ -16,6 +16,8 @@ int graffiti_arrow_draw_at(Chars *,const float descriptor[6],const float parent[
                           const float view[16],int required,float frame);
 int graffiti_arrow_draw_object(Chars *,const GfoObject *,const float parent[16],
                               const float view[16],int required,float frame,int hidden);
+static inline int graffiti_arrow_object_available(const Chars *bank,const GfoObject *o,int required)
+{return bank && bank->h && o && o->handle && o->tpl && !o->progress.complete && !(required && o->progress.busy);}
 int graffiti_arrows_draw_final(Chars *,const GfoObject objects[5],const Graffiti *,const float view[16],int hidden);
 const float *graffiti_arrow_skater(unsigned character);
 int graffiti_arrow_rival_enabled(int mission_kind,int controller_table);

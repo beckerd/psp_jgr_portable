@@ -81,33 +81,17 @@ static int input_cache(RosterInput *input,JgrScratchPool *scratch,JgrScratchRecl
 #endif
  return 0;
 }
-typedef struct {uint64_t hash;unsigned source,bytes,alignment,offset;} Entry;
-typedef struct {FILE *out;Entry *entries;unsigned *hash,count,capacity,bytes;int by_source;} Intern;
-static int digest(RosterInput*f,unsigned at,unsigned n,uint64_t*out){uint64_t h=UINT64_C(14695981039346656037);unsigned char b[4096];while(n){unsigned count=n<sizeof b?n:sizeof b;if(input_read(f,at,b,count))return -1;
- for(unsigned i=0;i<count;i++){h^=b[i];h*=UINT64_C(1099511628211);}at+=count;n-=count;}*out=h;return 0;}
-static int equal(RosterInput*a,unsigned at,FILE*b,unsigned bt,unsigned n){unsigned char x[2048],y[2048];while(n){unsigned count=n<sizeof x?n:sizeof x;if(input_read(a,at,x,count)||read_at(b,bt,y,count))return -1;
- if(memcmp(x,y,count))return 0;
- at+=count;bt+=count;n-=count;}return 1;}
-static int intern(Intern*s,RosterInput*source,unsigned at,unsigned bytes,unsigned alignment,unsigned*out)
+#include "portable_roster_anim.inc"
+static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci,unsigned far,
+                FILE*out,FILE*s[10],unsigned*source_count,const RosterAnimations *animation)
 {
- uint64_t hash=s->by_source?((uint64_t)at<<32)|bytes:0;if(!s->by_source&&digest(source,at,bytes,&hash))return -1;
- unsigned slot=((unsigned)hash^(unsigned)(hash>>32)^alignment)&(HASH_SIZE-1);
- while(s->hash[slot]){Entry*e=s->entries+s->hash[slot]-1;if(e->hash==hash&&e->bytes==bytes&&e->alignment==alignment){int same=s->by_source?e->source==at:equal(source,at,s->out,e->offset,bytes);if(same<0)return -1;
- if(same){*out=e->offset;return 0;}}slot=(slot+1)&(HASH_SIZE-1);}
- if(s->count>=MAX_KEYS||s->bytes>UINT32_MAX-bytes-16)return -1;
- if(s->count==s->capacity){unsigned n=s->capacity?s->capacity*2:256;Entry*p=realloc(s->entries,n*sizeof*p);if(!p)return -1;
- s->entries=p;s->capacity=n;}
- if(fseek(s->out,s->bytes,SEEK_SET)||pad(s->out,alignment))return -1;
- long pos=ftell(s->out);if(pos<0||(unsigned long)pos>UINT32_MAX)return -1;
- *out=(unsigned)pos;
- if(input_copy(source,at,bytes,s->out))return -1;
- s->bytes=*out+bytes;s->entries[s->count]=(Entry){hash,at,bytes,alignment,*out};s->hash[slot]=++s->count;return 0;
-}
-static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci,unsigned far,FILE*out,FILE*s[11],unsigned*source_count)
-{
- unsigned char rows[2][48],b[48],batch[16],mr[8],channel[24];unsigned selected[2]={ci,far},nc=far?2:1,counts[7]={nc,0,0,0,0,0,0};unsigned *texids=calloc(3*8192,sizeof(unsigned)),*channels_at=texids?texids+8192:NULL,*channels_to=texids?texids+16384:NULL,nchannels=0;
- Intern keys={0},channels={0};int result=-1;keys.out=s[7];keys.by_source=!far;channels.out=s[5];keys.hash=calloc(HASH_SIZE,sizeof*keys.hash);channels.hash=calloc(HASH_SIZE,sizeof*channels.hash);if(!keys.hash||!channels.hash||!texids)goto done;
- for(unsigned k=0;k<11;k++)if(!s[k]||fseek(s[k],0,SEEK_SET))goto done;
+ unsigned char rows[2][48],b[48],batch[16];
+ unsigned selected[2]={ci,far},nc=far?2:1,counts[7]={nc,0,0,0,0,0,0};
+ unsigned *texids=calloc(h[5] ? h[5]:1,sizeof *texids);
+ int result=-1;
+ if(!texids)goto done;
+ for(unsigned k=0;k<5;k++)if(fseek(s[k],0,SEEK_SET))goto done;
+ if(fseek(s[9],0,SEEK_SET))goto done;
  for(unsigned k=0;k<nc;k++){
   if(selected[k]>=h[0]||input_read(input,h[7]+selected[k]*48,rows[k],48))goto done;
  unsigned first=word(rows[k]),bones=word(rows[k]+4);if(first>h[1]||bones>h[1]-first)goto done;
@@ -132,33 +116,8 @@ static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci
   }
   w32(rows[k],bone_base);w32(rows[k]+8,0);if(write(s[0],rows[k],48))goto done;
  }
- unsigned first_motion=word(rows[0]+8);/* rows were rebased; read original motion coordinates. */
- if(input_read(input,h[7]+ci*48,b,48))goto done;
- first_motion=word(b+8);unsigned motions=word(b+12),bones=word(b+4);
- if(first_motion>h[6]||motions>h[6]-first_motion||motions>8192)goto done;
- counts[6]=motions;
- for(unsigned mi=0;mi<motions;mi++){
-  if(input_read(input,h[13]+(first_motion+mi)*8,mr,8))goto done;
- unsigned source=word(mr+4),offset=0;if(!span(source,bones*24,size))goto done;
-  unsigned known=nchannels;if(!far)for(known=0;known<nchannels;known++)if(channels_at[known]==source)break;
-  if(!far&&known<nchannels)offset=channels_to[known];else{
-   if(fseek(s[10],0,SEEK_SET))goto done;
-   for(unsigned bi=0;bi<bones;bi++){
-    if(input_read(input,source+bi*24,channel,24))goto done;
-    for(unsigned kind=0;kind<3;kind++){
-     unsigned n=word(channel+kind*8),at=word(channel+kind*8+4),stride=kind==1?6:12,target;
-     if(n>65535||at>size-h[14]||!span(h[14]+at,n*stride,size)||intern(&keys,input,h[14]+at,n*stride,far?(kind==1?2:4):4,&target))goto done;
- w32(channel+kind*8+4,target);
-    }
-    if(write(s[10],channel,24))goto done;
-   }
-   if(far){RosterInput channel_input={s[10],NULL,bones*24};if(fflush(s[10])||intern(&channels,&channel_input,0,bones*24,1,&offset))goto done;}
-   else{offset=channels.bytes;if(fseek(s[5],offset,SEEK_SET)||copy(s[10],0,bones*24,s[5]))goto done;
- channels.bytes+=bones*24;channels_at[nchannels]=source;channels_to[nchannels++]=offset;}
-  }
-  w32(mr+4,offset);if(write(s[6],mr,8))goto done;
- }
- unsigned lengths[9]={counts[0]*48,counts[1]*48,counts[2]*16,counts[3]*28,counts[4]*2,counts[5]*16,counts[6]*8+channels.bytes,keys.bytes,0};
+ unsigned motions=animation->counts[ci];counts[6]=motions;
+ unsigned lengths[9]={counts[0]*48,counts[1]*48,counts[2]*16,counts[3]*28,counts[4]*2,counts[5]*16,motions*8,0,0};
  unsigned offsets[9],cursor=far?96:80;for(unsigned i=0;i<9;i++){offsets[i]=cursor;if(lengths[i]>UINT32_MAX-cursor-15)goto done;
  cursor=(cursor+lengths[i]+15)&~15u;}
  unsigned char header[96]={0};memcpy(header,"JGC2",4);for(unsigned i=0;i<7;i++)w32(header+4+i*4,counts[i]);for(unsigned i=0;i<9;i++)w32(header+32+i*4,offsets[i]);if(far){memcpy(header+68,"JCL1",4);w32(header+72,1);w32(header+76,80);w32(header+80,1);}
@@ -170,16 +129,22 @@ static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci
   pixel=(pixel+63)&~63u;w32(batch+8,pixel);pixel+=1024;w32(batch+12,pixel);pixel+=w*height;if(write(out,batch,16))goto done;
  }
  if(pad(out,16))goto done;
- for(unsigned i=0;i<motions;i++){if(read_at(s[6],i*8,mr,8))goto done;
- w32(mr+4,word(mr+4)+offsets[6]+motions*8);if(write(out,mr,8))goto done;}
- if(copy(s[5],0,channels.bytes,out)||pad(out,16)||copy(s[7],0,keys.bytes,out)||pad(out,16))goto done;
+ for(unsigned i=0;i<motions;i++){
+  unsigned char mr[8];
+  if(read_at(s[6],animation->first[ci]+i*8,mr,8))goto done;
+  unsigned table=word(mr+4);
+  if(table>=animation->tables.count)goto done;
+  w32(mr+4,animation->tables.entries[table].packed);
+  if(write(out,mr,sizeof mr))goto done;
+ }
+ if(pad(out,16))goto done;
  for(unsigned i=0;i<counts[5];i++){if(input_read(input,h[12]+texids[i]*16,batch,16)||pad(out,64)||input_copy(input,word(batch+8),1024,out)||pad(out,64)||input_copy(input,word(batch+12),half(batch)*half(batch+2),out))goto done;}
  *source_count=counts[2];result=0;
- done:free(texids);free(keys.entries);free(keys.hash);free(channels.entries);free(channels.hash);return result;
+ done:free(texids);return result;
 }
 int jgr_roster_convert(FILE*input,FILE*light,const char*cache,FILE*out)
 {
- FILE*s[11]={0},*bank=NULL;char path[1024];int result=-1;unsigned h[16],size,far[51];unsigned char header[80],lh[20],buffer[4096];
+ FILE*s[10]={0},*bank=NULL;RosterAnimations animation={0};char path[1024];int result=-1;unsigned h[16],size,far[51];unsigned char header[80],lh[20],buffer[4096];
 #ifdef JGR_ROSTER_TESTING
  source_loaded=source_reclaimed=0;
 #endif
@@ -199,7 +164,7 @@ int jgr_roster_convert(FILE*input,FILE*light,const char*cache,FILE*out)
  if(!span(word(header+76),51*4,h[7]))goto done;
  for(unsigned i=0;i<51;i++){if(input_read(&source,word(header+76)+i*4,buffer,4))goto done;
  far[i]=word(buffer);if(far[i]>=h[0]||(far[i]&&far[i]==i))goto done;}
- for(unsigned i=0;i<12;i++){
+ for(unsigned i=0;i<11;i++){
   if(snprintf(path,sizeof path,"%s/roster-setup-%u.tmp",cache,i)>=(int)sizeof path)goto done;
  struct stat st;
 #ifdef __PSP__
@@ -209,23 +174,27 @@ int jgr_roster_convert(FILE*input,FILE*light,const char*cache,FILE*out)
 #endif
   if((!exists&&!S_ISREG(st.st_mode))||(exists&&errno!=ENOENT))goto done;
  FILE*f=jgr_scratch_open(scratch,path);if(!f)goto done;
- if(i==11)bank=f;else s[i]=f;
+ if(i==10)bank=f;else s[i]=f;
  }
+ if(roster_animations_build(&animation,&source,h,s[5],s[6],s[7]))goto done;
  memset(buffer,0,848);if(write(out,buffer,848))goto done;
  for(unsigned i=0;i<51;i++){
   if(fseek(bank,0,SEEK_SET))goto done;
- unsigned ns=0;if(pack(&source,h,size,i,far[i],bank,s,&ns)||fflush(bank))goto done;
+ unsigned ns=0;if(pack(&source,h,size,i,far[i],bank,s,&ns,&animation)||fflush(bank))goto done;
  long bytes=ftell(bank);if(bytes<0||(unsigned long)bytes>UINT32_MAX||pad(out,64))goto done;
  long start=ftell(out);if(start<0||copy(bank,0,(unsigned)bytes,out)||pad(out,16))goto done;
  long map=ftell(out);if(map<0||copy(s[9],0,ns*4,out))goto done;
  long end=ftell(out);
   if(end<0||fseek(out,32+i*16,SEEK_SET)||put(out,(unsigned)start)||put(out,(unsigned)bytes)||put(out,(unsigned)map)||put(out,ns)||fseek(out,end,SEEK_SET))goto done;
  }
- long end=ftell(out);if(end<0||(unsigned long)end>UINT32_MAX||fseek(out,0,SEEK_SET)||write(out,"JCR1",4)||put(out,51)||put(out,(unsigned)end)||put(out,h[3])||put(out,h[0])||put(out,hash)||put(out,1)||put(out,0)||fseek(out,end,SEEK_SET))goto done;
+ unsigned directory;
+ if(roster_animations_write(&animation,out,&directory))goto done;
+ long end=ftell(out);if(end<0||(unsigned long)end>UINT32_MAX||fseek(out,0,SEEK_SET)||write(out,"JCR2",4)||put(out,51)||put(out,(unsigned)end)||put(out,h[3])||put(out,h[0])||put(out,hash)||put(out,1)||put(out,directory)||fseek(out,end,SEEK_SET))goto done;
  result=0;
  done:{int failure_errno=errno;
+ roster_animations_free(&animation);
  if(jgr_scratch_reclaim_end(&reclaim)&&!result){result=-1;failure_errno=errno;}
  free(source.data);
- for(unsigned i=0;i<12;i++){FILE*f=i==11?bank:s[i];if(f){if(fclose(f)&&!result){result=-1;failure_errno=errno;}snprintf(path,sizeof path,"%s/roster-setup-%u.tmp",cache,i);remove(path);}}
+ for(unsigned i=0;i<11;i++){FILE*f=i==10?bank:s[i];if(f){if(fclose(f)&&!result){result=-1;failure_errno=errno;}snprintf(path,sizeof path,"%s/roster-setup-%u.tmp",cache,i);remove(path);}}
  if(jgr_scratch_end()&&!result){result=-1;failure_errno=errno;}if(result)errno=failure_errno;return result;}
 }

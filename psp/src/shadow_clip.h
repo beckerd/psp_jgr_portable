@@ -8,7 +8,7 @@
    +/-6 guard as the city renderer: screen X=608..3488, Y=1232..2864.
    Off-screen vertices inside that range need no CPU clipping; scissoring
    bounds fill. Near/far crossings still require clipping and a far cap. */
-typedef struct {float p[6][4];float far_center[3];} ShadowClip;
+typedef struct {float p[6][4];float far_center[3];int perspective;} ShadowClip;
 static inline void shadow_clip_setup(ShadowClip *c,const float projection[16])
 {
     /* GU matrix commands retain only float24. A float32 far plane can lie
@@ -23,11 +23,30 @@ static inline void shadow_clip_setup(ShadowClip *c,const float projection[16])
     for(unsigned k=0;k<4;k++)c->p[5][k]=(1.f-8.f*FLT_EPSILON)*ge[12+k]-ge[8+k];
     c->far_center[0]=c->far_center[1]=0;
     c->far_center[2]=-c->p[5][3]/c->p[5][2];
+    c->perspective=ge[1]==0 && ge[2]==0 && ge[3]==0 && ge[4]==0 &&
+        ge[6]==0 && ge[7]==0 && ge[8]==0 && ge[9]==0 &&
+        ge[12]==0 && ge[13]==0 && ge[14]==-1 && ge[15]==0;
+}
+/* Both paths use the same depth range. Reprojected volumes need room
+   between their far cap and the GE far plane as the camera moves. */
+static inline void shadow_clip_frame_setup(ShadowClip *clip,const float projection[16])
+{
+    shadow_clip_setup(clip,projection);
+    clip->p[5][3]*=.875f;
+    clip->far_center[2]*=.875f;
 }
 static inline float shadow_clip_distance(const float p[4],const float v[3])
 {return p[0]*v[0]+p[1]*v[1]+p[2]*v[2]+p[3];}
 static inline unsigned shadow_clip_code(const ShadowClip *c,const float v[3])
 {
+    if(c->perspective) {
+        /* With w=-z the sides share two scaled coordinates, and both depth
+           distances depend only on z. These are the original float32 plane
+           equations with their zero terms removed. */
+        float x=c->p[0][0]*v[0],y=c->p[2][1]*v[1],z=v[2];
+        return (x-z<0) | ((-x-z<0)<<1) | ((y-z<0)<<2) | ((-y-z<0)<<3) |
+            ((c->p[4][2]*z+c->p[4][3]<0)<<4) | ((c->p[5][2]*z+c->p[5][3]<0)<<5);
+    }
     unsigned code=0;for(unsigned i=0;i<6;i++)if(shadow_clip_distance(c->p[i],v)<0)code|=1u<<i;
     return code;
 }

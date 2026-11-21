@@ -13,22 +13,24 @@ void stage_material_order_mode(int enabled)
 {if(material_order_enabled!=!!enabled){material_order_enabled=!!enabled;stage_prepared_forget();}}
 void stage_material_order_totals(unsigned out[4]){memcpy(out,material_order_work,sizeof material_order_work);}
 static unsigned stage_material_key(const Stage *s,const StageDrawEntry *e)
-{const JgsBatch *b=s->batch+e->index;return b->flags&JGS_B_NOTEX ? 512u:b->tex;}
+{const JgsBatch *b=s->batch+e->index;return b->flags&JGS_B_NOTEX ? s->h->n_tex:b->tex;}
 static void stage_material_order_span(const Stage *s,StageDrawEntry *entries,unsigned count)
 {
-    if(count<2)return;
-    memset(material_order_offsets,0,sizeof material_order_offsets);
+    if(count<3)return;
+    const unsigned keys=s->h->n_tex+1;
+    memset(material_order_offsets,0,keys*sizeof *material_order_offsets);
     unsigned previous=~0u,before=0,after=0;
     for(unsigned i=0;i<count;i++) {
-        unsigned key=stage_material_key(s,entries+i);material_order_offsets[key]++;
+        unsigned key=stage_material_key(s,entries+i);
+        after+=material_order_offsets[key]++==0;
         before+=key!=previous;previous=key;
-    }
-    unsigned sum=0;
-    for(unsigned i=0;i<STAGE_MATERIAL_KEYS;i++) {
-        unsigned n=material_order_offsets[i];material_order_offsets[i]=(unsigned short)sum;sum+=n;after+=n!=0;
     }
     /* An already grouped span cannot save a material bind. */
     if(before==after)return;
+    unsigned sum=0;
+    for(unsigned i=0;i<keys;i++) {
+        unsigned n=material_order_offsets[i];material_order_offsets[i]=(unsigned short)sum;sum+=n;
+    }
     for(unsigned i=0;i<count;i++)material_order_entries[material_order_offsets[stage_material_key(s,entries+i)]++]=entries[i];
     material_order_work[1]+=count;material_order_work[2]+=before;material_order_work[3]+=after;
     memcpy(entries,material_order_entries,count*sizeof *entries);

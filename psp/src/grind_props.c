@@ -16,6 +16,7 @@
 #include "fps_profile.h"
 #include "fps_render_detail.h"
 #include "savings_probe.h"
+#include "view_probe.h"
 #ifndef JGR_GRIND_GUARD
 #define JGR_GRIND_GUARD 1
 #endif
@@ -475,6 +476,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
                       const ObjectView *medium,const ObjectView *large,int pass,int advance)
 {
     if(!h)return;
+    int hide_draws=view_mode_hides(view_probe_mode(),VIEW_NO_SPECIAL_SCENERY);
     /* Same conservative +/-6 NDC guard used by city geometry: its maximum
        screen X is 3488, within the GE's 0..4096 coordinate range. */
     float guard[6][4];const float (*clip_guard)[4]=NULL;
@@ -497,7 +499,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
 #if JGR_FPS_LOGGING
         unsigned before=h->lights.drawn_tris;
 #endif
-        int hide=savings_probe_hide(SAVINGS_NO_GRIND_LIGHTS);
+        int hide=hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIGHTS);
         StageObjectBatch light_batch;
         if(!hide){sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();stage_object_batch_begin(&light_batch,&h->lights);}
         for(unsigned i=0;i<GRIND_LIGHTS;i++){
@@ -518,7 +520,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
     FPS_PROP_PHASE(FPS_PROP_GRIND_LIFTS);
     chars_world_frustum(planes);
     for(unsigned i=0;i<2;i++){
-        if(savings_probe_hide(SAVINGS_NO_GRIND_LIFTS))break;
+        if(hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIFTS))break;
         const float *p=grind_placements[i].pos;float dx=eye[0]-p[0],dy=eye[1]-p[1],dz=eye[2]-p[2];
         /* 0f8724's medium-circle gate precedes its 500-unit LOD test. */
         if(!object_circle_visible(medium,p[0],p[1],p[2]))continue;
@@ -544,7 +546,7 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
     FPS_RENDER_DETAIL(sign_detail,FPS_RENDER_HOUSE_OTHER);
     /* Hidden signs still advance the original visibility-dependent shared
        UV clocks, once per placement on the opaque pass. */
-    if(savings_probe_hide(SAVINGS_NO_GRIND_SIGNS)){
+    if(hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS)){
         if(!pass)for(unsigned a=0;a<h->sign_count;a++){unsigned i=h->sign_list[a];
             const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
             if(!t->keys || !object_circle_visible(medium,p->pos[0],p->pos[1],p->pos[2]))continue;

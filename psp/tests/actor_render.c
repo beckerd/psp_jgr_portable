@@ -15,7 +15,7 @@ static unsigned test_gu_calls,test_clut_loads;
 #undef sceGuDrawArray
 typedef struct {
     unsigned format,count,texture,cull,face;float bones[8][16];
-    const void *palette,*pixels,*vertices,*indices;unsigned width,height,wrap;
+    const void *palette,*pixels,*vertices,*indices;unsigned width,height,wrap,clut_blocks;
 } Draw;
 static Draw reference[128];static unsigned recording;
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
@@ -25,7 +25,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
         Draw *d=reference+draw_calls;
         *d=(Draw){.format=format,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],
             .cull=gu.enabled[GU_CULL_FACE],.face=gu.frontface,.palette=gu_clut,.pixels=gu.texture,
-            .vertices=vertices,.indices=indices,.width=gu.texwidth,.height=gu.texheight,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8)};
+            .vertices=vertices,.indices=indices,.width=gu.texwidth,.height=gu.texheight,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8),.clut_blocks=gu_clut_blocks};
         memcpy(d->bones,gu_bones,sizeof d->bones);
     }
     /* Compare the rendered world geometry/materials, not weighted vs
@@ -65,7 +65,7 @@ static void commands(const ActorMeEntry *e,unsigned expected)
     assert(e->words<=e->nbatches*ACTOR_ME_BATCH_WORDS+1);
     if(!e->visible){assert(!e->words && !expected);return;}
     unsigned texture=0,cull=0,face=0,format=0,draw=0,base=0,idx=0,vert=0,clut=0,pix=0,width=0,height=0;
-    unsigned vertex_offset=0,part=0,submissions=0,wrap=~0u;
+    unsigned vertex_offset=0,part=0,submissions=0,wrap=~0u,clut_blocks=0;
     for(unsigned i=0;i<e->words;i++) {
         unsigned w=e->commands[i],v=w&0xffffff,op=w>>24;
         switch(op) {
@@ -75,7 +75,7 @@ static void commands(const ActorMeEntry *e,unsigned expected)
         case 0x10:base=(v&0xf0000)<<8;break;
         case 0x01:vert=base|v;break;case 0x02:idx=base|v;break;
         case 0xb0:clut=v;break;case 0xb1:clut|=(v&0xf0000)<<8;break;
-        case 0xc4:assert(v==32);break;
+        case 0xc4:clut_blocks=v;assert(v>=1 && v<=32);break;
         case 0xa0:pix=v;break;case 0xa8:pix|=(v&0xf0000)<<8;width=v&65535;break;
         case 0xb8:assert((1u<<(v&255))==width);height=1u<<((v>>8)&255);break;
         case 0xcb:assert(!v);break;
@@ -91,7 +91,7 @@ static void commands(const ActorMeEntry *e,unsigned expected)
                 assert(draw<expected);const Draw *d=reference+draw++;
                 unsigned plain=d->format&~((3u<<9)|(7u<<14));assert(format==plain);
                 assert(texture==d->texture && cull==d->cull && (!cull || face==d->face));
-                if(texture)assert(wrap==d->wrap && clut==((uintptr_t)d->palette&0xfffffff) && pix==((uintptr_t)d->pixels&0xfffffff) && width==d->width && height==d->height);
+                if(texture)assert(wrap==d->wrap && clut_blocks==d->clut_blocks && clut==((uintptr_t)d->palette&0xfffffff) && pix==((uintptr_t)d->pixels&0xfffffff) && width==d->width && height==d->height);
                 consumed+=d->count;
             }
             assert(consumed==(v&65535));
@@ -303,7 +303,7 @@ int main(int argc,char **argv)
         c.tex=(void *)(c.base+h->off_tex);c.motions=(void *)(c.base+h->off_motions);c.vert_stride=28;
         /* Deliberately attach lighting metadata: ordinary unlit gameplay
            must remain eligible even when the bank supports Final lighting. */
-        c.lighting=(const void *)1;
+        prepare_char_samplers(&c);c.lighting=(const void *)1;
         for(unsigned model=42;model<=44;model++) {
             assert(model<h->n_chars);
             for(unsigned motion=0;motion<c.chars[model].nmotions;motion++) {
@@ -313,7 +313,7 @@ int main(int argc,char **argv)
                 for(unsigned f=0;f<6;f++)for(unsigned v=0;v<4;v++)compare(&c,model,motion,frames[f],variants[v]);
             }
         }
-        three_rivals(&c);forget_packets(&c);free(c.base);
+        three_rivals(&c);forget_packets(&c);free(c.texture_metadata);free(c.base);
     }
     printf("actor render checks passed: %u pose/material/command cases\n",cases);return 0;
 }

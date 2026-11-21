@@ -29,10 +29,14 @@ typedef struct {
 static void stage_replay_forget(void){city_replay.valid=0;}
 static unsigned stage_replay_flags(void)
 {
+    /* The retained GE list includes both city passes. A filtered list is
+       valid only for the same opaque/alpha policy. */
+    unsigned mode=view_probe_mode();
     return (!!mesh_clipping)|((!!clip_reject_enabled)<<1)|((!!fragment_batching)<<2)|
         ((!!city_plan_enabled)<<3)|((!!city_partial_enabled)<<4)|((!!palette_enabled)<<5)|
         ((!!stage_mipmaps_enabled)<<6)|((!!screen_group_reject)<<7)|((unsigned)command_cache_enabled<<8)|
-        ((!!stage_flat)<<15)|(savings_probe_mode()<<16);
+        ((!!stage_flat)<<15)|(savings_probe_mode()<<16)|
+        ((unsigned)(mode==VIEW_NO_CITY_OPAQUE)<<26)|((unsigned)(mode==VIEW_NO_CITY_ALPHA)<<27);
 }
 static StageReplayCapture stage_replay_begin(Stage *s,int bypass)
 {

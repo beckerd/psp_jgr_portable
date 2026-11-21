@@ -11,6 +11,12 @@ import unittest
 ROOT=Path(__file__).resolve().parents[2]
 # Counts, pieces, bindings, faces and normals from the former runtime builder.
 AUTHORED_PROXY_SHA256='7ec1997f9558830c3905312e8e74065ed32c2f040fee1f21f12166864275fcf0'
+# The shipping configuration comes from the same header used by the game Makefile.
+SHADOW_CONFIGS = {
+    'original': ['-DJGR_SHADOW_SOURCE_PROXY=1', '-DJGR_SHADOW_TWELVE_PIECES=0'],
+    'reduced': ['-DJGR_SHADOW_SOURCE_PROXY=0', '-DJGR_SHADOW_TWELVE_PIECES=0'],
+    'twelve': [],
+}
 VERTICES=((-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1))
 INDICES=(0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5)
 
@@ -68,21 +74,21 @@ class LevelShadows(unittest.TestCase):
             'static unsigned shadow_test_clock_reads;\n'
             'static inline unsigned sceKernelGetSystemTimeLow(void){return ++shadow_test_clock_reads*10u;}')
         (cls.work/'pspkernel.h').write_text(kernel)
-        cls.exe=cls.work/'test';command=['cc','-std=gnu99','-O1','-g','-ffp-contract=off',
+        command=['cc','-std=gnu99','-O1','-g','-ffp-contract=off',
             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections',
-            '-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1','-DJGR_SHADOW_SOURCE_PROXY=1','-I'+str(cls.work),'-Ipsp/src','-Ipsp/tests/stubs',
+            '-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1','-I'+str(cls.work),'-Ipsp/src','-Ipsp/tests/stubs',
             'psp/tests/level_shadows.c','psp/src/level_shadow.c','psp/src/shadow_city_job.c','psp/src/charpose.c',
-            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(cls.exe)]
-        subprocess.run(command,cwd=ROOT,check=True,capture_output=True,text=True)
-        cls.proxy_exe=cls.work/'proxy_fallback'
-        subprocess.run([arg.replace('-DJGR_SHADOW_SOURCE_PROXY=1','-DJGR_SHADOW_SOURCE_PROXY=0') for arg in command[:-1]]+[str(cls.proxy_exe)],
-                       cwd=ROOT,check=True,capture_output=True,text=True)
-        cls.sampled_exe=cls.work/'sampled'
-        subprocess.run(command[:-1]+[str(cls.sampled_exe),'-DJGR_FPS_SUMMARY=1'],
-                       cwd=ROOT,check=True,capture_output=True,text=True)
-        cls.cost_exe=cls.work/'cost'
-        subprocess.run(command[:-1]+[str(cls.cost_exe),'-DJGR_FPS_SUMMARY=1','-DJGR_SHADOW_COST=1','psp/src/shadow_cost.c'],
-                       cwd=ROOT,check=True,capture_output=True,text=True)
+            '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm']
+        def compile_probe(name,flags):
+            exe=cls.work/name
+            subprocess.run([*command,*flags,'-o',str(exe)],cwd=ROOT,check=True,capture_output=True,text=True)
+            return exe
+        cls.exe=compile_probe('original',SHADOW_CONFIGS['original'])
+        cls.proxy_exe=compile_probe('reduced',SHADOW_CONFIGS['reduced'])
+        cls.twelve_exe=compile_probe('twelve',['-include','psp/src/runtime_optimizations.h'])
+        cls.sampled_exe=compile_probe('sampled',[*SHADOW_CONFIGS['original'],'-DJGR_FPS_SUMMARY=1'])
+        cls.cost_exe=compile_probe('cost',[*SHADOW_CONFIGS['original'],'-DJGR_FPS_SUMMARY=1',
+                                         '-DJGR_SHADOW_COST=1','psp/src/shadow_cost.c'])
         cls.city,cls.player=assets();(cls.work/'city').write_bytes(cls.city);(cls.work/'player').write_bytes(cls.player)
         cls.baker=cls.work/'bake'
         subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-DJGR_SHADOW_PROXY_BAKE_CLI',
@@ -108,7 +114,21 @@ class LevelShadows(unittest.TestCase):
             'psp/src/shadow_city_job.c','psp/src/shadow_frame_packet.c','psp/src/level_shadow.c','psp/src/charpose.c',
             '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
             cwd=ROOT,check=True)
-        subprocess.run([str(exe),str(self.work/'city'),str(self.work/'player')],cwd=ROOT,check=True)
+        sparse=self.work/'sparse-city'
+        sparse.write_bytes(self.city[:-2*len(INDICES)]+struct.pack('<36H',*(min(i,6) for i in INDICES)))
+        subprocess.run([str(exe),str(self.work/'city'),str(self.work/'player'),str(sparse)],cwd=ROOT,check=True)
+    def test_shared_shibuya_city_shadow(self):
+        assets=os.environ.get('JGR_TEST_ASSETS')
+        if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        exe=self.work/'shared-city'
+        subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-fsanitize=address,undefined',
+            '-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0',
+            '-DJGR_TEST_GUM_MODEL=1','-DJGR_SHADOW_SOURCE_PROXY=1','-I'+str(self.work),'-Ipsp/src','-Ipsp/tests',
+            '-Ipsp/tests/stubs','psp/tests/shadow_shared_city.c','psp/src/charpose.c','psp/src/shadow_frame_packet.c',
+            'psp/src/shadow_city_job.c','-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections',
+            '-lm','-o',str(exe)],cwd=ROOT,check=True)
+        subprocess.run([exe,Path(assets)/'shadows1.bin',Path(assets)/'playershadows.bin'],check=True)
+
     def test_raster_and_hierarchies(self):
         self.assertIn('checks passed',self.run_probe(self.work/'city',self.work/'player'))
     def test_garage_and_movie_shadow_stream(self):
@@ -141,10 +161,12 @@ class LevelShadows(unittest.TestCase):
         proxy=directory/'playershadowproxy.bin'
         player.write_bytes(play_skeletons())
         self.assertEqual(self.proxy_bytes(city,player),b'')
+        self.assertEqual(self.proxy_bytes(city,player,exe=self.twelve_exe),b'')
         subprocess.run([self.baker,player,proxy],check=True)
         encoded=proxy.read_bytes()
         geometry=self.proxy_bytes(city,player)
         self.assertEqual(geometry[:16],bytes([10])*16)
+        self.assertEqual(self.proxy_bytes(city,player,exe=self.twelve_exe)[:16],bytes([12])*16)
         self.assertEqual(hashlib.sha256(geometry).hexdigest(),
                          '07956ccf17fa352c5d28ff96faeb49008f86e0a90d479d9a01a431b11e7493f6')
         subprocess.run([self.baker,player,proxy],check=True)
@@ -166,6 +188,7 @@ class LevelShadows(unittest.TestCase):
                 struct.pack_into('<'+fmt,bad,offset,value)
                 proxy.write_bytes(bad)
                 self.proxy_bytes(city,player,expected_status=1)
+                self.proxy_bytes(city,player,expected_status=1,exe=self.twelve_exe)
         for size in (0,19,vertices-1,len(encoded)-1):
             with self.subTest(size=size):
                 proxy.write_bytes(encoded[:size])
@@ -262,7 +285,7 @@ class LevelShadows(unittest.TestCase):
     def test_all_16_authored_animated_proxies(self):
         assets=os.environ.get('JGR_TEST_ASSETS')
         if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
-        for shape,flags in [('original',[]),('reduced',['-DJGR_SHADOW_SOURCE_PROXY=0'])]:
+        for shape,flags in SHADOW_CONFIGS.items():
             exe=self.work/f'animated_{shape}'
             subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
                 '-fsanitize=address,undefined','-fno-sanitize-recover=all',
@@ -283,22 +306,24 @@ class LevelShadows(unittest.TestCase):
         assets=os.environ.get('JGR_TEST_ASSETS')
         if not assets:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
         # Retain the original frozen geometry oracle and exercise ME packet
-        # clipping and GE import for both animated shape configurations.
-        for source in (1,0):
-            exe=self.work/f'player_screen_{source}'
+        # clipping and GE import for each animated shape configuration.
+        for shape,flags in SHADOW_CONFIGS.items():
+            exe=self.work/f'player_screen_{shape}'
             subprocess.run(['cc','-std=gnu99','-O2','-g','-ffp-contract=off',
                 '-fsanitize=address,undefined','-fno-sanitize-recover=all',
                 '-ffunction-sections','-fdata-sections','-DJGR_DIAGNOSTICS=0','-DJGR_TEST_GUM_MODEL=1',
-                f'-DJGR_SHADOW_SOURCE_PROXY={source}',
+                '-include','psp/src/runtime_optimizations.h',*flags,
                 '-I'+str(self.work),'-Ipsp/src','-Ipsp/tests','-Ipsp/tests/stubs',
                 'psp/tests/shadow_player_screen.c','psp/src/charpose.c','psp/src/shadow_frame_packet.c',
                 '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)],
                 cwd=ROOT,check=True,capture_output=True,text=True)
             args=[str(exe),str(Path(assets)/'shadows6.bin'),str(self.prepared_player)]
-            modes=[[],[str(Path(assets)/'chars.jgc')]] if source else [[str(Path(assets)/'chars.jgc')]]
+            modes=[[],[str(Path(assets)/'chars.jgc')]] if shape=='original' else [[str(Path(assets)/'chars.jgc')]]
             for motion in modes:
                 result=subprocess.run(args+motion,cwd=ROOT,capture_output=True,text=True,timeout=120)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                if motion and shape in ('original','twelve'):
+                    self.assertIn('Five-caster high water',result.stdout)
                 self.assertIn('checks passed',result.stdout);print(result.stdout,end='')
 
 if __name__=='__main__':unittest.main()

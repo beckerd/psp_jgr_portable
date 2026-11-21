@@ -12,11 +12,11 @@ static int stage_draw_list_append(unsigned pass,unsigned index,unsigned mask,uns
 static inline __attribute__((always_inline)) int stage_draw_list_batch(const Stage *s,unsigned i,unsigned b,unsigned mask,int refined,unsigned passes,unsigned *seen)
 {
     const JgsObj *o=s->obj+i;
-    if(b>=STAGE_VISIBILITY_CACHE && stage_distance_batch(s,i,b))return 1;
+    if(b>=stage_prepared.batch_capacity && stage_distance_batch(s,i,b))return 1;
     int tight=s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f;
     int bm=(int)mask;
-    if(b<STAGE_VISIBILITY_CACHE) {
-        int cached=stage_prepared.batches[b];if(cached<0)return 1;
+    if(b<stage_prepared.batch_capacity) {
+        int cached=stage_batch_masks()[b];if(cached<0)return 1;
         if(refined || tight)bm=cached;
     } else if(tight) {
         /* Large cities append rigid instances/materials beyond the
@@ -44,7 +44,7 @@ static void stage_prepare_draw_lists(const Stage *s)
     int refined=!stage_prepared.cullmode && stage_visibility_boxes(s)!=NULL;
     for(unsigned at=0;at<stage_prepared.visible_count;at++) {
         unsigned i=stage_prepared.visible_objects[at];const JgsObj *o=s->obj+i;
-        unsigned mask=(unsigned)stage_prepared.objects[i];
+        unsigned mask=(unsigned)stage_prepared.masks[i];
         if(o->flags&JGS_O_INSTANCE) {
             /* Even an empty instance pass ends a decal run in the original
                traversal. Keep that barrier and its model/state adapter. */
@@ -79,7 +79,7 @@ static void stage_finish_preparation(const Stage *s)
     ClipMathPlanes packed;RenderMathState state;int loaded=0;
     for(unsigned at=0;at<input_count;at++) {
         unsigned i=compact ? stage_prepared.visible_objects[at]:at;
-        int old=stage_prepared.objects[i];if(old<0)continue;
+        int old=stage_prepared.masks[i];if(old<0)continue;
         if(survivors<STAGE_VISIBLE_OBJECTS)stage_prepared.visible_objects[survivors++]=(unsigned short)i;
         else {visible_ok=0;draw_ok=0;}
         unsigned mask=(unsigned)old;
@@ -87,15 +87,15 @@ static void stage_finish_preparation(const Stage *s)
             if(!loaded){clip_math_prepare(&packed,stage_prepared.guard);render_math_begin(&state);clip_math_load(&packed);loaded=1;}
             mask=clip_math_box_guard(&packed,boxes[i].center,boxes[i].extent,mask);
         }
-        stage_prepared.objects[i]=(signed char)mask;
+        stage_prepared.masks[i]=(signed char)mask;
         unsigned cleared=(unsigned)old&~mask,seen=0;const JgsObj *o=s->obj+i;
         unsigned passes=s->object_passes ? (s->object_passes[i]>>2)&3u:3u;
         if(draw_ok && (o->flags&JGS_O_INSTANCE))
             for(unsigned pass=0;pass<2;pass++)
                 if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0))){draw_ok=0;break;}
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++) {
-            if(b<STAGE_VISIBILITY_CACHE) {
-                int bm=stage_prepared.batches[b];if(bm<0)continue;
+            if(b<stage_prepared.batch_capacity) {
+                int bm=stage_batch_masks()[b];if(bm<0)continue;
                 if(bm&STAGE_GUARD_PENDING) {
                     if(!loaded){clip_math_prepare(&packed,stage_prepared.guard);render_math_begin(&state);clip_math_load(&packed);loaded=1;}
                     bm=clip_math_sphere_mask(&packed,s->batch_bounds+b,s->batch_bounds[b].r);
@@ -109,7 +109,7 @@ static void stage_finish_preparation(const Stage *s)
                         bm=(int)clip_math_box_guard(&packed,center,visibility_batch_extents[b],(unsigned)bm);
                     }
                 }
-                stage_prepared.batches[b]=(signed char)bm;
+                stage_batch_masks()[b]=(signed char)bm;
             }
             if(draw_ok && !(o->flags&JGS_O_INSTANCE) && !stage_draw_list_batch(s,i,b,mask,1,passes,&seen))draw_ok=0;
         }

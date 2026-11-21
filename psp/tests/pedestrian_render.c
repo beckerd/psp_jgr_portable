@@ -6,14 +6,14 @@ static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(voi
 #include "../src/charanim.c"
 #include <assert.h>
 #include <stdio.h>
-typedef struct {int primitive,count,texture,cull,face,blend;unsigned sf,df,wrap;unsigned short index[2048];DrawVert vertices[512];} RecordedDraw;
+typedef struct {int primitive,count,texture,cull,face,blend;unsigned sf,df,wrap,clut_blocks;unsigned short index[2048];DrawVert vertices[512];} RecordedDraw;
 static RecordedDraw expected[128];static unsigned calls,check_mode;
 static void check_commands(const PedMeEntry *e)
 {
     const PedNativePlan *p=(const void *)e->plan;
     assert(e->command_words<=p->ngroups*PED_ME_GROUP_WORDS+5u);
     if(!e->visible){assert(!e->command_words);return;}
-    int texture=-1,cull=-1,face=1,blend=-1;unsigned sf=0,df=0,draw=0,wrap=~0u;
+    int texture=-1,cull=-1,face=1,blend=-1;unsigned sf=0,df=0,draw=0,wrap=~0u,clut_blocks=0;
     for(unsigned i=0;i<e->command_words;i++) {
         unsigned word=e->commands[i],value=word&0xffffffu;
         switch(word>>24) {
@@ -22,6 +22,7 @@ static void check_commands(const PedMeEntry *e)
         case 0x9b:face=!value;break;
         case 0x21:blend=value;break;
         case 0xc7:wrap=value;break;
+        case 0xc4:clut_blocks=value;assert(value>=1 && value<=32);break;
         case 0xe0:sf=value;break;
         case 0xe1:df=value;break;
         case 0xdf:assert(value==0xaa);break;
@@ -30,13 +31,13 @@ static void check_commands(const PedMeEntry *e)
             assert(draw<128);const RecordedDraw *r=expected+draw++;
             assert((value&65535)==(unsigned)r->count && (value>>16)==(unsigned)r->primitive);
             assert(texture==r->texture && cull==r->cull && blend==r->blend);
-            if(texture)assert(wrap==r->wrap);
+            if(texture)assert(wrap==r->wrap && clut_blocks==r->clut_blocks);
             if(cull)assert(face==r->face);
             if(blend)assert(sf==r->sf && df==r->df);
             break;
         }
         case 0x0b:assert(i+1==e->command_words);break;
-        case 0xb0:case 0xb1:case 0xc4:case 0xa0:case 0xa8:case 0xb8:case 0xcb:
+        case 0xb0:case 0xb1:case 0xa0:case 0xa8:case 0xb8:case 0xcb:
         case 0x10:case 0x02:case 0x01:break;
         default:assert(0);
         }
@@ -49,7 +50,11 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
     for(int i=0;i<count;i++)idx[i]=(format&GU_INDEX_8BIT) ? ((const unsigned char *)indices)[i]:((const unsigned short *)indices)[i];
     for(int i=0;i<count;i++)if(idx[i]>=n)n=idx[i]+1;assert(n<=512);
     RecordedDraw d={.primitive=primitive,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],.cull=gu.enabled[GU_CULL_FACE],
-        .face=gu.frontface,.blend=gu.enabled[GU_BLEND],.sf=gu.sf,.df=gu.df,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8)};
+        .face=gu.frontface,.blend=gu.enabled[GU_BLEND],.sf=gu.sf,.df=gu.df,.wrap=(unsigned)gu.wrap_u|((unsigned)gu.wrap_v<<8),.clut_blocks=gu_clut_blocks};
+    if(!check_mode && d.texture){
+        const unsigned char *pixels=gu.texture;
+        for(int i=0;i<gu.texwidth*gu.texheight;i++)assert(pixels[i]<8*d.clut_blocks);
+    }
     memcpy(d.index,idx,count*2);memcpy(d.vertices,vertices,n*sizeof(DrawVert));
     if(check_mode){
         RecordedDraw *r=expected+calls;
@@ -162,16 +167,30 @@ static unsigned char *read_file(const char *path)
     FILE *f=fopen(path,"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);
     unsigned char *data=malloc(n);assert(data && fread(data,1,n,f)==(size_t)n);fclose(f);return data;
 }
+static void filtered_palette(void)
+{
+    unsigned char image[1024+64*32]={0};
+    image[3]=255;memset(image+4,255,4);
+    memset(image+4*250,128,3);image[4*250+3]=255;
+    for(unsigned i=1024;i<sizeof image;i++)image[i]=i&1;
+    JgcHeader h={.n_tex=1};
+    JgcTex t={.w=64,.h=32,.off_pix=1024};
+    Chars c={.h=&h,.tex=&t,.texture_data=image};
+    prepare_char_samplers(&c);prepare_lod_texture(&c,0);
+    lod_level=0;lod_bind_image(&c,0);assert(gu_clut_blocks==1);
+    lod_level=1;lod_bind_image(&c,0);assert(gu_clut_blocks==32 && *(const unsigned char *)gu.texture==250);
+    forget_lod(&c);lod_level=0;free(c.texture_metadata);
+}
 int main(int argc,char **argv)
 {
-    synthetic();unsigned checked=0;
+    filtered_palette();synthetic();unsigned checked=0;
     for(int file=1;file<argc;file++) {
         Chars c={0};c.base=read_file(argv[file]);c.h=(void *)c.base;
         JgcHeader *h=c.h;assert(!memcmp(h->magic,"JGC2",4));
         c.chars=(void *)(c.base+h->off_chars);c.bones=(void *)(c.base+h->off_bones);
         c.batch=(void *)(c.base+h->off_batches);c.verts=c.base+h->off_verts;c.idx=(void *)(c.base+h->off_idx);
         c.tex=(void *)(c.base+h->off_tex);c.motions=(void *)(c.base+h->off_motions);c.vert_stride=28;
-        load_ped_native(&c,argv[file]);assert(ped_native_bank==&c);
+        prepare_char_samplers(&c);load_ped_native(&c,argv[file]);assert(ped_native_bank==&c);
         assert(ped_native_validate(&c,ped_native_bytes));
         for(unsigned model=0;model<h->n_chars;model++) {
             chars_prepare_lod(&c,model);
@@ -181,7 +200,7 @@ int main(int argc,char **argv)
                 run(&c,model,frame,motion,opacity,depth,1);assert(calls==wanted);checked++;
             }
         }
-        forget_packets(&c);forget_lod(&c);free(c.base);
+        forget_packets(&c);forget_lod(&c);free(c.texture_metadata);free(c.base);
     }
     printf("pedestrian render checks passed: %u\n",checked);return 0;
 }

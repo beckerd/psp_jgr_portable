@@ -262,7 +262,7 @@ int col_contact(const Collision *c,int id,const ColTri **current,const ColTri **
         if(!s || index>=(unsigned)s->n)return 0;
         *current=s->current+index;if(s->previous)*previous=s->previous+index;return 2;
     }
-    if(id>=c->ntri || !c->tri)return 0;
+    if(id>=c->ntri || !c->tri || col_parked_absent(c,id))return 0;
     *current=static_triangle(c,id);return 1;
 }
 void col_contact_vertices(const ColTri *t,float out[9])
@@ -475,6 +475,15 @@ int col_append(Collision *c, const ColTri *t, int n)
     return 0;
 }
 int col_rebuild(Collision *c){return build_grid(c);}
+void col_parked_resident(Collision *c,int first,int count,int resident)
+{
+    if(count<=0 || first<c->nbase || first>c->ntri-count)return;
+    /* col_append stores unshared set records contiguously after the
+       immutable world, including when the latter has a logical-ID map. */
+    ColTri *tri=c->tri+(c->alias ? c->nbase_geom+(first-c->nbase):first);
+    for(int i=0;i<count;i++)tri[i].src=resident ? 4:COL_PARKED_ABSENT;
+    reuse_forget(c);
+}
 int col_add(Collision *c,const ColTri *t,int n)
 {int err=col_append(c,t,n);return err ? err:col_rebuild(c);}
 void col_reset_extra(Collision *c) { if(c->tri && c->ntri!=c->nbase){c->ntri=c->nbase;c->ngeom=c->alias ? c->nbase_geom:c->nbase;build_grid(c);} }
@@ -1038,9 +1047,10 @@ static int render_ray_box(ColRenderRay *ray,const float low[3],const float high[
 }
 static int render_ray_triangle(ColRenderRay *ray,int id)
 {
-    if(!render_ray_step(ray))return COL_RENDER_UNCERTAIN;
     const Collision *c=ray->world;
     if(id<0 || id>=c->ntri)return COL_RENDER_UNAVAILABLE;
+    if(col_parked_absent(c,id))return COL_RENDER_CLEAR;
+    if(!render_ray_step(ray))return COL_RENDER_UNCERTAIN;
     const ColTri *triangle=static_triangle(c,id);const float *v=triangle->v;
     float low[3],high[3];
     for(unsigned k=0;k<3;k++) {

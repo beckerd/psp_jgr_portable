@@ -3,6 +3,7 @@
 #include <pspgu.h>
 #include <pspge.h>
 #include <stdint.h>
+#include <string.h>
 #include "gfx.h"
 #include "garage_render_list.h"
 #include "gfx_buffer.h"
@@ -10,6 +11,7 @@
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
 #include "savings_probe.h"
+#include "view_probe.h"
 #include "grind_work.h"
 #include "hang.h"
 #include "fps_counter.h" /* 30-Hz presentation pacing; HUD is opt-in in main. */
@@ -54,7 +56,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_CHAIN_BYTES-STAGE_CITY_PLAN_BYTES-STAGE_MATERIAL_ORDER_BYTES-STAGE_PALETTE_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_FRUSTUM_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SHADOW_COST_BYTES-SHADOW_ACTOR_BATCH_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u)-GEOMETRY_PROBE_BYTES-GE_SCHEDULE_PROBE_BYTES-SAVINGS_PROBE_BYTES-GRIND_WORK_BYTES)
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_CHAIN_BYTES-STAGE_CITY_PLAN_BYTES-STAGE_MATERIAL_ORDER_BYTES-STAGE_PALETTE_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_FRUSTUM_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SHADOW_COST_BYTES-SHADOW_ACTOR_BATCH_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u)-GEOMETRY_PROBE_BYTES-GE_SCHEDULE_PROBE_BYTES-SAVINGS_PROBE_BYTES-GRIND_WORK_BYTES-VIEW_PROBE_BYTES)
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -68,7 +70,34 @@ unsigned gfx_list_available(void)
     return used<list_capacity ? list_capacity-used:0;
 }
 static unsigned present_vblank;
+#if JGR_VIEW_DIAGNOSTIC
+static unsigned view_last_swap, view_next_logic_start;
+static int view_swap_valid, view_logic_valid;
+#endif
+static FpsPlayerPosition motion_scene,motion_pending,motion_presented;
+static FpsMissionPacing motion_pacing;
+static unsigned motion_presentations,motion_sample_start,motion_submit_us;
+static int motion_sample_armed;
+static struct {unsigned valid,cpu_us,world,receivers,retained_vertices;} sampled_shadows;
+int fps_sampling_shibuya(void)
+{return motion_sample_armed && motion_scene.mission==FPS_MOTION_SHIBUYA_FIRST;}
+void fps_record_shadow_submission(unsigned cpu_us,unsigned world,unsigned receivers,unsigned retained_vertices)
+{
+    sampled_shadows.valid=1;sampled_shadows.cpu_us=cpu_us;
+    sampled_shadows.world=world;sampled_shadows.receivers=receivers;
+    sampled_shadows.retained_vertices=retained_vertices;
+}
+void fps_observe_player(FpsMotionMission mission,float x,float y,float z)
+{motion_scene=(FpsPlayerPosition){x,y,z,mission};}
+void fps_take_motion_pacing(FpsMissionPacing counts)
+{
+    memcpy(counts,motion_pacing,sizeof motion_pacing);
+    memset(motion_pacing,0,sizeof motion_pacing);
+    motion_scene.mission=motion_pending.mission=motion_presented.mission=0;
+    motion_sample_armed=0;sampled_shadows.valid=0;
+}
 static void *draw_buffer;
+unsigned gfx_draw_buffer_offset(void){return (unsigned)(uintptr_t)draw_buffer;}
 static unsigned title_target;
 static int present_started;
 static int pending_present,pending_vsync;
@@ -115,7 +144,12 @@ int gfx_capture_submitted(GfxFrameSample *out)
 }
 void gfx_frame_start(unsigned now)
 {
+#if JGR_VIEW_DIAGNOSTIC
+    view_next_logic_start=now;
+    view_logic_valid=1;
+#endif
     begin_prepared=0;
+    motion_scene.mission=0;
 #if JGR_GE_SCHEDULE_PROBE
     schedule_player_open=0;ge_schedule_logic_begin();
 #endif
@@ -129,11 +163,16 @@ void gfx_frame_start(unsigned now)
 }
 void gfx_note_resume(unsigned now)
 {
+#if JGR_VIEW_DIAGNOSTIC
+    view_probe_cancel();
+    view_swap_valid=view_logic_valid=0;
+#endif
     fps_profile_break();
     /* GE/EDRAM restoration belongs to the OS. Retain any pending list and
        its resource pins, but do not count sleep as a slow rendered frame
        or wait against a VBlank count from before suspend. */
     present_started=0;begin_prepared=0;
+    motion_scene.mission=motion_pending.mission=motion_presented.mission=0;
 #if JGR_DIAGNOSTICS
     last_present=0;pending_frame_start=now;
     frame_start=logic_start=0;profile=(GfxProfile){0};
@@ -267,13 +306,14 @@ void gfx_wait_idle(void)
 {
     if(!pending_present)return;
     unsigned phase=hang_mark(HANG_GE_WAIT);
-#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
-    unsigned waiting=sceKernelGetSystemTimeLow();
+    int measure_motion=motion_sample_armed && motion_pending.mission;
+#if JGR_VIEW_DIAGNOSTIC
+    unsigned view_refreshes=0;
 #endif
+    int time_fence=measure_motion || JGR_DIAGNOSTICS || JGR_FPS_LOGGING || JGR_VIEW_DIAGNOSTIC;
+    unsigned waiting=time_fence ? sceKernelGetSystemTimeLow():0;
     sceGuSync(0,0);
-#if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
-    unsigned done=sceKernelGetSystemTimeLow();
-#endif
+    unsigned done=time_fence ? sceKernelGetSystemTimeLow():0;
 #if JGR_GPU_REPLAY
     if(replay.recording) {
         GfxFrameSample normal=capture_pending;probe_complete(&normal,waiting);
@@ -284,12 +324,48 @@ void gfx_wait_idle(void)
     chars_frame_end();
     if(pending_vsync) {
         hang_mark(HANG_VBLANK);
-        unsigned now;
-        do {sceDisplayWaitVblankStart();now=sceDisplayGetVcount();}
-        while(!frame_pacer_due(present_vblank,now,present_started));
+        /* If rendering finishes inside the due VBlank, it is already safe
+           to present. Waiting for its next leading edge costs a refresh. */
+        sceDisplayWaitVblank();
+        unsigned now=sceDisplayGetVcount();
+        while(!frame_pacer_due(present_vblank,now,present_started)) {
+            sceDisplayWaitVblankStart();now=sceDisplayGetVcount();
+        }
+        if(motion_pending.mission) {
+            FpsMotionPacing *p=present_started ?
+                fps_motion_interval(motion_pacing,motion_presented,motion_pending,now-present_vblank):NULL;
+            if(p && measure_motion) {
+                p->samples++;p->submit_us+=motion_submit_us;p->before_fence_us+=(unsigned)(waiting-motion_sample_start);
+                p->fence_wait_us+=(unsigned)(done-waiting);
+                if(sampled_shadows.valid && motion_pending.mission==FPS_MOTION_SHIBUYA_FIRST) {
+                    FpsShadowPacing *s=&p->shadow[now-present_vblank>2u];
+                    s->samples++;s->before_fence_us+=(unsigned)(waiting-motion_sample_start);
+                    s->fence_wait_us+=(unsigned)(done-waiting);s->shadow_cpu_us+=sampled_shadows.cpu_us;
+                    s->world_triangles+=sampled_shadows.world;s->receiver_triangles+=sampled_shadows.receivers;
+                    s->retained_city_vertices+=sampled_shadows.retained_vertices;
+                }
+            }
+            motion_presented=motion_pending;
+        } else motion_presented.mission=0;
+#if JGR_VIEW_DIAGNOSTIC
+        if (present_started && view_swap_valid) view_refreshes=now-present_vblank;
+#endif
         present_vblank=now;present_started=1;
-    } else present_started=0;
+    } else {present_started=0;motion_presented.mission=0;}
     draw_buffer=sceGuSwapBuffers();
+#if JGR_VIEW_DIAGNOSTIC
+    unsigned swapped=sceKernelGetSystemTimeLow();
+    unsigned before=view_swap_valid ? waiting-view_last_swap : 0;
+    unsigned logic=view_logic_valid ? waiting-view_next_logic_start : 0;
+    /* An extra fence in this game loop can precede the next loop start. */
+    view_probe_present(view_refreshes,before,done-waiting,logic<before ? logic : before);
+    view_last_swap=swapped;
+    view_swap_valid=pending_vsync;
+    view_logic_valid=0;
+#endif
+    sampled_shadows.valid=0;
+    motion_sample_armed=motion_pending.mission && !(motion_presentations++&7u);
+    if(motion_sample_armed)motion_sample_start=sceKernelGetSystemTimeLow();
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING || JGR_FPS_SUMMARY
     unsigned end=sceKernelGetSystemTimeLow();
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
@@ -414,6 +490,14 @@ void gfx_end_vsync(int enabled)
     fps_profile_stop(sceKernelGetSystemTimeLow());
 #endif
     pending_present=1;pending_vsync=enabled;
+#if JGR_VIEW_DIAGNOSTIC
+    view_probe_submit();
+#endif
+    if(motion_scene.mission && enabled) {
+        motion_pending=motion_scene;
+        if(motion_sample_armed)motion_submit_us=sceKernelGetSystemTimeLow()-motion_sample_start;
+    } else motion_pending.mission=0;
+    motion_scene.mission=0;
     fps_profile_submit();
 #if JGR_GE_SCHEDULE_PROBE
     ge_schedule_submit();

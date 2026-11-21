@@ -176,7 +176,6 @@ void stream_shutdown(void) { quit = 1; }
 void stream_set_chain(int on, const char *(*cb)(void)) { chain_mode = on; end_cb = cb; }   /* 0: legacy loop, CHAIN: callback, FILE: embedded loop or callback at EOF */
 void stream_suspend(void) { if(!power_suspended){power_suspended=1;power_epoch++;} }
 void stream_resume(void) { power_suspended=0; }
-int stream_active(void) { return have_music; }
 unsigned stream_decoded_frames(void) { return decoded_frames; }
 void stream_profile(StreamProfile *out)
 {
@@ -188,11 +187,34 @@ void stream_profile(StreamProfile *out)
     *out=(StreamProfile){have_music,suspended || power_suspended,exhausted,thread_error,io_error,
         decoded_frames,queued,open_failures,published_buffers,read_us,decode_us,max_read_us,max_decode_us,STREAM_READER_PRIORITY};
 }
-int stream_fetch(short *l, short *r)
+unsigned stream_read_pcm(short (*out)[2],unsigned frames,unsigned *missing)
 {
-    if(power_suspended){*l=*r=0;return 0;}
-    if (!filled[rd_buf]) { *l = *r = 0; if(exhausted)have_music=0; return 0; }
-    *l = sbuf[rd_buf][rd_pos * 2]; *r = sbuf[rd_buf][rd_pos * 2 + 1]; rd_pos++;
-    if (rd_pos >= bufused[rd_buf]) { filled[rd_buf] = 0; rd_buf = (rd_buf + 1) % NBUF; rd_pos = 0; }
-    return 1;
+    unsigned copied=0;
+    *missing=0;
+    while(copied<frames && have_music) {
+        unsigned epoch=power_epoch;
+        if(power_suspended){*missing=frames-copied;break;}
+        if(!filled[rd_buf]) {
+            /* The first empty fetch after the final frame ends the stream. */
+            if(exhausted){have_music=0;*missing=1;}
+            else *missing=frames-copied;
+            break;
+        }
+        unsigned available=(unsigned)(bufused[rd_buf]-rd_pos);
+        unsigned take=frames-copied;
+        if(take>available)take=available;
+        memcpy(out+copied,sbuf[rd_buf]+rd_pos*2,take*sizeof *out);
+        /* Keep this chunk queued if a power callback interrupted the copy.
+           The caller only uses the prefix committed below. */
+        if(!have_music)break;
+        if(power_suspended || epoch!=power_epoch){*missing=frames-copied;break;}
+        copied+=take;
+        rd_pos+=(int)take;
+        if(take==available) {
+            filled[rd_buf]=0;
+            rd_buf=(rd_buf+1)%NBUF;
+            rd_pos=0;
+        }
+    }
+    return copied;
 }

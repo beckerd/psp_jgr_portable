@@ -41,10 +41,11 @@ void stage_dump_frame(const Stage *s,FILE *out)
         if((unsigned)grid_x<vh->grid_w && (unsigned)grid_z<vh->grid_h)
             candidates=(const unsigned short *)(occluders+vh->occluders)+(grid_z*vh->grid_w+grid_x)*64;
     }
-    fprintf(out,"SPIKE_STAGE available=1 version=1 key=%08x objects=%u batches=%u vertices=%u indices=%u textures=%u sky_explicit=%d prepared=%d pending=%u building=%u cullmode=%d mask_capacity=%u source=%d visibility=%d\n",
+    fprintf(out,"SPIKE_STAGE available=1 version=1 key=%08x objects=%u batches=%u vertices=%u indices=%u textures=%u sky_explicit=%d prepared=%d pending=%u building=%u cullmode=%d mask_capacity=%u batch_mask_capacity=%u source=%d visibility=%d\n",
         visibility_hash(2166136261u,s->base,s->h->off_vert),s->h->n_obj,s->h->n_batch,s->h->n_vert,s->h->n_idx,s->h->n_tex,
         s->sky_explicit,prepared,captured ? stage_capture.pending:stage_prepared.pending,captured ? stage_capture.building:stage_prepared.building,
-        captured ? stage_capture.cullmode:stage_prepared.cullmode,STAGE_VISIBILITY_CACHE,source,visibility);
+        captured ? stage_capture.cullmode:stage_prepared.cullmode,prepared ? stage_object_mask_capacity(&stage_prepared):0,
+        prepared ? stage_prepared.batch_capacity:0,source,visibility);
     fprintf(out,"SPIKE_STAGE_STAMP captured=%d live_prepared=%d bytes=%u source_records_captured=%d\n",
         captured,live_prepared,captured ? (unsigned)sizeof stage_capture:0,captured && source);
     fputs("SPIKE_STAGE_NOTE masks=recorded_submitted_or_live_prepared_draw eligible=potential_submission_before_local_instance_and_triangle_tests recomputed_gates=scalar_diagnostic_only cached_candidates=identities_not_current_hidden_results published_cones=actor_certified_subset\n",out);
@@ -102,7 +103,7 @@ void stage_dump_frame(const Stage *s,FILE *out)
         int sphere=prepared ? sphere_clip_mask(stage_prepared.visible,o):-999;
         int guard=prepared ? sphere_clip_mask(stage_prepared.guard,o):-999;
         int box=prepared && boxes && i<vh->objects ? stage_dump_box_gate(boxes+i,stage_prepared.visible):-1;
-        int mask=cached ? stage_prepared.objects[i]:-999;
+        int mask=cached ? stage_prepared.masks[i]:-999;
         int eligible=prepared && (cached ? mask>=0:!sky && selected && sphere>=0 && guard>=0);
         if(eligible)eligible_objects++;
         fprintf(out,"SPIKE_STAGE_OBJECT id=%u record=%u flags=%u source_selected=%d sky=%d mask_recorded=%d mask=%d eligible=%d scalar_sphere=%d scalar_guard=%d scalar_box=%d bounds=%.9g,%.9g,%.9g,%.9g batches=%u,%u instance=%u\n",
@@ -114,8 +115,8 @@ void stage_dump_frame(const Stage *s,FILE *out)
         }
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++) {
             const JgsBatch *batch=s->batch+b;
-            int batch_cached=cached && b<STAGE_VISIBILITY_CACHE;
-            int batch_mask=batch_cached ? stage_prepared.batches[b]:-999;
+            int batch_cached=cached && b<stage_prepared.batch_capacity;
+            int batch_mask=batch_cached ? stage_batch_masks()[b]:-999;
             /* Shared-instance draws use their local prepared object instead
                of the ordinary world-space batch mask; do not mislabel them. */
             int instance=stage_object_instance(s,i)!=NULL;
@@ -159,8 +160,8 @@ void stage_dump_frame(const Stage *s,FILE *out)
             if(prepared)for(unsigned j=0;j<cone_count;j++)if(stage_prepared.cone_ids[j]==i)published=(int)j;
             if(slot<0 && cell_slot<0 && published<0)continue;
             const StageOccluder *o=occluders+i;unsigned alias=o->count>>3;
-            int owner_mask=prepared && o->owner<STAGE_VISIBILITY_CACHE ? stage_prepared.objects[o->owner]:-999;
-            int alias_mask=prepared && alias && alias-1<STAGE_VISIBILITY_CACHE ? stage_prepared.objects[alias-1]:-999;
+            int owner_mask=prepared && o->owner<STAGE_VISIBILITY_CACHE ? stage_prepared.masks[o->owner]:-999;
+            int alias_mask=prepared && alias && alias-1<STAGE_VISIBILITY_CACHE ? stage_prepared.masks[alias-1]:-999;
             fprintf(out,"SPIKE_STAGE_OCCLUDER id=%u cached_slot=%d cell_slot=%d published_slot=%d owner=%u alternate=%d owner_mask=%d alternate_mask=%d corners=%u score=%.9g center=%.9g,%.9g,%.9g radius=%.9g\n",
                 i,slot,cell_slot,published,o->owner,alias ? (int)alias-1:-1,owner_mask,alias_mask,visibility_corners(o),
                 prepared ? visibility_screen_score(o,stage_prepared.clip):0.f,o->center[0],o->center[1],o->center[2],o->radius);

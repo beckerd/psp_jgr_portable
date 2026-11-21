@@ -89,11 +89,11 @@ void stage_ped_proxy_prepare(const Stage *s,const float eye[3])
     for(unsigned i=0;i<sizeof stage_ped_proxy_roofs/sizeof stage_ped_proxy_roofs[0];i++) {
         const StagePedProxyRoof *r=stage_ped_proxy_roofs+i;
         if(r->count<3 || r->count>4 || r->owner>=s->h->n_obj || r->owner>=STAGE_VISIBILITY_CACHE ||
-           r->last_batch>=s->h->n_batch || r->last_batch>=STAGE_VISIBILITY_CACHE ||
-           stage_prepared.objects[r->owner]<0)continue;
+           r->last_batch>=s->h->n_batch || r->last_batch>=stage_prepared.batch_capacity ||
+           stage_prepared.masks[r->owner]<0)continue;
         int visible=1;
         for(unsigned b=r->first_batch;b<=r->last_batch;b++)
-            if(stage_prepared.batches[b]<0){visible=0;break;}
+            if(stage_batch_masks()[b]<0){visible=0;break;}
         if(!visible)continue;
         float dist2=0;
         for(unsigned k=0;k<3;k++){float d=r->center[k]-eye[k];dist2+=d*d;}

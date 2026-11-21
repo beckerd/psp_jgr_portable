@@ -234,7 +234,7 @@ int chars_title_draw(Chars *c,const float root[16],const float projection[16],co
         if(tile.bottom>end_y)tile.bottom=end_y;
         int w=tile.right-tile.left,h=tile.bottom-tile.top;
         gfx_title_region_begin(tile.left,tile.top,w,h);
-        state_begin();
+        state_begin(0);
         if(getenv_nocull)sceGuDisable(GU_CULL_FACE);
         int textured=-1,texture=-1;
         for(unsigned b=0;b<c->h->n_batches;b++){

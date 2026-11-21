@@ -16,15 +16,15 @@ static int stage_screen_runs(Stage *s,const JgsBatch *b,const float planes[6][4]
         groups+=ref;step=96;
     } else if(!ref)return 0;
     CITY_SCOPE(s,CITY_GEOMETRY);
-    ClipMathPlanes packed;clip_math_prepare(&packed,planes);
-    RenderMathState math;render_math_begin(&math);clip_math_load(&packed);
+    ClipMathPlanes local;const ClipMathPlanes *packed=stage_draw_planes(planes,&local);
+    RenderMathState math;render_math_begin(&math);clip_math_load(packed);
     runs->count=runs->indices=0;
     if(s->batch_bounds) {
         const StageBatchBound *bound=s->batch_bounds+bi;
         float radius=stage_screen_radius(bound);
         if(isfinite(radius) && radius>=0) {
             profile.mesh_bound_tests++;
-            int mask=clip_math_sphere_mask(&packed,&bound->cx,radius);
+            int mask=clip_math_sphere_mask(packed,&bound->cx,radius);
             if(mask<=0) {
                 render_math_end(&math);
                 if(mask<0){profile.rejected_triangles+=b->n_idx/3;return 1;}
@@ -36,11 +36,11 @@ static int stage_screen_runs(Stage *s,const JgsBatch *b,const float planes[6][4]
     for(unsigned i=0;i<count;) {
         unsigned end=i+1;int visible=1,decided=0;
         if(coarse && !(i&1)) {
-            int mask=stage_screen_group_mask(s,&packed,coarse+i/2);
+            int mask=stage_screen_group_mask(s,packed,coarse+i/2);
             if(mask<=0){visible=mask==0;decided=1;end=i+2;if(end>count)end=count;}
         }
         if(!decided) {
-            visible=stage_screen_group_mask(s,&packed,groups+i)>=0;
+            visible=stage_screen_group_mask(s,packed,groups+i)>=0;
         }
         unsigned first=i*step,last=end*step;if(last>b->n_idx)last=b->n_idx;
         if(visible) {

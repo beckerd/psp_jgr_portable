@@ -234,16 +234,21 @@ def pedestrian_inventory(assets):
 
 
 def roster_inventory(assets):
-    from character_roster import model_bank
+    from character_roster import archive, model_bank
     data = (assets / 'chars_roster.bin').read_bytes()
     bank = (assets / 'chars_compact.jgc').read_bytes()
-    assert data[:4] == b'JCR1'
+    shared = data[:4] == b'JCR2'
+    if shared:
+        assert data == archive(bank, (assets / 'playerlight.bin').read_bytes())
+    else:
+        assert data[:4] == b'JCR1'
     rows = []
     for ci in range(word(data, 4)):
         at, size, _, _ = struct.unpack_from('<4I', data, 32 + ci * 16)
-        expected, _ = model_bank(bank, ci)
         actual = data[at:at + size]
-        assert actual == expected, ci
+        if not shared:
+            expected, _ = model_bank(bank, ci)
+            assert actual == expected, ci
         info = jgc_inventory(actual)
         rows.append(dict(model=ci, embedded_models=len(info['models']),
                          triangles=info['referenced_triangles'], exact_bank=True))

@@ -374,6 +374,26 @@ static void stage_render_qualify(int restricted,const unsigned masks[4])
         } else source_render.qualified[source_render.qualified_count++]=(unsigned short)i;
     }
 }
+/* The installed JRS1 stores these DYN tasks as ordinary city records.
+   Each source sector has contiguous 40-byte placements. The bollard and
+   swing handlers (0e4ae8/06a690) use the small view. The barrier and door
+   handlers (057f14/0e17f4) use the standard circle with the pickup wedge.
+   The latter copies remain drawable when a level omits its animated owners. */
+static const ObjectView *shibuya_static_task_view(const StageRenderRecord *r,const ObjectView *small,const ObjectView *medium)
+{
+    unsigned first,count;const ObjectView *view;
+    switch(r->sector) {
+    case 23:first=0x8cdc9b24u;count=8;view=small;break;
+    case 25:first=0x8cdca25cu;count=8;view=small;break;
+    case 38:first=0x8cdcb518u;count=3;view=small;break;
+    case 31:first=0x8cdcb0f8u;count=8;view=medium;break;
+    case 44:first=0x8cdcb5c8u;count=2;view=medium;break;
+    case 60:first=0x8cdcb64cu;count=4;view=medium;break;
+    default:return NULL;
+    }
+    unsigned offset=r->source-first;
+    return offset<count*40u && offset%40u==0 ? view:NULL;
+}
 static void stage_render_prepare(Stage *s)
 {
     if(source_render.owner!=s)return;
@@ -416,10 +436,12 @@ static void stage_render_prepare(Stage *s)
         sign_view.cz=source_render.eye[2]+sign_view.fz*center[0];
         sign_view.radius2=radius[0]*radius[0];
     }
+    unsigned mode=view_probe_mode();
     for(unsigned q=0;q<source_render.qualified_count;q++) {
         unsigned i=source_render.qualified[q];
         const StageRenderRecord *r=source_render.record+i;unsigned char selected=1;
-        if(!savings_probe_city_record(r->kind)){source_render.choice[i]=0;continue;}
+        if(!savings_probe_city_record(r->kind) || (mode==VIEW_NO_BUILDINGS && r->kind==2) ||
+           (mode==VIEW_NO_STREET_PROPS && r->kind>=9)){source_render.choice[i]=0;continue;}
         if(r->kind==8) {
             source_render.choice[i]=source_render.background_visible ? 2:0;
             continue; /* 0392f8 has no sector/distance gate; normal frustum culling still applies. */
@@ -443,7 +465,11 @@ static void stage_render_prepare(Stage *s)
                    small task-view circle and pickup wedge. The
                    placement remains subject to sector and GE bounds. */
                 /* 0f0490 banners use the standard circle with the pickup wedge. */
-                if(r->kind>=9)visible=object_pickup_visible(r->kind==10 ? &sign_view:&prop_view,r->position[0],r->position[1],r->position[2]);
+                const ObjectView *task_view=NULL;
+                if(r->kind>=9)task_view=r->kind==10 ? &sign_view:&prop_view;
+                else if(r->kind==0 && source_render.h->stage==1)
+                    task_view=shibuya_static_task_view(r,&prop_view,&sign_view);
+                if(task_view)visible=object_pickup_visible(task_view,r->position[0],r->position[1],r->position[2]);
                 if(visible && (r->kind==4 || r->kind==5) && fy>=-.4f && fy<=.3f) {
                     /* 0c33bc's widened wedge, using the PSP's LIVE
                        horizontal FOV instead of the narrower DC viewport. */

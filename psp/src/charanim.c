@@ -10,7 +10,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "charanim.h"
+#include "charanim_scope.h"
 #include "fps_render_detail.h"
 #include "asset_progress.h"
 #ifdef JGR_CHAR_ALLOC_LIMIT
@@ -24,6 +24,12 @@ static int fade_active;
 static unsigned fade_colour;
 static void (*shadow_receiver)(int);
 void chars_shadow_receiver(void (*hook)(int)){shadow_receiver=hook;}
+static void (*shadow_bounds)(const float [2][3]);
+void chars_shadow_bounds(void (*hook)(const float [2][3])){shadow_bounds=hook;}
+static void shadow_opaque_mode(int bounded)
+{
+    if(shadow_receiver)shadow_receiver(bounded && shadow_bounds ? CHAR_SHADOW_BOUNDED:CHAR_SHADOW_UNBOUNDED);
+}
 void chars_hud_depth(float scale,float shift){hud_reciprocal_scale=scale;hud_depth_shift=shift;}
 #include "charpose.h"
 #include "pose_sample.h"
@@ -97,6 +103,12 @@ static int player_mesh_enabled=1,player_mesh_scope;
 static unsigned player_mesh_work[4];
 void chars_player_mesh_mode(int enabled){player_mesh_enabled=!!enabled;}
 void chars_player_mesh_scope(int active){player_mesh_scope=!!active;}
+static float (*player_mesh_bounds)[3];
+void chars_player_mesh_capture_bounds(float box[2][3])
+{
+    player_mesh_bounds=box;
+    if(box){box[0][0]=INFINITY;box[1][0]=-INFINITY;}
+}
 void chars_player_mesh_totals(unsigned out[4]){memcpy(out,player_mesh_work,sizeof player_mesh_work);}
 /* Cumulative unweighted submissions augment caller-scoped actor work;
    the legacy GE-vs-CPU skin profile keeps its original categorization. */
@@ -283,6 +295,8 @@ void chars_ped_packet_profile(CharPedPacketProfile *out)
 {*out=ped_packet_window;ped_packet_window=(CharPedPacketProfile){0};}
 #define PED_PACKET_ADD(field,n) do {unsigned amount=(n);ped_packet_window.field+=amount;ped_packet_total.field+=amount;} while(0)
 static int ped_me_record(Chars *,int,float,float,float,float,int,float,float,const float *,float);
+static unsigned char_clut_blocks(const Chars *,unsigned);
+static unsigned image_clut_blocks(const unsigned char *,unsigned);
 #include "char_lod.inc"
 void chars_cpu_profile(unsigned out[5])
 {
@@ -1758,16 +1772,13 @@ static unsigned scrolling_wrap(const Chars *c,unsigned tex,float u,float v)
 }
 static void bind_tex_image_sampler(Chars *c,int t,unsigned wrap)
 {
-    const JgcTex *tx=c->tex+t;
-    sceGuClutLoad(32,chars_texture_address(c,tx,tx->off_clut));
     lod_bind_image(c,(unsigned)t);char_set_wrap(wrap);
 }
 static void bind_tex_image(Chars *c,int t)
 {bind_tex_image_sampler(c,t,char_model_wrap(c,(unsigned)t));}
 static void bind_tex_sampler(Chars *c,int t,unsigned wrap)
 {
-    JgcTex *tx = &c->tex[t];
-    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0); sceGuClutLoad(32, chars_texture_address(c,tx,tx->off_clut));
+    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
     sceGuTexMode(GU_PSM_T8, 0, 0, 1); lod_bind_image(c,(unsigned)t);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR); char_set_wrap(wrap);
 }
@@ -1791,9 +1802,9 @@ void chars_fade_begin(float opacity)
     fade_colour=alpha*0x010101u;fade_active=1;
 }
 void chars_fade_end(void){if(fade_active){fade_active=0;sceGuDisable(GU_BLEND);}}
-static void state_begin(void)
+static void state_begin(int bounded)
 {
-    if(shadow_receiver)shadow_receiver(1);
+    shadow_opaque_mode(bounded);
     sceGuEnable(GU_TEXTURE_2D); sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE);
     fade_blend(); sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_CULL_FACE); sceGuFrontFace(GU_CCW);   /* PLAY skaters are wound the other way round from the stage banks; their black outline hulls (no-UV strips, near-black diffuse) must show back faces only */
@@ -1858,6 +1869,10 @@ static int posed_actor_visible(const Chars *c,const JgcChar *ch,float mats[][16]
         ped_occlusion_tested++;
         if(ped_occlusion_query(ped_occlusion_context,center,extent)){ped_occlusion_hidden++;return 0;}
     }
+    if(player_mesh_bounds) {
+        memcpy(player_mesh_bounds[0],low,sizeof low);
+        memcpy(player_mesh_bounds[1],high,sizeof high);
+    }
     return 1;
 }
 int chars_actor_bounds(const Chars *c,int ci,const float base[16],float center[3],float extent[3])
@@ -1872,6 +1887,19 @@ int chars_actor_bounds(const Chars *c,int ci,const float base[16],float center[3
         if(!isfinite(extent[axis]) || !isfinite(center[axis]))return 0;
     }
     return 1;
+}
+/* A submitted worker packet uses the pose and root from its own completed
+   result. Its model's all-motion bounds also cover held visual packets. */
+static void shadow_motion_bounds(const Chars *c,int model,const float root[16])
+{
+    if(!shadow_bounds)return;
+    float center[3],extent[3],box[2][3];
+    if(!chars_actor_bounds(c,model,root,center,extent)){shadow_bounds(NULL);return;}
+    for(unsigned k=0;k<3;k++) {
+        box[0][k]=center[k]-extent[k];
+        box[1][k]=center[k]+extent[k];
+    }
+    shadow_bounds(box);
 }
 static int unposed_actor_visible(const Chars *c,unsigned ci,const float base[16])
 {
@@ -1989,9 +2017,16 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
             !g_pose && mi2<0 && overlay<0;
         if(!shared_math)render_math_scope_end(&math);
         pose_us+=render_clock()-started;posed_bones+=ch->nbones;posed_serial++;posed_serial_bones=ch->nbones;
+        float receiver_box[2][3];
+        int capture_receiver=shadow_bounds && !player_mesh_bounds;
+        if(capture_receiver)chars_player_mesh_capture_bounds(receiver_box);
         started=render_clock();int visible=posed_actor_visible(c,ch,mats,
             ped_packet_scope && !g_pose && !g_xf && mi2<0 && overlay<0);
         bounds_us+=render_clock()-started;
+        if(capture_receiver) {
+            chars_player_mesh_capture_bounds(NULL);
+            if(visible)shadow_bounds(receiver_box);
+        }
         if(!visible){render_math_scope_end(&math);actors_culled++;return;}
         unsigned char cross[CHAR_RENDER_MAX_BONES],outside[CHAR_RENDER_MAX_BONES];
         if(batch_planes)material_guard_codes(c,ch,mats,batch_planes,cross,outside);
@@ -2063,7 +2098,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     int ef=additive ? (int)(B->flags&0x1f1):0;
                     if(actor_layers && event_flags!=ef) {
                         event_flags=ef;
-                        if(shadow_receiver)shadow_receiver(!additive);
+                        if(additive){if(shadow_receiver)shadow_receiver(0);}else shadow_opaque_mode(1);
                         if(additive) {
                             static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
                                 GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
@@ -2105,7 +2140,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
         }
         if(!event_actor_material && actor_layers && event_flags>0) {
             fade_blend();sceGuEnable(GU_ALPHA_TEST);sceGuDepthMask(GU_FALSE);
-            if(shadow_receiver)shadow_receiver(1);
+            shadow_opaque_mode(1);
         }
         if(reuse){reuse->texture_on=texture_on;reuse->cull_on=cull_on;
             reuse->front_face=front_face;reuse->texture_setup=texture_setup;}
@@ -2119,7 +2154,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
 #include "char_actor_me.inc"
 void chars_draw_range(Chars *c, const float planes[6][4], int first, int last)
 {
-    state_begin(); cur_tex = -1;
+    state_begin(1); cur_tex = -1;
     for (int ci = first; ci <= last && ci < (int)c->h->n_chars; ci++) {
         JgcChar *ch = &c->chars[ci]; int vis = 1;
         for (int i = 0; i < 6 && vis; i++) if (planes[i][0]*ch->x + planes[i][1]*(ch->y + 10) + planes[i][2]*ch->z + planes[i][3] < -25.f) vis = 0;
@@ -2467,8 +2502,8 @@ void chars_draw_one(Chars *c, int ci, float x, float y, float z, float yaw, int 
     if (ci < 0 || ci >= (int)c->h->n_chars) return;
     JgcChar *ch = &c->chars[ci]; int nm = (int)ch->nmotions; int mi = nm > 0 ? ch->motion0 + ((motion % nm) + nm) % nm : -1;   /* nm == 0: rest pose (static banks such as the garage) */
     int scoped=actor_scope_bank==c && !event_actor_material;
-    if(scoped){if(!actor_scope_open){state_begin();cur_tex=-1;actor_scope_open=1;}else fade_blend();}
-    else {actor_scope_break();state_begin();cur_tex=-1;}
+    if(scoped){if(!actor_scope_open){state_begin(1);cur_tex=-1;actor_scope_open=1;}else fade_blend();}
+    else {actor_scope_break();state_begin(1);cur_tex=-1;}
     draw_posed(c, ci, x, y, z, yaw, mi, frame, -1, 0.f, 0.f, -1, 0.f, 0.f);
     if(!scoped)state_end();
 }
@@ -2487,7 +2522,7 @@ void chars_draw_one_blend(Chars *c, int ci, float x, float y, float z, float yaw
     int mi=nm>0 ? ch->motion0+((motion%nm)+nm)%nm : -1;
     int mi2=nm>0 && motion2>=0 ? (int)ch->motion0+motion2%nm : -1;
     int oi=nm>0 && overlay>=0 ? (int)ch->motion0+overlay%nm : -1;
-    actor_scope_break();state_begin(); cur_tex=-1;
+    actor_scope_break();state_begin(1); cur_tex=-1;
     draw_posed(c,ci,x,y,z,yaw,mi,frame,mi2,frame2,weight,oi,overlay_frame,overlay_weight); state_end();
 }
 /* draw with an explicit root matrix (row-major 4x4 as used by draw_posed): translate * rotations * scale, e.g. the police cordon effects */
@@ -2495,7 +2530,7 @@ void chars_draw_one_xf(Chars *c, int ci, const float *xf, int motion, float fram
 void chars_draw_one_rest(Chars *c,int ci,const float *xf)
 {
     if((unsigned)ci>=c->h->n_chars)return;
-    actor_scope_break();g_xf=xf;state_begin();cur_tex=-1;
+    actor_scope_break();g_xf=xf;state_begin(1);cur_tex=-1;
     draw_posed(c,ci,0,0,0,0,-1,0,-1,0,0,-1,0,0);
     state_end();g_xf=NULL;
 }
@@ -2513,7 +2548,7 @@ void chars_draw_pickup(Chars *c,int ci,const float xf[16],float frame,int rest)
     }
     if(actor_scope_bank!=c)chars_actor_scope_begin(c);
     if(!actor_scope_open) {
-        state_begin();cur_tex=-1;actor_scope_open=1;
+        state_begin(1);cur_tex=-1;actor_scope_open=1;
         pickup_state=(PoseBatchState){.texture_on=-1,.cull_on=-1,.front_face=-1};
     } else fade_blend();
     g_xf=xf;pickup_draw_active=1;
@@ -2529,7 +2564,7 @@ void chars_draw_one_xf_blend(Chars *c,int ci,const float *xf,int motion,float fr
     g_xf=0;
 }
 void chars_pose_batch_begin(Chars *c)
-{actor_scope_break();state_begin();cur_tex=-1;pose_batch_bank=c;
+{actor_scope_break();state_begin(1);cur_tex=-1;pose_batch_bank=c;
  pose_batch_state=(PoseBatchState){.texture_on=-1,.cull_on=-1,.front_face=-1};}
 void chars_pose_batch_end(void)
 {state_end();pose_batch_bank=NULL;cur_tex=-1;}

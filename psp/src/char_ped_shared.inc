@@ -217,9 +217,10 @@ static PedNativePlan *ped_native_plan(Chars *c,unsigned ci)
         PedMeMaterial *m=materials+i;memset(m,0,sizeof *m);if(groups[i].flags&4)continue;
         unsigned ti=groups[i].tex;const JgcTex *t=c->tex+ti;
         m->palette=chars_texture_address(c,t,t->off_clut);m->wrap=char_wrap_ge(char_model_wrap(c,ti));
+        m->clut_blocks[0]=m->clut_blocks[1]=char_clut_blocks(c,ti);
         for(unsigned k=0;k<2;k++){m->pixels[k]=chars_texture_address(c,t,t->off_pix);m->width[k]=t->w;m->height[k]=t->h;}
         const LodTexture *lod=lod_texture_slot(c,ti);
-        if(lod && lod->bank==c){m->pixels[1]=lod_pixels+lod->page*256;m->width[1]=lod->w;m->height[1]=lod->h;}
+        if(lod && lod->bank==c){m->pixels[1]=lod_pixels+lod->page*256;m->width[1]=lod->w;m->height[1]=lod->h;m->clut_blocks[1]=lod->clut_blocks;}
     }
 #ifdef __PSP__
     sceKernelDcacheWritebackRange(blob,(p.bytes+63)&~63u);

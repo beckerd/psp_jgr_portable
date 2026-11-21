@@ -1,4 +1,5 @@
 #include "savings_probe.h"
+#include "view_probe.h"
 /* The world owns depth until resolve; HUD 3D passes start with fresh depth.
    Reuse that dead buffer as the resolve source. No third framebuffer, heap
    allocation, texture eviction, CPU readback, or additional frame fence.
@@ -20,6 +21,7 @@ void gfx_world_begin(int enabled)
        Keep that reference build native rather than overwrite texture pins. */
     unsigned q=enabled && JGR_COLOR_16BIT ? world_quarters:4;
     unsigned probe=savings_probe_world_quarters();
+    if(view_probe_mode()==VIEW_HALF_VIEWPORT)probe=2;
     world_probe_viewport=enabled && probe<4;
     if(world_probe_viewport)q=probe;
     world_width=SCR_W*q/4;world_height=SCR_H*q/4;

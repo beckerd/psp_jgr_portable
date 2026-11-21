@@ -118,6 +118,11 @@ int main(void){
             '-DJGR_SAVINGS_PROBE=1', '-DJGR_FPS_LOGGING=1',
             '-DJGR_CITY_TIMING=1', '-DJGR_DIAGNOSTICS=0'])
 
+    def test_view_diagnostic_city_filters_restore_the_held_view(self):
+        from psp.tests.test_render_batching import RenderBatchingTests
+        RenderBatchingTests.fixture(self, 'stage_savings', [], defines=[
+            '-DJGR_VIEW_DIAGNOSTIC=1', '-DJGR_DIAGNOSTICS=0', '-DJGR_FPS_LOGGING=0'])
+
     def test_analysis_pairs_repeats_and_rejects_bad_evidence(self):
         from tools.analyze_savings_probe import analyze
         rows = ['JGR_SAVINGS version=1 build=fixture stage=2',

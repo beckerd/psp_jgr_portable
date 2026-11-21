@@ -10,8 +10,8 @@ static unsigned occlusion_cases,occlusion_draws,reused_cases,fresh_cases,reused_
 static void match_prepared(const StagePreparedDraw *old)
 {
     assert(stage_prepared.ready && stage_prepared.pending);
-    assert(!memcmp(old->objects,stage_prepared.objects,sizeof old->objects));
-    assert(!memcmp(old->batches,stage_prepared.batches,sizeof old->batches));
+    assert(!memcmp(old->masks,stage_prepared.masks,sizeof old->masks));
+    assert(old->batch_capacity==stage_prepared.batch_capacity);
     assert(old->cone_count==stage_prepared.cone_count);
     for(unsigned i=0;i<old->cone_count;i++) {
         const StageOcclusionCone *a=old->cones+i,*b=stage_prepared.cones+i;
@@ -106,7 +106,7 @@ static void threshold_checks(void)
             visibility_early_boxes=early;geometry_occlusion=mode;
             objects[0].n_batch=sizes[k];batches[0].n_idx=indices[t];
             visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
-            compare_occlusion(&s,planes,clip,0,NULL);assert(stage_prepared.objects[2]<0);
+            compare_occlusion(&s,planes,clip,0,NULL);assert(stage_prepared.masks[2]<0);
         }
     visibility_owner=NULL;stage_prepared_forget();geometry_occlusion=1;
 }

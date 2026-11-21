@@ -27,14 +27,25 @@ class GameplayMeLifecycleTests(unittest.TestCase):
         stub = r'''
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
+#define JGR_LEVEL_SHADOWS 1
+typedef struct {const char *name;} Record;
 typedef struct {
     int me_visual_enabled, me_visual_prepared, campaign_error, result_scene;
     struct {int phase;} ms;
-    int scene;
+    int scene,shadows;
+    const Record *mrec;
 } Level;
 static int loading_active, required_ready, allocation_fails;
 static unsigned heap, attempts, budget, logs, poses, closed, pose_closed;
 static unsigned resident_bytes;
+static unsigned shadow_reserves,shadow_trims;
+static void shadow_frame_reserve(int *owner)
+{
+    assert(required_ready && !*owner && heap>=169664);
+    *owner=1;heap-=169664;shadow_reserves++;
+}
+static void shadow_frame_trim(int *owner){*owner=0;shadow_trims++;}
 static int sceneplay_resident(const int *s){return *s;}
 static struct Heap {int fordblks;} mallinfo(void){return (struct Heap){(int)heap};}
 static void chars_pose_async_open(void)
@@ -54,7 +65,8 @@ static void runtime_log(const char *fmt,...){(void)fmt;logs++;}
         fixture = r'''
 int main(void)
 {
-    Level level={.me_visual_enabled=1,.scene=1};
+    const Record shockers={"S1M02"},gum={"S1M11"};
+    Level level={.me_visual_enabled=1,.scene=1,.mrec=&shockers};
     heap=164312;loading_active=1;
     for(int i=0;i<100;i++)level_prepare_visual_pipeline(&level);
     assert(!attempts && !poses && !level.me_visual_prepared);
@@ -91,6 +103,14 @@ int main(void)
     level_prepare_visual_pipeline(&level);assert(attempts==3);
     level.ms.phase=0;level.result_scene=1;
     level_prepare_visual_pipeline(&level);assert(attempts==3);
+    assert(!shadow_reserves && shadow_trims==3);
+    level.mrec=&gum;level.result_scene=0;heap=459896;
+    level_prepare_visual_pipeline(&level);
+    assert(level.shadows && shadow_reserves==1 && attempts==4 && budget==134632);
+    assert(resident_bytes==budget && heap==128u*1024u);
+    level_prepare_visual_pipeline(&level);assert(shadow_reserves==1);
+    level_retire_visual_pipeline(&level);
+    assert(!level.shadows && shadow_trims==4);
     puts("gameplay ME lifecycle checks passed");
 }
 '''
@@ -113,6 +133,8 @@ int main(void)
         # that actual required resources precede it, or that borrowers retire.
         self.assertNotIn('level_prepare_visual_pipeline(', function('level_load'))
         self.assertNotIn('chars_me_pipeline_open(', function('level_load'))
+        prepare = function('level_prepare_visual_pipeline')
+        self.assertLess(prepare.index('shadow_frame_reserve('), prepare.index('chars_pose_async_open('))
         ready = SOURCE.index('if(audio_ready && !level_prepare_gameplay_resources(&L))')
         traffic = SOURCE.index('traffic_load_models(&L);', ready)
         visual = SOURCE.index('level_prepare_visual_pipeline(&L);', ready)

@@ -17,6 +17,9 @@ static void shadow_test_clear(unsigned);
 #ifndef JGR_SHADOW_SOURCE_PROXY
 #define JGR_SHADOW_SOURCE_PROXY 0
 #endif
+#ifndef JGR_SHADOW_TWELVE_PIECES
+#define JGR_SHADOW_TWELVE_PIECES 0
+#endif
 #ifndef SUB
 #define SUB 4
 #endif
@@ -237,7 +240,7 @@ int main(int argc,char **argv) {
    else {unsigned d=0;for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)d+=shaded[y][x]!=expected[y][x];
     if(d>worst)worst=d;if(d)changed++;differences+=d;if(d>(animated?0u:40u)||(animated&&memcmp(expected_stencil,stencil,sizeof stencil))){fprintf(stderr,"shadow difference trial=%u pixels=%u exact_stencil=%d\n",trial,d,!memcmp(expected_stencil,stencil,sizeof stencil));return 1;}}
   }
-  if(animated && JGR_SHADOW_SOURCE_PROXY) {
+  if(animated && (JGR_SHADOW_SOURCE_PROXY || JGR_SHADOW_TWELVE_PIECES)) {
       cast_five(&s,&bank,trial,root,view,light);
       if(result.nv>peak_vertices)peak_vertices=result.nv;
       if(result.ni>peak_indices)peak_indices=result.ni;
@@ -248,10 +251,17 @@ int main(int argc,char **argv) {
  if(!animated)assert(clipped[1]<clipped[0]*.75 && bytes[1]<bytes[0]);
  else {
      assert(draws[1]<draws[0]);
+     const char *shape=s.proxy?"reduced":"original";
+     if(s.proxy && JGR_SHADOW_TWELVE_PIECES)shape="twelve";
      printf("Animated %s batch draws=%llu->%llu\n",
-            s.proxy?"reduced":"original",(unsigned long long)draws[0],(unsigned long long)draws[1]);
-     if(JGR_SHADOW_SOURCE_PROXY)printf("Five-caster high water vertices=%u/%u indices=%u/%u ranges=%u/%u\n",
-         peak_vertices,SHADOW_FRAME_VERTICES,peak_indices,SHADOW_FRAME_INDICES,peak_ranges,SHADOW_FRAME_PACKETS);
+            shape,(unsigned long long)draws[0],(unsigned long long)draws[1]);
+     if(JGR_SHADOW_SOURCE_PROXY || JGR_SHADOW_TWELVE_PIECES) {
+         assert(peak_vertices>0 && peak_vertices<=SHADOW_FRAME_VERTICES);
+         assert(peak_indices>0 && peak_indices<=SHADOW_FRAME_INDICES);
+         assert(peak_ranges>0 && peak_ranges<=SHADOW_FRAME_PACKETS);
+         printf("Five-caster high water vertices=%u/%u indices=%u/%u ranges=%u/%u\n",
+             peak_vertices,SHADOW_FRAME_VERTICES,peak_indices,SHADOW_FRAME_INDICES,peak_ranges,SHADOW_FRAME_PACKETS);
+     }
  }
  printf("Player shadow checks passed: frames=%u changed=%u pixels=%llu worst=%u clipped=%llu/%llu bytes=%llu/%llu\n",cases,changed,(unsigned long long)differences,worst,(unsigned long long)clipped[0],(unsigned long long)clipped[1],(unsigned long long)bytes[0],(unsigned long long)bytes[1]);
  if(animated)free(bank.base);level_shadow_free(&s);return 0;

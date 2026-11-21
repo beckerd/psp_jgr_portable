@@ -4,6 +4,7 @@
 #include <string.h>
 #include <limits.h>
 #include "fps_profile.h"
+#include "fps_counter.h"
 #include "fps_player_scope.h"
 #include "fps_player_detail.h"
 #include "fps_render_detail.h"
@@ -12,11 +13,15 @@
 #include "level_shadow_draw.h"
 #include "shadow_frame.h"
 static ShadowFrameStats shadow_frame_work={.submitted=12,.ready=9,.late=3,.ready_by_refresh=8,.max_ready_age=3,
+    .partition_requested=4,.partition_admitted=2,.partition_ready=1,
     .city_submitted=4,.city_ready=3,.city_ready_by_refresh=3,.city_blank=1,.city_filtered=5,
     .actor_submitted=7,.actor_ready=6,.actor_ready_by_refresh=5,.actor_blank=2,
     .actor_draw_age0=4,.actor_draw_age1=3,.actor_draw_age2plus=2,.actor_draw_max_age=5};
 void shadow_frame_stats(ShadowFrameStats *out){*out=shadow_frame_work;}
 static char output[32768];static unsigned used,clock_reads,snapshots;
+static FpsMissionPacing motion_pacing;
+void fps_take_motion_pacing(FpsMissionPacing out)
+{memcpy(out,motion_pacing,sizeof motion_pacing);memset(motion_pacing,0,sizeof motion_pacing);}
 static LevelShadowProfile shadow_work;static unsigned shadow_snapshots;
 void level_shadow_draw_profile(LevelShadowProfile *out)
 {*out=shadow_work;memset(&shadow_work,0,sizeof shadow_work);shadow_snapshots++;}
@@ -101,7 +106,30 @@ int main(void)
 #endif
     assert(!runtime_verbose);runtime_log_deferred=1;runtime_log("gameplay event\n");
     assert(!used && !snapshots && !clock_reads);
+    FpsPlayerPosition idle={0,0,0,1},skater={0,0,1,1},absent={0};
+    assert(!fps_motion_interval(motion_pacing,absent,idle,100));
+    fps_motion_interval(motion_pacing,idle,idle,2);
+    fps_motion_interval(motion_pacing,idle,skater,3);
+    FpsMotionPacing *moving=fps_motion_interval(motion_pacing,skater,idle,4);
+    assert(moving==&motion_pacing[FPS_MOTION_GUM_THIRD][1]);
+    FpsPlayerPosition first={0,0,1,FPS_MOTION_SHIBUYA_FIRST};
+    assert(!fps_motion_interval(motion_pacing,skater,first,3));
+    FpsPlayerPosition grounded=first;
+    first.y=36.358261f;grounded.y=36.358257f;
+    assert(fps_motion_interval(motion_pacing,first,grounded,2)==&motion_pacing[FPS_MOTION_SHIBUYA_FIRST][0]);
+    FpsPlayerPosition airborne=grounded;airborne.y+=1;
+    assert(fps_motion_interval(motion_pacing,grounded,airborne,3)==&motion_pacing[FPS_MOTION_SHIBUYA_FIRST][1]);
+    moving->samples=2;moving->before_fence_us=54000;moving->fence_wait_us=12000;
+    motion_pacing[FPS_MOTION_SHIBUYA_FIRST][1].shadow[1]=(FpsShadowPacing){2,72000,2000,4000,7000,3000,2400};
+    gum_shadow_record(5,SHADOW_DRAWN_SKATER,0);
     char batch[LOG_BATCH_SIZE];log_batch=batch;runtime_log_checkpoint("pause");
+    assert(strstr(output,"motion=still frames=1 vblanks=2 two=1 three=0 four_plus=0"));
+    assert(strstr(output,"motion=moving frames=2 vblanks=7 two=0 three=1 four_plus=1"));
+    assert(strstr(output,"SHIBUYA_FRAME_PACING reason=pause mission=S1M01 set=0 motion=still frames=1"));
+    assert(strstr(output,"motion=moving samples=2 avg_before_ge_fence_us=27000 avg_ge_fence_wait_us=6000"));
+    assert(strstr(output,"TUTORIAL_SHADOW_JOBS reason=pause requested=4 admitted=2 completed=1"));
+    assert(strstr(output,"SHIBUYA_SHADOW_WORKER reason=pause city_submitted="));
+    assert(strstr(output,"SHIBUYA_SHADOW_PACING reason=pause motion=moving missed_30=1 samples=2 before_fence_us=36000 fence_wait_us=1000 shadow_cpu_us=2000 world_tri=3500 receiver_tri=1500 retained_city_vertices=1200"));
     assert(strstr(output,"gameplay event\n") && strstr(output,"frames=124"));
     assert(strstr(output,"cpu_scopes=0 city_samples=0") && snapshots==7);
     assert(strstr(output,"SHADOW_ME reason=pause submitted=12 ready=9 late=3"));

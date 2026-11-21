@@ -15,7 +15,7 @@ static void prepare_visibility_reference(const Stage *s,const float visible[6][4
         if(sky || !stage_render_object(s,o)){objects[i]=-1;continue;}
         objects[i]=clip_math_sphere_visible(&p,o,o->r) ? 0:-1;spheres++;
         if(objects[i]<0)continue;
-        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<stage_prepared.batch_capacity;b++) {
             batches[b]=0;
             if(s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
                 const StageBatchBound *q=s->batch_bounds+b;
@@ -29,7 +29,7 @@ static void prepare_visibility_reference(const Stage *s,const float visible[6][4
         const JgsObj *o=s->obj+i;
         objects[i]=(signed char)clip_math_sphere_mask(&p,o,o->r);spheres++;
         if(objects[i]<0)continue;
-        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<stage_prepared.batch_capacity;b++) {
             if(batches[b]<0)continue;
             batches[b]=objects[i];
             if(objects[i] && s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f) {
@@ -50,7 +50,7 @@ static void stage_prepare_visible_list_reference(const Stage *s)
     stage_prepared.visible_count=stage_prepared.visible_valid=0;
     if(!visible_list_enabled || s->h->n_obj>STAGE_VISIBILITY_CACHE)return;
     unsigned count=0;
-    for(unsigned i=0;i<s->h->n_obj;i++)if(stage_prepared.objects[i]>=0) {
+    for(unsigned i=0;i<s->h->n_obj;i++)if(stage_prepared.masks[i]>=0) {
         if(count==STAGE_VISIBLE_OBJECTS)return;
         stage_prepared.visible_objects[count++]=(unsigned short)i;
     }
@@ -264,11 +264,10 @@ void stage_prepare_draw_reference(Stage *s,const float visible[6][4],const float
     {CITY_SCOPE(s,CITY_SOURCE);stage_render_prepare(s);}
     /* Unused and source-rejected entries are explicitly invalid, including
        batches beyond a culled object. A published blocker must be submitted. */
-    memset(stage_prepared.objects,-1,sizeof stage_prepared.objects);
-    memset(stage_prepared.batches,-1,sizeof stage_prepared.batches);
-    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility_reference(s,visible,stage_prepared.guard,stage_prepared.objects,stage_prepared.batches);}
-    if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail_reference(s,visible,clip,stage_prepared.objects,STAGE_VISIBILITY_CACHE,
-        stage_prepared.batches,STAGE_VISIBILITY_CACHE);}
+    stage_reset_masks(s);
+    {CITY_SCOPE(s,CITY_FRUSTUM);prepare_visibility_reference(s,visible,stage_prepared.guard,stage_prepared.masks,stage_batch_masks());}
+    if(cullmode==0){CITY_SCOPE(s,CITY_OCCLUSION);stage_visibility_apply_detail_reference(s,visible,clip,stage_prepared.masks,stage_object_mask_capacity(&stage_prepared),
+        stage_batch_masks(),stage_prepared.batch_capacity);}
     {CITY_SCOPE(s,CITY_TRAVERSAL);stage_prepare_visible_list_reference(s);}
     stage_prepared.building=0;stage_prepared.ready=1;
 }

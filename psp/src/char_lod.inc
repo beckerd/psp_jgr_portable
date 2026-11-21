@@ -6,7 +6,8 @@
 typedef struct {
     const Chars *bank;
     unsigned texture;
-    unsigned short page,pages,w,h;
+    unsigned char page,pages,clut_blocks;
+    unsigned short w,h;
 } LodTexture;
 static unsigned char lod_pixels[LOD_TEXTURE_PAGES*256] __attribute__((aligned(64)));
 static unsigned char lod_pages[LOD_TEXTURE_PAGES];
@@ -89,7 +90,9 @@ static void prepare_lod_texture(Chars *c,unsigned texture)
 #ifdef __PSP__
     sceKernelDcacheWritebackRange(dest,pages*256);
 #endif
-    *slot=(LodTexture){c,texture,first,pages,w,h};
+    /* The area filter can select a palette entry absent from the original. */
+    *slot=(LodTexture){.bank=c,.texture=texture,.page=first,.pages=pages,
+        .clut_blocks=image_clut_blocks(dest,w*h),.w=w,.h=h};
 }
 void chars_prepare_lod(Chars *c,int model)
 {
@@ -108,10 +111,12 @@ static void lod_bind_image(Chars *c,unsigned texture)
     const JgcTex *t=c->tex+texture;
     LodTexture *mip=lod_level ? lod_texture_slot(c,texture):NULL;
     if(mip && mip->bank==c) {
+        sceGuClutLoad(mip->clut_blocks,chars_texture_address(c,t,t->off_clut));
         sceGuTexImage(0,mip->w,mip->h,mip->w,lod_pixels+mip->page*256);
         lod_profile.texture_binds++;lod_profile.source_texels+=t->w*t->h;
         lod_profile.lod_texels+=mip->w*mip->h;
     } else {
+        sceGuClutLoad(char_clut_blocks(c,texture),chars_texture_address(c,t,t->off_clut));
         sceGuTexImage(0,t->w,t->h,t->w,chars_texture_address(c,t,t->off_pix));
         if(lod_level && t->w>32 && t->h>16)lod_profile.texture_fallbacks++;
     }

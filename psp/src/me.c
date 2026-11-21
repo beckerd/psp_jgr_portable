@@ -19,7 +19,7 @@ static struct {
     {JGR_ME_MAGIC0,JGR_ME_MAGIC1,JGR_ME_MAGIC2,JGR_ME_MAGIC3},NULL,sizeof(JgrMeShared)
 };
 static MeProfile profile;
-static int module=-1,online;
+static int module=-1,module_stopped,online;
 static volatile int suspended,resume_pending,exiting;
 static char boot_log[2048];
 static unsigned boot_log_used,boot_log_dropped;
@@ -231,11 +231,20 @@ int me_shutdown(void)
     int fenced=me_stop();
     if(module>=0) {
         int status=0;
-        /* module_stop synchronously resets ME and terminates its watcher,
-           even if the uncached stop acknowledgement failed. */
-        if(sceKernelStopModule(module,0,NULL,&status,NULL)>=0) {
-            fenced=1;sceKernelUnloadModule(module);module=-1;
+        /* Reset alone does not unregister the kernel power-event handler.
+           Keep the PRX resident if its stop hook could not detach it. */
+        if(!module_stopped) {
+            int stopped=sceKernelStopModule(module,0,NULL,&status,NULL);
+            module_stopped=stopped>=0 && status==0;
+            if(!module_stopped)me_boot_log("EXIT_RETAINED",stopped,status);
         }
+        if(module_stopped) {
+            int unloaded=sceKernelUnloadModule(module);
+            fenced=1;
+            if(unloaded>=0){module=-1;module_stopped=0;}
+            me_boot_log("EXIT_UNLOAD",unloaded,status);
+        }
+        me_boot_log_flush();
     }
     return fenced;
 }

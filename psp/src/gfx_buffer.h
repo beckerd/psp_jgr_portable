@@ -11,4 +11,6 @@
 #define GFX_BUFFER_HEIGHT 272
 #define GFX_COLOR_BYTES (JGR_COLOR_16BIT ? 2u:4u)
 #define GFX_DISPLAY_OFFSET (GFX_BUFFER_WIDTH*GFX_BUFFER_HEIGHT*GFX_COLOR_BYTES)
+/* Byte offset of the render target in EDRAM, including after a buffer swap. */
+unsigned gfx_draw_buffer_offset(void);
 #endif

@@ -161,10 +161,16 @@ unknown readings are preserved. Setup and game logs record before/after values
 and setter results only at these lifecycle points. These are Sony API reports,
 not frequency measurements; firmware PLL overrides may still report 333 MHz.
 
-The application bundle is version 2; asset layout 2 and the expected asset
-bytes are unchanged. Prepared 1.0.1 assets remain compatible. Use the matching
-`Prepare 1.0.2.html` for a fresh installation; the 1.0.1 preparer cannot read
-this application bundle.
+The version 2 application bundle uses asset layout 2. Use the matching
+`Prepare 1.0.2.html` for a fresh installation. Updating an existing installation
+to shared character animations requires the new `chars_roster.bin` and its
+matching manifest. Both the desktop and PSP converters build this archive from
+`chars_compact.jgc` and `playerlight.bin`.
+
+The roster stores one copy of each identical animation key sequence and bone
+channel table. At level entry the game reads the ranges used by the selected
+characters into their resident motion bank. The normal pose sampler reads those
+arrays directly throughout gameplay.
 
 The game's static storage remains resident while the converter runs.
 `data/log/startup-module.log` records module results and free memory before
@@ -223,6 +229,35 @@ Then run `audit_build.py --build psp --release --out /path/to/audit.json` (suppl
 `--nm /path/to/psp-nm` if the SDK is not on PATH). In addition to the ordinary
 artifact checks, this rejects active capture flags and linked performance
 collectors, including Grind/gang timing and the Triangle benchmark.
+
+### Triangle view diagnostic
+
+Build with `gmake -C psp -j8 view-diagnostic` using the same PSP SDK as the release.
+The packaged game is `build/view-diagnostic/psp/EBOOT.PBP`. It uses the current
+prepared assets. The build keeps its own objects, installer and artwork.
+
+Press **Triangle** while playing a mission to capture the last rendered camera.
+You can press it while skating. The report includes up to 30 ordinary frames
+before the press so you can compare moving play with the initial fixed view.
+The sweep holds steering and the mission countdown. Actors, traffic and audio
+continue running during the rendering trials. Triangle stops the sweep, Start
+returns to the mission's pause menu, and a sector or scene change ends the test.
+
+Allow about 80–120 seconds at 30–20 FPS. The game tries 28 switches in both
+orders and measures normal frames before and after each trial. The switches
+cover city geometry and props, shadow casters and receiving passes, player and
+NPC models, traffic, graffiti, effects, the HUD and the audio mixer. Three
+additional comparisons within those 28 hold the main gameplay update, reduce
+the world viewport and suppress the tested draws together.
+
+Afterward, press **Square** to page forward or **Circle** to page back through
+the pre-trigger sample and each switch on the PSP. Each complete run saves its frame counts,
+timings and comparisons to `data/log/view_NNN.txt` inside the game folder.
+Interrupted runs save the blocks collected so far and their completion status.
+The summary credits a component with reaching 30 only when both passes improve
+by at least 1.5 FPS over both adjacent normal blocks and each pass averages
+at least 29 FPS with at least 15 of 16 frames presented in two refreshes.
+Disabling a whole component measures its potential contribution in that view.
 
 The default build also disables those diagnostics. Holding Select for three
 seconds still toggles the optional FPS/status overlay; it is closed by default.
@@ -527,7 +562,7 @@ for comparison builds.
 
 The focused Grind diagnostic includes an isolated `hide_shadows` step in place of the former far-city batching comparison. The saved capture names identify each mode; normal gameplay uses the optimized shadow path. Emulator comparisons validate rendering, while physical PSP captures remain necessary for timing claims.
 
-Gameplay now derives 10 animated shadow pieces per character from the installed PLAY proxies (9 for Combo, retaining his boombox). The visible characters and installed asset pack are unchanged. Compatible pieces share indexed draw submissions, with a stencil-headroom check preserving the original draw order whenever merging could change overlap results. See `level_shadows.txt` for the proxy mapping, clipping behavior and validation.
+All 16 gameplay skaters use 12 animated shadow pieces, including when they appear as rivals. Each keeps the original six leg and skate meshes. The loader combines them with upper-body shapes from the installed shadow banks. Combo retains two separate upper-left-arm pieces to accommodate his different right-arm geometry. See `level_shadows.txt` for the grouping, clipping and validation.
 
 The PSP checks the cache's version, content checksum, source geometry, placement transforms and lighting once on load. A missing, incompatible or unallocatable cache uses the ordinary renderer. It never generates this cache on the PSP. The prepared image replaces the original full vertex allocation and avoids the generic sign instance/bone-bounds caches. The existing two-job ME pool can prepare the largest visible animated pieces early; a late job uses the current CPU pose without waiting. GE buffers remain resident, and animated updates occur after the previous frame's GE fence.
 

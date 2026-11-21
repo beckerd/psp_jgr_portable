@@ -43,7 +43,9 @@ int main(void)
     unsigned checks=0,mask_checks=0;
     for(unsigned which=0;which<8;which++) {
         float p[16];projection(p,which);ShadowClip c,old;
-        shadow_clip_setup(&c,p);reference_shadow_clip_setup(&old,p);assert(!memcmp(&c,&old,sizeof c));
+        shadow_clip_setup(&c,p);reference_shadow_clip_setup(&old,p);
+        assert(!memcmp(c.p,old.p,sizeof c.p) && !memcmp(c.far_center,old.far_center,sizeof c.far_center));
+        assert(c.perspective==!(which&4));
         for(unsigned plane=0;plane<6;plane++)for(unsigned offset=0;offset<3;offset++) {
             float triangle[3][3]={{-2,-2,-6},{2,-2,-6},{0,2,-6}};
             unsigned axis=0;for(unsigned k=1;k<3;k++)if(fabsf(c.p[plane][k])>fabsf(c.p[plane][axis]))axis=k;

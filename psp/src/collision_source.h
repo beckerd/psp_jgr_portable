@@ -307,8 +307,9 @@ static int source_walk_next(ColWalk *w)
     }
     for(;;) {
         if(w->at<w->pend) {
-            if(!w->c->items)return col_grid_index(w->c,w->at++);
             int id=col_grid_index(w->c,w->at);
+            if(col_parked_absent(w->c,id)){w->at++;continue;}
+            if(!w->c->items){w->at++;return id;}
             if(!w->item_patch || (unsigned)id<w->item_patch->first ||
                (unsigned)id>=w->item_patch->first+w->item_patch->count) {
                 w->item_patch=item_find(w->c->items,id,&w->item_profile);

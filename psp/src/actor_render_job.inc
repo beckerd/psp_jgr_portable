@@ -85,7 +85,7 @@ int actor_render_step(ActorMeJob *j)
             if(cull && face!=j->face){actor_command(j,e,0x9b,face);j->face=face;}
             if(texture && b->tex!=j->last_texture) {
                 uintptr_t p=(uintptr_t)b->palette,v=(uintptr_t)b->pixels;j->last_texture=b->tex;
-                actor_command(j,e,0xb0,p);actor_command(j,e,0xb1,(p>>8)&0xf0000);actor_command(j,e,0xc4,32);
+                actor_command(j,e,0xb0,p);actor_command(j,e,0xb1,(p>>8)&0xf0000);actor_command(j,e,0xc4,b->clut_blocks);
                 actor_command(j,e,0xa0,v);actor_command(j,e,0xa8,((v>>8)&0xf0000)|b->width);
                 actor_command(j,e,0xb8,(31u-__builtin_clz(b->width))|((31u-__builtin_clz(b->height))<<8));
                 actor_command(j,e,0xc7,b->wrap);actor_command(j,e,0xcb,0);

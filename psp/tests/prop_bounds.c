@@ -69,7 +69,7 @@ static void check_scene(ShibuyaGates *g,CityOpenings *h)
             unsigned start=preparation_profile.built_bones+preparation_profile.reused_bones;
             const float eye[3]={868.217834f,67.856583f,-961.877991f},forward[3]={.208650f,0,.973595f};
             for(unsigned pass=0;pass<2;pass++) {
-                if(mode){shibuya_gates_draw(g,eye,forward,planes,(int)pass);city_openings_draw(h,eye,forward,planes,NULL,(int)pass);}
+                if(mode){shibuya_gates_draw(g,eye,forward,planes,NULL,(int)pass);city_openings_draw(h,eye,forward,planes,NULL,(int)pass);}
                 else {shibuya_gates_draw_reference(g,eye,forward,planes,(int)pass);city_openings_draw_reference(h,eye,forward,planes,(int)pass);}
             }
             chars_prop_work_scope(0);
@@ -102,6 +102,34 @@ static void check_unknown(void)
     c.chars[0].nbones=1;root[12]=1;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
     root[12]=0;f.vertices[0].x=INFINITY;chars_bind_bound_prepare(&c,0,root,&b);assert(!b.valid);
 }
+static void check_shibuya_task_views(ShibuyaGates *g,CityOpenings *h)
+{
+    /* Isolate each live owner under a frustum that contains the whole city. */
+    const float planes[6][4]={{1,0,0,10000},{-1,0,0,10000},{0,1,0,10000},{0,-1,0,10000},{0,0,1,10000},{0,0,-1,10000}};
+    const float forward[3]={0,0,1};
+    const struct {float side,forward;int valid,visible;} views[]={
+        {0,110,1,1}, {0,2100,1,0}, {40,0,1,0}, {0,2100,0,1}
+    };
+    for(unsigned i=0;i<6;i++)g->barriers[i].active=i==0;
+    for(unsigned i=0;i<8;i++)h->objects[i].active=i==0;
+    h->objects[0].state=(OpeningState){.phase=1,.mirror=1};
+    for(unsigned door=0;door<2;door++){
+        const float *p=door ? h->placements[0].position:barrier_placements[0].position;
+        for(unsigned trial=0;trial<sizeof views/sizeof *views;trial++){
+            float eye[3]={p[0]-views[trial].side,p[1],p[2]-views[trial].forward};
+            ObjectView view={.valid=views[trial].valid,.fz=1,.horizontal=1,.tangent=.8f,
+                .cx=eye[0],.cz=eye[2]+800,.radius2=1200.f*1200.f,.pickup_back=26};
+            memcpy(view.eye,eye,sizeof eye);
+            record_reset();chars_frame_begin();
+            for(int pass=0;pass<2;pass++){
+                if(door)city_openings_draw(h,eye,forward,planes,&view,pass);
+                else shibuya_gates_draw(g,eye,forward,planes,&view,pass);
+            }
+            chars_frame_end();
+            assert((draw_calls>0)==views[trial].visible);
+        }
+    }
+}
 int main(int argc,char **argv)
 {
     check_unknown();if(argc==1){puts("prop bounds checks passed (no real asset fixtures)");return 0;}assert(argc==7);
@@ -130,6 +158,7 @@ int main(int argc,char **argv)
         }
     }
     check_scene(g,h);assert(rejected && candidate_bones<reference_bones);
+    check_shibuya_task_views(g,h);
     forget_packets(&g->model);forget_packets(&h->models);forget_preparation(&g->model);forget_preparation(&h->models);
     free(g->model.base);free(h->models.base);free(h->motion_image);free(g);free(h);
     printf("prop bounds checks passed frames=%u rejected=%u prepared_bones=%u->%u; animated/mirrored/unknown cases preserve geometry and state\n",cases,rejected,reference_bones,candidate_bones);return 0;

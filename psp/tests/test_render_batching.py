@@ -65,8 +65,15 @@ class RenderBatchingTests(unittest.TestCase):
                 partial = partial.replace(needle,
                     '    current_calls++;current_grouped+=groups!=NULL;'
                     'current_plain+=groups==NULL;current_live+=direct.live_spans!=0;\n' + needle)
+                needle = 'emitted=stage_clip_keep_fan(&fans,clipped+used,emitted);'
+                self.assertEqual(partial.count(needle), 1)
+                partial = partial.replace(needle,
+                    'JgsVert full[27];unsigned full_vectors=0;'
+                    'unsigned expected=skyclip_triangle_inner(tri,planes,full,&full_vectors);'
+                    'assert(emitted==expected && !memcmp(clipped+used,full,expected*sizeof *full));'
+                    'assert(vectors<=full_vectors);current_saved_planes+=full_vectors-vectors;\n' + needle)
                 (tmp / 'stage_partial_draw.inc').write_text(
-                    'static unsigned current_calls,current_grouped,current_plain,current_live;\n' + partial)
+                    'static unsigned current_calls,current_grouped,current_plain,current_live,current_saved_planes;\n' + partial)
                 (tmp / 'stage.c').write_text((ROOT / 'psp/src/stage.c').read_text())
             if name == 'stage_prepare':
                 # Compare identical current-frame inputs to the frozen old
@@ -221,6 +228,9 @@ static void *native_test_calloc(size_t count,size_t bytes)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             self.assertIn('checks passed', ran.stdout)
             print(ran.stdout.strip())
+
+    def test_fragmented_pause_banks_preserve_each_draw_batch(self):
+        self.fixture('char_storage_pages', [])
 
     def test_authored_city_mips_lossless_storage_and_sampler(self):
         if not os.environ.get('JGR_TEST_ASSETS'):

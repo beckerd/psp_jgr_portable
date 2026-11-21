@@ -9,6 +9,22 @@ from audio_test_support import command
 ROOT = Path(__file__).resolve().parents[2]
 
 class AudioMeRetryTests(unittest.TestCase):
+    def test_decode_completion_and_cancellation(self):
+        with tempfile.TemporaryDirectory(prefix='jgr-decode-wait-') as tmp:
+            exe = Path(tmp) / 'decode-wait'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Werror', '-Ipsp/tests/audio_stubs',
+                            'psp/tests/audio_decode_wait.c', '-o', str(exe)], cwd=ROOT, check=True)
+            subprocess.run([str(exe)], check=True)
+
+    def test_music_ring_reads(self):
+        with tempfile.TemporaryDirectory(prefix='jgr-music-ring-') as tmp:
+            exe = Path(tmp) / 'music-ring'
+            for me in (False, True):
+                build = subprocess.run(command('psp/tests/audio_stream_ring.c', exe, me), cwd=ROOT,
+                                       capture_output=True, text=True)
+                self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+                subprocess.run([str(exe)], cwd=ROOT, check=True)
+
     def test_recovery_and_callback_state(self):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:

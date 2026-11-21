@@ -199,6 +199,7 @@ int chars_actor_me_prepare(const void *owner,Chars *c,int ci,const float root[16
             memcpy(v->bones,p.bones,sizeof v->bones);
             if(!(b->flags&4)) {
                 const JgcTex *t=c->tex+b->tex;v->width=t->w;v->height=t->h;v->wrap=char_wrap_ge(char_model_wrap(c,b->tex));
+                v->clut_blocks=char_clut_blocks(c,b->tex);
                 v->palette=chars_texture_address(c,t,t->off_clut);v->pixels=chars_texture_address(c,t,t->off_pix);
             }
         }
@@ -272,7 +273,8 @@ int chars_actor_me_draw(const void *owner,Chars *c,int ci,const float root[16],i
     memcpy(posed_mats,e->mats,ch->nbones*64u);posed_serial++;posed_serial_bones=ch->nbones;
     posed_bones+=ch->nbones;
     if(!e->visible){actors_culled++;actor_me_stats[2]++;actor_me_stats[6]+=render_clock()-started;return 1;}
-    actor_scope_break();state_begin();cur_tex=-1;gu_model(ped_identity);
+    actor_scope_break();state_begin(1);cur_tex=-1;gu_model(ped_identity);
+    shadow_motion_bounds(c,ci,e->root);
     sceGuClutMode(GU_PSM_8888,0,0xff,0);sceGuTexMode(GU_PSM_T8,0,0,1);
     sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);sceGuTexWrap(GU_REPEAT,GU_REPEAT);
 #if defined(__PSP__) || defined(JGR_TEST_GE_SUBMIT)

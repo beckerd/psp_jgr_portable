@@ -55,7 +55,8 @@ typedef struct {
     float draw_forward_limit; /* city-only whole-bound rejection; zero disables */
     unsigned mesh_reduced; /* one load-time reduction per resident bank */
     unsigned char *native_mesh_batches; /* restored authored topology; one bit per batch */
-    unsigned short **native_mesh_indices; /* optional indices in retired vertex storage */
+    unsigned short **native_mesh_indices; /* optional render index overrides */
+    struct StageFilteredIndices *filtered_indices; /* owned, shared topology for static city faces */
 } Stage;
 
 static inline int stage_has_authored_geometry(const Stage *s)
@@ -136,6 +137,7 @@ void stage_material_order_totals(unsigned out[4]); /* frames, entries, material 
 void stage_palette_mode(int enabled);
 void stage_palette_totals(unsigned out[2]); /* stage-bank uploads, bytes */
 void stage_forget_commands(void);
+unsigned stage_remove_zero_area(Stage *);
 void stage_reduce_city_mesh(Stage *,unsigned out[6]); /* load-time triangles/vertices before/after, batches, skipped aliases */
 int stage_reduce_water_mesh(Stage *,unsigned out[4]); /* outdoor triangles/vertices before/after; existing banks */
 int stage_restore_native_mesh(Stage *,unsigned out[6]); /* triangles/vertices before/after, objects, batches */
@@ -236,6 +238,7 @@ void stage_city_submit_sample(CitySubmissionSample *out); /* before props alter 
 
 int  stage_load(Stage *s, const char *path);
 int stage_load_city_vram(Stage *s,const char *path,void *memory,unsigned capacity);
+int stage_load_mission_city_vram(Stage *s,const char *path,void *memory,unsigned capacity,int gum_tutorial);
 int stage_load_city(Stage *s,const char *path); /* separate texture ownership */
 unsigned stage_release_pinned_texture_copies(Stage *s); /* VRAM owns until stage_free */
 void stage_free(Stage *s);

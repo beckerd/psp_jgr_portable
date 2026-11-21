@@ -73,6 +73,14 @@ int  col_add(Collision *c, const ColTri *t, int n);
    any probe/body consumer runs. col_add remains the immediate-update API. */
 int col_append(Collision *c,const ColTri *t,int n);
 int col_rebuild(Collision *c);
+/* Parked props keep stable contact IDs and grid slots while their sector
+   task is absent. Only appended set geometry uses this runtime src value. */
+#define COL_PARKED_ABSENT 0x8004u
+static inline int col_parked_absent(const Collision *c,int id)
+{
+    return id>=c->nbase && c->tri[c->alias ? c->nbase_geom+(id-c->nbase):id].src==COL_PARKED_ABSENT;
+}
+void col_parked_resident(Collision *c,int first,int count,int resident);
 /* Replace the complete world of an animated arena, rebuilding its broadphase.
    Not used for city geometry or set-object append/reset operations. */
 int col_set_world(Collision *c,const ColTri *t,int n);

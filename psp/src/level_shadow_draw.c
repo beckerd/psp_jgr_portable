@@ -1,5 +1,7 @@
 #include "level_shadow_draw.h"
+#include "charanim_scope.h"
 #include "shadow_clip.h"
+#include "shadow_receiver_depth.h"
 #include "shadow_frame_packet.h"
 #include "ge_submit.h"
 #include "gfx_buffer.h"
@@ -16,12 +18,25 @@
 #error Gameplay modifier volumes require the 8888 framebuffer stencil channel
 #endif
 /* City uses 0. For actors, 1 + transform selects the held skater's view. */
+typedef int16_t ShadowPacketBox[2][3];
 typedef struct {float (*v)[3];uint16_t *ix;unsigned count,player;} ShadowPacket;
 /* At most 512 city placements plus 16 complete 20-node PLAY proxies.
    Clipped triangles are batched per mesh, not turned into GU calls. */
 static ShadowPacket packets[1024];static unsigned packet_count;
 static ShadowClip clip;
 static float camera[16],screen_lens[2];
+/* The two Shibuya sector owners replay the same indices. Both passes still
+   update the original saturating stencil in source order. */
+static struct {
+    const uint16_t *source,*indices[2];
+    unsigned count[2];
+} shared_windings;
+static struct {
+    const ShadowStationaryPass *pass[SHADOW_STATIONARY_RANGES];
+    unsigned first,count;
+} stationary;
+static float winding_projection[4];
+static int have_winding_projection;
 /* The ME packet is already in the camera space in which it was built. */
 static const float identity4x4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 /* City, actor capture camera, and one root-motion correction per actor. */
@@ -29,6 +44,21 @@ static float replay_view[SHADOW_FRAME_ACTORS+2][16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
+static int mask_requested,mask_reuse;
+enum { RECEIVER_BOX_LIMIT=24 };
+static float receiver_boxes[RECEIVER_BOX_LIMIT][2][3];
+static float receiver_view[12],receiver_error_base;
+/* A hint about when to do the work. Each frame uses its own camera and boxes. */
+static int defer_receiver_bounds=1;
+static struct {
+    int enabled,skater,marked,unbounded,defer;
+    int left,top,right,bottom;
+    ShadowPacketBox *boxes;
+    uint32_t closed[(SHADOW_FRAME_PACKETS+31)/32];
+    ShadowReceiverDepth depth[RECEIVER_BOX_LIMIT];
+    unsigned box_count,depth_count;
+    unsigned first,count;
+} receiver_region;
 /* Reused per actor, never retained by the GU. Each published packet gets
    exactly one arena copy, including the original-order fallback ranges. */
 static struct {
@@ -53,6 +83,8 @@ static unsigned shadow_clock(void)
 static void matrix(int type,const float in[16])
 {ScePspFMatrix4 m;float *p=(float *)&m;for(unsigned r=0;r<4;r++)for(unsigned c=0;c<4;c++)p[c*4+r]=in[r*4+c];sceGuSetMatrix(type,&m);}
 void level_shadow_draw_profile(LevelShadowProfile *out){*out=total;memset(&total,0,sizeof total);}
+void level_shadow_submission_counts(unsigned *world,unsigned *actor_receivers)
+{*world=work.world_triangles;*actor_receivers=work.receiver_triangles;}
 void level_shadow_draw_frame(const float view[16],const float projection[16])
 {
     screen_lens[0]=screen_lens[1]=0;
@@ -61,8 +93,13 @@ void level_shadow_draw_frame(const float view[16],const float projection[16])
        projection[6]==0 && projection[7]==0 && projection[12]==0 && projection[13]==0 && projection[15]==0) {
         screen_lens[0]=projection[0];screen_lens[1]=projection[5];
     }
+    have_winding_projection=shadow_winding_projection(winding_projection,projection);
     memcpy(camera,view,64);memcpy(replay_view[0],identity4x4,64);memset(&work,0,sizeof work);
     packet_count=receivers=active_city=receiver_marked=0;
+    mask_requested=mask_reuse=0;
+    memset(&receiver_region,0,sizeof receiver_region);
+    memset(&shared_windings,0,sizeof shared_windings);
+    stationary.count=0;
     actor_batch.nv=actor_batch.ni=actor_batch.count=actor_batch.active=0;batch_checked=batch_events=0;
 #if JGR_DIAGNOSTICS
     work.timed_frames=1;
@@ -77,6 +114,8 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     shadow_clip_setup(&clip,projection);
 }
 void level_shadow_draw_resume(void){prepare_started=shadow_clock();}
+void level_shadow_draw_cpu_projection(const float projection[16])
+{shadow_clip_frame_setup(&clip,projection);}
 /* These vertices were clipped in their capture camera. The GE applies
    current_view * inverse(capture_view) before projecting them again. */
 static void replay_camera(float base[16],const float source_view[16])
@@ -117,22 +156,20 @@ static void actor_replay_transforms(unsigned transform[SHADOW_FRAME_ACTORS+1],un
 /* Build screen side planes in the held packet's coordinates. Use the same
    float24 matrix coefficients the GE receives and leave two percent around
    the entire viewport for viewport quantization and clipping roundoff. */
-static float ge_matrix_value(float v)
+static void replay_screen_planes(float planes[4][5],const float view[16],const float limits[4])
 {
-    uint32_t bits;memcpy(&bits,&v,sizeof bits);bits&=0xffffff00u;memcpy(&v,&bits,sizeof v);return v;
-}
-static void replay_screen_planes(float planes[4][5],const float view[16])
-{
-    for(unsigned i=0;i<4;i++)planes[i][4]=.125f;
-    for(unsigned k=0;k<4;k++) {
-        float w=-1.02f*ge_matrix_value(view[8+k]);
-        for(unsigned axis=0;axis<2;axis++) {
-            float v=ge_matrix_value(screen_lens[axis])*ge_matrix_value(view[axis*4+k]);
-            planes[2*axis][k]=w+v;planes[2*axis+1][k]=w-v;
+    for(unsigned side=0;side<4;side++) {
+        unsigned axis=side/2;
+        float lens=shadow_ge_value(screen_lens[axis]);
+        planes[side][4]=.125f;
+        for(unsigned k=0;k<4;k++) {
+            float w=-limits[side]*shadow_ge_value(view[8+k]);
+            float v=lens*shadow_ge_value(view[axis*4+k]);
+            planes[side][k]=(side&1)?w-v:w+v;
             /* Bound dot-product roundoff on every signed 16-bit box,
                including cancellation between view and projection terms. */
             float error=32.f*FLT_EPSILON*(fabsf(w)+fabsf(v))*(k<3?32768.f:1.f);
-            planes[2*axis][4]+=error;planes[2*axis+1][4]+=error;
+            planes[side][4]+=error;
         }
     }
 }
@@ -146,11 +183,74 @@ static int range_outside(const int16_t box[2][3],const float planes[4][5])
     }
     return 0;
 }
+static void shared_passes(const float (*vertices)[3],const uint16_t *ix,unsigned n,const ShadowCityWindings *cached)
+{
+    /* Both owners reuse the full stream if this view cannot safely split it. */
+    shared_windings.source=ix;
+    shared_windings.indices[0]=shared_windings.indices[1]=ix;
+    shared_windings.count[0]=shared_windings.count[1]=n;
+    if(!have_winding_projection)return;
+    int moved=memcmp(replay_view[0],identity4x4,sizeof camera)!=0;
+    ShadowCityWindings cuts=*cached;const uint16_t *ordered=ix;
+    if(moved || !cuts.valid || memcmp(winding_projection,cuts.projection,sizeof winding_projection)) {
+        ShadowWindingJob job;
+        if(!shadow_winding_begin(&job,ix,n,winding_projection,moved?replay_view[0]:NULL))return;
+        while(!shadow_winding_step(&job,vertices,ix)){}
+        if(job.classes[1]+job.classes[2]+2*job.classes[0]<48)return;
+        uint16_t *dst=sceGuGetMemory(n*sizeof *dst);shadow_winding_pack(&job,ix,dst,&cuts);
+        ordered=dst;work.bytes+=(n*sizeof *dst+3u)&~3u;
+    }
+    shared_windings.indices[0]=ordered;shared_windings.indices[1]=ordered+cuts.back_first;
+    shared_windings.count[0]=cuts.front;shared_windings.count[1]=cuts.back;
+}
+static const ShadowStationaryWindings *stationary_windings(const ShadowFrameDisplay *display,int trim)
+{
+    ShadowStationaryWindings *cache=display->city_windings;
+    if(!cache || !display->city_order || !receiver_region.enabled || !have_winding_projection ||
+       (display->city.screen_lens[0] && !trim) || !display->city_view ||
+       memcmp(camera,display->city_view,sizeof camera))return NULL;
+    if(!cache->count)memcpy(cache->projection,winding_projection,sizeof winding_projection);
+    if(memcmp(cache->projection,winding_projection,sizeof winding_projection))return NULL;
+    const ShadowPacketView *city=&display->city;
+    if(cache->count>=city->count || cache->count>=SHADOW_STATIONARY_RANGES)return cache;
+    /* Amortize the work at a stopped camera. The previous GE frame has
+       finished before the CPU reorders and publishes this range.
+       A moving camera can still draw every triangle in each original pass. */
+    unsigned slot=cache->count++;
+    const ShadowFrameRange *r=city->range+slot;
+    ShadowStationaryPass *pass=cache->pass+slot;
+    pass->valid=0;
+    /* Only reorder the prefix common to all replay tiers. The camera can
+       reuse either of the two excluded tails on subsequent frames. */
+    unsigned count=r->count-shadow_tail_indices(r,trim);
+    if(r->shared_city || r->caster || count<24 || count>3*SHADOW_WINDING_LIMIT)return cache;
+    uint16_t *source=display->city_order+r->first;
+    ShadowWindingJob job;
+    if(!shadow_winding_begin(&job,source,count,winding_projection,NULL))return cache;
+    while(!shadow_winding_step(&job,city->vertices,source)){}
+    if(job.classes[1]+job.classes[2]+2*job.classes[0]<12)return cache;
+    uint16_t ordered[3*SHADOW_WINDING_LIMIT];
+    ShadowCityWindings cuts;
+    shadow_winding_pack(&job,source,ordered,&cuts);
+    /* Leave the motion-qualified tail intact for the next camera. */
+    memcpy(source,ordered,count*sizeof *source);
+#ifdef __PSP__
+    /* A direct GE draw can read this retained index order. Publish the
+       partial cache lines at either end of the edit as well. */
+    uintptr_t first=(uintptr_t)source&~(uintptr_t)63u;
+    uintptr_t end=((uintptr_t)(source+count)+63u)&~(uintptr_t)63u;
+    sceKernelDcacheWritebackRange((void *)first,end-first);
+#endif
+    *pass=(ShadowStationaryPass){cuts.front,cuts.back_first,cuts.back,1};
+    return cache;
+}
 static void replay_packets(const ShadowPacketView *out,const unsigned transform[SHADOW_FRAME_ACTORS+1],
-                           unsigned caster_mask,const unsigned city_sectors[4])
+                           unsigned caster_mask,const unsigned city_sectors[4],const ShadowStationaryWindings *windings,int trim,int pinned)
 {
     float (*vertices)[3]=NULL;
     uint16_t *indices=NULL;
+    unsigned first=packet_count;
+    int collect_boxes=(caster_mask&1) && receiver_region.enabled && !receiver_region.unbounded && !receiver_region.boxes;
     unsigned previous_caster=0,plane_transform=~0u;
     float planes[4][5];
     for(unsigned i=0;i<out->count;i++) {
@@ -158,15 +258,25 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
         if(!(caster_mask&(1u<<r.caster)))continue;
         if(!r.caster && city_sectors && !(city_sectors[r.sector/32]&(1u<<(r.sector%32))))continue;
         if(!r.caster)active_city=1;
+        unsigned excluded=shadow_tail_indices(&r,trim);
+        if(excluded) {
+            r.count-=excluded;work.offscreen_triangles+=excluded/3;
+            if(!r.count)continue;
+        }
         unsigned transform_index=r.caster ? transform[r.caster]:0;
         if(screen_lens[0] && r.box[0][0]<r.box[1][0]) {
             if(plane_transform!=transform_index) {
-                replay_screen_planes(planes,replay_view[transform_index]);
+                static const float full_view[4]={1.02f,1.02f,1.02f,1.02f};
+                replay_screen_planes(planes,replay_view[transform_index],full_view);
                 plane_transform=transform_index;
             }
             if(range_outside(r.box,planes)){work.offscreen_triangles+=r.count/3;continue;}
         }
-        if(!vertices) {
+        if(!vertices && pinned) {
+            /* Captured packet entries below are read-only after import. */
+            vertices=(float (*)[3])out->vertices;indices=(uint16_t *)out->indices;
+            work.clipped_triangles+=out->clipped;
+        } else if(!vertices) {
             vertices=sceGuGetMemory(out->nv*sizeof *vertices);
             indices=sceGuGetMemory(out->ni*sizeof *indices);
             memcpy(vertices,out->vertices,out->nv*sizeof *vertices);
@@ -174,6 +284,8 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
             work.bytes+=out->nv*sizeof *vertices+((out->ni*sizeof *indices+3)&~3u);
             work.clipped_triangles+=out->clipped;
         }
+        if(r.shared_city && !shared_windings.source)
+            shared_passes(out->vertices,indices+r.first,r.count,&out->windings);
         unsigned player=r.caster ? 1+transform_index:0;
         work.triangles+=r.count/3;
         /* City and actor captures can come from different frames. Once the
@@ -182,7 +294,27 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
         if(player && r.caster==previous_caster && work.triangles<=127 &&
            packets[packet_count-1].ix+packets[packet_count-1].count==indices+r.first)
             packets[packet_count-1].count+=r.count;
-        else packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+        else {
+            if(windings && i<windings->count) {
+                unsigned slot=packet_count-first;
+                stationary.pass[slot]=windings->pass+i;
+                stationary.first=first;stationary.count=slot+1;
+            }
+            if(!player && collect_boxes) {
+                if(!receiver_region.boxes) {
+                    unsigned bytes=out->count*sizeof(ShadowPacketBox);
+                    receiver_region.boxes=sceGuGetMemory(bytes);
+                    receiver_region.first=first;
+                    work.bytes+=bytes;
+                }
+                unsigned slot=packet_count-first;
+                memcpy(receiver_region.boxes[slot],r.box,sizeof r.box);
+                if(r.closed && out->range[i].count<=126*3)
+                    receiver_region.closed[slot/32]|=1u<<(slot%32);
+                receiver_region.count=slot+1;
+            }
+            packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+        }
         previous_caster=r.caster;
         if(player)work.player_meshes+=r.pieces;
         else work.city_meshes++;
@@ -194,13 +326,15 @@ void level_shadow_draw_display(const ShadowFrameDisplay *display)
     unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
     if(display->city.count) {
         replay_camera(replay_view[0],display->city_view);
-        replay_packets(&display->city,transform,1u,display->city_sector_mask);
+        int trim=receiver_region.enabled && have_winding_projection ?
+                 shadow_screen_replay_tier(display->city.screen_lens,winding_projection,replay_view[0]):0;
+        replay_packets(&display->city,transform,1u,display->city_sector_mask,stationary_windings(display,trim),trim,display->ge_pinned);
     }
     if(display->actors.count) {
         replay_camera(replay_view[1],display->actor_view);
         unsigned base=memcmp(replay_view[0],replay_view[1],sizeof camera) ? 1:0;
         actor_replay_transforms(transform,base,display->actor_delta,display->caster_mask);
-        replay_packets(&display->actors,transform,display->caster_mask&~1u,NULL);
+        replay_packets(&display->actors,transform,display->caster_mask&~1u,NULL,NULL,0,display->ge_pinned);
     }
 }
 
@@ -211,7 +345,7 @@ void level_shadow_draw_replay(const ShadowPacketView *out,const float source_vie
     unsigned transform[SHADOW_FRAME_ACTORS+1]={0};
     replay_camera(replay_view[0],source_view);
     actor_replay_transforms(transform,0,actor_delta,caster_mask);
-    replay_packets(out,transform,caster_mask,NULL);
+    replay_packets(out,transform,caster_mask,NULL,NULL,0,0);
 }
 void level_shadow_draw_import(const ShadowFramePackets *out)
 {
@@ -395,22 +529,49 @@ static void volume_state(int actors)
     sceGuStencilFunc(actors?GU_EQUAL:GU_ALWAYS,128,actors?128:255);
     sceGuPixelMask(actors?0x80ffffff:0x00ffffff);
 }
-static void draw_volumes(int actors)
+static void draw_volumes(int actors,const float restrict_planes[4][5])
 {
     unsigned transform=0,indices=0;
+    float ge_view[16];
+    if(restrict_planes)for(unsigned j=0;j<12;j++)ge_view[j]=shadow_ge_value(replay_view[0][j]);
     for(unsigned i=0;i<packet_count;i++) {
         const ShadowPacket *p=packets+i;if(actors&&p->player)continue;
+        if(restrict_planes) {
+            unsigned slot=i-receiver_region.first;
+            const int16_t (*box)[3]=slot<receiver_region.count ? receiver_region.boxes[slot]:NULL;
+            if(box && box[0][0]<box[1][0] && range_outside(box,restrict_planes))continue;
+            unsigned closed=slot<receiver_region.count && (receiver_region.closed[slot/32]&(1u<<(slot%32)));
+            if(!shadow_receiver_range(receiver_region.depth,receiver_region.depth_count,box,ge_view,winding_projection,closed))continue;
+        }
         unsigned next=p->player ? p->player-1:0;
         if(next!=transform){transform=next;matrix(GU_VIEW,replay_view[transform]);}
         int format=GU_VERTEX_32BITF|GU_TRANSFORM_3D|(p->ix?GU_INDEX_16BIT:0);
+        const ShadowStationaryPass *split=i-stationary.first<stationary.count ? stationary.pass[i-stationary.first]:NULL;
+        if((split && split->valid) || (shared_windings.source && p->ix==shared_windings.source)) {
+            const uint16_t *order[2];
+            unsigned count[2];
+            if(split && split->valid) {
+                order[0]=p->ix;order[1]=p->ix+split->back_first;
+                count[0]=split->front;count[1]=split->back;
+            } else {
+                order[0]=shared_windings.indices[0];order[1]=shared_windings.indices[1];
+                count[0]=shared_windings.count[0];count[1]=shared_windings.count[1];
+            }
+            for(unsigned pass=0;pass<2;pass++)if(count[pass]) {
+                sceGuFrontFace(pass?GU_CCW:GU_CW);sceGuStencilOp(GU_KEEP,pass?GU_DECR:GU_INCR,GU_KEEP);
+                ge_submit_aux(GU_TRIANGLES,format,count[pass],order[pass],p->v);
+                work.draws++;indices+=count[pass];
+            }
+            continue;
+        }
         sceGuFrontFace(GU_CW);sceGuStencilOp(GU_KEEP,GU_INCR,GU_KEEP);
         ge_submit_aux(GU_TRIANGLES,format,p->count,p->ix,p->v);
         sceGuFrontFace(GU_CCW);sceGuStencilOp(GU_KEEP,GU_DECR,GU_KEEP);
         ge_submit_aux(GU_TRIANGLES,format,p->count,p->ix,p->v);work.draws+=2;
-        indices+=p->count;
+        indices+=2*p->count;
     }
-    if(actors)work.receiver_triangles+=2*(indices/3);
-    else work.world_triangles+=2*(indices/3);
+    if(actors)work.receiver_triangles+=indices/3;
+    else work.world_triangles+=indices/3;
 }
 static void restore(void)
 {
@@ -428,38 +589,184 @@ static void resolve(unsigned reference,unsigned mask)
     sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,GU_FIX,GU_FIX,0,0x808080);sceGuColor(0);
     ge_submit_aux(GU_SPRITES,GU_VERTEX_32BITF|GU_TRANSFORM_2D,2,NULL,v);work.draws++;work.resolve_sprites++;restore();
 }
-void level_shadow_draw_world(void)
+#include "shadow_receiver_mask.inc"
+static void clear_shadow_stencil(unsigned baseline)
+{
+    /* At native 8888 resolution the SDK clears in 32-pixel strips.
+       Both stencil passes still initialize all 480 columns. */
+    sceGuClearStencil(baseline);
+    sceGuClear(GU_STENCIL_BUFFER_BIT|(receiver_region.enabled ? GU_FAST_CLEAR_BIT:0));
+    work.stencil_clears++;
+}
+unsigned level_shadow_draw_world(void)
 {
     level_shadow_draw_actor_end();
-    if(!packet_count && !work.offscreen_triangles)return;
+    if(!packet_count && !work.offscreen_triangles)return 0;
     SHADOW_COST_SCOPE(cost,SC_WORLD_SUBMIT);
-    unsigned start=shadow_clock();sceGuClearStencil(128);sceGuClear(GU_STENCIL_BUFFER_BIT);work.stencil_clears++;
-    if(packet_count){volume_state(0);draw_volumes(0);resolve(128,255);}
+    unsigned start=shadow_clock();clear_shadow_stencil(128);
+    if(packet_count){volume_state(0);draw_volumes(0,NULL);resolve(128,255);}
     else restore();
     work.submit_us+=shadow_clock()-start;
+    return (work.city_meshes ? SHADOW_DRAWN_CITY:0) |
+           (work.player_meshes ? SHADOW_DRAWN_SKATER:0);
 }
-void level_shadow_draw_receivers_begin(void)
+int level_shadow_draw_receivers_begin(void)
 {
-    if(!active_city)return;
+    if(!active_city)return 0;
     SHADOW_COST_SCOPE(cost,SC_ACTOR_SUBMIT);
     /* The PSP shares alpha and stencil. Destination-alpha materials can
        inspect this initial value even before the first opaque receiver. */
-    receivers=1;sceGuClearStencil(64);sceGuClear(GU_STENCIL_BUFFER_BIT);work.stencil_clears++;
-    sceGuDisable(GU_STENCIL_TEST);
+    receivers=1;clear_shadow_stencil(64);
+    int bound_receivers=receiver_region.enabled && !receiver_region.unbounded;
+    if(bound_receivers) {
+        receiver_region.defer=defer_receiver_bounds;
+        for(unsigned i=0;i<12;i++)receiver_view[i]=shadow_ge_value(camera[i]);
+        receiver_error_base=1.f+fabsf(receiver_view[3])+fabsf(receiver_view[7])+fabsf(receiver_view[11]);
+    }
+    sceGuDisable(GU_STENCIL_TEST);return bound_receivers;
+}
+void level_shadow_draw_native_view(int bound_receivers)
+{
+    receiver_region.enabled=have_winding_projection;
+    receiver_region.unbounded=!bound_receivers;
+    receiver_region.left=480;receiver_region.top=272;
+    receiver_region.right=receiver_region.bottom=0;
+}
+int level_shadow_draw_skater_begin(void)
+{
+    if(!receivers || !receiver_region.enabled || receiver_region.unbounded)return 0;
+    receiver_region.skater=1;receiver_region.marked=0;
+    return 1;
+}
+/* Project the padded animated world box through the GE's float24 camera.
+   With positive W throughout a box the eight corners bound its projection.
+   A box crossing the eye or missing reliable bounds keeps the full pass. */
+static int skater_screen_box(const float box[2][3],int rect[4],float *far_depth)
+{
+    float low[2]={480,272},high[2]={0,0};*far_depth=0.f;
+    const float *m=receiver_view;
+    for(unsigned i=0;i<8;i++) {
+        float x=box[i&1][0],y=box[(i>>1)&1][1],z=box[i>>2][2],p[3];
+        for(unsigned k=0;k<3;k++)p[k]=m[k*4]*x+m[k*4+1]*y+m[k*4+2]*z+m[k*4+3];
+        float w=-p[2],error=(receiver_error_base+fabsf(x)+fabsf(y)+fabsf(z))*.00035f;
+        if(!(w>4.f*error))return 0;
+        if(w+error>*far_depth)*far_depth=w+error;
+        for(unsigned k=0;k<2;k++) {
+            float half=k?136.f:240.f;
+            float focal=half*winding_projection[k],offset=focal*p[k]/w;
+            float pixel=half+(k?-offset:offset);
+            float pad=3.f+error*(focal+fabsf(offset))/(w-error);
+            if(!isfinite(pixel) || !isfinite(pad))return 0;
+            if(pixel-pad<low[k])low[k]=pixel-pad;
+            if(pixel+pad>high[k])high[k]=pixel+pad;
+        }
+    }
+    for(unsigned k=0;k<2;k++) {
+        float size=k?272.f:480.f;
+        rect[k]=(int)floorf(fmaxf(0,fminf(size,low[k])));
+        rect[k+2]=(int)ceilf(fmaxf(0,fminf(size,high[k]+1.f)));
+    }
+    return rect[0]<rect[2] && rect[1]<rect[3];
+}
+static int project_receiver_bounds(const float box[2][3])
+{
+    int rect[4];float far_depth;
+    if(!skater_screen_box(box,rect,&far_depth))return 0;
+    ShadowReceiverDepth *r=receiver_region.depth+receiver_region.depth_count++;
+    for(unsigned k=0;k<4;k++)r->rect[k]=(int16_t)rect[k];
+    r->far_guard=shadow_receiver_far_guard(far_depth,winding_projection[3]);
+    if(rect[0]<receiver_region.left)receiver_region.left=rect[0];
+    if(rect[1]<receiver_region.top)receiver_region.top=rect[1];
+    if(rect[2]>receiver_region.right)receiver_region.right=rect[2];
+    if(rect[3]>receiver_region.bottom)receiver_region.bottom=rect[3];
+    return receiver_region.left || receiver_region.top || receiver_region.right<480 || receiver_region.bottom<272;
+}
+void level_shadow_draw_receiver_bounds(const float box[2][3])
+{
+    if(!receivers || !receiver_region.enabled || receiver_region.skater || receiver_region.unbounded)return;
+    if(!box || receiver_region.depth_count==RECEIVER_BOX_LIMIT || receiver_region.box_count==RECEIVER_BOX_LIMIT) {
+        receiver_region.unbounded=1;return;
+    }
+    for(unsigned k=0;k<3;k++) {
+        if(!isfinite(box[0][k]) || !isfinite(box[1][k]) || box[0][k]>box[1][k]) {
+            receiver_region.unbounded=1;return;
+        }
+    }
+    /* A bounded view can keep projecting as actors arrive. This avoids
+       copying boxes and repeating the eye check throughout an ordinary run. */
+    if(!receiver_region.defer) {
+        if(!project_receiver_bounds(box))receiver_region.unbounded=1;
+        return;
+    }
+    /* This is one of the eight corners the projector would test. If it
+       reaches the eye guard, no actor or volume needs projecting this frame. */
+    const float *zrow=receiver_view+8;
+    float x=box[zrow[0]>0][0],y=box[zrow[1]>0][1],z=box[zrow[2]>0][2];
+    float w=-(zrow[0]*x+zrow[1]*y+zrow[2]*z+zrow[3]);
+    float error=(receiver_error_base+fabsf(x)+fabsf(y)+fabsf(z))*.00035f;
+    if(!(w>4.f*error)){receiver_region.unbounded=1;return;}
+    memcpy(receiver_boxes[receiver_region.box_count++],box,sizeof receiver_boxes[0]);
+}
+void level_shadow_draw_skater_end(const float box[2][3])
+{
+    if(!receiver_region.skater)return;
+    receiver_region.skater=0;
+    if(receiver_region.marked)level_shadow_draw_receiver_bounds(box);
 }
 void level_shadow_draw_receiver(int opaque)
 {
     if(!receivers)return;
     if(!opaque){sceGuDisable(GU_STENCIL_TEST);return;}
-    receiver_marked=1;
-    sceGuEnable(GU_STENCIL_TEST);sceGuStencilFunc(GU_ALWAYS,192,255);sceGuStencilOp(GU_KEEP,GU_KEEP,GU_REPLACE);
+    if(receiver_region.skater)receiver_region.marked=1;
+    else if(opaque!=CHAR_SHADOW_BOUNDED)receiver_region.unbounded=1;
+    /* Transparent batches toggle the test. The same marking operation is
+       used for every opaque batch until the city volume draws begin. */
+    sceGuEnable(GU_STENCIL_TEST);
+    if(!receiver_marked) {
+        sceGuStencilFunc(GU_ALWAYS,192,255);sceGuStencilOp(GU_KEEP,GU_KEEP,GU_REPLACE);
+        receiver_marked=1;
+    }
 }
 void level_shadow_draw_receivers_end(void)
 {
+    receiver_history.valid=receivers && receiver_marked && mask_requested;
     if(receivers) {
         SHADOW_COST_SCOPE(cost,SC_ACTOR_SUBMIT);
         unsigned start=shadow_clock();receivers=0;
-        if(receiver_marked){volume_state(1);draw_volumes(1);resolve(64,127);}
+#ifdef __PSP__
+        if(receiver_marked && mask_reuse) {
+            apply_receiver_mask();
+        } else
+#endif
+        if(receiver_marked) {
+            if(receiver_region.enabled && !receiver_region.unbounded && !receiver_region.skater) {
+                for(unsigned i=0;i<receiver_region.box_count;i++) {
+                    if(!project_receiver_bounds(receiver_boxes[i])){receiver_region.unbounded=1;break;}
+                }
+            }
+            int x=receiver_region.left,y=receiver_region.top;
+            int width=receiver_region.right-x,height=receiver_region.bottom-y;
+            int limited=receiver_region.enabled && !receiver_region.unbounded && !receiver_region.skater &&
+                        width>0 && height>0 && (width<480 || height<272);
+            if(receiver_region.enabled)defer_receiver_bounds=!limited;
+            float planes[4][5];
+            if(limited) {
+                /* Keep five pixels of slack in the packet tests. Scissoring
+                   also bounds the raster work for partial overlaps. */
+                float limits[4]={1.f-(x-5.f)/240.f,(x+width+5.f)/240.f-1.f,
+                                 (y+height+5.f)/136.f-1.f,1.f-(y-5.f)/136.f};
+                replay_screen_planes(planes,replay_view[0],limits);
+                sceGuScissor(x,y,width,height);
+            }
+            volume_state(1);draw_volumes(1,limited?planes:NULL);
+            if(limited)sceGuScissor(0,0,480,272);
+            /* The resolve tests the low seven bits even on unmarked pixels.
+               Keep it fullscreen, including destination-alpha materials. */
+            resolve(64,127);
+#ifdef __PSP__
+            if(mask_requested)capture_receiver_mask();
+#endif
+        }
         else {work.actor_skips++;restore();}
         work.submit_us+=shadow_clock()-start;
     }

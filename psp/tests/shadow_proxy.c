@@ -75,7 +75,35 @@ static int run(const LevelShadow *s,const Chars *bank,const CharPose *pose,int m
         level_shadow_player(s,bank,model,pose,motion,frame,-1,0,0,-1,0,0,identity,view,light,NULL,check_mesh,NULL);
     assert(n==(int)pieces);return n;
 }
-static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar *ch)
+#if JGR_SHADOW_TWELVE_PIECES && !JGR_SHADOW_SOURCE_PROXY
+static void check_authored_piece(const LevelShadow *s,unsigned model,unsigned slot,unsigned bone)
+{
+    const ShadowPlayerNode *node=&s->nodes[s->ranges[model][0]+bone];
+    const LevelShadowProxy *p=s->proxy;
+    const ShadowProxyPiece *piece=&p->pieces[model*p->stride+slot];
+    assert(node->nv && piece->nv==node->nv);
+    for(unsigned v=0;v<node->nv;v++) {
+        const ShadowProxyVertex *binding=&p->vertex[piece->vertex+v];
+        assert(binding->bone==bone && binding->vertex==node->v0+v);
+    }
+    const int16_t *strip=s->strips+node->i0;
+    unsigned faces=0;
+    for(unsigned j=0;j<node->strips;j++) {
+        int length=*strip++;
+        int reversed=length<0;
+        for(int k=0;k<abs(length)-2;k++,faces++) {
+            assert(faces<piece->nt);
+            const unsigned char *face=p->triangle[piece->triangle+faces];
+            assert(face[0]==strip[k] && face[1]==strip[k+1+reversed] && face[2]==strip[k+2-reversed]);
+            assert(p->normal_bone[piece->triangle+faces]==bone);
+            reversed=!reversed;
+        }
+        strip+=abs(length);
+    }
+    assert(faces==piece->nt);
+}
+#endif
+static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar *ch,unsigned expected_pieces)
 {
     const float *raw=s->city->light;
     float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
@@ -98,13 +126,13 @@ static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar 
     pieces=triangles=0;geometry_hash=UINT64_C(1469598103934665603);
     int count=level_shadow_player(s,bank,model,reference,-1,0,-1,0,0,-1,0,0,
         identity,view,light,NULL,check_mesh,NULL);
-    assert(count>0);uint64_t expected=geometry_hash;
+    assert(count==(int)expected_pieces);uint64_t expected=geometry_hash;
     pieces=triangles=0;geometry_hash=UINT64_C(1469598103934665603);
     int done=0;unsigned chunks=0;
     while(!done) {
         unsigned before=pieces;
         done=shadow_actor_job_step(&job,s,&input,view,NULL,check_mesh,NULL);
-        unsigned piece_slots=s->proxy?s->proxy->count[model]:ch->nbones;
+        unsigned piece_slots=s->proxy?expected_pieces:ch->nbones;
         assert(done>=0 && ++chunks<=1+(ch->nbones+3)/4+piece_slots && pieces-before<=1);
     }
     assert(geometry_hash==expected && (int)pieces==count);
@@ -116,12 +144,22 @@ int main(int argc,char **argv)
     if(argc==5){report=fopen(argv[4],"w");assert(report);fputs("[",report);}
     for(model=0;model<16;model++) {
         const JgcChar *ch=bank.chars+model;assert(ch->nbones<=64&&ch->nbones==s.ranges[model][1]&&ch->nmotions);
-        worker_overlay(&s,&bank,ch);
+#if JGR_SHADOW_TWELVE_PIECES && !JGR_SHADOW_SOURCE_PROXY
+        const unsigned expected_pieces=12;
+        assert(s.proxy && s.proxy->count[model]==12);
+        for(unsigned bone=2;bone<=7;bone++)check_authored_piece(&s,model,bone,bone);
+        if(model==2) {
+            check_authored_piece(&s,model,8,12);
+            check_authored_piece(&s,model,9,13);
+        }
+#else
+        const unsigned expected_pieces=s.proxy?(model==2?9:10):(model==2?16:19);
+#endif
+        worker_overlay(&s,&bank,ch,expected_pieces);
         uint64_t first_hash=0;unsigned changes=0;
         for(clip_index=0;clip_index<ch->nmotions;clip_index++)for(sample_index=0;sample_index<3;sample_index++) {
             float frame=(bank.motions[ch->motion0+clip_index].nframes-1)*((float)sample_index*.5f)+.125f;
             int n=run(&s,&bank,NULL,(int)clip_index,frame,0);
-            unsigned expected_pieces=s.proxy?s.proxy->count[model]:(model==2?16:19);
             if(n!=(int)expected_pieces){fprintf(stderr,"piece count model=%u motion=%u sample=%u count=%d expected=%u\n",model,clip_index,sample_index,n,expected_pieces);abort();}
             uint64_t expected=geometry_hash;unsigned expected_triangles=triangles;
             if(!frames||!counts[model])first_hash=expected;else changes+=first_hash!=expected;
@@ -140,6 +178,10 @@ int main(int argc,char **argv)
         }
     }
     if(report){fputs("]\n",report);fclose(report);}
-    printf("Animated shadow checks passed: shape=%s models=%u authored frames=%u closed-volume triangles=%u clipped-triangle oracle checks=%u\n",s.proxy?"reduced":"original",animated,frames,total_triangles,clip_triangles);
+    const char *shape=s.proxy?"reduced":"original";
+#if JGR_SHADOW_TWELVE_PIECES && !JGR_SHADOW_SOURCE_PROXY
+    shape="twelve";
+#endif
+    printf("Animated shadow checks passed: shape=%s models=%u authored frames=%u closed-volume triangles=%u clipped-triangle oracle checks=%u\n",shape,animated,frames,total_triangles,clip_triangles);
     free(bank.base);level_shadow_free(&s);return 0;
 }

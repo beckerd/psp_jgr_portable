@@ -240,6 +240,8 @@ void city_openings_draw(CityOpenings *h,const float eye[3],const float forward[3
     for(unsigned i=0;i<h->count;i++)if(h->objects[i].active && h->objects[i].state.phase!=5){
         const OpeningObject *o=h->objects+i;
         const float *p=h->placements[i].position;
+        /* 0e17f4 uses the standard task circle and the pickup wedge. */
+        if(h->stage==1 && !object_pickup_visible(range_view,p[0],p[1],p[2]))continue;
         /* The Bantam tasks use 0c3498 on the placement, not a bounding sphere
            or the traffic wedge. Invalid/cinematic range views fail open. */
         if(h->stage==5 && !object_circle_visible(range_view,p[0],p[1],p[2]))continue;

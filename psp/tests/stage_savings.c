@@ -7,9 +7,13 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 static unsigned selected_mode;
+#if JGR_VIEW_DIAGNOSTIC
+unsigned view_probe_mode(void){return selected_mode;}
+#else
 void fps_profile_geometry(unsigned group,unsigned triangles){(void)group;(void)triangles;}
 unsigned savings_probe_mode(void){return selected_mode;}
 int savings_probe_active(void){return selected_mode!=0;}
+#endif
 static uint64_t draw(Stage *s,const float planes[6][4],const float clip[16],unsigned mode)
 {
     selected_mode=mode;stage_frame_begin();record_reset();stage_draw(s,planes,clip,0);
@@ -44,6 +48,15 @@ int main(void)
     float clip[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},planes[6][4],guard[6][4];clip_planes(clip,planes,guard);
     uint64_t baseline=draw(&s,planes,clip,0);assert(draw_calls==3);
     assert(choices[0]==1 && choices[1]==1 && choices[2]==1);
+#if JGR_VIEW_DIAGNOSTIC
+    for(unsigned repeat=0;repeat<3;repeat++){
+        draw(&s,planes,clip,VIEW_NO_CITY);assert(!draw_calls && !stage_prepared.pending);
+        draw(&s,planes,clip,VIEW_NO_CITY);assert(!draw_calls && stage_prepared.reused);
+        draw(&s,planes,clip,VIEW_NO_BUILDINGS);assert(!choices[0] && choices[1] && choices[2] && draw_calls==2);
+        draw(&s,planes,clip,VIEW_NO_STREET_PROPS);assert(choices[0] && choices[1] && !choices[2] && draw_calls==2);
+        assert(draw(&s,planes,clip,VIEW_NORMAL)==baseline && draw_calls==3);
+    }
+#else
     for(unsigned repeat=0;repeat<3;repeat++)for(unsigned mode=1;mode<SAVINGS_MODES;mode++) {
         uint64_t changed=draw(&s,planes,clip,mode);
         if(mode==SAVINGS_NO_BUILDINGS){assert(!choices[0] && choices[1]==1 && choices[2]==1 && draw_calls==2);}
@@ -59,17 +72,24 @@ int main(void)
         assert(draw(&s,planes,clip,0)==baseline && draw_calls==3);
         assert(choices[0]==1 && choices[1]==1 && choices[2]==1);
     }
+#endif
     /* Mixed source near/far and material passes, including scan fallback. */
     records[2].position[0]=400;batches[0].flags|=JGS_B_ALPHA;
     free(s.object_passes);s.object_passes=NULL;stage_prepare_object_passes(&s);
     for(unsigned scan=0;scan<2;scan++) {
         stage_visible_list_mode(!scan);stage_prepared_forget();
         baseline=draw(&s,planes,clip,0);assert(draw_calls==3 && choices[2]==2);
+#if JGR_VIEW_DIAGNOSTIC
+        draw(&s,planes,clip,VIEW_NO_CITY_OPAQUE);assert(draw_calls==1);
+        draw(&s,planes,clip,VIEW_NO_CITY_ALPHA);assert(draw_calls==2);
+        draw(&s,planes,clip,VIEW_NO_TESTED_DRAWS);assert(!draw_calls);
+#else
         assert(draw(&s,planes,clip,SAVINGS_CITY_NO_NEAR)!=baseline && draw_calls==1);
         assert(choices[0]==1 && choices[1]==1 && choices[2]==2);
         draw(&s,planes,clip,SAVINGS_CITY_NO_FAR);assert(draw_calls==2);
         draw(&s,planes,clip,SAVINGS_CITY_NO_OPAQUE);assert(draw_calls==1);
         draw(&s,planes,clip,SAVINGS_CITY_NO_ALPHA);assert(draw_calls==2);
+#endif
         assert(draw(&s,planes,clip,0)==baseline);
     }
     stage_prepared_forget();memset(&source_render,0,sizeof source_render);

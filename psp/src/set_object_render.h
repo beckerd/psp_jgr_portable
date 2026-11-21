@@ -10,12 +10,14 @@
 #define SET_OBJECT_WORK_BYTES (SET_OBJECT_CAPACITY*(96u-20u))
 typedef struct {
     int type;float x,y,z,yaw,co,si;
+    unsigned short sector;unsigned char resident;
     ScePspFMatrix4 model __attribute__((aligned(16)));
 } SetObjectPlacement;
 typedef char SetObjectRenderBudget[(sizeof(SetObjectPlacement)==96)?1:-1];
 static inline void set_object_prepare(SetObjectPlacement *p,int type,float x,float y,float z,float yaw)
 {
     p->type=type;p->x=x;p->y=y;p->z=z;p->yaw=yaw;p->co=cosf(yaw);p->si=sinf(yaw);
+    p->sector=0;p->resident=1;
     /* Same SDK math as sceGumTranslate/RotateY, without changing the live
        matrix stack while a mission replaces its placement records. */
     ScePspFVector3 position={x,y,z};

@@ -7,6 +7,7 @@
 #include <string.h>
 static void shadow_test_clear(unsigned);
 #include "level_shadow_draw.c"
+#include "shadow_receiver_extend.h"
 #include "shadow_frame.h"
 #include "level_shadow_reference.inc"
 #include "shadow_clip_reference.inc"
@@ -20,11 +21,17 @@ static void shadow_test_clear(unsigned);
 static float depth[HEIGHT][WIDTH],colour[HEIGHT][WIDTH];
 static unsigned stencil[HEIGHT][WIDTH];
 static unsigned clear_value;
+static const int full_screen[4]={0,0,480,272};
+static int receiver_volume_scissor[4],resolve_scissor[4];
 static float projection[16];
 static const float identity4[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 static const uint16_t cube_indices[36]={0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5};
 static void shadow_test_clear(unsigned bits)
-{if(bits==GU_STENCIL_BUFFER_BIT)for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)stencil[y][x]=clear_value;}
+{
+    if(bits!=GU_STENCIL_BUFFER_BIT)return;
+    assert(!memcmp(gu_scissor,full_screen,sizeof full_screen));
+    for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)stencil[y][x]=clear_value;
+}
 static int stencil_pass(unsigned value)
 {
     unsigned a=gu_stencilref&gu_stencilmask,b=value&gu_stencilmask;
@@ -34,6 +41,8 @@ static int stencil_pass(unsigned value)
 }
 static void fragment(unsigned x,unsigned y,float z)
 {
+    int sx=(int)((x+.371f)*480/WIDTH),sy=(int)((y+.429f)*272/HEIGHT);
+    if(sx<gu_scissor[0] || sx>=gu_scissor[2] || sy<gu_scissor[1] || sy>=gu_scissor[3])return;
     int pass=stencil_pass(stencil[y][x]);
     int zpass=!gu.enabled[GU_DEPTH_TEST]||z>=depth[y][x];
     int operation=gu_stencilop[!pass?0:!zpass?1:2];unsigned value=stencil[y][x];
@@ -53,9 +62,12 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
 {
     if(primitive==GU_SPRITES) {
         assert(count==2&&(format&GU_TRANSFORM_2D));
+        memcpy(resolve_scissor,gu_scissor,sizeof resolve_scissor);
         for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)fragment(x,y,0);return;
     }
     assert(primitive==GU_TRIANGLES&&count%3==0);
+    if(gu_stencilfunc==GU_EQUAL && gu_stencilmask==128)
+        memcpy(receiver_volume_scissor,gu_scissor,sizeof receiver_volume_scissor);
     const float (*v)[3]=vertices;const uint16_t *ix=indices;
     for(int i=0;i<count;i+=3) {
         float p[3][3];
@@ -82,6 +94,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
 static void setup(void)
 {
     gu_used=0;memset(&gu,0,sizeof gu);memset(projection,0,sizeof projection);
+    sceGuScissor(0,0,480,272);
     projection[0]=projection[5]=1;projection[10]=-11.f/9.f;projection[11]=-20.f/9.f;projection[14]=-1;
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
         depth[y][x]=(1-(projection[10]*-6+projection[11])/6)*.5f;colour[y][x]=200;stencil[y][x]=255;
@@ -110,6 +123,9 @@ static void check_world(float left,float right,float bottom,float top)
 }
 static void raster(void)
 {
+    setup();assert(level_shadow_draw_world()==0);
+    box(-2,2,-2,2,-4,-8,(void *)1);assert(level_shadow_draw_world()==SHADOW_DRAWN_SKATER);
+    setup();box(-2,2,-2,2,-4,-8,0);assert(level_shadow_draw_world()==SHADOW_DRAWN_CITY);
     setup();box(-2,2,-2,2,-4,-8,0);check_world(-2,2,-2,2);
     setup();box(-2,1,-2,2,-4,-8,0);box(-1,2,-2,2,-4,-8,(void *)1);check_world(-2,2,-2,2);
     setup();box(-2,2,-2,2,.5f,-8,0);check_world(-2,2,-2,2); /* near/camera intersection */
@@ -124,13 +140,72 @@ static void raster(void)
      for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)
         assert(fabsf(colour[y][x]-(inside(x,y,-2,2,-2,2)?200*128.f/255:200))<.01f);}
     setup();box(-2,0,-2,2,-4,-8,0);box(0,2,-2,2,-4,-8,(void *)1);
-    level_shadow_draw_world();level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);
+    assert(level_shadow_draw_world()==(SHADOW_DRAWN_CITY|SHADOW_DRAWN_SKATER));
+    level_shadow_draw_receivers_begin();level_shadow_draw_receiver(1);
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)if(x%2) {stencil[y][x]=192;colour[y][x]=200;}
     level_shadow_draw_receivers_end();
     assert(work.world_triangles==48 && work.receiver_triangles==24 && work.stencil_clears==2 && work.resolve_sprites==2);
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
         int shaded=inside(x,y,-2,x%2?0:2,-2,2);
         assert(fabsf(colour[y][x]-(shaded?200*128.f/255:200))<.01f);
+    }
+}
+static void stationary_city_passes(void)
+{
+    float v[8][3]={{-2,-2,-8},{2,-2,-8},{2,2,-8},{-2,2,-8},
+                   {-2,-2,-4},{2,-2,-4},{2,2,-4},{-2,2,-4}};
+    uint16_t order[36];memcpy(order,cube_indices,sizeof order);
+    ShadowFrameRange range={.count=36};
+    ShadowStationaryWindings windings={0};
+    ShadowFrameDisplay display={.city={.nv=8,.ni=36,.count=1,.range=&range,.vertices=v,.indices=order},
+        .city_sector_mask={1},.city_view=identity4,.city_windings=&windings,.city_order=order};
+    setup();level_shadow_draw_native_view(1);level_shadow_draw_display(&display);
+    check_world(-2,2,-2,2);
+    assert(windings.count==1 && windings.pass[0].valid && work.world_triangles<24);
+    /* The unsupported projection leaves the prior lens coefficients in the
+       adapter. It must nevertheless draw both full passes with the reordered
+       indices, including after the camera starts moving again. */
+    setup();projection[8]=.125f;level_shadow_draw_begin(identity4,projection);
+    level_shadow_draw_native_view(1);level_shadow_draw_display(&display);
+    level_shadow_draw_world();assert(work.world_triangles==24);
+    setup();float moved[16];memcpy(moved,identity4,sizeof moved);moved[3]=.1f;
+    level_shadow_draw_begin(moved,projection);level_shadow_draw_native_view(1);
+    level_shadow_draw_display(&display);level_shadow_draw_world();assert(work.world_triangles==24);
+}
+static void moving_city_passes(void)
+{
+    float vertices[16][3];
+    uint16_t order[72];
+    for(unsigned i=0;i<16;i++) {
+        unsigned corner=i%8;
+        vertices[i][0]=(corner%4==1 || corner%4==2 ? 2.f:-2.f)+(i>=8 ? 100.f:0.f);
+        vertices[i][1]=corner%4>=2 ? 2.f:-2.f;
+        vertices[i][2]=corner<4 ? -8.f:-4.f;
+    }
+    for(unsigned i=0;i<72;i++)order[i]=cube_indices[i%36]+(i>=36?8:0);
+    uint16_t exterior[36];memcpy(exterior,order+36,sizeof exterior);
+    ShadowFrameRange range={.count=72,.outside={12,12}};
+    ShadowStationaryWindings stationary={0};
+    ShadowFrameDisplay d={.city={.nv=16,.ni=72,.count=1,.range=&range,.vertices=vertices,.indices=order,
+                                 .screen_lens={1,1}},.city_sector_mask={1},.city_view=identity4};
+    const float cross[3]={6.f,0,-6.f},far[3]={100.f,0,-6.f};
+    assert(!shadow_screen_tiers(cross,d.city.screen_lens) && shadow_screen_tiers(far,d.city.screen_lens)==0x22);
+    for(unsigned step=0;step<6;step++) {
+        setup();float moved[16];memcpy(moved,identity4,sizeof moved);
+        if(step==1){d.city_windings=&stationary;d.city_order=order;}
+        if(step==2)moved[3]=.25f;
+        if(step==3)moved[3]=-100.f; /* The exterior cube is centered after this cut. */
+        if(step==4){moved[0]=moved[10]=cosf(.3f);moved[2]=sinf(.3f);moved[8]=-sinf(.3f);}
+        if(step==5)projection[0]=1.2f;
+        level_shadow_draw_begin(moved,projection);level_shadow_draw_native_view(1);
+        level_shadow_draw_display(&d);level_shadow_draw_world();
+        assert(!memcmp(order+36,exterior,sizeof exterior));
+        if(step==1)assert(stationary.pass[0].valid && work.world_triangles<24);
+        else assert(work.world_triangles==(step<3?24:48));
+        if(step==0 || step==3)for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+            float expected=inside(x,y,-2,2,-2,2)?200*128.f/255:200;
+            assert(fabsf(colour[y][x]-expected)<.01f);
+        }
     }
 }
 static void expect_matrix(int mode,const float source[16])
@@ -164,6 +239,114 @@ static void replay_box(float v[8][3],float left,float bottom,float camera_x,floa
         v[i][1]=bottom+camera_y+(i%4>=2 ? 1.5f:0.f);
         v[i][2]=i<4 ? -8.f:-4.f;
     }
+}
+
+/* Two separated opaque actors receive shadows from the first two city boxes.
+   The others cast on the street to their right and below. Packet bounds
+   are in the capture camera, while the receiver bounds are in world space. */
+static void receiver_scissoring(void)
+{
+    enum { FULL, BOUNDED, NOT_ENABLED, UNKNOWN_LAST, UNKNOWN_FIRST, EYE_CROSSING, BAD_FLOAT, GE_ONLY, UNBOUNDED_PACKET };
+    float view[16],capture_view[16],vertices[32][3];
+    float reference_colour[HEIGHT][WIDTH];
+    unsigned reference_stencil[HEIGHT][WIDTH];
+    const float left[4]={-4,-1,3,-1},bottom[4]={1,1,1,-4};
+    memcpy(view,identity4,sizeof view);view[3]=.5f;
+    memcpy(capture_view,identity4,sizeof capture_view);capture_view[3]=32;
+    uint16_t indices[144];
+    ShadowFrameRange ranges[4]={0};
+    for(unsigned i=0;i<4;i++) {
+        replay_box(vertices+8*i,left[i],bottom[i],capture_view[3],0);
+        for(unsigned j=0;j<36;j++)indices[36*i+j]=cube_indices[j]+8*i;
+        ranges[i]=(ShadowFrameRange){.first=36*i,.count=36,.pieces=1,
+            .box={{left[i]+32,bottom[i],-8},{left[i]+34,bottom[i]+2,-4}}};
+    }
+    const ShadowPacketView city={.nv=32,.ni=144,.count=4,.city_packets=4,.city_meshes=4,
+        .range=ranges,.vertices=vertices,.indices=indices};
+    for(unsigned mode=FULL;mode<=UNBOUNDED_PACKET;mode++)for(int defer=0;defer<2;defer++) {
+        defer_receiver_bounds=defer;
+        if(mode==UNBOUNDED_PACKET)memset(ranges[2].box,0,sizeof ranges[2].box);
+        setup();level_shadow_draw_frame(view,projection);
+        if(mode!=NOT_ENABLED)level_shadow_draw_native_view(mode!=GE_ONLY);
+        level_shadow_draw_replay(&city,capture_view,NULL,1);
+        level_shadow_draw_world();
+        assert(work.world_triangles==96);
+        level_shadow_draw_receivers_begin();
+        int transparent_scope=level_shadow_draw_skater_begin();
+        level_shadow_draw_receiver(0); /* A transparent-only actor contributes no marker. */
+        if(transparent_scope)level_shadow_draw_skater_end(NULL);
+        for(unsigned actor=0;actor<2;actor++) {
+            float bounds[2][3]={{left[actor]+.1f,1.2f,-6.1f},{left[actor]+1.1f,2.2f,-5.9f}};
+            if(mode==EYE_CROSSING && actor==1)bounds[1][2]=1;
+            if(mode==BAD_FLOAT && actor==1)bounds[0][0]=NAN;
+            int scoped=mode!=FULL && !(mode==UNKNOWN_FIRST && !actor);
+            if(scoped)scoped=level_shadow_draw_skater_begin();
+            level_shadow_draw_receiver(1);
+            unsigned marked=0;
+            for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+                if(!inside(x,y,left[actor]+.1f+view[3],left[actor]+1.1f+view[3],1.2f,2.2f))continue;
+                stencil[y][x]=192;colour[y][x]=200;marked++;
+            }
+            assert(marked>0);
+            level_shadow_draw_receiver(0);
+            if(scoped)level_shadow_draw_skater_end(mode==UNKNOWN_LAST && actor==1?NULL:bounds);
+        }
+        if(defer)assert(!receiver_region.depth_count);
+        if(mode==EYE_CROSSING)assert(receiver_region.unbounded && receiver_region.box_count==(unsigned)defer);
+        if(mode==GE_ONLY)assert(!receiver_region.box_count && !receiver_region.boxes);
+        /* Material alpha shares stencil storage. The resolve also sees low
+           bits written outside all marked actors. */
+        stencil[0][WIDTH-1]=63;colour[0][WIDTH-1]=200;
+        level_shadow_draw_receivers_end();
+        assert(work.stencil_clears==2 && work.resolve_sprites==2);
+        assert(!memcmp(gu_scissor,full_screen,sizeof full_screen));
+        assert(!memcmp(resolve_scissor,full_screen,sizeof full_screen));
+        assert(stencil[0][WIDTH-1]==63 && fabsf(colour[0][WIDTH-1]-200*128.f/255.f)<.01f);
+        if(mode==BOUNDED || mode==UNBOUNDED_PACKET) {
+            assert(receiver_volume_scissor[0]>0 && receiver_volume_scissor[1]>0);
+            assert(receiver_volume_scissor[2]<300 && receiver_volume_scissor[3]<136);
+            assert(work.receiver_triangles==(mode==BOUNDED?48:72));
+        } else {
+            assert(!memcmp(receiver_volume_scissor,full_screen,sizeof full_screen));
+            assert(work.receiver_triangles==96);
+        }
+        if(mode==FULL) {
+            for(unsigned actor=0;actor<2;actor++)
+                for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)
+                    if(inside(x,y,left[actor]+.1f+view[3],left[actor]+1.1f+view[3],1.2f,2.2f))
+                        assert(fabsf(colour[y][x]-200*128.f/255.f)<.01f);
+            memcpy(reference_colour,colour,sizeof colour);
+            memcpy(reference_stencil,stencil,sizeof stencil);
+        } else {
+            assert(!memcmp(reference_colour,colour,sizeof colour));
+            assert(!memcmp(reference_stencil,stencil,sizeof stencil));
+        }
+    }
+}
+static int render_receiver_cadence(unsigned frame,int mission,int set,unsigned trial,int marked)
+{
+    setup();
+    /* Deliberately change the camera on every rendered frame. */
+    camera[3]=frame*100.f;
+    level_shadow_draw_native_view(1);
+    level_shadow_draw_receiver_cadence(frame,mission,set,trial);
+    int held=mask_reuse;
+    box(-2,2,-2,2,-4,-8,0);level_shadow_draw_world();
+    level_shadow_draw_receivers_begin();level_shadow_draw_receiver(marked);level_shadow_draw_receivers_end();
+    return held;
+}
+static void receiver_cadence(void)
+{
+    assert(SHADOW_CITY_REFRESH_FRAMES==3 && SHADOW_RECEIVER_REFRESH_FRAMES==7);
+    receiver_history.valid=0;
+    for(unsigned i=0;i<22;i++)
+        assert(render_receiver_cadence(i,1,0,0,1)==(i%SHADOW_RECEIVER_REFRESH_FRAMES!=0));
+    assert(!render_receiver_cadence(22,2,0,0,1)); /* different mission */
+    assert(!render_receiver_cadence(23,2,1,0,1)); /* different lesson/set */
+    assert(!render_receiver_cadence(24,2,1,1,1)); /* different diagnostic */
+    assert(!render_receiver_cadence(26,2,1,1,1)); /* inactive frames */
+    assert(render_receiver_cadence(27,2,1,1,0));
+    assert(!render_receiver_cadence(28,2,1,1,1)); /* previous frame had no receiver */
 }
 /* The same published geometry may move on or off the display without a
    new ME job. Test the actor root correction and the projection fallback. */
@@ -220,6 +403,37 @@ static void independent_replay_views(void)
 static unsigned random_state=0x931da173;
 static unsigned random_word(void){random_state=random_state*1664525u+1013904223u;return random_state;}
 static float random_float(void){return ((int)(random_word()>>16)-32768)/1024.f;}
+static void moving_side_planes(void)
+{
+    unsigned matches[3]={0};
+    for(unsigned i=0;i<10000;i++) {
+        float m[16];memcpy(m,identity4,sizeof m);
+        float angle=random_float()*.003f,cs=cosf(angle),sn=sinf(angle);
+        m[0]=m[10]=cs;m[2]=sn;m[8]=-sn;
+        for(unsigned k=0;k<3;k++)m[4*k+3]=random_float();
+        float lens[4]={1.2f,1.7f,-1.f,-2.f};
+        for(unsigned k=0;k<4;k++)lens[k]=shadow_ge_value(lens[k]);
+        unsigned tier=shadow_screen_replay_tier(lens,lens,m);
+        matches[tier]++;
+        if(!tier)continue;
+        for(unsigned t=0;t<16;t++) {
+            float v[3]={random_float()*22.f,random_float()*22.f,random_float()*22.f};
+            unsigned code=(shadow_screen_tiers(v,lens)>>(tier==1?4:0))&15u;
+            const double x=shadow_ge_value(m[0])*v[0]+(double)shadow_ge_value(m[2])*v[2]+shadow_ge_value(m[3]);
+            const double y=v[1]+(double)shadow_ge_value(m[7]);
+            const double z=shadow_ge_value(m[8])*v[0]+(double)shadow_ge_value(m[10])*v[2]+shadow_ge_value(m[11]);
+            double sides[]={-z+lens[0]*x,-z-lens[0]*x,-z+lens[1]*y,-z-lens[1]*y};
+            for(unsigned k=0;k<4;k++)if(code&(1u<<k))assert(sides[k]<0);
+        }
+    }
+    assert(matches[0] && matches[1] && matches[2]);
+    float m[16],lens[4]={1,1,-1,-2};memcpy(m,identity4,sizeof m);
+    m[11]=128;assert(shadow_screen_replay_tier(lens,lens,m)==2);
+    m[11]=-128;assert(!shadow_screen_replay_tier(lens,lens,m));
+    m[11]=300;assert(!shadow_screen_replay_tier(lens,lens,m));
+    m[11]=NAN;assert(!shadow_screen_replay_tier(lens,lens,m));
+}
+
 static void topology_equivalence(void)
 {
     for(unsigned trial=0;trial<1024;trial++) {
@@ -353,11 +567,17 @@ static void check_city_steps(const LevelShadow *s,const float view[16],const flo
     vis.forward_x=view[8];vis.forward_z=view[10];vis.ahead=70.f;vis.radius=550.f;
     GeometryDigest expected={UINT64_C(1469598103934665603),0},actual=expected;
     level_shadow_city(s,view,planes,check_city_sector,&vis,city_triangles,&expected);
-    ShadowCityJob job={0};int done;
+    ShadowCityRotations rotations={0};
+    ShadowCityJob job={.rotations=(trial&1) ? &rotations:NULL};int done;
     do {
         unsigned count=actual.meshes,placement=job.placement,index=job.index;
         done=shadow_city_job_step(&job,s,&vis,view,planes,city_triangles,&actual);
-        assert(actual.meshes-count<=64 && job.placement<=placement+1);
+        assert(actual.meshes-count<=64 && job.placement<=placement+(actual.meshes==count?8:1));
+        for(unsigned i=placement+1;i<job.placement;i++) {
+            unsigned sector=s->placements[i].sector;
+            assert(vis.restricted && !(vis.mask[sector/32]&(1u<<(sector%32))));
+            assert(i!=s->shared_city_first && i!=s->shared_city_second);
+        }
         assert(done || job.placement!=placement || job.index>index);
     }while(!done);
     assert(expected.hash==actual.hash && expected.meshes==actual.meshes);
@@ -455,15 +675,67 @@ static void captured(void *context,const float (*v)[3],unsigned nv,const uint16_
         signed_volume+=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]);
     }
 }
+static void receiver_depth_guards(void)
+{
+    const int16_t far_box[2][3]={{-10,-10,-304},{10,10,-300}};
+    const int16_t crossing_eye[2][3]={{-1,-1,-3},{1,1,2}};
+    const float lens[4]={1.f,1.f,-1.0001f,-2.f};
+    const float far_plane_lens[4]={1.f,1.f,-1.01f,-2.f};
+    ShadowReceiverDepth r[2]={
+        {.rect={200,100,280,170},.far_guard=shadow_receiver_far_guard(30,2)},
+        {.rect={0,0,20,20},.far_guard=shadow_receiver_far_guard(500,2)}
+    };
+    /* Raw stencil 192 survives an entire closed shell; the unrelated
+       corner receiver stays independent even when its stencil is unknown. */
+    r[1].uncertain=1;
+    assert(!shadow_receiver_range(r,2,far_box,identity4,lens,1));
+    assert(!r[0].uncertain && r[1].uncertain);
+    assert(shadow_receiver_range(r,2,far_box,identity4,lens,0) && r[0].uncertain);
+    assert(shadow_receiver_range(r,2,far_box,identity4,lens,1));
+    r[0].uncertain=0;
+    assert(shadow_receiver_range(r,2,crossing_eye,identity4,lens,1) && r[0].uncertain);
+    r[0].uncertain=0;
+    assert(shadow_receiver_range(r,2,far_box,identity4,far_plane_lens,1) && r[0].uncertain);
+    r[0].uncertain=r[1].uncertain=0;
+    assert(shadow_receiver_range(r,2,NULL,identity4,lens,1) && r[0].uncertain && r[1].uncertain);
+    r[0].uncertain=0;r[0].far_guard=shadow_receiver_far_guard(295,2);
+    assert(shadow_receiver_range(r,1,far_box,identity4,lens,1) && r[0].uncertain);
+}
+
+static void receiver_mask_distances(void)
+{
+    static uint16_t mask[MASK_HEIGHT][MASK_STRIDE] __attribute__((aligned(64)));
+    const int seeds[][3]={
+        {0,0,MASK_SHADED},{MASK_WIDTH-1,MASK_HEIGHT-1,MASK_SHADED},
+        {7,9,MASK_LIT},{9,9,MASK_SHADED},{66,60,MASK_SHADED},
+        {42,60,MASK_LIT},{123,0,MASK_LIT},{128,MASK_HEIGHT-1,MASK_SHADED}
+    };
+    unsigned count=sizeof seeds/sizeof *seeds;
+    for(unsigned y=0;y<MASK_HEIGHT;y++)for(unsigned x=0;x<MASK_STRIDE;x++)
+        mask[y][x]=x<MASK_WIDTH ? MASK_UNKNOWN:0x7afe;
+    for(unsigned i=0;i<count;i++)mask[seeds[i][1]][seeds[i][0]]=seeds[i][2];
+    extend_receiver_lighting(mask);
+    for(int y=0;y<MASK_HEIGHT;y++)for(int x=0;x<MASK_STRIDE;x++) {
+        if(x>=MASK_WIDTH){assert(mask[y][x]==0x7afe);continue;}
+        unsigned expected=MASK_UNKNOWN;
+        for(unsigned i=0;i<count;i++) {
+            unsigned distance=abs(x-seeds[i][0])+abs(y-seeds[i][1]);
+            unsigned code=2*distance+seeds[i][2];
+            if(code<expected)expected=code;
+        }
+        assert(mask[y][x]==expected);
+    }
+}
+
 int main(int argc,char **argv)
 {
     if(argc==5 && !strcmp(argv[1],"--proxy-bytes")) {
         LevelShadow s;
         if(level_shadow_load(&s,argv[2],argv[3],atoi(argv[4])))return 1;
-        const ShadowPlayerProxy *p=s.proxy;
+        const LevelShadowProxy *p=s.proxy;
         if(p) {
             fwrite(p->count,1,sizeof p->count,stdout);
-            fwrite(p->pieces,1,sizeof p->pieces,stdout);
+            fwrite(p->pieces,sizeof *p->pieces,SHADOW_PLAYER_MODELS*p->stride,stdout);
             fwrite(p->vertex,sizeof *p->vertex,p->vertices,stdout);
             fwrite(p->triangle,sizeof *p->triangle,p->triangles,stdout);
             fwrite(p->normal_bone,sizeof *p->normal_bone,p->triangles,stdout);
@@ -473,7 +745,7 @@ int main(int argc,char **argv)
         return ferror(stdout)!=0;
     }
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();replay_restore();projected_packet_rejection();independent_replay_views();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
+    assert(argc==3);raster();stationary_city_passes();moving_city_passes();moving_side_planes();replay_restore();projected_packet_rejection();independent_replay_views();receiver_scissoring();receiver_depth_guards();receiver_cadence();receiver_mask_distances();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */

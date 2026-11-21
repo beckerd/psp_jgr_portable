@@ -1,4 +1,7 @@
 #include "diagnostics.h"
+#if JGR_VIEW_DIAGNOSTIC
+#include "view_probe.h"
+#endif
 #include <pspaudiolib.h>
 #include <pspaudio.h>
 #include "audio.h"
@@ -23,6 +26,7 @@
 #endif
 #include <pspkernel.h>
 #include <malloc.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #ifdef __PSP__
@@ -731,6 +735,24 @@ static int music_paused;
 static float music_volume=1.f;
 static float speech_volume=1.f;
 static unsigned music_frames,music_nonzero,music_underruns,music_input_peak;
+static unsigned audio_read_music(short (*pcm)[2],unsigned frames)
+{
+    if(music_paused)return 0;
+    unsigned missing,read=stream_read_pcm(pcm,frames,&missing);
+    if(music_gain>0.f) {
+        unsigned peak=music_input_peak,nonzero=0;
+        for(unsigned i=0;i<read;i++) {
+            int left=pcm[i][0],right=pcm[i][1];
+            nonzero+=left!=0 || right!=0;
+            unsigned l=(unsigned)abs(left),r=(unsigned)abs(right);
+            if(l>peak)peak=l;
+            if(r>peak)peak=r;
+        }
+        music_input_peak=peak;music_nonzero+=nonzero;
+        music_frames+=read;music_underruns+=missing;
+    }
+    return read;
+}
 void audio_music_profile(MusicProfile *out)
 {
     lock_scene();
@@ -870,19 +892,11 @@ static void __attribute__((noinline)) audio_dry_block(float dry[][2],int *sends,
         unsigned count,const AudioOsbMix *mix,unsigned voices)
 {
     memset(dry,0,count*sizeof *dry);memset(sends,0,count*sizeof *sends);
-    if(!music_paused)for(unsigned i=0;i<count;i++)if(stream_active()) {
-        short sl,sr;int fetched=stream_fetch(&sl,&sr);
-        if(music_gain>0.f) {
-            if(!fetched)music_underruns++;
-            else {
-                music_frames++;music_nonzero+=sl!=0 || sr!=0;
-                unsigned a=sl<0 ? -(int)sl:sl,b=sr<0 ? -(int)sr:sr;
-                if(a>music_input_peak)music_input_peak=a;
-                if(b>music_input_peak)music_input_peak=b;
-            }
-        }
-        dry[i][0]=(float)sl*(1.f/32768.f)*music_gain;
-        dry[i][1]=(float)sr*(1.f/32768.f)*music_gain;
+    short music[AUDIO_MIX_BLOCK_FRAMES][2];
+    unsigned music_count=audio_read_music(music,count);
+    for(unsigned i=0;i<music_count;i++) {
+        dry[i][0]=(float)music[i][0]*(1.f/32768.f)*music_gain;
+        dry[i][1]=(float)music[i][1]*(1.f/32768.f)*music_gain;
     }
     if(movie_voice.active)for(unsigned i=0;i<count && movie_voice.active;i++) {
         float value=movie_voice_next(&movie_voice)*(1.f/32768.f);
@@ -912,7 +926,7 @@ static void __attribute__((noinline)) audio_dry_block(float dry[][2],int *sends,
     int sequence_pcm[AUDIO_MIX_BLOCK_FRAMES][3];
     for(unsigned slot=0;slot<sequence_count;slot++) {
         Smsb *seq=sequences[slot];
-        if(!seq->sequence){seq->dsp_input=0;continue;}
+        if(smsb_advance_if_idle(seq,count))continue;
         smsb_next_buffer(seq,sequence_pcm,count);
         for(unsigned i=0;i<count;i++) {
             dry[i][0]+=sequence_pcm[i][0]*(1.f/32768.f);
@@ -1029,6 +1043,18 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
     int quarantined=audio_me_quarantined() && !audio_me_force_cpu();
     if(!quarantined && audio_mix_pending){audio_mix_pending=0;audio_memory_release();}
     if(!audio_suspended && !audio_me_owns_state())audio_me_release_idle_mix();
+#endif
+#if JGR_VIEW_DIAGNOSTIC
+    /* Service the audio clock and retire outstanding work normally. For
+       this trial only, return silence in place of the next mixed buffer. */
+    if(view_probe_audio_bypass()) {
+        memset(out,0,length*2*sizeof *out);
+        audio_callback_active=0;
+        unlock_scene();
+        return;
+    }
+#endif
+#if JGR_AUDIO_ME
     for(i=0;i<length;i+=1024) {
         unsigned count=length-i;if(count>1024)count=1024;
         if(i)osb_count=audio_collect_osb(osb_mix);
@@ -1083,6 +1109,7 @@ void audio_init(const char *music)
     audio_reverb_enable(1);
     audio_mix_refresh();
     message_worker_init();
+    audio_decode_init();
     stream_init(music);
     pspAudioInit();
     pspAudioSetVolume(0, PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX);
@@ -1098,7 +1125,7 @@ int audio_shutdown(void)
        running callback. Explicitly drain it before freeing voices/state. */
     lock_scene();int pending=audio_callback_active;unlock_scene();
     if(pending)return 0;
-    if(!output_stopped){stream_shutdown();pspAudioEnd();output_stopped=1;}
+    if(!output_stopped){stream_shutdown();pspAudioEnd();audio_decode_shutdown();output_stopped=1;}
 #if JGR_AUDIO_ME
     if(!audio_me_shutdown())return 0;
     audio_mix_pending=0;audio_memory_release();

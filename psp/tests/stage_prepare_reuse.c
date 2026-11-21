@@ -11,8 +11,7 @@ static unsigned cases,hits,builds;
 static uint64_t admission_hash(void)
 {
     uint64_t saved=draw_hash;draw_hash=UINT64_C(1469598103934665603);
-    record_bytes(stage_prepared.objects,sizeof stage_prepared.objects);
-    record_bytes(stage_prepared.batches,sizeof stage_prepared.batches);
+    record_bytes(stage_prepared.masks,sizeof stage_prepared.masks);
     record_bytes(stage_prepared.draw_count,sizeof stage_prepared.draw_count);
     for(unsigned pass=0;pass<2;pass++)for(unsigned at=0;at<stage_prepared.draw_count[pass];at++)
         record_bytes(stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-at:at),sizeof(StageDrawEntry));

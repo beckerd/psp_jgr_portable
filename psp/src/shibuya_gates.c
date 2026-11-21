@@ -107,14 +107,17 @@ int shibuya_gates_tick(ShibuyaGates *g,const Player *p,const Zones *zones,int se
     }
     return 0;
 }
-void shibuya_gates_draw(ShibuyaGates *g,const float eye[3],const float forward[3],const float planes[6][4],int pass)
+void shibuya_gates_draw(ShibuyaGates *g,const float eye[3],const float forward[3],const float planes[6][4],const ObjectView *range_view,int pass)
 {
     if(!g)return;
     unsigned order[BARRIER_COUNT],count=0;float depth[BARRIER_COUNT];
     for(unsigned i=0;i<BARRIER_COUNT;i++)if(g->barriers[i].active){
+        /* 057f14 tests the placement against 0c3498 then 0c32cc. */
+        const float *p=barrier_placements[i].position;
+        if(!object_pickup_visible(range_view,p[0],p[1],p[2]))continue;
         if(!chars_material_pass_present(&g->model,0,pass))continue;
         if(!g->barriers[i].phase && !chars_bind_bound_visible(&g->barriers[i].bind_bound,planes,(unsigned)pass))continue;
-        const float *p=barrier_placements[i].position;float d=0;for(int k=0;k<3;k++)d+=(p[k]-eye[k])*forward[k];
+        float d=0;for(int k=0;k<3;k++)d+=(p[k]-eye[k])*forward[k];
         unsigned at=count++;
         if(pass==1)while(at && depth[at-1]<d){order[at]=order[at-1];depth[at]=depth[at-1];at--;}
         order[at]=i;depth[at]=d;

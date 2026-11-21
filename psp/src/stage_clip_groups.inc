@@ -77,6 +77,20 @@ static unsigned select_refined_groups(Stage *s,unsigned count,int store)
     }
     return count;
 }
+static unsigned write_batch_clip_groups(Stage *s,const JgsBatch *b,unsigned first,int finer)
+{
+    unsigned ref=reference_group_count(s,b);
+    for(int level=0;level<2;level++) {
+        if(level ? !finer:!ref)continue;
+        unsigned step=level ? 96:STAGE_CLIP_GROUP_INDICES;
+        for(unsigned start=0;start<b->n_idx;start+=step) {
+            unsigned end=start+step;if(end>b->n_idx)end=b->n_idx;
+            s->group_bounds[first]=clip_group_bound(s,b,start,end,s->group_boxes ? s->group_boxes+first:NULL);
+            first++;
+        }
+    }
+    return first;
+}
 static void prepare_clip_groups(Stage *s)
 {
     stage_frustum_forget();
@@ -100,13 +114,6 @@ static void prepare_clip_groups(Stage *s)
         int finer=s->clip_groups[i]==STAGE_CLIP_REFINED;
         if(!ref && !finer)continue;
         s->clip_groups[i]=count|(finer ? STAGE_CLIP_REFINED:0);
-        for(int level=0;level<2;level++) {
-            if(level ? !finer:!ref)continue;
-            unsigned step=level ? 96:STAGE_CLIP_GROUP_INDICES;
-            for(unsigned start=0;start<b->n_idx;start+=step) {
-                unsigned end=start+step;if(end>b->n_idx)end=b->n_idx;
-                s->group_bounds[count]=clip_group_bound(s,b,start,end,s->group_boxes ? s->group_boxes+count:NULL);count++;
-            }
-        }
+        count=write_batch_clip_groups(s,b,count,finer);
     }
 }

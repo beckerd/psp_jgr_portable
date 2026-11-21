@@ -97,16 +97,31 @@ static void malformed_prepared_directory(void)
 int main(int argc,char **argv)
 {
     assert(argc==6);malformed_and_wide_directory();malformed_prepared_directory();
-    for(unsigned pass=0;pass<2;pass++)for(int arg=1;arg<argc;arg++) {
+    unsigned char standard[2][STAGE_TEXTURE_CACHE_SLOTS]={0};
+    for(unsigned pass=0;pass<5;pass++)for(int arg=1;arg<argc;arg++) {
+        /* Normal and tutorial at hardware capacity, plus a constrained tutorial.
+           The second city also checks that only known Shibuya gets the profile. */
+        if(pass>=2 && arg>2)continue;
+        int tutorial=pass>=3;
         unsigned size,msize;unsigned char *raw=file_bytes(argv[arg],&size);JgsHeader *h=(void *)raw;
         char path[1024];strcpy(path,argv[arg]);strcpy(strrchr(path,'.'),".jgm");unsigned char *m=file_bytes(path,&msize);unsigned *mh=(void *)m;
         int prepared=!memcmp(m,"JGM3",4);assert(prepared || !memcmp(m,"JGM2",4));Stage s={0};s.base=malloc(h->off_vert);assert(s.base);memcpy(s.base,raw,h->off_vert);
         s.h=(void *)s.base;s.tex=(void *)(s.base+h->off_tex);
-        unsigned capacity=pass ? 1261568:32768;void *vram=memalign(64,capacity);assert(vram);
+        unsigned capacity=(unsigned[]){32768,1261568,704512,704512,32768}[pass];void *vram=memalign(64,capacity);assert(vram);
         int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
-        assert(!read_stage_texture_parts(&s,fd,s.h,size,vram,capacity,argv[arg]));sceIoClose(fd);
+        assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,tutorial},argv[arg]));sceIoClose(fd);
         assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
         stage_palette_prepare(&s);unsigned resident=0,packed=0;
+        assert(texture_bytes<=capacity);
+        if(pass==2 || pass==3) {
+            assert(h->n_tex<=STAGE_TEXTURE_CACHE_SLOTS);
+            for(unsigned t=0;t<h->n_tex;t++) {
+                int pinned=texture_pixels[t]!=NULL;
+                if(pass==2)standard[arg-1][t]=(unsigned char)pinned;
+                if(arg==2)assert(pinned==standard[1][t]);
+                if(arg==1 && (t==37 || (t>=181 && t<=184)))assert(pinned==tutorial);
+            }
+        }
         for(unsigned i=0;i<h->n_tex;i++) {
             const JgsTex *t=s.tex+i;const StageTextureLayout *p=s.texture_layout+i;unsigned slot=stage_mips.slot[i];
             resident+=texture_storage_bytes(&s,i);packed+=p->packed4==1;

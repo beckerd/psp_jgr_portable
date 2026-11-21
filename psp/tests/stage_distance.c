@@ -125,8 +125,8 @@ static void check_view(Stage *s,const float eye[3],const float forward[3],const 
     test_parent_proofs=1;stage_prepared_forget();
     visibility_selection.valid=0;occlusion_backoff=occlusion_idle_searches=0;
     assert(hash==render(s,planes,clip,1) && new_draws==draw_calls && new_triangles==draw_triangles);
-    assert(!memcmp(reference.objects,stage_prepared.objects,sizeof reference.objects));
-    assert(!memcmp(reference.batches,stage_prepared.batches,sizeof reference.batches));
+    assert(!memcmp(reference.masks,stage_prepared.masks,sizeof reference.masks));
+    assert(reference.batch_capacity==stage_prepared.batch_capacity);
     assert(!memcmp(reference.draw_count,stage_prepared.draw_count,sizeof reference.draw_count));
     parent_views++;
 #endif
@@ -149,6 +149,30 @@ static void load_numbers(const char *directory,const char *name,void *out,unsign
     char path[1024];snprintf(path,sizeof path,"%s/%s",directory,name);FILE *f=fopen(path,"rb");assert(f);
     assert(!fseek(f,48,SEEK_SET) && fread(out,1,bytes,f)==bytes);fclose(f);
 }
+static void check_shibuya_task_views(Stage *s)
+{
+    const float forward[3]={0,0,1};
+    ObjectView small={0},medium={0};
+    for(unsigned i=0;i<source_render.h->records;i++) {
+        const StageRenderRecord *r=source_render.record+i;
+        const ObjectView *expected=NULL;
+        if(i>=695 && i<714)expected=&small;
+        if((i>=688 && i<694) || (i>=715 && i<723))expected=&medium;
+        assert((r->kind==0 ? shibuya_static_task_view(r,&small,&medium):NULL)==expected);
+        if(!expected)continue;
+        stage_render_sector(s,r->sector);
+        float eye[3]={r->position[0],r->position[1],r->position[2]-110};
+        stage_render_view(s,eye,forward,.8f,NULL);stage_render_prepare(s);
+        assert(source_render.choice[i]==1);
+        eye[2]=r->position[2]-(expected==&small ? 231.f:2001.f);
+        stage_render_view(s,eye,forward,.8f,NULL);stage_render_prepare(s);
+        assert(!source_render.choice[i]);
+        /* Within either circle but beyond the side of the pickup wedge. */
+        eye[0]-=40;eye[2]=r->position[2];
+        stage_render_view(s,eye,forward,.8f,NULL);stage_render_prepare(s);
+        assert(!source_render.choice[i]);
+    }
+}
 static void real_stage(const char *path)
 {
     Stage s={0};load(&s,path);s.sky_explicit=1;
@@ -156,6 +180,7 @@ static void real_stage(const char *path)
     strcpy(strrchr(side,'.'),".jvo");assert(!stage_visibility_load(&s,side));visibility_early_boxes=1;
     if(source_render.h->stage==1) {
         assert(source_render.h->key==saved_stage_key);
+        check_shibuya_task_views(&s);
         for(unsigned i=0;i<sizeof saved_views/sizeof *saved_views;i++) {
             const SavedView *v=saved_views+i;check_view(&s,v->eye,v->forward,v->clip,v->sector,v->name);
         }

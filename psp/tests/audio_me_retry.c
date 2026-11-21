@@ -66,8 +66,8 @@ void me_note_exit(void){transport_online=0;}
 void me_profile_read(MeProfile *p){memset(p,0,sizeof *p);}
 void stream_init(const char *p){(void)p;}
 void stream_shutdown(void){}
-int stream_active(void){return 0;}
-int stream_fetch(short *l,short *r){*l=*r=0;return 0;}
+unsigned stream_read_pcm(short (*out)[2],unsigned frames,unsigned *missing)
+{(void)out;(void)frames;*missing=0;return 0;}
 static void check_dsp(void)
 {
     const PackedReverb *a=audio_reverb_storage.bank+bank,*b=expected_storage.bank+expected_bank;

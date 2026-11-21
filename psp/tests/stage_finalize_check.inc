@@ -25,8 +25,8 @@ static void finish_compare(const Stage *s)
         finish_work.new_objects+=finish_work.old_objects-old_objects;
         finish_work.new_batches+=finish_work.old_batches-old_batches;
     }
-    assert(!memcmp(expected.objects,stage_prepared.objects,sizeof expected.objects));
-    assert(!memcmp(expected.batches,stage_prepared.batches,sizeof expected.batches));
+    assert(!memcmp(expected.masks,stage_prepared.masks,sizeof expected.masks));
+    assert(expected.batch_capacity==stage_prepared.batch_capacity);
     assert(expected.cone_count==stage_prepared.cone_count);
     assert(!memcmp(expected.cones,stage_prepared.cones,sizeof expected.cones));
     assert(expected.visible_valid==stage_prepared.visible_valid);

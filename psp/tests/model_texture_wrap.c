@@ -11,22 +11,30 @@
 
 static void check(int paged)
 {
-    JgcHeader h={.n_tex=3,.n_batches=4,.n_verts=12};
+    JgcHeader h={.n_tex=4,.n_batches=4,.n_verts=12};
     JgcBatch batches[4]={{.n_vert=3,.n_idx=3,.tex=0},{.vert_off=3,.n_vert=3,.n_idx=3,.tex=1},
         {.vert_off=6,.n_vert=3,.n_idx=3,.tex=1},{.vert_off=9,.n_vert=3,.n_idx=3,.tex=2,.flags=2048}};
-    JgcTex textures[3]={{.w=16,.h=8},{.w=16,.h=8},{.w=16,.h=8}};
+    JgcTex textures[4]={{.w=16,.h=8},{.w=16,.h=8},{.w=16,.h=8},{.w=16,.h=8}};
     float uv[12][2]={{-.01f,1.01f},{0,0},{1,1},{0,0},{1,0},{0,1},{0,0},{2,0},{0,1}};
     CharBatchGeometry geometry[4]={0};
     unsigned char texture_data[1024+128]={0};
+    unsigned char *parts[]={texture_data,texture_data,texture_data,NULL};
     Chars c={.h=&h,.tex=textures,.batch=batches,.verts=uv,.vert_stride=sizeof uv[0],
         .texture_data=texture_data};
     if(paged){
-        c.texture_metadata=calloc(1,sizeof textures+3);assert(c.texture_metadata);
+        c.texture_metadata=calloc(1,sizeof textures+4);assert(c.texture_metadata);
+        c.texture_parts=parts;
         c.tex=(JgcTex *)c.texture_metadata;memcpy(c.tex,textures,sizeof textures);
         for(unsigned i=0;i<4;i++)geometry[i].vertices=(unsigned char *)(uv+batches[i].vert_off);
         c.geometry=geometry;c.verts=NULL;
     }
+    assert(char_clut_blocks(&c,0)==32);
+    texture_data[127]=113;
     prepare_char_samplers(&c);prepare_char_samplers(&c);
+    assert(char_clut_blocks(&c,0)==15 && char_clut_blocks(&c,2)==15);
+    assert(char_clut_blocks(&c,3)==(paged ? 32u:15u));
+    texture_data[127]=249;
+    prepare_char_samplers(&c);assert(char_clut_blocks(&c,1)==32);
     assert(char_model_wrap(&c,0)==(CHAR_CLAMP_U|CHAR_CLAMP_V));
     assert(char_model_wrap(&c,1)==CHAR_CLAMP_V && char_model_wrap(&c,2)==0);
     assert(!memcmp(c.tex,textures,sizeof textures));

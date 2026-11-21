@@ -13,7 +13,8 @@ typedef char ActorMeVertexSize[(sizeof(ActorMeVertex)==24)?1:-1];
 typedef struct {
     const void *vertices,*indices,*palette,*pixels;
     unsigned short bones[8],count,nvert,nidx,triangles,flags,tex,width,height;
-    unsigned strip,source,wrap;
+    unsigned strip,source;
+    unsigned short wrap,clut_blocks;
     /* A zero count keeps skinning this part but defers its draw to the
        last part of an adjacent material run. Indices are immutable/cache-owned. */
     unsigned short draw_nidx,draw_back;

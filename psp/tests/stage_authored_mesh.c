@@ -49,6 +49,12 @@ int main(int argc,char **argv)
         for(unsigned i=0;i<6;i++)assert(!out[i]);
         stage_reduce_city_mesh(&s,out);
         assert(!s.native_mesh_batches && !s.native_mesh_indices && !s.mesh_reduced);
+        if(stages[city]==1) {
+            stage_apply_graffiti_backings(&s);
+            stage_apply_shelter_uvs(&s);
+        }
+        assert(stage_remove_zero_area(&s)==(stages[city]==1 ? 333u:0u));
+        assert(stage_remove_zero_area(&s)==0);
         if(stages[city]==2) {
             for(unsigned t=0;t<26;t++)assert(test_tunnel[t]<s.h->n_batch && !stage_batch_alpha(&s,s.batch+test_tunnel[t]));
             assert(stage_reduce_water_mesh(&s,out));

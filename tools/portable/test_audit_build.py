@@ -39,10 +39,10 @@ class AssetStorageAudit(unittest.TestCase):
     def test_release_rejects_probe_flags_and_stale_instrumented_objects(self):
         flags='-DJGR_DIAGNOSTICS=0 -DJGR_FPS_LOGGING=0 -DJGR_VIEW_CAPTURE=0 -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=1'
         self.assertTrue(check_release_config(flags, {'grind_static_draw': ('T',0,100)})['passed'])
-        for extra in ('-DJGR_SAVINGS_PROBE=1','-DJGR_TEST_FIXTURES=1','-DJGR_GRIND_FOCUS=1',
+        for extra in ('-DJGR_SAVINGS_PROBE=1','-DJGR_VIEW_DIAGNOSTIC=1','-DJGR_TEST_FIXTURES=1','-DJGR_GRIND_FOCUS=1',
                       '-DJGR_GRIND_LOD_TRIALS=1','-DJGR_SHADOW_COST=1','-DJGR_FPS_LOGGING=1','-UJGR_DIAGNOSTICS'):
             with self.subTest(extra=extra),self.assertRaises(ValueError):check_release_config(flags+' '+extra,{})
-        for name in ('fps_profile_phase','gang_cost_enter','savings_probe_sample','grind_work','grind_me_work'):
+        for name in ('fps_profile_phase','gang_cost_enter','savings_probe_sample','view_probe_present','grind_work','grind_me_work'):
             with self.subTest(symbol=name),self.assertRaisesRegex(ValueError,'instrumentation'):
                 check_release_config(flags,{name:('B',0,8192)})
 
@@ -78,6 +78,10 @@ class AssetStorageAudit(unittest.TestCase):
             identity=root/'src/portable_asset_identity.h'
             identity.write_text('#define ASSET_CRC 123\n')
             before=source_binding(root)
+            exports=root/'tools/meprx/exports.exp'
+            exports.write_text('PSP_EXPORT_FUNC_HASH(module_stop)\n')
+            self.assertNotEqual(source_binding(root),before)
+            exports.unlink()
             for name in ('src/main.o','src/main.d','src/crash_build.inc','src/portable_asset_identity.h','EBOOT.PBP','original.jsd'):
                 (root/name).write_text('generated output')
             self.assertEqual(source_binding(root),before)

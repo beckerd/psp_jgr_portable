@@ -229,7 +229,8 @@ typedef struct {
     const Stage *owner;const unsigned char *base;
     int cullmode,previous_special;unsigned ready,pending,building,retained,settings,reused;
     float visible[6][4],clip[16],planes[6][4],guard[6][4];
-    signed char objects[STAGE_VISIBILITY_CACHE],batches[STAGE_VISIBILITY_CACHE];
+    /* Object IDs start at zero. The following bytes cache batch masks. */
+    signed char masks[2*STAGE_VISIBILITY_CACHE];unsigned batch_capacity;
     StageOcclusionCone cones[STAGE_ACTIVE_OCCLUDERS];
     unsigned cone_ids[STAGE_ACTIVE_OCCLUDERS],cone_count;float depth_offset;
     unsigned short visible_objects[STAGE_VISIBLE_OBJECTS];
@@ -242,6 +243,23 @@ typedef struct {
 typedef char StagePreparedBudgetFits[(sizeof(StagePreparedDraw)<=STAGE_PREPARED_BYTES) ? 1:-1];
 static unsigned char stage_prepared_arena[STAGE_PREPARED_BYTES] __attribute__((aligned(64)));
 #define stage_prepared (*(StagePreparedDraw *)(void *)stage_prepared_arena)
+#include "stage_draw_planes.h"
+static unsigned stage_object_mask_capacity(const StagePreparedDraw *p)
+{return sizeof p->masks-p->batch_capacity;}
+static signed char *stage_batch_masks(void)
+{return stage_prepared.masks+stage_object_mask_capacity(&stage_prepared);}
+static void stage_reset_masks(const Stage *s)
+{
+    /* Shibuya has 1,909 objects and 4,696 batches. Share the original
+       8 KiB so its far meshes use the same current-view proofs as the city.
+       Larger cities which cannot fit both keep both original capacities. */
+    unsigned batches=s->h->n_batch;
+    stage_prepared.batch_capacity=batches>STAGE_VISIBILITY_CACHE &&
+        batches<=sizeof stage_prepared.masks && s->h->n_obj<=sizeof stage_prepared.masks-batches ?
+        batches:STAGE_VISIBILITY_CACHE;
+    memset(stage_prepared.masks,-1,sizeof stage_prepared.masks);
+}
+
 static int visibility_cone(const StageOccluder *o,const float eye[3],StageOcclusionCone *out)
 {
     unsigned count=visibility_corners(o);float center[3]={0},delta[3];

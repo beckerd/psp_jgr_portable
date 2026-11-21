@@ -51,7 +51,8 @@ class PerformanceKernelTests(unittest.TestCase):
         if not assets:
             self.skipTest('Set JGR_TEST_ASSETS for converted audio tables')
         self.run_fixture('performance_audio', ['psp/src/'+s+'.c' for s in (
-            'osb', 'smsb', 'source_data_audio_spatial_tables', 'source_data_smsb_tables',
+            'osb', 'smsb', 'adx', 'movie_voice', 'source_data_reverb_parameters',
+            'source_data_audio_spatial_tables', 'source_data_smsb_tables',
             'source_data_io', 'source_data_sections', 'source_data_pointers')], ROOT/assets)
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lossless mission-cast archive. Full models, keys, colours and pixels are retained.
-JCR1 indexes 51 independent JGC2 images plus original vertex spans for PLT1.
-The PSP reads just the selected images directly into one resident bank.
+JCR2 indexes 51 models and groups identical animation data by the models using
+it. The PSP reads the selected geometry, keys and bone-channel tables directly.
 """
 from pathlib import Path
 import struct
@@ -64,6 +64,85 @@ def model_bank(data,ci):
     struct.pack_into('<4s16I',out,0,b'JGC2',1,bn,len(batches)//16,len(verts)//28,len(idx)//2,len(texids),mn,co,bo,ba,vo,io,to,mo,ko,po)
     return bytes(out),source
 
+def animation_pools(data):
+    """Group complete key sequences and bone tables by the models using them."""
+    h = header(data)
+    keys, key_masks = {}, []
+    tables, table_masks = {}, []
+    models = []
+    for ci in range(51):
+        _, bones, first, count = struct.unpack_from('<4I', data, h[7] + 48 * ci)
+        motions = []
+        for mi in range(first, first + count):
+            frames, start = struct.unpack_from('<2I', data, h[13] + 8 * mi)
+            assert h[13] + 8 * h[6] <= start <= h[14] - 24 * bones
+            rows = bytearray()
+            for pair, (n, offset) in enumerate(struct.iter_unpack('<2I', data[start:start + 24 * bones])):
+                stride = (12, 6, 12)[pair % 3]
+                assert offset <= h[15] - h[14] - n * stride
+                key_id = 0
+                if n:
+                    at = h[14] + offset
+                    key = (stride, data[at:at + n * stride])
+                    key_id = keys.setdefault(key, len(keys))
+                    if key_id == len(key_masks):
+                        key_masks.append(0)
+                    key_masks[key_id] |= 1 << ci
+                rows.extend(struct.pack('<2I', n, key_id))
+            table_id = tables.setdefault(bytes(rows), len(tables))
+            if table_id == len(table_masks):
+                table_masks.append(0)
+            table_masks[table_id] |= 1 << ci
+            motions.append((frames, table_id))
+        models.append(motions)
+
+    def group(blobs, masks):
+        groups = {}
+        offsets = [0] * len(masks)
+        for i, blob in enumerate(blobs):
+            part = groups.setdefault(masks[i], bytearray())
+            offsets[i] = len(part)
+            part.extend(blob)
+            align(part, 4)
+        ordered = sorted(groups.items())
+        start = 0
+        prefix = {}
+        for mask, block in ordered:
+            prefix[mask] = start
+            start += len(block)
+        return [offset + prefix[mask] for offset, mask in zip(offsets, masks)], ordered
+
+    key_offsets, key_groups = group((raw for _, raw in keys), key_masks)
+
+    def mapped_tables():
+        for rows in tables:
+            yield b''.join(struct.pack('<2I', n, key_offsets[key_id] if n else 0)
+                           for n, key_id in struct.iter_unpack('<2I', rows))
+
+    table_offsets, table_groups = group(mapped_tables(), table_masks)
+    return [[(frames, table_offsets[t]) for frames, t in motions] for motions in models], table_groups, key_groups
+
+
+def pooled_model_bank(bank, motions):
+    """Keep the model geometry, motion frames, texture pixels and samplers."""
+    h = header(bank)
+    assert len(motions) == h[6]
+    out = bytearray(bank[:h[13]])
+    for frames, offset in motions:
+        out.extend(struct.pack('<2I', frames, offset))
+    pixels = align(out, 16)
+    struct.pack_into('<2I', out, 60, pixels, pixels)
+    for i in range(h[5]):
+        at = h[12] + i * 16
+        w, ht, _, _, old_clut, old_pixels = struct.unpack_from('<4H2I', bank, at)
+        clut = align(out, 64)
+        out.extend(bank[old_clut:old_clut + 1024])
+        image = align(out, 64)
+        out.extend(bank[old_pixels:old_pixels + w * ht])
+        struct.pack_into('<2I', out, at + 8, clut, image)
+    return out
+
+
 def archive(data,light):
     h=header(data);assert 51<=h[0]<=102 and data[:4]==b'JGC2'
     assert light[:4]==b'PLT1' and u(light,4)==h[3] and u(light,8)==h[0] and len(light)==20+h[3]*20
@@ -71,12 +150,22 @@ def archive(data,light):
     for i,value in enumerate(data[h[10]:h[10]+h[3]*28]):
         if not 8<=i%28<12:digest=((digest^value)*16777619)&0xffffffff
     assert digest==u(light,12), 'playerlight.bin belongs to different geometry'
+    motions, tables, keys = animation_pools(data)
     out=bytearray(32+51*16)
     for ci in range(51):
-        bank,source=model_bank(data,ci);at=align(out,64);out.extend(bank);mp=align(out)
+        original,source=model_bank(data,ci)
+        bank=pooled_model_bank(original,motions[ci])
+        at=align(out,64);out.extend(bank);mp=align(out)
         out.extend(struct.pack('<%dI'%len(source),*source))
         struct.pack_into('<4I',out,32+ci*16,at,len(bank),mp,len(source))
-    struct.pack_into('<4s7I',out,0,b'JCR1',51,len(out),h[3],h[0],u(light,12),1,0)
+    directory = align(out, 4)
+    out.extend(struct.pack('<2I', len(tables), len(keys)))
+    start = len(out)
+    out.extend(bytes(16 * (len(tables) + len(keys))))
+    for i, (mask, block) in enumerate(tables + keys):
+        struct.pack_into('<Q2I', out, start + 16 * i, mask, len(out), len(block))
+        out.extend(block)
+    struct.pack_into('<4s7I',out,0,b'JCR2',51,len(out),h[3],h[0],u(light,12),1,directory)
     return bytes(out)
 
 def ctrl_characters(data):

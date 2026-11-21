@@ -22,12 +22,12 @@ static void record_city_tail(void)
 static void check_refinement(const Stage *s,const StagePreparedDraw *before)
 {
     for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++) {
-        int old=before->objects[i],now=stage_prepared.objects[i];
+        int old=before->masks[i],now=stage_prepared.masks[i];
         assert((old<0)==(now<0));if(old<0)continue;
         assert(!(now&~old));
         const JgsObj *o=s->obj+i;const StageInstance *instance=stage_object_instance(s,i);
-        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++) {
-            int previous=before->batches[b],next=stage_prepared.batches[b];
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<stage_prepared.batch_capacity;b++) {
+            int previous=before->masks[stage_object_mask_capacity(before)+b],next=stage_batch_masks()[b];
             assert((previous<0)==(next<0));if(previous<0)continue;
             assert(!(next&~previous));
             unsigned removed=((unsigned)previous&~next)|((unsigned)old&~now);
@@ -49,13 +49,13 @@ static void check_refinement(const Stage *s,const StagePreparedDraw *before)
 static void compare_prepared(const Stage *s,const StagePreparedDraw *before)
 {
     assert(stage_prepared.ready && stage_prepared.pending);
-    assert(!memcmp(before->objects,stage_prepared.objects,sizeof before->objects));
+    assert(!memcmp(before->masks,stage_prepared.masks,stage_object_mask_capacity(before)));
     /* A hidden object's unused batch masks may now remain uninitialized
        (-1). Every surviving object's masks and every published cone match. */
-    for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++)if(before->objects[i]>=0) {
+    for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++)if(before->masks[i]>=0) {
         const JgsObj *o=s->obj+i;
-        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++)
-            assert(before->batches[b]==stage_prepared.batches[b]);
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<stage_prepared.batch_capacity;b++)
+            assert(before->masks[stage_object_mask_capacity(before)+b]==stage_batch_masks()[b]);
     }
     assert(before->cone_count==stage_prepared.cone_count);
     for(unsigned i=0;i<before->cone_count;i++) {
@@ -104,9 +104,9 @@ static void compare(Stage *s,const float planes[6][4],const float clip[16],int c
     stage_prepare_draw(s,planes,clip,cullmode);compare_prepared(s,&old);
     for(unsigned i=0;i<s->h->n_obj && i<STAGE_VISIBILITY_CACHE;i++) {
         const JgsObj *o=s->obj+i;
-        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<STAGE_VISIBILITY_CACHE;b++)
-            if(stage_prepared.batches[b]>=0 && (stage_prepared.batches[b]&STAGE_GUARD_PENDING)) {
-                assert(stage_prepared.objects[i]<0);skipped_guards++;
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch && b<stage_prepared.batch_capacity;b++)
+            if(stage_batch_masks()[b]>=0 && (stage_batch_masks()[b]&STAGE_GUARD_PENDING)) {
+                assert(stage_prepared.masks[i]<0);skipped_guards++;
             }
     }
     if(stage_prepared.draw_valid)list_checks++;else list_fallbacks++;
@@ -202,12 +202,19 @@ static void draw_list_checks(void)
         assert(stage_prepared.draw_valid==(sizes[k]<=STAGE_DRAW_ENTRIES));
         if(stage_prepared.draw_valid)assert(stage_prepared.draw_count[0]+stage_prepared.draw_count[1]==sizes[k]);
     }
-    /* A small visible list can straddle the mask-cache boundary in a large
-       bank. It must retain both cached and uncached material batches. */
+    /* The former boundary now lies inside the batch mask span. */
+    assert(stage_prepared.batch_capacity==4097);
     objects[0].first_batch=4095;objects[0].n_batch=2;objects[0].r=120;
     compare(&s,planes,clip,0,1);assert(stage_prepared.draw_valid);
     assert(stage_prepared.draw_count[0]+stage_prepared.draw_count[1]==2);
-    objects[0].first_batch=0;objects[0].r=2;
+    assert(stage_batch_masks()[4095]>=0 && stage_batch_masks()[4096]>=0);
+    /* A bank requiring more than the shared space retains both old limits.
+       Exercise the exact-fit and one-byte-over cases without rendering. */
+    h.n_obj=4095;stage_reset_masks(&s);
+    assert(stage_object_mask_capacity(&stage_prepared)==4095 && stage_prepared.batch_capacity==4097);
+    h.n_obj=4096;stage_reset_masks(&s);
+    assert(stage_object_mask_capacity(&stage_prepared)==4096 && stage_prepared.batch_capacity==4096);
+    h.n_obj=1;objects[0].first_batch=0;objects[0].r=2;
     h.n_batch=objects[0].n_batch=3;stage_visible_list_mode(0);compare(&s,planes,clip,0,1);
     assert(!stage_prepared.draw_valid);stage_visible_list_mode(1);
     /* Untrusted/shared ranges retain each object's own guard fallback. */

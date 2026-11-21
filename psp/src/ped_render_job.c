@@ -147,7 +147,7 @@ int ped_render_step(PedMeJob *j)
             j->last_texture=g->tex;
             const PedMeMaterial *t=materials+i;unsigned lod=e->lod!=0;
             uintptr_t clut=(uintptr_t)t->palette,pixels=(uintptr_t)t->pixels[lod];
-            command(j,e,0xb0,clut);command(j,e,0xb1,(clut>>8)&0xf0000);command(j,e,0xc4,32);
+            command(j,e,0xb0,clut);command(j,e,0xb1,(clut>>8)&0xf0000);command(j,e,0xc4,t->clut_blocks[lod]);
             command(j,e,0xa0,pixels);command(j,e,0xa8,((pixels>>8)&0xf0000)|t->width[lod]);
             command(j,e,0xb8,(31u-__builtin_clz(t->width[lod]))|((31u-__builtin_clz(t->height[lod]))<<8));
             command(j,e,0xc7,t->wrap);command(j,e,0xcb,0);

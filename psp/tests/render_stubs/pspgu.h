@@ -13,6 +13,7 @@
 #define GU_VIEW 1
 #define GU_STENCIL_TEST 2
 #define GU_STENCIL_BUFFER_BIT 2
+#define GU_FAST_CLEAR_BIT 16
 #define GU_ALWAYS 1
 #define GU_NOTEQUAL 3
 #define GU_GEQUAL 7
@@ -85,7 +86,7 @@ static inline void sceGuBoneMatrix(unsigned index,const ScePspFMatrix4 *m)
 {assert(index<8);memcpy(gu_bones[index],m,sizeof *m);gu_bone_uploads++;}
 static unsigned gu_pixelmask;static int gu_stencilfunc,gu_stencilref,gu_stencilmask,gu_stencilop[3];
 static inline void sceGuClearStencil(unsigned s){assert(s==128);}
-static inline void sceGuClear(unsigned bits){assert(bits==GU_STENCIL_BUFFER_BIT || bits==GU_DEPTH_BUFFER_BIT);gu_clear=bits;}
+static inline void sceGuClear(unsigned bits){bits&=~GU_FAST_CLEAR_BIT;assert(bits==GU_STENCIL_BUFFER_BIT || bits==GU_DEPTH_BUFFER_BIT);gu_clear=bits;}
 static inline void sceGuStencilFunc(int f,int r,int m){gu_stencilfunc=f;gu_stencilref=r;gu_stencilmask=m;}
 static inline void sceGuStencilOp(int f,int zf,int zp){gu_stencilop[0]=f;gu_stencilop[1]=zf;gu_stencilop[2]=zp;}
 static inline void sceGuPixelMask(unsigned m){gu_pixelmask=m;}

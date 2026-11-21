@@ -39,6 +39,13 @@ int audio_mix_job_execute(AudioMixJob *job)
     PackedReverb *verb=&job->storage->bank[job->bank^1];
     if(job->reset)packed_reverb_reset(verb);
     else memcpy(verb,&job->storage->bank[job->bank],sizeof *verb);
+    /* The callback owns these snapshots until commit. A bank that is idle
+       at entry can skip every mix block in this job. */
+    Smsb *active_sequences[AUDIO_JOB_SEQUENCES];
+    unsigned active_count=0;
+    for(unsigned i=0;i<s->sequence_count;i++)
+        if(!smsb_advance_if_idle(&sequences[i],job->count))
+            active_sequences[active_count++]=&sequences[i];
     for(unsigned base=0;base<job->count;base+=AUDIO_JOB_BLOCK) {
         unsigned n=job->count-base;if(n>AUDIO_JOB_BLOCK)n=AUDIO_JOB_BLOCK;
         float dry[AUDIO_JOB_BLOCK][2]={{0}};int sends[AUDIO_JOB_BLOCK]={0},seqpcm[AUDIO_JOB_BLOCK][3];
@@ -58,10 +65,8 @@ int audio_mix_job_execute(AudioMixJob *job)
             }
         }
         for(unsigned v=0;v<s->osb_count;v++)mix_osb(s->osb+v,dry,sends,n,s->enabled);
-        for(unsigned v=0;v<s->sequence_count;v++) {
-            Smsb *seq=s->sequences+v;
-            if(!seq->sequence){seq->dsp_input=0;continue;}
-            smsb_next_buffer(seq,seqpcm,n);
+        for(unsigned v=0;v<active_count;v++) {
+            smsb_next_buffer(active_sequences[v],seqpcm,n);
             for(unsigned i=0;i<n;i++){dry[i][0]+=seqpcm[i][0]*(1.f/32768.f);dry[i][1]+=seqpcm[i][1]*(1.f/32768.f);sends[i]+=seqpcm[i][2];}
         }
         mix_osb(&s->garage,dry,sends,n,s->enabled);

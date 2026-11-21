@@ -4,11 +4,32 @@
 #include "charpose.h"
 #include "shadow_player_proxy.h"
 typedef struct {unsigned first,count;} ShadowTopologyRange;
+/* One allocation shared with the ME. SPX1 stores ten slots per skater,
+   while the gameplay table also holds the original leg and skate meshes. */
+enum { SHADOW_SKATER_PIECES=12 };
+enum { SHADOW_CITY_ROTATIONS=3, SHADOW_CITY_ROTATED_VERTICES=96 };
+typedef struct {float center[3];unsigned rotation_slot;} ShadowCityPrepared;
+/* Compact indices followed by nv byte-sized positions into the original mesh. */
+typedef struct {unsigned ni,nv,weld_only:1,closed:1;uint16_t indices[];} ShadowCityMesh;
+typedef struct {
+    unsigned bytes,vertices,triangles,stride;
+    unsigned char count[SHADOW_PLAYER_MODELS];
+    ShadowProxyVertex *vertex;
+    unsigned char (*triangle)[3],*normal_bone;
+    float (*normal)[3];
+    ShadowProxyPiece pieces[];
+} LevelShadowProxy;
 typedef struct {
     unsigned char *city_image,*player_image;
     const ShadowCityHeader *city;
     const ShadowCityModel *models;
     const ShadowCityPlacement *placements;
+    ShadowCityPrepared *city_prepared;
+    ShadowCityMesh *city_mesh[SHADOW_CITY_ROTATIONS];
+    /* Original-order Shibuya portal owners. Zero second means independent meshes. */
+    unsigned short shared_city_first,shared_city_second;
+    /* Every model vertex is referenced at least once in its index list. */
+    uint32_t dense_city_models[(SHADOW_CITY_MAX_MODELS+31)/32];
     const ShadowPlayerHeader *player;
     const uint32_t (*ranges)[2];
     const ShadowPlayerNode *nodes;
@@ -18,7 +39,7 @@ typedef struct {
     unsigned char (*triangles)[3];
     float (*normals)[3];
     unsigned topology_bytes;
-    ShadowPlayerProxy *proxy;
+    LevelShadowProxy *proxy;
 } LevelShadow;
 int level_shadow_load(LevelShadow *,const char *city,const char *players,unsigned stage);
 void level_shadow_free(LevelShadow *);

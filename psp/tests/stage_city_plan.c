@@ -122,7 +122,7 @@ int main(int argc,char **argv)
     printf("classification including plan builds=%llu/%llu build_classifications=%u\n",
         (unsigned long long)plan_classified[0],(unsigned long long)plan_classified[1],city_plan_work[3]);
 #ifdef JGR_TEST_CURRENT_COUNTS
-    assert(current_calls && current_grouped && current_plain && current_live);
+    assert(current_calls && current_grouped && current_plain && current_live && current_saved_planes);
     printf("current-view fallback calls=%u grouped=%u plain=%u uncertain=%u\n",
         current_calls,current_grouped,current_plain,current_live);
 #endif

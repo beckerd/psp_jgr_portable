@@ -53,6 +53,17 @@ static void runtime_log(const char *format,...)
 }
 
 #include "shadow_cost_log.inc"
+/* Aggregate the world pass after clipping. Worker completion alone cannot
+   establish that either kind of shadow reached the GE in a given lesson. */
+static struct {unsigned frames,city,skater,cpu;} gum_shadow_draws[6];
+static void gum_shadow_record(unsigned record,unsigned drawn,int cpu)
+{
+    if(record>=6)return;
+    gum_shadow_draws[record].frames++;
+    gum_shadow_draws[record].city+=(drawn&SHADOW_DRAWN_CITY)!=0;
+    gum_shadow_draws[record].skater+=(drawn&SHADOW_DRAWN_SKATER)!=0;
+    gum_shadow_draws[record].cpu+=cpu!=0;
+}
 /* Explicit safe points only: diagnostics have already latched their times;
    normal shutdown has stopped producing gameplay frames. Overflow never
    forces I/O. Losses are reported, rather than silently growing the buffer. */
@@ -72,14 +83,58 @@ static void runtime_log_checkpoint(const char *reason)
     if(log_batch_used)runtime_log_flush();
     if(!runtime_log_queue.used)deferred_log_ack_drops(&runtime_log_queue,bytes,messages);
     runtime_fps_dump(reason);
+    FpsMissionPacing pacing;fps_take_motion_pacing(pacing);
+    for(int mission=FPS_MOTION_GUM_THIRD;mission<FPS_MOTION_COUNT;mission++) {
+        const int gum=mission==FPS_MOTION_GUM_THIRD;
+        const char *prefix=gum ? "GUM":"SHIBUYA";
+        for(int i=0;i<2;i++) {
+            const FpsMotionPacing *p=&pacing[mission][i];if(!p->frames)continue;
+            runtime_log("%s_FRAME_PACING reason=%s mission=%s set=%d motion=%s frames=%u vblanks=%u two=%u three=%u four_plus=%u\n",
+                prefix,reason,gum ? "S1M11":"S1M01",gum ? 2:0,i ? "moving":"still",p->frames,p->vblanks,p->two,p->three,p->four_or_more);
+            if(p->samples)
+                runtime_log("%s_FRAME_WORK reason=%s motion=%s samples=%u avg_before_ge_fence_us=%u avg_ge_fence_wait_us=%u avg_to_submit_us=%u\n",
+                    prefix,reason,i ? "moving":"still",p->samples,(unsigned)(p->before_fence_us/p->samples),
+                    (unsigned)(p->fence_wait_us/p->samples),(unsigned)(p->submit_us/p->samples));
+            for(unsigned late=0;late<2;late++) {
+                const FpsShadowPacing *s=&p->shadow[late];
+                if(!s->samples)continue;
+                runtime_log("SHIBUYA_SHADOW_PACING reason=%s motion=%s missed_30=%u samples=%u before_fence_us=%u fence_wait_us=%u shadow_cpu_us=%u world_tri=%u receiver_tri=%u retained_city_vertices=%u\n",
+                    reason,i?"moving":"still",late,s->samples,(unsigned)(s->before_fence_us/s->samples),
+                    (unsigned)(s->fence_wait_us/s->samples),(unsigned)(s->shadow_cpu_us/s->samples),
+                    (unsigned)(s->world_triangles/s->samples),(unsigned)(s->receiver_triangles/s->samples),
+                    (unsigned)(s->retained_city_vertices/s->samples));
+            }
+        }
+    }
     runtime_shadow_cost_dump(reason);
-#if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS
+    for(unsigned r=0;r<6;r++)if(gum_shadow_draws[r].frames)
+        runtime_log("GUM_SHADOW_DRAW reason=%s record=%u frames=%u city_frames=%u skater_frames=%u cpu_frames=%u since_checkpoint=1\n",
+            reason,r,gum_shadow_draws[r].frames,gum_shadow_draws[r].city,gum_shadow_draws[r].skater,gum_shadow_draws[r].cpu);
+    memset(gum_shadow_draws,0,sizeof gum_shadow_draws);
+#if !JGR_DIAGNOSTICS
     {LevelShadowProfile shadow;level_shadow_draw_profile(&shadow);
+#if JGR_FPS_SUMMARY
      float scale=shadow.timed_frames?.001f/shadow.timed_frames:0;
-     runtime_log("SHADOW_SUMMARY reason=%s frames=%u sampled=%u period=32 prepare_sample_ms=%.3f submit_cpu_sample_ms=%.3f city=%u player=%u triangles=%u draws=%u max_packet_bytes=%u actor_passes_skipped=%u overflow=%u selective_meshes=%u retained_triangles=%u world_ge_triangles=%u receiver_ge_triangles=%u resolve_sprites=%u stencil_clears=%u offscreen_packet_triangles=%u detailed_cpu=%d scope=level_render_including_intros since_checkpoint=1 gpu_time_included=0\n",
+     runtime_log("SHADOW_SUMMARY reason=%s frames=%u sampled=%u period=32 prepare_sample_ms=%.3f submit_cpu_sample_ms=%.3f city=%u player=%u triangles=%u draws=%u max_packet_bytes=%u actor_passes_skipped=%u overflow=%u selective_meshes=%u retained_triangles=%u detailed_cpu=%d scope=level_render_including_intros since_checkpoint=1 gpu_time_included=0\n",
          reason,shadow.frames,shadow.timed_frames,shadow.prepare_us*scale,shadow.submit_us*scale,
-         shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.draws,shadow.bytes,shadow.actor_skips,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles,shadow.world_triangles,shadow.receiver_triangles,shadow.resolve_sprites,shadow.stencil_clears,shadow.offscreen_triangles,JGR_SHADOW_COST);}
+         shadow.city_meshes,shadow.player_meshes,shadow.triangles,shadow.draws,shadow.bytes,shadow.actor_skips,shadow.overflow,shadow.selective_meshes,shadow.retained_triangles,JGR_SHADOW_COST);
+     runtime_log("SHADOW_SUBMISSIONS reason=%s world_ge_triangles=%u receiver_ge_triangles=%u resolve_sprites=%u stencil_clears=%u offscreen_packet_triangles=%u since_checkpoint=1\n",
+         reason,shadow.world_triangles,shadow.receiver_triangles,shadow.resolve_sprites,shadow.stencil_clears,shadow.offscreen_triangles);
+#else
+     if(pacing[FPS_MOTION_SHIBUYA_FIRST][0].frames || pacing[FPS_MOTION_SHIBUYA_FIRST][1].frames)
+         runtime_log("SHIBUYA_SHADOW_DRAW reason=%s frames=%u world_triangles=%u receiver_triangles=%u draws=%u scope=level_render_including_intros since_checkpoint=1\n",
+             reason,shadow.frames,shadow.world_triangles,shadow.receiver_triangles,shadow.draws);
+#endif
+    }
+#endif
     {ShadowFrameStats sh;shadow_frame_stats(&sh);
+     if(pacing[FPS_MOTION_SHIBUYA_FIRST][0].frames || pacing[FPS_MOTION_SHIBUYA_FIRST][1].frames)
+         runtime_log("SHIBUYA_SHADOW_WORKER reason=%s city_submitted=%u city_ready=%u city_ready_by_refresh=%u unavailable=%u no_memory=%u busy=%u overflow=%u since_checkpoint=1\n",
+             reason,sh.city_submitted,sh.city_ready,sh.city_ready_by_refresh,sh.unavailable,sh.no_memory,sh.busy,sh.overflow);
+     if(sh.partition_requested || sh.partition_ready)
+         runtime_log("TUTORIAL_SHADOW_JOBS reason=%s requested=%u admitted=%u completed=%u since_checkpoint=1\n",
+             reason,sh.partition_requested,sh.partition_admitted,sh.partition_ready);
+#if JGR_FPS_SUMMARY && !JGR_DIAGNOSTICS
      runtime_log("SHADOW_ME reason=%s submitted=%u ready=%u late=%u busy=%u unavailable=%u overflow=%u no_memory=%u empty=%u held=%u blank=%u expired=%u cancelled=%u max_age=%u storage_limited=%u period=%u ready_by_refresh=%u max_ready_age=%u since_checkpoint=1\n",
          reason,sh.submitted,sh.ready,sh.late,sh.busy,sh.unavailable,sh.overflow,sh.no_memory,sh.empty,
          sh.held,sh.blank,sh.expired,sh.cancelled,sh.max_age,sh.storage_limited,SHADOW_ACTOR_REFRESH_FRAMES,
@@ -88,8 +143,9 @@ static void runtime_log_checkpoint(const char *reason)
          reason,SHADOW_CITY_REFRESH_FRAMES,sh.city_submitted,sh.city_ready,sh.city_ready_by_refresh,
          sh.city_held,sh.city_blank,sh.city_filtered,sh.city_all_filtered,SHADOW_ACTOR_REFRESH_FRAMES,
          sh.actor_submitted,sh.actor_ready,sh.actor_ready_by_refresh,sh.actor_blank,
-         sh.actor_draw_age0,sh.actor_draw_age1,sh.actor_draw_age2plus,sh.actor_draw_max_age);}
+         sh.actor_draw_age0,sh.actor_draw_age1,sh.actor_draw_age2plus,sh.actor_draw_max_age);
 #endif
+    }
 #if JGR_FPS_SUMMARY || JGR_CITY_PLAN_PROBE
     {unsigned work[6];stage_city_plan_totals(work);
      runtime_log("CITY_PLAN_TOTALS reason=%s lookups=%u hits=%u builds=%u build_classifications=%u indices=%u failures=%u lifetime=1 includes_probe=1\n",

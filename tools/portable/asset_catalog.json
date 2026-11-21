@@ -1439,9 +1439,9 @@
     },
     {
       "path": "chars_roster.bin",
-      "bytes": 21955524,
-      "crc32": 2749588923,
-      "sha256": "9155bf5f7b6b9de74f349bf86bfd0703f090533c4675b8171fb64cc19f30dba4"
+      "bytes": 11035636,
+      "crc32": 3487202687,
+      "sha256": "dd92764ad29c66c937b2ce3d6bd08393fecddf3a2280090e0f1e00ac9b2dfb7b"
     },
     {
       "path": "cordon.jgc",

@@ -28,8 +28,8 @@ static void during_job(void);
 #endif
 void stream_init(const char *p){(void)p;}
 void stream_shutdown(void){}
-int stream_active(void){return 0;}
-int stream_fetch(short *l,short *r){*l=*r=0;return 0;}
+unsigned stream_read_pcm(short (*out)[2],unsigned frames,unsigned *missing)
+{(void)out;(void)frames;*missing=0;return 0;}
 static const float origin[3]={0};
 static unsigned cue(unsigned ref)
 {

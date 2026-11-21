@@ -8,8 +8,9 @@ void stream_begin_change(void); /* quiesce reader before changing sequencer stat
 void stream_set_chain(int on, const char *(*cb)(void));
 void stream_suspend(void);
 void stream_resume(void);
-int  stream_active(void);
-int  stream_fetch(short *l, short *r);
+/* Copy ready interleaved stereo frames. The return value is the initialized
+   prefix; missing counts silent frames requested while the stream was active. */
+unsigned stream_read_pcm(short (*out)[2],unsigned frames,unsigned *missing);
 unsigned stream_decoded_frames(void);
 typedef struct {
     int active,suspended,exhausted,thread_error,io_error;

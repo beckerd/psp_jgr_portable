@@ -19,6 +19,24 @@ static unsigned char_model_wrap(const Chars *c,unsigned texture)
     return samplers ? samplers[texture]&(CHAR_CLAMP_U|CHAR_CLAMP_V):0;
 }
 
+/* A T8 RGBA palette loads in blocks of eight entries. The top six sampler
+   bits hold the number of blocks to omit; absent metadata uses all 32. */
+static unsigned char_clut_blocks(const Chars *c,unsigned texture)
+{
+    const unsigned char *samplers=char_sampler_memory(c);
+    return samplers ? 32u-(samplers[texture]>>2):32u;
+}
+
+static unsigned image_clut_blocks(const unsigned char *pixels,unsigned bytes)
+{
+    unsigned highest=0;
+    for(unsigned i=0;i<bytes;i++){
+        if(pixels[i]>=248)return 32;
+        if(pixels[i]>highest)highest=pixels[i];
+    }
+    return 1+(highest>>3);
+}
+
 static unsigned char_wrap_ge(unsigned wrap)
 {return (wrap&CHAR_CLAMP_U)|((wrap&CHAR_CLAMP_V)<<7);}
 
@@ -137,7 +155,14 @@ static void prepare_char_samplers(Chars *c)
         }
         samplers[b->tex]=(unsigned char)wrap;
     }
-    for(unsigned i=0;i<c->h->n_tex;i++)
+    for(unsigned i=0;i<c->h->n_tex;i++){
+        /* Masked model banks retain the directory for nonresident images. */
+        if(c->texture_parts && !c->texture_parts[i]){samplers[i]=0;continue;}
         if(samplers[i] && !(samplers[i]&CHAR_SAMPLER_GENERATED))
             samplers[i]=(unsigned char)char_authored_wrap(c,i,samplers[i]);
+        const JgcTex *t=c->tex+i;
+        const unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
+        unsigned blocks=image_clut_blocks(pixels,(unsigned)t->w*t->h);
+        samplers[i]=(unsigned char)((samplers[i]&(CHAR_CLAMP_U|CHAR_CLAMP_V))|((32-blocks)<<2));
+    }
 }

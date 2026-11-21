@@ -17,7 +17,7 @@ static void read_triangle(ColReadGround *q,const ColTri *t,int bounds)
 static void read_contact(ColReadGround *q,unsigned id)
 {
     const Collision *c=q->world;
-    if(id>=(unsigned)c->ntri)return;
+    if(id>=(unsigned)c->ntri || col_parked_absent(c,(int)id))return;
     if(c->alias)id=c->alias16 ? ((const unsigned short *)c->alias)[id]:((const unsigned *)c->alias)[id];
     read_triangle(q,c->tri+id,1);
 }

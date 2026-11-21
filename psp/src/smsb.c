@@ -211,9 +211,15 @@ int smsb_start(Smsb *s,unsigned slot,unsigned program)
 }
 static int byte(Smsb *s,SmsbStream *t)
 {if(t->pc>=t->limit){t->error=1;return 0;}return s->sequence[t->pc++];}
+enum {
+    SMSB_TIMER_SAMPLES = 44,
+    SMSB_TIMER_SKIP_PERIOD = 441,
+    SMSB_TRANSPORT_DIVIDER = 4,
+    SMSB_CLOCK_STEP = 0x4000
+};
 static void transport(Smsb *s,unsigned owner)
 {
-    SmsbStream *t=s->streams+owner;t->clock+=16384;
+    SmsbStream *t=s->streams+owner;t->clock+=SMSB_CLOCK_STEP;
     for(unsigned i=0;i<SMSB_VOICES;i++)if(s->voices[i].active && s->voices[i].owner==owner && t->clock>=s->voices[i].off_clock)
         s->voices[i].envelope.state=3;
     unsigned budget=0;
@@ -297,11 +303,39 @@ static void smsb_tick(Smsb *s)
     /* MANATEE timer A: reload d4 (44 samples), skip every 441st IRQ,
        advance the sequencer by 4000h on every fourth remaining IRQ.
        PSP starts a local timer phase; ARM mailbox service latency differs. */
-    if(++s->sample_clock==44) {
+    if(++s->sample_clock==SMSB_TIMER_SAMPLES) {
         s->sample_clock=0;
-        if(++s->skips==441)s->skips=0;
-        else if(++s->divider==4){s->divider=0;s->irq++;for(unsigned j=0;j<2;j++)transport(s,j);}
+        if(++s->skips==SMSB_TIMER_SKIP_PERIOD)s->skips=0;
+        else if(++s->divider==SMSB_TRANSPORT_DIVIDER){s->divider=0;s->irq++;for(unsigned j=0;j<2;j++)transport(s,j);}
     }
+}
+
+int smsb_advance_if_idle(Smsb *s,unsigned frames)
+{
+    if(!frames)return 1;
+    if(!s->sequence){s->dsp_input=0;return 1;}
+    if(s->streams[0].active || s->streams[1].active)return 0;
+    /* A stream can end while its last notes are still sounding. */
+    for(unsigned i=0;i<SMSB_VOICES;i++)
+        if(s->voices[i].active)return 0;
+
+    /* With no events or voices, only the clock fields touched by smsb_tick
+       and transport advance. Keep their phase for the next cue. */
+    unsigned ticks=frames/SMSB_TIMER_SAMPLES;
+    s->sample_clock+=frames%SMSB_TIMER_SAMPLES;
+    if(s->sample_clock>=SMSB_TIMER_SAMPLES) {
+        s->sample_clock-=SMSB_TIMER_SAMPLES;
+        ticks++;
+    }
+    unsigned skip_phase=s->skips+ticks;
+    unsigned transport_ticks=s->divider+ticks-skip_phase/SMSB_TIMER_SKIP_PERIOD;
+    unsigned interrupts=transport_ticks/SMSB_TRANSPORT_DIVIDER;
+    s->skips=skip_phase%SMSB_TIMER_SKIP_PERIOD;
+    s->divider=transport_ticks%SMSB_TRANSPORT_DIVIDER;
+    s->irq+=interrupts;
+    for(unsigned i=0;i<2;i++)s->streams[i].clock+=interrupts*SMSB_CLOCK_STEP;
+    s->dsp_input=0;
+    return 1;
 }
 void smsb_next(Smsb *s,int *left,int *right)
 {
@@ -328,7 +362,7 @@ void smsb_next_buffer(Smsb *s,int (*out)[3],unsigned frames)
         /* A timer interrupt acts BEFORE its sample. Stop this span just
            before the next interrupt can start/release/change any voice. */
         smsb_tick(s);
-        unsigned count=44-s->sample_clock;
+        unsigned count=SMSB_TIMER_SAMPLES-s->sample_clock;
         if(count>frames-base)count=frames-base;
         for(unsigned slot=0;slot<SMSB_VOICES;slot++) {
             SmsbVoice *v=s->voices+slot;

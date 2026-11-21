@@ -55,7 +55,7 @@ static uint64_t barrier_run(ShibuyaGates *g,unsigned frame,int cached)
     const float eye[3]={0,0,-100},forward[3]={frame&1 ? 1.f:-1.f,0,1};
     float planes[6][4]={{1,0,0,500},{-1,0,0,500},{0,1,0,500},{0,-1,0,500},{0,0,1,500},{0,0,-1,500}};
     if(frame%3==0)planes[0][3]=0; /* view changes must not cache clipped output */
-    for(int pass=0;pass<2;pass++)shibuya_gates_draw(g,eye,forward,planes,pass);
+    for(int pass=0;pass<2;pass++)shibuya_gates_draw(g,eye,forward,planes,NULL,pass);
     assert(!material_cache_instance);chars_frame_end();return draw_hash;
 }
 static void check_barriers(Chars *models)

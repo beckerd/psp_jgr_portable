@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parents[2]
@@ -59,6 +60,44 @@ int run(const char*chars,const char*light,const char*cache,const char*output,uns
   chars=self.work/'chars';light=self.work/'light';light.write_bytes(b'PLT1'+bytes(16))
   for size in (0,4,79):chars.write_bytes(b'JGC2'+bytes(max(0,size-4)));self.assertEqual(self.run_roster(chars,light),-1)
   b=bytearray(80);b[:4]=b'JGC2';b[68:72]=b'JCL1';struct.pack_into('<I',b,72,51);struct.pack_into('<I',b,4,0xffffffff);chars.write_bytes(b);self.assertEqual(self.run_roster(chars,light),-1)
+ def test_pool_equal_sequences_from_distinct_source_offsets(self):
+  # Every motion has separate storage, including identical channel tables.
+  # The two-sample rotation also has the same raw bytes as a position key.
+  count=51;chars_at=288;bones_at=chars_at+count*48;verts_at=bones_at+count*48
+  motions=verts_at+32;tables=motions+count*8;keys=tables+count*24;end=keys+count*24
+  source=bytearray(end)
+  struct.pack_into('<4s16I',source,0,b'JGC2',count,count,0,1,0,0,count,
+                   chars_at,bones_at,verts_at,verts_at,motions,motions,motions,keys,end)
+  struct.pack_into('<4s2I',source,68,b'JCL1',51,80)
+  for i in range(count):
+   struct.pack_into('<4I',source,chars_at+i*48,i,1,i,1)
+   struct.pack_into('<h',source,bones_at+i*48,-1)
+   struct.pack_into('<2I',source,motions+i*8,1,tables+i*24)
+   struct.pack_into('<6I',source,tables+i*24,1,i*24,2,i*24+12,0,i*24)
+   source[keys+i*24:keys+i*24+24]=(b'A' if i<50 else b'B')*12+b'A'*12
+  digest=2166136261
+  for _ in range(24):digest=(digest*16777619)&0xffffffff
+  lighting=struct.pack('<4s4I',b'PLT1',1,count,digest,20)+bytes(20)
+  chars=self.work/'distributed';light=self.work/'distributed-light'
+  chars.write_bytes(source);light.write_bytes(lighting)
+  self.assertEqual(self.run_roster(chars,light),0)
+  actual=(self.work/'output.bin').read_bytes()
+  sys.path.insert(0,str(ROOT/'decompile/tools'))
+  try:
+   from character_roster import archive
+   self.assertEqual(actual,archive(bytes(source),lighting))
+  finally:
+   sys.path.pop(0)
+  directory=struct.unpack_from('<I',actual,28)[0]
+  self.assertEqual(struct.unpack_from('<2I',actual,directory),(2,3))
+  groups=list(struct.iter_unpack('<Q2I',actual[directory+8:directory+8+5*16]))
+  self.assertEqual([(mask,n) for mask,_,n in groups],
+                   [((1<<50)-1,24),(1<<50,24),((1<<50)-1,12),(1<<50,12),((1<<51)-1,12)])
+  for _,offset,_ in groups[:2]:
+   self.assertEqual(struct.unpack_from('<2I',actual,offset+16),(0,0))
+  struct.pack_into('<I',source,tables,0xffffffff);chars.write_bytes(source)
+  self.assertEqual(self.run_roster(chars,light),-1)
+  self.assertFalse(list(self.work.glob('roster-setup-*.tmp')))
  @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS'),'Private verified generated assets not supplied')
  def test_archive_and_cache_safety(self):
   assets=Path(os.environ['JGR_TEST_ASSETS']);chars=assets/'chars_compact.jgc';light=assets/'playerlight.bin'

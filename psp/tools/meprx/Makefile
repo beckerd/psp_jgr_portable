@@ -8,10 +8,14 @@ main.o: main.c power.inc ../../src/me_shared.h ../../src/me_protocol.h ../../src
 	psp-gcc $(CFLAGS) -c $< -o $@
 me_stub.o: me_stub.S
 	psp-gcc $(CFLAGS) -c $< -o $@
-jgr_me.elf: main.o me_stub.o
-	psp-gcc $(LDFLAGS) $(PSPSDK)/lib/prxexports.o $^ -L$(PSPSDK)/lib $(LIBS) -o $@
+exports.o: exports.exp
+	psp-build-exports -b $< > exports.gen
+	psp-gcc $(CFLAGS) -x c -c exports.gen -o $@
+	$(RM) exports.gen
+jgr_me.elf: main.o me_stub.o exports.o
+	psp-gcc $(LDFLAGS) $^ -L$(PSPSDK)/lib $(LIBS) -o $@
 	psp-fixup-imports $@
 jgr_me.prx: jgr_me.elf
 	psp-prxgen $< $@
 clean:
-	rm -f main.o me_stub.o jgr_me.elf jgr_me.prx
+	rm -f main.o me_stub.o exports.o exports.gen jgr_me.elf jgr_me.prx

@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "fps_profile.h"
+#include "fps_counter.h"
+#include "shadow_frame.h"
 #include "sky_me.h"
 #include "charanim.h"
 #include "traffic_draw_profile.h"
@@ -18,6 +20,8 @@ void chars_static_props_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
 void chars_material_fast_totals(unsigned out[4]){memset(out,0,4*sizeof *out);}
 void chars_material_me_totals(unsigned out[6]){memset(out,0,6*sizeof *out);}
 void ge_writeback_range_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
+void fps_take_motion_pacing(FpsMissionPacing out){memset(out,0,sizeof(FpsMissionPacing));}
+void shadow_frame_stats(ShadowFrameStats *out){*out=(ShadowFrameStats){0};}
 void audio_player_spatial_totals(unsigned out[2]){memset(out,0,2*sizeof *out);}
 void kogane_house_visual_totals(unsigned out[3]){memset(out,0,3*sizeof *out);}
 void npcs_me_tick_profile(unsigned out[5]){memset(out,0,5*sizeof *out);}
@@ -36,6 +40,8 @@ void ge_schedule_sample(const FpsProfileTotal *f,const FpsProfileScene *s,unsign
 #include "fps_player_detail.h"
 #include "fps_render_detail.h"
 #ifdef TEST_LOG_CHECKPOINT
+#include "level_shadow_draw.h"
+void level_shadow_draw_profile(LevelShadowProfile *out){*out=(LevelShadowProfile){0};}
 static int logfd=1,spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors;
 enum {HANG_LOG_IO=1};
@@ -624,12 +630,14 @@ static void checkpoint(void)
 {
     assert(!runtime_verbose);
     runtime_log_deferred=1;runtime_log("gameplay event\n");
+    gum_shadow_record(5,SHADOW_DRAWN_CITY|SHADOW_DRAWN_SKATER,0);
     for(unsigned i=0;i<=60;i++)present(1,100+i*40000);
     assert(used==0);
     /* Both ordinary events and FPS text must survive a formatting batch. */
     char batch[LOG_BATCH_SIZE];log_batch=batch;
     runtime_log_checkpoint("pause");
     assert(strstr(output,"gameplay event\n"));
+    assert(strstr(output,"record=5 frames=1 city_frames=1 skater_frames=1 cpu_frames=0"));
     assert(strstr(output,"FPS_SUMMARY reason=pause stage=0 serial=1 frames=60 elapsed_us=2400000 fps=25.000"));
     assert(strstr(output,"FPS_EFFECT_DRAW kind=WINDOW reason=pause stage=1 serial=1"));
     assert(strstr(output,"FPS_CITY_DETAIL kind=WINDOW reason=pause stage=1 serial=1"));

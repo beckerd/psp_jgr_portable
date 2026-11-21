@@ -37,15 +37,19 @@ PSP adaptation
 --------------
 level_shadow.c owns and validates the installed data, applies source sector
 culling, poses the proxies, and supplies closed volumes to the renderer.
-Gameplay reads each original PLAY casting shape from playershadows.bin. The
-20-node rig animates 19 rigid pieces per skater. Combo has 16 because three
-of his right-arm nodes are empty. Level loading expands the authored triangle
-strips and calculates the static face normals once. The Media Engine uses
-these to pose and extrude each occupied bone at the player update cadence.
+The level loader prepares 12 casting pieces for each of the 16 skaters from
+playershadows.bin and playershadowproxy.bin. Slots 2 through 7 retain the
+original six leg and skate meshes, with their vertex order, strip winding and
+bone bindings. The remaining slots use the prepared torso, head and arm shapes.
+Combo has three empty right-arm nodes, so he uses two original left-arm pieces
+in slots 8 and 9. The Media Engine poses all 12 on the original 20-node rig and
+extrudes them at the player update cadence. Player and rival skaters share
+this path. The selected pieces and their normals occupy one allocation.
 
-A build with JGR_SHADOW_SOURCE_PROXY=0 uses the reduced shapes prepared
-in playershadowproxy.bin. Those shapes have ten pieces per skater and nine
-for Combo. Both formats use the original bone bindings.
+JGR_SHADOW_SOURCE_PROXY=1 selects the original rigid meshes for reference.
+JGR_SHADOW_SOURCE_PROXY=0 with JGR_SHADOW_TWELVE_PIECES=0 selects the older
+ten-piece meshes (nine for Combo). A legacy installation missing the prepared
+bank uses the original meshes.
 
 level_shadow_draw.c uses signed depth-fail stencil counting in an 8888
 framebuffer, followed by fixed-factor darkening. Overlapping volumes form a
@@ -62,12 +66,93 @@ around eligible geometry; unrelated later effects do not set new markers.
 If no eligible actor geometry requests a marker, the second city-volume
 draw and resolve are skipped. The normal GU state is still restored.
 
-Gameplay requests an actor update every frame and a city update every
-three. The Media Engine runs at most one shadow job at a time. Each layer
-keeps its completed geometry and capture camera until a replacement arrives
-or a camera cut, scene change or expiry makes the capture unusable. City
-ranges carry their sector so a change to the visibility mask can retain
-overlapping sectors and immediately hide just the ones that left view.
+In the first Shibuya mission (S1M01) and the Gum tutorial mission (S1M11),
+opaque actors at native resolution supply their current world-space bounds
+or an envelope covering their animation. The actor pass scissors to their
+combined screen rectangle and tests individual bounds when available.
+A complete closed volume behind an actor can also skip its paired stencil
+draws while the preceding packets leave the actor's stencil at its initial
+value. The 126-face limit keeps both winding passes inside the 8-bit stencil
+range. Missing actor bounds restore full coverage. The stencil clear and
+final darkening pass cover the full screen because other materials can use
+the framebuffer alpha channel.
+Stencil clears use the PSP SDK's 32-pixel strips.
+The GE can read completed shadow vertices and indices directly.
+The renderer publishes CPU writes and fences the previous
+GE list before reusing or releasing those buffers.
+
+At level load, the renderer can cache world-space placement centers and
+identify repeated instances with identical model and rotation. During each
+city refresh the Media Engine rotates those vertices once per shared group
+and adds each placement's translation. The normal perspective projection
+also lets it drop zero terms from its six clipping-plane tests. Both paths
+retain float32 arithmetic. When the main CPU prepares the city synchronously,
+its VFPU transforms three vertex coordinates together.
+
+The Shibuya loader also derives smaller versions of three repeated city
+meshes from the installed bank. Two closed meshes contract coplanar edges
+while preserving the orientation of the remaining faces. The third welds
+identical vertices. These meshes cover 91 placements. The worker uses the
+original faces for the contracted meshes near the camera or either depth
+clipping plane. Each derived allocation is optional.
+
+When the camera is stationary, the renderer classifies one retained city
+shadow range per frame. Faces with a known winding go only to the matching
+stencil pass. Uncertain faces go to both. This uses the CPU copy of the
+indices. A camera change disables this winding classification.
+
+While the camera moves, the Media Engine groups city triangles that stay
+outside a common screen edge under two camera-motion bounds. At draw time the
+renderer checks each projected screen edge against the current view and skips
+the proven offscreen group in both stencil passes. A larger translation, turn
+or change of projection restores the full range. Clipped volumes and far caps
+use the same test on their final triangles. The worker starts this extra
+classification after two consecutive city jobs complete within one frame.
+A late city result, timeout or scene change restores the cheaper preparation.
+
+SHIBUYA_FRAME_PACING counts display intervals during the first Shibuya mission.
+GUM_FRAME_PACING tracks Gum's third playable lesson. Both report standing and
+moving separately at checkpoints such as pause and exit. Two VBlanks correspond
+to 30 FPS and three to 20 FPS. A frame that finishes inside its scheduled
+VBlank can present during that blank. The corresponding FRAME_WORK entries
+sample every eighth presentation. They measure elapsed time from the previous
+presentation to command submission, elapsed time to the graphics fence, and
+time spent waiting at the fence. TUTORIAL_SHADOW_JOBS reports how many queued
+city jobs requested, received and completed the extra classification across
+both missions.
+SHIBUYA_SHADOW_WORKER includes city completions, deadline counts and the
+number of requests that found the worker unavailable or its allocation missing.
+SHIBUYA_SHADOW_DRAW reports triangle submissions to the world and actor
+passes over the checkpoint interval, including level intros in that interval.
+SHIBUYA_SHADOW_PACING groups the first mission's sampled presentations by
+movement and whether the frame missed two VBlanks. It records the retained
+city vertex count (zero during CPU fallback), world and receiver triangle
+counts, elapsed time before the graphics fence, time spent
+waiting there, and main-CPU time spent importing the result and submitting
+both shadow passes. Worker processing runs independently of these CPU spans.
+GUM_SHADOW_DRAW records how many rendered frames in each lesson accepted city
+and skater packets for the world pass after clipping. Records 0, 2 and 4
+are Gum's demonstrations. Records 1, 3 and 5 are the playable sections.
+The cpu_frames field includes frames where the main CPU supplied either layer.
+
+Gameplay requests an actor update every frame. While the view is changing,
+city updates are due every three frames. A stationary camera reuses its
+completed city geometry while the scene, projection, clip planes and visibility
+inputs still match. The Media Engine runs at most one shadow job at a time.
+A delayed actor update can expire independently of that stationary city.
+Camera cuts and scene changes invalidate the captures. City ranges carry
+their sector so a change to the visibility mask can retain overlapping
+sectors and immediately hide the ones that left view.
+After loading the required gameplay assets for S1M11, the game gives the
+shadow worker first use of a contiguous block before preparing optional
+character buffers. When the shadow workspace cannot be allocated or the
+worker is offline, the main CPU prepares city volumes and the posed
+skater meshes for the current view. One skater workspace in the current
+GU list serves all visible skaters. In Gum's lessons a camera cut, a newly
+visible sector or a newly identified skater can also need geometry before
+a worker result arrives. The renderer covers that gap using the current
+camera and keeps compatible skater packets. An empty result for the
+current view is valid.
 SHADOW_REFRESH reports completions, deadlines and missing results separately
 for city and actors. The actor draw counters record the age of the visible
 pose in frames when it is handed to the renderer. The city filter counters
@@ -150,8 +235,9 @@ gameplay presentation summaries and samples shadow CPU timing once every
 at existing safe checkpoints such as pause, level load or exit; its shadow
 counters reset at each checkpoint. prepare_sample_ms and
 submit_cpu_sample_ms average the sampled frames, while mesh/draw counts
-cover all reported frames. At most six shadow clock reads occur per sampled
-frame; per-mesh timing calls are removed. GPU fill time is not included.
+cover all reported frames. SHADOW_SUBMISSIONS reports the world and actor
+receiver triangles, resolves and stencil clears. The renderer reads its
+timer at most six times per sampled frame. GPU fill time is not included.
 Pause before reconnecting the PSP to preserve a summary of the latest run.
 selective_meshes counts mixed meshes with retained indexed triangles;
 retained_triangles counts triangles kept indexed specifically by this path.
@@ -214,13 +300,13 @@ under ASan/UBSan. It checks union, near/far clipping, camera-inside behavior,
 actor masks, and the separate proxy bind transforms.
 The frozen pre-optimization geometry path is also compared bit for bit
 against the new path for all 16 proxies, 48 camera/pose configurations and
-each of the six installed city banks, with JGR_SHADOW_SOURCE_PROXY selecting
-the original casting geometry used by the game. The all-character animation
-test samples 8,448 authored poses with each shape option, checking the
-per-character piece count, closed oriented volumes, prepared poses and
-direct animation sampling.
+each of the six installed city banks, with JGR_SHADOW_SOURCE_PROXY=1 selecting
+the original casting geometry. The all-character animation test samples
+8,448 authored poses with each shape option and checks the piece count,
+closed oriented volumes, prepared poses and direct animation sampling.
 The original shapes produce 3,929,756 closed-volume triangles across those
-poses, compared with 3,107,384 for the reduced shapes. A player plus four
+poses. The twelve-piece shapes produce 3,315,832 and the older reduced
+shapes produce 3,107,384. A player plus four
 rivals fit the shared actor packet in 768 camera configurations, reaching
 4,909 of 6,144 vertices, 7,470 of 15,360 indices, and 93 of 512 draw ranges.
 Source/reduced silhouette comparisons cover four poses for every character.

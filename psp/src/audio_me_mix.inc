@@ -43,17 +43,8 @@ static int audio_finish_me(short *out,unsigned count,const AudioOsbMix *mix,unsi
     s->final_pcm=final_pcm;s->final_position=final_position;s->final_samples=final_samples;s->final_active=final_active;
     memcpy(s->final_gain,final_gain,sizeof s->final_gain);
     memcpy(s->sfx,voice,sizeof voice);memcpy(s->sfx_pcm,sfx_pcm,sizeof s->sfx_pcm);memcpy(s->sfx_len,sfx_len,sizeof s->sfx_len);
-    memset(j->music,0,count*sizeof *j->music);
-    if(!music_paused)for(unsigned i=0;i<count;i++)if(stream_active()) {
-        short *sample=j->music[i];int fetched=stream_fetch(sample,sample+1);
-        if(music_gain>0.f) {
-            if(!fetched)music_underruns++;
-            else {music_frames++;music_nonzero+=sample[0]!=0 || sample[1]!=0;
-                unsigned a=sample[0]<0 ? -(int)sample[0]:sample[0],b=sample[1]<0 ? -(int)sample[1]:sample[1];
-                if(a>music_input_peak)music_input_peak=a;
-                if(b>music_input_peak)music_input_peak=b;}
-        }
-    }
+    unsigned music_count=audio_read_music(j->music,count);
+    if(music_count<count)memset(j->music+music_count,0,(count-music_count)*sizeof *j->music);
     audio_decode_take(&j->music_decode);
     memcpy(j->music_decode_history,j->music_decode.history,sizeof j->music_decode_history);
     unsigned reset_serial=reverb_reset_request;

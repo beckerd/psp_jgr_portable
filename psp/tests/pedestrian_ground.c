@@ -26,8 +26,44 @@ static void sample(Collision *c)
         check(c,nextafterf(x,INFINITY),y-30.f,nextafterf(z,-INFINITY));
     }
 }
+static void check_parked_residency(int shared)
+{
+    ColTri floor={.v={-12,0,-12,0,0,12,12,0,-12},.mask=65535,.src=4};
+    ColTri base[2]={floor,floor};
+    for(int j=0;j<2;j++)for(int k=0;k<3;k++)base[j].v[3*k]+=50.f;
+    Collision c={0};assert(!col_set_world(&c,base,2));
+    if(shared){
+        c.alias=calloc(2,sizeof(unsigned short));assert(c.alias);
+        c.alias_cap=2;c.alias16=1;c.nbase_geom=c.ngeom=1;
+    }
+    assert(!col_add(&c,&floor,1));const int id=c.nbase;
+    const void *grid=c.cellidx;const float top[3]={1,7,-2},bottom[3]={1,-7,-2};
+    const float point[3]={1,1,-2};ColHit hit;ColBodyHit body[4];
+    for(int pass=0;pass<4;pass++){
+        int resident=!(pass&1);
+        col_parked_resident(&c,id,1,resident);
+        const ColTri *current,*previous;
+        assert(col_contact(&c,id,&current,&previous)==resident);
+        if(resident)assert(current->src==4 && !previous);
+        for(int repeat=0;repeat<2;repeat++){
+            assert(col_probe(&c,top,bottom,0,&hit)==resident);
+            if(resident)assert(hit.tri==id);
+            assert(col_probe_any(&c,top,bottom,0)==resident);
+            assert(col_sphere(&c,point,2,65535,&hit)==resident);
+            assert((col_body(&c,point,point,point,2,65535,body,4)>0)==resident);
+            assert(col_render_occlusion(&c,top,bottom,NULL)==(resident ? COL_RENDER_BLOCKED:COL_RENDER_CLEAR));
+            ColReadGround q;col_read_ground_begin(&q,&c,1,7,-2);while(!col_read_ground_step(&q)){}
+            assert(q.height==(resident ? 0.f:7.f));
+        }
+        assert(c.cellidx==grid && c.ntri==3 && col_contact(&c,0,&current,&previous)==1);
+    }
+    col_reset_extra(&c);assert(!col_add(&c,&floor,1));
+    assert(col_ground(&c,1,7,-2,0,20,&hit) && hit.tri==id);
+    col_free(&c);
+}
 int main(int argc,char **argv)
 {
+    check_parked_residency(0);check_parked_residency(1);
     Collision c={0};ColTri t[3]={
         {.v={-256,0,-256,0,0,256,256,0,-256},.mask=65535},
         {.v={-256,10,-256,256,10,-256,0,10,256},.mask=65535,.dbl=COL_PATCH_REVERSED},

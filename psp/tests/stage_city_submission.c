@@ -54,8 +54,8 @@ int main(void)
         assert(off.valid && !off.batches && !off.triangles && !packets && !draw_triangles);
         assert(off.signature==normal.signature && off.entries==normal.entries && off.objects==normal.objects);
         assert(!stage_prepared.pending && stage_prepared.ready);
-        assert(!memcmp(prepared.objects,stage_prepared.objects,sizeof prepared.objects));
-        assert(!memcmp(prepared.batches,stage_prepared.batches,sizeof prepared.batches));
+        assert(!memcmp(prepared.masks,stage_prepared.masks,sizeof prepared.masks));
+        assert(prepared.batch_capacity==stage_prepared.batch_capacity);
         assert(prepared.cone_count==stage_prepared.cone_count);
         assert(!memcmp(prepared.cones,stage_prepared.cones,sizeof prepared.cones));
         assert(!gu.enabled[GU_TEXTURE_2D] && !gu.enabled[GU_ALPHA_TEST] && !gu.enabled[GU_BLEND] && gu.enabled[GU_CULL_FACE]);

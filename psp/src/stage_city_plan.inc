@@ -1,3 +1,4 @@
+#include "stage_draw_planes.h"
 /* Reuse complete indexed city draw decisions across moving cameras. The
    stored object is a CPU recipe (source index spans), never clipped vertices
    or a transient GE pointer. Every hit proves the current planes remain
@@ -40,7 +41,8 @@ static unsigned repair_frame,repair_queries,repair_hits,repair_active;
 static int city_plan_enabled=JGR_CITY_PLAN;
 static int city_partial_enabled=JGR_CITY_PARTIAL;
 static unsigned city_partial_work[6];
-typedef char CityPlanBudget[(sizeof city_plans+sizeof city_plan_views+sizeof city_plan_fresh_codes+128u<=STAGE_CITY_PLAN_BYTES)?1:-1];
+typedef char CityPlanBudget[(sizeof city_plans+sizeof city_plan_views+sizeof city_plan_fresh_codes+
+    sizeof city_screen_packed+sizeof city_guard_packed+128u<=STAGE_CITY_PLAN_BYTES)?1:-1];
 void stage_city_plan_mode(int enabled){city_plan_enabled=!!enabled;}
 void stage_city_plan_totals(unsigned out[6]){memcpy(out,city_plan_work,sizeof city_plan_work);}
 static void stage_plan_clear(const Stage *s)
@@ -88,7 +90,7 @@ static int __attribute__((noinline)) city_plan_build(CityPlan *plan,const Stage 
 {
     const JgsVert *v=stage_batch_vertices(s,b);const unsigned short *ix=stage_batch_indices(s,b);
     unsigned short gc[CITY_PLAN_VERTICES],vc[CITY_PLAN_VERTICES];unsigned needs_view=0;
-    ClipMathPlanes packed;RenderMathState math;
+    ClipMathPlanes local;const ClipMathPlanes *packed;RenderMathState math;
     /* Only the side planes expand for the GE guard. Equal near/far planes
        already have certificates in gc; planes absent from mask were proved
        inside by the caller's bounds. Keep the full path for other planes. */
@@ -96,16 +98,16 @@ static int __attribute__((noinline)) city_plan_build(CityPlan *plan,const Stage 
     /* prepare_batch_bounds validated every static vertex at load time.
        city_plan_runs requires that finite bound; rebuilding a camera recipe
        need not repeat the immutable-position validation scan. */
-    clip_math_prepare(&packed,guard);render_math_begin(&math);clip_math_load(&packed);
+    packed=stage_draw_planes(guard,&local);render_math_begin(&math);clip_math_load(packed);
     for(unsigned i=0;i<b->n_vert;i++) {
-        gc[i]=(unsigned short)clip_math_point_certificate(&packed,&v[i].x,margin,mask);
+        gc[i]=(unsigned short)clip_math_point_certificate(packed,&v[i].x,margin,mask);
         city_plan_fresh_codes[i]=(unsigned char)(gc[i]&63u);
         needs_view|=gc[i];
     }
     city_plan_work[3]+=b->n_vert;
     if(needs_view) {
         memset(vc,0xff,b->n_vert*sizeof *vc);
-        clip_math_prepare(&packed,view);clip_math_load(&packed);
+        packed=stage_draw_planes(view,&local);clip_math_load(packed);
     }
     plan->count=plan->indices=0;unsigned rejected_planes=0,live_spans=0,certified=0,guarded=0,valid=0;
     for(unsigned i=0;i<b->n_idx;i+=3) {
@@ -121,7 +123,7 @@ static int __attribute__((noinline)) city_plan_build(CityPlan *plan,const Stage 
                a second plane pass over the entire batch. */
             unsigned vertex[3]={a,c,d};
             for(unsigned k=0;k<3;k++)if(vc[vertex[k]]==0xffffu) {
-                vc[vertex[k]]=(unsigned short)(clip_math_point_certificate(&packed,&v[vertex[k]].x,margin,63u&~shared_depth) |
+                vc[vertex[k]]=(unsigned short)(clip_math_point_certificate(packed,&v[vertex[k]].x,margin,63u&~shared_depth) |
                     (gc[vertex[k]]&(shared_depth|(shared_depth<<6))));
                 city_plan_work[3]++;
             }
@@ -155,15 +157,15 @@ static int __attribute__((noinline)) city_plan_repair(CityPlan *out,const CityPl
 {
     const JgsVert *v=stage_batch_vertices(s,b);const unsigned short *ix=stage_batch_indices(s,b);
     unsigned short codes[CITY_PLAN_VERTICES];memset(codes,0xff,b->n_vert*sizeof *codes);
-    ClipMathPlanes packed;RenderMathState math;
-    clip_math_prepare(&packed,guard);render_math_begin(&math);clip_math_load(&packed);
+    ClipMathPlanes local;const ClipMathPlanes *packed;RenderMathState math;
+    packed=stage_draw_planes(guard,&local);render_math_begin(&math);clip_math_load(packed);
     out->count=out->indices=out->live=0;unsigned guarded=0,valid=0;
     for(unsigned r=0;r<old->count;r++)for(unsigned j=old->span[r].first;j<old->span[r].first+old->span[r].count;j+=3) {
         unsigned code=0;
         for(unsigned k=0;k<3;k++) {
             unsigned i=ix[j+k];
             if(codes[i]==0xffffu) {
-                codes[i]=(unsigned short)clip_math_point_certificate(&packed,&v[i].x,margin,mask);
+                codes[i]=(unsigned short)clip_math_point_certificate(packed,&v[i].x,margin,mask);
                 city_plan_fresh_codes[i]=(unsigned char)(codes[i]&63u);city_plan_work[3]++;
             }
             code|=codes[i];

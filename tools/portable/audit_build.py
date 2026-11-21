@@ -41,7 +41,7 @@ def source_binding(build):
         for path in sorted(base.rglob('*')):
             if path.is_symlink():
                 raise ValueError('Linked portable build input: ' + path.relative_to(build).as_posix())
-            if path.is_file() and (path.suffix.lower() in SOURCE_SUFFIXES or path.name == 'Makefile'):
+            if path.is_file() and (path.suffix.lower() in SOURCE_SUFFIXES or path.name in ('Makefile', 'exports.exp')):
                 if path.relative_to(build).as_posix() not in ('src/crash_build.inc','src/portable_asset_identity.h'):
                     paths.append(path)
     rows = []
@@ -81,9 +81,9 @@ def check_release_config(config, actual):
                     JGR_PORTABLE_ASSETS='1', JGR_DEVICE_SETUP='0', JGR_BUNDLED_RUNTIME='1')
     if any(definitions.get(key) != value for key, value in required.items()):
         raise ValueError('Release requires diagnostics/FPS/capture off and the complete portable runtime')
-    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_GRIND_FOCUS|_GRIND_HOTSPOTS|_GRIND_LOD_TRIALS|_TEST_FIXTURES|_SHADOW_COST)$')
+    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_VIEW_DIAGNOSTIC|_GRIND_FOCUS|_GRIND_HOTSPOTS|_GRIND_LOD_TRIALS|_TEST_FIXTURES|_SHADOW_COST)$')
     active = sorted(key for key, value in definitions.items() if diagnostic.search(key) and value != '0')
-    prefixes = ('fps_profile_', 'savings_probe_', 'grind_work_', 'gang_cost_',
+    prefixes = ('fps_profile_', 'savings_probe_', 'view_probe_', 'grind_work_', 'gang_cost_',
                 'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_')
     linked = sorted(name for name in actual if name.startswith(prefixes) or name in ('grind_work', 'grind_me_work'))
     if active or linked:

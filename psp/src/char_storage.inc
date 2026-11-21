@@ -106,8 +106,20 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,u
                 if(at<start || stop<end || (stop-start)*width>128u*1024u)break;
                 end=stop;last++;
             }
-            unsigned bytes=(end-start)*width;
-            CharGeometryPage *page=memalign(64,64+((bytes+63)&~63u));if(!page)return -2;
+            /* Across mission handoffs the PSP heap can have plenty of free
+               bytes spread over small holes. Only a single draw batch needs
+               contiguous vertices/indices. Split a failed grouped request
+               at a batch boundary and let the next iteration read the rest. */
+            unsigned bytes;CharGeometryPage *page;
+            for(;;) {
+                bytes=(end-start)*width;
+                page=memalign(64,64+((bytes+63)&~63u));
+                if(page)break;
+                if(last==first+1)return -2;
+                last=first+(last-first)/2;
+                b=c->batch+last-1;
+                end=kind ? b->idx_off+b->n_idx:b->vert_off+b->n_vert;
+            }
             page->next=c->geometry_pages;c->geometry_pages=page;unsigned char *data=(unsigned char *)page+64;
             if(char_read_at(fd,data,offset+start*width,bytes))return -3;
             c->resident_bytes+=bytes;

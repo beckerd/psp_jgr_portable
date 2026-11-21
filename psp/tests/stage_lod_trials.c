@@ -37,7 +37,7 @@ int main(int argc,char **argv)
     void *vram=memalign(64,1261568);assert(vram);
     int fd=sceIoOpen(argv[1],PSP_O_RDONLY,0);assert(fd>=0);
     unsigned size=(unsigned)sceIoLseek(fd,0,PSP_SEEK_END);
-    assert(!read_stage_texture_parts(&s,fd,s.h,size,vram,1261568,argv[1]));sceIoClose(fd);
+    assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,1261568,0},argv[1]));sceIoClose(fd);
     stage_apply_sign_offsets(&s);stage_draw_distance(&s,1500);stage_palette_prepare(&s);
     fragment_cache_bind(&s,far_memory,sizeof far_memory);
     unsigned pairs=0,empty=0;selected_mode=SAVINGS_CITY_LOD50;
