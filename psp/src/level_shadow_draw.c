@@ -44,6 +44,12 @@ static float replay_view[SHADOW_FRAME_ACTORS+2][16];
 static LevelShadowProfile work,total;
 static unsigned prepare_started;
 static unsigned receivers,active_city,receiver_marked;
+static struct {
+    LevelShadowWallPass pass;
+    void *context;
+    uint32_t active[SHADOW_CITY_MAX_PLACEMENTS/32];
+    unsigned cpu_placement,drew,base_stencil;
+} walls;
 static int mask_requested,mask_reuse;
 enum { RECEIVER_BOX_LIMIT=24 };
 static float receiver_boxes[RECEIVER_BOX_LIMIT][2][3];
@@ -96,6 +102,8 @@ void level_shadow_draw_frame(const float view[16],const float projection[16])
     have_winding_projection=shadow_winding_projection(winding_projection,projection);
     memcpy(camera,view,64);memcpy(replay_view[0],identity4x4,64);memset(&work,0,sizeof work);
     packet_count=receivers=active_city=receiver_marked=0;
+    memset(&walls,0,sizeof walls);
+    walls.cpu_placement=SHADOW_CITY_MAX_PLACEMENTS;
     mask_requested=mask_reuse=0;
     memset(&receiver_region,0,sizeof receiver_region);
     memset(&shared_windings,0,sizeof shared_windings);
@@ -182,6 +190,11 @@ static int range_outside(const int16_t box[2][3],const float planes[4][5])
         if(d< -p[4])return 1;
     }
     return 0;
+}
+static void wall_placement_active(unsigned placement)
+{
+    if(placement<SHADOW_CITY_MAX_PLACEMENTS)
+        walls.active[placement/32]|=1u<<(placement%32);
 }
 static void shared_passes(const float (*vertices)[3],const uint16_t *ix,unsigned n,const ShadowCityWindings *cached)
 {
@@ -272,6 +285,7 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
             }
             if(range_outside(r.box,planes)){work.offscreen_triangles+=r.count/3;continue;}
         }
+        if(!r.caster)wall_placement_active(r.placement);
         if(!vertices && pinned) {
             /* Captured packet entries below are read-only after import. */
             vertices=(float (*)[3])out->vertices;indices=(uint16_t *)out->indices;
@@ -518,7 +532,67 @@ void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,cons
         }
         mixed_flush(&output);if(work.retained_triangles!=retained_before)work.selective_meshes++;
     }
-    if(packet_count!=first){if(player)work.player_meshes++;else {work.city_meshes++;active_city=1;}}
+    if(packet_count!=first){if(player)work.player_meshes++;else {work.city_meshes++;active_city=1;wall_placement_active(walls.cpu_placement);}}
+}
+void level_shadow_draw_city_placement(unsigned placement){walls.cpu_placement=placement;}
+void level_shadow_draw_wall_pass(LevelShadowWallPass pass,void *context){walls.pass=pass;walls.context=context;}
+const uint32_t *level_shadow_draw_city_active(void){return walls.active;}
+
+void level_shadow_draw_wall_original_triangles(const float (*vertices)[3],unsigned count)
+{
+    if(count<3)return;
+    ge_submit_aux(GU_TRIANGLES,GU_VERTEX_32BITF|GU_TRANSFORM_3D,count,NULL,vertices);
+    work.draws++;work.world_triangles+=count/3;
+}
+
+static unsigned wall_stencil(int winding)
+{
+    if(winding>127)return 255u;
+    if(winding< -128)return 0u;
+    return (unsigned)(128+winding);
+}
+static void wall_region(const float (*vertices)[3],const uint16_t *indices,unsigned count,int winding,int primitive)
+{
+    unsigned bits=walls.base_stencil^wall_stencil(winding);
+    if(!bits || count<3)return;
+    sceGuPixelMask(0x00ffffffu|((255u^bits)<<24));
+    int format=GU_VERTEX_32BITF|GU_TRANSFORM_3D|(indices?GU_INDEX_16BIT:0);
+    ge_submit_aux(primitive,format,count,indices,vertices);
+    work.draws++;work.world_triangles+=primitive==GU_TRIANGLE_FAN ? count-2:count/3;
+}
+void level_shadow_draw_wall_region(const float (*vertices)[3],unsigned count,int winding)
+{wall_region(vertices,NULL,count,winding,GU_TRIANGLE_FAN);}
+void level_shadow_draw_wall_region_triangles(const float (*vertices)[3],unsigned count,int winding)
+{wall_region(vertices,NULL,count,winding,GU_TRIANGLES);}
+void level_shadow_draw_wall_region_indexed(const float (*vertices)[3],const uint16_t *indices,
+                                          unsigned index_count,int winding)
+{wall_region(vertices,indices,index_count,winding,GU_TRIANGLES);}
+static void wall_xor(LevelShadowWallGeometry regions,void *context)
+{
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuStencilFunc(GU_ALWAYS,0,255);
+    sceGuStencilOp(GU_KEEP,GU_KEEP,GU_INVERT);
+    regions(context);
+}
+void level_shadow_draw_wall(LevelShadowWallGeometry original,LevelShadowWallGeometry regions,
+                            void *context,int base_winding,int mixed)
+{
+    if(!original || (mixed && !regions))return;
+    walls.base_stencil=wall_stencil(base_winding);
+    if(!walls.drew) {
+        matrix(GU_MODEL,identity4x4);matrix(GU_VIEW,camera);
+        sceGuDisable(GU_CULL_FACE);
+        walls.drew=1;
+    }
+    /* At an occluder the same polygons invert the same bits twice.
+       Only pixels covered by the depth-equal original triangle have the
+       first inversion replaced; they finish at the source winding. */
+    if(mixed)wall_xor(regions,context);
+    sceGuEnable(GU_DEPTH_TEST);sceGuDepthFunc(GU_EQUAL);
+    sceGuStencilFunc(GU_ALWAYS,walls.base_stencil,255);
+    sceGuStencilOp(GU_KEEP,GU_KEEP,GU_REPLACE);sceGuPixelMask(0x00ffffffu);
+    original(context);
+    if(mixed)wall_xor(regions,context);
 }
 static void volume_state(int actors)
 {
@@ -529,13 +603,15 @@ static void volume_state(int actors)
     sceGuStencilFunc(actors?GU_EQUAL:GU_ALWAYS,128,actors?128:255);
     sceGuPixelMask(actors?0x80ffffff:0x00ffffff);
 }
-static void draw_volumes(int actors,const float restrict_planes[4][5])
+enum { VOLUMES_ALL,VOLUMES_CITY,VOLUMES_SKATERS };
+static void draw_volumes(int actors,const float restrict_planes[4][5],int layer)
 {
     unsigned transform=0,indices=0;
     float ge_view[16];
     if(restrict_planes)for(unsigned j=0;j<12;j++)ge_view[j]=shadow_ge_value(replay_view[0][j]);
     for(unsigned i=0;i<packet_count;i++) {
-        const ShadowPacket *p=packets+i;if(actors&&p->player)continue;
+        const ShadowPacket *p=packets+i;
+        if((layer==VOLUMES_CITY && p->player) || (layer==VOLUMES_SKATERS && !p->player))continue;
         if(restrict_planes) {
             unsigned slot=i-receiver_region.first;
             const int16_t (*box)[3]=slot<receiver_region.count ? receiver_region.boxes[slot]:NULL;
@@ -604,7 +680,18 @@ unsigned level_shadow_draw_world(void)
     if(!packet_count && !work.offscreen_triangles)return 0;
     SHADOW_COST_SCOPE(cost,SC_WORLD_SUBMIT);
     unsigned start=shadow_clock();clear_shadow_stencil(128);
-    if(packet_count){volume_state(0);draw_volumes(0,NULL);resolve(128,255);}
+    if(packet_count) {
+        volume_state(0);
+        if(walls.pass && work.city_meshes) {
+            draw_volumes(0,NULL,VOLUMES_CITY);
+            walls.pass(walls.context,walls.active);
+            if(work.player_meshes) {
+                if(walls.drew)volume_state(0);
+                draw_volumes(0,NULL,VOLUMES_SKATERS);
+            }
+        } else draw_volumes(0,NULL,VOLUMES_ALL);
+        resolve(128,255);
+    }
     else restore();
     work.submit_us+=shadow_clock()-start;
     return (work.city_meshes ? SHADOW_DRAWN_CITY:0) |
@@ -758,7 +845,7 @@ void level_shadow_draw_receivers_end(void)
                 replay_screen_planes(planes,replay_view[0],limits);
                 sceGuScissor(x,y,width,height);
             }
-            volume_state(1);draw_volumes(1,limited?planes:NULL);
+            volume_state(1);draw_volumes(1,limited?planes:NULL,VOLUMES_CITY);
             if(limited)sceGuScissor(0,0,480,272);
             /* The resolve tests the low seven bits even on unmarked pixels.
                Keep it fullscreen, including destination-alpha materials. */

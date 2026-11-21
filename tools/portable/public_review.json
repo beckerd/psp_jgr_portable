@@ -53,6 +53,11 @@
       "sha256": "bf16620b127b799ae807de152ef627d80f0484ff0cdbd2a2ef4f6652ca0f90dd"
     },
     {
+      "path": "decompile/tools/audit_wall_shadows.py",
+      "bytes": 13377,
+      "sha256": "34f29bd1304873e34ddb587cc02871ea739f3645cbc65a1ed289ce30fcaba3d8"
+    },
+    {
       "path": "decompile/tools/baked_asset_colors.py",
       "bytes": 10030,
       "sha256": "1f2e6ec4a578648b629746ffc143ba1587a82a5f70d53302c50506fbbe3d9bfd"
@@ -2184,23 +2189,23 @@
     },
     {
       "path": "psp/src/level_shadow.c",
-      "bytes": 35259,
-      "sha256": "fbb422ff98449bcec0ee28794f54be9ede32461906c952aa57b9ad604c409e2f"
+      "bytes": 35593,
+      "sha256": "6768062c78296c09c41d06fd5375238db442199b2c5499e9789c14475aa69178"
     },
     {
       "path": "psp/src/level_shadow.h",
-      "bytes": 2783,
-      "sha256": "8a949e28c55d695fbde90f128d1d5e255151376fc64f9f7894013442a0602312"
+      "bytes": 3083,
+      "sha256": "eec3b1b9e1b7c73a815308694917d0d2396768271e66486332373553aca9f56d"
     },
     {
       "path": "psp/src/level_shadow_draw.c",
-      "bytes": 36945,
-      "sha256": "60539b233f688c58eeec66690880f1d0ff35bd2525ce835c7c07bec54ccfd4b1"
+      "bytes": 43373,
+      "sha256": "649aa58f06c23a1564e5cffc35f7b77ce1a28a44b4d63eedbcabc8090f634db6"
     },
     {
       "path": "psp/src/level_shadow_draw.h",
-      "bytes": 2579,
-      "sha256": "810b9196ad4dd18f56466e135e23580ffbdeb3e588491b4c3d5098a987f8f6a3"
+      "bytes": 4089,
+      "sha256": "623b6c7271ad60f4c45f84f2a164c990b1aeb96a00fb2192e3692e8efc2f6e00"
     },
     {
       "path": "psp/src/list2d.c",
@@ -2224,8 +2229,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 573221,
-      "sha256": "a8e2ce24e7e905abde7f942bd25777920652a108c195d14af7fb320aa38a7595"
+      "bytes": 582445,
+      "sha256": "d32cdaf5e90cb49ad2f60c61ca8b81044f27fd4385cd47c56c2d18599c7f2247"
     },
     {
       "path": "psp/src/me.c",
@@ -3734,8 +3739,8 @@
     },
     {
       "path": "psp/src/shadow_city_mesh.inc",
-      "bytes": 5160,
-      "sha256": "fc03ceb33ce87fd02de584cc0c4ce4a7164c7b5ad968f14b7af806d4c48d7968"
+      "bytes": 8263,
+      "sha256": "f0285fa943b34ff5c06f60edd5ce91019d66f3d46057729b9722ab45df011c45"
     },
     {
       "path": "psp/src/shadow_city_visibility.h",
@@ -3769,8 +3774,8 @@
     },
     {
       "path": "psp/src/shadow_frame.c",
-      "bytes": 31701,
-      "sha256": "58e1acbcb32cbc02da417aec75cb74b2cabe22ebf32add1a98e53b181fc803c5"
+      "bytes": 31982,
+      "sha256": "a05dc326592da8b347a709442dff06d9dd530115ff22d1c593edf8e09a24ecf7"
     },
     {
       "path": "psp/src/shadow_frame.h",
@@ -3779,13 +3784,13 @@
     },
     {
       "path": "psp/src/shadow_frame_packet.c",
-      "bytes": 8096,
-      "sha256": "0c51b2b820d6e5dd2dd1e5666c7ae619ffc374f617b539b7b9e7bcd1fbb847df"
+      "bytes": 8144,
+      "sha256": "688a98ede69aa8a26ae1e98ac5c7261a534e6b45d032d7a04192bb9dce214246"
     },
     {
       "path": "psp/src/shadow_frame_packet.h",
-      "bytes": 4252,
-      "sha256": "a6ba13be0738b1d64717fb3ece06dd8744d8ecc987211a66cbcfa71eb86dd422"
+      "bytes": 4335,
+      "sha256": "8b0709371aa8885a7fd06f6475916a9ac18fe0eedd1de8ce909225934ac2b9ae"
     },
     {
       "path": "psp/src/shadow_player_proxy.h",
@@ -3806,6 +3811,31 @@
       "path": "psp/src/shadow_topology.h",
       "bytes": 3676,
       "sha256": "ff8bf0b32ee2fa86c711b76834ff21abbd275005a5f1bd59f8cf05b30c17f65a"
+    },
+    {
+      "path": "psp/src/shadow_wall_faces.inc",
+      "bytes": 1483,
+      "sha256": "3a77af16bbf4105594c9b4b40492731265c42d35222b314490cecee53b9f6d6b"
+    },
+    {
+      "path": "psp/src/shadow_wall_sections.c",
+      "bytes": 25690,
+      "sha256": "5ed1d20b8f63380ddb9806245a7a48fb77b693fe9dae20a53f8d2f8e9e29530f"
+    },
+    {
+      "path": "psp/src/shadow_wall_sections.h",
+      "bytes": 1460,
+      "sha256": "f1537799f27e474c94955cd9479031011b2f1881552df531b6ac2f9e467ab6ac"
+    },
+    {
+      "path": "psp/src/shadow_wall_stage.c",
+      "bytes": 16069,
+      "sha256": "063ebf0f84d82e0ddcf18c7483eb0d2761aaba96fda219286e952f7afbd478e3"
+    },
+    {
+      "path": "psp/src/shadow_wall_stage.h",
+      "bytes": 348,
+      "sha256": "b2ad44bd6ddca61530eec3cc939b6418bfea2edc190f05afa983b8988103ac42"
     },
     {
       "path": "psp/src/shibuya_gates.c",
@@ -5989,13 +6019,13 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 124397,
-      "sha256": "8310124054b1908434509720288be881303ce3d5ec537b2b012cbfa936311c76"
+      "bytes": 126366,
+      "sha256": "1fa96ad0f194cd0b11e0f3925fb55f2c51c1014b7388defd5508cbefd2594c8f"
     },
     {
       "path": "psp/src/stage.h",
-      "bytes": 19135,
-      "sha256": "a7ff4f1803f5852d025efb951b0b9a5f5bada97a4468ebaaa6e2716e0e0e253a"
+      "bytes": 19446,
+      "sha256": "2cbbf308340148515f6842e0f6ec95042d7b084e9bf75560f87f4a326adb3a52"
     },
     {
       "path": "psp/src/stage_authored_geometry.h",
@@ -6129,8 +6159,8 @@
     },
     {
       "path": "psp/src/stage_render.inc",
-      "bytes": 28242,
-      "sha256": "e08323503fc78550601e89861dbe8de0dd94c67b924580615a988877040e2a24"
+      "bytes": 28505,
+      "sha256": "add7e9d133681addea1003fea2806ec70ea32cffc6d9ac6c1f081424ba39fd3b"
     },
     {
       "path": "psp/src/stage_replay.inc",
@@ -6554,8 +6584,8 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "bytes": 42303,
-      "sha256": "b89151fb20c869e4c6fed1357d3f064cd1b1e3e42eaecc23ab9869dc9d082996"
+      "bytes": 50551,
+      "sha256": "4e550d45063f02d64564612692d8fceea0fa5c98a40eb6fda61ebde615b2b162"
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -7009,8 +7039,8 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "bytes": 20865,
-      "sha256": "eadeaf3fb89cbe8dc8c75e34a4f76bda9079013186afc6cc2ec8b7c2a6d9fe4d"
+      "bytes": 25216,
+      "sha256": "845d7f84e3195ef6ff794fbbdc0c35e9ef51a2d03d045e3993f160021f3893ef"
     },
     {
       "path": "psp/tests/test_list2d.py",
@@ -7106,6 +7136,11 @@
       "path": "psp/tests/test_shadow_cost.py",
       "bytes": 2194,
       "sha256": "84e496c717cf08a63ba8c29764d7d62dfe9cc72dc4bb5e0b7317bcf1e6f7d814"
+    },
+    {
+      "path": "psp/tests/test_shadow_wall_sections.py",
+      "bytes": 12092,
+      "sha256": "a55135aa66f7e3cf586f944ef00fee629dfd3ccebef652fd8b432204d94f557e"
     },
     {
       "path": "psp/tests/test_sign_offsets.py",

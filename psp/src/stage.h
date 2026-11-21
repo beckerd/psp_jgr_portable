@@ -184,6 +184,10 @@ void stage_water_step(Stage *s,float dt);
 int stage_render_medium_circle(const Stage *s,float *ahead,float *radius);
 int stage_render_large_circle(const Stage *s,float *ahead,float *radius);
 /* Original modifier-volume placement gate; use after stage_prepare_draw. */
+unsigned stage_render_layout_key(const Stage *);
+typedef struct {const float (*planes)[4],(*guard)[4];unsigned mask;int cullmode;} StageWallView;
+/* The opaque city draw's resolved source, LOD, occlusion and guard decisions. */
+int stage_wall_view(const Stage *,unsigned object,unsigned batch,StageWallView *);
 int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3]);
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],
                        float horizontal_tangent,const float player[3]);

@@ -44,10 +44,12 @@ static void fragment(unsigned x,unsigned y,float z)
     int sx=(int)((x+.371f)*480/WIDTH),sy=(int)((y+.429f)*272/HEIGHT);
     if(sx<gu_scissor[0] || sx>=gu_scissor[2] || sy<gu_scissor[1] || sy>=gu_scissor[3])return;
     int pass=stencil_pass(stencil[y][x]);
-    int zpass=!gu.enabled[GU_DEPTH_TEST]||z>=depth[y][x];
+    int zpass=!gu.enabled[GU_DEPTH_TEST] || (gu_depthfunc==GU_EQUAL ?
+        (int)(z*65535.f)==(int)(depth[y][x]*65535.f):z>=depth[y][x]);
     int operation=gu_stencilop[!pass?0:!zpass?1:2];unsigned value=stencil[y][x];
     if(operation==GU_INCR)value=value<255?value+1:255;
     else if(operation==GU_DECR)value=value?value-1:0;
+    else if(operation==GU_INVERT)value^=255u;
     else if(operation==GU_REPLACE)value=gu_stencilref;
     else assert(operation==GU_KEEP);
     unsigned mask=gu_pixelmask>>24;stencil[y][x]=(stencil[y][x]&mask)|(value&~mask);
@@ -65,14 +67,17 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
         memcpy(resolve_scissor,gu_scissor,sizeof resolve_scissor);
         for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++)fragment(x,y,0);return;
     }
-    assert(primitive==GU_TRIANGLES&&count%3==0);
+    assert((primitive==GU_TRIANGLES && count%3==0) || (primitive==GU_TRIANGLE_FAN && count>=3));
+    if(gu_stencilop[2]==GU_INVERT)assert(!!(format&GU_INDEX_16BIT)==!!indices);
     if(gu_stencilfunc==GU_EQUAL && gu_stencilmask==128)
         memcpy(receiver_volume_scissor,gu_scissor,sizeof receiver_volume_scissor);
     const float (*v)[3]=vertices;const uint16_t *ix=indices;
-    for(int i=0;i<count;i+=3) {
+    int faces=primitive==GU_TRIANGLE_FAN ? count-2:count/3;
+    for(int i=0;i<faces;i++) {
         float p[3][3];
         for(unsigned j=0;j<3;j++) {
-            const float *vertex=v[ix?ix[i+j]:(unsigned)(i+j)];
+            unsigned k=primitive==GU_TRIANGLE_FAN ? (j ? i+j:0):3*i+j;
+            const float *vertex=v[ix?ix[k]:k];
             const float *view=gu_matrices[GU_VIEW];float a[3];
             for(unsigned k=0;k<3;k++)
                 a[k]=view[k]*vertex[0]+view[4+k]*vertex[1]+view[8+k]*vertex[2]+view[12+k];
@@ -83,7 +88,7 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
             assert(isfinite(p[j][0])&&isfinite(p[j][1])&&isfinite(p[j][2]));
         }
         float area=edge(p[0],p[1],p[2][0],p[2][1]);if(fabsf(area)<1e-7f)continue;
-        if((area>0)!=(gu.frontface==GU_CW))continue;
+        if(gu.enabled[GU_CULL_FACE] && (area>0)!=(gu.frontface==GU_CW))continue;
         for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
             float a=edge(p[1],p[2],x+.371f,y+.429f)/area;
             float b=edge(p[2],p[0],x+.371f,y+.429f)/area,c=1-a-b;
@@ -148,6 +153,84 @@ static void raster(void)
     for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
         int shaded=inside(x,y,-2,x%2?0:2,-2,2);
         assert(fabsf(colour[y][x]-(shaded?200*128.f/255:200))<.01f);
+    }
+}
+static void wall_original(void *context)
+{
+    static const float test_wall[6][3]={{-3,-2,-6},{3,-2,-6},{3,2,-6},{-3,-2,-6},{3,2,-6},{-3,2,-6}};
+    assert(gu_depthfunc==GU_EQUAL && gu.enabled[GU_DEPTH_TEST] && gu.depthmask);
+    level_shadow_draw_wall_original_triangles(test_wall,6);
+}
+static void wall_sections(void *context)
+{
+    static const float left[4][3]={{-3,-2,-6},{-1,-2,-6},{-1,2,-6},{-3,2,-6}};
+    static const float middle[4][3]={{-1,-2,-6},{1,-2,-6},{1,2,-6},{-1,2,-6}};
+    static const uint16_t middle_indices[6]={2,3,0,2,0,1};
+    static const float right[6][3]={{1,-2,-6},{3,-2,-6},{3,2,-6},{1,-2,-6},{3,2,-6},{1,2,-6}};
+    level_shadow_draw_wall_region(left,4,2);
+    level_shadow_draw_wall_region_indexed(middle,middle_indices,6,0);
+    level_shadow_draw_wall_region_triangles(right,6,-1);
+}
+static int wall_expected(unsigned x,unsigned y)
+{
+    if(inside(x,y,-3,-1,-2,2))return 2;
+    if(inside(x,y,1,3,-2,2))return -1;
+    return 0;
+}
+typedef struct {unsigned calls;int base_winding;} TestWallPass;
+static void wall_pass(void *context,const uint32_t active[SHADOW_CITY_MAX_PLACEMENTS/32])
+{
+    TestWallPass *pass=context;pass->calls++;
+    for(unsigned word=0;word<SHADOW_CITY_MAX_PLACEMENTS/32;word++) {
+        unsigned expected=word==2 ? 1u<<4:word==15 ? 1u<<31:0;
+        assert(active[word]==expected);
+    }
+    level_shadow_draw_wall(wall_original,wall_sections,NULL,pass->base_winding,1);
+}
+static void wall_receiver_replay(void)
+{
+    /* Every source stencil byte occurs, including both saturation limits.
+       Two depth layers (one in front of and one behind the receiver) guard
+       against accidentally replacing hidden or completely culled surfaces. */
+    const int bases[]={0,2,-1,-3};
+    for(unsigned mode=0;mode<4;mode++) {
+        int mixed=mode<3;
+        setup();volume_state(0);
+        for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+            stencil[y][x]=(x+WIDTH*y)&255u;
+            depth[y][x]+=(int)(x%3)-1;
+        }
+        level_shadow_draw_wall(wall_original,wall_sections,NULL,bases[mode],mixed);
+        assert(work.draws==(mixed ? 5:1) && work.world_triangles==(mixed ? 10:2));
+        for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+            int visible=x%3==1 && inside(x,y,-3,3,-2,2);
+            int expected=visible ? 128+(mixed ? wall_expected(x,y):bases[mode]):(int)((x+WIDTH*y)&255u);
+            assert(stencil[y][x]==(unsigned)expected && colour[y][x]==200);
+        }
+    }
+    setup();box(-2,2,-1,1,-4,-8,(void *)1);level_shadow_draw_world();
+    unsigned actor[HEIGHT][WIDTH];memcpy(actor,stencil,sizeof actor);
+    /* Mix the CPU city fallback with retained packets. One owner was
+       removed by the current sector mask. Skaters must still affect the
+       corrected signed city winding regardless of packet import order. */
+    const ShadowFrameRange ranges[]={{.count=3,.sector=2,.placement=511},{.count=3,.sector=3,.placement=510}};
+    const float vertices[3][3]={{99,99,-7},{99,100,-7},{100,99,-7}};
+    const uint16_t ix[]={0,1,2};
+    ShadowFrameDisplay d={.city={.nv=3,.ni=3,.count=2,.range=ranges,.vertices=vertices,.indices=ix},
+                          .city_sector_mask={1u<<2},.city_view=identity4};
+    for(unsigned mode=1;mode<=2;mode++){
+        setup();level_shadow_draw_city_placement(68);
+        box(-2,2,-1,1,-4,-8,(void *)1);box(-1,1,-1,1,-4,-8,NULL);
+        level_shadow_draw_display(&d);
+        TestWallPass pass={.base_winding=bases[mode]};level_shadow_draw_wall_pass(wall_pass,&pass);
+        assert(level_shadow_draw_world()==(SHADOW_DRAWN_CITY|SHADOW_DRAWN_SKATER) && pass.calls==1);
+        for(unsigned y=0;y<HEIGHT;y++)for(unsigned x=0;x<WIDTH;x++) {
+            unsigned expected=actor[y][x]+wall_expected(x,y);
+            assert(stencil[y][x]==expected);
+            assert(fabsf(colour[y][x]-(expected==128?200:200*128.f/255))<.01f);
+        }
+        assert(gu_depthfunc==GU_GEQUAL && !gu_pixelmask && !gu.enabled[GU_STENCIL_TEST] && !gu.depthmask);
+        setup();box(-1,1,-1,1,-4,-8,NULL);level_shadow_draw_world();assert(pass.calls==1);
     }
 }
 static void stationary_city_passes(void)
@@ -702,6 +785,20 @@ static void receiver_depth_guards(void)
     assert(shadow_receiver_range(r,1,far_box,identity4,lens,1) && r[0].uncertain);
 }
 
+static void check_deferred_city(const LevelShadow *runtime,const char *city,const char *players,unsigned stage)
+{
+    LevelShadow authored;
+    assert(!level_shadow_load_for_wall_bake(&authored,city,players,stage));
+    assert(!authored.city_prepared && authored.city->size==runtime->city->size);
+    FILE *file=fopen(city,"rb");assert(file);
+    for(unsigned i=0;i<authored.city->size;i++)assert(fgetc(file)==authored.city_image[i]);
+    assert(fgetc(file)==EOF);fclose(file);
+    level_shadow_finish_city(&authored);
+    const ShadowCityPrepared *prepared=authored.city_prepared;
+    level_shadow_finish_city(&authored);
+    assert(authored.city_prepared==prepared && !memcmp(authored.city_image,runtime->city_image,authored.city->size));
+    level_shadow_free(&authored);
+}
 static void receiver_mask_distances(void)
 {
     static uint16_t mask[MASK_HEIGHT][MASK_STRIDE] __attribute__((aligned(64)));
@@ -729,11 +826,15 @@ static void receiver_mask_distances(void)
 
 int main(int argc,char **argv)
 {
-    if(argc==5 && !strcmp(argv[1],"--proxy-bytes")) {
+    if(argc==5 && (!strcmp(argv[1],"--proxy-bytes") || !strcmp(argv[1],"--city-bytes"))) {
         LevelShadow s;
         if(level_shadow_load(&s,argv[2],argv[3],atoi(argv[4])))return 1;
         const LevelShadowProxy *p=s.proxy;
-        if(p) {
+        if(!strcmp(argv[1],"--city-bytes")) {
+            check_deferred_city(&s,argv[2],argv[3],atoi(argv[4]));
+            fwrite(s.city_image,1,s.city->size,stdout);
+        }
+        else if(p) {
             fwrite(p->count,1,sizeof p->count,stdout);
             fwrite(p->pieces,sizeof *p->pieces,SHADOW_PLAYER_MODELS*p->stride,stdout);
             fwrite(p->vertex,sizeof *p->vertex,p->vertices,stdout);
@@ -745,7 +846,7 @@ int main(int argc,char **argv)
         return ferror(stdout)!=0;
     }
     if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
-    assert(argc==3);raster();stationary_city_passes();moving_city_passes();moving_side_planes();replay_restore();projected_packet_rejection();independent_replay_views();receiver_scissoring();receiver_depth_guards();receiver_cadence();receiver_mask_distances();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
+    assert(argc==3);raster();wall_receiver_replay();stationary_city_passes();moving_city_passes();moving_side_planes();replay_restore();projected_packet_rejection();independent_replay_views();receiver_scissoring();receiver_depth_guards();receiver_cadence();receiver_mask_distances();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
        Checkpoints consume counters, not clocks; sampling cadence survives. */

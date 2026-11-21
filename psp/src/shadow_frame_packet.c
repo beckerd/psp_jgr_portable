@@ -119,8 +119,10 @@ static void finish_source(ShadowPacketBuilder *b,ShadowFramePackets *out)
         *r=(ShadowFrameRange){.first=b->first-out->city_indices,.count=n,.caster=caster,.pieces=1};
         r->closed=!b->actor && b->closed_city && (b->clip_state==PACKET_DIRECT_CITY || b->clip_state==PACKET_INSIDE);
         memcpy(r->box,b->box,sizeof r->box);
-        if(!b->actor)r->sector=(unsigned char)b->sector;
-        if(!b->actor)out->city_packets++;
+        if(!b->actor) {
+            r->sector=(unsigned char)b->sector;r->placement=(uint16_t)b->group;
+            out->city_packets++;
+        }
     }
     if(b->actor)out->actor_meshes++;
     else if(!same)out->city_meshes++;

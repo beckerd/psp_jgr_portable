@@ -111,6 +111,7 @@
 #include "pathmission.h"
 #include "traffic_draw.h"
 #include "level_shadow_draw.h"
+#include "shadow_wall_stage.h"
 #include "shadow_frame.h"
 #include "stage_shadow_snapshot.h"
 #include "traffic_me.h"
@@ -500,6 +501,7 @@ typedef struct {
 typedef struct {
     int id, loaded; Stage st; Collision col; Graffiti gf; Npcs npcs; Player pl; MissionState ms; float mtick; Police police; Graphs graphs; int graphs_ok; unsigned char *groups; int ngroups, groups_len; Gang gangs[LEVEL_GANG_CAPACITY]; int ngangs;
     LevelShadow shadows;
+    ShadowWallStage *wall_shadows;
     EnemyCombatWorld combat;
     uint64_t enemy_preload_kinds;int enemy_preload_ready,enemy_audio_preloaded,traffic_preload;
     int me_visual_enabled,me_visual_prepared;
@@ -1096,6 +1098,8 @@ static void level_unload(Level *L)
     audio_free_hud_voice();
     audio_countdown_voice(-1);
     if (!L->loaded) return;
+    if(L->wall_shadows)gfx_wait_idle(); /* GE can still reference the baked receiver polygons. */
+    shadow_wall_stage_free(L->wall_shadows);L->wall_shadows=NULL;
     shadow_frame_release(&L->shadows);
     if(!L->gferr)L->score+=graffiti_score_retire(&L->gf);
     demo_free(&L->demo);title_route_free(&L->title_route);
@@ -1155,11 +1159,12 @@ static int level_shadow_skater(ShadowActorInput *actor,const LevelShadow *assets
     return shadow_actor_snapshot(actor,assets,&chars,model,p->pose,root,
                                  bank,bank==&chars?model:0,p->overlay_motion,p->overlay_frame,p->overlay_blend);
 }
-typedef struct {const ShadowCityVisibility *visibility;ShadowCityRange range;} ShadowCpuVisibility;
+typedef struct {const ShadowCityVisibility *visibility;ShadowCityRange range;const ShadowCityPlacement *first;} ShadowCpuVisibility;
 static int level_shadow_cpu_visible(void *context,const ShadowCityPlacement *p)
 {
     const ShadowCpuVisibility *city=context;
     const float position[3]={p->matrix[3],p->matrix[7],p->matrix[11]};
+    level_shadow_draw_city_placement((unsigned)(p-city->first));
     return shadow_city_visible(city->visibility,&city->range,p->sector,position);
 }
 static void level_shadows_cpu(Level *level,const ShadowFrameScene *scene,const float view[16],
@@ -1167,7 +1172,7 @@ static void level_shadows_cpu(Level *level,const ShadowFrameScene *scene,const f
 {
     level_shadow_draw_cpu_projection(projection);
     if(scene->city.sectors) {
-        ShadowCpuVisibility city={&scene->city,shadow_city_range(&scene->city)};
+        ShadowCpuVisibility city={&scene->city,shadow_city_range(&scene->city),level->shadows.placements};
         level_shadow_city(&level->shadows,view,planes,level_shadow_cpu_visible,&city,level_shadow_draw_capture,NULL);
     }
     if(!scene->actor_mask)return;
@@ -2653,8 +2658,7 @@ static void level_load(Level *L, int id, const Mission *m)
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      jgr_loading_poll();
      unsigned shadow_started=sceKernelGetSystemTimeLow();
-     int shadow_result=level_shadow_load(&L->shadows,path,"playershadows.bin",id);
-     if(!shadow_result)shadow_frame_publish_assets(&L->shadows);
+     int shadow_result=level_shadow_load_for_wall_bake(&L->shadows,path,"playershadows.bin",id);
      unsigned pieces=0,vertices=0,triangles=0;
      if(L->shadows.proxy) {
          for(unsigned i=0;i<SHADOW_PLAYER_MODELS;i++)pieces+=L->shadows.proxy->count[i];
@@ -2823,6 +2827,10 @@ static void level_load(Level *L, int id, const Mission *m)
         L->pl.after_tick=traffic_after_tick;L->pl.after_tick_context=L;
     }
     L->cam_yaw = L->pl.yaw;   /* the DC camera starts exactly behind the skater (camyaw == yaw in trace16) */ L->cam_pitch = 0.f; player_cam_reset(&L->pl); L->cam_eye[0] = L->pl.cam_ex; L->cam_eye[1] = L->pl.y + 18; L->cam_eye[2] = L->pl.cam_ez;
+    /* Intersect the authored volumes and receiver faces before either mesh is compacted. */
+    if(!L->err && L->shadows.city)L->wall_shadows=shadow_wall_stage_load(&L->st,&L->shadows);
+    level_shadow_finish_city(&L->shadows);
+    shadow_frame_publish_assets(&L->shadows);
     if(!L->err && id!=4) {
         unsigned mesh[6],started=sceKernelGetSystemTimeLow();int restored=stage_restore_native_mesh(&L->st,mesh);
         runtime_log("NATIVE_MESH stage=%d restored=%d triangles=%u/%u vertices=%u/%u objects=%u batches=%u load_us=%u\n",
@@ -6672,6 +6680,7 @@ render_bench_redraw:
         }
         level_shadow_draw_prepared();
         shadow_cost_prepare_end();
+        shadow_wall_stage_offer(L.wall_shadows,eye);
         unsigned drawn_shadows=view_mode_hides(trial_mode,VIEW_NO_WORLD_SHADOW_PASS) ? 0 : level_shadow_draw_world();
         if(gum_shadow_view && !L.pause.active && !L.ms.phase && !L.result.active && !L.campaign_error)
             gum_shadow_record((unsigned)(L.mrec-missions-L.mrec->first),drawn_shadows,cpu_shadows!=NULL);

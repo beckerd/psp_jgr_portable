@@ -15,6 +15,7 @@ typedef struct {unsigned short first,count;unsigned char caster:6,closed:1,share
        Equal X limits denote an unbounded or legacy range. */
     int16_t box[2][3];
     uint8_t outside[2]; /* Nested tails, measured in groups of complete triangles. */
+    uint16_t placement; /* Source city placement that owns this retained range. */
 } ShadowFrameRange;
 /* The usual range holds at most 255 triangles, so each count is exact.
    Larger ranges round down; the boundary group is always drawn. */

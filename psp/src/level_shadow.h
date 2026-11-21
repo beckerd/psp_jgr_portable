@@ -42,6 +42,10 @@ typedef struct {
     LevelShadowProxy *proxy;
 } LevelShadow;
 int level_shadow_load(LevelShadow *,const char *city,const char *players,unsigned stage);
+/* The wall section builder needs the authored city before the PSP fence
+   adjustment. Finish the city before publishing it to the shadow worker. */
+int level_shadow_load_for_wall_bake(LevelShadow *,const char *city,const char *players,unsigned stage);
+void level_shadow_finish_city(LevelShadow *);
 void level_shadow_free(LevelShadow *);
 /* Meshes passed to this callback are in PSP view space, looking down -Z.
    The callback consumes them synchronously; no pointers survive the call. */

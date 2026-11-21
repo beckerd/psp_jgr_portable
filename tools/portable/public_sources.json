@@ -54,6 +54,12 @@
       "review": "Compares mission-set prop and vehicle banks with their source tables."
     },
     {
+      "path": "decompile/tools/audit_wall_shadows.py",
+      "review": "Screens installed city triangles and shadow volumes for near-coplanar wall contacts. Contains an independently implemented geometric intersection test and no mesh data.",
+      "bytes": 13377,
+      "sha256": "34f29bd1304873e34ddb587cc02871ea739f3645cbc65a1ed289ce30fcaba3d8"
+    },
+    {
       "path": "decompile/tools/baked_asset_colors.py",
       "sha256": "1f2e6ec4a578648b629746ffc143ba1587a82a5f70d53302c50506fbbe3d9bfd",
       "review": "Copies precomputed color fields into a model bank while preserving its other fields."
@@ -1031,9 +1037,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "a8e2ce24e7e905abde7f942bd25777920652a108c195d14af7fb320aa38a7595",
+      "sha256": "d32cdaf5e90cb49ad2f60c61ca8b81044f27fd4385cd47c56c2d18599c7f2247",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 573221
+      "bytes": 582445
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1072,9 +1078,9 @@
     },
     {
       "path": "psp/src/shadow_city_mesh.inc",
-      "bytes": 5160,
-      "review": "Generates optional topology-checked simplifications from locally installed city meshes when their source identity matches the tested bank.",
-      "sha256": "fc03ceb33ce87fd02de584cc0c4ce4a7164c7b5ad968f14b7af806d4c48d7968"
+      "bytes": 8263,
+      "review": "Generates topology-checked Shibuya mesh simplifications and adjusts the rear faces of two Kogane fence shadow volumes from the identified installed geometry.",
+      "sha256": "f0285fa943b34ff5c06f60edd5ce91019d66f3d46057729b9722ab45df011c45"
     },
     {
       "path": "psp/src/shadow_receiver_depth.h",
@@ -1083,10 +1089,40 @@
       "sha256": "86aba97e8534127e4ecadca74350f2767bdd451f3f39445d0c514afa460e48fa"
     },
     {
+      "path": "psp/src/shadow_wall_faces.inc",
+      "review": "Identifies affected draw batches, triangle ranges and caster placements. All vertex positions and shading are read or computed from the installed game data.",
+      "bytes": 1483,
+      "sha256": "3a77af16bbf4105594c9b4b40492731265c42d35222b314490cecee53b9f6d6b"
+    },
+    {
+      "path": "psp/src/shadow_wall_sections.c",
+      "review": "Computes convex shadowed regions and signed placement winding from installed geometry at level load.",
+      "bytes": 25690,
+      "sha256": "5ed1d20b8f63380ddb9806245a7a48fb77b693fe9dae20a53f8d2f8e9e29530f"
+    },
+    {
+      "path": "psp/src/shadow_wall_sections.h",
+      "review": "Declares the runtime receiver partition and signed winding records.",
+      "bytes": 1460,
+      "sha256": "f1537799f27e474c94955cd9479031011b2f1881552df531b6ac2f9e467ab6ac"
+    },
+    {
+      "path": "psp/src/shadow_wall_stage.c",
+      "review": "Binds affected receiver faces, gates draws by the active stage and caster visibility, and replays their computed winding using the city depth geometry.",
+      "bytes": 16069,
+      "sha256": "063ebf0f84d82e0ddcf18c7483eb0d2761aaba96fda219286e952f7afbd478e3"
+    },
+    {
+      "path": "psp/src/shadow_wall_stage.h",
+      "review": "Declares the stage receiver load, frame binding and release interfaces.",
+      "bytes": 348,
+      "sha256": "b2ad44bd6ddca61530eec3cc939b6418bfea2edc190f05afa983b8988103ac42"
+    },
+    {
       "path": "psp/src/stage.c",
-      "sha256": "8310124054b1908434509720288be881303ce3d5ec537b2b012cbfa936311c76",
+      "sha256": "1fa96ad0f194cd0b11e0f3925fb55f2c51c1014b7388defd5508cbefd2594c8f",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 124397
+      "bytes": 126366
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1244,9 +1280,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "b89151fb20c869e4c6fed1357d3f064cd1b1e3e42eaecc23ab9869dc9d082996",
+      "sha256": "4e550d45063f02d64564612692d8fceea0fa5c98a40eb6fda61ebde615b2b162",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 42303
+      "bytes": 50551
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -1558,9 +1594,9 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "eadeaf3fb89cbe8dc8c75e34a4f76bda9079013186afc6cc2ec8b7c2a6d9fe4d",
+      "sha256": "845d7f84e3195ef6ff794fbbdc0c35e9ef51a2d03d045e3993f160021f3893ef",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 20865
+      "bytes": 25216
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1633,6 +1669,12 @@
       "path": "psp/tests/test_shadow_cost.py",
       "sha256": "84e496c717cf08a63ba8c29764d7d62dfe9cc72dc4bb5e0b7317bcf1e6f7d814",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
+      "path": "psp/tests/test_shadow_wall_sections.py",
+      "review": "Checks wall partitions and signed winding using host-generated fixture geometry.",
+      "bytes": 12092,
+      "sha256": "a55135aa66f7e3cf586f944ef00fee629dfd3ccebef652fd8b432204d94f557e"
     },
     {
       "path": "psp/tests/test_sign_offsets.py",
@@ -2229,7 +2271,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "4f39197f3e259d8b03e0d519e166e1c63b68c7a30ea0a3561902396d0384ca55",
+      "sha256": "ee57d9dfccbac968a65029e7ecec513402b92d9543a187990c0278d743aac1de",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {

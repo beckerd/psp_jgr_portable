@@ -254,7 +254,7 @@ static void prepare_city_placements(LevelShadow *s)
 void level_shadow_free(LevelShadow *s)
 {for(unsigned i=0;i<SHADOW_CITY_ROTATIONS;i++)free(s->city_mesh[i]);
  free(s->proxy);free(s->city_prepared);free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);}
-int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsigned stage)
+int level_shadow_load_for_wall_bake(LevelShadow *s,const char *city,const char *players,unsigned stage)
 {
     memset(s,0,sizeof *s);unsigned size;
     s->city_image=shadow_read(city,&size);if(!s->city_image)goto invalid;
@@ -351,7 +351,6 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         free(s->topology);
         s->topology=NULL;
         s->topology_bytes=s->proxy->bytes;
-        prepare_city_placements(s);
         return 0;
     }
 #endif
@@ -367,9 +366,20 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
         }
     }
     s->topology_bytes=b->nodes*sizeof *s->topology+triangles*(sizeof *s->triangles+sizeof *s->normals);
-    prepare_city_placements(s);
     return 0;
 invalid:level_shadow_free(s);return -1;
+}
+void level_shadow_finish_city(LevelShadow *s)
+{
+    if(!s || !s->city || s->city_prepared)return;
+    kogane_fence_shadows(s);
+    prepare_city_placements(s);
+}
+int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsigned stage)
+{
+    int result=level_shadow_load_for_wall_bake(s,city,players,stage);
+    if(!result)level_shadow_finish_city(s);
+    return result;
 }
 static void shadow_point(float out[3],const float *m,const float in[3])
 {for(unsigned k=0;k<3;k++)out[k]=m[k*4]*in[0]+m[k*4+1]*in[1]+m[k*4+2]*in[2]+m[k*4+3];}

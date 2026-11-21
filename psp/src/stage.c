@@ -777,6 +777,22 @@ static int stage_resolve_guard_batch(const Stage *s,unsigned b,signed char *batc
     return mask;
 }
 
+int stage_wall_view(const Stage *s,unsigned object,unsigned batch,StageWallView *out)
+{
+    if(!s->drawn_tris || !stage_prepared.ready || stage_prepared.pending || stage_prepared.owner!=s ||
+       stage_prepared.base!=s->base || object>=stage_object_mask_capacity(&stage_prepared) ||
+       batch>=stage_prepared.batch_capacity || stage_prepared.masks[object]<0)return 0;
+    int mask=stage_resolve_guard_batch(s,batch,stage_batch_masks());
+    int far=!!(s->obj[object].flags&JGS_O_FAR);
+    unsigned mode=view_probe_mode();
+    const JgsBatch *material=s->batch+batch;
+    if(mask<0 || !savings_probe_city_draw(far,0) ||
+       !savings_probe_far_texture(far,material->flags&JGS_B_NOTEX ? -1:material->tex) ||
+       view_mode_hides(mode,VIEW_NO_CITY) || view_mode_hides(mode,VIEW_NO_CITY_OPAQUE))return 0;
+    *out=(StageWallView){stage_prepared.planes,stage_prepared.guard,(unsigned)mask,stage_prepared.cullmode};
+    return 1;
+}
+
 /* Clear only planes whose entire padded box is safely inside. Never add a
    rejection or make an uncertain/non-finite bound bypass the clipper. The
    margin covers bound storage and scalar/VFPU plane arithmetic rounding. */

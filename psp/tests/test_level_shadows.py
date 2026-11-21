@@ -1,6 +1,7 @@
 """Exercise actual shadow adapter commands and hostile asset boundaries."""
 from pathlib import Path
 import hashlib
+import math
 import os
 import struct
 import subprocess
@@ -63,7 +64,7 @@ class LevelShadows(unittest.TestCase):
     def setUpClass(cls):
         cls.temp=tempfile.TemporaryDirectory(prefix='jgr-level-shadows-');cls.work=Path(cls.temp.name)
         header=(ROOT/'psp/tests/render_stubs/pspgu.h').read_text().replace('enabled[10]','enabled[24]')
-        header=header.replace('#define GU_KEEP 0','#define GU_KEEP 0\n#define GU_LIGHTING 10\n#define GU_EQUAL 2\n#define GU_REPLACE 2')
+        header=header.replace('#define GU_KEEP 0','#define GU_KEEP 0\n#define GU_LIGHTING 10\n#define GU_EQUAL 2\n#define GU_REPLACE 2\n#define GU_INVERT 3')
         header=header.replace('assert(s==128);','clear_value=s;')
         header=header.replace('gu_clear=bits;','gu_clear=bits;shadow_test_clear(bits);')
         header='static unsigned clear_value;\n'+header
@@ -223,6 +224,83 @@ class LevelShadows(unittest.TestCase):
         for stage in range(1,7):
             with self.subTest(stage=stage):
                 self.run_probe(Path(assets)/f'shadows{stage}.bin',Path(assets)/'playershadows.bin',stage,1)
+
+    def test_kogane_perimeter_shadow(self):
+        prepared=os.environ.get('JGR_TEST_ASSETS')
+        if not prepared:self.skipTest('Set JGR_TEST_ASSETS to prepared assets')
+        city=Path(prepared)/'shadows2.bin'
+        def load(path):
+            return subprocess.run([self.twelve_exe,'--city-bytes',path,self.prepared_player,'2'],
+                                  check=True,capture_output=True).stdout
+
+        source=city.read_bytes()
+        loaded=load(city)
+        models=struct.unpack_from('<I',source,20)[0]
+        def face_normal(mesh,i,j,k):
+            a=[q-p for p,q in zip(mesh[i],mesh[j])]
+            b=[q-p for p,q in zip(mesh[i],mesh[k])]
+            return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+
+        expected=bytearray(source)
+        for model,cap_faces,cap_vertices in ((41,303,186),(42,259,168)):
+            with self.subTest(model=model):
+                header=models+model*32
+                vertices,nv,indices,ni,*center,source_radius=struct.unpack_from('<4I4f',source,header)
+                radius=struct.unpack_from('<f',loaded,header+28)[0]
+                before=list(struct.iter_unpack('<3f',source[vertices:indices]))
+                after=list(struct.iter_unpack('<3f',loaded[vertices:indices]))
+                angles=[[] for _ in before]
+                count=0
+                for face in struct.iter_unpack('<3H',source[indices:indices+ni*2]):
+                    a,b=(face_normal(mesh,*face) for mesh in (before,after))
+                    nx,ny,nz=a
+                    length=math.hypot(nx,ny,nz)
+                    if length:self.assertGreater(sum(x*y for x,y in zip(a,b)),0)
+                    else:self.assertEqual(b,(0,0,0))
+                    back=nz < -0.2*length if model==41 else nz>0.02*length and nx>0.05*length
+                    if abs(ny)<0.005*length and back:
+                        count+=1
+                        for vertex in face:angles[vertex].append(math.atan2(nx,-nz))
+                self.assertEqual(count,cap_faces)
+                self.assertEqual(sum(bool(group) for group in angles),cap_vertices)
+                self.assertEqual(len(set(after)),nv)
+                if model==42:
+                    limit=max(math.dist(vertex,center) for vertex in after)
+                    self.assertGreater(limit,source_radius)
+                    float32_ulp=2**(math.frexp(limit)[1]-24)
+                    self.assertLessEqual(radius,limit+2*float32_ulp)
+                    expected[header+28:header+32]=loaded[header+28:header+32]
+
+                for old,new,panels in zip(before,after,angles):
+                    self.assertLessEqual(math.dist(new,center),radius)
+                    if not panels:
+                        self.assertEqual(old,new)
+                        continue
+                    if model==42:
+                        self.assertEqual(struct.pack('<3f',*new),struct.pack('<3f',old[0]+2,old[1],old[2]+2))
+                        continue
+                    # Offset each incident panel by two units. Their intersection lies
+                    # on the angular bisector, at a greater distance for a corner.
+                    left,right=min(panels),max(panels)
+                    direction=(left+right)/2
+                    distance=2/math.cos((right-left)/2)
+                    self.assertAlmostEqual(new[0]-old[0],distance*math.sin(direction),delta=0.00004)
+                    self.assertAlmostEqual(new[2]-old[2],-distance*math.cos(direction),delta=0.00004)
+                    self.assertEqual(old[1],new[1])
+                expected[vertices:indices]=loaded[vertices:indices]
+        # Includes both model centers, every placement, every index and all other models.
+        self.assertEqual(loaded,expected)
+
+        # Rotate one unrelated triangle's indices. Its surface and winding are
+        # identical, but it is a different, structurally valid bank of the same size.
+        alternate=bytearray(source)
+        other_indices=struct.unpack_from('<I',source,models+8)[0]
+        i,j,k=struct.unpack_from('<3H',source,other_indices)
+        struct.pack_into('<3H',alternate,other_indices,j,k,i)
+        self.assertNotEqual(alternate,source)
+        path=self.work/'alternate-kogane.bin'
+        path.write_bytes(alternate)
+        self.assertEqual(load(path),alternate)
     def test_clipper_exact_boundaries_and_work_reduction(self):
         # Count operations in temporary header copies, leaving the shipping
         # clipper free of counters and conditional instrumentation.

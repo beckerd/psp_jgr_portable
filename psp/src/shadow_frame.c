@@ -180,6 +180,7 @@ static int prepare_chunk(ShadowFrame *f)
                     }
                     ShadowFrameRange *second=&f->out.range[f->out.count++];*second=*first;
                     second->sector=(unsigned char)w->packet.sector;
+                    second->placement=(uint16_t)s->shared_city_second;
                     f->out.city_packets++;f->out.city_meshes++;
                 }
                 w->city_done=++w->city.placement==s->city->placements;

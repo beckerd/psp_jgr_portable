@@ -28,6 +28,23 @@ void level_shadow_draw_actor_begin(void);
 void level_shadow_draw_actor_end(void);
 void level_shadow_draw_prepared(void);
 void level_shadow_draw_capture(void *player,const float (*)[3],unsigned,const uint16_t *,unsigned);
+typedef void (*LevelShadowWallPass)(void *,const uint32_t active[SHADOW_CITY_MAX_PLACEMENTS/32]);
+typedef void (*LevelShadowWallGeometry)(void *);
+/* A pass between world-city and skater volumes. The original callback
+   replays the opaque receiver's exact depth geometry (including clipping).
+   For a mixed face the regions callback replays disjoint sections that
+   differ from the base winding twice. Positive winding follows GE INCR. */
+void level_shadow_draw_wall_pass(LevelShadowWallPass,void *);
+const uint32_t *level_shadow_draw_city_active(void);
+void level_shadow_draw_wall(LevelShadowWallGeometry original,LevelShadowWallGeometry regions,
+                            void *context,int base_winding,int mixed);
+void level_shadow_draw_wall_original_triangles(const float (*vertices)[3],unsigned count);
+void level_shadow_draw_wall_region(const float (*vertices)[3],unsigned count,int winding);
+/* Use when source clipping produced a triangle list instead of a single fan. */
+void level_shadow_draw_wall_region_triangles(const float (*vertices)[3],unsigned count,int winding);
+void level_shadow_draw_wall_region_indexed(const float (*vertices)[3],const uint16_t *indices,
+                                          unsigned index_count,int winding);
+void level_shadow_draw_city_placement(unsigned placement);
 enum { SHADOW_DRAWN_CITY=1, SHADOW_DRAWN_SKATER=2 };
 unsigned level_shadow_draw_world(void);
 int level_shadow_draw_receivers_begin(void);

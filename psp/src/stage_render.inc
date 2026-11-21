@@ -344,6 +344,8 @@ void stage_render_shadow_snapshot(const Stage *s,ShadowCityVisibility *v)
     v->forward_x=source_render.forward[0];v->forward_z=source_render.forward[2];
     v->ahead=source_render.center[slot];v->radius=source_render.radius[slot];
 }
+unsigned stage_render_layout_key(const Stage *s)
+{return source_render.owner==s && source_render.h ? source_render.h->key:0;}
 int stage_render_shadow_visible(const Stage *s,unsigned sector,const float position[3])
 {
     ShadowCityVisibility v;stage_render_shadow_snapshot(s,&v);

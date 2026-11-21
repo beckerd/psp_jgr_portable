@@ -1,11 +1,76 @@
-/* Stage 1 derivatives use the Shibuya JSH1 bank exercised by the coverage
-   sweep. All other installed bank revisions keep their own triangulation. */
+static int city_bank_matches(const LevelShadow *s,unsigned stage,unsigned size,uint32_t expected)
+{
+    if(s->city->stage!=stage || s->city->size!=size)return 0;
+    uint32_t hash=2166136261u;
+    for(unsigned i=0;i<size;i++)hash=(hash^s->city_image[i])*16777619u;
+    return hash==expected;
+}
 static int city_mesh_bank_supported(const LevelShadow *s)
 {
-    if(s->city->stage!=1 || s->city->size!=50280u)return 0;
-    uint32_t hash=2166136261u;
-    for(unsigned i=0;i<s->city->size;i++)hash=(hash^s->city_image[i])*16777619u;
-    return hash==0x1a1e21d0u;
+    return city_bank_matches(s,1,50280u,0x1a1e21d0u);
+}
+
+/* No. 540's yard fence sits about one unit inside the back of its shadow
+   volume. From across the yard its depth can tie with the fence as the GE
+   transforms the wall and the camera-relative shadow mesh in different spaces.
+   Extend the fence-facing cap at load, keeping its winding and shared corners. */
+static void extend_kogane_fence_cap(LevelShadow *s,ShadowCityModel *m,int opposite)
+{
+    float (*v)[3]=(void *)(s->city_image+m->vertices);
+    const uint16_t *indices=(const void *)(s->city_image+m->indices);
+    struct {float left[2],right[2];} corner[213]={0};
+    for(unsigned i=0;i<m->ni;i+=3) {
+        const float *a=v[indices[i]],*b=v[indices[i+1]],*c=v[indices[i+2]];
+        float ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+        float vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+        float nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+        float length=sqrtf(nx*nx+nz*nz);
+        if(fabsf(ny)>=.005f*length)continue; /* Also skips zero-area faces. */
+        /* The six panels behind the tower face negative Z. The four at the
+           other end of the yard face positive X and Z in their own mesh. */
+        if(opposite ? (nz<=.02f*length || nx<=.05f*length) : nz>=-.2f*length)continue;
+        nx/=length;nz/=length;
+        for(unsigned k=0;k<3;k++) {
+            unsigned j=indices[i+k];
+            if(!corner[j].left[1] || nx<corner[j].left[0]) {
+                corner[j].left[0]=nx;corner[j].left[1]=nz;
+            }
+            if(!corner[j].right[1] || nx>corner[j].right[0]) {
+                corner[j].right[0]=nx;corner[j].right[1]=nz;
+            }
+        }
+    }
+    float radius2=m->radius*m->radius;
+    for(unsigned j=0;j<m->nv;j++) {
+        if(!corner[j].left[1])continue;
+        /* The opposite cap faces the positive quadrant. One translation
+           clears all four panels and preserves its collinear triangles. */
+        if(opposite) {
+            v[j][0]+=2.f;v[j][2]+=2.f;
+        } else {
+            /* Move a corner two units perpendicular to both adjacent panels. */
+            float nx=corner[j].left[0]+corner[j].right[0];
+            float nz=corner[j].left[1]+corner[j].right[1];
+            float scale=4.f/(nx*nx+nz*nz);
+            v[j][0]+=nx*scale;v[j][2]+=nz*scale;
+        }
+        float dx=v[j][0]-m->center[0],dy=v[j][1]-m->center[1],dz=v[j][2]-m->center[2];
+        radius2=fmaxf(radius2,dx*dx+dy*dy+dz*dz);
+    }
+    if(radius2>m->radius*m->radius)m->radius=nextafterf(sqrtf(radius2),INFINITY);
+}
+
+static void kogane_fence_shadows(LevelShadow *s)
+{
+    if(!city_bank_matches(s,2,78432u,0x43809260u) || s->city->placements<=41)return;
+    const ShadowCityPlacement *fence=&s->placements[40];
+    if(fence[0].sector!=66 || fence[0].model!=41 || fence[0].source!=0x8cd8117cu ||
+       fence[1].sector!=66 || fence[1].model!=42 || fence[1].source!=0x8cd811a4u)return;
+    ShadowCityModel *models=(void *)(s->city_image+s->city->off_models);
+    ShadowCityModel *m=models+41;
+    if(m[0].nv!=213 || m[0].ni!=1266 || m[1].nv!=188 || m[1].ni!=1116)return;
+    extend_kogane_fence_cap(s,m,0);
+    extend_kogane_fence_cap(s,m+1,1);
 }
 
 /* Only a contraction along a coordinate axis is considered. Projecting a
