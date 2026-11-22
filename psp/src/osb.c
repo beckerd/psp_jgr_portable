@@ -61,22 +61,25 @@ static int decode(const OsbProgram *p,unsigned at,int previous,int *quant)
     if(pcm)return (int16_t)u16(sample);
     return osb_adpcm(*sample>>((at&1)*4),previous,quant);
 }
-static void sample(OsbVoice *v)
+static void decode_lookahead(OsbVoice *v)
 {
     const OsbProgram *p=&v->program;
-    if(v->position==p->loop_start) {
-        if(!v->loop_saved){v->loop_quant=v->quant;v->loop_sample=v->sample;v->loop_saved=1;}
-        else {v->quant=v->loop_quant;v->sample=v->loop_sample;}
-    }
-    v->sample=decode(p,v->position,v->sample,&v->quant);
     unsigned next=v->position+1;
     if(next>=p->length)next=p->loop_start;
     int quant=v->quant,previous=v->sample;
     if(next==p->loop_start && v->loop_saved){quant=v->loop_quant;previous=v->loop_sample;}
     v->next=decode(p,next,previous,&quant);
+    v->next_quant=(uint16_t)quant;
 }
 void osb_start(OsbVoice *v,const OsbProgram *p)
-{ memset(v,0,sizeof *v);v->program=*p;v->quant=127;v->active=p->samples && p->length && p->step;if(v->active)sample(v); }
+{
+    memset(v,0,sizeof *v);
+    v->program=*p;v->quant=127;v->active=p->samples && p->length && p->step;
+    if(!v->active)return;
+    if(!p->loop_start){v->loop_quant=v->quant;v->loop_saved=1;}
+    v->sample=decode(p,0,0,&v->quant);
+    decode_lookahead(v);
+}
 int osb_next(OsbVoice *v)
 {
     if(!v->active)return 0;
@@ -87,7 +90,12 @@ int osb_next(OsbVoice *v)
             if(!(v->program.control&512)){v->active=0;break;}
             v->position=v->program.loop_start;
         }
-        sample(v);
+        if(v->position==v->program.loop_start && !v->loop_saved) {
+            /* Preserve the predictor immediately before the first loop sample. */
+            v->loop_sample=v->sample;v->loop_quant=v->quant;v->loop_saved=1;
+        }
+        v->sample=v->next;v->quant=v->next_quant;
+        decode_lookahead(v);
     }
     return out;
 }

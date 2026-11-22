@@ -32,6 +32,18 @@ static OsbProgram program(unsigned mode)
         .dsp=((random_u()%16)<<4)|(mode&4 ? 3:0)};
 }
 
+static void check_delay_decode(void)
+{
+    for(unsigned word=0;word<=UINT16_MAX;word++) {
+        unsigned exponent=(word>>11)&15, sign=word>>15;
+        unsigned bits=((word&2047)<<11)|(sign<<22)|(sign<<23);
+        if(exponent<12)bits^=1u<<22;
+        else exponent=11;
+        int value=(int)bits-(sign ? 1<<24:0);
+        assert(source_reverb_unpack(word)==(value>>exponent));
+    }
+}
+
 /* Compare the full mixer's selected banks with the scalar sequencer on every
    sample, including clocks, the last DSP send, and samples after wake-up. */
 static unsigned check_bank_callback(AudioMixJob *job,unsigned frames)
@@ -99,6 +111,7 @@ static void check_idle_banks(void)
 int main(void)
 {
     extern int source_data_audio_spatial_tables_load(void),source_data_smsb_tables_load(void);
+    check_delay_decode();
     assert(!source_data_audio_spatial_tables_load() && !source_data_smsb_tables_load());
     for(unsigned i=0;i<sizeof wave;i++)wave[i]=(unsigned char)random_u();
     check_idle_banks();

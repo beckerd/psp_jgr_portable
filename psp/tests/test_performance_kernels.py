@@ -46,6 +46,9 @@ class PerformanceKernelTests(unittest.TestCase):
     def test_pedestrian_cache_ownership(self):
         self.run_fixture('performance_ped_cache', ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
+    def test_osb_lookahead(self):
+        self.run_fixture('osb_lookahead', ['psp/src/osb.c'])
+
     def test_sample_exact_audio(self):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:

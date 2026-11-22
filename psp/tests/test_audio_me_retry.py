@@ -19,8 +19,10 @@ class AudioMeRetryTests(unittest.TestCase):
     def test_music_ring_reads(self):
         with tempfile.TemporaryDirectory(prefix='jgr-music-ring-') as tmp:
             exe = Path(tmp) / 'music-ring'
-            for me in (False, True):
-                build = subprocess.run(command('psp/tests/audio_stream_ring.c', exe, me), cwd=ROOT,
+            for me, diagnostics in ((False, 0), (True, 0), (True, 1)):
+                cmd = command('psp/tests/audio_stream_ring.c', exe, me)
+                cmd[cmd.index('-DJGR_DIAGNOSTICS=0')] = f'-DJGR_DIAGNOSTICS={diagnostics}'
+                build = subprocess.run(cmd, cwd=ROOT,
                                        capture_output=True, text=True)
                 self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
                 subprocess.run([str(exe)], cwd=ROOT, check=True)
@@ -37,7 +39,7 @@ class AudioMeRetryTests(unittest.TestCase):
                 cmd += ['psp/src/reverb_job.c']
                 build = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
                 self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-                for case in ('retry', 'startup', 'bad_reply', 'quarantine', 'fence_cpu', 'suspend', 'exit', 'dry', 'resize'):
+                for case in ('retry', 'startup', 'bad_reply', 'quarantine', 'fence_cpu', 'suspend', 'exit', 'dry', 'resize', 'idle'):
                     with self.subTest(diagnostics=diagnostics, case=case):
                         run = subprocess.run([str(exe), case], cwd=assets, capture_output=True, text=True, timeout=60)
                         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

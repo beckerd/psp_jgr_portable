@@ -981,13 +981,13 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "fbc9eeb01223305202abca589aeb316cc03a250d2cc22d9bd76d9cce5cc9be99",
-      "review": "Runtime audio implementation restored byte-for-byte to its pre-investigation version after removing temporary callback timing."
+      "sha256": "4bf83963e2437b773ff94154c5cd2733bbc0913e34f96c91c18dbfd06bed8e03",
+      "review": "Runtime audio mixing and streaming code. Diagnostic builds measure music peaks and count nonzero frames."
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "6c06a68af350a58f988957296bd2dcf2e76962fec3abcee5115f336e264c63f4",
-      "review": "Runtime audio API with serialized loading-thread ownership; temporary loading-profile declarations removed."
+      "sha256": "25088ca36d04e63ed6f3930eda22b7964976481401cd312e519cdf9012a36f04",
+      "review": "Runtime audio controls, serialized loading-thread ownership and playback statistics. Release builds track music frames and underruns."
     },
     {
       "path": "psp/src/char_vehicle_shadows.inc",
@@ -1037,9 +1037,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "f9c795cec337d01a383d5dd26f137d3df076f27ac604a9f945a39a4db297c4e2",
+      "sha256": "98d805207f2658be1e4c13f25966d9d3085480b4a0e05ec19aad17ab6939b356",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 582442
+      "bytes": 582520
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1511,7 +1511,7 @@
     },
     {
       "path": "psp/tests/street_sign_audio_sanitize.c",
-      "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
+      "sha256": "eed50efcfd2a6f2a69cf3a590166cd58f4695cfe99aecab0e3b2100df096f406",
       "review": "Real-bank sign sound tests load user-prepared data, forbid post-load file access/allocation and exercise the production mixer worker through host ME transport; no original audio or table values."
     },
     {
@@ -2271,7 +2271,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "48a30dd569141a66f533ea2d385e6e7ff4e4817babf0a922ffe7cbb05c7ca5e2",
+      "sha256": "541a79a780a52f5162cc87f83cc6c09388ead8cffc318069b49031180aa153f6",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {

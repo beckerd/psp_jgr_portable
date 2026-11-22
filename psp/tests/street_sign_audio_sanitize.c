@@ -22,14 +22,18 @@ static void *checked_calloc(size_t n,size_t c){assert(!forbid_io);return calloc(
 static void inspect_job(void);
 #define AUDIO_ME_TEST_HOOK inspect_job
 #include "audio_me_transport_test.inc"
-static unsigned resident_jobs;
+static unsigned resident_jobs,idle_jobs;
 static void inspect_job(void){
+    unsigned world_jobs=0;
     for(unsigned i=0;i<mix_job->input.sequence_count;i++){
         const Smsb *s=mix_job->input.sequences+i;
+        assert(!smsb_is_idle(s));
         if(s->sequence==world_sequence.sequence){
-            assert(s->patch==world_sequence.patch);resident_jobs++;
+            assert(s->patch==world_sequence.patch);world_jobs++;
         }
     }
+    assert(world_jobs==!smsb_is_idle(&world_sequence));
+    if(world_jobs)resident_jobs++;else idle_jobs++;
 }
 #endif
 void stream_init(const char *p){(void)p;}
@@ -62,7 +66,8 @@ int main(void){
     h=audio_world_sound(-7,origin);assert(h);audio_world_stop(h);
     assert(world_sequence.errors==errors && !world_errors);
 #if JGR_AUDIO_ME
-    assert(audio_me_full_mixer() && resident_jobs>1000 && transport_jobs>1000);
+    assert(audio_me_full_mixer() && resident_jobs && idle_jobs &&
+           resident_jobs+idle_jobs==transport_jobs && transport_jobs>1000);
 #endif
     forbid_io=0;audio_free_world();assert(audio_shutdown());
     puts("sign sound: cached playback, ME routing, lifetime and suspend passed");return 0;

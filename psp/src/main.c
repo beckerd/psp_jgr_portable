@@ -70,6 +70,7 @@
 #include "result_camera.h"
 #include "graffiti_arrow.h"
 #include "set_collision.h"
+#include "city_collision.h"
 #include "audio.h"
 #include "gameplay_audio_preload.h"
 #include "mission_enemy_preload.h"
@@ -1536,7 +1537,7 @@ static void setobj_sector(Level *L)
 static void setobj_place(Level *L, const Mission *m, int set_idx)
 {
     npcs_update_finish();
-    if (!L->hferr) col_reset_extra(&L->col);
+    if (!L->hferr) city_collision_reset(&L->col,L->id);
     if (!L->sob) { char p[64]; int len = 0; snprintf(p, sizeof p, "stage%d.sob", L->id); L->sob = read_file(p, &len);
         if (L->sob && len >= 8 && !memcmp(L->sob, "SOB1", 4)) { unsigned char *q = L->sob + 8; int nt = *(int *)(L->sob + 4); if (nt > 32) nt = 32; L->sob_ntypes = nt;
             for (int t = 0; t < nt && q + 4 <= L->sob + len; t++) { int n = *(int *)q; q += 4; L->sob_tri[t] = (const ColTri *)q; L->sob_n[t] = n; q += n * sizeof(ColTri); } }
@@ -1564,7 +1565,7 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
     }
     /* This operation is synchronous; no contact consumer runs between
        appends. Batch the grid work without changing placement order. */
-    if(L->nsobj){int err=col_rebuild(&L->col);if(err){L->hferr=err;printf("SET collision grid failed: %d\n",err);}}
+    if(L->nsobj){int err=city_collision_rebuild(&L->col,L->id);if(err){L->hferr=err;printf("SET collision grid failed: %d\n",err);}}
     setobj_sector(L);
     runtime_log("SET_COLLISION bank=%u set=%d objects=%d triangles=%d error=%d grid_bytes=%u heap=%u\n",
         m->set,set_idx,L->nsobj,L->col.ntri,L->hferr,
@@ -2620,7 +2621,7 @@ static void level_load(Level *L, int id, const Mission *m)
        its lossless storage sharing. Reserve it before render/actor banks;
        after a stage reload those banks otherwise fragment the PSP heap. */
     runtime_log("COL_LOAD stage=%d before heap=%d\n",id,mallinfo().fordblks);
-    L->hferr=col_load(&L->col,lvlpath(a,96,"stage",id,"col"));
+    L->hferr=city_collision_load(&L->col,lvlpath(a,96,"stage",id,"col"),id);
     runtime_log("COL_LOAD stage=%d local=%d triangles=%d heap=%d\n",id,L->hferr,L->col.ntri,mallinfo().fordblks);
     /* Reserve the exact high-water mark of this JMSc bank while the heap
        still has large holes. Garage -> S1M01 used to grow the city grid
@@ -2632,7 +2633,7 @@ static void level_load(Level *L, int id, const Mission *m)
         setobj_place(L,m,0);
         int sets=L->sobj ? *(int *)(L->sobj+4):0;
         for(int set=1;set<sets && !L->hferr;set++)setobj_place(L,m,set);
-        if(!L->hferr)col_reset_extra(&L->col);
+        if(!L->hferr)city_collision_reset(&L->col,id);
         L->nsobj=L->nsobrec=0;
         runtime_log("COL_RESERVE bank=%u sets=%d error=%d grid_bytes=%u heap=%d\n",
             m->set,sets,L->hferr,L->col.cellstart_cap*(unsigned)sizeof(int)+L->col.cellidx_bytes,mallinfo().fordblks);

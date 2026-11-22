@@ -187,11 +187,18 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
     if(mode<0 && !audio_me_force_cpu())return -1;
     mix_job->storage=&audio_reverb_storage;mix_job->count=count;
     mix_job->bank=bank;mix_job->reset=!!reset;mix_job->serial=++serial;
+    /* Capacity follows bank binding, so notes starting and stopping do not
+       allocate. Pack only this buffer's active input and output snapshots
+       together in the aligned arena. The worker never touches the rest. */
+    unsigned active=mix_job->input.sequence_count;
+    if(active>mix_sequence_capacity)return -1;
+    mix_job->output.sequences=mix_sequences+active;
+    unsigned sequence_bytes=(2*active*sizeof(Smsb)+63u)&~63u;
     if(mode>0) {
         /* The entire descriptor is private to the callback until fenced.
            Drop stale output cache lines before letting ME publish them. */
         sceKernelDcacheWritebackInvalidateRange(mix_job,sizeof *mix_job);
-        sceKernelDcacheWritebackInvalidateRange(mix_sequences,mix_sequence_bytes);
+        if(sequence_bytes)sceKernelDcacheWritebackInvalidateRange(mix_sequences,sequence_bytes);
 #ifdef JGR_AUDIO_MIX_CPU_TEST
         if(audio_mix_job_execute(mix_job)==(int)(0x4d49584au^serial^count)) {
 #else
@@ -210,7 +217,8 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
                 if(mix_stable_frames>=88200u){mix_retry_shift=0;mix_stable_frames=0;}
             }
             sceKernelDcacheInvalidateRange(mix_job,sizeof *mix_job);
-            sceKernelDcacheInvalidateRange(mix_sequences,mix_sequence_bytes);return 1;
+            if(sequence_bytes)sceKernelDcacheInvalidateRange(mix_sequences,sequence_bytes);
+            return 1;
         }
 #ifndef JGR_AUDIO_MIX_CPU_TEST
         profile.mix_fail_kind=submitted ? 1:(!waited ? 2:3);
@@ -242,7 +250,7 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
         /* Input was never written by ME. Invalidate partially written
            output only after reset, then replay this SAME buffer once. */
         sceKernelDcacheInvalidateRange(mix_job,sizeof *mix_job);
-        sceKernelDcacheInvalidateRange(mix_sequences,mix_sequence_bytes);
+        if(sequence_bytes)sceKernelDcacheInvalidateRange(mix_sequences,sequence_bytes);
     }
     packed_reverb_from_cpu(&audio_reverb_storage);bank=0;mix_job->bank=0;
     if(audio_mix_job_execute(mix_job)!=(int)(0x4d49584au^serial^count))return -1;

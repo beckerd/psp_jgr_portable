@@ -1,4 +1,4 @@
-"""Run the production grind and collision handlers on Noise Cancellation's canal rail."""
+"""Run production player contacts with the prepared city and mission geometry."""
 import os
 from pathlib import Path
 import subprocess
@@ -18,10 +18,16 @@ TABLES = (
 
 class RailWallTests(unittest.TestCase):
     def test_noise_cancellation_grind_into_solid_wall(self):
+        self.run_city_fixture('rail_wall')
+
+    def test_benten_actor_boxes_at_parked_truck(self):
+        self.run_city_fixture('benten_actor_boxes')
+
+    def run_city_fixture(self, name):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:
             self.skipTest('Set JGR_TEST_ASSETS to the prepared game banks')
-        with tempfile.TemporaryDirectory(prefix='jgr-rail-wall-') as temp:
+        with tempfile.TemporaryDirectory(prefix='jgr-city-collision-') as temp:
             temp = Path(temp)
             loader = temp / 'tables.c'
             loaders = ['source_data_' + table + '_load' for table in TABLES]
@@ -32,14 +38,14 @@ class RailWallTests(unittest.TestCase):
             units = ['player', 'charpose', 'collide', 'zones', 'source_data_sections',
                      'source_data_pointers', 'source_data_io']
             units.extend('source_data_' + table for table in TABLES)
-            executable = temp / 'rail-wall'
+            executable = temp / name
             build = ['cc', '-std=gnu99', '-O1', '-g', '-ffp-contract=off',
                      '-ffunction-sections', '-fdata-sections', '-fsanitize=address,undefined',
                      '-fno-sanitize-recover=all', '-DJGR_DIAGNOSTICS=0', '-DJGR_PORTABLE_ASSETS=1',
                      '-DSOURCE_DATA_POINTER_ADDRESS(p)=((uintptr_t)(p)&0x3fffffffu)',
                      '-include', 'psp/tests/host_hud_tables.h', '-Ipsp/src',
                      '-Ipsp/tests/stubs', '-Ipsp/tests/render_stubs', str(loader),
-                     'psp/tests/rail_wall.c', *(f'psp/src/{unit}.c' for unit in units),
+                     f'psp/tests/{name}.c', *(f'psp/src/{unit}.c' for unit in units),
                      '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections',
                      '-lm', '-o', str(executable)]
             subprocess.run(build, check=True, cwd=ROOT)

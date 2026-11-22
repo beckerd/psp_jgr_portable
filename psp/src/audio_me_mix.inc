@@ -8,9 +8,43 @@ static void audio_commit_osb(AudioJobOsb *before,AudioJobOsb *after,
         if(!memcmp(e,&before->envelope,sizeof *e))*e=after->envelope;
     }
 }
+typedef struct {
+    const unsigned char *sequence,*patch;
+    int worker_slot;
+    int volume[2],pan[2]; /* starting 8.8 values for controls issued during an idle job */
+} AudioSequenceCapture;
+
+static void audio_commit_sequences(const AudioSequenceCapture *banks,unsigned count,
+                                   const AudioJobState *output,unsigned frames)
+{
+    for(unsigned i=0;i<count;i++) {
+        Smsb *live=audio_job_sequence[i];
+        const AudioSequenceCapture *before=banks+i;
+        if(!live || audio_job_sequence_changed[i] ||
+           live->sequence!=before->sequence || live->patch!=before->patch)continue;
+        int worker_slot=before->worker_slot;
+        if(worker_slot>=0)*live=output->sequences[worker_slot];
+        else smsb_advance_idle_clock(live,frames);
+        /* Multiple setters can arrive while the scene lock is released. As in
+           a full snapshot, apply the last command from the original ramp. */
+        for(unsigned slot=0;slot<2;slot++)for(unsigned pan=0;pan<2;pan++) {
+            if(!audio_seq_controls[i][slot][pan].set)continue;
+            int value=audio_seq_controls[i][slot][pan].value;
+            int duration=audio_seq_controls[i][slot][pan].duration;
+            if(pan) {
+                if(worker_slot<0)live->pan_ramp[slot].current=before->pan[slot];
+                smsb_fade_pan(live,slot,value,duration);
+            } else {
+                if(worker_slot<0)live->volume_ramp[slot].current=before->volume[slot];
+                smsb_fade_volume(live,slot,value,duration);
+            }
+        }
+    }
+}
 static int audio_finish_me(short *out,unsigned count,const AudioOsbMix *mix,unsigned voices)
 {
-    Smsb *seqs[12]={&final_sequence,&world_sequence,&menu_sequence,&enemy_sequence};
+    Smsb *seqs[AUDIO_JOB_SEQUENCES]={&final_sequence,&world_sequence,&menu_sequence,&enemy_sequence};
+    AudioSequenceCapture banks[AUDIO_JOB_SEQUENCES];
     unsigned nseq=4,needed=0;
     if(event_audio)for(unsigned i=0;i<8;i++)seqs[nseq++]=event_audio->sequencers[i];
     for(unsigned i=0;i<nseq;i++)needed+=seqs[i]->sequence!=NULL;
@@ -33,10 +67,22 @@ static int audio_finish_me(short *out,unsigned count,const AudioOsbMix *mix,unsi
     }
     s->garage=(AudioJobOsb){garage_voice,garage_envelope,garage_level,garage_total};
     audio_job_voice[AUDIO_JOB_OSB_MAX]=&garage_voice;
-    /* Unbound sequencers have no sample-clock work. Avoid copying 12 large
-       voice arrays in ordinary levels with only world/menu banks loaded. */
+    /* Idle banks only need their clocks advanced after a successful reply.
+       Their live voices, stream tables and control state stay on this CPU. */
     for(unsigned i=0;i<nseq;i++)if(seqs[i]->sequence) {
-        unsigned slot=s->sequence_count++;s->sequences[slot]=*seqs[i];audio_job_sequence[slot]=seqs[i];
+        Smsb *live=seqs[i];
+        audio_job_sequence[i]=live;
+        banks[i].sequence=live->sequence;banks[i].patch=live->patch;
+        if(smsb_is_idle(live)) {
+            banks[i].worker_slot=-1;
+            for(unsigned slot=0;slot<2;slot++) {
+                banks[i].volume[slot]=live->volume_ramp[slot].current;
+                banks[i].pan[slot]=live->pan_ramp[slot].current;
+            }
+        } else {
+            banks[i].worker_slot=(int)s->sequence_count;
+            s->sequences[s->sequence_count++]=*live;
+        }
     }
     s->movie=movie_voice;s->countdown=countdown_audio.playing;s->message=message_playing;
     if(message_playing_image)memcpy(s->message_chunks,message_playing_image->chunk,sizeof s->message_chunks);
@@ -60,16 +106,7 @@ static int audio_finish_me(short *out,unsigned count,const AudioOsbMix *mix,unsi
         AudioJobState *a=&j->output;
         for(unsigned i=0;i<voices;i++)audio_commit_osb(s->osb+i,a->osb+i,mix[i].voice,mix[i].envelope,i);
         audio_commit_osb(&s->garage,&a->garage,&garage_voice,&garage_envelope,AUDIO_JOB_OSB_MAX);
-        for(unsigned i=0;i<s->sequence_count;i++) {
-            Smsb *live=audio_job_sequence[i];
-            if(audio_job_sequence_changed[i] || live->sequence!=s->sequences[i].sequence || live->patch!=s->sequences[i].patch)continue;
-            *live=a->sequences[i];
-            for(unsigned slot=0;slot<2;slot++)for(unsigned pan=0;pan<2;pan++) {
-                if(!audio_seq_controls[i][slot][pan].set)continue;
-                int value=audio_seq_controls[i][slot][pan].value,duration=audio_seq_controls[i][slot][pan].duration;
-                if(pan)smsb_fade_pan(live,slot,value,duration);else smsb_fade_volume(live,slot,value,duration);
-            }
-        }
+        audio_commit_sequences(banks,nseq,a,count);
 #define COMMIT_MOVIE(live,field,index) if(audio_job_simple_epoch[index]==audio_simple_epoch[index] && !memcmp(&(live),&s->field,sizeof(MovieVoice)))(live)=a->field
         COMMIT_MOVIE(movie_voice,movie,0);COMMIT_MOVIE(countdown_audio.playing,countdown,1);COMMIT_MOVIE(message_playing,message,2);
 #undef COMMIT_MOVIE

@@ -740,6 +740,7 @@ static unsigned audio_read_music(short (*pcm)[2],unsigned frames)
     if(music_paused)return 0;
     unsigned missing,read=stream_read_pcm(pcm,frames,&missing);
     if(music_gain>0.f) {
+#if JGR_DIAGNOSTICS
         unsigned peak=music_input_peak,nonzero=0;
         for(unsigned i=0;i<read;i++) {
             int left=pcm[i][0],right=pcm[i][1];
@@ -749,6 +750,7 @@ static unsigned audio_read_music(short (*pcm)[2],unsigned frames)
             if(r>peak)peak=r;
         }
         music_input_peak=peak;music_nonzero+=nonzero;
+#endif
         music_frames+=read;music_underruns+=missing;
     }
     return read;

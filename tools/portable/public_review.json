@@ -1004,13 +1004,13 @@
     },
     {
       "path": "psp/src/audio.c",
-      "bytes": 53561,
-      "sha256": "a16c25452eecad6b93a58175d2370ff3fc8e64d2b20a3e1bc70b3cd00513e5b4"
+      "bytes": 53588,
+      "sha256": "4bf83963e2437b773ff94154c5cd2733bbc0913e34f96c91c18dbfd06bed8e03"
     },
     {
       "path": "psp/src/audio.h",
-      "bytes": 9368,
-      "sha256": "6c06a68af350a58f988957296bd2dcf2e76962fec3abcee5115f336e264c63f4"
+      "bytes": 9878,
+      "sha256": "25088ca36d04e63ed6f3930eda22b7964976481401cd312e519cdf9012a36f04"
     },
     {
       "path": "psp/src/audio_bank.inc",
@@ -1059,8 +1059,8 @@
     },
     {
       "path": "psp/src/audio_me.c",
-      "bytes": 15874,
-      "sha256": "0e1585522c802e6974a2ebd39c7f35bc1e956d262ebd625eb00086cac6cebb12"
+      "bytes": 19208,
+      "sha256": "4bc0cc96483b317df9e14360e3ba80503b5e0b8d72c364c15513d43d421ea09b"
     },
     {
       "path": "psp/src/audio_me.h",
@@ -1069,8 +1069,8 @@
     },
     {
       "path": "psp/src/audio_me_mix.inc",
-      "bytes": 6044,
-      "sha256": "328b632db221512a13ed1bc13d3eb733603e41ac7d123b20cc5793ffd3310e96"
+      "bytes": 7073,
+      "sha256": "1eb68b48d7130aece727ca4149799d9cf02b2c70e3b64c1ccd766117fa9f7be4"
     },
     {
       "path": "psp/src/audio_memory.h",
@@ -1333,6 +1333,11 @@
       "sha256": "b4c8f653783095eb49f4af4e7ac9153f4d07abd17b149d1ec386f0d12cb72ce2"
     },
     {
+      "path": "psp/src/city_collision.h",
+      "bytes": 1982,
+      "sha256": "ccde0ebddcf469dae318e6741e582e84de5a7413d7a2acb599b80c00887b14b2"
+    },
+    {
       "path": "psp/src/city_openings.c",
       "bytes": 16231,
       "sha256": "ee87513cee93ff91071da00836d8cdaa1b3eb201fd0ce23e87d8fc5119b9b851"
@@ -1519,8 +1524,8 @@
     },
     {
       "path": "psp/src/endingplay.c",
-      "bytes": 21985,
-      "sha256": "cac8c3da27c3f625dbb310403ec73b24471eaa4b3fd5d721e17acecc863ca01f"
+      "bytes": 21986,
+      "sha256": "0e36f025457a7f10c2c3a1e459b981673bff169919d2173153327be6d587173b"
     },
     {
       "path": "psp/src/endingplay.h",
@@ -2229,8 +2234,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 582442,
-      "sha256": "f9c795cec337d01a383d5dd26f137d3df076f27ac604a9f945a39a4db297c4e2"
+      "bytes": 582520,
+      "sha256": "98d805207f2658be1e4c13f25966d9d3085480b4a0e05ec19aad17ab6939b356"
     },
     {
       "path": "psp/src/me.c",
@@ -2429,13 +2434,13 @@
     },
     {
       "path": "psp/src/osb.c",
-      "bytes": 4296,
-      "sha256": "5d3ec818af6c7a640fd6ec405ee4292ae2614db81dde3cf7e5176cf068be4914"
+      "bytes": 4521,
+      "sha256": "9dddf945fed5b24da3b93e8f4336db3344d8a47b22a0d8d25b9053f1c92b61c2"
     },
     {
       "path": "psp/src/osb.h",
-      "bytes": 1137,
-      "sha256": "40cc3d7154af7ed060fdc2a024ec608ffb23104a8fc56be70195694ff69f56c7"
+      "bytes": 1197,
+      "sha256": "2095e3374c5001e388e4e362b2120bf6ae6f14680d90478d9a5f4b6ce2142314"
     },
     {
       "path": "psp/src/para_member.inc",
@@ -3549,8 +3554,8 @@
     },
     {
       "path": "psp/src/reverb.h",
-      "bytes": 4293,
-      "sha256": "a29bf0f193b96fbb9839d216e85381659dbb57d4670bed4d6b55fe1da5e54823"
+      "bytes": 4823,
+      "sha256": "06dbac7458d1f3ccdd407c2df46b496c70474129d7c44fdff3639a8ef73bdc96"
     },
     {
       "path": "psp/src/reverb_job.c",
@@ -3894,13 +3899,13 @@
     },
     {
       "path": "psp/src/smsb.c",
-      "bytes": 20489,
-      "sha256": "f5bcaa36556a74098c288b4261dcdb2b50240e82181ea8673ab9c4930b7ec413"
+      "bytes": 20703,
+      "sha256": "31d332c6f6d066d0c1bd297cd7155600e447042a9e06e46aed10e53a30cd0eeb"
     },
     {
       "path": "psp/src/smsb.h",
-      "bytes": 3598,
-      "sha256": "10ed3af96117e063a227c2a5b5aede407d77b93321516219c3cbc61c8a1bbec2"
+      "bytes": 3761,
+      "sha256": "d33a8809fb8bf9d090312899ea3d849ebfdf3b130fdbe0ec80b94a4ff9537c8d"
     },
     {
       "path": "psp/src/sniper_ai.h",
@@ -6403,9 +6408,19 @@
       "sha256": "0177f2bf15b4db808a8c8ae4f3f2739edc07768b9bb5ebc747678ea6f93f7f5c"
     },
     {
+      "path": "psp/tests/audio_me_retry.c",
+      "bytes": 12638,
+      "sha256": "ca5330ef7be700e48784840130fca876690cc2bd2a14ed75561b422e0cae6820"
+    },
+    {
       "path": "psp/tests/audio_me_transport_test.inc",
       "sha256": "9b55ec51efeb74347a96ba93e83b5523c9909544c26011b75c953a7dab1be185",
       "bytes": 2262
+    },
+    {
+      "path": "psp/tests/audio_stream_ring.c",
+      "bytes": 3905,
+      "sha256": "c2f6002bc7cb2a687a5804853d79708bc0ea85f97ae63a3594a05569f8ed987b"
     },
     {
       "path": "psp/tests/audio_stubs/pspaudio.h",
@@ -6431,6 +6446,11 @@
       "path": "psp/tests/bantam_windows.c",
       "bytes": 7239,
       "sha256": "21e5132f4377563945e7362247ff392b05755e6744642e1e63141a74f1797210"
+    },
+    {
+      "path": "psp/tests/benten_actor_boxes.c",
+      "bytes": 5160,
+      "sha256": "b4c1dd5a019633177ae8efd37f1bd54cc114a8d302a1f89a4ad784b5fcb771cc"
     },
     {
       "path": "psp/tests/char_storage_pages.c",
@@ -6619,8 +6639,8 @@
     },
     {
       "path": "psp/tests/movie_graffiti.c",
-      "bytes": 10558,
-      "sha256": "974279b433ff84a4e1c19b6df6670922f4062dadf458961a8e0f5b17a0244307"
+      "bytes": 10750,
+      "sha256": "1718031fcf766524369b1ea990dc654d5acf183ae00d653d6a3c454717526920"
     },
     {
       "path": "psp/tests/npc_vehicle_collision.c",
@@ -6631,6 +6651,11 @@
       "path": "psp/tests/opening_reactive.c",
       "bytes": 2282,
       "sha256": "4f51b4e3bc9b7e1751cc1b85d37df967f46e917ba84c7ee329c04ad1b69da16c"
+    },
+    {
+      "path": "psp/tests/osb_lookahead.c",
+      "bytes": 3140,
+      "sha256": "cee7cc5b665f2fd5f88d64685d1b338047b67997410942fbc5c1d650ccc89bdf"
     },
     {
       "path": "psp/tests/parked_shadows.c",
@@ -6656,6 +6681,11 @@
       "path": "psp/tests/pedestrian_render.c",
       "bytes": 11856,
       "sha256": "e8565688295f72fe2b7b2b98c67816cacdf07b63824769c8bc8b3cab093adacc"
+    },
+    {
+      "path": "psp/tests/performance_audio.c",
+      "bytes": 7367,
+      "sha256": "3b27359ee5427767edb54813bd8fa4a087bf1e54fcc45c6729635903a990a693"
     },
     {
       "path": "psp/tests/placed_object_wrap.c",
@@ -6919,8 +6949,8 @@
     },
     {
       "path": "psp/tests/street_sign_audio_sanitize.c",
-      "sha256": "e9f41f3366b7c6d7d267f6ce89cd6b611a5827192d36afb630d10e7111c829ae",
-      "bytes": 3125
+      "sha256": "eed50efcfd2a6f2a69cf3a590166cd58f4695cfe99aecab0e3b2100df096f406",
+      "bytes": 3395
     },
     {
       "path": "psp/tests/street_sign_fixture.inc",
@@ -6951,6 +6981,11 @@
       "path": "psp/tests/test_asset_formats.py",
       "bytes": 11979,
       "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526"
+    },
+    {
+      "path": "psp/tests/test_audio_me_retry.py",
+      "bytes": 2758,
+      "sha256": "4eb1c0058031b5d124c3f2dc0674d087a778419fbbc3b12160ffece69916629f"
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -7098,6 +7133,11 @@
       "sha256": "35589843234d3c89276800475e0e944d945f9d99def8e1e780eb3222bd088dd1"
     },
     {
+      "path": "psp/tests/test_performance_kernels.py",
+      "bytes": 2914,
+      "sha256": "9c65b9c9fd998b700085aa2047a2a41a622493218b878bd9fb380b3788f0d83d"
+    },
+    {
       "path": "psp/tests/test_player_burn.py",
       "bytes": 1368,
       "sha256": "627e94e10bb7686314129002813be6fe998f153f527f077e3bafa24d470a7e07"
@@ -7119,8 +7159,8 @@
     },
     {
       "path": "psp/tests/test_rail_wall.py",
-      "bytes": 2593,
-      "sha256": "a3f1c99852cb70b1d0e6c7e0b3dd8f182b3a5f74989ebfd40105d413a62d907b"
+      "bytes": 2771,
+      "sha256": "6d1d8eae65f69b4cd5299b802885de17da9c5b5db7e1bffc493f8ba88795bbe7"
     },
     {
       "path": "psp/tests/test_render_batching.py",
@@ -8656,7 +8696,7 @@
       "category": "review_candidate",
       "path": "psp/src/police_member.inc",
       "line": 44,
-      "evidence": "Remaining slots21/clips20 arrays; onishima.inc46/64 raw/overlays; sniper_ai.h54 primary; bgm.c775 by_mode29; main.c679 and735–762 animation-state maps. Some are decoded original selectors, others may be new native expression of behavior. Their detailed provenance is not proven merely by source hashes.",
+      "evidence": "Remaining slots21/clips20 arrays; onishima.inc46/64 raw/overlays; sniper_ai.h54 primary; bgm.c775 by_mode29; main.c679 and735\u2013762 animation-state maps. Some are decoded original selectors, others may be new native expression of behavior. Their detailed provenance is not proven merely by source hashes.",
       "remediation": "Establish table or instruction provenance for each map. Load decoded asset bindings from prepared data and identify retained semantic selection code.",
       "status": "resolved",
       "resolution": {

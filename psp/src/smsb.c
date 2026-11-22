@@ -310,15 +310,20 @@ static void smsb_tick(Smsb *s)
     }
 }
 
-int smsb_advance_if_idle(Smsb *s,unsigned frames)
+int smsb_is_idle(const Smsb *s)
 {
-    if(!frames)return 1;
-    if(!s->sequence){s->dsp_input=0;return 1;}
+    if(!s->sequence)return 1;
     if(s->streams[0].active || s->streams[1].active)return 0;
     /* A stream can end while its last notes are still sounding. */
     for(unsigned i=0;i<SMSB_VOICES;i++)
         if(s->voices[i].active)return 0;
-
+    return 1;
+}
+void smsb_advance_idle_clock(Smsb *s,unsigned frames)
+{
+    if(!frames)return;
+    s->dsp_input=0;
+    if(!s->sequence)return;
     /* With no events or voices, only the clock fields touched by smsb_tick
        and transport advance. Keep their phase for the next cue. */
     unsigned ticks=frames/SMSB_TIMER_SAMPLES;
@@ -334,7 +339,12 @@ int smsb_advance_if_idle(Smsb *s,unsigned frames)
     s->divider=transport_ticks%SMSB_TRANSPORT_DIVIDER;
     s->irq+=interrupts;
     for(unsigned i=0;i<2;i++)s->streams[i].clock+=interrupts*SMSB_CLOCK_STEP;
-    s->dsp_input=0;
+}
+int smsb_advance_if_idle(Smsb *s,unsigned frames)
+{
+    if(!frames)return 1;
+    if(!smsb_is_idle(s))return 0;
+    smsb_advance_idle_clock(s,frames);
     return 1;
 }
 void smsb_next(Smsb *s,int *left,int *right)

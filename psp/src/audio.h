@@ -52,7 +52,7 @@ void audio_player_resume(void); /* main thread: retire cached-sample file, keep 
 void audio_note_exit(void);
 typedef struct {
     int enabled,paused,stream_class;
-    unsigned gain_q15,frames,nonzero_frames,underruns,input_peak;
+    unsigned gain_q15,frames,nonzero_frames,underruns,input_peak; /* nonzero_frames and input_peak require JGR_DIAGNOSTICS */
 } MusicProfile;
 /* Read/reset interval counters; do not touch transport, volume or pause. */
 void audio_music_profile(MusicProfile *out);

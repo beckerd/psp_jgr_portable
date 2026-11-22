@@ -293,11 +293,11 @@ void endingplay_draw_movie(EndingPlay *e)
         uint32_t p=scene_word(s,lp+4*i);scene_read(s,p,light+i,i ? 28:24);
     }
     chars_scene_lighting(light,light+1);
-    /* The close heart-graffiti and Poison Jam refinery cameras cross huge
-       scenery triangles. Clip batches at the GE guard band like the PVR;
-       batches wholly inside it retain hardware skinning. */
-    int clip_wall=(m->movie==1 && m->segment==4) ||
-        (m->movie==4 && m->segment==4) || (m->movie==6 && m->segment==3);
+    /* These cameras pass through large scenery faces. The two post-Benten
+       story routes share the same canal floor and tracking shot. */
+    int clip_scenery=(m->movie==1 && m->segment==4) ||
+        (m->movie==4 && m->segment==4) || (m->movie==6 && m->segment==3) ||
+        ((m->movie==12 || m->movie==13) && m->segment==3);
     float guard[6][4],visible[6][4],view[16];
     /* Movie banks contain the whole set and cast, including actors behind
        the camera. Cull using their current posed bounds before cel shading.
@@ -340,7 +340,7 @@ void endingplay_draw_movie(EndingPlay *e)
             chars_external_texture(e->graffiti[size],graffiti_texture_width(size),graffiti_texture_height(size));
         }
         if(flags&2)chars_draw_one_pose(&e->actors,model,root,pose,-1,0,0);
-        else if(clip_wall)chars_draw_material_pose_clipped(&e->actors,model,root,pose,pass,guard);
+        else if(clip_scenery)chars_draw_material_pose_clipped(&e->actors,model,root,pose,pass,guard);
         else chars_draw_material_pass(&e->actors,model,root,pose,0,0,1,NULL,pass);
         chars_external_texture(NULL,0,0);
         movie_render_us[flags&2 ? 2:1]+=JGR_PROFILE_CLOCK()-sampled;

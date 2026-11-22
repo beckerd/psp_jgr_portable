@@ -48,14 +48,16 @@ static void check(unsigned frames)
         }
         if(++c.pos==bufused[c.slot]){c.ready[c.slot]=0;c.slot=(c.slot+1)%NBUF;c.pos=0;}
     }
-    music_frames=music_nonzero=music_underruns=music_input_peak=0;
     assert(audio_read_music(actual,frames)==read);
     assert(!memcmp(expected,actual,read*sizeof *actual));
     Cursor after=snapshot();
     assert(c.pos==after.pos && c.slot==after.slot && c.active==after.active);
     assert(!memcmp(c.ready,after.ready,sizeof c.ready));
-    assert(music_frames==(music_gain>0 ? read:0) && music_nonzero==nonzero);
-    assert(music_underruns==missed && music_input_peak==peak);
+    MusicProfile profile;
+    audio_music_profile(&profile);
+    assert(profile.frames==(music_gain>0 ? read:0) && profile.underruns==missed);
+    assert(profile.nonzero_frames==(JGR_DIAGNOSTICS ? nonzero:0));
+    assert(profile.input_peak==(JGR_DIAGNOSTICS ? peak:0));
 }
 int main(void)
 {

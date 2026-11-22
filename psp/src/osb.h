@@ -15,7 +15,8 @@ typedef struct {
 typedef struct {
     OsbProgram program;
     uint32_t position,fraction;
-    int active,sample,next,quant,loop_quant,loop_sample,loop_saved;
+    int active,sample,next,quant,loop_quant,loop_sample;
+    uint16_t loop_saved,next_quant; /* ADPCM step is at most 24576. */
 } OsbVoice;
 int osb_program(const void *image,size_t size,unsigned index,OsbProgram *out);
 int osb_program_parts(const void *header,size_t header_size,const void *samples,size_t bytes,OsbProgram *out);

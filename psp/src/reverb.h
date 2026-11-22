@@ -45,14 +45,21 @@ static inline uint16_t source_reverb_pack(int value)
     v<<=exponent<12?exponent:11;
     return (uint16_t)(((v>>11)&2047)|(sign<<15)|(exponent<<11));
 }
-static inline int source_reverb_unpack(unsigned v)
+static inline int source_reverb_unpack(uint16_t word)
 {
-    unsigned sign=v>>15,exponent=v>>11&15;
-    uint32_t bits=((v&2047)<<11)|(sign<<22);
-    if(exponent>11)exponent=11;else bits^=1u<<22;
-    bits|=sign<<23;
-    int value=(bits&0x800000)?(int)bits-0x1000000:(int)bits;
-    return value>>exponent;
+    /* Index by sign and exponent. Each entry supplies the signed base of
+       the 24-bit value and its shift count. The mantissa and base both
+       have 11 low zeros, so adding the count (0..11) does not change the
+       arithmetic right shift. Exponents 12..15 share the denormal form. */
+    enum { pos=1<<22, neg=-(1<<23), neg_denormal=-(1<<22)+11 };
+    static const int32_t bias_and_shift[32]={
+        pos, pos+1, pos+2, pos+3, pos+4, pos+5, pos+6, pos+7,
+        pos+8, pos+9, pos+10, pos+11, 11, 11, 11, 11,
+        neg, neg+1, neg+2, neg+3, neg+4, neg+5, neg+6, neg+7,
+        neg+8, neg+9, neg+10, neg+11, neg_denormal, neg_denormal, neg_denormal, neg_denormal
+    };
+    int entry=bias_and_shift[word>>11];
+    return (((word&2047)<<11)+entry)>>(entry&31);
 }
 /* Store the EXACT decoded delay value. AICA pack/unpack discards the
    low max(0, 11-exponent) bits of a signed 24-bit value. Quantize at each

@@ -62,6 +62,9 @@ int smsb_fade_volume(Smsb *,unsigned slot,int volume,int duration);
 int smsb_fade_pan(Smsb *,unsigned slot,int pan,int duration);
 void smsb_service(Smsb *); /* one original SH-4 driver service; separate from ARM IRQ */
 void smsb_next(Smsb *,int *left,int *right);
+int smsb_is_idle(const Smsb *);
+/* Caller has established that no stream or voice can run in this buffer. */
+void smsb_advance_idle_clock(Smsb *,unsigned frames);
 /* Consume silent frames and return 1, or return 0 without changing an active bank. */
 int smsb_advance_if_idle(Smsb *,unsigned frames);
 /* Same timer/note/envelope sequence, with voice loops between IRQ boundaries.

@@ -22,7 +22,7 @@ static unsigned char TRICK_GRIND_IDS[16][2][6],TRICK_AIR_IDS[16][2][4];
 #include "font.h"
 #include "audio.h"
 static CharPose movie_pose[CHAR_RENDER_MAX_BONES];
-static unsigned movie_render_us[4],binds[3],draws,flushes,quads;
+static unsigned movie_render_us[4],binds[3],draws,clipped_draws,flushes,quads;
 static const unsigned short *selected_pixels[3];
 static unsigned selected_bytes[3];
 static unsigned short *bound_pixels;static unsigned bound_width,bound_height;
@@ -57,7 +57,7 @@ static void draw_model(void){draws++;if(bound_pixels)assert(bound_width*bound_he
 void chars_draw_one_pose(Chars *c,int model,const float *root,const CharPose *p,int o,float f,float w)
 {(void)c;(void)model;(void)root;(void)p;(void)o;(void)f;(void)w;draw_model();}
 void chars_draw_material_pose_clipped(Chars *c,int model,const float *root,const CharPose *p,int pass,const float planes[6][4])
-{(void)c;(void)model;(void)root;(void)p;(void)pass;(void)planes;draw_model();}
+{(void)c;(void)model;(void)root;(void)p;(void)pass;assert(planes);clipped_draws++;draw_model();}
 void chars_draw_material_pass(Chars *c,int model,const float *root,const CharPose *p,int motion,float frame,float alpha,const unsigned short *map,int pass)
 {(void)c;(void)model;(void)root;(void)p;(void)motion;(void)frame;(void)alpha;(void)map;(void)pass;draw_model();}
 void player_camera_matrix(const float *p,const float *f,int32_t r,float *m)
@@ -146,7 +146,10 @@ static void playback(int id,int ending,const unsigned char *save)
             unsigned before=draws,sprites=quads;endingplay_draw_movie(&e);assert(!e.error && draws==before && quads==sprites);
         }
         if(e.movie.phase>=14 && e.movie.fade<1.f && !(visited&(1u<<e.movie.segment))) {
+            unsigned prior_clipped=clipped_draws;
             endingplay_draw_movie(&e);assert(!e.error);visited|=1u<<e.movie.segment;
+            if(id==12 || id==13)
+                assert((clipped_draws>prior_clipped)==(e.movie.segment==3));
         }
     }
     assert(e.movie.done&&!e.movie.error&&visited==((1u<<e.movie.count)-1));release_movie(&e);

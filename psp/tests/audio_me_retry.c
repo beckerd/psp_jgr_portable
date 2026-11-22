@@ -10,7 +10,12 @@ static void *counted_memalign(size_t alignment,size_t size)
 {allocations++;return memalign(alignment,size);}
 #define memalign counted_memalign
 #include "../src/audio.c"
+static void record_cache(void *ptr,unsigned bytes);
+#define sceKernelDcacheWritebackInvalidateRange record_cache
+#define sceKernelDcacheInvalidateRange record_cache
 #include "../src/audio_me.c"
+#undef sceKernelDcacheWritebackInvalidateRange
+#undef sceKernelDcacheInvalidateRange
 #undef memalign
 static int transport_online=1,resume_requested,allow_recover=1,allow_fence=1;
 static int fault,active_fault,reply,full_submission;
@@ -20,6 +25,10 @@ static ReverbStorage expected_storage;
 static Smsb expected_sequences[AUDIO_JOB_SEQUENCES];
 static int expected_wet[REVERB_JOB_FRAMES][2];
 static unsigned expected_bank;
+static unsigned sequence_cache_bytes;
+static void (*in_flight)(void);
+static void record_cache(void *ptr,unsigned bytes)
+{if(ptr==mix_sequences)sequence_cache_bytes+=bytes;}
 void me_init(void){transport_online=1;}
 int me_available(void){return transport_online;}
 void me_boot_log(const char *event,int a,int b){(void)event;(void)a;(void)b;}
@@ -41,6 +50,7 @@ int me_begin(int (*fn)(int),int arg)
             reply=audio_mix_job_execute(mix_job);
             if(active_fault==2)reply^=1;
         }
+        if(in_flight)in_flight();
     } else {
         assert(fn==reverb_job_worker);reverb_submissions++;
         expected_storage=audio_reverb_storage;ReverbJob reference=job;
@@ -101,7 +111,8 @@ static void wait_for_retry(int resized)
     assert(mix_submissions==before+1 && !mix_retry_frames && audio_me_full_mixer());
     assert(mix_sequence_capacity==cap+(unsigned)resized && allocations==alloc+(unsigned)resized);
     if(!resized)assert(mix_sequences==sequences);
-    assert(mix_job->input.sequences==mix_sequences && mix_job->output.sequences==mix_sequences+mix_sequence_capacity);
+    assert(mix_job->input.sequences==mix_sequences &&
+           mix_job->output.sequences==mix_sequences+mix_job->input.sequence_count);
     assert(audio_me_status()==AUDIO_ME_FULL);
 }
 static void prepare(void)
@@ -115,12 +126,74 @@ static void prepare(void)
     assert(profile.verify_status==1);
     assert(!audio_load_world(1));const float origin[3]={0};assert(audio_world_sound(-7,origin));
 }
+static void fade_while_idle(void)
+{
+    assert(audio_mix_pending && mix_job->input.sequence_count==1 &&
+           mix_job->input.sequences[0].sequence==menu_sequence.sequence);
+    audio_smsb_pan(&world_sequence,0,-63);
+    audio_smsb_volume(&world_sequence,1,12);
+    assert(!audio_smsb_fade_pan(&world_sequence,0,80,64));
+    assert(!audio_smsb_fade_volume(&world_sequence,1,93,80));
+}
+static void start_while_idle(void)
+{
+    assert(audio_mix_pending && !mix_job->input.sequence_count);
+    assert(!audio_smsb_start(&world_sequence,1,7));
+}
+static void release_during_mix(void)
+{assert(audio_mix_pending);audio_smsb_release(&world_sequence,1);}
+static void rebind_while_idle(void)
+{
+    assert(audio_mix_pending && !mix_job->input.sequence_count);
+    const unsigned char *old=world_sequence.sequence;
+    audio_free_world();assert(!audio_load_world(1) && world_sequence.sequence!=old);
+}
+static void idle_transactions(void)
+{
+    assert(!audio_load_menu());
+    smsb_release(&world_sequence,0);smsb_release(&world_sequence,1);
+    world_sequence.sample_clock=43;world_sequence.skips=440;world_sequence.divider=3;
+    world_sequence.irq=~0u;world_sequence.streams[1].clock=~0u-25;
+    assert(!audio_menu_sound(0));
+    Smsb want=world_sequence;
+    short out[2048];int reference[1024][3];
+    smsb_next_buffer(&want,reference,1024);
+    assert(!smsb_fade_pan(&want,0,80,64) && !smsb_fade_volume(&want,1,93,80));
+    sequence_cache_bytes=0;in_flight=fade_while_idle;callback();in_flight=NULL;
+    assert(!memcmp(&world_sequence,&want,sizeof want));
+    unsigned one=(2*sizeof(Smsb)+63u)&~63u;
+    assert(sequence_cache_bytes==2*one && mix_sequence_capacity==2);
+
+    smsb_release(&menu_sequence,0);
+    want=world_sequence;assert(!smsb_start(&want,1,7));
+    sequence_cache_bytes=0;in_flight=start_while_idle;callback();in_flight=NULL;
+    assert(!memcmp(&world_sequence,&want,sizeof want) && sequence_cache_bytes==0);
+    smsb_release(&want,1);
+    in_flight=release_during_mix;callback();in_flight=NULL;
+    assert(!memcmp(&world_sequence,&want,sizeof want));
+
+    in_flight=rebind_while_idle;callback();in_flight=NULL;
+    assert(world_sequence.irq==0 && world_sequence.sample_clock==0);
+    /* A recovered timeout mixes the original buffer on the CPU. Commit
+       the omitted bank exactly once. An unfenced job commits nothing. */
+    want=world_sequence;smsb_next_buffer(&want,reference,1024);
+    fault=1;sequence_cache_bytes=0;callback();
+    assert(profile.mix_recoveries==1 && !memcmp(&want,&world_sequence,sizeof want));
+    assert(sequence_cache_bytes==0);
+    audio_me_retry_mix(44100);
+    allow_recover=allow_fence=0;fault=1;audio_cb(out,1024,NULL);
+    assert(audio_me_quarantined() && !memcmp(&want,&world_sequence,sizeof want));
+    assert(audio_mix_pending && audio_memory_borrowed);
+    allow_fence=1;audio_free_menu();
+}
 int main(int argc,char **argv)
 {
     assert(argc==2);const char *test=argv[1];
     if(!strcmp(test,"startup"))fault=1;
     prepare();
-    if(!strcmp(test,"startup")) {
+    if(!strcmp(test,"idle")) {
+        idle_transactions();
+    } else if(!strcmp(test,"startup")) {
         assert(profile.mix_verify_status!=1 && !mix_retry_frames && !audio_me_full_mixer());
         unsigned before=mix_submissions;for(unsigned i=0;i<100;i++)callback();
         assert(mix_submissions==before && !profile.mix_retry_attempts);
