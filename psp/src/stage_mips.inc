@@ -151,7 +151,7 @@ static void stage_prepare_benten_awning(Stage *s)
     if(t->w!=32 || t->h!=32 || t->flags ||
        (s->texture_layout && (s->texture_layout[texture].packed4 ||
                               s->texture_layout[texture].palette_bytes<96)) ||
-       stage_mip_hash(s->base,s->h->off_vert)!=0xf543dfb7u)return;
+       stage_mip_hash(s->base,s->h->off_vert)!=0xe9eefc31u)return;
     const unsigned char *base=texture_address(s,t,t->off_pix);
     const unsigned char *palette=texture_address(s,t,t->off_clut);
     if(stage_mip_hash(base,1024)!=0x5095606du || stage_mip_hash(palette,96)!=0x0e73bcb5u)return;

@@ -447,13 +447,9 @@ def additional_recipes(tree):
             jobs[f"ending{movie['movie']}.jgc"] = recipe(rows, {'source-material': 1, 'source-environment': 1,
                                                              'texmax': 512 if movie['movie']==25 else 128})
         game = (dec/'afs/U_GAME/000_gamedispdat.bin').read_bytes()
-        for name, dat, tex, base, root, motion in (
-            ('finishhud', 'afs/U_GAME/000_gamedispdat.bin', 'afs/U_GAME/001_gamedisptxr.bin', 0x8c980000,
-             u(game,0x1b4),u(game,0x1b8)),
-            ('impactfx', 'afs/PLAYER/016_player_effect_dat.bin', 'afs/PLAYER/017_player_effect_txr.bin',0x8c8e1000,
-             eu(0x8c182fec),eu(0x8c183090))):
-            row=f'{name}:{dat}:{tex}:0,0,0,0:rawat:{base:x}:{root:x}:{motion:x}:lighting=1'
-            jobs[name+'.jgc']=recipe([row], {'motions':1,'source-material':1,'source-environment':1})
+        hud=module('hud_polish_assets')
+        for name,bank in hud.source_models(ex,game).items():
+            jobs[name+'.jgc']=recipe(hud.specs(bank), {'motions':1,'source-material':1,'source-environment':1})
         # Original EFTX selectors are read through their loader table, not stored as atlas numbers.
         texname='afs/PLAYER/017_player_effect_txr.bin'
         texture=(dec/texname).read_bytes()

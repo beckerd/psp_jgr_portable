@@ -17,6 +17,20 @@
 #else
 #define TITLE_ROUTE_ASYNC 0
 #endif
+/* Only the current flight can be interrupted by tag credit. The normal pose
+   stream moves forward; keep the small movement subset until ground or rail
+   support replaces it. No prior page of poses is needed by the handoff. */
+typedef struct {
+    float pos[3],camera_x,camera_z,speed,frame;
+    int flags,mirrored,dash,boost,travel_angles[3];
+    int16_t angle[3],state;
+    uint16_t tick;
+    uint8_t motion,grind_pose;
+} FlightFrame;
+struct TitleFlight {
+    unsigned first,count,capacity;
+    FlightFrame frames[];
+};
 static unsigned word(const unsigned char *p){unsigned x;memcpy(&x,p,4);return x;}
 static float real(const unsigned char *p){float x;memcpy(&x,p,4);return x;}
 static int angle(const unsigned char *p){int16_t x;memcpy(&x,p,2);return x;}
@@ -219,7 +233,7 @@ void title_route_free(TitleRoute *r)
     route_async_free(r);
 #endif
     if(r->file)fclose(r->file);
-    free(r->cache_storage);free(r->image);memset(r,0,sizeof *r);
+    free(r->flight);free(r->cache_storage);free(r->image);memset(r,0,sizeof *r);
 }
 void title_route_resume(TitleRoute *r)
 {
@@ -269,7 +283,7 @@ static const unsigned char *frame_data(TitleRoute *r,unsigned frame)
     }
     return r->cache+(frame-r->cache_first)*r->stride;
 }
-int title_route_load(TitleRoute *r,const char *path)
+static int route_load(TitleRoute *r,const char *path,int chase)
 {
     if(!path || strlen(path)>=sizeof r->path)return -1;
     TitleRoute candidate={0};FILE *f=fopen(path,"rb");if(!f)return -1;
@@ -297,13 +311,29 @@ int title_route_load(TitleRoute *r,const char *path)
     unsigned seen[120]={0};
     for(unsigned i=0;i<nc;i++){unsigned ch=word(p+512+i*4);if(ch>=120 || seen[ch]++)goto done;}
     for(unsigned i=0;i<120;i++)if(!isfinite(real(p+32+i*4)))goto done;
+    unsigned span=0,longest=0;
     for(unsigned i=0;i<n;){
         unsigned count=n-i;if(count>CACHE_FRAMES)count=CACHE_FRAMES;
         if(fread(candidate.cache,stride,count,f)!=count)goto done;
-        for(unsigned j=0;j<count;j++)if(!valid_frame(candidate.cache+j*stride,nc,candidate.has_water_point))goto done;
+        for(unsigned j=0;j<count;j++) {
+            const unsigned char *record=candidate.cache+j*stride;
+            if(!valid_frame(record,nc,candidate.has_water_point))goto done;
+            if(chase) {
+                int state=angle(record+18);
+                unsigned frame=i+j;
+                if(state==1 || state==3 || frame==candidate.section[1] || frame==candidate.section[2])span=0;
+                if(++span>longest)longest=span;
+            }
+        }
         i+=count;
     }
     if(fgetc(f)!=EOF)goto done;
+    if(chase) {
+        /* The flight size comes from the validation scan above. If a cache
+           cannot be allocated, the ordinary seekable reader is still valid. */
+        candidate.flight=malloc(sizeof *candidate.flight+longest*sizeof(FlightFrame));
+        if(candidate.flight)*candidate.flight=(struct TitleFlight){.capacity=longest};
+    }
     candidate.count=n;candidate.character=chr;candidate.stride=stride;candidate.nchannels=nc;
     candidate.base=(const float *)(p+32);candidate.channels=(const unsigned *)(p+512);
     if(!frame_data(&candidate,0))goto done;
@@ -314,15 +344,62 @@ int title_route_load(TitleRoute *r,const char *path)
     return 0;
 done:title_route_free(&candidate);return err;
 }
-static void decode(const TitleRoute *r,const unsigned char *p,TitleSample *s)
+int title_route_load(TitleRoute *r,const char *path){return route_load(r,path,0);}
+int title_route_load_chase(TitleRoute *r,const char *path){return route_load(r,path,1);}
+
+static void decode_movement(const TitleRoute *r,const unsigned char *p,TitleSample *s)
 {
-    memset(s,0,sizeof *s);memcpy(s->pos,p,12);
+    memcpy(s->pos,p,12);
     for(int k=0;k<3;k++)s->angle[k]=angle(p+12+k*2);
     s->state=angle(p+18);memcpy(s->camera.pos,p+20,12);memcpy(s->camera.forward,p+32,12);
     s->camera.roll=angle(p+44);s->camera.fov=angle(p+46);s->camera.near_clip=real(p+48);s->camera.far_clip=real(p+52);s->camera.active=1;
     memcpy(&s->effects,p+224+r->nchannels*4,sizeof s->effects);
     if(r->has_water_point)memcpy(s->water_point,p+428+r->nchannels*4,12);
+    else memset(s->water_point,0,sizeof s->water_point);
     s->tick=word(p+56);s->part=(unsigned short)angle(p+60);
+}
+int title_route_movement(TitleRoute *r,unsigned frame,TitleSample *s)
+{
+    if(!r->image || !s || frame>=r->count)return 0;
+    const unsigned char *p=frame_data(r,frame);
+    if(!p)return 0;
+    decode_movement(r,p,s);return 1;
+}
+static void remember_flight(struct TitleFlight *flight,unsigned frame,const TitleSample *s)
+{
+    if(s->tick==1 || s->state==1 || s->state==3 || frame!=flight->first+flight->count ||
+       flight->count==flight->capacity) {
+        flight->first=frame;flight->count=0;
+    }
+    FlightFrame *f=&flight->frames[flight->count++];
+    memcpy(f->pos,s->pos,sizeof f->pos);
+    for(unsigned k=0;k<3;k++)f->angle[k]=s->angle[k];
+    f->tick=s->tick;f->state=s->state;
+    f->camera_x=s->camera.forward[0];f->camera_z=s->camera.forward[2];
+    memcpy(f->travel_angles,s->effects.travel_angles,sizeof f->travel_angles);f->flags=s->effects.flags;
+    f->motion=s->effects.motion;f->mirrored=s->effects.mirrored;f->grind_pose=s->effects.grind_pose;
+    f->dash=s->effects.dash;f->boost=s->effects.boost;f->speed=s->effects.speed;f->frame=s->effects.frame;
+}
+int title_route_chase_movement(TitleRoute *r,unsigned frame,TitleSample *s)
+{
+    if(!s)return 0;
+    const struct TitleFlight *flight=r->flight;
+    if(!flight || frame<flight->first || frame-flight->first>=flight->count)
+        return title_route_movement(r,frame,s);
+    const FlightFrame *f=&flight->frames[frame-flight->first];
+    memcpy(s->pos,f->pos,sizeof f->pos);
+    for(unsigned k=0;k<3;k++)s->angle[k]=f->angle[k];
+    s->tick=f->tick;s->state=f->state;
+    s->camera.forward[0]=f->camera_x;s->camera.forward[2]=f->camera_z;
+    memcpy(s->effects.travel_angles,f->travel_angles,sizeof f->travel_angles);
+    s->effects.flags=f->flags;s->effects.motion=f->motion;s->effects.mirrored=f->mirrored;
+    s->effects.grind_pose=f->grind_pose;s->effects.dash=f->dash;s->effects.boost=f->boost;
+    s->effects.speed=f->speed;s->effects.frame=f->frame;
+    return 1;
+}
+static void decode(const TitleRoute *r,const unsigned char *p,TitleSample *s)
+{
+    memset(s,0,sizeof *s);decode_movement(r,p,s);
     for(int j=0;j<20;j++){
         memcpy(s->pose[j].pos,r->base+j*6,12);memcpy(s->pose[j].scl,r->base+j*6+3,12);
         for(int k=0;k<3;k++)s->pose[j].ang[k]=angle(p+64+j*8+k*2);
@@ -340,7 +417,9 @@ int title_route_sample(TitleRoute *r,unsigned frame,float t,TitleSample *s)
 {
     if(!r->image || !s || !isfinite(t))return 0;
     frame%=r->count;t=fmaxf(0,fminf(1,t));const unsigned char *p=frame_data(r,frame);if(!p)return 0;
-    decode(r,p,s);if(!t || frame+1>=r->count)return 1;
+    decode(r,p,s);
+    if(r->flight)remember_flight(r->flight,frame,s);
+    if(!t || frame+1>=r->count)return 1;
     TitleSample next;const unsigned char *q=frame_data(r,frame+1);if(!q)return 0;decode(r,q,&next);
     if(next.part!=s->part)return 1;
     for(int k=0;k<3;k++){

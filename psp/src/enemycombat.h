@@ -6,7 +6,8 @@
 #include "enemy_shell.h"
 #include "enemy_wave.h"
 #include "gang.h"
-#include "player.h"
+#include "player_body.h"
+#include "rival_body.h"
 #include "enemy_warning.h"
 #include "enemy_gas.h"
 #include "enemy_fire.h"
@@ -14,10 +15,27 @@
 #define ENEMY_BURN_CAPACITY 64
 #include "tex2d.h"
 #include "charpose.h"
+/* Root positions from consecutive 30 Hz contact registrations. */
+typedef struct {
+    float position[3];
+    unsigned tick;
+    int sampled;
+} RivalContactHistory;
+enum { RIVAL_CONTACT_CAPACITY=4 };
+typedef struct {
+    Player *player;
+    RivalContactHistory *history;
+    const int32_t *travel_angles;
+    int can_receive;
+} RivalContactSkater;
 typedef struct {
     struct {int active,age,yaw,variant;float pos[3];} blasts[16];
     float chain_centers[16][3];unsigned chain_count;
     float body_previous[20][3];int body_valid,body_track;
+    RivalBodyContact rival_hits;
+    RivalContactHistory human_history;
+    int live_rivals;
+    unsigned mission_flags;
     float feet_history[3][3];int feet_valid;
     float police_spheres[20][4],police_centers[20][3];int police_body_ready;
     EnemyGases gases;
@@ -37,6 +55,7 @@ typedef struct {
 } EnemyCombatWorld;
 void enemycombat_bind(EnemyCombatWorld *,Player *,const Collision *,Chars *);
 void enemycombat_tick(EnemyCombatWorld *);
+void enemycombat_skaters(EnemyCombatWorld *,const RivalContactSkater *,unsigned count);
 int enemycombat_receive(EnemyCombatWorld *);
 void enemycombat_reset(EnemyCombatWorld *);
 void enemycombat_free(EnemyCombatWorld *);

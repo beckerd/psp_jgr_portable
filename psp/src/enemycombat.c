@@ -139,29 +139,66 @@ static int police_contact(void *context,const void *member,SourceActorContact *o
     }
     return found;
 }
-/* Rival1/2/3 use the same capsule dimensions as Keikan, with attribute
-   38 (1cf760/1cf77c/1cf798). The authored root includes the spray lean. */
-static int rival_contact(void *context,const void *actor)
+/* Segment starts clear sampled. A portal moves both samples into the same
+   coordinate system before the pair's relative velocity is evaluated. */
+static void skater_body(RivalBody *out,const Player *p,const RivalContactHistory *history)
+{
+    if(history->sampled && history->tick+1==p->logic_tick) {
+        float previous[3];
+        for(int k=0;k<3;k++)previous[k]=history->position[k]+p->portal_translation[k];
+        rival_body_skater(out,p,previous);
+    } else rival_body_skater(out,p,NULL);
+}
+static void retain_rival_position(RivalContactHistory *history,const Player *p)
+{
+    history->position[0]=p->x;history->position[1]=p->y;history->position[2]=p->z;
+    history->tick=p->logic_tick;history->sampled=p->pose_valid;
+}
+/* The tagger still observes overlaps while the human is immune, for its
+   own one-shot drop and flinch. */
+static int rival_contact(void *context,const void *actor,const float previous[3])
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;const Gang *g=actor;
-    if(!p || p->health<=0 || p->reset_query)return 0;
-    float reach=player_body_reach(p)+18.f;
-    if(fabsf(p->x-g->pos[0])>reach || fabsf(p->y-g->pos[1])>reach || fabsf(p->z-g->pos[2])>reach)return 0;
-    float root[16],a[3],b[3];gang_member_matrix(g,&g->m[0],root);
-    for(int j=0;j<3;j++) {
-        a[j]=root[j*4+1]*15.297200203f+root[j*4+2]*.237100005f+root[j*4+3];
-        b[j]=root[j*4+1]*2.418800116f+root[j*4+2]*.1778f+root[j*4+3];
+    if(!p || !p->pose_valid)return 0;
+    RivalBody human;skater_body(&human,p,&w->human_history);
+    RivalBodyContact *hit=w->live_rivals && p->damage_invincible<=1 && p->tagger_contact_cooldown<=1 ?
+        &w->rival_hits:NULL;
+    return rival_body_tagger(&human,g->pos,previous,hit);
+}
+
+void enemycombat_skaters(EnemyCombatWorld *w,const RivalContactSkater *skaters,unsigned count)
+{
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
+    if(!w->live_rivals || !w->player || !count || count>RIVAL_CONTACT_CAPACITY)return;
+    RivalBody bodies[RIVAL_CONTACT_CAPACITY+1];
+    RivalBodyContact hits[RIVAL_CONTACT_CAPACITY]={0};
+    RivalBodyContact *receive[RIVAL_CONTACT_CAPACITY+1];
+    int valid[RIVAL_CONTACT_CAPACITY+1];
+    Player *p=w->player;
+    skater_body(bodies,p,&w->human_history);
+    valid[0]=p->pose_valid;receive[0]=p->damage_invincible<=1 ? &w->rival_hits:NULL;
+    for(unsigned i=0;i<count;i++) {
+        const RivalContactSkater *s=skaters+i;
+        skater_body(bodies+i+1,s->player,s->history);
+        valid[i+1]=s->player->pose_valid;
+        receive[i+1]=s->can_receive && s->player->damage_invincible<=1 ? hits+i:NULL;
     }
-    float spheres[20][4];int count=player_body_spheres(p,spheres);
-    for(int i=0;i<count;i++)if(spheres[i][3]>0) {
-        float ab[3],ap[3],dot=0,length=0;
-        for(int j=0;j<3;j++){ab[j]=b[j]-a[j];ap[j]=spheres[i][j]-a[j];dot+=ab[j]*ap[j];length+=ab[j]*ab[j];}
-        float t=length>0?fmaxf(0.f,fminf(1.f,dot/length)):0.f,d2=0;
-        for(int j=0;j<3;j++){float d=ap[j]-t*ab[j];d2+=d*d;}
-        float radius=2.362499952f+spheres[i][3];if(d2<radius*radius)return 1;
+    /* Waiting, immune and defeated skaters remain potential donors. */
+    for(unsigned i=0;i<count;i++)for(unsigned j=i+1;j<=count;j++) {
+        if(valid[i] && valid[j] && (receive[i] || receive[j]))
+            rival_body_pair(bodies+i,bodies+j,receive[i],receive[j]);
     }
-    return 0;
+    for(unsigned i=0;i<count;i++) {
+        const RivalContactSkater *s=skaters+i;
+        retain_rival_position(s->history,s->player);
+        if(!s->can_receive)s->player->rival_contact.pending=0;
+        if(!hits[i].kind)continue;
+        int mode,yaw;float speed;
+        int valid_hit=s->travel_angles ? rival_body_resolve_angles(hits+i,s->travel_angles,&mode,&yaw,&speed):
+                                         rival_body_resolve(hits+i,s->player,&mode,&yaw,&speed);
+        if(valid_hit)player_queue_rival(s->player,RIVAL_HIT_PLAYER,mode,yaw,speed,w->mission_flags);
+    }
 }
 /* 09d2a8 registers the laser capsule independently of bullet damage and
    player invulnerability. Animated body spheres supply next-tick feedback. */
@@ -227,11 +264,11 @@ static int rival_wall_type(unsigned s) /* 06e2b0 */
 {return s==1 || s==4 || s==18 || s==29;}
 static int rival_floor_accept(const ColTri *t,const float *n,const void *context)
 {(void)n;(void)context;return !rival_wall_type(t->surf);}
-static void rival_terrain(void *context,const float *before,const float *pending,RivalTerrain *out)
+static void police_terrain(void *context,const float *before,const float *pending,unsigned flags,RivalTerrain *out)
 {
     GANG_COST_SCOPE(cost,GANG_COST_FLOOR);
     EnemyCombatWorld *w=context;memset(out,0,sizeof *out);if(!w->collision)return;
-    float a[3]={before[0],before[1]+3.f,before[2]},b[3]={pending[0],pending[1]-1.f,pending[2]};
+    float a[3]={before[0],before[1]+3.f,before[2]},b[3]={pending[0],pending[1]-((flags&2)?0.f:1.f),pending[2]};
     ColHit hit;if(!col_probe(w->collision,a,b,99,&hit))return;
     out->hit=1;out->wall=rival_wall_type(hit.surf);memcpy(out->point,hit.p,12);memcpy(out->normal,hit.n,12);
     if(!out->wall){out->floor=1;out->height=hit.p[1];}
@@ -239,6 +276,8 @@ static void rival_terrain(void *context,const float *before,const float *pending
         out->floor=1;out->height=hit.p[1];
     }
 }
+static void rival_terrain(void *context,const float *before,const float *pending,RivalTerrain *out)
+{police_terrain(context,before,pending,0,out);}
 
 static void police_aim(void *context,int ticks,float *out)
 {
@@ -712,9 +751,10 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     w->gang.shell=shell_create;
     w->gang.tank_shell=tank_shell_create;
     w->gang.contact=actor_contact;
-    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_aim=police_aim;
+    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.police_aim=police_aim;
     w->gang.grips=&p->police_grips;
     w->gang.grip_eligible=p->health>0 && !p->reset_query && police_grip_allowed(p->grinding?3:p->state,p->air_trick);
+    w->gang.pursuit_blocked=!police_pursuit_allowed(p->grinding?3:p->state,p->air_trick);
     w->gang.grip_anchors_valid=police_grip_count(&p->police_grips) && player_grab_points(p,w->gang.grip_anchors);
     w->gang.electric=electric_create;
     float points[2][3];
@@ -727,6 +767,7 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
 }
 void enemycombat_tick(EnemyCombatWorld *w)
 {
+    w->rival_hits=(RivalBodyContact){0};
     ++w->fire_tick;
     if(w->fires)for(int i=0;i<ENEMY_FIRE_CAPACITY;i++)if(w->fires[i].token && w->fire_tick-w->fires[i].seen>1)w->fires[i].token=0;
     mine_chain_latch(w); /* original 070054 swaps the previous registrations */
@@ -777,18 +818,25 @@ int enemycombat_receive(EnemyCombatWorld *w)
     /* Retain after ALL projectile and actor contacts, before changing the
        player's pose. Actor callbacks must see the previous tick too. */
     retain_body_history(w);
-    int accepted=0;
-    if(w->pending_attribute==26)accepted=player_receive_bullet(w->player);
+    if(w->live_rivals)retain_rival_position(&w->human_history,w->player);
+    else w->human_history.sampled=0;
+    int mode,yaw,accepted=0;float speed;
+    int has_rival=rival_body_resolve(&w->rival_hits,w->player,&mode,&yaw,&speed);
+    if(has_rival && w->rival_hits.kind==RIVAL_BODY_SKATER)
+        player_queue_rival(w->player,PLAYER_HIT_SKATER,mode,yaw,speed,w->mission_flags);
+    else if(w->pending_attribute==26)accepted=player_receive_bullet(w->player);
     else if(w->pending_attribute==28)accepted=player_receive_explosion(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==24 || w->pending_attribute==30)accepted=player_receive_vehicle(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==27)accepted=player_receive_taban(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==29)accepted=player_fire_hit(w->player);
     police_grip_end(&w->player->police_grips);
     accepted|=player_police_receive(w->player);
+    if(!accepted && !w->pending_attribute && has_rival && w->rival_hits.kind==RIVAL_BODY_TAGGER)
+        player_queue_rival(w->player,PLAYER_HIT_TAGGER,mode,yaw,speed,w->mission_flags);
     player_burn_tick(w);
     w->pending_attribute=0;w->received+=accepted;return accepted;
 }
 void enemycombat_reset(EnemyCombatWorld *w)
-{memset(&w->player_burn,0,sizeof w->player_burn);w->player_fire_seen=w->player?w->player->fire_hits:0;memset(w->burns,0,sizeof w->burns);if(w->fires)memset(w->fires,0,ENEMY_FIRE_CAPACITY*sizeof *w->fires);w->fire_tick=0;audio_enemy_chain_tick(1);audio_enemy_held_tick(1);enemy_gas_reset(&w->gases);memset(w->blasts,0,sizeof w->blasts);w->chain_count=0;memset(&w->warning,0,sizeof w->warning);w->body_valid=w->body_track=w->feet_valid=0;enemyshot_reset(&w->shots);enemy_missile_reset(&w->missiles);enemy_shell_reset(&w->shells);enemy_wave_reset(&w->waves);w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->gang.history_valid=0;}
+{memset(&w->player_burn,0,sizeof w->player_burn);w->player_fire_seen=w->player?w->player->fire_hits:0;memset(w->burns,0,sizeof w->burns);if(w->fires)memset(w->fires,0,ENEMY_FIRE_CAPACITY*sizeof *w->fires);w->fire_tick=0;audio_enemy_chain_tick(1);audio_enemy_held_tick(1);enemy_gas_reset(&w->gases);memset(w->blasts,0,sizeof w->blasts);w->chain_count=0;memset(&w->warning,0,sizeof w->warning);w->human_history.sampled=0;w->body_valid=w->body_track=w->feet_valid=0;enemyshot_reset(&w->shots);enemy_missile_reset(&w->missiles);enemy_shell_reset(&w->shells);enemy_wave_reset(&w->waves);w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->gang.history_valid=0;}
 void enemycombat_free(EnemyCombatWorld *w)
 {enemycombat_reset(w);free(w->fires);w->fires=NULL;chars_free(&w->burning_models);w->burning_attempted=w->burning_error=0;audio_free_enemies();chars_free(&w->flame_models);w->flame_attempted=w->flame_error=0;tex2d_free(&w->taban_texture);w->taban_attempted=w->taban_error=0;chars_free(&w->gas_models);w->gas_attempted=w->gas_error=0;chars_free(&w->models);chars_free(&w->warning_models);w->attempted=w->error=w->warning_attempted=w->warning_error=0;}

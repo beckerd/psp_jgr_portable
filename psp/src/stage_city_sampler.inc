@@ -48,7 +48,7 @@ static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
 {
     /* JRS has verified the metadata. The prepared Grind facade keeps the
        original material indices and adds its own guttered atlas at the end. */
-    static const unsigned keys[]={0,0xcc6c6791u,0xd7ce59d8u,0xf543dfb7u,0,0x6f21f855u,0xe2db52f8u};
+    static const unsigned keys[]={0,0xcc6c6791u,0xd7ce59d8u,0xe9eefc31u,0,0x6f21f855u,0xe2db52f8u};
     stage_sampler_owner=NULL;
     if(stage>=sizeof keys/sizeof *keys || !keys[stage] ||
        (keys[stage]!=key && !(stage==6 && (key==0x68f02265u || key==0x1c52d959u || key==0xb2f38b65u))) ||

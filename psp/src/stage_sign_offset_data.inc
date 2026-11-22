@@ -1600,7 +1600,7 @@ static const StageSignOffset stage6_sign_offsets[]={
 static const StageSignSet stage_sign_sets[]={
     {0x9a04d69cu,263,stage1_sign_offsets},
     {0xb04f249eu,88,stage2_sign_offsets},
-    {0xff919a5eu,1067,stage3_sign_offsets},
+    {0xc316e3f8u,1067,stage3_sign_offsets},
     {0x191cfc97u,130,stage5_sign_offsets},
     {0x9bc6fc33u,40,stage6_sign_offsets},
 };

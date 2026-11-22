@@ -21,13 +21,6 @@ typedef struct {
 typedef struct {unsigned owner;float matrix[16];} FinalVertexOwner;
 static unsigned final_vertex_key_bytes(unsigned owners)
 {return sizeof(FinalVertexKey)+owners*sizeof(FinalVertexOwner);}
-static GePacket *final_vertex_page_owner(unsigned page)
-{
-    unsigned tag=ge_packet_owner[page];
-    if(!tag)return NULL;
-    GePacket *p=ge_packets+tag-1;
-    return p->bank && p->pages && p->page<=page && page<p->page+p->pages ? p:NULL;
-}
 static void *final_vertex_memory(unsigned bytes,GePacket *slot,unsigned *page,unsigned *pages)
 {
     unsigned needed=(bytes+255u)/256u;
@@ -55,13 +48,13 @@ static void *final_vertex_memory(unsigned bytes,GePacket *slot,unsigned *page,un
         for(unsigned i=pass ? 0:ge_packet_cursor;i<GE_PACKET_PAGES;i++) {
             if(!final_vertex_search_budget)goto exhausted;
             final_vertex_search_budget--;
-            GePacket *owner=final_vertex_page_owner(i);
+            GePacket *owner=packet_page_owner(i);
             int usable=!ge_packet_pinned[i] && (!owner || owner==slot ||
                 (replace && (owner->flags&GE_PACKET_FINAL) && !owner->count));
             run=usable ? run+1:0;if(run<needed)continue;
             unsigned first=i+1-needed;
             for(unsigned j=first;j<=i;j++) {
-                GePacket *old=final_vertex_page_owner(j);
+                GePacket *old=packet_page_owner(j);
                 if(old)old->bank=NULL;
                 ge_packet_owner[j]=(unsigned short)(slot-ge_packets+1);
             }

@@ -127,6 +127,7 @@ void player_restart_score(Player *p)
 }
 void player_reset_controls(Player *p)
 {
+    p->rival_contact.pending=0;
     memset(&p->water,0,sizeof p->water);
     if(p->sound_event)p->sound_event(p->sound_context,PLAYER_SOUND_RESET,0);
     p->grind_voice_ticks=0;p->sound_contact_override=0;p->shallow_pending=0;
@@ -403,7 +404,22 @@ static void animation_small_spray(Player *p)
     if(animation_advance(&p->small_spray_frame,1.f,PLAYER_CLIP_FRAMES[p->character_id][clip],1))p->small_spray_active=0;
 }
 static int dc_yaw(float yaw);
-static void animation_tick_impl(Player *p)
+static void damage_clocks(Player *p);
+enum { RIVAL_IGNORED, RIVAL_CONTINUE_MOVEMENT, RIVAL_REPLACED_MOVEMENT };
+static void animation_hit_overlay_tick(Player *p)
+{
+    if(p->pose_overlays_blocked){p->overlay_motion=-1;return;}
+    /* 03ed98: the six-tick overlay fade advances before sampling. +5dc
+       is an animation reference, including for contact reactions. */
+    if (p->overlay_ticks>0) { p->overlay_blend=fminf(1.f,p->overlay_blend+0x1.555556p-3f);p->overlay_ticks--; }
+    else p->overlay_blend=fmaxf(0.f,p->overlay_blend-0x1.555556p-3f);
+    if (p->overlay_blend>0.f && (unsigned)p->overlay_logical<PLAYER_REFERENCE_COUNT) {
+        const short *o=PLAYER_ANIMATION_REFS[p->overlay_logical];
+        p->overlay_motion=animation_clip(p,o[0],o[1]);
+        animation_advance(&p->overlay_frame,1.f,PLAYER_CLIP_FRAMES[p->character_id][p->overlay_motion],o[2]);
+    } else p->overlay_motion=-1;
+}
+static void animation_tick_impl(Player *p,int publish)
 {
     const MotionSpec *s=&MOTION_SPEC[(unsigned)p->logical_motion<PLAYER_MOTION_COUNT ? p->logical_motion : 0][!!p->mirrored];
     int first=animation_clip(p,s->clip,s->low_clip);
@@ -511,6 +527,10 @@ static void animation_tick_impl(Player *p)
         animation_advance(&p->frame,s->rate,PLAYER_CLIP_FRAMES[p->character_id][p->motion],0);
     }
     p->pose_entry_weight=p->entry_weight;
+    if(!publish) {
+        if(p->entry_weight<1.f)p->entry_weight+=s->entry_blend;
+        return;
+    }
     animation_pose(p);
     animation_small_spray(p);
     /* 03f926 switches +560/+558 after rebuilding +594. The previous
@@ -521,18 +541,7 @@ static void animation_tick_impl(Player *p)
     player_sound(p,PLAYER_SOUND_GRIND,(p->motion_flags&1)?source_player_grind_sound(p->surf):-1);
     player_sound(p,PLAYER_SOUND_SPRAY,(p->motion_flags&0x80)||p->small_spray_active?0:-1);
     if (p->entry_weight<1.f) p->entry_weight+=s->entry_blend;
-    if(p->pose_overlays_blocked){p->overlay_motion=-1;return;}
-    /* FUN_8c03ed98 +5d8/+5e0/+5e4: six-tick overlay fade, with the
-       overlay clock advanced BEFORE sampling (unlike the primary graph). */
-    if (p->overlay_ticks>0) { p->overlay_blend=fminf(1.f,p->overlay_blend+0x1.555556p-3f);p->overlay_ticks--; }
-    else p->overlay_blend=fmaxf(0.f,p->overlay_blend-0x1.555556p-3f);
-    if (p->overlay_blend>0.f && (unsigned)p->overlay_logical<PLAYER_REFERENCE_COUNT) {
-        /* +5dc goes straight through 0207a8/0207f4, not 02077c's
-           logical-motion graph. Fire reference 158 is PLAY clip 72. */
-        const short *o=PLAYER_ANIMATION_REFS[p->overlay_logical];
-        p->overlay_motion=animation_clip(p,o[0],o[1]);
-        animation_advance(&p->overlay_frame,1.f,PLAYER_CLIP_FRAMES[p->character_id][p->overlay_motion],o[2]);
-    } else p->overlay_motion=-1;
+    animation_hit_overlay_tick(p);
 }
 static void animation_tick(Player *p)
 {
@@ -540,13 +549,38 @@ static void animation_tick(Player *p)
 #ifdef PLAYER_ANIMATION_OBSERVER
     PLAYER_ANIMATION_OBSERVER(p,0);
 #endif
-    unsigned t=player_clock();animation_tick_impl(p);player_profile.animation_us+=player_clock()-t;
+    unsigned t=player_clock();animation_tick_impl(p,1);player_profile.animation_us+=player_clock()-t;
 #ifdef PLAYER_ANIMATION_OBSERVER
     PLAYER_ANIMATION_OBSERVER(p,1);
 #endif
 }
 void player_rival_wait(Player *p)
-{set_motion(p,3);animation_tick(p);p->logic_tick++;}
+{
+    p->rival_contact.pending=0;set_motion(p,3);animation_tick(p);damage_clocks(p);
+    p->reset_query=0;p->logic_tick++;
+}
+void player_rival_tagged_tick(Player *p)
+{
+    /* 06d6c8 / 06d70c hold the skater at its completed position. The
+       enclosing PLAY task continues animation, body registration and clocks. */
+    p->rival_contact.pending=0;
+    p->px=p->x;p->py=p->y;p->pz=p->z;
+    p->state=11;
+    set_motion(p,19);
+    animation_tick(p);
+    player_effects_tick(p,NULL);
+    damage_clocks(p);
+    p->reset_query=0;p->logic_tick++;
+}
+void player_rival_recorded_contact_tick(Player *p)
+{
+    /* Route samples supply the completed primary pose. Body contact adds
+       a live secondary pose without advancing the recorded movement. */
+    if(p->rival_contact.pending)player_apply_rival_contact(p);
+    animation_hit_overlay_tick(p);
+    damage_clocks(p);
+    p->reset_query=0;
+}
 
 static void animation_overlay(Player *p,int logical)
 {
@@ -781,6 +815,7 @@ void player_scene_matrix(const float *pos,const int32_t *a,const float *scale,fl
 }
 void player_result_begin(Player *p,const float pos[3],const int32_t angles[3])
 {
+    p->rival_contact.pending=0;
     /* The result handler copies JMDc's pose verbatim. In particular, it
        does not extract root yaw as the EVENT-to-gameplay handoff does. */
     p->state=10;p->sub=0;
@@ -1510,6 +1545,38 @@ static int contact_pitch_at(const Collision *col,float yaw,const ColHit *h)
     float dx=x-h->p[0],dz=z-h->p[2];
     return bam_atan2(y-h->p[1],sqrtf(dx*dx+dz*dz));
 }
+void player_rival_resume_support(Player *p,const Collision *col,const int angles[3],unsigned motion_ticks)
+{
+    p->reset_query=0;p->body_valid=p->air_probe_valid=p->rail_detached=0;
+    p->ground_y=p->y;p->vy=0;p->sub=0;p->stop_ticks=6;
+    p->pending_pressed=0;p->tick_acc=0;p->camera_reset=0;
+    p->cam_ex=p->x-sinf(p->cam_yaw)*43.f;p->cam_ez=p->z-cosf(p->cam_yaw)*43.f;p->cam_init=1;
+    const float a[3]={p->x,p->y+p->tun->rail_up,p->z},b[3]={p->x,p->y+p->tun->rail_down,p->z};
+    ColHit support;
+    if(col_probe_filtered(col,a,b,p->grinding ? 5 : 0x81,contact_accept,p,&support)){
+        memcpy(p->gn,support.n,sizeof p->gn);
+        p->surf=support.surf;p->pitch=contact_pitch_at(col,p->yaw,&support);
+        p->ground_heading=player_bam_atan2(-p->gn[0],-p->gn[2]);
+    }else{
+        float cz=bam_cos(angles[2]);
+        p->gn[0]=-bam_sin(angles[2]);p->gn[1]=bam_cos(angles[0])*cz;p->gn[2]=bam_sin(angles[0])*cz;
+        p->pitch=contact_pitch(p->yaw,p->gn);
+    }
+    /* Restore a grind that already passed its initial clip. 040900 samples
+       each clip before its frame advances and blends the two for blend_step. */
+    const MotionSpec *m=&MOTION_SPEC[p->logical_motion][!!p->mirrored];
+    p->entry_weight=p->pose_entry_weight=1.f;p->queued_root_yaw=0;
+    p->motion_phase=0;p->motion_done=0;
+    if(m->type==6 && m->oneshot && m->end_clip>=0 && m->rate>0.f) {
+        int first=animation_clip(p,m->clip,m->low_clip);
+        int n=PLAYER_CLIP_FRAMES[p->character_id][first];
+        unsigned entry=(unsigned)ceilf(n/m->rate);
+        if(motion_ticks>=entry){
+            p->motion_hold=n-1;p->motion_blend=fminf(1.f,m->blend_step*(motion_ticks-entry+1));
+            p->motion_phase=motion_ticks==entry || p->motion_blend<1.f ? 1:2;
+        }
+    }
+}
 static float momentum_normalize(float v[3])
 {
     float squared=momentum_dot(v,v),length=sqrtf(squared);
@@ -1811,6 +1878,7 @@ static void wall_ride_control(Player *p,int jump,float mag,float input_yaw)
 }
 static void damage_clocks(Player *p)
 {
+    if(p->tagger_contact_cooldown>0)p->tagger_contact_cooldown--;
     if(p->stumble_ticks>0)p->stumble_ticks--;
     if(p->recovery_flash_ticks>0)p->recovery_flash_ticks--;
     /* 03d478/03d504 retain the damage grace period until recovery ends. */
@@ -1884,7 +1952,7 @@ static void player_portal_translate(Player *p)
     }
     p->cam_ex+=d[0];p->cam_ez+=d[2];
 }
-static void player_tick_impl(Player *p, const Collision *col, float ax, float ay, int a_held, int a_press, int dash, int dash_press, float cam_yaw)
+static void player_tick_impl(Player *p, const Collision *col, float ax, float ay, int a_held, int a_press, int dash, int dash_press, float cam_yaw,int restoring_route)
 {
     memset(p->portal_translation,0,sizeof p->portal_translation);
     if(!p->reset_query && p->state!=10)memcpy(p->portal_translation,p->portal_pending,sizeof p->portal_translation);
@@ -1902,13 +1970,15 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
     p->score_add+=trick_hud_tick(&p->trick_hud,player_fsca_sin);
     p->practice_event=0; /* 0feb64, before the movement handler */
     int handler_state=p->state,entered_fall_grace=p->sub==4,fall_threshold_check=0;
-    if(p->water.phase){player_water_step(p);goto tick_finish;}
+    if(p->water.phase){p->rival_contact.pending=0;player_water_step(p);goto tick_finish;}
     int reset_query=p->reset_query;p->reset_query=0;
+    if(reset_query)p->rival_contact.pending=0;
     /* 055954 consumes the previous 056efc mask-8 ray. Water is an effect
        contact, never a body obstacle or a replacement for the solid floor. */
     p->sound_contact_override=!reset_query && p->shallow_pending;
     p->shallow_pending=0;
-    if(p->fire_pending && !reset_query)player_fire_hit(p);
+    if(p->fire_pending && !reset_query &&
+       !(p->rival_contact.pending && p->rival_contact.role==PLAYER_HIT_SKATER))player_fire_hit(p);
     p->fire_pending=0;
     const CharTuning *T = p->tun ? p->tun : &BEAT_TUNING;
     float mag = sqrtf(ax * ax + ay * ay); if (mag > 1.f) mag = 1.f;
@@ -2039,7 +2109,7 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
     }
 #endif
     if(p->water.pending && !reset_query && (handler_state==2 || (recovering && p->sub==1))) {
-        player_water_begin(p);goto tick_finish;
+        p->rival_contact.pending=0;player_water_begin(p);goto tick_finish;
     }
     p->water.pending=0;
     /* FUN_8c053048 / 0535e0: first sweep the previous upper point to the
@@ -2090,7 +2160,7 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
 #ifdef PLAYER_QUERY_TRACE
     PLAYER_QUERY_TRACE(p,col,probe_a,probe_b,probe_c,hit,&g);
 #endif
-    int snapped_yaw=0,lost_ground_mode=0;
+    int snapped_yaw=0,lost_ground_mode=0,was_air=!p->onground && !p->grinding;
     ColHit pitch_contact;if(hit)pitch_contact=g; /* 056864 precedes 05651c's rail projection. */
     if (hit && SURF_IS_RAIL(g.surf)) hit=rail_snap(col,&g,p->yaw,p->rail_dir,&g.p[0],&g.p[1],&g.p[2],&snapped_yaw);
     if (reset_query) {
@@ -2103,7 +2173,6 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         p->onground=1;
     } else if (hit) {
         if(p->surface_contact)p->surface_contact(p->surface_contact_context,g.tri);
-        int was_air = !p->onground && !p->grinding;
         p->pitch=contact_pitch_at(col,p->yaw,&pitch_contact);
         p->stair_pitch=stair_surface(g.surf) ? p->pitch:0;
         if(stair_surface(g.surf))p->pitch=0; /* 0545ac: stairs keep the actor upright */
@@ -2130,6 +2199,14 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         memcpy(p->surface_motion,motion,sizeof motion);
         if(air_query)landing_momentum(p);
         if(!SURF_IS_RAIL(g.surf) && moving_yaw)p->yaw=wrap_pi(p->yaw+moving_yaw/BAM);
+    }
+    /* 05249c/05251c publish this movement's position before 051f0c reads
+       last tick's actor contacts. Only a replacement handler skips the
+       current tick's terrain and controller dispatch. */
+    if(p->rival_contact.pending && player_apply_rival_contact(p)==RIVAL_REPLACED_MOVEMENT){
+        player_portal_translate(p);goto tick_finish;
+    }
+    if(hit) {
 #ifndef PLAYER_SOURCE_MOVEMENT
         if(p->state==3 && rail_wall_exit(p,col,body,body_count,(float[3]){dx,0,dz},1)) {
             rail_landing=1;
@@ -2157,7 +2234,7 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
             else if (recovering && p->sub==1) p->speed=landing_speed(T,p->speed);
             else if (was_air && p->state == 1) { p->speed = landing_speed(T,p->speed); set_motion(p, MOT_LAND); }
         }
-    } else {
+    } else if(!reset_query) {
         if (recovering && p->sub==0) recovery_fall(p);
         if(!air_query)departure_carry(p); /* 052c64 on lost ground */
         if(!air_query && handler_state==1) {
@@ -2550,6 +2627,12 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         } else {p->car_pull.active=0;p->car_pull.contact.handle=0;p->car_pull.valid=0;}
     }
 tick_finish:
+    if(restoring_route) {
+        /* Prior route samples already contain animation/effects and actor hit
+           clocks. Only the interrupted action's movement history is needed. */
+        animation_tick_impl(p,0);p->logic_tick++;
+        return;
+    }
     animation_tick(p);
     if(p->world_stage>=1 && p->world_stage<=3 && !p->reset_query && !p->water.phase) {
         const float from[3]={p->px,p->py,p->pz},to[3]={p->x,p->y,p->z};
@@ -2588,8 +2671,12 @@ tick_finish:
     if(p->camera_tick){unsigned phase=hang_mark(HANG_PLAYER_CAMERA),t=player_clock();
         p->cam_yaw=p->camera_tick(p->camera_context);player_profile.camera_us+=player_clock()-t;hang_mark(phase);}
 }
+void player_rival_restore_tick(Player *p,const Collision *col,float ax,float ay,unsigned buttons,unsigned edges)
+{
+    player_tick_impl(p,col,ax,ay,!!(buttons&1),!!(edges&1),!!(buttons&8),!!(edges&8),p->cam_yaw,1);
+}
 static void player_tick(Player *p,const Collision *col,float ax,float ay,int held,int press,int dash,int dash_press,float camera)
-{unsigned t=player_clock();player_tick_impl(p,col,ax,ay,held,press,dash,dash_press,camera);player_profile.total_us+=player_clock()-t;player_profile.ticks++;}
+{unsigned t=player_clock();player_tick_impl(p,col,ax,ay,held,press,dash,dash_press,camera,0);player_profile.total_us+=player_clock()-t;player_profile.ticks++;}
 
 
 static int player_overlay_hit(Player *p,int logical,int amount)
@@ -2619,6 +2706,126 @@ int player_bullet_vulnerable(const Player *p)
     /* Port state 7 is the separate 03d8c8 push/get-up adapter. */
     if(p->state==7 || p->state==9 || p->burn_ticks)return 0;
     return enemy_bullet_vulnerable(p->grinding ? 3:p->state,p->air_trick,p->boost);
+}
+/* 042bac is called before direction/limb dispatch. The hard frontal
+   collision calls it a second time, including the second damage voice. */
+static void rival_damage(Player *p,int amount,unsigned mission_flags)
+{
+    trick_hud_reset(&p->trick_hud,&p->combo,&p->grind_dist);
+    if(!(mission_flags&2)) {
+        p->health-=amount;
+        if(p->health<0)p->health=0;
+    }
+    player_voice(p,PLAYER_VOICE_DAMAGE);
+    p->damage_invincible=p->health>0 ? 120:0;
+}
+int player_rival_vulnerable(const Player *p,enum PlayerRivalRole role)
+{
+    if(!p || (unsigned)role>RIVAL_HIT_PLAYER || p->health<=0 ||
+       p->reset_query || p->damage_invincible || p->grinding ||
+       p->water.phase || (role==PLAYER_HIT_TAGGER && p->tagger_contact_cooldown))return 0;
+
+    /* Each movement callback has its own 051f0c dispatch table. Grinding
+       and wallriding leave these slots empty. Graffiti and recovery have
+       entries only for the unflagged (human) receiver. */
+    switch(p->state) {
+    case 1: return !p->car_pull.active;
+    case 2: return !p->water.pending;
+    case 5: return role!=RIVAL_HIT_PLAYER;
+    case 6: return role!=RIVAL_HIT_PLAYER && (p->sub!=1 || !p->water.pending);
+    case 9: return p->police_knockdown==3;
+    default: return 0;
+    }
+}
+int player_queue_rival(Player *p,enum PlayerRivalRole role,int mode,int yaw,
+                       float partner_speed,unsigned mission_flags)
+{
+    if(!p || (unsigned)role>RIVAL_HIT_PLAYER || (unsigned)mode>=12)return 0;
+    p->rival_contact=(PlayerRivalContact){.pending=1,.role=role,.mode=mode,.yaw=yaw,
+        .partner_speed=partner_speed,.mission_flags=mission_flags};
+    return 1;
+}
+static int rival_speed_allows(int direction,float speed,float partner_speed)
+{
+    return partner_speed>.462962955f || direction==0 || (direction==1 && speed<=1.38888884f);
+}
+int player_rival_blocks_spray(const Player *p)
+{
+    const PlayerRivalContact *hit=&p->rival_contact;
+    if(!hit->pending || hit->role==RIVAL_HIT_PLAYER || !player_rival_vulnerable(p,hit->role))return 0;
+    /* A ground recoil replaces the controller before 01abb8 could spend
+       a spray can. The PSP world polls fresh graffiti entry separately. */
+    return (p->state==1 || (p->state==6 && p->sub!=1)) &&
+        (hit->mode==0 || hit->mode==3) && rival_speed_allows(hit->mode/3,p->speed,hit->partner_speed);
+}
+int player_apply_rival_contact(Player *p)
+{
+    PlayerRivalContact hit=p->rival_contact;
+    p->rival_contact.pending=0;
+    if(!hit.pending || !player_rival_vulnerable(p,hit.role))return RIVAL_IGNORED;
+    enum PlayerRivalRole role=hit.role;
+    int mode=hit.mode,yaw=hit.yaw;
+    float partner_speed=hit.partner_speed;
+    unsigned mission_flags=hit.mission_flags;
+    int air=p->state==2 || (p->state==6 && p->sub==1);
+    int limb=mode%3,direction=mode/3;
+    if(role==RIVAL_HIT_PLAYER) {
+        /* 042344/0423b4: all four speed combinations select the same
+           overlay for this limb. The rival keeps its route and speed. */
+        p->damage_invincible=120;
+        animation_overlay(p,(air ? 92:95)+limb);
+        return RIVAL_CONTINUE_MOVEMENT;
+    }
+
+    const CharTuning *t=p->tun ? p->tun:&BEAT_TUNING;
+    if(role==PLAYER_HIT_TAGGER) {
+        p->tagger_contact_cooldown=120;
+        p->effects.tagger_impact_ticks=TAGGER_IMPACT_FRAMES;
+        effect_impact_position(p);
+    }
+    else {
+        /* The +20 contact and +40 wall damage values match for each of
+           the sixteen character records. Airborne police grips use +24. */
+        int damage=air && police_grip_count(&p->police_grips) ? t->grab_damage:t->wall_damage;
+        rival_damage(p,damage,mission_flags);
+        if(p->state==6)p->vehicle_recovery=1;
+    }
+    p->yaw=wrap_pi(((int16_t)yaw+32768)/BAM);
+    player_sound(p,PLAYER_SOUND_EFFECT,4);
+
+    /* Decode the four speed bands at 17ed40..17f03c. A stationary
+       partner reacts from the front, or the side for a slow receiver. */
+    int moving=partner_speed>.462962955f;
+    if(!rival_speed_allows(direction,p->speed,partner_speed))return RIVAL_CONTINUE_MOVEMENT;
+    if(direction==3 && (air || limb))return RIVAL_CONTINUE_MOVEMENT;
+    if(air) {
+        if(limb==0) {
+            if(direction>=2)return RIVAL_CONTINUE_MOVEMENT;
+            p->speed=p->vy=0.f;p->rise_ticks=0;
+            if(p->state==2)p->sub=2;
+        }
+        p->turn_lock=1;
+        set_motion(p,92+limb);
+    } else if(limb==0 && direction<2) {
+        int heavy=role==PLAYER_HIT_SKATER && moving && mode==0;
+        p->state=6;p->sub=0;p->rail_detached=1;
+        p->kb=p->speed/18.f;p->speed=-p->speed;
+        recovery_brake(p);
+        set_motion(p,(heavy || p->surf==10) ? 83:79);
+        trick_hud_reset(&p->trick_hud,&p->combo,&p->grind_dist);
+        if(heavy) {
+            rival_damage(p,t->wall_damage,mission_flags);
+            p->effects.impact=(SkateBurst){.active=1};
+            effect_impact_position(p);
+        }
+        p->vehicle_recovery=p->damage_invincible>0;
+        return RIVAL_REPLACED_MOVEMENT;
+    } else {
+        p->speed*=.5f;p->turn_lock=1;
+        /* Both side limbs select logical 96 for this primary reaction. */
+        set_motion(p,limb ? 96:95);
+    }
+    return RIVAL_CONTINUE_MOVEMENT;
 }
 static int player_impact_hit(Player *p,int mode,int yaw,int explosion)
 {
@@ -2768,6 +2975,7 @@ static int spray_subvolume(Player *p,const Spot *s)
 }
 void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
 {
+    enum { SPRAY_RIVAL_DAMAGE=2 };
     Player *p=context;
     if(action==SPRAY_ACT_SOUND) {
         if(cue>=SPRAY_SOUND_SYSTEM && cue<SPRAY_SOUND_SYSTEM+16)player_sound(p,PLAYER_SOUND_SYSTEM,cue-SPRAY_SOUND_SYSTEM);
@@ -2783,7 +2991,12 @@ void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
         if(s->source)player_scene_matrix(s->source->origin,s->source->rotation,s->source->scale,s->camera_matrix);
         /* 03aedc does not run 01aeb0's actor-reset seed store. Keep the
            live motion/voice RNG while retiring platform control state. */
-        unsigned seed=p->rnd;player_reset_controls(p);p->rnd=seed;p->spray_active=1;
+        unsigned seed=p->rnd;
+        PlayerRivalContact pending=p->rival_contact;
+        int react=pending.pending && player_rival_vulnerable(p,pending.role);
+        player_reset_controls(p);p->rnd=seed;
+        if(react){p->rival_contact=pending;player_apply_rival_contact(p);}
+        p->spray_active=1;
         p->spray_cursor=0;p->spray_used=0;p->state=5;p->sub=0;
         p->speed=p->vy=p->kb=0;p->grinding=0;
         p->visual_valid=1;memset(p->visual_angles,0,sizeof p->visual_angles);
@@ -2812,16 +3025,26 @@ void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
             g->mg_active=0;p->spray_active=p->spray_camera.active=0;p->spray_mode=p->spray_variant=0;return;
         }
         g->actor_damage=p->fire_pending && p->health>0 && !p->damage_invincible && !p->reset_query;
+        if(p->rival_contact.pending) {
+            if(player_rival_vulnerable(p,p->rival_contact.role) &&
+               (!g->actor_damage || p->rival_contact.role==PLAYER_HIT_SKATER))g->actor_damage=SPRAY_RIVAL_DAMAGE;
+            else p->rival_contact.pending=0;
+        }
         if(!g->actor_damage)p->fire_pending=0;
         return;
     }
     if(action==SPRAY_ACT_DAMAGE) {
         p->score_add+=trick_hud_tick(&p->trick_hud,player_fsca_sin);
-        player_fire_hit(p);p->fire_pending=0;
-        /* 042b14 returns zero; 03c0f0 -> 06bd04(7) restores the
-           ordinary handler AFTER the burn, never a generic knockdown. */
-        p->state=1;p->sub=0;p->speed=p->vy=0;p->boost=p->boost_cool=0;
-        p->ground_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
+        int replaced=0;
+        if(g->actor_damage==SPRAY_RIVAL_DAMAGE)replaced=player_apply_rival_contact(p)==RIVAL_REPLACED_MOVEMENT;
+        else player_fire_hit(p);
+        p->fire_pending=0;
+        /* 03c0f0 restores control after glancing contact or a burn.
+           A direct recoil has already installed the recovery handler. */
+        if(!replaced) {
+            p->state=1;p->sub=0;p->speed=p->vy=0;p->boost=p->boost_cool=0;
+            p->ground_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
+        }
         animation_tick(p);visual_tick(p);effects_tick(p);if(p->sound_spatial)p->sound_spatial(p->sound_context);damage_clocks(p);p->logic_tick++;
         if(p->after_tick)p->after_tick(p->after_tick_context);
         return;
@@ -2876,7 +3099,7 @@ void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
         p->spray_active=p->spray_camera.active=0;p->spray_mode=p->spray_variant=0;p->tick_acc=0;p->pending_pressed=0;
         /* Damage may already have installed a fall/hit handler. A grip
            alone does not: 03b0fc -> 03c0f0 must leave spray control too. */
-        if(action==SPRAY_ACT_INTERRUPT && p->state!=5){player_cam_reset(p);return;}
+        if(action==SPRAY_ACT_INTERRUPT && (p->state!=5 || g->actor_damage==SPRAY_RIVAL_DAMAGE)){player_cam_reset(p);return;}
         /* 03bfa8 -> 06bd04(7) -> 06ce1c: return to control mode,
            motion 1 and cleared combo/boost/coast state; not walk-off. */
         p->state=1;p->sub=0;p->speed=p->vy=0;p->boost=p->boost_cool=0;

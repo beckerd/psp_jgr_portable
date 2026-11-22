@@ -175,7 +175,7 @@
     {
       "path": "decompile/tools/detached_sign_offsets.py",
       "bytes": 22577,
-      "sha256": "900e5865339c8d9eb0adde39f0138e090427caae9730a069d9dd21882ea53197"
+      "sha256": "dd670c5d42604d9960849a59fc15422f7edc64e7d7d2b2f4ca088de19d0b040c"
     },
     {
       "path": "decompile/tools/dialogue_assets.py",
@@ -429,8 +429,8 @@
     },
     {
       "path": "decompile/tools/hud_polish_assets.py",
-      "bytes": 2345,
-      "sha256": "47d83d24477c07a33308aabf6c0b6f6a9dec5faa1f978658068a9be1c42c7341"
+      "bytes": 2767,
+      "sha256": "bc520be646be36afb1ee7c105a5ac73991783b15ddc264bae69a6b8ca0405f7e"
     },
     {
       "path": "decompile/tools/jgc_compact.py",
@@ -894,8 +894,8 @@
     },
     {
       "path": "decompile/tools/stage_render_assets.py",
-      "bytes": 26183,
-      "sha256": "87b4bab27e322b44adf03520a388b0da93d4a4de78239177a89d330b1d5fe86e"
+      "bytes": 26312,
+      "sha256": "9584955a22e246f71f5ff931b3d6015bfd0b29ab1fb1d9fdd12c62884018ca0a"
     },
     {
       "path": "decompile/tools/stage_texture_residency.py",
@@ -1224,8 +1224,8 @@
     },
     {
       "path": "psp/src/char_final_vertex.inc",
-      "bytes": 14831,
-      "sha256": "45979249ea9a5b7eb867c5f26b08757057dfe00911c6093ee970868016901a96"
+      "bytes": 14577,
+      "sha256": "dae767dd57763f28b8afea11b0edbdffcdf2fc34bfdb62d2ed56ced52d671b6f"
     },
     {
       "path": "psp/src/char_grind_static.inc",
@@ -1324,13 +1324,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 141222,
-      "sha256": "9e8ef072e8ce5c909653afe274472abc2cd98415f04f3222e1721ae49e38c0ce"
+      "bytes": 145497,
+      "sha256": "db5225fe96ceaa18e85e4e42e2d5adb41f8a469699bff1ed13380da2b2bb879c"
     },
     {
       "path": "psp/src/charanim.h",
-      "bytes": 28460,
-      "sha256": "2e22e19f99ae0f2a632fad60793a97b537d45a011371de9834cfc70111d75985"
+      "bytes": 28501,
+      "sha256": "38bbe44b6d43cf1b56d312e6bc81931352abc0f89f356f586c7457a5517f5aba"
     },
     {
       "path": "psp/src/charanim_scope.h",
@@ -1634,13 +1634,13 @@
     },
     {
       "path": "psp/src/enemycombat.c",
-      "bytes": 43123,
-      "sha256": "7cfb299824e2feb16b8bfc97127236dc294e743658ff0e3ffb5f584584527893"
+      "bytes": 45838,
+      "sha256": "e561197936554c393a438b76a52a0d8d5b2734bb2e581f8e1770ecaf4e759e40"
     },
     {
       "path": "psp/src/enemycombat.h",
-      "bytes": 5117,
-      "sha256": "f6e32ba9fe648daaaebe943e8786fcdb87d713da6e321052487be7c96684de65"
+      "bytes": 5704,
+      "sha256": "7915aeb059efa90cce9e15579696ad33984e9794a1022c249456971a8b3efb9b"
     },
     {
       "path": "psp/src/enemycombat_draw.c",
@@ -1864,13 +1864,13 @@
     },
     {
       "path": "psp/src/gang.c",
-      "bytes": 114324,
-      "sha256": "f069f0515d4ab645cd5d75ae12034d9925fd2875fc0ecde441368e95116b7ce1"
+      "bytes": 118813,
+      "sha256": "a54aad3899b49486e3160c99b62c5c0f62f4bd2bcbc51c31676c6c6ebdd8476e"
     },
     {
       "path": "psp/src/gang.h",
-      "bytes": 15828,
-      "sha256": "03cff380fd5533e5816ee6995c62b5bce01254ed36f3a84ac040535a7afc3862"
+      "bytes": 17010,
+      "sha256": "5daabe2e5397c1abee4dfe08bbc2aeb6e7777aba13402b54754d30a2ff740b11"
     },
     {
       "path": "psp/src/gang_cost.h",
@@ -1879,8 +1879,8 @@
     },
     {
       "path": "psp/src/gang_navigation.inc",
-      "bytes": 11056,
-      "sha256": "e98debede3d06ba0c2de4857b4cdf4d3ff1cabf228a23e2af29d0236a6b0c336"
+      "bytes": 11293,
+      "sha256": "c37334753c5c1e809c535dd74921bd7598e6720cbf3f12635e9431224aa5692c"
     },
     {
       "path": "psp/src/gang_view.h",
@@ -2254,8 +2254,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 582999,
-      "sha256": "f3a68553dfd001e7e44526bd4b58c6431ed03203bd2539d078447818b5f2f11c"
+      "bytes": 589800,
+      "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e"
     },
     {
       "path": "psp/src/me.c",
@@ -2579,13 +2579,13 @@
     },
     {
       "path": "psp/src/player.c",
-      "bytes": 154178,
-      "sha256": "8d25b40f00ca3867728141b7649797022ec9e268cdb64612f3cacdc363e0ceab"
+      "bytes": 164125,
+      "sha256": "b8a7a65232bb33b64b529cf5c2c87ab48bcd333872929ea7bd3d0cf2fac52ad9"
     },
     {
       "path": "psp/src/player.h",
-      "bytes": 14471,
-      "sha256": "c48140c8468d0618ae7be70acd8704873910b4bc00f3a0970b49b41479ca0002"
+      "bytes": 15498,
+      "sha256": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a"
     },
     {
       "path": "psp/src/player_audio.inc",
@@ -2619,8 +2619,8 @@
     },
     {
       "path": "psp/src/poison_route.h",
-      "bytes": 4482,
-      "sha256": "f8a211283999b3a86658d4879e46fcfe1943c5439558d547509168640c6c9edd"
+      "bytes": 9307,
+      "sha256": "3794e54b5ab4ba713672c2fd4e8ae7e6b02e24a7394fe4f2c00c8e335a432b13"
     },
     {
       "path": "psp/src/police.c",
@@ -2639,8 +2639,8 @@
     },
     {
       "path": "psp/src/police_grab.h",
-      "bytes": 1494,
-      "sha256": "22d61a31ed19cfefeb78d3637bd94ca9c542e52c21d280e9e38c634e2a4afdb5"
+      "bytes": 1633,
+      "sha256": "c25f6a6405f21875ea6cf797a4795a9ce284f7c46df44542e89c6dacc7a4c8a2"
     },
     {
       "path": "psp/src/police_hud.c",
@@ -2659,13 +2659,13 @@
     },
     {
       "path": "psp/src/police_member.inc",
-      "bytes": 26101,
-      "sha256": "4020b4c729492f0a0ee62cf232e4c06630481542feb3c946c3a6b32545324807"
+      "bytes": 33966,
+      "sha256": "a9c1b071794142b08bc09e0bf6442abff1f1da28423c1dbf145faca2d86e0dc6"
     },
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 257,
-      "sha256": "f9c2b40c4137be4731ff300e9386e93e3ced50dd2dbde210c15343c898d99b38"
+      "sha256": "bb5f0d53e09b15d7d8f8cb3ed1e71b54f175aaaf9479d515e57ad931afb17563"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -2814,8 +2814,8 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "bytes": 8444,
-      "sha256": "fe9f8d8735539e7930dacd24b58b6a4cb837781ca0105a36d6a553f99a3c0724"
+      "bytes": 8770,
+      "sha256": "c6529cd838a61eedd0e12bf443cebf88fcd93e5d51b082551c2c12f094080e02"
     },
     {
       "path": "psp/src/portable_misc.h",
@@ -2939,8 +2939,8 @@
     },
     {
       "path": "psp/src/portable_native_namespace.h",
-      "bytes": 3076,
-      "sha256": "830db9603f81f0a6190341aa03b2f81001cabc4139f6cb14807b55c7e4055ef4"
+      "bytes": 3579,
+      "sha256": "eb8d5262c4763c2f2651e5d505f6aa1601fcbf729633813f744118c803992146"
     },
     {
       "path": "psp/src/portable_native_objects.c",
@@ -3269,8 +3269,8 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "bytes": 52372,
-      "sha256": "0182cfeb2eb2cec18a9fe81de806672d20b73653ae93f1084750d37e477c22a2"
+      "bytes": 52554,
+      "sha256": "7ef5a9368511b89da8758446aa4d0b8ad013b71023afc4803e4af5956b42b7a5"
     },
     {
       "path": "psp/src/portable_stage.h",
@@ -3599,8 +3599,18 @@
     },
     {
       "path": "psp/src/riot_member.inc",
-      "bytes": 8054,
-      "sha256": "477bbdf2725d4909afbd67ad2ce00e8535b5cb924f699ad21505f8b2bf1a1324"
+      "bytes": 8197,
+      "sha256": "062ee7331c4d81142ce9f32db1e6edf0829956120e147d6b0522f322265a8adf"
+    },
+    {
+      "path": "psp/src/rival_body.c",
+      "bytes": 4801,
+      "sha256": "09eed1b145fbc7f28e0fd0ddb9060ab52721fec2ba59673c4112aa3ec5b33f92"
+    },
+    {
+      "path": "psp/src/rival_body.h",
+      "bytes": 1194,
+      "sha256": "d38c61716e3c6d60b2f47f1433c005ccd0a5a5b905febf89cc84447d8efe02be"
     },
     {
       "path": "psp/src/rival_counter.h",
@@ -3874,13 +3884,13 @@
     },
     {
       "path": "psp/src/skatefx.h",
-      "bytes": 2067,
-      "sha256": "b8f86fa3e633ecb1a84f80739bdd2f2f49de17f44a72fd8bcaa17c554fca8341"
+      "bytes": 2191,
+      "sha256": "58a2993f72ef1818defcb67c6e4bc2e9f83932f40c8f91dd84449c5fa0762a35"
     },
     {
       "path": "psp/src/skatefx.inc",
-      "bytes": 13474,
-      "sha256": "eb45d12acf900dc6700baa1838b5c7450c740e0168ff97ddc95be33bf5d7838a"
+      "bytes": 13800,
+      "sha256": "281391170940c3c46026b8c83943a9ab6b43e2155b227948c7df3fbce6fa274d"
     },
     {
       "path": "psp/src/skatefx_draw.c",
@@ -3934,8 +3944,8 @@
     },
     {
       "path": "psp/src/solo_member.inc",
-      "bytes": 7714,
-      "sha256": "04c135a6e7eaa8c7d4554d1a18108d80bb491e922e84696ba04017270aebb1c5"
+      "bytes": 7761,
+      "sha256": "015c2bfdc040d1639bf2bcb0c7738ecd492993783f5fff81ea52a663d3b6cac0"
     },
     {
       "path": "psp/src/source_body.h",
@@ -6045,7 +6055,7 @@
     {
       "path": "psp/src/stage.c",
       "bytes": 128659,
-      "sha256": "c3fd70beeb57852571ee45a2df15232e453736549d8657f1de2176d8d07203a3"
+      "sha256": "6c1610ec081a0926c673cc1a7948979a9d196f2378e8e839747a0268578ccfa1"
     },
     {
       "path": "psp/src/stage.h",
@@ -6080,7 +6090,7 @@
     {
       "path": "psp/src/stage_city_sampler.inc",
       "bytes": 4638,
-      "sha256": "6baec5e86c20456530039ba6eb51aadfdb9490487b8c91750fd85039003e128a"
+      "sha256": "783086b86e7ad753e2b091c5cf26d385081e86b76aa737a5227a059d0cc9c397"
     },
     {
       "path": "psp/src/stage_clip_groups.inc",
@@ -6095,12 +6105,12 @@
     {
       "path": "psp/src/stage_depth_data.inc",
       "bytes": 7404,
-      "sha256": "e97c7f53fa67c41308ec97352533b4310799371b6eae3e5e90d6b76ebc23b69d"
+      "sha256": "8a44f76f03035e5127dd2f8a78236a9a97af506bfd70f7b40fcbbafd07eeb4e5"
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
       "bytes": 1877,
-      "sha256": "96cdbf03003b841bea8fcb9b8811dd8b0f26d4fb641029e1806b4b316fc87bb5"
+      "sha256": "5b2a0ccc052ef4582830771b4dead968836390c3be57e1e5d6935a1ffab74c2a"
     },
     {
       "path": "psp/src/stage_draw_list.inc",
@@ -6134,7 +6144,7 @@
     },
     {
       "path": "psp/src/stage_graffiti_backings.inc",
-      "sha256": "9b0a40f2eddf859d4cb1543003df4960308d76d4a34cfb0c44ce70cc63748815",
+      "sha256": "458522d629a200a44bf5af3ec1d388a6a1ee1e33c6fa81b638659fd563b1d15f",
       "bytes": 4458
     },
     {
@@ -6155,7 +6165,7 @@
     {
       "path": "psp/src/stage_mips.inc",
       "bytes": 11516,
-      "sha256": "1b37d0c3bb6e2733d3886ab199f6631d867e285ba6f8faaf180c937a0e5eb4be"
+      "sha256": "ab8dd11267f4d871b16e7ecdd50c15b04778d74c33127a9296a0015f2b78d408"
     },
     {
       "path": "psp/src/stage_order.inc",
@@ -6215,7 +6225,7 @@
     {
       "path": "psp/src/stage_sign_offset_data.inc",
       "bytes": 40449,
-      "sha256": "c2da95ae00ad6d21a69ddb11744fbfa73efa874a6a36080989ace9bc5e0c825a"
+      "sha256": "f3231e440465e410c1feee58136e3df5cce9384d91fe2c76e5b7d628646da915"
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -6234,8 +6244,8 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "bytes": 8983,
-      "sha256": "f8e0ee0e5466e12ac44c69ed3fa7056bfd96b6f30ed971138a907af04bbe87e2"
+      "bytes": 9095,
+      "sha256": "3fbbe1e27ee0c5e686e38dbec50759cbe20a64c1dec19429e1b72b856dcf017f"
     },
     {
       "path": "psp/src/stage_visibility.inc",
@@ -6324,13 +6334,13 @@
     },
     {
       "path": "psp/src/title_route.c",
-      "bytes": 16077,
-      "sha256": "99ba26bacf0bd20b0b4f9ada6782a8eff5e89d0b846c41c06a8f4af080e73bf2"
+      "bytes": 19721,
+      "sha256": "1ab67a222204719444d24b1ad0ef8e8368dc51f273663fc4ab1eb58b8d7305f1"
     },
     {
       "path": "psp/src/title_route.h",
-      "bytes": 1357,
-      "sha256": "b250a0ac494b4307bf9756d4be22366f901f858f1e280fd7b6033260f78ad4ab"
+      "bytes": 1835,
+      "sha256": "57d0c72a78b47269a47e36ff0a5323ff56c2da8e57897dcac5bd8d5e7cd2b639"
     },
     {
       "path": "psp/src/title_smoothing.inc",
@@ -6549,8 +6559,8 @@
     },
     {
       "path": "psp/tests/gang_navigation.c",
-      "bytes": 4658,
-      "sha256": "100e71e3816e7d3c617118603dcabad5e2a1b81a4595d1c52c58c56629c4054e"
+      "bytes": 4672,
+      "sha256": "4fa29f387c03c755bf70bc103c247618bfb22153e4d0c0664358f4bda4ba4aaa"
     },
     {
       "path": "psp/tests/garage_shadow_async.c",
@@ -6733,6 +6743,16 @@
       "sha256": "095f3248f03c2272e6938c2d695442be2ff34ffa262f4011139bb7476159b393"
     },
     {
+      "path": "psp/tests/police_crowd.c",
+      "bytes": 10199,
+      "sha256": "3760500f6355850fd85b3061ea32b303081e097b40f1eba3b675cbafa2b3cb35"
+    },
+    {
+      "path": "psp/tests/police_pursuit.c",
+      "bytes": 9688,
+      "sha256": "7e44b508c90575edf689ac427dfda98bb92842b60a00cec3e5d1433f2062249d"
+    },
+    {
       "path": "psp/tests/portable_assets_bridge.c",
       "bytes": 1711,
       "sha256": "47719dfe0d62db02ebbe95260fda59efcb03122e4b59b1e4310090956a3f5693"
@@ -6816,6 +6836,11 @@
       "path": "psp/tests/replay_pack_sanitize.c",
       "bytes": 3742,
       "sha256": "a31377bd81413e07f88aee717cfd31902279cab9a0f8ee0bef02ddc847c8139b"
+    },
+    {
+      "path": "psp/tests/rival_contact.c",
+      "bytes": 11814,
+      "sha256": "18ceb121f5c374bc511f4ff3489e06fad2d427c677e9a1a75737944fcf7651b4"
     },
     {
       "path": "psp/tests/roster_animations.c",
@@ -7008,6 +7033,11 @@
       "sha256": "76ad68009196f9ce551134cd4b757f2f812b1cf1633220c5dd07935899761713"
     },
     {
+      "path": "psp/tests/tagged_grind.c",
+      "bytes": 3509,
+      "sha256": "a0afccbd1ee60e1dbd8d9b9679acfbbb8ce0f6a083ca32aaa2fbe58d450ddea8"
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "bytes": 11979,
       "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526"
@@ -7193,6 +7223,11 @@
       "sha256": "2df162350f09ebee3808fdce73d1ea0016643b51711abdd1d49d409893d28dee"
     },
     {
+      "path": "psp/tests/test_police_crowd.py",
+      "bytes": 1936,
+      "sha256": "5371d15ac3de83cecc16931d0ef836ec11de08dd600dcb326726e53d7135aaa7"
+    },
+    {
       "path": "psp/tests/test_portable_assets.py",
       "bytes": 71981,
       "sha256": "44064f5959b3d70253551225955f214e928153b14ec1e4d9c5a1a97a2636242d"
@@ -7204,13 +7239,18 @@
     },
     {
       "path": "psp/tests/test_rail_wall.py",
-      "bytes": 2771,
-      "sha256": "6d1d8eae65f69b4cd5299b802885de17da9c5b5db7e1bffc493f8ba88795bbe7"
+      "bytes": 2965,
+      "sha256": "8501c5ecd8790f11319251cfd4d00c5d0adcd0b937569e115c3645e3dafd7f29"
     },
     {
       "path": "psp/tests/test_render_batching.py",
       "bytes": 30277,
       "sha256": "08f46de064c7ac24a0b061f31db6121eef0637cca88f71c7b4c1674dbbb39585"
+    },
+    {
+      "path": "psp/tests/test_rival_contact.py",
+      "bytes": 1821,
+      "sha256": "5fdc286353b8a13e1f48fc28c1fa702fb1c4ba1f8819e13435d542ce92a30453"
     },
     {
       "path": "psp/tests/test_roster_animations.py",
@@ -7259,8 +7299,8 @@
     },
     {
       "path": "psp/tests/test_title_route_prefetch.py",
-      "bytes": 1756,
-      "sha256": "a812e21e136ce7e7fc6aa42faed29c290930537ab29448630dc76ee8b229aa72"
+      "bytes": 1994,
+      "sha256": "4550f43dd1de395eb1e70c635af776544c9d34ddb0664d7439dd82c969ddd750"
     },
     {
       "path": "psp/tests/test_title_smoothing.py",
@@ -7284,8 +7324,8 @@
     },
     {
       "path": "psp/tests/title_route_prefetch_sanitize.c",
-      "bytes": 9802,
-      "sha256": "0e5965d10f556ce7e9e92c12f573dac62b487e871e320f3e63ee663a938b72dc"
+      "bytes": 12844,
+      "sha256": "759a9e36fba1aa2a97cafba50da8dacef592c6187004af090eb7e4956df77c71"
     },
     {
       "path": "psp/tests/title_smoothing.c",
@@ -7369,8 +7409,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 351206,
-      "sha256": "75b0d96fc980a194d774c7083cb5ce3355140ccf548c652b872cdfee65d41db8"
+      "bytes": 351385,
+      "sha256": "c3a4d83268b4c1977f5377882881146016ba2550ae0c5677fa5542ccf900e4f9"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -7679,8 +7719,8 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "bytes": 644,
-      "sha256": "3b47784c1ea98baa8511f8683355239fd8680000a00c7c9252a8518bb3e9f63a"
+      "bytes": 1315,
+      "sha256": "ca645b62ce792ee3c0018a749ce22ee759e95e94dd463374e9f55b4bc0a01db6"
     },
     {
       "path": "tools/portable/mission_sets.json",
@@ -7689,13 +7729,13 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "bytes": 676137,
-      "sha256": "f555932f9e9524fcb1c5df91b941ae3ae25cc2cf728fe4d747a9effdf072bddd"
+      "bytes": 676287,
+      "sha256": "3627559d5c05877d02b5a6b8c6b82d2ed2ad11b5d74e09042f932f256d30ebe4"
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "bytes": 42831,
-      "sha256": "40110b2484cfb625c9d7a18b33f7ee0ef0ab9315d30eb15adb86a716146836b4"
+      "bytes": 42487,
+      "sha256": "bbb3c755af7b7dd60a7af265233425279a064b0864c8534c2b5f805e74510b58"
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -7710,7 +7750,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 47909,
-      "sha256": "155d2ee32062abdadfa77772aae3178a732bf6a122377c9278f29156e62401e2"
+      "sha256": "91c86585bd02813f201be401ae4d74bf5d703d283ae34a8224a5ff79e285c8f4"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -7774,8 +7814,8 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "bytes": 20612,
-      "sha256": "ec15b3e57d396655583227e4536e1c915519d3b5b33b21adbcfe38980a503163"
+      "bytes": 20831,
+      "sha256": "7064be08c33e9598b39d801f33baefa9503156da587b603209d42fc14496c46c"
     },
     {
       "path": "tools/portable/police_benz.txt",
@@ -8069,8 +8109,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 537318,
-      "sha256": "a8c9b3c4d5087a0bf9b1ecd87e8e339764572ba199ccf08c83916da981dc2ec8"
+      "bytes": 537914,
+      "sha256": "218b4b87a8b478188022df8394da2770d5b6fc3cbd56061028372c67a1d060b1"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8494,8 +8534,8 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "bytes": 11009,
-      "sha256": "d8e2ae2e5410134606e0c1203f74278d12fb47baf31c1a28e0ee2301292772fe"
+      "bytes": 11218,
+      "sha256": "89b121f726b4d247483ed57a57dbb4950a7287f6473b062d0128fa53654a28f1"
     },
     {
       "path": "tools/portable/test_stage_derived.py",
@@ -8662,7 +8702,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "e4b88ab67d4dd24e3630b659be36bdda4b6783282a1d53e125b7619c984d7721",
+        "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e",
         "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },
@@ -8704,7 +8744,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "e4b88ab67d4dd24e3630b659be36bdda4b6783282a1d53e125b7619c984d7721",
+        "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e",
         "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },
@@ -8746,7 +8786,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "4020b4c729492f0a0ee62cf232e4c06630481542feb3c946c3a6b32545324807",
+        "sha256": "a9c1b071794142b08bc09e0bf6442abff1f1da28423c1dbf145faca2d86e0dc6",
         "evidence": "Local clip bindings for police, sniper, chief and remaining actors are externally loaded. Semantic state selectors and BGM switch behavior are retained reconstructed code; retained_data_review.json records the distinctions."
       }
     },
@@ -8830,7 +8870,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "4020b4c729492f0a0ee62cf232e4c06630481542feb3c946c3a6b32545324807",
+        "sha256": "a9c1b071794142b08bc09e0bf6442abff1f1da28423c1dbf145faca2d86e0dc6",
         "evidence": "Police local clip bindings now load from user-disc pointer maps. Native semantic selectors and grab overrides remain unchanged; exact binding comparisons passed."
       }
     },
@@ -8885,7 +8925,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "e4b88ab67d4dd24e3630b659be36bdda4b6783282a1d53e125b7619c984d7721",
+        "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e",
         "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },

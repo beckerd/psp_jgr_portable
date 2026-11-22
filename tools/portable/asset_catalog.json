@@ -3485,9 +3485,9 @@
     },
     {
       "path": "impactfx.jgc",
-      "bytes": 14816,
-      "sha256": "963288bd23e89a7521f5f86b36753887e5f2a3306932d0d4541bd90fe7d2c190",
-      "crc32": 3106469701
+      "bytes": 18512,
+      "sha256": "a6af64c3bf74be90103e57c44a31f35481c27515de07e66bbb365eb9bbf4140d",
+      "crc32": 3498124861
     },
     {
       "path": "kogane_cover.jgc",
@@ -5798,6 +5798,12 @@
       "bytes": 474864,
       "sha256": "f9b87834f43325c35c115245de35d3cf57d02cefcd6e9a44faa6b657b46d18cc",
       "crc32": 1207632701
+    },
+    {
+      "path": "rival_priority.bin",
+      "bytes": 80,
+      "sha256": "5ff175681943a4c735725d1f79d29379133bf8ee95bc03352e05177a6dd90f12",
+      "crc32": 2022580715
     },
     {
       "path": "rivaltag0.bin",
@@ -11234,26 +11240,26 @@
     {
       "path": "stage3.jgm",
       "bytes": 768112,
-      "crc32": 495159944,
-      "sha256": "36705f1153dc154e9ddf2d46745ed022868fc64bab8496816d7d02aac6938665"
+      "crc32": 2652270453,
+      "sha256": "3fb26feb6557b9f139255652a97ed94dfcbefcd1758894cd0c71656796d57900"
     },
     {
       "path": "stage3.jgs",
       "bytes": 6089680,
-      "crc32": 1222742645,
-      "sha256": "11f9175912ad59f8a463f4bd3a5679272cad085a3d791b4f814336e774145ce6"
+      "crc32": 1380874699,
+      "sha256": "fbe4b23ab60d06d5f0df94fbf894e8d42db62f6a6911b08eb7be926e6fed48f9"
     },
     {
       "path": "stage3.jrs",
       "bytes": 46176,
-      "sha256": "2a3b42e9a737c6826891d0813bdfa870acd87267db5a4451ba57a79c7f93eed0",
-      "crc32": 1550443093
+      "sha256": "5ce34396d961bec0f545031079ca1316f376843330f7ad557e2443054825d342",
+      "crc32": 1070277784
     },
     {
       "path": "stage3.jvo",
       "bytes": 122420,
-      "sha256": "cdf17bdf01bbe947fe59d205c3fedbdca5707d51473985d42682d465d5055cc9",
-      "crc32": 3628709309
+      "sha256": "84b9d33d56bf80ccbb295ef03653632c916a2c2442b4d88e4dd52e5b42e04622",
+      "crc32": 2379301170
     },
     {
       "path": "stage3.sob",

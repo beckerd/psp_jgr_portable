@@ -71,7 +71,7 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
   # Authored face output before the rigid prop layer; whole-game source
   # triangle/UV/winding parity is checked by city_mesh_audit.py. Grind's
   # explicitly simplified far props are checked by test_far_detail instead.
-  expected={'stage1.jgs': (6289952, '906ce1af5cf1d4c2e207e56069e7ca299e0138272b29bacaa98aeab505d9f92c'), 'stage1.jrs': (32208, '167c276f2a421c02bee807eb846c8dc49d280117336fa485fbfa26c4cc7182e9'), 'stage2.jgs': (5795728, '8a5dd6d87c4bdc88eaf0de281b82befbb647f89e1098bbbb0e36af91f4c1ceca'), 'stage2.jrs': (40448, 'a74c72f2635a08cd61a729d318e0b37267b94c8b6a31de8f2b2a64ea79b8111e'), 'stage3.jgs': (5914016, 'bbe6b29b0491c74b7401b6985a5381b4b50f3ac1f213cfbd861d1408a4e5767d'), 'stage3.jrs': (39904, '965fbd2bd60d8da37253b0639244898bff510542aabf98fa42a32d943d36e85f'), 'stage5.jgs': (3438816, 'b3fe3a3029357d7feadc86743726433a72bb29d54ca071bc87267dd774872608'), 'stage5.jrs': (17072, '14ea60917b0943dce6c82f458dd8c9add3304a5d6226f8160508499af4f2d2e7'), 'stage6.jgs': (2580976, '9f48f7b0e8647202bade983b0b8716309bb65b173c4c368227332988c4fae7bd'), 'stage6.jrs': (5392, '48047c0edf6b96c7e288905a9ff96a559c2e93d22ac409df5c28b8bf94092b04')}
+  expected={'stage1.jgs': (6289952, '906ce1af5cf1d4c2e207e56069e7ca299e0138272b29bacaa98aeab505d9f92c'), 'stage1.jrs': (32208, '167c276f2a421c02bee807eb846c8dc49d280117336fa485fbfa26c4cc7182e9'), 'stage2.jgs': (5795728, '8a5dd6d87c4bdc88eaf0de281b82befbb647f89e1098bbbb0e36af91f4c1ceca'), 'stage2.jrs': (40448, 'a74c72f2635a08cd61a729d318e0b37267b94c8b6a31de8f2b2a64ea79b8111e'), 'stage3.jgs': (5914016, '080c94c7ea3009e422a641b3c9308ca146c98f4a8fb6c54150d7a32c77bf46ea'), 'stage3.jrs': (39904, '2dec54f17c4dc0a86c2b066a0f832acfef4e1cf57c95af1bfb39c1aa5f28991e'), 'stage5.jgs': (3438816, 'b3fe3a3029357d7feadc86743726433a72bb29d54ca071bc87267dd774872608'), 'stage5.jrs': (17072, '14ea60917b0943dce6c82f458dd8c9add3304a5d6226f8160508499af4f2d2e7'), 'stage6.jgs': (2580976, '9f48f7b0e8647202bade983b0b8716309bb65b173c4c368227332988c4fae7bd'), 'stage6.jrs': (5392, '48047c0edf6b96c7e288905a9ff96a559c2e93d22ac409df5c28b8bf94092b04')}
   for stage in (1,2,3,5,6):
    with self.subTest(stage=stage):
     geometry=self.work/f'stage{stage}.jgs';ownership=geometry.with_suffix('.jrs')
@@ -81,11 +81,11 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
      data=p.read_bytes();self.assertEqual((len(data),hashlib.sha256(data).hexdigest()),expected[p.name])
     self.assertFalse(list(self.work.glob('jgs-*.tmp')))
  def test_original_powerline_endpoints_poles_and_subdivision(self):
-  """Original 039558/048580 TRS, independently applied to disc vertices.
-
-  Check every wire/pole instance and both LODs, not just output checksums.
-  Long spans retain authored faces; the runtime guard clipper handles them.
-  """
+  self.check_original_placements(((2,'F',{23,24,25,26,27,70},95),(3,'F',{7,95},29)))
+ def test_original_benten_light_strings(self):
+  self.check_original_placements(((3,'DYN',{1},35),))
+ def check_original_placements(self,cases):
+  """Apply the original placement operations independently to disc vertices."""
   source=os.environ.get('JGR_TEST_GDI')
   if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')
   import math
@@ -104,27 +104,29 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
    return tuple(v+record['pos'][k] for k,v in enumerate((x,y,z)))
   with Disc(Path(source)) as disc:
    e=disc.entry('1ST_READ.BIN');exe=disc.extent(e.lba,e.size)
-   for stage,types,expected_count in ((2,{23,24,25,26,27,70},95),(3,{7,95},29)):
+   for stage,tag,types,expected_count in cases:
     e=disc.entry(f'JETRADIO/STAGE{stage}.AFS')
     offset,size=struct.unpack_from('<II',disc.extent(e.lba,2048),8)
     self.assertEqual(offset%2048,0)
     s=sr.Source.__new__(sr.Source);s.exe=exe;s.data=disc.extent(e.lba+offset//2048,size)
     s.image=bytearray(sr.SB-sr.EB+len(s.data));s.image[:len(exe)]=exe;s.image[sr.SB-sr.EB:]=s.data
-    bank=self.work/f'powerlines{stage}.jgs';ownership=bank.with_suffix('.jrs')
-    self.assertEqual(self.lib.city(os.fsencode(source),stage,os.fsencode(self.work),os.fsencode(bank),os.fsencode(ownership)),0)
+    bank=self.work/f'placements{stage}.jgs';ownership=bank.with_suffix('.jrs')
+    if not bank.exists():
+     self.assertEqual(self.lib.city(os.fsencode(source),stage,os.fsencode(self.work),os.fsencode(bank),os.fsencode(ownership)),0)
     data,meta=bank.read_bytes(),ownership.read_bytes()
     _,_,ns,nr,*_=struct.unpack_from('<4s7I',meta)
     records={}
     for i in range(nr):
      row=struct.unpack_from('<4H3fHHfI',meta,32+16*ns+32*i);records[row[-1]]=row
     ot,oo,ob,ov,oi,op=struct.unpack_from('<6I',data,24)
-    table,near,far,stride,count,_=sr.TABLES[stage]['F']
-    placements=[r for r in s.records(table,ns,stride,count) if r['pid'] in types]
+    table,near,far,stride,count,_=sr.TABLES[stage][tag]
+    placements={r['address']:r for r in s.records(table,ns,stride,count) if r['pid'] in types}
     self.assertEqual(len(placements),expected_count)
-    for record in placements:
+    for record in placements.values():
      for lod,root_table in enumerate((near,far)):
       if not root_table:continue
       first,n=records[record['address']][lod*2:lod*2+2]
+      if tag=='DYN':self.assertEqual(n,1)
       if not n:continue
       with self.subTest(stage=stage,address=hex(record['address']),lod=lod):
        actual=[]
@@ -132,7 +134,8 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
         center=struct.unpack_from('<4f',data,oo+32*obj)
         fb,nb=struct.unpack_from('<2I',data,oo+32*obj+16)
         for batch in range(fb,fb+nb):
-         fv,fi,nv,ni,_,_=struct.unpack_from('<II4H',data,ob+16*batch)
+         fv,fi,nv,ni,texture,_=struct.unpack_from('<II4H',data,ob+16*batch)
+         if tag=='DYN':self.assertEqual((nb,ni,texture),(1,72,0))
          points=[struct.unpack_from('<3f',data,ov+24*(fv+i)+12) for i in range(nv)];actual.extend(points)
          self.assertTrue(all(math.dist(p,center[:3])<=center[3]+.001 for p in points))
          ids=struct.unpack_from('<'+'H'*ni,data,oi+fi*2)

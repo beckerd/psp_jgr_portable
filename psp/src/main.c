@@ -388,7 +388,7 @@ static void loading_end(void)
     runtime_release_health("load_end");
     runtime_log_safe_checkpoint("load_end");
 }
-static void draw_player(Chars *chars,int model,const Player *p)
+static void draw_player(Chars *chars,int model,const Player *p,int human)
 {
     if(savings_probe_hide(SAVINGS_NO_ACTORS))return;
 #if JGR_WORKLOAD_PROBE
@@ -400,7 +400,11 @@ static void draw_player(Chars *chars,int model,const Player *p)
     int track_box=level_shadow_draw_skater_begin();
     if(track_box)chars_player_mesh_capture_bounds(receiver_box);
     float root[16];player_root_matrix(p,root);
-    chars_recovery_flash(player_recovery_flash(p));
+    if(human && p->damage_invincible>0) {
+        /* 019d96: SHLL16, unsigned-to-float, FDIV by 15, FTRC. */
+        unsigned phase=(unsigned)((float)((uint32_t)p->logic_tick<<16)/15.f);
+        chars_damage_flash(.5f*fabsf(player_fsca_sin(phase)));
+    } else if(human)chars_recovery_flash(player_recovery_flash(p));
     if (p->pose_valid && p->pose_bank==chars && p->pose_model==model) {
         if(p->spray_variant && p->spray_bank) {
             chars_draw_one_pose((Chars *)p->spray_bank,0,root,p->pose,p->overlay_motion,p->overlay_frame,p->overlay_blend);
@@ -525,7 +529,7 @@ typedef struct {
     PathCampaign *traffic;unsigned char *traffic_data,*traffic_grip_data;Chars traffic_models;int traffic_models_attempted;
     Chars rival_wait[3];unsigned rival_wait_attempted;
     BentenTrain *trains;BentenCrane *crane;GrindProps *grind_props;
-    CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
+    CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; unsigned rival_pending_pressed; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
     Trial trial; int done_ticks, play_tick, campaign_error, story_retired,result_scene,recorded,record_place; unsigned ctl_bank; float camtick;
     RecruitResult result; int result_confirm,result_wide_owned;ResultCamera result_camera;
     FailureHud failure;float failure_tick,failure_fade;int failure_action;unsigned failure_edge;
@@ -538,7 +542,7 @@ typedef struct {
     HudNotice notice;int hud_wide_owned,message_serial;
     unsigned char *sob; int sob_ntypes; const ColTri *sob_tri[32]; int sob_n[32]; unsigned char *sobj; int nsobj;
     Stage sobst; int sobst_ok; SetObjectPlacement sobrec[SET_OBJECT_CAPACITY]; int nsobrec;   /* set-object models (stageN_obj.jgs) and the placed records */   /* set-object colliders (stageN.sob) and the set's object records (setN_obj.bin) */   /* set +0x48 trial script cursor (player +0x610/+0x614/+0x618) */
-    struct Rival { Player pl; CharPose tag_pose[20]; PlayerFollow follow; CtrlPlay play; CtrlFrameClock clock; float cam_yaw, ex, ez; int table, seg, slot, chr, active, started, completion; float arrow_frame,arrow_acc; int tagged,spray_cans; unsigned source_event,graffiti; } rv[4]; int nrv;   /* event-0xc playback skaters */
+    struct Rival { Player pl; RivalRouteHistory route_history; RivalContactHistory contact_history; int32_t travel_angles[3]; CharPose tag_pose[20]; PlayerFollow follow; CtrlPlay play; CtrlFrameClock clock; float cam_yaw, ex, ez; int table, seg, slot, chr, active, started, completion; float arrow_frame,arrow_acc; int tagged,spray_cans; unsigned source_event,graffiti; } rv[4]; int nrv;   /* event-0xc playback skaters */
     PlayerFollow follow;
     Chars tag_arrows;int tag_arrows_error,tag_arrows_drawn;
     int err, hferr, gferr; float cam_yaw, cam_pitch, cam_eye[3]; int score, hits, last_tags, tricks; float stun, airtime, grindtime;
@@ -631,6 +635,9 @@ static void draw_skate_effects(const Player *p)
         chars_draw_effect(&paintfx,0,p->effects.spray.matrix,p->effects.spray.frame,1.f);
     if(impactfx.h && p->effects.impact.active)
         chars_draw_effect(&impactfx,0,p->effects.impact.matrix,p->effects.impact.frame,1.f);
+    if(impactfx.h && impactfx.h->n_chars>1 && p->effects.tagger_impact_ticks)
+        chars_draw_effect(&impactfx,1,p->effects.impact.matrix,TAGGER_IMPACT_FRAMES-p->effects.tagger_impact_ticks,1.f);
+    if(!p->effects.initialized)return;
     skate_ribbons_draw(&p->effects,p->pose_model,&skatetrails);
     if (skatefx_err) return;
     const SkateEffects *fx=&p->effects;
@@ -1823,7 +1830,7 @@ static void group_parents_tick(Level *L)
             /* Source 070454 creates children on its first update. PSP banks
                are already resident; asynchronous DC asset-loader tasks are
                not simulated. Reclaim dead slots before a later spawn. */
-            int live=0;for(int j=0;j<L->ngangs;j++)if(L->gangs[j].active)L->gangs[live++]=L->gangs[j];
+            int live=gang_compact(L->gangs,L->ngangs);
             L->ngangs=live;
             GroupRecord record;
             if(group_record_read(L->groups,(unsigned)L->groups_len,p->record,&record) || !record.supported) {
@@ -2224,7 +2231,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     if(gang_route)for(int i=0;i<3;i++) {
         unsigned character=gang_route->character;
         char path[96];snprintf(path,sizeof path,"%s_rival%d.bin",gang_route->prefix,i);
-        int err=title_route_load(&L->rival_route[i],path);
+        int err=title_route_load_chase(&L->rival_route[i],path);
         if(err || !gang_route_validate(&L->rival_route[i],selected,i,character)) {
             L->campaign_error=12;runtime_log("GANG route unavailable name=%s member=%d error=%d\n",m->name,i,err);return;
         }
@@ -2318,7 +2325,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     setobj_place(L, m, set_idx);
     if(kogane_cover_select(&L->cover,mission_word(&L->ms,0xe0)))L->hferr=-2;
     if(L->hferr){L->campaign_error=11;runtime_log("CAMPAIGN set collision unavailable name=%.15s error=%d\n",m->name,L->hferr);return;}
-    L->replay_clock=(CtrlFrameClock){0};L->mtick=0;
+    L->replay_clock=(CtrlFrameClock){0};L->rival_pending_pressed=0;L->mtick=0;
     L->mrec = m; L->story_retired=0;L->result_scene=0;L->recorded=0;L->record_place=5; memset(&L->play, 0, sizeof L->play);
     bgm_phase_seen = 0;
     float g; L->pl.x = m->start[0]; L->pl.z = m->start[2]; L->pl.y = m->start[1];
@@ -2372,7 +2379,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
        Control/teleport resets deliberately preserve health. */
     player_set_character(&L->pl,CHAR_ID_OF_MODEL[pchar&15]);
     L->pl.health_max=L->pl.health=L->pl.tun->health_max;
-    L->pl.stun=L->pl.damage_invincible=0;
+    L->pl.stun=L->pl.damage_invincible=L->pl.tagger_contact_cooldown=0;
     L->pl.fire_pending=L->pl.burn_ticks=L->pl.recovery_flash_ticks=0;
     if(!L->gferr) {
         char path[96];snprintf(path,sizeof path,"set%u_cans.bin",m->set);
@@ -2445,6 +2452,33 @@ static unsigned rival_graffiti_create(Level *L,int index,int character)
     }
     return gfo_create(&L->object_graffiti,owner,63,7,character);
 }
+static int mission_has_play_opponents(const Mission *m)
+{
+    return m && (m->kind==3 || m->kind==5 || m->kind==8);
+}
+static int rival_tag_holds(Level *L,const struct Rival *r)
+{
+    /* The grounded 06bdf0 handler checks GF +144 before the controller
+       wait and before body contact. Airborne opponents finish that action. */
+    return r->graffiti && (r->pl.state==11 || (r->pl.state==1 && !r->pl.grinding &&
+                          gfo_word(&L->object_graffiti,r->graffiti,0x144)!=0));
+}
+static int level_rival_contacts_live(Level *L,int title_mode)
+{
+    return L->ms.active && !L->ms.phase && !title_mode && !L->demo_on && !L->play.active &&
+        !sceneplay_resident(&L->scene) && (mission_has_play_opponents(L->mrec) || (L->enemy_preload_kinds&(7ull<<18)));
+}
+static void level_end_rival_contacts(Level *L)
+{
+    L->pl.rival_contact.pending=0;
+    L->combat.human_history.sampled=0;
+    L->combat.live_rivals=0;
+    L->rival_pending_pressed=0;
+    for(int i=0;i<L->nrv;i++) {
+        L->rv[i].pl.rival_contact.pending=0;
+        L->rv[i].contact_history.sampled=0;
+    }
+}
 static int rival_spawn(void *ctx,int slot,int table,unsigned event)
 {
     Level *L=ctx;if(L->demo_on)return 0;
@@ -2460,6 +2494,7 @@ static int rival_spawn(void *ctx,int slot,int table,unsigned event)
     const CtrlSeg *sg = &cs->segs[table][0]; const CtrlStream *st = &cs->streams[sg->stream < cs->nstream ? sg->stream : 0];
     player_init(&r->pl, st->x, st->y, st->z);r->pl.world_stage=L->id;r->pl.trick_hud.blocked=1;
     const float position[3]={st->x,st->y,st->z};const int32_t angles[3]={(int32_t)st->w5,st->yaw,(int32_t)st->w7};
+    r->contact_history.sampled=0;memcpy(r->travel_angles,angles,sizeof r->travel_angles);
     rival_recorded_start(&r->pl,position,angles,st->speed);r->chr = st->chr & 15;
     r->spray_cans=PLAYER_TUNING[r->chr].can_capacity;
     r->pl.health_max = r->pl.health = CHAR_HEALTH[r->chr]; player_set_character(&r->pl, r->chr); player_cam_reset(&r->pl); r->cam_yaw = r->pl.cam_yaw;
@@ -2488,6 +2523,7 @@ static void rival_segment(Level *L, struct Rival *r, int seg)   /* FUN_8c0278c0 
     if (!cs || r->table<0 || r->table>=cs->ntab || seg<0 || seg>=cs->nseg[r->table]) { r->active = 0; return; }
     const CtrlSeg *sg = &cs->segs[r->table][seg]; const CtrlStream *st = &cs->streams[sg->stream < cs->nstream ? sg->stream : 0]; r->seg = seg;
     const float position[3]={st->x,st->y,st->z};const int32_t angles[3]={(int32_t)st->w5,st->yaw,(int32_t)st->w7};
+    r->contact_history.sampled=0;memcpy(r->travel_angles,angles,sizeof r->travel_angles);
     rival_recorded_start(&r->pl,position,angles,st->speed);
     r->started = (sg->flags & 1) ? 0 : 1; ctrl_play_start(&r->play, st); if (!r->started) r->play.active = 0;
     player_cam_reset(&r->pl); r->cam_yaw = r->pl.cam_yaw;
@@ -2501,6 +2537,7 @@ static void rival_tick(Level *L, struct Rival *r)   /* one 30 Hz controller tick
     /* 0278c0 waits for GF +14c; an individual press never pauses input. */
     GfoObject *tag=gfo_find(&L->object_graffiti,r->graffiti);
     if(tag && tag->progress.complete) {
+        r->play.prev=r->play.cur[1];
         if(!r->tagged){r->tagged=1;r->completion=1;mission_rival_result(&L->ms,r->source_event,1);}
         return;
     }
@@ -2508,6 +2545,7 @@ static void rival_tick(Level *L, struct Rival *r)   /* one 30 Hz controller tick
         float dx = L->pl.x - st->x, dz = L->pl.z - st->z;
         if (sqrtf(dx * dx + dz * dz) < cs->segs[r->table][0].dist) {
             const float position[3]={st->x,st->y,st->z};const int32_t angles[3]={(int32_t)st->w5,st->yaw,(int32_t)st->w7};
+            r->contact_history.sampled=0;memcpy(r->travel_angles,angles,sizeof r->travel_angles);
             rival_recorded_start(&r->pl,position,angles,st->speed);
             r->started=1;ctrl_play_start(&r->play,st);
             player_cam_reset(&r->pl);r->cam_yaw=r->pl.cam_yaw;
@@ -2602,7 +2640,7 @@ static void demo_start(Level *L)
     player_set_character(&L->pl,L->title_route.character);
     L->pl.sound_blocked=1;L->pl.trick_hud.blocked=1;
     L->play.active=0;L->nrv=0;L->demo_on=1;L->demo_cam_script=0;
-    L->demo_tick_n=0;L->dcam_on=1;L->replay_clock=(CtrlFrameClock){0};L->mtick=0;
+    L->demo_tick_n=0;L->dcam_on=1;L->replay_clock=(CtrlFrameClock){0};L->rival_pending_pressed=0;L->mtick=0;
     title_apply(L,0,0);bgm_play(0);audio_set_music(1);
     int voice=audio_load_movie_voice(183);if(!voice)audio_start_movie_voice(); /* 0176d4 -> 02d568(b7) */
     runtime_log("TITLE ready character=%u samples=%u stride=%u song=%d voice=%d mission_scene=%d\n",
@@ -5111,12 +5149,21 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     runtime_log("LESSON_INPUT begin record=%d set=%d position=%.6f,%.6f,%.6f\n",(int)(L.mrec-missions),L.set_idx,pl->x,pl->y,pl->z);}
             }
             float render_dt=dt;
-            int fixed_replay=!sceneplay_resident(&L.scene) && (L.demo_on || L.play.active || (lessoninputtest && lesson_input.active));
+            /* Compare completed poses from the same 30 Hz tick, including
+               both ticks of a slow render frame. Latch live input edges
+               across frames on which no simulation tick is due. */
+            int live_contacts=level_rival_contacts_live(&L,title_mode);
+            if(!live_contacts && L.combat.live_rivals)level_end_rival_contacts(&L);
+            int fixed_replay=!sceneplay_resident(&L.scene) && (live_contacts || L.demo_on || L.play.active || (lessoninputtest && lesson_input.active));
+            unsigned render_pressed=pressed;
+            if(live_contacts)L.rival_pending_pressed|=pressed;
+            else L.rival_pending_pressed=0;
             unsigned replay_steps=fixed_replay ? ctrl_frame_steps(&L.replay_clock,dt):1;
             if(!fixed_replay)L.replay_clock.remainder=0;
             const Mission *replay_record=L.mrec;
             for(unsigned replay_step=0;replay_step<replay_steps;replay_step++) {
             if(fixed_replay)dt=1.f/30.f;
+            if(live_contacts){pressed=L.rival_pending_pressed;L.rival_pending_pressed=0;}
             const CtrlPlay *input_play=L.play.active ? &L.play:NULL;
             if(lessoninputtest && lesson_record==L.mrec && !L.ms.phase && lesson_input.active){input_play=&lesson_input;dt=1.f/30.f;}
             int turninputactive=turninputtest && frames>=400 && !L.ms.phase && !input_play;
@@ -5307,6 +5354,11 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 movementframe++;
             }
 { if (logframes < 3) { char m[8]; runtime_log_write(logfd, m, snprintf(m, 8, "A\n")); } }
+            /* 06bdf0 returns before 01abb8 on recoil. 03b0fc retires an
+               interrupted large tag without polling a second target. The
+               recovery handlers 03d478/03d504 do not poll spray either. */
+            int contact_blocks_spray=pl->state==6 || (pl->rival_contact.pending && (L.gf.mg_active ?
+                player_rival_vulnerable(pl,pl->rival_contact.role):player_rival_blocks_spray(pl)));
             if (!L.gferr) {
                 if(finalprogresstest)finalfixture_input(&finalfixture,&L.final,&pad,&pressed);
                 if(policegrabtest && police_grab_first && police_grab_tick>police_grab_first+80) {
@@ -5398,16 +5450,19 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 canplay_update(&L.gf,pl,cans_err ? NULL:&cans,dt);
                 gfx_profile_logic(LOGIC_OTHER);
                 hang_mark(HANG_GRAFFITI);
+                int spray_allowed=!police_grip_count(&pl->police_grips) &&
+                    (L.gf.mg_active || (!L.object_graffiti.target && !contact_blocks_spray));
+                if(contact_blocks_spray && !L.gf.mg_active)L.gf.pending&=~1u;
                 if(input_play) {
                     unsigned edges=input_play->cur[1]&~input_play->prev;
                     /* Spray reads 027788/0277a0 directly. Locomotion's
                        mirrored X vector is not the recorded gesture. */
                     spraying=graffiti_update_input(&L.gf,pl->x,pl->y,pl->z,pl->yaw,
-                        !!(edges&4) && !police_grip_count(&pl->police_grips) && (!L.object_graffiti.target || L.gf.mg_active),!!(edges&1),(int)(signed char)input_play->cur[2]*256,
+                        !!(edges&4) && spray_allowed,!!(edges&1),(int)(signed char)input_play->cur[2]*256,
                         input_play->cur[3]*(1.f/255.f),CHAR_ID_OF_MODEL[pchar&15],dt);
                     if(recorded_paint)recruit_paint_after_input(&L.gf,pl);
                 } else spraying = graffiti_update(&L.gf, pl->x, pl->y, pl->z, pl->yaw,
-                    (pressed & GAME_SPRAY) != 0 && !police_grip_count(&pl->police_grips) && (!L.object_graffiti.target || L.gf.mg_active) &&
+                    (pressed & GAME_SPRAY) != 0 && spray_allowed &&
                     (L.gf.mg_active || (pl->state!=7 && pl->state!=9 && pl->health>0)), (pressed & PSP_CTRL_CROSS) != 0,
                     spray_x, spray_y, CHAR_ID_OF_MODEL[pchar&15], dt);
                 /* Distinct source calls: small-tag press 01abb8 -> 08e7a8;
@@ -5717,6 +5772,26 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     passage_test_departure=0;
                 } else if(passage_test_ticks && ++passage_test_departure==2)dump_shot("shot_challenge_passage_exit.raw");
             }
+            /* Original child AI advances at 30 Hz, not once per rendered
+               frame. Retain button edges across render-only frames. */
+            unsigned group_input=ppressed;
+            if(contact_blocks_spray){group_input&=~GAME_SPRAY;L.group_clock.pressed&=~GAME_SPRAY;}
+            int group_steps=gang_clock_steps(&L.group_clock,dt,group_input);
+            unsigned group_pressed=group_steps ? gang_clock_pressed(&L.group_clock):0;
+            /* The human sprays the previously selected target before rival PLAY
+               callbacks. A grounded rival can enter defeat on this very tick. */
+            if(group_steps && !L.gferr && !L.gf.mg_active) {
+                GRIND_SCOPE(attached_scope,GRIND_ATTACHED);
+                GfoPress e=gfo_spray(&L.object_graffiti,&L.gf.cancount,0,(group_pressed&GAME_SPRAY)!=0,L.stun>0 || police_grip_count(&pl->police_grips));
+                L.score+=e.score;if(e.trial)level_trial_event(&L,TRIAL_TAG_DEFER);
+                if(e.empty)player_spray_actor(pl,&L.gf,NULL,SPRAY_ACT_SOUND,SPRAY_SOUND_EMPTY);
+                if(e.sound)player_spray_actor(pl,&L.gf,NULL,SPRAY_ACT_SOUND,SPRAY_SOUND_SMALL);
+                if(e.accepted) {
+                    GfoObject *o=gfo_find(&L.object_graffiti,L.object_graffiti.target);
+                    if(o)player_small_spray_begin(pl,o->center);
+                }
+                if(e.accepted)printf("GROUP spray object=%08x cans=%d score=%d task=%d\n",L.object_graffiti.target,L.gf.cancount,e.score,e.task);
+            }
             gfx_profile_logic(LOGIC_RIVALS);
             if(input_play==&lesson_input) {
                 lesson_ticks++;
@@ -5736,7 +5811,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 unsigned rival_steps=ctrl_frame_steps(&r->clock,dt);
                 while(rival_steps-- && r->active) {
                 /* Mode-3 parent controller runs before its skater child. */
+                int was_tagged=r->tagged;
                 if(r->table>=0){rival_tick(&L,r);if(!r->active)break;}
+                if(!r->started || r->tagged)r->pl.rival_contact.pending=0;
                 /* Source 01abb8 queries the previous completed position,
                    before this tick's movement. Controller edges alone do
                    not guarantee a tag: live volume/claim checks decide. */
@@ -5746,30 +5823,61 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     if(tag>=0)runtime_log("CHALLENGE_RIVAL spray name=%s area=%d index=%d section=%d tick=%u\n",L.mrec->name,L.gf.spots[tag].area,L.gf.spots[tag].idx,r->seg,r->pl.logic_tick+1);
                 }
                 TitleRoute *route=(unsigned)r->table<3 && L.rival_route[r->table].image ? &L.rival_route[r->table]:NULL;
-                if(route) {
-                    if(!r->tagged) {
-                        if(r->started) {
-                            if(!recorded_rival_apply(route,r->seg,r->pl.logic_tick,&r->pl,&chars,MODEL_OF_CHAR[r->chr],r->tag_pose)) {
-                                L.campaign_error=12;runtime_log("RIVAL route read failed member=%d section=%d tick=%u\n",r->table,r->seg,r->pl.logic_tick);
-                                break;
+                if(rival_tag_holds(&L,r)) {
+                    if(!cherr)player_bind_animation(&r->pl,&chars,MODEL_OF_CHAR[r->chr]);
+                    player_rival_tagged_tick(&r->pl);
+                    if(route)memcpy(r->tag_pose,r->pl.pose,sizeof r->tag_pose);
+                } else if(route && !r->tagged) {
+                    if(r->started) {
+                        unsigned sample_tick=r->pl.logic_tick;
+                        if(r->graffiti && r->pl.state!=1 && !r->pl.grinding && sample_tick &&
+                           gfo_word(&L.object_graffiti,r->graffiti,0x144)) {
+                            float pos[3]={r->pl.x,r->pl.y,r->pl.z};
+                            PlayerRivalContact contact=r->pl.rival_contact;r->pl.rival_contact.pending=0;
+                            if(!rival_recorded_release(route,r->seg,&r->pl,&L.col,&r->play,&r->route_history,4)){
+                                L.campaign_error=12;break;
                             }
-                        } else {
-                            if(!cherr)player_bind_animation(&r->pl,&chars,MODEL_OF_CHAR[r->chr]);
-                            player_rival_wait(&r->pl);
+                            r->pl.x=pos[0];r->pl.y=pos[1];r->pl.z=pos[2];r->pl.rival_contact=contact;
                         }
+                        if(!recorded_rival_apply(route,r->seg,sample_tick,&r->pl,&chars,MODEL_OF_CHAR[r->chr],r->tag_pose,r->travel_angles)) {
+                            L.campaign_error=12;runtime_log("RIVAL route read failed member=%d section=%d tick=%u\n",r->table,r->seg,r->pl.logic_tick);
+                            break;
+                        }
+                        if(r->graffiti)rival_route_observe(&r->route_history,&r->pl);
+                    } else {
+                        if(!cherr)player_bind_animation(&r->pl,&chars,MODEL_OF_CHAR[r->chr]);
+                        player_rival_wait(&r->pl);
                     }
                 } else {
-                SceCtrlData rp; memset(&rp, 0, sizeof rp); rp.Lx = rp.Ly = 128; unsigned rpress = 0; float rax = 0, ray = 0;
-                if (r->play.active && !r->tagged) { float ax, ay; unsigned b; ctrl_play_input(&r->play, &ax, &ay, &b); rax = ax; ray = ay;
-                    rp.Buttons = (b & 1 ? PSP_CTRL_CROSS : 0) | (b & 4 ? GAME_SPRAY : 0) | (b & 8 ? GAME_BOOST : 0); unsigned pb = (r->play.prev & 1 ? PSP_CTRL_CROSS : 0) | (r->play.prev & 4 ? GAME_SPRAY : 0) | (r->play.prev & 8 ? GAME_BOOST : 0); rpress = rp.Buttons & ~pb; }
-                if (!cherr) player_bind_animation(&r->pl,&chars,MODEL_OF_CHAR[r->chr]);
-                if(r->pl.camera_tick!=player_follow_tick || r->pl.camera_context!=&r->follow)
-                    player_follow_bind(&r->follow,&r->pl,&L.col);
-                if(!r->tagged) {
-                    if(r->started)player_update_axes(&r->pl,&L.col,rax,ray,rp.Buttons,rpress,r->cam_yaw,1.f/30.f);
+                    if(route && !was_tagged && !rival_recorded_release(route,r->seg,&r->pl,&L.col,&r->play,&r->route_history,UINT_MAX)) {
+                        L.campaign_error=12;runtime_log("RIVAL route release failed member=%d section=%d tick=%u\n",r->table,r->seg,r->pl.logic_tick);
+                        break;
+                    }
+                    float ax,ay;unsigned buttons;ctrl_play_input(&r->play,&ax,&ay,&buttons);
+                    if(!cherr)player_bind_animation(&r->pl,&chars,MODEL_OF_CHAR[r->chr]);
+                    /* After credit the controller holds its last input. A neutral
+                       stick cannot steer, and water recovery goes straight into
+                       the defeated pose. Neither needs the rival's camera rays. */
+                    if(r->tagged && ((ax==0.f && ay==0.f) || r->pl.water.phase))
+                        r->pl.camera_tick=NULL;
+                    else if(r->pl.camera_tick!=player_follow_tick || r->pl.camera_context!=&r->follow)
+                        player_follow_bind(&r->follow,&r->pl,&L.col);
+                    if(route && !was_tagged) {
+                        r->cam_yaw=r->pl.cam_yaw;
+                    }
+                    if(r->tagged && L.id==2 && !L.zerr){
+                        int sector=zone_of(&L.zones,r->pl.x,r->pl.y+5.f,r->pl.z);
+                        if(sector>=0)r->pl.water_sector=sector;
+                        r->pl.water_enabled=1;r->pl.water_area=zone_area(&L.zones,r->pl.water_sector);
+                    }
+                    if(r->started)player_update_axes(&r->pl,&L.col,ax,ay,game_recorded_buttons(buttons),
+                        game_recorded_buttons(buttons&~r->play.prev),r->cam_yaw,1.f/30.f);
                     else player_rival_wait(&r->pl);
-                }
-                city_openings_contacts(L.openings,&r->pl,(unsigned)i+1);
+                    city_openings_contacts(L.openings,&r->pl,(unsigned)i+1);
+                    if(route){
+                        memcpy(r->tag_pose,r->pl.pose,sizeof r->tag_pose);
+                        player_motion_angles(&r->pl,r->travel_angles);
+                    }
                 }
                 if((rivalroutetest==1 && frames>=1200 && rivalroute_phase>=0 && rivalroute_phase<3) || (rivalroutetest==3 && rivalroute_phase<2))
                     runtime_log("ROUTE_SAMPLE slot=%d segment=%d started=%d record=%d repeat=%d tick=%u xyz=%.9g,%.9g,%.9g state=%d motion=%d frame=%.9g yaw=%d speed=%.9g camera_yaw=%d\n",
@@ -5789,13 +5897,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             for (int i = 0; i < L.npcs.count; i++) { const Ped *q = &L.npcs.p[i]; if (!q->active) continue;
                 int police = (q->list >= 1000 && q->list < 2000 && (q->type == 0x18 || q->type == 0x19) && q->armed) || q->list >= 2000;
                 if (!police) continue; float ddx = pl->x - q->x, ddz = pl->z - q->z, d = sqrtf(ddx * ddx + ddz * ddz); if (d < 100.f) police_report(&L.police, d, i, q->type); }
-            /* Original child AI advances at 30 Hz, not once per rendered
-               frame. Retain button edges across render-only frames. */
-            int group_steps=gang_clock_steps(&L.group_clock,dt,ppressed);
             npcs_ticks_begin(&L.npcs,(unsigned)group_steps);
             gfx_profile_logic(LOGIC_GANGS);
             while(group_steps--) {
-            unsigned group_pressed=gang_clock_pressed(&L.group_clock);
             if(rival_drop_tick)rival_drop_tick++;
             if(policegrabtest && frames>1200) {
                 if(!police_grab_tick && L.ngangs<LEVEL_GANG_CAPACITY) {
@@ -5820,6 +5924,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             enemycombat_bind(&L.combat,pl,&L.col,cherr?NULL:&chars);
             L.combat.gas_skin=L.mrec && L.mrec->st==2; /* 041fac / 1b5c44 */
             L.combat.gang.police_attack=L.police.attack;
+            L.combat.live_rivals=live_contacts;
+            L.combat.mission_flags=L.mrec ? L.mrec->flags:0;
             enemycombat_tick(&L.combat);
             if(combattest && ++combat_test_tick==60) {
                 /* Supplied projectile/placement inspection, not an earned
@@ -5859,22 +5965,11 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 heli_test_parent=group_parent_spawn(&L,L.mission_set_bank==10 ? 17:3,0);
             }
             {GRIND_SCOPE(attached_scope,GRIND_ATTACHED);
+            /* The original reveal task runs later in the same tick as the
+               final spray. The rival controller sees its completion next tick. */
             unsigned tag_events=gfo_tick(&L.object_graffiti);
             if(tag_events&1)level_trial_event(&L,TRIAL_FINISH);
             if(tag_events&2)L.ms.f40=1; /* original enemy reveal completion */
-            /* Attached progress is sampled by mission slot 1, NOT counted
-               as a wall tag. The source has independent reveal tasks. */
-            if(!L.gferr && !L.gf.mg_active) {
-                GfoPress e=gfo_spray(&L.object_graffiti,&L.gf.cancount,0,(group_pressed&GAME_SPRAY)!=0,L.stun>0 || police_grip_count(&pl->police_grips));
-                L.score+=e.score;if(e.trial)level_trial_event(&L,TRIAL_TAG_DEFER);
-                if(e.empty)player_spray_actor(pl,&L.gf,NULL,SPRAY_ACT_SOUND,SPRAY_SOUND_EMPTY);
-                if(e.sound)player_spray_actor(pl,&L.gf,NULL,SPRAY_ACT_SOUND,SPRAY_SOUND_SMALL);
-                if(e.accepted) {
-                    GfoObject *o=gfo_find(&L.object_graffiti,L.object_graffiti.target);
-                    if(o)player_small_spray_begin(pl,o->center);
-                }
-                if(e.accepted)printf("GROUP spray object=%08x cans=%d score=%d task=%d\n",L.object_graffiti.target,L.gf.cancount,e.score,e.task);
-            }
             for(unsigned k=0;k<GFO_CAPACITY;k++){L.object_graffiti.objects[k].registered=0;L.object_graffiti.objects[k].visible=0;}
             }
             {GRIND_SCOPE(parent_scope,GRIND_PARENT);group_parents_tick(&L);}
@@ -5903,7 +5998,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                player_graph=area==tick_graph_area && !memcmp(pp,tick_graph_pos,sizeof pp) ? tick_graph:
                    L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;}
               int off=player_graph==NULL;
-              L.combat.gang.formation_groups=L.gangs;L.combat.gang.formation_group_count=L.ngangs;
+              gang_crowd_begin(&L.combat.gang,L.gangs,L.ngangs,pp);
               for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), i, g->kind); }
                 {GRIND_SCOPE(attached_pose_scope,GRIND_ATTACHED);group_graffiti_pose(&L,g,i+1);}
                 if(helitest && i==heli_test_index && logfd>=0) {
@@ -5932,6 +6027,18 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 for(int a=0;a<4;a++)for(int b=0;b<4;b++)matrix[b*4+a]=root[a*4+b];
                 gfo_transform(o,matrix);o->registered=o->progress.complete ? 0:128+i;
                 o->visible=o->progress.started;
+            }
+            if(live_contacts && mission_has_play_opponents(L.mrec)) {
+                RivalContactSkater skaters[RIVAL_CONTACT_CAPACITY];
+                unsigned count=0;
+                for(int i=0;i<L.nrv;i++) {
+                    struct Rival *r=L.rv+i;
+                    if(!r->active || r->table<0)continue;
+                    int recorded=(unsigned)r->table<3 && L.rival_route[r->table].image;
+                    skaters[count++]=(RivalContactSkater){&r->pl,&r->contact_history,
+                        recorded ? r->travel_angles:NULL,r->started && !r->tagged && !rival_tag_holds(&L,r)};
+                }
+                enemycombat_skaters(&L.combat,skaters,count);
             }
             if(enemycombat_receive(&L.combat) && !L.gferr) {
                 if(graffiti_interrupt(&L.gf)&GRAFFITI_TAG)level_trial_event(&L,TRIAL_TAG);
@@ -6109,8 +6216,13 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 L.mtick -= 1.f / 30.f; } }
 { if (logframes < 3) { char m[8]; runtime_log_write(logfd, m, snprintf(m, 8, "C\n")); } }
             }
+            if(live_contacts && (L.mrec!=replay_record || L.campaign_error || !level_rival_contacts_live(&L,title_mode))) {
+                level_end_rival_contacts(&L);
+                break;
+            }
             if(L.mrec!=replay_record || L.campaign_error || L.ms.phase==MISSION_PHASE_EXIT)break;
             }
+            if(live_contacts)pressed=render_pressed;
             dt=render_dt;
             gfx_profile_logic(LOGIC_OTHER);
             hang_mark(HANG_CAMERA_VIEW);
@@ -6701,11 +6813,11 @@ render_bench_redraw:
         if(!scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_ENEMIES))enemycombat_draw(&L.combat,view,planes);
         gfx_profile_section(GFX_ACTORS);
         chars_world_frustum(planes);
-        if (!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS)) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl);
+        if (!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS)) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl,0);
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0;
-            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl);
+            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl,1);
             FPS_PHASE(FPS_CPU_NPC_DRAW);
             gfx_raster_scope(ISO_PEDS);
             if(show_peds)npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);

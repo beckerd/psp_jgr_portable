@@ -58,6 +58,9 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
     captures=captures or {}
     nodes=[]
     def add(name,commands,**kw):nodes.append(Node(name,commands,**kw))
+    add('rival_priority', [[sys.executable, str(Path(__file__).with_name('misc_recipes.py')),
+                           str(tree/'decompile/extracted/1ST_READ.BIN'), str(tree/'psp/rival_priority.bin')]],
+        outputs=('psp/rival_priority.bin',))
     add('source_tables',[[sys.executable,str(Path(__file__).with_name('source_data_tables.py')),'--executable',str(tree/'decompile/extracted/1ST_READ.BIN'),'--out',str(tree/'psp/src')]],outputs=('psp/src/motmap.h','psp/src/spraytab.h'))
     add('source_mixed',[[sys.executable,str(Path(__file__).with_name('source_data_mixed.py')),'--executable',str(tree/'decompile/extracted/1ST_READ.BIN'),'--afs',str(tree/'decompile/afs'),'--out',str(tree/'psp/src/generated/source_data')]])
     add('runtime_bindings',[[sys.executable,str(Path(__file__).with_name('runtime_bindings.py')),'--tree',str(tree)]])

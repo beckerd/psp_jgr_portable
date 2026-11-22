@@ -14,6 +14,7 @@ typedef struct {
     unsigned char *cache;FILE *file;
     unsigned char *cache_storage;
     struct TitleRoutePrefetch *prefetch;
+    struct TitleFlight *flight; /* populated only for taggable chase opponents */
     char path[128];
     unsigned cache_first,cache_count;
     unsigned count,character,stride,nchannels;
@@ -29,7 +30,12 @@ typedef struct {
     float water_point[3]; /* TRT3: original +54c ray result for moving rivals */
 } TitleSample;
 int title_route_load(TitleRoute *route,const char *path);
+int title_route_load_chase(TitleRoute *route,const char *path);
 void title_route_free(TitleRoute *route);
 void title_route_resume(TitleRoute *route);
+/* Same completed movement/camera/effect fields, without unpacking 20 poses. */
+int title_route_movement(TitleRoute *route,unsigned frame,TitleSample *sample);
+/* Chase handoff uses only pose-independent control, transform and camera heading. */
+int title_route_chase_movement(TitleRoute *route,unsigned frame,TitleSample *sample);
 int title_route_sample(TitleRoute *route,unsigned frame,float fraction,TitleSample *sample);
 #endif

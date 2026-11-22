@@ -87,6 +87,7 @@ static void solo_tick(Gang *g,const float *ppos,int police_attack,float (*ground
 {
     (void)police_attack;(void)ground;(void)gctx;GangMember *m=g->m;
     if(g->flags&0x20){g->active=0;return;}
+    float previous[3];memcpy(previous,g->pos,sizeof previous);
     if(g->state==4 || g->state==5)solo_consume_terrain(g);
     /* 0dffb4: body contact is consumed once, before the AI dispatch. */
     if(g->solo_contact && g->state!=5 && !(g->flags&(0x100|0x20000))){
@@ -117,8 +118,8 @@ static void solo_tick(Gang *g,const float *ppos,int police_attack,float (*ground
     memset(&m->solo.terrain,0,sizeof m->solo.terrain);
     if(!(g->flags&0x10100) && g->state==4 && g->combat && g->combat->rival_terrain)
         g->combat->rival_terrain(g->combat->context,g->pos,m->solo.pending,&m->solo.terrain);
-    if(!(g->flags&(0x10100|0x20000)) && g->state!=5 && g->combat && g->combat->rival_contact)
-        g->solo_contact=g->combat->rival_contact(g->combat->context,g);
+    if(!(g->flags&0x10100) && g->combat && g->combat->rival_contact)
+        g->solo_contact=g->combat->rival_contact(g->combat->context,g,previous);
 }
 void gang_solo_view(Gang *gangs,int count,const float view[16],int fov,float aspect)
 {

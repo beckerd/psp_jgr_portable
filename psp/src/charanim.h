@@ -384,6 +384,7 @@ void chars_environment_view(const float *view);
 void chars_final_lighting(int enabled);
 /* Scoped PLAY recovery material offset; caller restores zero after actor. */
 void chars_recovery_flash(float strength);
+void chars_damage_flash(float strength);
 void chars_spray_hud_lighting(int enabled);
 typedef struct {float direction[3],diffuse,ambient;unsigned color[2];
     int raw_direction; /* some draw tasks skip source direction normalization */

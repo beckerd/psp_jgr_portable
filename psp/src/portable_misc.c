@@ -100,6 +100,7 @@ int jgr_misc_known(const char *name)
 {
  static const char *names[]={"gamehud.bin","spraydigits.bin","tabanfx.bin","failurehud.bin","policehud.bin","finaltagmask.bin","finalcoll.bin","finalbosscoll.bin","finalcollapse.bin","garageshadow.bin","skatetrails.bin","enemyaudio.bin","rivaltag0.bin","rivaltag1.bin","rivaltag2.bin","rivaltag3.bin","rivaltag4.bin"};
  if(!name)return 0;
+ if(!strcmp(name,"rival_priority.bin"))return 1;
  if(!strcmp(name,"playershadows.bin")||!strcmp(name,"playershadowproxy.bin")||(!strncmp(name,"shadows",7)&&strlen(name)==12&&name[7]>='1'&&name[7]<='6'&&!strcmp(name+8,".bin")))return 1;
  if(jgr_hardware_known(name))return 1;
  for(unsigned i=0;i<sizeof names/sizeof names[0];i++)if(!strcmp(name,names[i]))return 1;
@@ -108,6 +109,13 @@ int jgr_misc_known(const char *name)
 int jgr_misc_convert(JgrDisc *d,const char *name,FILE *out)
 {
  if(!d||!out||!jgr_misc_known(name))return -1;
+ if(!strcmp(name,"rival_priority.bin")){
+  JgrDiscFile exe;
+  unsigned char order[20*4];
+  if(jgr_disc_find(d,"1ST_READ.BIN",&exe) ||
+     jgr_disc_read(d,&exe,0x8c182b98u-EXE_BASE,order,sizeof order))return -1;
+  return fwrite(order,1,sizeof order,out)==sizeof order?0:-1;
+ }
  if(!strcmp(name,"playershadows.bin"))return player_shadows(d,out,0);
  if(!strcmp(name,"playershadowproxy.bin"))return player_shadows(d,out,1);
  if(!strncmp(name,"shadows",7))return city_shadows(d,(unsigned)(name[7]-'0'),out);

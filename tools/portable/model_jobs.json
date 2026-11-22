@@ -2507,7 +2507,8 @@
     },
     "impactfx.jgc": {
       "specs": [
-        "impactfx:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e9a14:8c8eb8e8:lighting=1"
+        "impactfx:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e9a14:8c8eb8e8:lighting=1",
+        "TaggerImpact:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e3878:8c8eb990:lighting=1"
       ],
       "options": {
         "motions": 1,

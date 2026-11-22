@@ -569,7 +569,7 @@
     },
     {
       "path": "psp/src/char_final_vertex.inc",
-      "sha256": "45979249ea9a5b7eb867c5f26b08757057dfe00911c6093ee970868016901a96",
+      "sha256": "dae767dd57763f28b8afea11b0edbdffcdf2fc34bfdb62d2ed56ced52d671b6f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -671,13 +671,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "7a82154fc3abb518b72f0856d9cace7fb302838bb336498a50e04bf2c660a13e",
+      "sha256": "db5225fe96ceaa18e85e4e42e2d5adb41f8a469699bff1ed13380da2b2bb879c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "e696853941debad5e0482c1941a1843b11bd76d6a31baaa55a85d82c9f43a043",
+      "sha256": "38bbe44b6d43cf1b56d312e6bc81931352abc0f89f356f586c7457a5517f5aba",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1180,7 +1180,7 @@
     },
     {
       "path": "psp/src/enemycombat.h",
-      "sha256": "f6e32ba9fe648daaaebe943e8786fcdb87d713da6e321052487be7c96684de65",
+      "sha256": "7915aeb059efa90cce9e15579696ad33984e9794a1022c249456971a8b3efb9b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1840,13 +1840,13 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "03cff380fd5533e5816ee6995c62b5bce01254ed36f3a84ac040535a7afc3862",
+      "sha256": "5daabe2e5397c1abee4dfe08bbc2aeb6e7777aba13402b54754d30a2ff740b11",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gang_navigation.inc",
-      "sha256": "e98debede3d06ba0c2de4857b4cdf4d3ff1cabf228a23e2af29d0236a6b0c336",
+      "sha256": "c37334753c5c1e809c535dd74921bd7598e6720cbf3f12635e9431224aa5692c",
       "review": "Shared ground navigation: retains authored link portals, source arrival tests, bounded pursuit and braking; no decoded asset values.",
       "kind": "portable_implementation"
     },
@@ -3581,7 +3581,7 @@
     },
     {
       "path": "psp/src/player.h",
-      "sha256": "c48140c8468d0618ae7be70acd8704873910b4bc00f3a0970b49b41479ca0002",
+      "sha256": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3732,7 +3732,7 @@
     },
     {
       "path": "psp/src/poison_route.h",
-      "sha256": "f8a211283999b3a86658d4879e46fcfe1943c5439558d547509168640c6c9edd",
+      "sha256": "3794e54b5ab4ba713672c2fd4e8ae7e6b02e24a7394fe4f2c00c8e335a432b13",
       "kind": "mixed_implementation",
       "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
       "fragments": [],
@@ -3763,7 +3763,7 @@
     },
     {
       "path": "psp/src/police_grab.h",
-      "sha256": "22d61a31ed19cfefeb78d3637bd94ca9c542e52c21d280e9e38c634e2a4afdb5",
+      "sha256": "c25f6a6405f21875ea6cf797a4795a9ce284f7c46df44542e89c6dacc7a4c8a2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3858,7 +3858,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "f9c2b40c4137be4731ff300e9386e93e3ced50dd2dbde210c15343c898d99b38",
+      "sha256": "bb5f0d53e09b15d7d8f8cb3ed1e71b54f175aaaf9479d515e57ad931afb17563",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4038,7 +4038,7 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "sha256": "fe9f8d8735539e7930dacd24b58b6a4cb837781ca0105a36d6a553f99a3c0724",
+      "sha256": "c6529cd838a61eedd0e12bf443cebf88fcd93e5d51b082551c2c12f094080e02",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4189,7 +4189,7 @@
     {
       "path": "psp/src/portable_native_namespace.h",
       "kind": "portable_implementation",
-      "sha256": "830db9603f81f0a6190341aa03b2f81001cabc4139f6cb14807b55c7e4055ef4",
+      "sha256": "eb8d5262c4763c2f2651e5d505f6aa1601fcbf729633813f744118c803992146",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4590,7 +4590,7 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "sha256": "0182cfeb2eb2cec18a9fe81de806672d20b73653ae93f1084750d37e477c22a2",
+      "sha256": "7ef5a9368511b89da8758446aa4d0b8ad013b71023afc4803e4af5956b42b7a5",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files. Audited Kogane and Benten wire/pole families now apply source-record scale and Z/Y/X rotation, including distant draws. Geometry remains generated from the user disc; no coordinates or meshes are embedded."
     },
@@ -5116,7 +5116,7 @@
     },
     {
       "path": "psp/src/riot_member.inc",
-      "sha256": "477bbdf2725d4909afbd67ad2ce00e8535b5cb924f699ad21505f8b2bf1a1324",
+      "sha256": "062ee7331c4d81142ce9f32db1e6edf0829956120e147d6b0522f322265a8adf",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5137,6 +5137,18 @@
         "receipt_sha256": "b39fd5fb14bad5444900a5f52589e243e929178a85a766e140c315b1fc3c8197",
         "scope": "Byte-for-byte regeneration of this runtime blob from isolated disc/reference inputs."
       }
+    },
+    {
+      "path": "psp/src/rival_body.c",
+      "kind": "portable_implementation",
+      "review": "Checks skaters and street taggers for contact using simplified body shapes and resolves the direction of the response.",
+      "sha256": "09eed1b145fbc7f28e0fd0ddb9060ab52721fec2ba59673c4112aa3ec5b33f92"
+    },
+    {
+      "path": "psp/src/rival_body.h",
+      "kind": "portable_implementation",
+      "review": "Declares simplified skater bodies and the contact information reported to each receiver.",
+      "sha256": "d38c61716e3c6d60b2f47f1433c005ccd0a5a5b905febf89cc84447d8efe02be"
     },
     {
       "path": "psp/src/rival_counter.h",
@@ -5514,13 +5526,13 @@
     },
     {
       "path": "psp/src/skatefx.h",
-      "sha256": "b8f86fa3e633ecb1a84f80739bdd2f2f49de17f44a72fd8bcaa17c554fca8341",
+      "sha256": "58a2993f72ef1818defcb67c6e4bc2e9f83932f40c8f91dd84449c5fa0762a35",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/skatefx.inc",
-      "sha256": "eb45d12acf900dc6700baa1838b5c7450c740e0168ff97ddc95be33bf5d7838a",
+      "sha256": "281391170940c3c46026b8c83943a9ab6b43e2155b227948c7df3fbce6fa274d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5624,7 +5636,7 @@
     },
     {
       "path": "psp/src/solo_member.inc",
-      "sha256": "04c135a6e7eaa8c7d4554d1a18108d80bb491e922e84696ba04017270aebb1c5",
+      "sha256": "015c2bfdc040d1639bf2bcb0c7738ecd492993783f5fff81ea52a663d3b6cac0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8286,7 +8298,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "c3fd70beeb57852571ee45a2df15232e453736549d8657f1de2176d8d07203a3",
+      "sha256": "6c1610ec081a0926c673cc1a7948979a9d196f2378e8e839747a0268578ccfa1",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8346,7 +8358,7 @@
     },
     {
       "path": "psp/src/stage_city_sampler.inc",
-      "sha256": "6baec5e86c20456530039ba6eb51aadfdb9490487b8c91750fd85039003e128a",
+      "sha256": "783086b86e7ad753e2b091c5cf26d385081e86b76aa737a5227a059d0cc9c397",
       "kind": "portable_implementation",
       "review": "Builds a compact city sampler table at load time from UV bounds and verified bank identities. Contains no mesh or image payload."
     },
@@ -8364,13 +8376,13 @@
     },
     {
       "path": "psp/src/stage_depth_data.inc",
-      "sha256": "0f5d3de6de140990b1067544da87387fdfef92f6e947df4920b3d2ed2538b322",
+      "sha256": "8a44f76f03035e5127dd2f8a78236a9a97af506bfd70f7b40fcbbafd07eeb4e5",
       "kind": "port_numeric_calibration",
       "review": "Current-bank fingerprint-keyed bitsets generated by stage_surface_depth_assets.py. Immutable alpha batches are certified against their own model backing; identified roof strips allow at most 0.1% authored edge overhang. No source vertex or texture payload."
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
-      "sha256": "96cdbf03003b841bea8fcb9b8811dd8b0f26d4fb641029e1806b4b316fc87bb5",
+      "sha256": "5b2a0ccc052ef4582830771b4dead968836390c3be57e1e5d6935a1ffab74c2a",
       "kind": "port_numeric_calibration",
       "review": "The Benten bank fingerprint binds 52 surface corrections. The earlier 44 sign records and three train-yard strips retain their distances. Three theater poster fronts receive an additional 1.5 units, and the two halves of the bowling sign receive 1.75 units. The table stores indices, flags, counts and calibrated distances."
     },
@@ -8424,13 +8436,13 @@
     },
     {
       "path": "psp/src/stage_graffiti_backings.inc",
-      "sha256": "9b0a40f2eddf859d4cb1543003df4960308d76d4a34cfb0c44ce70cc63748815",
+      "sha256": "458522d629a200a44bf5af3ec1d388a6a1ee1e33c6fa81b638659fd563b1d15f",
       "review": "Matches existing far surfaces to graffiti support geometry in the prepared city.",
       "kind": "portable_implementation"
     },
     {
       "path": "psp/src/stage_graffiti_lod.h",
-      "sha256": "2c0484f41e506a42b6de223011f3bc91a096604176bdbe936b9e2c159599f744",
+      "sha256": "e64c927740f337033bea8a14124193fff2290e656fd7e7f7a84c7e4f66f085bf",
       "kind": "port_numeric_calibration",
       "review": "Four verified coarse-mesh rejection exceptions retain detailed graffiti backing. Asset fingerprints and object selectors gate the port correction; no mesh or texture payload."
     },
@@ -8448,7 +8460,7 @@
     },
     {
       "path": "psp/src/stage_mips.inc",
-      "sha256": "1b37d0c3bb6e2733d3886ab199f6631d867e285ba6f8faaf180c937a0e5eb4be",
+      "sha256": "ab8dd11267f4d871b16e7ecdd50c15b04778d74c33127a9296a0015f2b78d408",
       "kind": "portable_implementation",
       "review": "Loads authored city mip levels. Generates five filtered levels for the Benten Cross Ball marquee from the palette and pixels in the prepared bank."
     },
@@ -8580,7 +8592,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "c2da95ae00ad6d21a69ddb11744fbfa73efa874a6a36080989ace9bc5e0c825a",
+      "sha256": "f3231e440465e410c1feee58136e3df5cce9384d91fe2c76e5b7d628646da915",
       "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "kind": "port_numeric_calibration"
     },
@@ -8604,7 +8616,7 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "sha256": "f8e0ee0e5466e12ac44c69ed3fa7056bfd96b6f30ed971138a907af04bbe87e2",
+      "sha256": "3fbbe1e27ee0c5e686e38dbec50759cbe20a64c1dec19429e1b72b856dcf017f",
       "kind": "port_numeric_calibration",
       "review": "Port performance calibration: texture lookup keys/counts and residency priorities fitted from projected-area/draw-count samples by stage_texture_residency.py. The five canonical-subdivision geometry fingerprints have independent equivalence evidence for texture ordinals, descriptors, palettes, pixels and weights; reproducing the fit requires private telemetry. Geometry lookup keys updated for corrected wire/pole transforms after independent native/desktop parity and unchanged texture ordinal/payload verification; measured texture weights are unchanged."
     },
@@ -8918,13 +8930,13 @@
     },
     {
       "path": "psp/src/title_route.c",
-      "sha256": "99ba26bacf0bd20b0b4f9ada6782a8eff5e89d0b846c41c06a8f4af080e73bf2",
+      "sha256": "1ab67a222204719444d24b1ad0ef8e8368dc51f273663fc4ab1eb58b8d7305f1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/title_route.h",
-      "sha256": "b250a0ac494b4307bf9756d4be22366f901f858f1e280fd7b6033260f78ad4ab",
+      "sha256": "57d0c72a78b47269a47e36ff0a5323ff56c2da8e57897dcac5bd8d5e7cd2b639",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

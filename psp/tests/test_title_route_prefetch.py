@@ -14,8 +14,11 @@ class TitleRoutePrefetchTests(unittest.TestCase):
             reference = tmp / 'reference.c'
             reference.write_text('\n'.join([
                 '#define title_route_load sync_title_route_load',
+                '#define title_route_load_chase sync_title_route_load_chase',
+                '#define title_route_chase_movement sync_title_route_chase_movement',
                 '#define title_route_free sync_title_route_free',
                 '#define title_route_resume sync_title_route_resume',
+                '#define title_route_movement sync_title_route_movement',
                 '#define title_route_sample sync_title_route_sample',
                 '#include "title_route.c"', '']))
             exe = tmp / 'prefetch'

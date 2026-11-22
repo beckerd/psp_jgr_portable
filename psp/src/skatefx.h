@@ -2,6 +2,7 @@
 #define SKATEFX_H
 typedef struct { int bone; float pos[3]; } SkateAnchor;
 typedef struct { int active; float frame, matrix[16]; } SkateBurst;
+enum { TAGGER_IMPACT_FRAMES=8 };
 typedef struct {int kind;float scale,head[3];} SprayBubble;
 /* 0447f4: six-tick grow/shrink, including shrink before changing art. */
 static inline void spray_bubble_tick(SprayBubble *b,int ready,int kind,int spraying)
@@ -30,6 +31,7 @@ typedef struct {
     SkateBurst grind[2],trick[2];
     SkateBurst spray; /* 047084: original ten-frame paint mist */
     SkateBurst impact; /* 043904: 15-frame hit burst at collision anchor 18 */
+    int tagger_impact_ticks; /* 043ac0: separate 8-frame effect at the same +75c anchor */
     SprayBubble bubble;
     SkateStreak wall[2];
     /* Original tasks share the bounded 0x127..0x1b9 effect pool. This

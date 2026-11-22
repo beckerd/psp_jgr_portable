@@ -262,7 +262,7 @@ def survey(bank, sign_report):
         nearby_ids = nearby(chosen)
         same_facing = np.sum(ns[nearby_ids]*n, axis=1) > .9999
         solid = (refs[nearby_ids, 5] & 1) == 0
-        billiards = (stage, key, oi, bi, tex, flags) == (3, 0xff919a5e, 1292, 2259, 10, 8)
+        billiards = (stage, key, oi, bi, tex, flags) == (3, 0xc316e3f8, 1292, 2259, 10, 8)
         coverage_required = .995
         if billiards:
             # This single two-triangle valance has a 0.13-unit overhang.
@@ -398,11 +398,11 @@ def survey(bank, sign_report):
         if not alias:
             aliases[first] = len(records)
     posters = benten_billboards(bank, data, objects, batches, ids, refs, ts, nearby,
-                                groups, visibility, touched) if stage == 3 and key == 0xff919a5e else []
+                                groups, visibility, touched) if stage == 3 and key == 0xc316e3f8 else []
     records.extend([p['object'], p['batch'], p['triangles'][0]*3, p['vertex'], 0, p['flags'], p['offset']]
                    for p in posters)
     tracks = benten_track_strips(objects, batches, ids, refs, ts, nearby, groups, visibility) if (
-        stage == 3 and key == 0xff919a5e) else []
+        stage == 3 and key == 0xc316e3f8) else []
     records.extend([p['object'], p['batch'], 0, 0, 0, p['flags'], p['offset']] for p in tracks)
     return dict(stage=stage, key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET, track_strips=tracks, billboards=posters,
                 candidates=len(candidates), records=records, panels=panels, rejected=rejected)

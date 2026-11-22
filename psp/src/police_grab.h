@@ -6,11 +6,13 @@
 typedef struct { uint32_t owner[3],seen[3],epoch; } PoliceGrips;
 static inline int police_grip_count(const PoliceGrips *p)
 {return !!p->owner[0]+!!p->owner[1]+!!p->owner[2];}
-static inline int police_grip_allowed(int state,int trick)
+static inline int police_pursuit_allowed(int state,int trick)
 {
-    /* 06e238, with 078a84's additional state-9 exclusion. */
-    switch(state){case 2:return !trick;case 3:case 4:case 7:case 8:case 9:case 10:case 11:return 0;default:return 1;}
+    /* 06e238 gates squad engagement on player state and aerial tricks. */
+    switch(state){case 2:return !trick;case 3:case 4:case 7:case 8:case 10:case 11:return 0;default:return 1;}
 }
+static inline int police_grip_allowed(int state,int trick)
+{return state!=9 && police_pursuit_allowed(state,trick);} /* 078a84 */
 static inline int police_grip_claim(PoliceGrips *p,uint32_t token)
 {
     if(!p || !token)return -1;

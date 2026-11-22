@@ -500,9 +500,12 @@ static void placement_matrices(Stage *s,const Placement *p,double matrix[16],dou
   * overhead wires and their utility poles, in both near and far draws. */
  unsigned powerline=p->category==1&&((s->stage==2&&((p->pid>=23&&p->pid<=27)||p->pid==70))||
                                     (s->stage==3&&(p->pid==7||p->pid==95)));
- static const unsigned benten[]={7,8,9,22,23,24,25,30,49,59,72,73,74,86};unsigned changed=roof||powerline;
+ /* 0486e0..048706: the red light strings use the placement's Z/Y/X angles and scale. */
+ unsigned light_string=s->stage==3&&p->category==3&&p->pid==1;
+ unsigned scaled=roof||powerline||light_string;
+ static const unsigned benten[]={7,8,9,22,23,24,25,30,49,59,72,73,74,86};unsigned changed=scaled;
  if(s->stage==3&&p->category==2)for(unsigned i=0;i<sizeof benten/sizeof benten[0];i++)changed|=p->pid==benten[i];
- placed(matrix,p,s->stage==1||changed,roof||powerline);s->post=NULL;s->lighting=NULL;s->roof_keys=roof;
+ placed(matrix,p,s->stage==1||changed,scaled);s->post=NULL;s->lighting=NULL;s->roof_keys=roof;
  if(changed){double old[16],inverse[16];placed(old,p,0,0);jgr_model_inverse(inverse,matrix);jgr_model_multiply(light,old,inverse);s->lighting=light;}
  if(roof&&special){double old[16],inverse[16];placed(old,p,0,0);jgr_model_inverse(inverse,old);jgr_model_multiply(post,matrix,inverse);memcpy(matrix,old,sizeof old);s->post=post;jgr_model_identity(light);}
 }

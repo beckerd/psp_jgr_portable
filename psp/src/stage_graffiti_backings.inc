@@ -32,7 +32,7 @@ int stage_apply_graffiti_backings(Stage *s)
     unsigned stage=source_render.h->stage;
     const StageVisibilityHeader *visibility=(const void *)visibility_arena;
     if(!((stage==1 && visibility->key==0x9a04d69cu) ||
-         (stage==3 && visibility->key==0xff919a5eu)))return 0;
+         (stage==3 && visibility->key==0xc316e3f8u)))return 0;
     unsigned first=stage==1 ? 927:236,second=stage==1 ? 942:251;
     if(stage_graffiti_lod_slot(stage,source_render.h->key,first)!=0 ||
        stage_graffiti_lod_slot(stage,source_render.h->key,second)!=1)return 0;

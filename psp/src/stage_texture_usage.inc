@@ -12,6 +12,7 @@ static const StageTextureUsage stage_texture_usage[]={
     {0xcc6c6791u,253,stage_texture_weight_1},
     {0xd7ce59d8u,255,stage_texture_weight_2},
     {0xf543dfb7u,262,stage_texture_weight_3},
+    {0xe9eefc31u,262,stage_texture_weight_3}, /* Benten light placements retain the same textures and draws. */
     {0x6f21f855u,166,stage_texture_weight_5},
     {0xebacff10u,130,stage_texture_weight_6},
     {0xafd66757u,130,stage_texture_weight_6}, /* fixed source lighting; same textures and draws */

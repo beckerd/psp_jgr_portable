@@ -114,7 +114,9 @@ static void riot_unlink(Gang *g)
 static void riot_target(Gang *g)
 {
     Gang *p=g->formation_lead;if(!p)return;
-    float tail=(p->kind==3 || p->kind==9 || p->kind==25)?(p->nmem<3?7.f:p->nmem==3?8.f:33.f):(p->nmem<3?15.f:33.f); /* table 1b76e0, vector after the members */
+    /* The extra vector following the member slots is the next squad's target. */
+    float tail=p->kind==0 || p->kind==4 ? (p->nmem<3?15.f:33.f):
+        (p->nmem<3?7.f:p->nmem==3?8.f:33.f);
     g->target[0]=p->pos[0]-tail*p->dir[0];g->target[1]=p->pos[1];
     g->target[2]=p->pos[2]-tail*p->dir[2];g->target_player=0;
 }
@@ -122,11 +124,12 @@ static void riot_join(Gang *g,const float *player)
 {
     /* 072538 joins only free same-family leaders in the same graph node.
        The one closer to the player leads; append to its existing tail. */
-    if(g->formation_lead || !g->combat || g->node<0)return;
+    /* The original 070918 group registry excludes the 0x17 Bomb variant. */
+    if(g->kind==23 || g->formation_lead || !g->combat || g->node<0)return;
     Gang *pool=g->combat->formation_groups;
     for(int i=0;pool && i<g->combat->formation_group_count;i++) {
         Gang *p=pool+i;
-        if(p==g || !p->active || p->type!=g->type || (p->flags&0x3001b) ||
+        if(p==g || !p->active || p->mode!=g->mode || p->type!=g->type || (p->flags&0x3003b) ||
            p->formation_lead || p->graph!=g->graph || p->node!=g->node)continue;
         float a=0,b=0;for(int j=0;j<3;j++){a+=(g->pos[j]-player[j])*(g->pos[j]-player[j]);b+=(p->pos[j]-player[j])*(p->pos[j]-player[j]);}
         Gang *lead=a>b?p:g,*tail=a>b?g:p;

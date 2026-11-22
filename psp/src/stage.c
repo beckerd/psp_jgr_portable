@@ -360,7 +360,7 @@ static int stage_city_blend_dst(const Stage *s,const JgsBatch *b)
         case 0xcc6c6791u:
             if(b->tex==1 && b->flags==9)return GU_FIX;
             break;
-        case 0xf543dfb7u:
+        case 0xe9eefc31u:
             if(b->tex==8 || b->tex==35 || b->tex==126)return GU_FIX;
             if(b->tex==1 || b->tex==52 || (b->tex==108 && b->flags==9))return GU_DST_ALPHA;
             break;

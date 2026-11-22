@@ -46,7 +46,7 @@ static void pursuit(void)
 }
 static void path(void)
 {
-    const int families[]={3,4,6,9,25};
+    const int families[]={0,3,4,5,6,9,23,25};
     for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
         Gang g=group(families[i]);g.state=4;memcpy(g.target,nodes[2].pos,12);
         assert(plan_route(&g,&routes)==1 && g.npath==2);float pt[3];route_point(&g,pt);
@@ -66,7 +66,7 @@ static void path(void)
 }
 static void graph_exit(void)
 {
-    const int families[]={3,4,6,9,25,21};
+    const int families[]={0,3,4,5,6,9,21,23,25};
     for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
         Gang g=group(families[i]);g.state=4;g.npath=2;g.pathi=1;g.speed=2;
         gang_player_graph(&g,NULL);

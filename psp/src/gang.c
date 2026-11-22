@@ -1967,6 +1967,58 @@ static void formation_leader_floor(Gang *g,const float before[3],
     g->floor_initialized=1;
 }
 
+enum { ROUTE_PENDING=1, ROUTE_FLOOR=2, ROUTE_WALL=4 };
+
+static void formation_publish_stride(Gang *g)
+{
+    /* 072618 consumes the preceding 07283c segment before dispatching AI. */
+    unsigned flags=g->route_stride.flags;
+    if(!flags)return;
+    g->route_stride.flags=0;
+    if(g->speed==0 && g->vy==0)return;
+    const float *next=g->route_stride.next;
+    g->flags&=~0x200;
+    if(flags&ROUTE_WALL)g->flags|=0x200;
+    if(flags&ROUTE_FLOOR) {
+        float dx=next[0]-g->pos[0],dz=next[2]-g->pos[2];
+        if(fabsf(dx)>=.1f || fabsf(dz)>=.1f) {
+            int yaw=(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f);
+            yaw=heli_turn(yaw,heli_atan(dx,dz),(int)g->par[P_MAXTURN]);
+            g->dir[0]=heli_sin(yaw);g->dir[2]=heli_cos(yaw);
+        }
+        g->vy=next[1]-g->pos[1];
+        g->flags&=~0x80;
+    } else {
+        g->vy=fmaxf(-g->par[18],fminf(0.f,g->vy)-g->par[17]);
+        g->flags|=0x80;
+    }
+    memcpy(g->pos,next,sizeof g->pos);
+}
+
+static void formation_queue_stride(Gang *g,const float before[3],const float heading[3])
+{
+    /* 07283c always submits +3 to -1, including while the squad attacks. */
+    if(g->speed!=0 || g->vy!=0) {
+        RivalTerrain h;
+        g->combat->police_terrain(g->combat->context,before,g->pos,0,&h);
+        float *next=g->route_stride.next;
+        memcpy(next,g->pos,sizeof g->pos);
+        g->route_stride.flags=ROUTE_PENDING;
+        if(h.hit) {
+            next[0]=h.point[0];next[2]=h.point[2];
+            if(h.wall) {
+                for(int i=0;i<3;i++)next[i]+=h.normal[i];
+                memcpy(g->route_stride.normal,h.normal,sizeof h.normal);
+                g->route_stride.flags|=ROUTE_WALL;
+            }
+        }
+        if(h.floor){next[1]=h.height;g->route_stride.flags|=ROUTE_FLOOR;}
+    }
+    /* Child formation slots and subsequent squads see the published root. */
+    memcpy(g->pos,before,sizeof g->pos);
+    memcpy(g->dir,heading,sizeof g->dir);
+}
+
 #include "police_member.inc"
 #include "kairiki_leader.inc"
 
@@ -1982,11 +2034,40 @@ static void formation_leader_approach(Gang *g,float distance,float player_speed)
     } else {g->route_brake=p[12];accelerate(g,p[g->flags&2?4:3]);}
     follow_target(g);
 }
-static void dog_begin_attack(Gang *g)
+static void formation_begin_attack(Gang *g)
 {
+    g->state=7;
+    g->flags|=2;
+    if(g->kind!=2 && !gang_police_pursuit(g))return;
     GangCombat *c=g->combat;if(!c)return;
+    /* 072a08: only a head-on approach selects the scattered attack. */
     float dot=-(g->dir[0]*c->player_direction[0]+g->dir[2]*c->player_direction[2]);
     if(dot>cosf(0x1555*0.000095873799242853f))g->flags|=0x800;
+}
+
+static void formation_detach(Gang *g)
+{
+    if(g->formation_lead)riot_unlink(g);
+    if(g->formation_next)riot_unlink(g->formation_next);
+}
+
+int gang_compact(Gang *groups,int count)
+{
+    /* Formation links survive between ticks, unlike combat's borrowed owners.
+       Detach retired squads before any of their slots can be overwritten. */
+    for(int i=0;i<count;i++)
+        if(!groups[i].active)formation_detach(groups+i);
+    int live=0;
+    for(int i=0;i<count;i++) {
+        Gang *src=groups+i;
+        if(!src->active)continue;
+        Gang *dst=groups+live++;
+        if(dst==src)continue;
+        *dst=*src;
+        if(dst->formation_lead)dst->formation_lead->formation_next=dst;
+        if(dst->formation_next)dst->formation_next->formation_lead=dst;
+    }
+    return live;
 }
 
 /* Mine entries borrow the checked GRP1 image for the lifetime of the level.
@@ -2017,8 +2098,9 @@ static void mines_tick(Gang *g,const float *player)
 void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspeed, int player_off_graph, int police_attack, float (*ground)(void *, float, float, float), void *gctx)
 {
     if (!g->active) return;
+    if(g->pending_strides)police_publish_strides(g);
     GANG_COST_ROOT(cost,g->kind,g->mode,g->nmem);
-    if(g->flags&0x20){if((g->kind==3 || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25)){riot_unlink(g);if(g->formation_next)riot_unlink(g->formation_next);}g->active=0;return;} /* 070ba4, before this group's child AI */
+    if(g->flags&0x20){formation_detach(g);g->active=0;return;} /* 070ba4, before this group's child AI */
     if(g->mode==1 && !g->tagged){g->arrow_frame+=1.f;if(g->arrow_frame>=120.f)g->arrow_frame-=120.f;}
     g_wall_ctx = gctx;
     { int trig_now = 0; (void)trig_now; }
@@ -2032,15 +2114,32 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if (g->mode == 8) { tank_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 9) { taban_tick(g, G, area, ppos, pspeed, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if(g->mode==10){mines_tick(g,ppos);return;}
+    int route_terrain=gang_police_pursuit(g) && g->combat && g->combat->police_terrain;
+    float leader_heading[3];
+    if(route_terrain) {
+        formation_publish_stride(g);
+        memcpy(leader_heading,g->dir,sizeof leader_heading);
+        /* Only direct approach (0720dc) and off-graph recovery (0723bc)
+           deflect their proposed heading along the reported wall. */
+        if((g->flags&0x200) && (g->state==5 || g->state==6 ||
+           (g->state==7 && !(g->flags&8)) || g->state==9)) {
+            int angles[3]={0,(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f),0};
+            solo_wall_turn(angles,g->route_stride.normal,1);
+            g->dir[0]=heli_sin(angles[1]);g->dir[2]=heli_cos(angles[1]);
+        }
+    }
     float leader_before[3];memcpy(leader_before,g->pos,12);
     const float *par = g->par; float dpx = ppos[0] - g->pos[0], dpz = ppos[2] - g->pos[2]; float pdist = sqrtf(dpx * dpx + dpz * dpz);
     if(g->kind==6)kairiki_leader_tick(g,G,ppos,pspeed,player_off_graph,police_attack);
     else {
-    if((g->kind==3 || g->kind==9 || g->kind==25) && (g->flags&0x10) && g->state<10){
+    int pursuit=gang_police_pursuit(g),routed=formation_route(g);
+    int may_engage=!pursuit || !g->combat || !g->combat->pursuit_blocked;
+    if((pursuit || g->kind==9 || g->kind==25) && (g->flags&0x10) && g->state<10){
         for(int i=0;i<g->nmem;i++)g->m[i].flags|=0x10;
+        if(pursuit)formation_detach(g);
         g->state=10;
     }
-    if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25) && g->formation_lead)riot_target(g);
+    if(routed && g->formation_lead && !(pursuit && g->state==6))riot_target(g);
     if (g->target_player) memcpy(g->target, ppos, 12);
     switch (g->state) {
     case 0: g->target_player = 1; g->flags |= 0x101; g->cnt = 0; g->timer = 0; g->route_brake=par[12]; g->state = 1; break;
@@ -2057,51 +2156,86 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
         break; }
     case 3: {  /* FUN_8c07178c */
         g->timer = 0;
-        if (player_off_graph) {decelerate(g);if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25) || g->type==3 || g->kind==5 || g->kind==23)break;}   /* 0x8c1b4d9c < 0: 07178c returns after braking */
+        if (player_off_graph) {decelerate(g);if(routed || g->type==3)break;}   /* 07178c returns after braking */
         g->node = graph_node_at(g->graph, g->pos);
         if (g->node >= 0) memcpy(g->lastnode,g->pos,12); /* 071f40: last valid position */
         if (g->node < 0) {
             int n2 = graph_node_at(g->graph, g->lastnode);
             if (n2 < 0) decelerate(g);
-            else { memcpy(g->target, g->graph->nodes[n2].pos, 12); g->target_player = 0; g->state = 6; }
+            else {
+                memcpy(g->target,g->graph->nodes[n2].pos,12);
+                if(pursuit)g->npath=g->pathi=0; /* 0723bc heads straight to the recovery node. */
+                g->target_player=0;g->state=6;
+            }
         } else { int r = plan_route(g, G); g->state = r == 0 ? 5 : 4; }   /* FUN_8c06e36c: same node -> approach directly (5), else travel the path (4) */
         break; }
-    case 4:   /* FUN_8c071890 patrol / chase check */
-        if (!player_off_graph && pdist < par[P_RANGE]) { g->state = 7; g->flags |= 2; g->target_player = 1;if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25))riot_unlink(g);if(g->kind==2)dog_begin_attack(g); break; }
-        if (++g->timer > (int)par[P_CHASECHK]) g->state = 3;
-        if (!follow_target(g)) { decelerate(g); g->state = 3; } else {accelerate(g, par[P_MAXSPD]);if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25)){riot_join(g,ppos);if(!g->formation_lead)g->cnt++;}}
-        break;
-    case 5:   /* FUN_8c0719f4 approach: speed law FUN_8c0720dc toward the target */
-        if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25)) {
-            riot_join(g,ppos);riot_target(g);if(!g->formation_lead)g->cnt++;
-            float distance=riot_approach(g,pspeed);
+    case 4: { /* 071890: a squad on a route checks the full distance to the player. */
+        float dy=pursuit?ppos[1]-g->pos[1]:0;
+        if (!player_off_graph && may_engage && dpx*dpx+dy*dy+dpz*dpz < par[P_RANGE]*par[P_RANGE]) {
+            formation_begin_attack(g);
+            g->target_player=1;
+            if(routed && g->formation_lead)riot_unlink(g);
+            break;
+        }
+        int old_timer=g->timer++;
+        if ((pursuit?old_timer:g->timer) > (int)par[P_CHASECHK]) g->state = 3;
+        if ((pursuit && !g->npath) || !follow_target(g)) { decelerate(g); g->state = 3; }
+        else {
+            accelerate(g,par[P_MAXSPD]);
+            if(routed && !g->formation_lead){g->cnt++;riot_join(g,ppos);}
+        }
+        break; }
+    case 5: { /* 0719f4: 0720dc returns the distance remaining after advancing. */
+        float distance=pdist;
+        if(routed) {
+            if(!g->formation_lead){riot_join(g,ppos);g->cnt++;}
+            riot_target(g);
+            distance=riot_approach(g,pspeed);
             if(distance<0 || graph_node_at(g->graph,g->target)!=g->node){g->state=3;g->flags&=~0x40;break;}
             if(g->formation_lead) {
                 if(distance<=par[9])g->flags|=0x40;else g->flags&=~0x40;
                 break;
             }
-        } else if(g->kind==2 || g->type==3 || g->type==7 || g->kind==5 || g->kind==23)formation_leader_approach(g,pdist,pspeed);else {accelerate(g, par[P_CHASESPD]); follow_target(g);}
-        if (pdist-g->speed*((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25)) < par[P_RANGE]) { g->state = 7; g->flags |= 2;if(g->kind==2)dog_begin_attack(g); }
-        if (graph_node_at(g->graph, g->pos) < 0) g->state = 3;
-        break;
+        } else if(g->kind==2 || g->type==3 || g->type==7)formation_leader_approach(g,pdist,pspeed);
+        else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
+        if (may_engage && (pursuit?distance<=par[P_RANGE]:distance<par[P_RANGE]))formation_begin_attack(g);
+        if (!routed && graph_node_at(g->graph,g->pos)<0)g->state=3;
+        break; }
     case 6:   /* FUN_8c071b4c go to node */
-        accelerate(g, par[P_MAXSPD]); follow_target(g);
+        accelerate(g,par[P_MAXSPD]);
+        if(pursuit)accelerate(g,par[P_MAXSPD]); /* 0723bc also accelerates before stepping. */
+        follow_target(g);
         if (graph_node_at(g->graph, g->pos) >= 0) { g->state = 3; g->target_player = 1; }
         break;
     case 7:   /* FUN_8c071bc8 chase */
-        if(formation_route(g) && (!(g->flags&2) || police_attack)) {g->flags&=~2;g->state=8;break;}
-        g->flags |= 0x20000; g->target_player = (g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25) && g->formation_lead?0:1;
-        if((g->kind==3 || g->kind==4 || g->kind==9 || g->kind==25)){if(!(g->flags&8))riot_approach(g,pspeed);}
-        else if((g->kind!=0 && g->kind!=2 && g->type!=3 && g->type!=7 && g->kind!=5 && g->kind!=23) || !(g->flags&8)){if(g->kind==2 || g->type==3 || g->type==7 || g->kind==5 || g->kind==23)formation_leader_approach(g,pdist,pspeed);else {accelerate(g, par[P_CHASESPD]); follow_target(g);}}
+        if(routed && (!(g->flags&2) || police_attack)) {g->flags&=~2;g->state=8;break;}
+        g->flags|=0x20000;g->target_player=!(routed && g->formation_lead);
+        if(routed){if(!(g->flags&8))riot_approach(g,pspeed);}
+        else if(g->kind==2 || g->type==3 || g->type==7){if(!(g->flags&8))formation_leader_approach(g,pdist,pspeed);}
+        else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
         if (!(g->flags & 2) || police_attack) { g->flags &= ~2; g->state = 8; }
         break;
     case 8: g->cnt = 0; g->flags &= ~0x20801; g->state = 3; break;
-    case 9: if(formation_route(g))riot_approach(g,pspeed);if (++g->cnt > (int)par[P_REGROUP]) { g->flags &= ~0x10000; g->cnt = 0; g->state = g->saved; } break;
+    case 9:
+        if(routed)riot_approach(g,pspeed);
+        if(pursuit && g->formation_lead) {
+            if(g->formation_lead->flags&0x10000)break;
+        } else if(++g->cnt <= (int)par[P_REGROUP])break;
+        g->flags&=~0x10000;g->cnt=0;g->state=g->saved;break;
     case 10:
-        if(g->kind!=3 && g->kind!=9 && g->kind!=25)g->flags|=0x20;
+        if(!pursuit && g->kind!=9 && g->kind!=25)g->flags|=0x20;
         else if(!plan_departure(g,G,ppos))g->flags|=0x20;
         g->state=11;break;
-    case 11: accelerate(g, par[P_MAXSPD] * 2.f); if (!follow_target(g)) { g->speed = 0.f; g->active = 0; } break;
+    case 11: { /* 071e38: withdrawing squads accelerate twice as quickly. */
+        float limit=par[P_MAXSPD]*2.f;
+        if(pursuit) {
+            if(g->speed<limit)g->speed=fminf(limit,g->speed+2.f*par[P_ACC]);
+        } else accelerate(g,limit);
+        if((pursuit && !g->npath) || !follow_target(g)) {
+            formation_detach(g);g->speed=0;
+            if(pursuit)g->flags|=0x20;else g->active=0;
+        }
+        break; }
     default: g->state = 3; break;
     }
     if(formation_route(g) && (g->state==4 || g->state==5) &&
@@ -2109,15 +2243,19 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
         g->flags|=0x10000;g->saved=g->state;g->state=9;g->cnt=0;
     }
     }
+    if(route_terrain)formation_queue_stride(g,leader_before,leader_heading);
     if (g->state != g->log_state) { printf("gang%d: state %d->%d pos %.0f,%.0f,%.0f spd %.2f node %d path %d/%d pdist %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->speed, g->node, g->pathi, g->npath, pdist); g->log_state = g->state; }
     if(gang_source_member(g)) {
         if(g->kind==9 || g->kind==25)fire_attack_tick(g,player_off_graph,police_attack);
         else if(g->kind==6){}
         else if(g->kind==4)riot_attack_tick(g,police_attack);
         else if(g->type==7)para_attack_tick(g,pdist,player_off_graph,police_attack);else police_attack_tick(g,pdist,player_off_graph,police_attack);
-        police_separate(g);
+        police_separate(g,ppos);
         for(int i=0;i<g->nmem;i++)police_member_tick(g,g->m+i,ppos,ground,gctx);
-        formation_leader_floor(g,leader_before,ground,gctx);
+        /* Later squads see where these members actually landed or chased. */
+        if(g->combat && g->combat->crowd_first && police_crowd_group(g))
+            police_crowd_bounds(g,ppos);
+        if(!route_terrain)formation_leader_floor(g,leader_before,ground,gctx);
         return;
     }
     formation_member_entry_tick(g);

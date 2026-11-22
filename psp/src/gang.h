@@ -34,17 +34,19 @@ typedef struct GangCombat {
     int (*contact)(void *,const float *,const float *,float,int);
     void (*electric)(void *,const void *);
     PoliceGrips *grips;
-    int grip_eligible,grip_anchors_valid;float grip_anchors[3][3];
+    int grip_eligible,grip_anchors_valid,pursuit_blocked;float grip_anchors[3][3];
     int (*police_contact)(void *,const void *,SourceActorContact *);
     int (*sniper_contact)(void *,const void *);
     int (*beam_contact)(void *,const float *,const float *,float);
-    int (*rival_contact)(void *,const void *);
+    int (*rival_contact)(void *,const void *,const float previous[3]);
     void (*rival_terrain)(void *,const float *,const float *,RivalTerrain *);
+    void (*police_terrain)(void *,const float *,const float *,unsigned,RivalTerrain *);
     int (*police_obstacle)(void *,const float *,const float *,float *);
     int (*dog_obstacle)(void *,const float *,const float *,float *);
     int (*police_floor)(void *,const float *,const float *,unsigned,float *);
     void (*police_aim)(void *,int,float *);
     void *formation_groups;int formation_group_count; /* borrowed pool for 0742a0 arbitration */
+    struct Gang *crowd_first; /* mobile police/agent squads, rebuilt after pool compaction */
     const void *dog_attacking_group;
     const void *police_attacking_group; /* borrowed only for this world tick */
     float target[3],velocity[3],history[30][3],player_direction[3];
@@ -73,7 +75,11 @@ typedef struct {
     union { struct {
         unsigned token;int slot,jumps,player_state,old_anim,old_motion,turn_wait,grounded;
         float near,vy,distance,blend,gait,old_frame,previous[3],recoil[3];
-        int dog,para,riot,killer,bomb,fire,kairiki,pace_end,pace_yaw,head;float pace_origin[3];
+        int dog,para,riot,killer,bomb,fire,kairiki;
+        union {
+            struct {int pace_end,pace_yaw,head;float pace_origin[3];};
+            struct {float next_feet[3],last_wall[3];unsigned char wall_choice;};
+        };
         union {
             struct {float walk_frame,pose_frame,gas_pose_frame;}; /* Kidoutai gait/throw clocks */
             EnemyHandFlames flames; /* Bomb-B children, no larger actor pool */
@@ -105,14 +111,22 @@ typedef struct {
        and aim/body turn ramps +0x104/+0x170 (FUN_8c0a181c). */
     int state, anim, overlay, secondary_anim, timer;
     float secondary_frame;
-    EnemyGun gun;
+    union {
+        EnemyGun gun;
+        struct {float vy,wall_normal[3];} dive; /* 075328, unarmed pursuit members */
+    };
     float speed;
     int aim, aim_step, turn_step;
     float pitch,roll,visual_yaw; /* source +78/+80/+a4 (Rocket +f0/+f8); radians at renderer boundary */
 } GangMember;   /* 0x278 skater: +0x3c flags, formation offset, pose */
 typedef struct Gang {
     struct Gang *formation_lead,*formation_next; /* original route group +ec/+f0 */
+    struct Gang *crowd_next;
+    unsigned crowd_members; /* registered member bits, with their combined XZ bounds */
+    unsigned pending_strides; /* resolved feet to publish before the next group update */
+    float crowd_min_x,crowd_max_x,crowd_min_z,crowd_max_z;
     int floor_initialized; /* route proxy: perform initial placement once */
+    struct {float next[3],normal[3];unsigned flags;} route_stride; /* 07283c leader floor result */
     int active, kind, type;             /* record kind (character bank) / record type (4 or 0x17: parameter block) */
     unsigned char solo_skin,solo_departed; /* ENEMY spawn +18, model switch at 0dfe5e */
     int solo_contact,solo_drops; /* previous body pass / pending 0e0580 emission */
@@ -196,6 +210,8 @@ void gang_spawn_taban(Gang *g, const float *pos, float yaw, const GGraph *graph,
 void gang_spawn_mines(Gang *,const unsigned char *,unsigned);
 void gang_backtag(Gang *g, const float *ppos, float pyaw, int spray_pressed);   /* R presses close behind a mode-1 skater (0x1d per press, done at 0x120) */
 int gang_take_legacy_tag(Gang *g); /* one-shot shell tally; not original graffiti-object completion */
+void gang_crowd_begin(GangCombat *combat,Gang *groups,int count,const float player[3]);
+int gang_compact(Gang *groups,int count);
 void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspeed, int player_off_graph, int police_attack, float (*ground)(void *, float, float, float), void *gctx);
 extern int (*gang_wall)(void *ctx, const float *from, const float *to);   /* optional: 1 when the segment hits a collider (FUN_8c06df9c avoidance stand-in) */
 /* 0b648c adapter: queue result is consumed by the NEXT helicopter update.
@@ -212,12 +228,15 @@ int gang_graffiti_arrow(const Gang *,const GangMember *); /* -1 absent, 0 green,
 /* Families with the original per-member controller and channel poses. */
 static inline int gang_source_member(const Gang *g)
 {return g->kind==6 || g->kind==9 || g->kind==25 || g->kind==5 || g->kind==23 || g->kind==0 || g->kind==2 || g->kind==3 || g->kind==29 || g->kind==4 || g->type==7;}
+/* Mobile Keikan, suited agents and both troopers from the Bomb family. */
+static inline int gang_police_pursuit(const Gang *g)
+{return g->mode==0 && (g->kind==0 || g->kind==3 || g->kind==5 || g->kind==23);}
 int gang_taban_motion(const Gang *);
 int gang_taban_gait_motion(void);
 /* Taban/Kidoutai consult the live player graph, not their spawn graph. */
 static inline void gang_player_graph(Gang *g,const GGraph *current)
 {
-    int routed=g->kind==3 || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21;
+    int routed=gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21;
     if(routed && current!=g->graph) {
         /* The source stores linked routes; our route stores node indices.
            Invalidate them when the player crosses into another graph. */

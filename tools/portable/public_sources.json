@@ -416,7 +416,7 @@
     },
     {
       "path": "decompile/tools/hud_polish_assets.py",
-      "sha256": "47d83d24477c07a33308aabf6c0b6f6a9dec5faa1f978658068a9be1c42c7341",
+      "sha256": "bc520be646be36afb1ee7c105a5ac73991783b15ddc264bae69a6b8ca0405f7e",
       "review": "Extracts finish and vehicle-impact HUD models and motions."
     },
     {
@@ -885,7 +885,7 @@
     },
     {
       "path": "decompile/tools/stage_render_assets.py",
-      "sha256": "87b4bab27e322b44adf03520a388b0da93d4a4de78239177a89d330b1d5fe86e",
+      "sha256": "9584955a22e246f71f5ff931b3d6015bfd0b29ab1fb1d9fdd12c62884018ca0a",
       "review": "Extracts sector ownership and distant geometry for stage rendering."
     },
     {
@@ -1037,9 +1037,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "f3a68553dfd001e7e44526bd4b58c6431ed03203bd2539d078447818b5f2f11c",
+      "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 582999
+      "bytes": 589800
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1120,7 +1120,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "c3fd70beeb57852571ee45a2df15232e453736549d8657f1de2176d8d07203a3",
+      "sha256": "6c1610ec081a0926c673cc1a7948979a9d196f2378e8e839747a0268578ccfa1",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
       "bytes": 128659
     },
@@ -1131,7 +1131,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "c2da95ae00ad6d21a69ddb11744fbfa73efa874a6a36080989ace9bc5e0c825a",
+      "sha256": "f3231e440465e410c1feee58136e3df5cce9384d91fe2c76e5b7d628646da915",
       "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "bytes": 40449
     },
@@ -1247,7 +1247,7 @@
     },
     {
       "path": "psp/tests/gang_navigation.c",
-      "sha256": "100e71e3816e7d3c617118603dcabad5e2a1b81a4595d1c52c58c56629c4054e",
+      "sha256": "4fa29f387c03c755bf70bc103c247618bfb22153e4d0c0664358f4bda4ba4aaa",
       "review": "Synthetic navigation regressions against production helpers; no game data. Covers pursuit stopping, graph exits and re-entry, authored portals and removal of artificial wall steering."
     },
     {
@@ -1361,6 +1361,16 @@
       "review": "Synthetic police-arrow endpoint rounding and finite-matrix regression; no original game coordinates or asset payload."
     },
     {
+      "path": "psp/tests/police_crowd.c",
+      "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
+      "sha256": "3760500f6355850fd85b3061ea32b303081e097b40f1eba3b675cbafa2b3cb35"
+    },
+    {
+      "path": "psp/tests/police_pursuit.c",
+      "review": "Exercises squad approach, member acceleration, withdrawal, head-on jumps and formation lifetime with synthetic input through the game controller.",
+      "sha256": "7e44b508c90575edf689ac427dfda98bb92842b60a00cec3e5d1433f2062249d"
+    },
+    {
       "path": "psp/tests/portable_assets_bridge.c",
       "sha256": "47719dfe0d62db02ebbe95260fda59efcb03122e4b59b1e4310090956a3f5693",
       "review": "Host bridge exposing portable asset validation and path handling to tests."
@@ -1429,6 +1439,11 @@
       "path": "psp/tests/replay_pack_sanitize.c",
       "sha256": "a31377bd81413e07f88aee717cfd31902279cab9a0f8ee0bef02ddc847c8139b",
       "review": "Synthetic sanitizer harness for replay serialization bounds and buffer handling."
+    },
+    {
+      "path": "psp/tests/rival_contact.c",
+      "review": "Exercises skater and tagger contact volumes, hit directions, cooldowns, and movement responses.",
+      "sha256": "18ceb121f5c374bc511f4ff3489e06fad2d427c677e9a1a75737944fcf7651b4"
     },
     {
       "path": "psp/tests/roster_animations.c",
@@ -1540,6 +1555,11 @@
       "review": "Host compatibility declarations for PSP kernel interfaces."
     },
     {
+      "path": "psp/tests/tagged_grind.c",
+      "review": "Exercises live chase movement after a tag using the prepared Benten route, rail geometry and original controller inputs.",
+      "sha256": "a0afccbd1ee60e1dbd8d9b9679acfbbb8ce0f6a083ca32aaa2fbe58d450ddea8"
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
@@ -1645,6 +1665,11 @@
       "review": "Synthetic police-arrow endpoint rounding and finite-matrix regression; no original game coordinates or asset payload."
     },
     {
+      "path": "psp/tests/test_police_crowd.py",
+      "review": "Builds and runs the police and agent spacing regression with the production group controller.",
+      "sha256": "5371d15ac3de83cecc16931d0ef836ec11de08dd600dcb326726e53d7135aaa7"
+    },
+    {
       "path": "psp/tests/test_portable_assets.py",
       "sha256": "d05d857ba7e9f8510f995f1a773ecd31cdb6426c096766d28025f704e610a6ef",
       "review": "Tests portable asset validation, startup, path routing, external saves, metadata preservation, and firmware-service failures or missing hash outputs."
@@ -1659,6 +1684,11 @@
       "sha256": "08f46de064c7ac24a0b061f31db6121eef0637cca88f71c7b4c1674dbbb39585",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
       "bytes": 30277
+    },
+    {
+      "path": "psp/tests/test_rival_contact.py",
+      "review": "Compiles and runs the skater-to-skater and street tagger contact regression checks.",
+      "sha256": "5fdc286353b8a13e1f48fc28c1fa702fb1c4ba1f8819e13435d542ce92a30453"
     },
     {
       "path": "psp/tests/test_roster_animations.py",
@@ -1698,7 +1728,7 @@
     },
     {
       "path": "psp/tests/test_title_route_prefetch.py",
-      "sha256": "a812e21e136ce7e7fc6aa42faed29c290930537ab29448630dc76ee8b229aa72",
+      "sha256": "4550f43dd1de395eb1e70c635af776544c9d34ddb0664d7439dd82c969ddd750",
       "review": "Tests threaded route prefetch, exact samples, concurrent readers, and fallback and lifecycle behavior."
     },
     {
@@ -1724,7 +1754,7 @@
     },
     {
       "path": "psp/tests/title_route_prefetch_sanitize.c",
-      "sha256": "0e5965d10f556ce7e9e92c12f573dac62b487e871e320f3e63ee663a938b72dc",
+      "sha256": "759a9e36fba1aa2a97cafba50da8dacef592c6187004af090eb7e4956df77c71",
       "review": "Threaded sanitizer harness for route-buffer handoff, exact samples, failures, and reader lifetimes."
     },
     {
@@ -1811,9 +1841,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "75b0d96fc980a194d774c7083cb5ce3355140ccf548c652b872cdfee65d41db8",
+      "sha256": "c3a4d83268b4c1977f5377882881146016ba2550ae0c5677fa5542ccf900e4f9",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 351206
+      "bytes": 351385
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2138,7 +2168,7 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "sha256": "3b47784c1ea98baa8511f8683355239fd8680000a00c7c9252a8518bb3e9f63a",
+      "sha256": "ca645b62ce792ee3c0018a749ce22ee759e95e94dd463374e9f55b4bc0a01db6",
       "review": "Source-format recipes for miscellaneous native asset converters."
     },
     {
@@ -2149,9 +2179,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "f555932f9e9524fcb1c5df91b941ae3ae25cc2cf728fe4d747a9effdf072bddd",
+      "sha256": "3627559d5c05877d02b5a6b8c6b82d2ed2ad11b5d74e09042f932f256d30ebe4",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 676137
+      "bytes": 676287
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2160,9 +2190,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "40110b2484cfb625c9d7a18b33f7ee0ef0ab9315d30eb15adb86a716146836b4",
+      "sha256": "bbb3c755af7b7dd60a7af265233425279a064b0864c8534c2b5f805e74510b58",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 42831
+      "bytes": 42487
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2176,7 +2206,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "155d2ee32062abdadfa77772aae3178a732bf6a122377c9278f29156e62401e2",
+      "sha256": "91c86585bd02813f201be401ae4d74bf5d703d283ae34a8224a5ff79e285c8f4",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 47909
     },
@@ -2242,7 +2272,7 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "sha256": "ec15b3e57d396655583227e4536e1c915519d3b5b33b21adbcfe38980a503163",
+      "sha256": "7064be08c33e9598b39d801f33baefa9503156da587b603209d42fc14496c46c",
       "review": "Dependency graph and commands for source-input asset conversion."
     },
     {
@@ -2271,7 +2301,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "4d814d576065575547dda122938f234cd6bba2f68ccc19fcdd87edd0d4ebd3ea",
+      "sha256": "325b39e2cab54aca9cbb218105db5875fb3034ec72e1a474745fabaa4dbdba56",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2549,9 +2579,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "a8c9b3c4d5087a0bf9b1ecd87e8e339764572ba199ccf08c83916da981dc2ec8",
+      "sha256": "218b4b87a8b478188022df8394da2770d5b6fc3cbd56061028372c67a1d060b1",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 537318
+      "bytes": 537914
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2995,9 +3025,9 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "d8e2ae2e5410134606e0c1203f74278d12fb47baf31c1a28e0ee2301292772fe",
+      "sha256": "89b121f726b4d247483ed57a57dbb4950a7287f6473b062d0128fa53654a28f1",
       "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
-      "bytes": 11009
+      "bytes": 11218
     },
     {
       "path": "tools/portable/test_stage_derived.py",

@@ -43,7 +43,7 @@ static int path_search(const Graphs *G, const GGraph *g, const float *target, in
    once its entry portal is reached. Other route controllers keep their
    existing cursor representation. */
 static int formation_route(const Gang *g)
-{return g->kind==3 || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25;}
+{return gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25;}
 static const float *route_portal(const Gang *g)
 {
     if(!g->routes || !g->graph || g->node<0 || g->node>=g->graph->n || g->pathi>=g->npath)return NULL;
@@ -137,7 +137,7 @@ static int follow_target(Gang *g)
     if(formation_route(g) && !g->graph)return 0;
     float pt[3]; route_point(g, pt);
     float delta[3] = { pt[0] - g->pos[0], 0.f, pt[2] - g->pos[2] }; float d2 = delta[0] * delta[0] + delta[2] * delta[2];
-    if(g->type==7 || (g->kind==3 || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25) || g->kind==21) {
+    if(g->type==7 || formation_route(g) || g->kind==21) {
         /* 0720dc/0723bc: source BAM turn and graph-contained candidate.
            The route proxy is not a wall capsule; members own wall contact. */
         int a[3]={0,(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f)&65535,0};
@@ -148,8 +148,17 @@ static int follow_target(Gang *g)
         if(g->state==5 || g->state==7) {
             if(graph_node_at(g->graph,next)<0)return 0;
         }
-    } else steer(g->dir, delta, (int)g->par[P_MAXTURN]);
-    if (g->type!=7 && g->kind!=3 && g->kind!=4 && g->kind!=6 && g->kind!=9 && g->kind!=25 && g->kind!=21 && gang_wall) { float a[3] = { g->pos[0], g->pos[1] + 6.f, g->pos[2] }, b[3] = { g->pos[0] + g->dir[0] * 8.f, g->pos[1] + 6.f, g->pos[2] + g->dir[2] * 8.f }; if (gang_wall(g_wall_ctx, a, b)) { float y = atan2f(g->dir[0], g->dir[2]) + 0.5f; g->dir[0] = sinf(y); g->dir[2] = cosf(y); } }
+    } else {
+        steer(g->dir,delta,(int)g->par[P_MAXTURN]);
+        if(gang_wall) {
+            float a[3]={g->pos[0],g->pos[1]+6.f,g->pos[2]};
+            float b[3]={a[0]+g->dir[0]*8.f,a[1],a[2]+g->dir[2]*8.f};
+            if(gang_wall(g_wall_ctx,a,b)) {
+                float yaw=atan2f(g->dir[0],g->dir[2])+.5f;
+                g->dir[0]=sinf(yaw);g->dir[2]=cosf(yaw);
+            }
+        }
+    }
     g->pos[0] += g->dir[0] * g->speed; g->pos[2] += g->dir[2] * g->speed;
     if(formation_route(g))g->pos[1]+=g->vy;
     if (g->npath > 0 && g->pathi < g->npath) {
@@ -169,7 +178,16 @@ static int follow_target(Gang *g)
     }
     return d2 > 4.f * 4.f;
 }
-static void accelerate(Gang *g, float limit) { if (g->speed < limit) { g->speed += g->par[P_ACC]; if (g->speed > limit) g->speed = limit; } }
+static void accelerate(Gang *g, float limit)
+{
+    if(g->speed<limit)g->speed=fminf(limit,g->speed+g->par[P_ACC]);
+    /* 0728f8: a linked squad behind its slot gets another increment and
+       a higher cap. Once in position it adopts the preceding squad's pace. */
+    if(g->formation_lead && gang_police_pursuit(g)) {
+        if(g->flags&0x40)g->speed=g->formation_lead->speed;
+        else g->speed=fminf(limit+g->par[5],g->speed+g->par[P_ACC]);
+    }
+}
 static void decelerate(Gang *g) { if (g->speed > 0.f) { g->speed -= g->par[P_DEC]; if (g->speed < 0.f) g->speed = 0.f; } }
 
 static float riot_approach(Gang *g,float player_speed)

@@ -167,7 +167,13 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
     FPS_PLAYER_DETAIL(effects,FPS_DETAIL_EFFECTS);
     SkateEffects *fx=&p->effects;
     if (!p->pose_bank || !p->pose_valid || (unsigned)p->pose_model>=16) return;
-    if(p->state==10 || p->state==11){memset(fx,0,sizeof *fx);return;}
+    if(p->state==10 || p->state==11) {
+        /* Only the two contact bursts can start before normal skating
+           initializes the particle pools. Clear them once on entry. */
+        if(fx->initialized || fx->impact.active || fx->tagger_impact_ticks)
+            memset(fx,0,sizeof *fx);
+        return;
+    }
     PlayerBodyScope body_scope;player_body_scope_begin(&body_scope,p);
     /* On stop, age two needs one last sample: restarting from age one can
        display it. Age one -> zero retires every old sample. Recorded inputs
@@ -178,7 +184,8 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
     float body[3]={p->x,p->y,p->z},root[16];player_body_root_matrix(p,root);
     if (!fx->initialized) {
         SkateBurst impact=fx->impact;
-        memset(fx,0,sizeof *fx);fx->impact=impact;fx->initialized=1;fx->bubble.kind=-1;
+        int tagger_impact=fx->tagger_impact_ticks;
+        memset(fx,0,sizeof *fx);fx->impact=impact;fx->tagger_impact_ticks=tagger_impact;fx->initialized=1;fx->bubble.kind=-1;
         for (int side=0;side<2;side++) {
             memcpy(fx->wall[side].current,body,sizeof body);
             memcpy(fx->wall[side].previous_body,body,sizeof body);
@@ -188,13 +195,10 @@ void player_effects_tick(Player *p,const SkateInput *recorded)
             for(int j=0;j<3;j++)memcpy(fx->dash_points[side][j],in->points+side*2,24);
         }
     }
-    if(fx->impact.active) {
-        /* 043904 follows PLAY+75c, independent of the contact limb/yaw.
-           27f13c translates the identity task matrix; no player rotation. */
-        SkateBurst *b=&fx->impact;
-        if(++b->frame>=15)b->active=0;
-        else effect_impact_position(p);
-    }
+    if(fx->impact.active && ++fx->impact.frame>=15)fx->impact.active=0;
+    if(fx->tagger_impact_ticks>0)fx->tagger_impact_ticks--;
+    /* 043904 and 043ac0 both follow PLAY+75c with an identity rotation. */
+    if(fx->impact.active || fx->tagger_impact_ticks>0)effect_impact_position(p);
     spray_bubble_tick(&fx->bubble,p->spray_hint_ready,p->spray_hint_kind,p->spray_active);
     if(fx->bubble.scale>0) {
         const SkateAnchor *a=SKATE_ANCHORS[p->pose_model]+28;

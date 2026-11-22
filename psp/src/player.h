@@ -52,6 +52,11 @@ typedef struct {
 extern const CharTuning PLAYER_TUNING[16];
 #endif
 #define BEAT_TUNING PLAYER_TUNING[0]
+enum PlayerRivalRole { PLAYER_HIT_TAGGER, PLAYER_HIT_SKATER, RIVAL_HIT_PLAYER };
+typedef struct {
+    int pending,mode,yaw;enum PlayerRivalRole role;
+    float partner_speed;unsigned mission_flags;
+} PlayerRivalContact;
 typedef struct {
     float x, y, z, yaw, speed;  /* yaw in radians; speed in units per tick */
     TrickHud trick_hud;
@@ -90,6 +95,8 @@ typedef struct {
     int state;                  /* 1 control, 2 jump, 9 stumble (player +0x70) */
     int sub;                    /* 0 rising, 1 walk-off fall, 2 jump descent, 3 long fall */
     int fire_pending,burn_ticks,damage_invincible;unsigned fire_hits,bullet_hits;
+    int tagger_contact_cooldown; /* +884, separate from injury immunity at +880 */
+    PlayerRivalContact rival_contact; /* partner published at the end of the previous world tick */
     int recovery_flash_ticks; /* original +0x890: health pickup, 30 logical ticks */
     int vehicle_recovery;unsigned vehicle_hits;
     int rise_ticks, stun;
@@ -157,6 +164,10 @@ void player_restart_score(Player *p);
 void player_set_character(Player *p, int character_id);
 void player_bind_animation(Player *p,const Chars *bank,int model);
 void player_rival_wait(Player *p); /* 027224: logical motion 3 while its controller waits */
+void player_rival_tagged_tick(Player *p);
+void player_rival_resume_support(Player *p,const Collision *col,const int angles[3],unsigned motion_ticks);
+void player_rival_restore_tick(Player *p,const Collision *col,float ax,float ay,unsigned buttons,unsigned edges);
+void player_rival_recorded_contact_tick(Player *p);
 /* 06d718 -> 06d8e4: original clear animation, then hold its final pose. */
 void player_result_begin(Player *,const float position[3],const int32_t angles[3]);
 void player_reset_controls(Player *p); /* clear queued input when restarting/teleporting */
@@ -188,6 +199,11 @@ int player_receive_explosion(Player *,int mode,int yaw);
 /* Attribute-29 fire: original health/overlay response; leaves the movement
    callback represented by state intact. Invulnerability is shared +880. */
 int player_fire_hit(Player *);
+int player_rival_vulnerable(const Player *p,enum PlayerRivalRole role);
+int player_queue_rival(Player *p,enum PlayerRivalRole role,int mode,int yaw,
+                       float partner_speed,unsigned mission_flags);
+int player_apply_rival_contact(Player *p);
+int player_rival_blocks_spray(const Player *p);
 int player_receive_bullet(Player *);
 int player_receive_taban(Player *,int mode,int yaw);
 int player_grab_points(const Player *,float out[3][3]);

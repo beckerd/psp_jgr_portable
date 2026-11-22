@@ -120,14 +120,17 @@ typedef struct {
     unsigned short bones[8];
     /* nbones is bounded by CHAR_RENDER_MAX_BONES on every render path.
        Preserve the full byte used by the cel packet's cut counter. */
-    unsigned nbones:15,count:8,flags:9;
+    unsigned nbones:14,count:8,flags:10;
     unsigned short page,pages; /* zero pages: transient live-list storage */
-    const unsigned short *indices;
+    union {
+        const unsigned short *indices;
+        const void *tint_source;
+    };
     unsigned end; /* exclusive source batch index; zero for a single batch */
     unsigned short nvert,nidx;
     unsigned short source_nvert,source_nidx;
 } GePacket;
-enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128,GE_PACKET_RUNS=256 };
+enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128,GE_PACKET_RUNS=256,GE_PACKET_TINT=512 };
 static CharFinalVertexProfile final_vertex_profile;
 static int final_vertex_enabled=1;
 void chars_final_vertex_mode(int enabled){final_vertex_enabled=!!enabled;}
@@ -152,6 +155,14 @@ static unsigned short ge_packet_owner[GE_PACKET_PAGES];
 static unsigned ge_packet_cursor;
 #define FINAL_VERTEX_SEARCH_STEPS (GE_PACKET_PAGES*4u)
 static unsigned final_vertex_search_budget;
+/* Owner tags from evicted hash slots can remain until a page is reused. */
+static GePacket *packet_page_owner(unsigned page)
+{
+    unsigned tag=ge_packet_owner[page];
+    if(!tag)return NULL;
+    GePacket *p=ge_packets+tag-1;
+    return p->bank && p->pages && p->page<=page && page<p->page+p->pages ? p:NULL;
+}
 static GePacket *packet_reclaim_cpu(GePacket *p)
 {
     if(p->bank && (p->flags&GE_PACKET_FINAL)) {
@@ -174,14 +185,14 @@ static GePacket *packet_slot_type(const Chars *c,const JgcBatch *b,unsigned nbon
     size_t key;unsigned ways;
     if(c->indexed_prepare){key=final_packet_hash(c,b);ways=8;}
     else {key=((size_t)c>>4)^((size_t)b>>4);key^=key>>9;key^=grouped ? 0x6d:0;key^=compact ? 0x39:0;ways=4;}
-    if(type)key^=0x57;
+    if(type)key^=type==GE_PACKET_TINT ? 0xa9:0x57;
     GePacket *set=ge_packets+((key&(512u/ways-1u))*ways),*victim=NULL;
     for(unsigned i=0;i<ways;i++) {
         GePacket *p=set+i;
-        if(!(p->flags&GE_PACKET_FINAL) && (p->flags&GE_PACKET_ACTOR_INDICES)==type && p->bank==c && p->batch==b && p->nbones==nbones && !!p->end==grouped && !!(p->flags&GE_PACKET_PED)==compact)return p;
+        if(!(p->flags&GE_PACKET_FINAL) && (p->flags&(GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT))==type && p->bank==c && p->batch==b && p->nbones==nbones && !!p->end==grouped && !!(p->flags&GE_PACKET_PED)==compact)return p;
         if(!p->bank)victim=p;
     }
-    if(victim)return victim;
+    if(victim || type==GE_PACKET_TINT)return victim;
     for(unsigned i=0;i<ways;i++)if(!set[i].pages || !ge_packet_pinned[set[i].page])return packet_reclaim_cpu(set+i);
     /* Even if all ways are live, independent page pins protect their data. */
     return packet_reclaim_cpu(set);
@@ -200,13 +211,10 @@ static void *packet_memory(unsigned bytes,unsigned *page,unsigned *pages,GePacke
             if(run<needed)continue;
             unsigned first=i+1-needed;
             for(unsigned j=first;j<=i;j++) {
-                unsigned tag=ge_packet_owner[j];
-                if(tag) {
-                    GePacket *p=ge_packets+tag-1;
-                    if(p->bank && p->pages && p->page<=j && j<p->page+p->pages) {
-                        if((p->flags&GE_PACKET_FINAL) && p->count)final_vertex_profile.evictions++;
-                        p->bank=NULL;
-                    }
+                GePacket *p=packet_page_owner(j);
+                if(p) {
+                    if((p->flags&GE_PACKET_FINAL) && p->count)final_vertex_profile.evictions++;
+                    p->bank=NULL;
                 }
                 ge_packet_owner[j]=(unsigned short)(owner-ge_packets+1);
             }
@@ -649,26 +657,52 @@ static float environment_view[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
 static int source_lighting_enabled;
 static float recovery_offset[3];
 static int recovery_active;
-static unsigned char recovery_sub[256],recovery_add[256];
-void chars_recovery_flash(float strength)
+/* For a baked channel the original calculation is trunc((v/255 + offset)*255).
+   Away from an integer boundary this is exactly v + floor(offset*255),
+   clipped to a byte. Saturated ramps cover both signs without accessing
+   or rewriting a 256-entry float-to-byte palette every pulse. */
+static unsigned char recovery_ramp[3*256];
+static const unsigned char *recovery_channels[3];
+static void player_material_pulse(float strength,int damage)
 {
     recovery_active=strength>0.f;
     if(!recovery_active)return;
-    recovery_offset[0]=recovery_offset[1]=-strength;recovery_offset[2]=strength;
-    /* Ordinary PLAY banks already contain baked lighting. A tiny channel
-       lookup applies the pulse to that base without retaining/reloading
-       every original material and normal. Dynamic lighting below instead
-       adds to original materials before lighting, as on Dreamcast. */
-    const float white[3]={1,1,1};
-    for(unsigned i=0;i<256;i++) {
-        unsigned c=source_light_colour_offset(i*0x010101u,white,1.f,recovery_offset);
-        recovery_sub[i]=c&255;recovery_add[i]=(c>>16)&255;
+    recovery_offset[0]=damage ? strength:-strength;
+    recovery_offset[1]=-strength;
+    recovery_offset[2]=-recovery_offset[0];
+    if(!recovery_ramp[511]) {
+        for(unsigned i=0;i<256;i++)recovery_ramp[256+i]=(unsigned char)i;
+        memset(recovery_ramp+512,255,256);
     }
+    int whole=255;
+    if(strength<1.f) {
+        float shift=strength*255.f;
+        whole=(int)shift;
+        float fraction=shift-whole;
+        /* The error from normalizing a byte, adding a [0,1] offset and
+           scaling it back is below .0001 byte. At a rounding boundary,
+           preserve the original float operations for both signs. */
+        if(fraction<=.001f || fraction>=.999f) {
+            recovery_channels[0]=NULL;
+            return;
+        }
+    }
+    const unsigned char *add=recovery_ramp+256+whole;
+    const unsigned char *sub=recovery_ramp+(255-whole);
+    recovery_channels[0]=damage ? add:sub;
+    recovery_channels[1]=sub;
+    recovery_channels[2]=damage ? sub:add;
 }
+void chars_recovery_flash(float strength){player_material_pulse(strength,0);}
+void chars_damage_flash(float strength){player_material_pulse(strength,1);}
 static unsigned recovery_colour(unsigned colour)
 {
-    return (colour&0xff000000u)|recovery_sub[colour&255]|
-        ((unsigned)recovery_sub[(colour>>8)&255]<<8)|((unsigned)recovery_add[(colour>>16)&255]<<16);
+    if(!recovery_channels[0]) {
+        const float white[3]={1,1,1};
+        return source_light_colour_offset(colour,white,1.f,recovery_offset);
+    }
+    return (colour&0xff000000u)|recovery_channels[0][colour&255]|
+        ((unsigned)recovery_channels[1][(colour>>8)&255]<<8)|((unsigned)recovery_channels[2][(colour>>16)&255]<<16);
 }
 static int event_actor_material;
 static const CharLight *hud_normal_light;
@@ -1109,6 +1143,71 @@ void chars_bone_profile(unsigned out[2])
 #endif
 static int ped_transform_packet(unsigned char **,unsigned,unsigned,unsigned,const unsigned *,float [][16]);
 static void ped_transform_draw_profile(unsigned,unsigned,unsigned);
+#if CHAR_GE_SKINNING
+/* A tinted copy can share the existing packet arena when unused pages and
+   metadata are available. Pinned pages belong to earlier GE submissions
+   and cannot be repainted even when the same character is drawn twice. */
+static unsigned char *tinted_packet_vertices(const Chars *c,const JgcBatch *b,const GePacket *source,
+        int reusable,unsigned nvert,unsigned count,const unsigned char *vertices)
+{
+    unsigned weight_bytes=(count+3)&~3u,stride=weight_bytes+sizeof(DrawVert);
+    unsigned bytes=nvert*stride;
+    GePacket *slot=NULL;
+    unsigned char *out=NULL;
+    int repaint=0;
+    if(reusable && source && source->bank==c && source->pages) {
+        slot=packet_slot_type(c,b,source->nbones,!!source->end,1,GE_PACKET_TINT);
+        if(slot && slot->bank) {
+            if(!ge_packet_pinned[slot->page] && slot->tint_source==vertices &&
+               slot->nvert==nvert && slot->count==count && slot->end==source->end) {
+                out=slot->vertices;
+                memset(ge_packet_pinned+slot->page,1,slot->pages);
+                repaint=1;
+            } else slot=NULL;
+        } else if(slot) {
+            /* Opportunistic admission only at the allocator cursor. Leave
+               resident draws and the Final vertex cache in place. */
+            unsigned needed=(bytes+255u)/256u,page=0,pages=0;
+            unsigned at=ge_packet_cursor;
+            if(needed<=GE_PACKET_PAGES-at) {
+                unsigned i=0;
+                while(i<needed && !ge_packet_pinned[at+i] && !packet_page_owner(at+i))i++;
+                if(i==needed)out=packet_memory(bytes,&page,&pages,slot);
+            }
+            if(out)*slot=(GePacket){.bank=c,.batch=b,.vertices=out,.nbones=source->nbones,
+                .flags=GE_PACKET_PED|GE_PACKET_TINT,.page=page,.pages=pages,.end=source->end,
+                .tint_source=vertices,.nvert=nvert,.count=count};
+        }
+    }
+    int persistent=out!=NULL;
+    if(!out)out=sceGuGetMemory(bytes);
+    if(repaint) {
+        for(unsigned i=0;i<nvert;i++) {
+            const DrawVert *base=(const DrawVert *)(vertices+i*stride+weight_bytes);
+            DrawVert *v=(DrawVert *)(out+i*stride+weight_bytes);
+            v->color=recovery_colour(base->color);
+        }
+    } else {
+        /* The fallback is the same immutable geometry. Write every word
+           once without reading from the uncached GE list. */
+        const unsigned *src=(const unsigned *)vertices;
+        unsigned *dst=(unsigned *)out;
+        for(unsigned i=0;i<nvert;i++) {
+            *dst++=*src++;                           /* four bone weights */
+            if(weight_bytes==8)*dst++=*src++;
+            *dst++=*src++; *dst++=*src++;            /* UV */
+            *dst++=recovery_colour(*src++);
+            *dst++=*src++; *dst++=*src++; *dst++=*src++; /* XYZ */
+        }
+    }
+#ifdef __PSP__
+    if(persistent)sceKernelDcacheWritebackRange(out,(bytes+63u)&~63u);
+#else
+    (void)persistent;
+#endif
+    return out;
+}
+#endif
 static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)
 {
 #if CHAR_GE_SKINNING
@@ -1134,7 +1233,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
        not. Bone slots retain only THIS actor's current pose; a new actor
        always starts with an empty palette cache. */
     GePacket *cached=packet_slot(c,b,ch->nbones,grouped,compact);
-    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL|GE_PACKET_ACTOR_INDICES)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
+    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL|GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
         count=cached->count;vertices=cached->vertices;
         if(grouped)end=cached->end;
         nvert=cached->nvert;nidx=cached->nidx;indices=cached->indices;flags=cached->flags;
@@ -1227,6 +1326,14 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     if(pages)sceKernelDcacheWritebackRange(vertices,(bytes+63)&~63u);
 #endif
     if(cached) {
+        if(player_compact) {
+            /* The allocator may reuse the same address for a new packet.
+               A base rebuild always invalidates its previous tinted copy,
+               including any earlier lighting or grouping configuration.
+               In-flight draws still own their independently pinned pages. */
+            GePacket *tint=packet_slot_type(c,b,ch->nbones,grouped,1,GE_PACKET_TINT);
+            if(tint && tint->bank)tint->bank=NULL;
+        }
         cached->bank=c;cached->batch=b;cached->nbones=ch->nbones;
         cached->count=count;cached->flags=flags;cached->vertices=vertices;
         cached->page=page;cached->pages=pages;
@@ -1246,20 +1353,9 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         if(hint)*hint=end;
         packet_us+=render_clock()-started;return 1;
     }
-    /* Never recolour the cached packet: earlier draws (and other actors)
-       may still be using it on GE. Only the short pulse needs a frame-owned
-       copy. Weight bytes, positions, UVs, indices and bone palettes stay
-       identical, so the GPU still performs all eligible skin transforms. */
-    if(recovery_active) {
-        unsigned weight_bytes=(count+3)&~3u,stride=weight_bytes+sizeof(DrawVert);
-        unsigned bytes=nvert*stride;
-        unsigned char *coloured=sceGuGetMemory(bytes);
-        for(unsigned i=0;i<bytes/4;i++)((unsigned *)coloured)[i]=((const unsigned *)vertices)[i];
-        for(unsigned i=0;i<nvert;i++) {
-            DrawVert *v=(DrawVert *)(coloured+i*stride+weight_bytes);v->color=recovery_colour(v->color);
-        }
-        vertices=coloured;
-    }
+    /* Other skaters and earlier GE submissions may share the base packet. */
+    if(recovery_active)
+        vertices=tinted_packet_vertices(c,b,cached,player_compact && !ped_transform_active,nvert,count,vertices);
     packet_us+=render_clock()-started;
     int transformed=ped_transform_active && ped_transform_packet(&vertices,count,nvert,source_nvert,bones,mats);
     if(palette->transformed!=(unsigned)transformed){palette->valid=0;palette->transformed=(unsigned)transformed;}

@@ -23,6 +23,9 @@ class RailWallTests(unittest.TestCase):
     def test_benten_actor_boxes_at_parked_truck(self):
         self.run_city_fixture('benten_actor_boxes')
 
+    def test_fully_tagged_rival_finishes_grind(self):
+        self.run_city_fixture('tagged_grind')
+
     def run_city_fixture(self, name):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:
@@ -37,6 +40,8 @@ class RailWallTests(unittest.TestCase):
                               ''.join(f'    assert(!{name}());\n' for name in loaders) + '}\n')
             units = ['player', 'charpose', 'collide', 'zones', 'source_data_sections',
                      'source_data_pointers', 'source_data_io']
+            if name == 'tagged_grind':
+                units.extend(['ctrl', 'title_route'])
             units.extend('source_data_' + table for table in TABLES)
             executable = temp / name
             build = ['cc', '-std=gnu99', '-O1', '-g', '-ffp-contract=off',

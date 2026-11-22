@@ -63,8 +63,66 @@ static uint64_t run(Chars *c,unsigned ci,unsigned frame,int mode)
     chars_draw_one(c,ci,1,2,3,.37f,frame%3,frame*3.25f);
     chars_fade_end();chars_recovery_flash(0);chars_player_mesh_scope(0);chars_frame_end();return digest;
 }
+static void test_pulse_channels(void)
+{
+    const float white[3]={1,1,1};
+    for(unsigned i=0;i<256;i++) {
+        float edge=(float)i/255.f;
+        const float strengths[]={edge,nextafterf(edge,1.f),nextafterf(edge,0.f),edge+.25f/255.f};
+        for(unsigned j=0;j<4;j++)for(int damage=0;damage<2;damage++) {
+            float s=strengths[j];
+            if(!(s>0.f))continue;
+            player_material_pulse(s,damage);
+            const float offsets[3]={damage ? s:-s,-s,damage ? -s:s};
+            for(unsigned v=0;v<256;v++) {
+                unsigned c=0x69000000u|(v<<16)|((255-v)<<8)|v;
+                assert(recovery_colour(c)==source_light_colour_offset(c,white,1,offsets));
+            }
+        }
+    }
+    chars_recovery_flash(0.f);
+}
+static void check_tinted_words(const unsigned *result,const unsigned *src,unsigned weights,unsigned n)
+{
+    unsigned head=(weights+3u)/4u,stride=head+6u;
+    const float white[3]={1,1,1};
+    for(unsigned i=0;i<n*stride;i++) {
+        unsigned expected=i%stride==head+2 ? source_light_colour_offset(src[i],white,1.f,recovery_offset):src[i];
+        assert(result[i]==expected);
+    }
+}
+static void test_tinted_storage(void)
+{
+    Chars bank={0};JgcBatch batch={0};
+    unsigned src[32],before[32]; /* up to four 8-word vertices */
+    for(unsigned i=0;i<32;i++)src[i]=0x71030201u*(i+1);
+    bank.batch=&batch;
+    for(unsigned weights=4;weights<=8;weights+=4) {
+        GePacket base={.bank=&bank,.batch=&batch,.nbones=20,.pages=1,.vertices=src,.count=weights,.nvert=4};
+        chars_frame_begin();gu_used=0;chars_damage_flash(.25f);
+        unsigned char *first=tinted_packet_vertices(&bank,&batch,&base,1,4,weights,(const unsigned char *)src);
+        assert(!gu_used);
+        unsigned bytes=4*((weights+3u)/4u+6u)*4u;
+        check_tinted_words((const unsigned *)first,src,weights,4);
+        memcpy(before,first,bytes);
+        chars_recovery_flash(.5f);
+        unsigned char *fallback=tinted_packet_vertices(&bank,&batch,&base,1,4,weights,(const unsigned char *)src);
+        assert(gu_used && fallback!=first && !memcmp(first,before,bytes));
+        check_tinted_words((const unsigned *)fallback,src,weights,4);
+        chars_frame_end();chars_frame_begin();gu_used=0;
+        assert(tinted_packet_vertices(&bank,&batch,&base,1,4,weights,(const unsigned char *)src)==first);
+        assert(!gu_used);check_tinted_words((const unsigned *)first,src,weights,4);
+        forget_packets(&bank);
+        memset(ge_packet_pinned,1,sizeof ge_packet_pinned);
+        fallback=tinted_packet_vertices(&bank,&batch,&base,1,4,weights,(const unsigned char *)src);
+        assert(gu_used && fallback!=first);check_tinted_words((const unsigned *)fallback,src,weights,4);
+        chars_frame_end();chars_recovery_flash(0);
+    }
+    forget_packets(&bank);
+}
 int main(int argc,char **argv)
 {
+    test_pulse_channels();test_tinted_storage();
     assert(argc==2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
     for(unsigned ci=0;ci<c.h->n_chars;ci++)for(unsigned f=0;f<4;f++) {
         uint64_t ref=run(&c,ci,f,0);unsigned n=triangles,original_slots=slots,original_draws=draws;old+=submitted;

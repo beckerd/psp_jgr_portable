@@ -95,14 +95,15 @@ def placement_for(stage,tag,pid,pos,ang,record):
  # sloped roof pairs use 0393a4: translate, Z/Y/X rotation, record scale.
  # See kogane_roof_assets.py for the lossless near/far geometry migration.
  roof=stage==2 and tag=='IT' and kogane_roof_placement(pid,record)
- powerline=powerline_placement(stage,tag,pid)
- audited=stage==1 or roof or powerline or (stage==3 and tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))
+ # 0486e0..048706 applies the authored angles and scale to Benten's light strings.
+ scaled=roof or powerline_placement(stage,tag,pid) or (stage==3 and tag=='DYN' and pid==1)
+ audited=stage==1 or scaled or (stage==3 and tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))
  if audited:
   matrix=nl.placement_matrix(pos,ang)
  else:
   rx,ry,rz=[a*nl.A2R for a in ang]
   matrix=nl.mmul(nl.mtrans(*pos),nl.mmul(nl.mrotx(rx),nl.mmul(nl.mroty(ry),nl.mrotz(rz))))
- return nl.mmul(matrix,nl.mscale(*record['scale'])) if roof or powerline else matrix
+ return nl.mmul(matrix,nl.mscale(*record['scale'])) if scaled else matrix
 
 def placement_geometry(stage,tag,pid,pos,ang,record):
  matrix=placement_for(stage,tag,pid,pos,ang,record)
@@ -118,7 +119,7 @@ def placement_light_transform(stage,tag,pid,pos,ang,record,matrix):
  # Geometry-only corrections intentionally retained the shipping vertex
  # colors. Fresh-disc generation must shade with that historical transform,
  # including both LODs, while positions follow the corrected source matrix.
- changed=powerline_placement(stage,tag,pid) or (stage==2 and tag=='IT' and kogane_roof_placement(pid,record)) or (stage==3 and tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))
+ changed=powerline_placement(stage,tag,pid) or (stage==2 and tag=='IT' and kogane_roof_placement(pid,record)) or (stage==3 and ((tag=='DYN' and pid==1) or (tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))))
  if not changed:return None
  rx,ry,rz=[a*nl.A2R for a in ang]
  old=nl.mmul(nl.mtrans(*pos),nl.mmul(nl.mrotx(rx),nl.mmul(nl.mroty(ry),nl.mrotz(rz))))
