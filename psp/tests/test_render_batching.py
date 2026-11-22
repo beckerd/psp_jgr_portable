@@ -123,9 +123,9 @@ class RenderBatchingTests(unittest.TestCase):
                 gate = 'if(clip_reject_enabled && visible && crossing) {'
                 self.assertEqual(stage.count(gate), 1)
                 stage = stage.replace(gate, 'if(test_group_rejection && clip_reject_enabled && visible && crossing) {')
-                reject = 'if(!clip_math_sphere_visible(&packed,&b->cx,radius))out[i]=-1;'
+                reject = 'if(!clip_math_sphere_visible(packed,&b->cx,radius))out[i]=-1;'
                 self.assertEqual(stage.count(reject), 1)
-                stage = stage.replace(reject, 'if(!clip_math_sphere_visible(&packed,&b->cx,radius))'
+                stage = stage.replace(reject, 'if(!clip_math_sphere_visible(packed,&b->cx,radius))'
                                       '{test_rejected_group(visible,b);out[i]=-1;}')
                 if name == 'stage_point_cache':
                     needle = 'unsigned stamp=vfpu_profile_vertices_begin(),tested=0;'

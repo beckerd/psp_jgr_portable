@@ -16,6 +16,7 @@ from pathlib import Path
 import struct
 
 import numpy as np
+from audit_wall_shadows import overlap as projected_overlap
 from sign_offset_assets import calibrate as sign_calibrate, coverage, sphere
 from stage_visibility_assets import load, movable_objects
 
@@ -28,6 +29,162 @@ STAGES = (1, 2, 3, 5, 6)
 def normal(t):
     n = np.cross(t[1]-t[0], t[2]-t[0])
     return n/np.linalg.norm(n)
+
+
+def benten_track_strips(objects, batches, ids, refs, ts, nearby, groups, visibility):
+    """The red strips are complete, horizontal source quads with their own
+    inset occluders. The two outer strips continue under shipping containers."""
+    rows = []
+    _, no, nc = struct.unpack_from('<4sII', visibility)
+    for oi in (874, 875, 876):
+        obj = objects[oi]
+        bi = obj[4]
+        vo, _, nv, ni, tex, flags = batches[bi]
+        assert obj[5:7] == (1, 0) and (nv, ni, tex, flags) == (4, 6, 111, 2)
+        assert sum(o[7] == obj[7] for o in objects) == 1
+        assert all(b == bi or v+n <= vo or v >= vo+nv
+                   for b, (v, _, n, *_) in enumerate(batches))
+        own = refs[:, 0] == oi
+        quads = ts[own]
+        assert len(quads) == 2 and set(ids[own].ravel()) == set(range(vo, vo+4))
+        assert all(np.array_equal(normal(t), [0, 1, 0]) for t in quads)
+        low, high = quads.min((0, 1)), quads.max((0, 1))
+        offset = .125
+        assert np.all(np.linalg.norm(quads+[0, offset, 0]-groups[oi][0], axis=2) <= groups[oi][1])
+        bed = ts[(refs[:, 0] == 1332) & np.isin(refs[:, 1], (2323, 2324))]
+        proofs = [coverage(t, bed, .01, .02) for t in quads]
+        assert min(p[0] for p in proofs) > .999
+        gaps = [g for p in proofs for g in p[2]]
+        # Only the abutting track slope and an existing wall intersection
+        # touch the upper side. Clip to the *actual* footprint at the ends.
+        contact = 0.
+        for si in nearby(quads):
+            if refs[si, 0] == oi:
+                continue
+            for t in quads:
+                hit = projected_overlap(t, normal(t), ts[si], offset+.25)
+                if hit and hit[2] >= 0:
+                    assert refs[si, 0] in (114, 1334) and hit[1] <= 0
+                    contact += hit[0]
+        assert contact < 2.
+        occs = []
+        for j in range(nc):
+            off = 36+no*24+j*80
+            owner, count = struct.unpack_from('<2H', visibility, off+76)
+            assert count >> 3 != oi+1
+            if owner != oi:
+                continue
+            points = np.array(struct.unpack_from('<12f', visibility, off)).reshape(4, 3)
+            assert count == 4 and np.all(points[:, 1] == low[1])
+            assert np.allclose(points.min(0), low+[2, 0, 2], atol=.001, rtol=0)
+            assert np.allclose(points.max(0), high-[2, 0, 2], atol=.001, rtol=0)
+            occs.append(j)
+        assert len(occs) == 1
+        rows.append(dict(object=oi, batch=bi, flags=flags, offset=offset,
+                         coverage_min=min(p[0] for p in proofs), gap=[min(gaps), max(gaps)],
+                         edge_contact_area=contact, occluder=occs[0]))
+    return rows
+
+
+def opaque_benten_back(bank, data, face_vertices):
+    """The Benten backing uses a cutout atlas. Verify the actual UV patch,
+    including bilinear neighbors, both authored mips and all vertex alphas."""
+    records = np.frombuffer(data, dtype=[('uv', '<f4', 2), ('rgba', '<u4'), ('pos', '<f4', 3)],
+                            offset=struct.unpack_from('<I', data, 36)[0], count=struct.unpack_from('<I', data, 16)[0])
+    samples = records[face_vertices.ravel()]
+    if len(samples) != 6 or np.any((samples['rgba'] >> 24) != 255):
+        return False
+    lo, hi = samples['uv'].min(0), samples['uv'].max(0)
+    texdir = struct.unpack_from('<I', data, 24)[0]
+    w, h, _, _, clut, base = struct.unpack_from('<4H2I', data, texdir+16*175)
+    alpha = np.frombuffer(data, np.uint8, 1024, clut).reshape(-1, 4)[:, 3]
+    mip_path = bank.with_suffix('.jgm')
+    if not mip_path.is_file():
+        return False
+    mips = mip_path.read_bytes()
+    magic, _, _, count, _, directory, pixels, _ = struct.unpack_from('<4s7I', mips)
+    if magic != b'JGM2':
+        return False
+    levels = [(data, base)]
+    for i in range(count):
+        tex, mw, mh, n, _, a, b, *_ = struct.unpack_from('<4H6I', mips, directory+32*i)
+        if (tex, mw, mh, n) == (175, w, h, 2):
+            levels.extend([(mips, pixels+a), (mips, pixels+b)])
+            break
+    if len(levels) != 3:
+        return False
+    for blob, start in levels:
+        indices = np.frombuffer(blob, np.uint8, w*h, start).reshape(h//8, w//16, 8, 16)
+        raster = indices.transpose(0, 2, 1, 3).reshape(h, w)
+        x0, y0 = np.floor(lo*[w, h]-.5).astype(int)
+        x1, y1 = np.ceil(hi*[w, h]-.5).astype(int)
+        patch = raster[np.arange(y0, y1+1)[:, None] % h, np.arange(x0, x1+1) % w]
+        if np.any(alpha[patch] != 255):
+            return False
+        w, h = w//2, h//2
+    return True
+
+
+def benten_billboards(bank, data, objects, batches, ids, refs, ts, nearby,
+                     groups, visibility, touched):
+    """Check the poster row and both mirrored billboard panels after the
+    ordinary quarter-unit sign correction. Each row addresses one independent
+    quad. Their backing and material also occur elsewhere on these buildings."""
+    rows = []
+    _, no, nc = struct.unpack_from('<4sII', visibility)
+    for oi, bi, first, tex in ((404, 1168, 0, 161), (404, 1169, 0, 174),
+                               (404, 1170, 0, 177), (1295, 2262, 0, 143),
+                               (1295, 2262, 2, 143)):
+        trio = oi == 404
+        offset = 1.5 if trio else 1.75
+        vo, _, _, _, material, flags = batches[bi]
+        start, count = objects[oi][4:6]
+        assert material == tex and start <= bi < start+count
+        chosen = (refs[:, 1] == bi) & np.isin(refs[:, 2], (first, first+1))
+        quads = ts[chosen]
+        assert len(quads) == 2
+        used = set(ids[chosen].ravel())
+        vertex = min(used)-vo
+        assert used == set(range(vo+vertex, vo+vertex+4))
+        assert used.intersection(touched) == (used if trio else set())
+        assert not np.any(np.isin(ids[~chosen], list(used)))
+        assert all(b == bi or v+n <= min(used) or v > max(used)
+                   for b, (v, _, n, *_) in enumerate(batches))
+        n = normal(quads[0])
+        assert normal(quads[1]) @ n > .999999
+        backing_batch, faces = (1169, (2, 3)) if trio else (1146, (4, 5))
+        back = (refs[:, 1] == backing_batch) & np.isin(refs[:, 2], faces)
+        assert back.sum() == 2
+        if not trio:
+            # The two wall faces behind the scoreboard sample an opaque patch
+            # of an otherwise cutout building atlas.
+            assert batches[backing_batch][4:] == (175, 1)
+            assert opaque_benten_back(bank, data, ids[back])
+        proofs = [coverage(t, ts[back], .1, 1.) for t in quads]
+        assert min(p[0] for p in proofs) >= .99999
+        gaps = [x for proof in proofs for x in proof[2]]
+        assert min(gaps) > (.66 if trio else .19)
+        for si in nearby(quads):
+            if chosen[si]:
+                continue
+            for t in quads:
+                hit = projected_overlap(t, n, ts[si], offset+CLEARANCE)
+                assert not hit or hit[2] < 0, 'Poster would approach foreground geometry'
+        # The row's JVO occluder belongs to the black mounting board and
+        # stays on it. Verify that none of the moving art supports a polygon.
+        for j in range(nc):
+            loc = 36+no*24+j*80
+            owner, count = struct.unpack_from('<2H', visibility, loc+76)
+            if owner == oi or count >> 3 == oi+1:
+                pts = np.array(struct.unpack_from('<12f', visibility, loc)).reshape(4, 3)[:count & 7]
+                assert np.max((pts-quads[0, 0]) @ n) < -.5
+        moved = quads.astype(np.float32)+np.float32(offset)*normal(quads[0].astype(np.float32))
+        center, radius = groups[oi]
+        assert np.all(np.linalg.norm(moved-center, axis=2) <= radius)
+        rows.append(dict(object=oi, batch=bi, triangles=[first, first+1], vertex=int(vertex),
+                         flags=flags, offset=offset, backing_batch=backing_batch,
+                         before=[min(gaps), max(gaps)], coverage_min=min(p[0] for p in proofs)))
+    return rows
 
 
 def survey(bank, sign_report):
@@ -104,12 +261,27 @@ def survey(bank, sign_report):
         n = normal(chosen[0])
         nearby_ids = nearby(chosen)
         same_facing = np.sum(ns[nearby_ids]*n, axis=1) > .9999
+        solid = (refs[nearby_ids, 5] & 1) == 0
+        billiards = (stage, key, oi, bi, tex, flags) == (3, 0xff919a5e, 1292, 2259, 10, 8)
+        coverage_required = .995
+        if billiards:
+            # This single two-triangle valance has a 0.13-unit overhang.
+            # Its backing is drawn in the later cutout pass, even though
+            # the texture is opaque across these two specific faces.
+            ref = refs[nearby_ids]
+            back = (ref[:, 0] == 390) & (ref[:, 1] == 1146) & np.isin(ref[:, 2], [46, 47])
+            if batches[1146][4:] != (175, 1) or not opaque_benten_back(bank, data, ids[nearby_ids[back]]):
+                continue
+            solid |= back
+            coverage_required = .967
         near = nearby_ids[same_facing & (refs[nearby_ids, 3] == 0) &
-                          (refs[nearby_ids, 4] != o[7]) & ((refs[nearby_ids, 5] & 1) == 0)]
+                          (refs[nearby_ids, 4] != o[7]) & solid]
         proofs = [coverage(t, ts[near], .002, .5) for t in chosen]
-        if min(x[0] for x in proofs) < .995:
+        if min(x[0] for x in proofs) < coverage_required:
             continue
         used = sorted({int(near[k]) for proof in proofs for k in proof[1]})
+        if billiards and used != nearby_ids[back].tolist():
+            continue
         backing_sources = {int(refs[k, 4]) for k in used}
         if len(backing_sources) != 1:
             continue
@@ -120,7 +292,7 @@ def survey(bank, sign_report):
             continue
         p.pop('reasons')
         p['coverage_min'] = min(x[0] for x in proofs)
-        p['coverage_required'] = .995
+        p['coverage_required'] = coverage_required
         gaps = [g for proof in proofs for g in proof[2]]
         p['gap'] = [min(gaps), max(gaps)]
         p['backing_source'] = source
@@ -129,9 +301,11 @@ def survey(bank, sign_report):
         # Some authored coarse facades protrude through the sign. Size this
         # correction from all overlapping backing triangles, not from the
         # near mesh alone. Fixed quarter-unit steps keep a positive margin.
-        required = OFFSET
-        for si in nearby_ids:
-            if refs[si, 4] != source or refs[si, 5] & 1 or ns[si] @ n <= .9999:
+        # Half a unit still leaves tied PSP depth samples at distant
+        # storefront views; one unit clears the photographed valance.
+        required = 1.0 if billiards else OFFSET
+        for si in nearby_ids[solid]:
+            if refs[si, 4] != source or ns[si] @ n <= .9999:
                 continue
             q = [coverage(t, ts[si:si+1], -4., 4.) for t in chosen]
             gaps = [g for proof in q if proof[0] > .001 for g in proof[2]]
@@ -146,9 +320,16 @@ def survey(bank, sign_report):
         reasons, backing_lods = [], []
         if offset > MAX_OFFSET:
             reasons.append('required spacer exceeds reviewed limit')
-        for si in nearby_ids:
+        for si, solid_face in zip(nearby_ids, solid):
             if refs[si, 4] == o[7]:
                 continue  # own exact LOD counterpart; original proof covers own geometry
+            if billiards:
+                # The strip projects past the wall at its edge. Include
+                # oblique trim when checking the space it would move through.
+                for tri in chosen:
+                    hit = projected_overlap(tri, n, ts[si], offset+CLEARANCE)
+                    if hit and hit[2] >= 0:
+                        reasons.append('foreground trim in the valance offset path')
             dot = ns[si] @ n
             if abs(dot) <= .9999:
                 continue
@@ -156,7 +337,7 @@ def survey(bank, sign_report):
             overlap = [coverage(t, np.array([face]), -4., 4.) for t in chosen]
             if max(q[0] for q in overlap) <= .001:
                 continue
-            if refs[si, 4] == source and dot > 0 and not refs[si, 5] & 1:
+            if refs[si, 4] == source and dot > 0 and solid_face:
                 current = [coverage(t, np.array([face]), -4., 4.) for t in moved_tris]
                 after = [g for q in current if q[0] > .001 for g in q[2]]
                 if after and min(after) < CLEARANCE-.002:
@@ -216,7 +397,14 @@ def survey(bank, sign_report):
         records.append([p['object'], p['batch'], p['triangles'][0]*3, p['vertices'][0], alias, p['flags'], p['offset']])
         if not alias:
             aliases[first] = len(records)
-    return dict(stage=stage, key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET,
+    posters = benten_billboards(bank, data, objects, batches, ids, refs, ts, nearby,
+                                groups, visibility, touched) if stage == 3 and key == 0xff919a5e else []
+    records.extend([p['object'], p['batch'], p['triangles'][0]*3, p['vertex'], 0, p['flags'], p['offset']]
+                   for p in posters)
+    tracks = benten_track_strips(objects, batches, ids, refs, ts, nearby, groups, visibility) if (
+        stage == 3 and key == 0xff919a5e) else []
+    records.extend([p['object'], p['batch'], 0, 0, 0, p['flags'], p['offset']] for p in tracks)
+    return dict(stage=stage, key=key, bank_sha256=hashlib.sha256(data).hexdigest(), offset=OFFSET, track_strips=tracks, billboards=posters,
                 candidates=len(candidates), records=records, panels=panels, rejected=rejected)
 
 
@@ -225,10 +413,11 @@ def emit(reports):
     for r in reports:
         if r['records']:
             out += f'static const StageSignOffset stage{r["stage"]}_detached_offsets[]={{\n'
-            out += ''.join('    {'+','.join(map(str, row[:6]))+f',{row[6]:.2f}f'+'},\n'
+            out += ''.join('    {'+','.join(map(str, row[:6]))+','+
+                           (f'{row[6]:.2f}' if round(row[6], 2) == row[6] else str(row[6]))+'f},\n'
                            for row in r['records'])+'};\n'
     out += 'static const StageSignSet stage_detached_sets[]={\n'
-    out += ''.join(f'    {{0x{r["key"]:08x}u,{len(r["records"])},stage{r["stage"]}_detached_offsets}},\n'
+    out += ''.join(f'    {{0x{r["key"]:08x}u,{len(r["records"])},stage{r["stage"]}_detached_offsets,{len(r["track_strips"])}}},\n'
                    for r in reports if r['records'])
     return out+'};\n'
 
@@ -243,7 +432,8 @@ def main():
     for stage in STAGES:
         bank = args.assets/f'stage{stage}.jgs'
         row = survey(bank, sign_calibrate(bank));rows.append(row)
-        print(f'Stage {stage}: {len(row["records"])} detached signs; {len(row["rejected"])} retained for clearance', flush=True)
+        print(f'Stage {stage}: {len(row["panels"])} detached signs, {len(row["billboards"])} billboard panels and {len(row["track_strips"])} track strips adjusted; '
+              f'{len(row["rejected"])} signs retained for clearance', flush=True)
     args.out.write_text(emit(rows));args.report.write_text(json.dumps(rows, indent=2)+'\n')
 
 

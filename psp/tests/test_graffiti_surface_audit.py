@@ -86,6 +86,11 @@ class GraffitiSurfaceAudit(unittest.TestCase):
                     elif city['stage'] == 3 and row['chain'] == 1 and row['index'] in (14, 20):
                         self.assertAlmostEqual(length, .5, delta=.0005)
                         self.assertTrue(row['shifted_signs'])
+                    elif (city['stage'], row['chain'], row['index']) == (3, 2, 8):
+                        self.assertAlmostEqual(length, 2.75, delta=.0005)
+                        self.assertEqual({s['batch'] for s in row['shifted_signs']}, {1168, 1170})
+                        for surface in row['shifted_signs']:
+                            self.assertGreater(surface['current_gap'][0], 1.14)
                     else:
                         self.assertAlmostEqual(length, report['offset'], delta=.0005)
                         self.assertTrue(row['shifted_signs'] or
@@ -101,7 +106,9 @@ class GraffitiSurfaceAudit(unittest.TestCase):
             self.assertTrue(row['shifted_signs'])
             for surface in row['shifted_signs']:
                 self.assertGreater(surface['current_gap'][0], 0.)
-                self.assertTrue(np.allclose(surface['original_gap'], surface['current_gap'], atol=.002))
+                extra = 1. if (row['chain'], row['index']) == (2, 8) else 0.
+                self.assertTrue(np.allclose(np.array(surface['original_gap'])+extra,
+                                            surface['current_gap'], atol=.002))
 
 
 if __name__ == '__main__':

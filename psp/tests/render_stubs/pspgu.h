@@ -56,6 +56,7 @@
 #define GU_TCC_RGBA 1
 #define GU_LINEAR 1
 #define GU_LINEAR_MIPMAP_NEAREST 5
+#define GU_LINEAR_MIPMAP_LINEAR 7
 #define GU_TEXTURE_AUTO 0
 #define GU_REPEAT 0
 #define GU_CLAMP 1

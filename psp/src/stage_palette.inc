@@ -24,7 +24,7 @@ static void stage_palette_prepare(const Stage *s)
         /* Include resident mips even when currently disabled: the filter
            can be switched without loading a new bank. */
         unsigned slot=stage_mips.owner==s ? stage_mips.slot[i]:0;
-        if(slot)for(unsigned level=1;level<=2;level++)
+        if(slot && !(slot==STAGE_MIP_SLOTS && stage_mips.awning))for(unsigned level=1;level<=2;level++)
             maximum=palette_max_index(stage_mips.pixels[slot-1][level-1],((unsigned)t->w*t->h)>>(level*2),maximum);
         palette_blocks[i]=(unsigned char)(maximum/8+1);
     }
@@ -38,8 +38,10 @@ static unsigned stage_palette_count(const Stage *s,unsigned texture)
     if(stage_water_texture(s,texture))return 4;
     return palette_owner==s && texture<STAGE_TEXTURE_CACHE_SLOTS && palette_blocks[texture] ? palette_blocks[texture]:32;
 }
+static void stage_palette_record_blocks(const Stage *s,unsigned blocks)
+{if(palette_owner==s){palette_work[0]++;palette_work[1]+=blocks*32;}}
 static void stage_palette_record(const Stage *s,unsigned texture)
-{if(palette_owner==s){palette_work[0]++;palette_work[1]+=stage_palette_count(s,texture)*32;}}
+{stage_palette_record_blocks(s,stage_palette_count(s,texture));}
 static void stage_palette_frame_begin(void)
 {
     if(palette_enabled==palette_requested)return;

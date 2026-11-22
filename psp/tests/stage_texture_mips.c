@@ -4,6 +4,7 @@
 #define main prop_fixture_main
 #include "prop_passes.c"
 #undef main
+StagePedProxyBank fixture_banks[2] __asm__("jgr_data_stage_ped_proxy_data_stage_ped_proxy_banks");
 static unsigned char *file_bytes(const char *path,unsigned *size)
 {
     FILE *f=fopen(path,"rb");assert(f);fseek(f,0,SEEK_END);*size=(unsigned)ftell(f);rewind(f);
@@ -61,6 +62,53 @@ static void malformed_and_wide_directory(void)
         records[299].texture=299;records[299].offset[1]=299*1280+1024;layout[299].palette_bytes=32;
     }
     unlink(side);rmdir(dir);free(vram);free(blob);free(s.base);
+}
+
+static void benten_awning(const char *path)
+{
+    unsigned bytes;unsigned char *raw=file_bytes(path,&bytes);
+    const JgsHeader *h=(const void *)raw;
+    const JgsTex *t=(const JgsTex *)(raw+h->off_tex)+10;
+    const unsigned char *pal=raw+t->off_clut;
+    unsigned char *source=linear(raw+t->off_pix,32,32,0);
+    for(int pinned=0;pinned<=1;pinned++) {
+        Stage s={0};
+        void *vram=pinned ? memalign(64,704512):NULL;
+        assert(!stage_load_city_vram(&s,path,vram,pinned ? 704512:0));
+        assert((s.texture_layout!=NULL)==pinned && stage_mips.awning);
+        unsigned count=stage_mips.count;
+        stage_prepare_benten_awning(&s);
+        assert(stage_mips.count==count && stage_mip_slot(&s,10)==STAGE_MIP_SLOTS);
+        bind_tex(&s,10);
+        assert(gu.texmode==GU_PSM_T8 && gu.maxmips==5);
+        assert(gu.minfilter==GU_LINEAR_MIPMAP_LINEAR && gu.magfilter==GU_LINEAR);
+        const unsigned char *clut=gu_clut;
+        assert(gu_clut_blocks==7 && !memcmp(clut,pal,17*4));
+        assert(!memcmp(gu.texture,raw+t->off_pix,1024));
+        for(unsigned level=1;level<=5;level++) {
+            unsigned w=32>>level,n=1u<<level;
+            const unsigned char *pixels=gu.miptexture[level];
+            assert(gu.mipwidth[level]==(int)w && gu.mipheight[level]==(int)w && gu.mipstride[level]==16);
+            for(unsigned y=0;y<w;y++)for(unsigned x=0;x<w;x++) {
+                unsigned index=pixels[y*16+x];assert(index<56);
+                for(unsigned c=0;c<4;c++) {
+                    unsigned sum=0;
+                    for(unsigned j=0;j<n;j++)for(unsigned i=0;i<n;i++)
+                        sum+=pal[4*source[(y*n+j)*32+x*n+i]+c];
+                    assert(clut[4*index+c]==(sum+n*n/2)/(n*n));
+                }
+            }
+        }
+        stage_set_mipmaps(0);bind_tex(&s,10);
+        assert(gu_clut!=clut && gu.maxmips==0 && gu.minfilter==GU_LINEAR);
+        stage_set_mipmaps(1);bind_tex(&s,11);
+        assert(gu_clut!=clut && gu.minfilter!=GU_LINEAR_MIPMAP_LINEAR);
+        stage_free(&s);assert(!stage_mips.owner && !stage_mips.awning);free(vram);
+    }
+    Stage altered={0};altered.base=raw;altered.h=(void *)raw;altered.tex=(void *)(raw+h->off_tex);
+    raw[t->off_pix]^=1;
+    stage_prepare_benten_awning(&altered);assert(!stage_mips.owner);
+    free(source);free(raw);
 }
 static void malformed_prepared_directory(void)
 {
@@ -155,5 +203,6 @@ int main(int argc,char **argv)
         printf("packed city=%d mips=%u t4=%u storage=%u vram=%u ram=%u\n",arg,stage_mips.count,packed,resident,texture_bytes,resident-texture_bytes);
         forget_textures(&s);release_stage_data(&s);assert(!stage_mips.owner && !s.texture_layout);free(vram);free(m);free(raw);
     }
+    benten_awning(argv[3]);
     puts("authored city mip checks passed");return 0;
 }

@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "gfx.h"
+#include "gameplay_clock.h"
 #include "gfx_buffer.h"
 #include "heap_budget.h"
 #include "crash.h"
@@ -502,6 +503,7 @@ typedef struct {
 typedef struct {
     int id, loaded; Stage st; Collision col; Graffiti gf; Npcs npcs; Player pl; MissionState ms; float mtick; Police police; Graphs graphs; int graphs_ok; unsigned char *groups; int ngroups, groups_len; Gang gangs[LEVEL_GANG_CAPACITY]; int ngangs;
     LevelShadow shadows;
+    GameplayClock gameplay_clock;
     ShadowWallStage *wall_shadows;
     EnemyCombatWorld combat;
     uint64_t enemy_preload_kinds;int enemy_preload_ready,enemy_audio_preloaded,traffic_preload;
@@ -2170,6 +2172,7 @@ static void level_story_retire(Level *L)
 }
 static void mission_begin(Level *L, const Mission *m, int set_idx)
 {
+    L->gameplay_clock.valid=0;
     level_retire_visual_pipeline(L);
     gameplay_audio_preload_finish(NULL);
     spike_generation++;
@@ -3392,6 +3395,11 @@ int main(int argc,char **argv)
 #endif
         hang_mark(HANG_PROFILE);
         unsigned t0 = sceKernelGetSystemTimeLow(); float dt = (t0 - t_prev) * 1e-6f; if (dt > 0.1f) dt = 0.1f; t_prev = t0;
+        int live_gameplay = state==1 && L.loaded && gamemode && vsync && !freeze &&
+            !title_mode && !autopilot && !L.demo_on && !L.play.active && !L.pause.active &&
+            !L.ms.phase && !L.failure.active && !L.result.active && !L.campaign_error &&
+            !sceneplay_blocks_gameplay(&L.scene);
+        dt = gfx_gameplay_elapsed(&L.gameplay_clock,live_gameplay,dt);
 #if JGR_RENDER_ISOLATION
         /* A transition can bypass the gameplay capture safe point entirely.
            Restore drawing before menus/another level use this GU context. */

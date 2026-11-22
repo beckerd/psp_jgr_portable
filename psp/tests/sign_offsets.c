@@ -5,6 +5,7 @@
 #include <string.h>
 #include "stage.h"
 typedef struct {float center[3],extent[3];} StageBox;
+typedef struct {float point[4][3],area[3],center[3],radius;unsigned short owner,count;} StageOccluder;
 typedef struct {char magic[4];unsigned objects,occluders,key;int x,z;unsigned w,h,groups;} StageVisibilityHeader;
 static unsigned char *visibility_arena;
 static const unsigned char *visibility_owner;
@@ -210,6 +211,17 @@ int main(int argc,char **argv)
     s.batch[first_batch].flags^=JGS_B_ALPHA;
     assert(stage_apply_sign_offsets(&s)==-1 && !fences);
     s.batch[first_batch].flags=saved_flags;assert(!memcmp(data,original,bytes));
+    size_t occ_start=sizeof *vh+h->n_obj*sizeof(StageBox);
+    if(selection->track_strips) {
+        StageOccluder *occ=(void *)(visibility_arena+occ_start);
+        occ[551].point[0][1]+=1.f;
+        int stationary_tracks=(int)(count-selection->track_strips);
+        assert(stage_apply_sign_offsets(&s)==stationary_tracks && stage_apply_sign_offsets(&s)==stationary_tracks);
+        const JgsVert *authored=(const void *)(original+h->off_vert);
+        for(unsigned b=1771;b<=1773;b++)
+            assert(!memcmp(stage_batch_vertices(&s,s.batch+b),authored+s.batch[b].vert_off,4*sizeof *authored));
+        stage_sign_offsets_forget(&s);
+    }
     for(unsigned paged=0;paged<2;paged++) {
         memcpy(data,original,bytes);memcpy(visibility_arena,vbackup,vbytes);
         if(paged) {
@@ -256,8 +268,19 @@ int main(int argc,char **argv)
             free(clip_before);
         }
         assert(!memcmp(data+h->off_idx,original+h->off_idx,bytes-h->off_idx));
-        /* Boxes may grow; all occluders/grid/group data remains byte exact. */
-        size_t rest=sizeof(StageVisibilityHeader)+h->n_obj*sizeof(StageBox);
+        /* Exactly three inset rectangles follow their supporting quads. */
+        const StageOccluder *actual=(const void *)(visibility_arena+occ_start);
+        const StageOccluder *authored=(const void *)(vbackup+occ_start);
+        for(unsigned j=0;j<vh->occluders;j++) {
+            StageOccluder expected=authored[j];
+            if(selection->track_strips && j>=551 && j<=553) {
+                assert(expected.owner==876-(j-551) && expected.count==4);
+                expected.center[1]+=.125f;
+                for(unsigned i=0;i<4;i++)expected.point[i][1]+=.125f;
+            }
+            assert(!memcmp(actual+j,&expected,sizeof expected));
+        }
+        size_t rest=occ_start+vh->occluders*sizeof *actual;
         assert(!memcmp(visibility_arena+rest,vbackup+rest,vbytes-rest));
         stage_sign_offsets_forget(&s);assert(!sign_offset_owner && !shadow_offset_owner && !detached_offset_owner);
         free(s.batch_bounds);s.batch_bounds=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;

@@ -55,11 +55,13 @@ static float wall_surface_offset(const GfoTemplate *t)
            half-unit correction, preserving all existing paint layers. */
         if(t->chain==1 && ((small && t->index==14) || (large && t->index==20)))
             return STAGE_DETACHED_OFFSET;
+        /* The theater fronts move 1.75 units in total. This tag spans
+           two of them and needs extra clearance at oblique angles. */
+        if(t->chain==2 && medium && t->index==8)return 2.75f;
         return STAGE_SIGN_OFFSET*((t->chain==1 && small && (t->index==1 || t->index==2 || t->index==6)) || /* shop nameplates */
             (t->chain==3 && small && t->index==0) || /* shop advertisements */
             (t->chain==1 && ((medium && (t->index==7 || t->index==8)) ||
                             (small && t->index==12))) || /* window/storefront panels */
-            (t->chain==2 && medium && t->index==8) || /* theater posters */
             (t->chain==3 && small && t->index==4) || /* door panel */
             (t->chain==4 && medium && (t->index==4 || t->index==5))); /* windows */
     default:return 0;

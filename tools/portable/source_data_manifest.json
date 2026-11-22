@@ -750,9 +750,9 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "sha256": "71e2dc2949eec2e0d7a17eda6e642299df56e050f427b1fd5a575e231d415d49",
+      "sha256": "c6152bdd4a8cf83a500190419f891451062afc71ad19ead00640343d09375dad",
       "kind": "portable_implementation",
-      "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+      "review": "Builds city paint draw data and positions authored wall meshes. The Benten theater tag receives 2.75 units of clearance at load time, one unit beyond the two poster fronts it spans."
     },
     {
       "path": "psp/src/clip_math.h",
@@ -8286,7 +8286,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "a802466a7af4320018688811f7cbd328eb90c60e25f0fa42fde8f67ee5ac699f",
+      "sha256": "c3fd70beeb57852571ee45a2df15232e453736549d8657f1de2176d8d07203a3",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8370,9 +8370,9 @@
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
-      "sha256": "22ec506002ad39c56de61d3617d4c904c5b73a9d11bf2347684a2db5aeaf3fb7",
+      "sha256": "96cdbf03003b841bea8fcb9b8811dd8b0f26d4fb641029e1806b4b316fc87bb5",
       "kind": "port_numeric_calibration",
-      "review": "Complete Benten geometry fingerprint and 43 standalone sign quad references. Forty-one use a half-unit spacer; two use 2.25 units to clear protruding near/far backing. Only indices, material flags and port-calibration distances; no source geometry or texture payload."
+      "review": "The Benten bank fingerprint binds 52 surface corrections. The earlier 44 sign records and three train-yard strips retain their distances. Three theater poster fronts receive an additional 1.5 units, and the two halves of the bowling sign receive 1.75 units. The table stores indices, flags, counts and calibrated distances."
     },
     {
       "path": "psp/src/stage_draw_list.inc",
@@ -8448,9 +8448,9 @@
     },
     {
       "path": "psp/src/stage_mips.inc",
-      "sha256": "847a3eae1017110615cd00590b3a8a6275b1d80d5ce25b5240ff74672d2d05de",
+      "sha256": "1b37d0c3bb6e2733d3886ab199f6631d867e285ba6f8faaf180c937a0e5eb4be",
       "kind": "portable_implementation",
-      "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+      "review": "Loads authored city mip levels. Generates five filtered levels for the Benten Cross Ball marquee from the palette and pixels in the prepared bank."
     },
     {
       "path": "psp/src/stage_order.inc",
@@ -8462,7 +8462,7 @@
       "path": "psp/src/stage_palette.inc",
       "kind": "portable_implementation",
       "review": "Lossless palette/index storage and PSP texture block layout; all image colours and mip pixels are read from user-prepared data.",
-      "sha256": "49110ba822309efed82391de3dd43cc85460ab9773c6a5d967883112f1b18361"
+      "sha256": "65df907643871738b9ffa7723d99cb9e1dd4ad1ee8b8a19fca5cc5fa0c348da8"
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -8592,8 +8592,8 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "6f55f13e4762cc57d1b676901bf785d19c9e6f9a932c66015fc7201423f68eda",
-      "review": "Bank-bound load-time sign, roof and detached-poster vertex corrections. Original offsets keep their quarter-unit defaults; detached signs carry validated per-panel distances to clear separate near/far backing models. Preserves materials/draw paths, shared/paged storage, bounds and idempotence; no per-frame hook.",
+      "sha256": "f7cf6a41936e6ed66279470d803361fa7c48ea00e599115b21e2675c70c19033",
+      "review": "Applies bank-specific offsets to existing sign, roof and track geometry once at load. Expands bounds for the adjusted vertices and keeps each Benten track strip's occluder on its supporting plane. Preserves shared and paged vertex storage and the existing draw paths.",
       "kind": "portable_implementation"
     },
     {

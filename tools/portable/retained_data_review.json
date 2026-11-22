@@ -326,8 +326,8 @@
         "stage3_detached_offsets"
       ],
       "category": "port_optimization_calibration",
-      "rationale": "Complete Benten geometry fingerprint and 43 standalone sign quad references. Forty-one use a half-unit spacer; two use 2.25 units to clear protruding near/far backing. Only indices, material flags and port-calibration distances; no source geometry or texture payload.",
-      "evidence": "detached_sign_offsets.py proves a complete independent sign quad against a separate near backing object, checks every overlapping nearby backing LOD and preserves at least a quarter unit of clearance. It checks foreground blockers, original vertex/alias eligibility, stationary backing and conservative visibility groups. Actual-bank sanitizer tests verify shared/paged storage, exact untouched data, UV/color/material preservation, bounds and repeat loads. The photographed purple/green posters clear both near and far meshes by at least 0.28 units."
+      "rationale": "The Benten bank fingerprint binds 52 surface corrections. The earlier 44 sign records and three train-yard strips retain their distances. Three theater poster fronts receive an additional 1.5 units, and the two halves of the bowling sign receive 1.75 units. The table stores indices, flags, counts and calibrated distances.",
+      "evidence": "detached_sign_offsets.py checks each quad's backing, overlapping detail levels, foreground blockers, vertex ownership and visibility bounds. For the Cross Ball marquee it also checks the backing faces' vertex opacity and the alpha of the sampled atlas region at all three available resolutions. Actual-bank tests cover shared and paged storage, vertex attributes, bounds and repeat loads. The purple and green posters clear their near and far backing by at least 0.28 units. The train-yard audit checks ballast coverage, clearance at the track ends, isolated vertices and their inset visibility polygons. The theater and bowling checks cover each poster front and its surrounding geometry. The theater paint clearance audit follows both load-time translations."
     }
   ]
 }

@@ -1016,9 +1016,9 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "500f39e50811e0027ef25eaa56bdc21f1d4be2080b7cd382bac602a470dd8e43",
+      "sha256": "53b537dfeb5e72cacae527fdd1bf31e3ad6e91cc151ab489f161b4f63c265c2b",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration.",
-      "bytes": 22831
+      "bytes": 24186
     },
     {
       "path": "psp/src/gfx.h",
@@ -1037,9 +1037,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "98d805207f2658be1e4c13f25966d9d3085480b4a0e05ec19aad17ab6939b356",
+      "sha256": "f3a68553dfd001e7e44526bd4b58c6431ed03203bd2539d078447818b5f2f11c",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 582520
+      "bytes": 582999
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1120,9 +1120,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "989d57bc822016ec0eb8eafb8a630e44a2a144ce75265e425d52322837435ff5",
+      "sha256": "c3fd70beeb57852571ee45a2df15232e453736549d8657f1de2176d8d07203a3",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 128574
+      "bytes": 128659
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1142,8 +1142,8 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "6f55f13e4762cc57d1b676901bf785d19c9e6f9a932c66015fc7201423f68eda",
-      "review": "Selects the exact verified city bank and translates certified existing quads 0.25 along their normals once per load. Preserves material/draw paths, handles shared/paged aliases, and grows existing object/batch/clip radii and box extents without changing centers, group/grid/occluder data. No allocation, file I/O or per-frame hook."
+      "sha256": "f7cf6a41936e6ed66279470d803361fa7c48ea00e599115b21e2675c70c19033",
+      "review": "Applies bank-specific offsets to existing sign, roof and track geometry once at load. Expands bounds for the adjusted vertices and keeps each Benten track strip's occluder on its supporting plane. Preserves shared and paged vertex storage and the existing draw paths."
     },
     {
       "path": "psp/src/title_smoothing.inc",
@@ -1417,7 +1417,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "8c0611e5a3baebf4d5be81e7ca98ad2f36c8a5c71305b4920406b6b874db46bf",
+      "sha256": "961114439ded18ad1030ecd4247407a791d4d65d78ef22a920bf0e2344c35799",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1458,8 +1458,8 @@
     },
     {
       "path": "psp/tests/sign_offsets.c",
-      "sha256": "10fec58208c08bde8ce1c156573b823ac07b9943381617ea44512879ef438bfe",
-      "review": "Actual-bank ASan/UBSan harness for five cities: validates atomic rejection, aliases, paged/shared storage, reload/idempotence, exact untouched vertices/UVs/colors/indices/materials/occluders and containment in object/batch/clip/visibility bounds; permits only selected radius and extent growth."
+      "sha256": "9c9505d76e8e30a41efffc1c1046fe5fe7ec4e97e788b3a09a93d3ee2f971fda",
+      "review": "Exercises prepared city geometry with the address and undefined-behavior sanitizers. Checks vertex ownership, materials, bounds, shared and paged storage, repeated application and Benten track occluders."
     },
     {
       "path": "psp/tests/skate_trail_sampler.c",
@@ -1656,9 +1656,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "79f1df2fb158127ab6f67e833206ca531c9f4829c6ef18eed236c2abf06289bc",
+      "sha256": "08f46de064c7ac24a0b061f31db6121eef0637cca88f71c7b4c1674dbbb39585",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 30279
+      "bytes": 30277
     },
     {
       "path": "psp/tests/test_roster_animations.py",
@@ -2271,7 +2271,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "541a79a780a52f5162cc87f83cc6c09388ead8cffc318069b49031180aa153f6",
+      "sha256": "4d814d576065575547dda122938f234cd6bba2f68ccc19fcdd87edd0d4ebd3ea",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2463,7 +2463,7 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "sha256": "62a7a7cfe4b7ec8e073a34b66ca7bc27f867e218d5fa75cf61d2074d15875d6c",
+      "sha256": "6c4bb3bd4705fd37e51eb8adb6334c4d166be68c42ba8d9c0c9c1399a1686385",
       "review": "Classification of retained source addresses, resource selectors, and extraction descriptors."
     },
     {
@@ -2549,9 +2549,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "31e839de4b18843ad196653ffa3dbb923aeabf51dfdc01a04bf22693fcd02fc0",
+      "sha256": "a8c9b3c4d5087a0bf9b1ecd87e8e339764572ba199ccf08c83916da981dc2ec8",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 537175
+      "bytes": 537318
     },
     {
       "path": "tools/portable/source_data_mixed.json",

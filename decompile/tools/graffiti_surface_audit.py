@@ -68,7 +68,8 @@ def shadow_selections():
 def detached_selections():
     source = (ROOT / 'psp/src/stage_detached_offset_data.inc').read_text()
     result = {}
-    for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_detached_offsets\}', source):
+    # The last field counts track strips within the same records array.
+    for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_detached_offsets(?:,\d+)?\}', source):
         body = re.search(r'stage' + stage + r'_detached_offsets\[\]=\{(.*?)\n\};', source, re.S)[1]
         rows = []
         for text in re.findall(r'\{([0-9,.f]+)\}', body):
@@ -76,6 +77,9 @@ def detached_selections():
             rows.append(tuple(map(int, fields[:6]))+(float(fields[6].removesuffix('f')),))
         assert len(rows) == int(count)
         result[int(stage)] = (int(key, 16), rows)
+    declared = {int(stage) for stage in re.findall(r'StageSignOffset stage(\d+)_detached_offsets\[\]', source)}
+    if result.keys() != declared:
+        raise ValueError('Detached surface selection does not match its runtime table')
     return result
 
 
@@ -182,7 +186,7 @@ def audit_city(stage, bank, rows, selection, offset, detached=None):
     key, records = selection
     if fingerprint(data, batches) != key:
         raise ValueError(f'{bank}: geometry does not match the runtime sign correction')
-    surfaces = []
+    surfaces = {}
     weighted = [(row, offset) for row in records]
     if detached is not None:
         extra_key, extra = detached
@@ -191,12 +195,15 @@ def audit_city(stage, bank, rows, selection, offset, detached=None):
     for (obj, bi, start, vertex, alias, flags), distance in weighted:
         vo, io, nv, ni, texture, actual_flags = batches[bi]
         assert actual_flags == flags and objects[obj][4] <= bi < objects[obj][4]+objects[obj][5]
+        face = bi, start
         triangles = vertices[vo+indices[io+start:io+start+6].reshape(-1, 3)]
-        n = np.cross(triangles[0, 1]-triangles[0, 0], triangles[0, 2]-triangles[0, 0])
+        # A detached correction can follow an earlier sign correction on
+        # the same quad. Match the two float writes in city load order.
+        current = (surfaces[face][4] if face in surfaces else triangles).astype(np.float32)
+        n = np.cross(current[0, 1]-current[0, 0], current[0, 2]-current[0, 0])
         n /= np.linalg.norm(n)
-        # Match the runtime's float vertex writes, not only idealized planes.
-        moved = (triangles.astype(np.float32)+n.astype(np.float32)*np.float32(distance)).astype(float)
-        surfaces.append((bi, start, n, triangles, moved))
+        moved = (current+n*np.float32(distance)).astype(float)
+        surfaces[face] = (bi, start, n.astype(float), triangles, moved)
     results = [];conflicts = [];misaligned = []
     for row in rows:
         original, adjusted = row['original'], row['adjusted']
@@ -205,7 +212,7 @@ def audit_city(stage, bank, rows, selection, offset, detached=None):
         entry['translation'] = (adjusted-original).mean(axis=(0, 1)).tolist()
         entry['translation_error'] = float(np.max(abs(adjusted-original-entry['translation'])))
         matches = []
-        for bi, start, n, source, moved in surfaces:
+        for bi, start, n, source, moved in surfaces.values():
             if np.any(original.max(axis=(0, 1)) < source.min(axis=(0, 1))-.6) or \
                np.any(original.min(axis=(0, 1)) > source.max(axis=(0, 1))+.6):
                 continue
@@ -242,13 +249,13 @@ def audit_city(stage, bank, rows, selection, offset, detached=None):
                                            index=row['index'], batch=bi, sign_index=start))
         entry['shifted_signs'] = matches
         if stage == 1 and row['ordinal'] == 54:
-            clearance = construction_backing(row, objects, batches, vertices, indices, surfaces)
+            clearance = construction_backing(row, objects, batches, vertices, indices, surfaces.values())
             entry['backing_clearance'] = clearance
             if clearance['current_minimum'] < clearance['minimum_required']:
                 conflicts.append(dict(stage=stage, ordinal=54, chain=3, index=17,
                                       backing_clearance=clearance['current_minimum']))
         results.append(entry)
-    return dict(stage=stage, targets=len(rows), sign_quads=len(weighted),
+    return dict(stage=stage, targets=len(rows), sign_quads=len(surfaces),
                 bank_sha256=hashlib.sha256(data).hexdigest(), rows=results, conflicts=conflicts,
                 misaligned=misaligned)
 

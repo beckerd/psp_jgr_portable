@@ -4,6 +4,13 @@
    JGM1/2 remain readable for existing optional sidecars. */
 #define STAGE_MIP_BYTES (2u*1024u*1024u)
 #define STAGE_MIP_SLOTS STAGE_TEXTURE_CACHE_SLOTS
+/* Benten's narrow Cross Ball marquee repeats a 32-row pattern fifteen
+   times. The 17 base colours and five box-filtered levels use 52 colours.
+   Each small swizzled image occupies whole 16-byte by 8-row GE blocks. */
+typedef struct {
+    unsigned char clut[56][4];
+    unsigned char lower[256+4*128];
+} StageAwningMips;
 typedef struct {
     /* JGM1/2: two lower T8 spans. JGM3: offset[0]/bytes[0] describes the
        entire prepared palette/base/mips; the second span is zero. */
@@ -22,6 +29,7 @@ static struct {
     unsigned short slot[STAGE_TEXTURE_CACHE_SLOTS];
     unsigned char levels[STAGE_MIP_SLOTS];
     const unsigned char *pixels[STAGE_MIP_SLOTS][5];
+    StageAwningMips *awning;
 } stage_mips;
 static int stage_mipmaps_enabled=1;
 void stage_set_mipmaps(int enabled){stage_mipmaps_enabled=!!enabled;}
@@ -30,7 +38,12 @@ static int read_stage_part(SceUID fd,unsigned char *p,unsigned bytes);
 static unsigned stage_mip_hash(const unsigned char *data,unsigned bytes)
 {unsigned key=2166136261u;for(unsigned i=0;i<bytes;i++)key=(key^data[i])*16777619u;return key;}
 static void stage_mip_forget(const Stage *s)
-{if(stage_mips.owner==s)memset(&stage_mips,0,sizeof stage_mips);}
+{
+    if(stage_mips.owner==s) {
+        free(stage_mips.awning);
+        memset(&stage_mips,0,sizeof stage_mips);
+    }
+}
 static unsigned stage_mip_slot(const Stage *s,unsigned texture)
 {return stage_mipmaps_enabled && stage_mips.owner==s && texture<STAGE_TEXTURE_CACHE_SLOTS ? stage_mips.slot[texture]:0;}
 static void stage_mip_close(StageMipPlan *plan)
@@ -94,7 +107,11 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     plan->fd=fd;plan->count=h[3];plan->bytes=h[4];plan->pixel_offset=h[6];
     plan->compact=(unsigned)compact;plan->prepared=(unsigned)prepared;s->texture_layout=layout;
     if(!compact)plan->memory=(unsigned char *)memory+(capacity&~15u)-plan->bytes;
-    memset(&stage_mips,0,sizeof stage_mips);stage_mips.owner=s;
+    if(stage_mips.owner) {
+        if(stage_mips.awning)gfx_wait_idle();
+        stage_mip_forget(stage_mips.owner);
+    }
+    stage_mips.owner=s;
     return;
 invalid:
     free(layout);free(plan->record);plan->record=NULL;
@@ -125,7 +142,63 @@ static void stage_mip_load_texture(StageMipPlan *plan,unsigned texture,
         return;
     }
 }
-static void stage_mip_state(Stage *s,unsigned texture)
+static void stage_prepare_benten_awning(Stage *s)
+{
+    const unsigned texture=10;
+    if(s->h->n_tex!=262 || s->h->n_obj!=2160 || s->h->n_batch!=3522 ||
+       (stage_mips.owner && stage_mips.owner!=s) || stage_mips.slot[texture])return;
+    const JgsTex *t=s->tex+texture;
+    if(t->w!=32 || t->h!=32 || t->flags ||
+       (s->texture_layout && (s->texture_layout[texture].packed4 ||
+                              s->texture_layout[texture].palette_bytes<96)) ||
+       stage_mip_hash(s->base,s->h->off_vert)!=0xf543dfb7u)return;
+    const unsigned char *base=texture_address(s,t,t->off_pix);
+    const unsigned char *palette=texture_address(s,t,t->off_clut);
+    if(stage_mip_hash(base,1024)!=0x5095606du || stage_mip_hash(palette,96)!=0x0e73bcb5u)return;
+    StageAwningMips *m=memalign(64,sizeof *m);
+    if(!m)return;
+    memset(m->clut,0,sizeof m->clut);
+    memcpy(m->clut,palette,17*4);
+    unsigned used=17,offset=0;
+    const unsigned char *levels[5];
+    /* This bank has at most 262 authored slots. Its last directory slot
+       is free, so all draw and cache paths can treat this as a regular mip. */
+    const unsigned index=STAGE_MIP_SLOTS-1;
+    for(unsigned level=1;level<=5;level++) {
+        unsigned rows=32>>level,span=1u<<level,bytes=rows==16 ? 256:128;
+        unsigned char *image=m->lower+offset;
+        memset(image,0,bytes);
+        for(unsigned y=0;y<rows;y++)for(unsigned x=0;x<rows;x++) {
+            unsigned sum[4]={0};
+            for(unsigned j=0;j<span;j++)for(unsigned i=0;i<span;i++) {
+                unsigned sy=y*span+j,sx=x*span+i;
+                unsigned pixel=base[(sy/8)*256+(sx/16)*128+(sy%8)*16+sx%16];
+                for(unsigned c=0;c<4;c++)sum[c]+=palette[pixel*4+c];
+            }
+            unsigned char colour[4];
+            unsigned samples=span*span;
+            for(unsigned c=0;c<4;c++)colour[c]=(unsigned char)((sum[c]+samples/2)/samples);
+            unsigned index=0;
+            while(index<used && memcmp(m->clut[index],colour,4))index++;
+            if(index==used) {
+                if(used>=sizeof m->clut/sizeof m->clut[0]){free(m);return;}
+                memcpy(m->clut[used++],colour,4);
+            }
+            image[y*16+x]=(unsigned char)index;
+        }
+        levels[level-1]=image;
+        offset+=bytes;
+    }
+    stage_mips.owner=s;
+    stage_mips.awning=m;
+    memcpy(stage_mips.pixels[index],levels,sizeof levels);
+    stage_mips.slot[texture]=(unsigned short)(index+1);
+    stage_mips.levels[index]=5;
+    stage_mips.count++;
+    stage_mips.bytes+=sizeof m->lower;
+}
+
+static void stage_mip_state(Stage *s,unsigned texture,const unsigned char **clut,unsigned *blocks)
 {
     if(stage_mips.owner!=s)return;
     unsigned slot=stage_mip_slot(s,texture);
@@ -134,7 +207,13 @@ static void stage_mip_state(Stage *s,unsigned texture)
     if(stage_water_texture(s,texture))packed4=0;
     unsigned levels=slot ? stage_mips.levels[slot-1]:0;
     sceGuTexMode(packed4==2 ? GU_PSM_8888:packed4==1 ? GU_PSM_T4:GU_PSM_T8,levels,0,1);
-    sceGuTexFilter(slot ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR,GU_LINEAR);
+    int filter=slot ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR;
+    if(slot==STAGE_MIP_SLOTS && stage_mips.awning) {
+        filter=GU_LINEAR_MIPMAP_LINEAR;
+        *clut=stage_mips.awning->clut[0];
+        *blocks=sizeof stage_mips.awning->clut/32;
+    }
+    sceGuTexFilter(filter,GU_LINEAR);
     if(slot) {
         const JgsTex *t=s->tex+texture;
         for(unsigned level=1;level<=levels;level++)sceGuTexImage(level,t->w>>level,t->h>>level,stage_texture_stride(t->w>>level,packed4),stage_mips.pixels[slot-1][level-1]);

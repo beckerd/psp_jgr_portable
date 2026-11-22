@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "gfx.h"
+#include "gameplay_clock.h"
 #include "garage_render_list.h"
 #include "gfx_buffer.h"
 #include "diagnostics.h"
@@ -100,6 +101,10 @@ static void *draw_buffer;
 unsigned gfx_draw_buffer_offset(void){return (unsigned)(uintptr_t)draw_buffer;}
 static unsigned title_target;
 static int present_started;
+float gfx_gameplay_elapsed(GameplayClock *clock, int live, float wall_dt)
+{
+    return gameplay_clock_step(clock,present_vblank,live && present_started,wall_dt);
+}
 static int pending_present,pending_vsync;
 static int begin_prepared;
 #if JGR_GE_SCHEDULE_PROBE

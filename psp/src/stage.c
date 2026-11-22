@@ -750,6 +750,7 @@ loaded:
     /* Certify the original bank before the render-only shadow adjustment.
        Pedestrian blockers use the unchanged vehicle bodies. Build all
        optional render bounds from the final, adjusted vertices afterward. */
+    stage_prepare_benten_awning(s);
     stage_ped_proxy_bind(s);
     int shadows=stage_offset_parked_shadows(s,path);
     if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
@@ -1545,17 +1546,19 @@ static void bind_tex(Stage *s, int key)
     if(stage_sampler_owner==s)stage_sampler_apply((unsigned)key);
     CITY_SCOPE(s,CITY_MATERIAL);
     JgsTex *tx = &s->tex[t];
-    stage_mip_state(s,(unsigned)t);
+    const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
+    const unsigned char *clut=cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut);
+    unsigned blocks=stage_palette_count(s,(unsigned)t);
+    stage_mip_state(s,(unsigned)t,&clut,&blocks);
     if(stage_water_texture(s,(unsigned)t)) {
         sceGuClutLoad(stage_palette_count(s,(unsigned)t),water_surface.data+64);
         stage_palette_record(s,(unsigned)t);
         sceGuTexImage(0,64,64,64,water_surface.data+1088+water_surface.frame*4096);
         s->texswitch++;return;
     }
-    const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
     if(cached)texture_hits++;else texture_misses++;
-    if(texture_palette_bytes(s,(unsigned)t))sceGuClutLoad(stage_palette_count(s,(unsigned)t), cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut));
-    stage_palette_record(s,(unsigned)t);
+    if(blocks)sceGuClutLoad(blocks,clut);
+    stage_palette_record_blocks(s,blocks);
     sceGuTexImage(0, tx->w, tx->h, texture_stride(s,(unsigned)t), cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
 }
