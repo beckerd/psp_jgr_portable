@@ -128,17 +128,7 @@ void level_shadow_draw_cpu_projection(const float projection[16])
    current_view * inverse(capture_view) before projecting them again. */
 static void replay_camera(float base[16],const float source_view[16])
 {
-    memcpy(base,identity4x4,sizeof identity4x4);
-    if(!source_view || !memcmp(camera,source_view,sizeof camera))return;
-    for(unsigned r=0;r<3;r++) {
-        const float *a=camera+4*r;
-        float *row=base+4*r;
-        for(unsigned c=0;c<3;c++) {
-            const float *b=source_view+4*c;
-            row[c]=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-        }
-        row[3]=a[3]-(row[0]*source_view[3]+row[1]*source_view[7]+row[2]*source_view[11]);
-    }
+    shadow_replay_matrix(base,camera,source_view);
 }
 
 static void actor_replay_transforms(unsigned transform[SHADOW_FRAME_ACTORS+1],unsigned base,

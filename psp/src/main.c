@@ -6670,7 +6670,7 @@ render_bench_redraw:
         ShadowFrameScene repair;
         const ShadowFrameScene *cpu_shadows=shadow_frame_cpu_required();
         int shadow_ready=!cpu_shadows && shadow_frame_result(&display);
-        if(!cpu_shadows && gum_shadow_view && shadow_frame_repair(&repair,&display))cpu_shadows=&repair;
+        if(!cpu_shadows && shadow_frame_repair(&repair,&display,gum_shadow_view))cpu_shadows=&repair;
         if(cpu_shadows)level_shadows_cpu(&L,cpu_shadows,view,proj,planes);
         if(shadow_ready) {
 #if !JGR_RENDER_ISOLATION && !JGR_GPU_REPLAY

@@ -26,6 +26,8 @@ typedef struct {
     ShadowFrameWork work __attribute__((aligned(64)));
     ShadowFramePackets out __attribute__((aligned(64)));
 } ShadowFrame;
+/* Side planes in shadow_clip_setup use a guard of six NDC units. */
+#define CITY_SIDE_GUARD 2.f
 static ShadowFrame *frame;
 static LevelShadow *owner,*allocation_failed,*cpu_owner;
 static LevelShadow retired;
@@ -127,6 +129,12 @@ static int prepare_chunk(ShadowFrame *f)
     ShadowFrameWork *w=&f->work;
     if(!w->phase) {
         shadow_packet_begin(&w->packet,&f->out,in->projection);
+        /* A held city volume can turn its distant side vertices past
+           the GE's XY limit. Clip these captures at +/-2 NDC, leaving half
+           a viewport on each side for camera movement between updates. */
+        if(in->update_city && w->packet.clip.perspective) {
+            for(unsigned i=0;i<4;i++)w->packet.clip.p[i][i/2]*=6.f/CITY_SIDE_GUARD;
+        }
         f->out.max_ranges=in->max_ranges;f->out.max_vertices=in->max_vertices;f->out.max_indices=in->max_indices;
         w->city.placement=w->city.index=w->actor=w->actor_done=w->city_done=w->windings_started=0;
         w->city_done=!in->update_city;
@@ -193,6 +201,8 @@ static int prepare_chunk(ShadowFrame *f)
            is refreshed with a different camera or vertex count. */
         f->out.city_vertices=f->out.nv;f->out.city_indices=f->out.ni;
         f->out.city_clipped=f->out.clipped;
+        if(in->actors && in->update_city)
+            shadow_clip_frame_setup(&w->packet.clip,in->projection);
         float lens[4];
         if(in->partition_city && in->update_city && f->out.count && shadow_winding_projection(lens,in->projection)) {
             memcpy(f->out.screen_lens,lens,sizeof f->out.screen_lens);
@@ -644,10 +654,54 @@ int shadow_frame_result(ShadowFrameDisplay *display)
     if(age){stats.held++;if(age>stats.max_age)stats.max_age=age;}
     return 1;
 }
-int shadow_frame_repair(ShadowFrameScene *repair,ShadowFrameDisplay *display)
+static int inside_sides(float x,float y,float depth,float half_x,float half_y)
+{
+    return fabsf(x)<depth*half_x && fabsf(y)<depth*half_y;
+}
+/* A perspective frustum is the cone spanned by its four corner rays.
+   At fixed display depth both side tests are linear. Along each ray their
+   extrema after division by depth are at the near plane or at infinity. */
+static int city_replay_covered(const Capture *saved,const Capture *now)
+{
+    if(!memcmp(saved->view,now->view,sizeof now->view) &&
+       !memcmp(saved->projection,now->projection,sizeof now->projection))return 1;
+    float old_lens[4],lens[4],m[16];
+    if(!shadow_winding_projection(old_lens,saved->projection) ||
+       !shadow_winding_projection(lens,now->projection) ||
+       !(lens[3]<0.f && lens[2]<0.f))return 0;
+    shadow_replay_matrix(m,now->view,saved->view);
+    float inv_near=(lens[2]-1.f)/lens[3]*1.002f;
+    float display_x=1.f/lens[0],display_y=1.f/lens[1];
+    float saved_x=1.f/old_lens[0],saved_y=1.f/old_lens[1];
+    const float inner=CITY_SIDE_GUARD-.005f,outer=CITY_SIDE_GUARD+.005f;
+    float tx=m[3]*inv_near,ty=m[7]*inv_near,tz=m[11]*inv_near;
+    float ox=-(m[0]*tx+m[4]*ty+m[8]*tz);
+    float oy=-(m[1]*tx+m[5]*ty+m[9]*tz);
+    float oz=-(m[2]*tx+m[6]*ty+m[10]*tz);
+    for(unsigned i=0;i<4;i++) {
+        float x=(i&1)?display_x:-display_x,y=(i&2)?display_y:-display_y;
+        /* The visible display cone must stay inside the saved +/-2 cut.
+           Shrink the tested guard slightly to allow for GE float24. */
+        float a=m[0]*x+m[4]*y-m[8],b=m[1]*x+m[5]*y-m[9];
+        float z=m[10]-m[2]*x-m[6]*y;
+        if(!inside_sides(a,b,z,inner*saved_x,inner*saved_y) ||
+           !inside_sides(a+ox,b+oy,z-oz,inner*saved_x,inner*saved_y))return 0;
+        /* Conversely, a saved corner ray must project inside the GE XY
+           register range (0..4095 around center 2048) after near clipping.
+           If its new depth slope z is positive, x at display depth d is
+           (a/z)*(d + translation.z) + translation.x. */
+        x=(i&1)?outer*saved_x:-outer*saved_x;y=(i&2)?outer*saved_y:-outer*saved_y;
+        a=m[0]*x+m[1]*y-m[2];b=m[4]*x+m[5]*y-m[6];
+        z=m[10]-m[8]*x-m[9]*y;
+        if(!inside_sides(a,b,z,8.50f*display_x,14.95f*display_y) ||
+           !inside_sides((1.f+tz)*a+tx*z,(1.f+tz)*b+ty*z,z,8.50f*display_x,14.95f*display_y))return 0;
+    }
+    return 1;
+}
+int shadow_frame_repair(ShadowFrameScene *repair,ShadowFrameDisplay *display,int repair_cast_changes)
 {
     if(!offered || cpu_owner)return 0;
-    unsigned actors=current.scene.actor_mask;
+    unsigned actors=repair_cast_changes ? current.scene.actor_mask:0;
     int missing_actor=actors && !actor_front.location;
     if(actor_front.location)for(unsigned i=0;i<SHADOW_FRAME_ACTORS;i++)
         if((actors&(1u<<i)) && actor_front.shown.generation[i+1]!=current.generation[i+1])
@@ -655,15 +709,15 @@ int shadow_frame_repair(ShadowFrameScene *repair,ShadowFrameDisplay *display)
     int missing_city=city_expected && !city_front.location;
     if(city_expected && city_front.location) {
         const ShadowCityVisibility *captured=&city_front.shown.scene.city;
-        missing_city=current.scene.city.sectors!=captured->sectors;
-        if(captured->restricted)for(unsigned i=0;i<4;i++)
+        missing_city=!city_replay_covered(&city_front.shown,&current) ||
+            (repair_cast_changes && current.scene.city.sectors!=captured->sectors);
+        if(repair_cast_changes && captured->restricted)for(unsigned i=0;i<4;i++)
             if(display->city_sector_mask[i]&~captured->mask[i])missing_city=1;
     }
     if(!missing_city && !missing_actor)return 0;
-    /* A completed empty capture is valid. Only bridge absent layers,
-       newly eligible sectors or a newly identified skater. CPU packets
-       use the current camera. For a CPU skater, also render its city in
-       that camera to preserve source order and the two stencil passes. */
+    /* A camera change can expose geometry outside even an empty capture.
+       Use current-camera city geometry before replaying valid actors. If a
+       skater also needs rebuilding, keep the same source and stencil order. */
     *repair=current.scene;
     if(!city_expected)repair->city.sectors=0;
     display->city.count=0;

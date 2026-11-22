@@ -161,11 +161,12 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         const JgsBatch *b=s->batch+entry->index;
         if(entry->flags&STAGE_DRAW_OBJECT)s->drawn_obj++;
         if(pass){stage_decal_apply(s,b,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,b),&blend_dst);}
-        if(draw_cached_material(s,b,entry->mask,cullmode,&texture,&two,planes))continue;
+        int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
+        if(draw_cached_material(s,b,entry->mask,batch_cull,&texture,&two,planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
         if((b->flags&JGS_B_NOTEX) || stage_flat) {if(texture!=-2){sceGuDisable(GU_TEXTURE_2D);texture=-2;}}
         else {if(texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,stage_sampler_key(s,b),&texture);}
-        int target=(b->flags&JGS_B_2SIDED) || cullmode==0;
+        int target=(b->flags&JGS_B_2SIDED) || batch_cull==0;
         if(target!=two){if(target)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);two=target;}
         }
         draw_batch(s,b,planes,guard,entry->mask);

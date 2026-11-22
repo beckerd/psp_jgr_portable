@@ -9,7 +9,7 @@
 #include "../src/shadow_frame.c"
 
 static ShadowFrame original,shared;
-static unsigned views,savings,compared;
+static unsigned views,savings,compared,winding_views;
 static void partitioned_city(void)
 {
     ShadowFrame *f=&shared;memset(f,0,sizeof *f);
@@ -106,7 +106,7 @@ static void check(const LevelShadow *s,float eye[3],const float center[3],Shadow
             if(owner)assert(owner->first==r->first && owner->count==r->count && owner->sector!=r->sector);
             owner=r;aliases++;
         }
-        assert(aliases==2 && owner && shared.out.windings.valid);
+        assert(aliases==2 && owner && owner->count);
         /* Both logical owners can be selected from a retained capture made
            while only one was eligible. Other volumes keep their old filters. */
         for(unsigned mask=exhaustive?0:3;mask<=3;mask++) {
@@ -117,10 +117,13 @@ static void check(const LevelShadow *s,float eye[3],const float center[3],Shadow
             compare_render(&shared,&shown,eye,view,0);
             assert(work.world_triangles<=base_world && work.receiver_triangles<=base_actor);
             if(mask==3 && cap==3) {
-                printf("view=%u indices_saved=%u world_saved=%u receiver_saved=%u\n",views,
-                       original.out.ni-shared.out.ni,base_world-work.world_triangles,base_actor-work.receiver_triangles);
+                printf("view=%u windings=%u indices_saved=%u world_saved=%u receiver_saved=%u\n",views,
+                       shared.out.windings.valid,original.out.ni-shared.out.ni,base_world-work.world_triangles,
+                       base_actor-work.receiver_triangles);
                 assert(original.out.ni==shared.out.ni+owner->count);
                 assert(base_world-work.world_triangles==base_actor-work.receiver_triangles);
+                if(shared.out.windings.valid)winding_views++;
+                else assert(work.world_triangles==base_world);
                 savings+=base_world-work.world_triangles;
             }
         }
@@ -167,7 +170,9 @@ int main(int argc,char **argv)
     unsigned first=s.placements[51].sector,second=s.placements[81].sector;assert(first==23 && second==26);
     const ShadowCityPlacement *p=s.placements+51;const ShadowCityModel *m=s.models+p->model;
     float center[3];shadow_point(center,p->matrix,m->center);
-    m_perspective(projection,2.f*atanf(136.f/536.f),480.f/272.f,8.f,6000.f);
+    /* The Shibuya follow camera uses a 417.087 focal distance on the
+       original 480-high viewport, before scaling to the PSP screen. */
+    m_perspective(projection,2.f*atanf(240.f/417.087f),480.f/272.f,8.f,6000.f);
     ShadowCityVisibility vis={.sectors=63,.restricted=1,.use_range=1,.ahead=1250,.radius=1750};
     if(argc==5) {
         FILE *file=fopen(argv[3],"rb");unsigned masks[63][4];assert(file && !fseek(file,32,SEEK_SET) && fread(masks,16,63,file)==63);fclose(file);
@@ -178,7 +183,7 @@ int main(int argc,char **argv)
                 memcpy(vis.mask,masks[sector],16);eye[1]+=11;check(&s,eye,center,vis,0);
             }
         }
-        fclose(file);assert(views==12);
+        fclose(file);assert(views==12 && winding_views==views);
     }else{
         vis.mask[0]=(1u<<first)|(1u<<second);
         /* Isolate the pair when comparing a held single-sector capture to
@@ -192,6 +197,14 @@ int main(int argc,char **argv)
             float eye[3]={center[0]+(i&1?-90.f:90.f),center[1]+22.f,center[2]+(i&2?-140.f:140.f)};
             check(i?&s:&isolated,eye,center,vis,i==0);
         }
+        assert(winding_views && savings);
+        /* The narrower lens clips enough new vertices to exceed the winding
+           scratch buffer. Both passes must still match independent owners. */
+        unsigned optimized=winding_views;
+        float eye[3]={center[0]+90.f,center[1]+22.f,center[2]+140.f};
+        m_perspective(projection,2.f*atanf(136.f/536.f),480.f/272.f,8.f,6000.f);
+        check(&isolated,eye,center,vis,1);
+        assert(winding_views==optimized);
     }
     assert(savings);printf("shared city raw stencil and shading matched in %u world/receiver comparisons\n",compared);
     level_shadow_free(&s);

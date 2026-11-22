@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Certify immutable city decals against their own near/far model's backing.
 
-Kogane roof shadows have a tiny authored edge overhang. Permit at most 0.1%
-uncovered projected area for that identified family; all other decals require
-complete coverage. No geometry, pixels, or coordinates enter the generated C.
+Kogane warehouse roof strips slightly overhang their siding. The paired
+strips have at most 0.1% uncovered projected area and the single strips
+have at most 1%. Other decals require complete coverage.
 """
 import argparse
 import json
@@ -49,13 +49,13 @@ def coverage(triangle, support, edge_fraction=1e-6):
 def calibrate(path, stage):
     data, objects, batches, vertices, indices = load(path)
     roof_sources = {obj[7] for obj in objects if not obj[6] & 7 and any(
-        batches[b][4:] == (80, 1) and batches[b][2:4] == (8, 12)
+        batches[b][4:] == (80, 1) and batches[b][2:4] in ((8, 12), (4, 6))
         for b in range(obj[4], obj[4]+obj[5]))} if stage == 2 else set()
     selected = []; shifts = []; aliases = {}
     for oi, obj in enumerate(objects):
         if obj[6] & 5:
             continue
-        opaque = []; alpha = []
+        opaque = []; siding = []; alpha = []
         for bi in range(obj[4], obj[4]+obj[5]):
             vo, io, nv, ni, texture, flags = batches[bi]
             if not ni:
@@ -65,21 +65,25 @@ def calibrate(path, stage):
                 alpha.append((bi, t))
             else:
                 opaque.extend(t)
+                if texture == 207 and flags == 0:
+                    siding.extend(t)
         if not opaque or not alpha:
             continue
         support = np.asarray(opaque)
         for bi, triangles in alpha:
             vo, io, nv, ni, texture, flags = batches[bi]
-            roof = obj[7] in roof_sources and (nv, ni) == (8, 12) and \
+            roof = bool(siding) and obj[7] in roof_sources and (nv, ni) in ((8, 12), (4, 6)) and \
                 (texture, flags) == ((0, 5) if obj[6] & 2 else (80, 1))
-            proof = [coverage(t, support, .001 if roof else 1e-6) for t in triangles]
+            backing = np.asarray(siding) if roof else support
+            edge = (.01 if nv == 4 else .001) if roof else 1e-6
+            proof = [coverage(t, backing, edge) for t in triangles]
             if not all(p[0] for p in proof) or not any(p[1] for p in proof):
                 continue
             gaps = [g for p in proof if p[1] for g in p[1]]
             selected.append(dict(object=oi, source=obj[7], far=bool(obj[6] & 2), batch=bi,
                 texture=texture, flags=flags, triangles=len(triangles), roof=roof,
                 gap=[min(gaps), max(gaps)], coverage=min(p[2] for p in proof)))
-            if roof:
+            if roof and nv == 8:
                 for start in (0, 6):
                     ix = indices[io+start:io+start+6]
                     first = int(ix.min())
@@ -109,6 +113,14 @@ def generate(assets, out, report):
         text += f'#define stage_decal_key_{stage} 0x{row["key"]:08x}u\n'
         text += f'static const unsigned char stage_decal_bits_{stage}[]={{\n'
         text += ''.join('    '+','.join(map(str, bits[i:i+32]))+',\n' for i in range(0, len(bits), 32))+'};\n'
+        if stage == 2:
+            roofs = [0]*len(bits)
+            for decal in row['decals']:
+                if decal['roof']:
+                    b = decal['batch']
+                    roofs[b//8] |= 1 << (b % 8)
+            text += 'static const unsigned char stage_roof_bits_2[]={\n'
+            text += ''.join('    '+','.join(map(str, roofs[i:i+32]))+',\n' for i in range(0, len(roofs), 32))+'};\n'
     text += 'static const StageDecalBank stage_decal_banks[]={\n'
     text += ''.join(f'    {{stage_decal_key_{s},sizeof stage_decal_bits_{s},stage_decal_bits_{s}}},\n' for s in STAGES)+'};\n'
     (out/'stage_depth_data.inc').write_text(text)

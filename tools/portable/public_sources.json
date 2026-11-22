@@ -1037,9 +1037,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "d32cdaf5e90cb49ad2f60c61ca8b81044f27fd4385cd47c56c2d18599c7f2247",
+      "sha256": "f9c795cec337d01a383d5dd26f137d3df076f27ac604a9f945a39a4db297c4e2",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 582445
+      "bytes": 582442
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1092,7 +1092,7 @@
       "path": "psp/src/shadow_wall_faces.inc",
       "review": "Identifies affected draw batches, triangle ranges and caster placements. All vertex positions and shading are read or computed from the installed game data.",
       "bytes": 1483,
-      "sha256": "3a77af16bbf4105594c9b4b40492731265c42d35222b314490cecee53b9f6d6b"
+      "sha256": "3fdfe37d107e62b9ed6ee80579c302e818f93df57a116ded6949da0f8f4f7dfc"
     },
     {
       "path": "psp/src/shadow_wall_sections.c",
@@ -1120,9 +1120,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "1fa96ad0f194cd0b11e0f3925fb55f2c51c1014b7388defd5508cbefd2594c8f",
+      "sha256": "989d57bc822016ec0eb8eafb8a630e44a2a144ce75265e425d52322837435ff5",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 126366
+      "bytes": 128574
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -2176,7 +2176,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "0cb6b084872625a6ad998fe534602be49261f8203048046898c46a630c5d6ff0",
+      "sha256": "155d2ee32062abdadfa77772aae3178a732bf6a122377c9278f29156e62401e2",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 47909
     },
@@ -2271,7 +2271,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ee57d9dfccbac968a65029e7ecec513402b92d9543a187990c0278d743aac1de",
+      "sha256": "48a30dd569141a66f533ea2d385e6e7ff4e4817babf0a922ffe7cbb05c7ca5e2",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {

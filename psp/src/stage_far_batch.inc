@@ -21,7 +21,8 @@ static int stage_far_batch_eligible(const Stage *s,const StageDrawEntry *e,int t
     if(!savings_probe_far_texture(!!far,b->flags&JGS_B_NOTEX ? -2:b->tex))return 0;
     return key==texture && b->n_idx && b->n_idx%3==0 &&
         b->vert_off<=s->h->n_vert && b->n_vert<=s->h->n_vert-b->vert_off &&
-        (!pass || stage_decal_bias(s,b)==bias) &&
+        (!pass || (stage_decal_bias(s,b)==bias &&
+                   (bias!=STAGE_ROOF_DEPTH_BIAS || !stage_exposed_roof(s,e->index)))) &&
         !stage_water_texture(s,b->tex) && !stage_gpu_texture_eligible(s,b);
 }
 static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
@@ -89,7 +90,8 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
         else {if(*texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,key,texture);}
         *texture=key;
     }
-    if(*two!=1){sceGuDisable(GU_CULL_FACE);*two=1;}
+    int target_two=bias!=STAGE_ROOF_DEPTH_BIAS;
+    if(*two!=target_two){if(target_two)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);*two=target_two;}
     }
     if(pass)stage_decal_apply(s,b,depth_bias);
     draw_indexed(s,s->vert,(const unsigned short *)cached->payload,indices);

@@ -2199,8 +2199,8 @@
     },
     {
       "path": "psp/src/level_shadow_draw.c",
-      "bytes": 43373,
-      "sha256": "649aa58f06c23a1564e5cffc35f7b77ce1a28a44b4d63eedbcabc8090f634db6"
+      "bytes": 42970,
+      "sha256": "9194e329ae73541bf8798babc8e78fff5826e29c0faef1c2592ee2bc829e1ad9"
     },
     {
       "path": "psp/src/level_shadow_draw.h",
@@ -2229,8 +2229,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 582445,
-      "sha256": "d32cdaf5e90cb49ad2f60c61ca8b81044f27fd4385cd47c56c2d18599c7f2247"
+      "bytes": 582442,
+      "sha256": "f9c795cec337d01a383d5dd26f137d3df076f27ac604a9f945a39a4db297c4e2"
     },
     {
       "path": "psp/src/me.c",
@@ -2554,8 +2554,8 @@
     },
     {
       "path": "psp/src/player.c",
-      "bytes": 153157,
-      "sha256": "953de726fabb1a672986754a0f84d709ce03db795a2cf7309d49463bab0c417c"
+      "bytes": 154178,
+      "sha256": "8d25b40f00ca3867728141b7649797022ec9e268cdb64612f3cacdc363e0ceab"
     },
     {
       "path": "psp/src/player.h",
@@ -3754,8 +3754,8 @@
     },
     {
       "path": "psp/src/shadow_clip.h",
-      "bytes": 5872,
-      "sha256": "4913545ef9c3d9a417a546174ce0051632882eb984d81fdd664db744f03737f0"
+      "bytes": 6656,
+      "sha256": "9099de5f47edc7c0b423549820506374c0594cf38faf9b0a13ab3a2565fa0aa7"
     },
     {
       "path": "psp/src/shadow_cost.c",
@@ -3774,13 +3774,13 @@
     },
     {
       "path": "psp/src/shadow_frame.c",
-      "bytes": 31982,
-      "sha256": "a05dc326592da8b347a709442dff06d9dd530115ff22d1c593edf8e09a24ecf7"
+      "bytes": 35047,
+      "sha256": "f1239a6caa42641a816ef01585b5a12dce2ef115f1d4bc48a5afb4708734ce20"
     },
     {
       "path": "psp/src/shadow_frame.h",
-      "bytes": 3128,
-      "sha256": "f147c01624e14e44e1b5caf9afbfbbd8c9ad45c435f702338419889eb19a3acc"
+      "bytes": 3152,
+      "sha256": "cc2965258c1bded2d5da2d3e54055fdbf8489f1cfa2cccdb89ddbea6413cb2dd"
     },
     {
       "path": "psp/src/shadow_frame_packet.c",
@@ -3815,7 +3815,7 @@
     {
       "path": "psp/src/shadow_wall_faces.inc",
       "bytes": 1483,
-      "sha256": "3a77af16bbf4105594c9b4b40492731265c42d35222b314490cecee53b9f6d6b"
+      "sha256": "3fdfe37d107e62b9ed6ee80579c302e818f93df57a116ded6949da0f8f4f7dfc"
     },
     {
       "path": "psp/src/shadow_wall_sections.c",
@@ -6019,8 +6019,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 126366,
-      "sha256": "1fa96ad0f194cd0b11e0f3925fb55f2c51c1014b7388defd5508cbefd2594c8f"
+      "bytes": 128574,
+      "sha256": "989d57bc822016ec0eb8eafb8a630e44a2a144ce75265e425d52322837435ff5"
     },
     {
       "path": "psp/src/stage.h",
@@ -6069,13 +6069,13 @@
     },
     {
       "path": "psp/src/stage_depth_data.inc",
-      "bytes": 5824,
-      "sha256": "685f4b0cc864d1778bc1417b8d43cb135c1659faac2740a15a29322ac5d25d83"
+      "bytes": 7404,
+      "sha256": "e97c7f53fa67c41308ec97352533b4310799371b6eae3e5e90d6b76ebc23b69d"
     },
     {
       "path": "psp/src/stage_draw_list.inc",
-      "bytes": 10136,
-      "sha256": "e68fd34b85590fa0f3a238e1138aba4c658391f08e531e55d1d1005448f4e1a4"
+      "bytes": 10211,
+      "sha256": "99142c3a3520f4c97e5353c26c05d48f0843100dd2295b7377b2d084b4b23776"
     },
     {
       "path": "psp/src/stage_draw_planes.h",
@@ -6089,8 +6089,8 @@
     },
     {
       "path": "psp/src/stage_far_batch.inc",
-      "sha256": "12e41d5c10381ff25c7de52887656f8b7323fd66181486658f0ed5a17a78f0bb",
-      "bytes": 5417
+      "sha256": "25630e52ad37d558067ee917bfcb70d0aa9d20d290c6f3bde24dc7f292f563b4",
+      "bytes": 5617
     },
     {
       "path": "psp/src/stage_frame_dump.inc",
@@ -6204,8 +6204,8 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "bytes": 38781,
-      "sha256": "e14053c4e8b25cfcd5957231a21bc5d785eaea298bc3bc4db2b90558ccca59d5"
+      "bytes": 40197,
+      "sha256": "be56210ec4cdf0b1b3a46ddfacf32e6980ee5da7b8a9244c16466244e0f3799a"
     },
     {
       "path": "psp/src/stage_water.inc",
@@ -6733,6 +6733,11 @@
       "sha256": "11238a41ba979a24f152cac468bd4419010e9e3095ace945abd2702646f0c5e4"
     },
     {
+      "path": "psp/tests/rail_wall.c",
+      "bytes": 4278,
+      "sha256": "b5c5a0b8b2a3de66c6f0002bf4046da03a669bfbd74ed56921c2b27f63adc6e0"
+    },
+    {
       "path": "psp/tests/render_shadow_proxies.py",
       "bytes": 3297,
       "sha256": "f43c947e349094109ceafe2afeb0e705720c6dbfa44641fde6cbc89091f524e2"
@@ -6784,8 +6789,8 @@
     },
     {
       "path": "psp/tests/shadow_frame.c",
-      "bytes": 27252,
-      "sha256": "20b46a18cdffe31f8fac1297d5c5116559a02f87db90dda5a192ef6bbd3145d1"
+      "bytes": 30863,
+      "sha256": "a64c1c72d21053994f26babe68a8eab9856950c956461610b29522a051be912a"
     },
     {
       "path": "psp/tests/shadow_player_screen.c",
@@ -6799,8 +6804,8 @@
     },
     {
       "path": "psp/tests/shadow_shared_city.c",
-      "bytes": 11027,
-      "sha256": "6ff0b2fe9b39e0a4d08621ad2fa0bcac1f662d4b376305628a9917499a9a93c5"
+      "bytes": 11860,
+      "sha256": "bc36a3dfd81a4d2b7f985310b51626b5fb727a7146b44666aaf3762c1ffba8a9"
     },
     {
       "path": "psp/tests/sign_offsets.c",
@@ -6854,8 +6859,8 @@
     },
     {
       "path": "psp/tests/stage_command_chain.c",
-      "bytes": 6639,
-      "sha256": "e91fc96ca8175f548f871288e7674796877c625138e3234e4422db8a275e5621"
+      "bytes": 8704,
+      "sha256": "f7469d91e51b3498248beb377e7276e252490351670e717c2462a16e079fbdd5"
     },
     {
       "path": "psp/tests/stage_distance.c",
@@ -7111,6 +7116,11 @@
       "path": "psp/tests/test_radio_ui.py",
       "bytes": 3050,
       "sha256": "6cc9fb0a3939bef2c5df04fd8368c4f5fb08047eaab8d03904273e01fc30b72a"
+    },
+    {
+      "path": "psp/tests/test_rail_wall.py",
+      "bytes": 2593,
+      "sha256": "a3f1c99852cb70b1d0e6c7e0b3dd8f182b3a5f74989ebfd40105d413a62d907b"
     },
     {
       "path": "psp/tests/test_render_batching.py",
@@ -7615,7 +7625,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 47909,
-      "sha256": "0cb6b084872625a6ad998fe534602be49261f8203048046898c46a630c5d6ff0"
+      "sha256": "155d2ee32062abdadfa77772aae3178a732bf6a122377c9278f29156e62401e2"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",

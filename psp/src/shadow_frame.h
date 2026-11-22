@@ -58,7 +58,7 @@ int shadow_frame_result(ShadowFrameDisplay *);
 void shadow_frame_pin_display(ShadowFrameDisplay *);
 /* After collecting a result, select current-view work to bridge gaps in
    its coverage. The remaining packets in display can still be replayed. */
-int shadow_frame_repair(ShadowFrameScene *,ShadowFrameDisplay *);
+int shadow_frame_repair(ShadowFrameScene *,ShadowFrameDisplay *,int repair_cast_changes);
 void shadow_frame_trim(LevelShadow *);
 void shadow_frame_release(LevelShadow *);
 void shadow_frame_tick(void);

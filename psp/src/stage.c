@@ -376,23 +376,49 @@ static void stage_blend_dst(int dst,int *current)
 }
 
 /* Only offline-verified surface overlays receive the paint depth treatment.
-   Each alpha triangle needs opaque backing; identified roof strips allow
-   only their tiny authored edge overhang (at most 0.1% projected area).
-   Keep its biased depth out of the buffer so later actors/decals compare
-   against the actual supporting surface. Ordinary glass/fences are unchanged. */
+   Kogane's single roof strips overhang their siding by up to 1% of a
+   triangle's projected area, paired strips by up to 0.1%. Keep biased
+   depth out of the buffer so actors compare against the actual surface. */
+enum {STAGE_ROOF_DEPTH_BIAS=8};
 static unsigned stage_decal_bias(const Stage *s,const JgsBatch *b)
 {
     unsigned i=(unsigned)(b-s->batch);
-    return stage_decal_bits && visibility_owner==s->base && (b->flags&JGS_B_ALPHA) &&
-        (stage_decal_bits[i>>3]&(1u<<(i&7))) ? GE_DECAL_DEPTH_BIAS:0;
+    unsigned bit=1u<<(i&7);
+    if(!stage_decal_bits || visibility_owner!=s->base || !(b->flags&JGS_B_ALPHA) ||
+       !(stage_decal_bits[i>>3]&bit))return 0;
+    /* The long warehouse strips cross eight GE depth steps during the 540
+       camera pan. Only use that tolerance on their certified siding. */
+    if(stage_decal_bits==stage_decal_bits_2 && (stage_roof_bits_2[i>>3]&bit))return STAGE_ROOF_DEPTH_BIAS;
+    return GE_DECAL_DEPTH_BIAS;
 }
 static void stage_decal_apply(const Stage *s,const JgsBatch *b,unsigned *current)
 {
     unsigned bias=stage_decal_bias(s,b);
-    if(bias!=*current){CITY_SCOPE(s,CITY_MATERIAL);sceGuDepthOffset(bias);sceGuDepthMask(bias ? GU_TRUE:GU_FALSE);*current=bias;}
+    if(bias==*current)return;
+    CITY_SCOPE(s,CITY_MATERIAL);
+    if(bias==STAGE_ROOF_DEPTH_BIAS)sceGuFrontFace(GU_CCW);
+    else if(*current==STAGE_ROOF_DEPTH_BIAS)sceGuFrontFace(stage_prepared.cullmode==2 ? GU_CCW:GU_CW);
+    sceGuDepthOffset(bias);sceGuDepthMask(bias ? GU_TRUE:GU_FALSE);*current=bias;
 }
 static void stage_decal_end(unsigned current)
-{if(current){CITY_SCOPE(NULL,CITY_MATERIAL);sceGuDepthOffset(0);sceGuDepthMask(GU_FALSE);}}
+{
+    if(!current)return;
+    CITY_SCOPE(NULL,CITY_MATERIAL);
+    if(current==STAGE_ROOF_DEPTH_BIAS)sceGuFrontFace(stage_prepared.cullmode==2 ? GU_CCW:GU_CW);
+    sceGuDepthOffset(0);sceGuDepthMask(GU_FALSE);
+}
+
+static const JgsVert *stage_exposed_roof(const Stage *s,unsigned batch)
+{
+    if((batch!=ROOF_NEAR_BATCH && batch!=ROOF_FAR_BATCH) ||
+       stage_decal_key_2!=WAREHOUSE_OVERLAP_BANK || stage_decal_bits!=stage_decal_bits_2 || visibility_owner!=s->base ||
+       stage_prepared.owner!=s || !stage_prepared.ready ||
+       stage_object_mask_capacity(&stage_prepared)<=WAREHOUSE_FAR)return NULL;
+    unsigned wall=stage_prepared.masks[WAREHOUSE_NEAR]>=0 ? WAREHOUSE_NEAR_END :
+        stage_prepared.masks[WAREHOUSE_FAR]>=0 ? WAREHOUSE_FAR_END:0;
+    if(!wall || (wall<stage_prepared.batch_capacity && stage_batch_masks()[wall]<0))return NULL;
+    return roof_exposed[batch==ROOF_FAR_BATCH];
+}
 
 static void prepare_batch_bounds(Stage *s)
 {
@@ -1443,10 +1469,24 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
 }
 
 #include "stage_partial_draw.inc"
+static void __attribute__((noinline)) draw_exposed_roof(Stage *s,const JgsVert exposed[4],
+    const unsigned short indices[6],const float planes[6][4],unsigned mask)
+{
+    if(!mask){draw_indexed(s,exposed,indices,6);profile.fast_triangles+=2;return;}
+    StageClipScope scope={0};StageClipFans fans={0};JgsVert clipped[54];unsigned count=0;
+    for(unsigned i=0;i<6;i+=3) {
+        JgsVert tri[3]={exposed[indices[i]],exposed[indices[i+1]],exposed[indices[i+2]]};
+        unsigned n=stage_clip_triangle(&scope,tri,planes,clipped+count);
+        count+=stage_clip_keep_fan(&fans,clipped+count,n);
+    }
+    stage_clip_scope_end(&scope);draw_clipped(s,clipped,count,&fans);
+}
 static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask,int plan_checked)
 {
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
+    const JgsVert *exposed=stage_exposed_roof(s,(unsigned)(batch-s->batch));
+    if(exposed){draw_exposed_roof(s,exposed,indices,planes,mask);return;}
     StageIndexRuns screen;
     int planned=plan_checked ? 0:city_plan_runs(s,batch,planes,mask,&screen);
     if(planned==2){draw_city_partial(s,batch,planes,guard,mask,&screen);return;}
@@ -1926,9 +1966,10 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
                     order.cell_x=x;order.cell_z=z;order.entry[order.count++]=entry;continue;
                 }
             }
-            if(!grouping && draw_cached_material(s,bt,batch_mask,cullmode,&order.tex,&order.two,planes))continue;
+            int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
+            if(!grouping && draw_cached_material(s,bt,batch_mask,batch_cull,&order.tex,&order.two,planes))continue;
             flush_order(s,&order,planes,guard,cullmode);
-            ordered_draw(s,&order,bt,(unsigned)batch_mask,planes,guard,cullmode);
+            ordered_draw(s,&order,bt,(unsigned)batch_mask,planes,guard,batch_cull);
         }
     }
     flush_order(s,&order,planes,guard,cullmode);
@@ -1991,11 +2032,12 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             }
             if (!counted) { s->drawn_obj++; counted = 1; }
             if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
-            if(draw_cached_material(s,bt,batch_mask,cullmode,&cur_tex,&cur_2s,planes))continue;
+            int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
+            if(draw_cached_material(s,bt,batch_mask,batch_cull,&cur_tex,&cur_2s,planes))continue;
             {CITY_SCOPE(s,CITY_MATERIAL);
             if ((bt->flags & JGS_B_NOTEX) || stage_flat) { if (cur_tex != -2) { sceGuDisable(GU_TEXTURE_2D); cur_tex = -2; } }
             else { if (cur_tex == -2) sceGuEnable(GU_TEXTURE_2D); stage_bind_material(s,stage_sampler_key(s,bt),&cur_tex); }
-            int two = (bt->flags & JGS_B_2SIDED) || cullmode == 0;
+            int two = (bt->flags & JGS_B_2SIDED) || batch_cull == 0;
             if (two != cur_2s) {
                 if (two) sceGuDisable(GU_CULL_FACE); else sceGuEnable(GU_CULL_FACE);
                 cur_2s = two;

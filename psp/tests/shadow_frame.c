@@ -146,6 +146,89 @@ static unsigned displayed_sectors(void)
 static int shows_player(void)
 {return (display.caster_mask&2u) && display.actors.count && display.actors.range[0].caster==1;}
 
+/* Project a held triangle after a 3.4-degree yaw. A vertex beyond the
+   GE coordinate limit discards the entire primitive, including the
+   interior sample at NDC (.5,-.07). All three depths clear the near plane. */
+static void count_turn_sample(void *context,const float triangle[3][3])
+{
+    float p[3][2],s=sinf(.06f),c=cosf(.06f);
+    for(unsigned i=0;i<3;i++) {
+        const float *v=triangle[i];
+        float w=-s*v[0]-c*v[2];
+        assert(w>1.f);
+        p[i][0]=(c*v[0]-s*v[2])/w;
+        p[i][1]=v[1]/w;
+        float x=2048+240*p[i][0],y=2048-136*p[i][1];
+        if(x<0 || x>4095.96875f || y<0 || y>4095.96875f)return;
+    }
+    unsigned positive=0;
+    for(unsigned i=0;i<3;i++) {
+        const float *a=p[i],*b=p[(i+1)%3];
+        positive+=(b[0]-a[0])*(-.07f-a[1])>(b[1]-a[1])*(.5f-a[0]);
+    }
+    if(!positive || positive==3)(*(unsigned *)context)++;
+}
+static void city_turn(LevelShadow *s,unsigned stage)
+{
+    const float triangle[3][3]={{0,1,-7},{0,-2,-7},{17,-1.2f,-3}};
+    ShadowClip original;
+    shadow_clip_frame_setup(&original,projection);
+    unsigned samples=0;
+    shadow_clip_triangle(&original,triangle,count_turn_sample,&samples);
+    assert(!samples);
+
+    ShadowCityHeader city=*s->city;
+    city.stage=stage;
+    assert(offer(s)==BOTH);
+    frame->in.assets.city=&city;
+    run_chunk();
+    assert(frame->work.phase==1);
+    const ShadowClip *clip=&frame->work.packet.clip;
+    assert(!memcmp(&clip->p[4],&original.p[4],2*sizeof clip->p[0]));
+    shadow_clip_triangle(clip,triangle,count_turn_sample,&samples);
+    assert(samples==1);
+    finish();
+    assert(!memcmp(clip,&original,sizeof original));
+    assert(read_display() && shows_player());
+    shadow_frame_release(s);
+}
+
+static void turn_view(float angle,float forward)
+{
+    memcpy(view,identity,sizeof view);
+    view[0]=view[10]=cosf(angle);
+    view[2]=sinf(angle);view[8]=-view[2];
+    view[11]=forward;
+}
+static void held_city_coverage(LevelShadow *s)
+{
+    ShadowFrameScene repair;
+    assert(offer(s)==BOTH);
+    assert(!read_display() && shadow_frame_repair(&repair,&display,0));
+    assert(repair.city.sectors==1 && !repair.actor_mask);
+    finish();assert(read_display() && shows_player());
+    assert(!shadow_frame_repair(&repair,&display,0));
+    shadow_frame_tick();turn_view(.08f,.08f);
+    assert(offer(s)==ACTORS);finish();
+    assert(read_display() && !shadow_frame_repair(&repair,&display,0));
+    shadow_frame_tick();turn_view(.55f,0);
+    assert(offer(s)==ACTORS);finish();assert(read_display());
+    assert(shadow_frame_repair(&repair,&display,0));
+    assert(repair.city.sectors==1 && !repair.actor_mask && !display.city.count && shows_player());
+    /* An unchanged heading can still move saved side vertices outside the
+       hardware XY range at the current near plane. */
+    Capture origin={0},moving={0};
+    memcpy(origin.view,identity,sizeof view);memcpy(origin.projection,projection,sizeof projection);
+    moving=origin;moving.view[11]=4.f;
+    assert(!city_replay_covered(&origin,&moving));
+    /* A change of lens can expose the discarded edge at a stationary eye. */
+    moving=origin;moving.projection[0]*=.4f;
+    assert(!city_replay_covered(&origin,&moving));
+    shadow_frame_tick();turn_view(0,0);
+    assert(offer(s)==BOTH);finish();assert(read_display());
+    assert(!shadow_frame_repair(&repair,&display,0) && shows_player());
+    shadow_frame_release(s);
+}
 static void inside_packet_steps(void)
 {
     ShadowFramePackets out;
@@ -235,14 +318,14 @@ static void late_refresh(LevelShadow *s)
 {
     ShadowFrameScene repair;
     assert(offer(s)==BOTH && !read_display());
-    assert(shadow_frame_repair(&repair,&display) && repair.actor_mask==1 && repair.city.sectors==1);
+    assert(shadow_frame_repair(&repair,&display,1) && repair.actor_mask==1 && repair.city.sectors==1);
     shadow_frame_tick();assert(!offer(s));finish();assert(read_display());
     shadow_frame_tick();view[3]=.25f;assert(offer(s)==ACTORS);unsigned late_id=ticket;
     for(unsigned age=0;age<3;age++) {
         scene.caster[0].position[0]+=.125f;
         if(age){shadow_frame_tick();assert(!offer(s));}
         assert(read_display() && displayed_sectors()==1 && shows_player() && ticket==late_id && !background_queue->shadow.cancel);
-        assert(!shadow_frame_repair(&repair,&display));
+        assert(!shadow_frame_repair(&repair,&display,1));
         if(age)assert(display.actor_delta[0][0]==scene.caster[0].position[0]);
     }
     /* A five-frame-old city must survive the actor-only completion until
@@ -419,7 +502,7 @@ static void visibility_changes(LevelShadow *s)
     assert(read_display() && displayed_sectors()==3 && shows_player());
     shadow_frame_tick();scene.city.mask[0]=6;
     assert(offer(s)==ACTORS && read_display() && displayed_sectors()==2 && shows_player());
-    assert(shadow_frame_repair(&repair,&display));
+    assert(shadow_frame_repair(&repair,&display,1));
     assert(!repair.actor_mask && repair.city.mask[0]==6 && !display.city.count && shows_player());
     finish();assert(read_display() && displayed_sectors()==2 && shows_player());
     shadow_frame_tick();assert(offer(s)==ACTORS);finish();
@@ -428,7 +511,7 @@ static void visibility_changes(LevelShadow *s)
     scene.caster[0].event++;shadow_frame_tick();assert(!offer(s));
     assert(read_display() && displayed_sectors()==2 && !shows_player());
     finish();assert(read_display() && displayed_sectors()==6 && !shows_player());
-    assert(shadow_frame_repair(&repair,&display) && repair.actor_mask==1 && !display.city.count && !display.actors.count);
+    assert(shadow_frame_repair(&repair,&display,1) && repair.actor_mask==1 && !display.city.count && !display.actors.count);
     shadow_frame_tick();assert(offer(s)==ACTORS);finish();
     assert(read_display() && displayed_sectors()==6 && shows_player());
 
@@ -436,7 +519,7 @@ static void visibility_changes(LevelShadow *s)
     scene.city.use_range=1;scene.city.radius=1.f;scene.city.eye[0]=1000.f;
     shadow_frame_tick();assert(offer(s)&CITY);finish();
     assert(read_display() && !display.city.count && !displayed_sectors() && shows_player());
-    assert(!shadow_frame_repair(&repair,&display)); /* completed, authentically empty city output */
+    assert(!shadow_frame_repair(&repair,&display,1)); /* completed, authentically empty city output */
     ShadowFrameStats counts;shadow_frame_stats(&counts);
     assert(counts.city_filtered>=1 && !counts.city_all_filtered);
     shadow_frame_release(s);
@@ -446,7 +529,7 @@ static void invalidation_and_retirement(LevelShadow *s)
     ShadowFrameScene repair;
     assert(offer(s)==BOTH);finish();assert(read_display());
     shadow_frame_tick();view[3]=200.f;assert(offer(s)==BOTH && !read_display());
-    assert(shadow_frame_repair(&repair,&display) && !memcmp(&repair,&scene,sizeof scene));
+    assert(shadow_frame_repair(&repair,&display,1) && !memcmp(&repair,&scene,sizeof scene));
     shadow_frame_tick();view[3]=0;assert(!offer(s) && background_queue->shadow.cancel && !read_display());
     finish();shadow_frame_tick();assert(offer(s)==BOTH);finish();assert(read_display());
     shadow_frame_tick();projection[11]+=.1f;assert(offer(s)==BOTH && !read_display());
@@ -544,6 +627,10 @@ int main(int argc,char **argv)
     LevelShadow s;
     assert(!level_shadow_load(&s,argv[3],argv[2],1));
     assert(!s.dense_city_models[0]);level_shadow_free(&s);
+    start(&s,argv[1],argv[2]);city_turn(&s,1);
+    start(&s,argv[1],argv[2]);city_turn(&s,2);
+    start(&s,argv[1],argv[2]);city_turn(&s,5);
+    start(&s,argv[1],argv[2]);held_city_coverage(&s);
     start(&s,argv[1],argv[2]);ge_ownership(&s,0);
     start(&s,argv[1],argv[2]);ge_ownership(&s,1);
     start(&s,argv[1],argv[2]);workspace_fallback(&s);

@@ -10,6 +10,52 @@ static void check_geometry(const Stage *s)
     assert(draw_triangles==(unsigned)s->drawn_tris && !geometry[FPS_GEOMETRY_CITY_UNCLASSIFIED]);
 }
 #endif
+static void check_roof_depth_state(const Stage *s)
+{
+    const JgsBatch *roof=&s->batch[s->obj[227].first_batch+1];
+    const JgsBatch *siding=roof+1;
+    assert(roof->tex==80 && siding->tex==207);
+    for(int cullmode=0;cullmode<=2;cullmode++) {
+        int winding=cullmode==2 ? GU_CCW:GU_CW;
+        stage_prepared.cullmode=cullmode;
+        sceGuFrontFace(winding);
+        for(int ends_pass=0;ends_pass<=1;ends_pass++) {
+            unsigned bias=0;
+            stage_decal_apply(s,roof,&bias);
+            assert(gu.frontface==GU_CCW && gu_depthoffset==8 && gu.depthmask==GU_TRUE);
+            if(ends_pass)stage_decal_end(bias);
+            else stage_decal_apply(s,siding,&bias);
+            assert(gu.frontface==winding && !gu_depthoffset && gu.depthmask==GU_FALSE);
+        }
+    }
+}
+static void check_roof_overlap(const Stage *s)
+{
+    stage_reset_masks(s);
+    stage_prepared.owner=s;
+    stage_prepared.ready=1;
+    for(unsigned far=0;far<2;far++) {
+        unsigned blocker=far ? WAREHOUSE_FAR:WAREHOUSE_NEAR;
+        unsigned end_wall=far ? WAREHOUSE_FAR_END:WAREHOUSE_NEAR_END;
+        assert(end_wall<stage_prepared.batch_capacity);
+        stage_prepared.masks[blocker]=0;
+        for(unsigned lod=0;lod<2;lod++) {
+            unsigned roof=lod ? ROOF_FAR_BATCH:ROOF_NEAR_BATCH;
+            assert(!stage_exposed_roof(s,roof));
+            stage_batch_masks()[end_wall]=0;
+            const JgsVert *clipped=stage_exposed_roof(s,roof);
+            const JgsVert *wall=stage_batch_vertices(s,&s->batch[end_wall]);
+            const JgsVert *original=stage_batch_vertices(s,&s->batch[roof]);
+            assert(clipped && original[0].x<clipped[0].x && clipped[0].x==wall[0].x);
+            assert(clipped[1].x==original[1].x);
+            stage_batch_masks()[end_wall]=-1;
+        }
+        stage_prepared.masks[blocker]=-1;
+        stage_batch_masks()[end_wall]=0;
+        assert(!stage_exposed_roof(s,ROOF_NEAR_BATCH));
+    }
+    stage_prepared_forget();
+}
 int main(int argc,char **argv)
 {
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
@@ -25,6 +71,7 @@ int main(int argc,char **argv)
         Stage s={0};load(&s,argv[a]);prepare_clip_groups(&s);
         char side[1024];strcpy(side,argv[a]);strcpy(strrchr(side,'.'),".jrs");assert(!stage_render_load(&s,side));
         strcpy(strrchr(side,'.'),".jvo");assert(!stage_visibility_load(&s,side));
+        if(source_render.h->stage==2){check_roof_depth_state(&s);check_roof_overlap(&s);}
         stage_apply_sign_offsets(&s);assert(!citysky_bind_stage(&s,source_render.h->stage));
         unsigned mesh[6];stage_reduce_city_mesh(&s,mesh);stage_palette_prepare(&s);
         /* Authored banks skip runtime reduction; the real loader still

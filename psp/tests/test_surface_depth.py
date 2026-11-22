@@ -12,6 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'decompile/tools'))
 from stage_surface_depth_assets import coverage, STAGES
+from stage_visibility_assets import load
 
 
 class SurfaceDepth(unittest.TestCase):
@@ -49,11 +50,16 @@ class SurfaceDepth(unittest.TestCase):
                 for decal in row['decals']:
                     self.assertGreaterEqual(decal['gap'][0], .002)
                     self.assertLessEqual(decal['gap'][1], .5)
-                    self.assertGreaterEqual(decal['coverage'], .999 if decal['roof'] else .999999)
+                    threshold = .999999
+                    if decal['roof']:
+                        threshold = .99 if decal['triangles'] == 2 else .999
+                    self.assertGreaterEqual(decal['coverage'], threshold)
             city = rows[1]
             roofs = [d for d in city['decals'] if d['roof']]
-            self.assertEqual(len(roofs), 74)
-            self.assertEqual(sum(d['far'] for d in roofs), 37)
+            self.assertEqual(len(roofs), 90)
+            self.assertEqual(sum(d['far'] for d in roofs), 45)
+            self.assertEqual({d['object'] for d in roofs if d['triangles'] == 2},
+                             set(range(225, 233)) | set(range(1260, 1268)))
             self.assertEqual(len(city['shifts']), 148)
             self.assertEqual({d['source'] for d in roofs if d['far']},
                              {d['source'] for d in roofs if not d['far']})
@@ -67,6 +73,51 @@ class SurfaceDepth(unittest.TestCase):
                 '-Ipsp/tests/render_stubs', '-Ipsp/src', 'psp/tests/sign_offsets.c',
                 '-lm', '-o', str(exe)], cwd=ROOT, check=True)
             subprocess.run([str(exe), str(assets/'stage2.jgs'), str(assets/'stage2.jvo')], check=True, timeout=60)
+
+    def test_warehouse_overlap_both_models(self):
+        bank = self.assets()/'stage2.jgs'
+        data, objects, batches, vertices, indices = load(bank)
+        uv = np.ndarray((len(vertices), 2), dtype='<f4', buffer=data,
+                        offset=struct.unpack_from('<I', data, 36)[0], strides=(24, 4))
+
+        def geometry(batch):
+            vo, io, nv, ni, _, _ = batches[batch]
+            return vertices[vo:vo+nv], indices[io:io+ni]
+
+        # These are the same two static placements in each LOD. At the
+        # intersecting strip's Z, both side walls span the entire strip height.
+        # Its left edge is inside the warehouse, its right edge is outside.
+        for near, neighbor, painted, strip_id, end_id in [
+                (True, 231, 232, 1209, 1207), (False, 1266, 1267, 3513, 3508)]:
+            self.assertEqual(objects[neighbor][7], objects[231][7])
+            self.assertEqual(objects[painted][7], objects[232][7])
+            self.assertIn(end_id, range(objects[neighbor][4], sum(objects[neighbor][4:6])))
+            self.assertIn(strip_id, range(objects[painted][4], sum(objects[painted][4:6])))
+            strip, strip_ix = geometry(strip_id)
+            ends, _ = geometry(end_id)
+            np.testing.assert_array_equal(strip_ix, [0, 1, 2, 3, 1, 0])
+            np.testing.assert_array_equal(strip[[0, 2], 1:], strip[[3, 1], 1:])
+            strip_uv = uv[batches[strip_id][0]:][:4]
+            np.testing.assert_array_equal(strip_uv[[0, 2], 1], strip_uv[[3, 1], 1])
+            self.assertEqual(np.ptp(strip[:, 2]), 0)
+            self.assertEqual(batches[strip_id][4:], (80, 1) if near else (0, 5))
+            x, y, z = strip.T
+            seam = ends[0, 0]
+            self.assertLess(ends[4, 0], x.min())
+            self.assertAlmostEqual((seam-x.min())/np.ptp(x), 37/52, places=6)
+            self.assertGreater(x.max(), seam)
+            for side in (ends[:4], ends[4:]):
+                self.assertEqual(np.ptp(side[:, 0]), 0)
+                edges = sorted(set(side[:, 2]))
+                self.assertEqual(len(edges), 2)
+                self.assertLess(edges[0], z[0])
+                self.assertLess(z[0], edges[1])
+                tops = [max(side[side[:, 2] == edge, 1]) for edge in edges]
+                self.assertLess(min(side[:, 1]), min(y))
+                self.assertGreater(np.interp(z[0], edges, tops), max(y))
+            # Both end caps meet the side walls at exactly their four corners.
+            caps, _ = geometry(end_id-1)
+            self.assertEqual(set(map(tuple, caps)), set(map(tuple, ends)))
 
 
 if __name__ == '__main__':

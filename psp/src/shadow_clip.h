@@ -35,6 +35,23 @@ static inline void shadow_clip_frame_setup(ShadowClip *clip,const float projecti
     clip->p[5][3]*=.875f;
     clip->far_center[2]*=.875f;
 }
+/* View-space packets use current_view * inverse(capture_view) at draw time.
+   Use the same multiply/add order to check the limits of that replay. */
+static inline void shadow_replay_matrix(float base[16],const float camera[16],const float source_view[16])
+{
+    static const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    memcpy(base,identity,sizeof identity);
+    if(!source_view || !memcmp(camera,source_view,16*sizeof(float)))return;
+    for(unsigned r=0;r<3;r++) {
+        const float *a=camera+4*r;
+        float *row=base+4*r;
+        for(unsigned c=0;c<3;c++) {
+            const float *b=source_view+4*c;
+            row[c]=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+        }
+        row[3]=a[3]-(row[0]*source_view[3]+row[1]*source_view[7]+row[2]*source_view[11]);
+    }
+}
 static inline float shadow_clip_distance(const float p[4],const float v[3])
 {return p[0]*v[0]+p[1]*v[1]+p[2]*v[2]+p[3];}
 static inline unsigned shadow_clip_code(const ShadowClip *c,const float v[3])

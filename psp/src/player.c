@@ -1616,6 +1616,23 @@ static int air_wall_mode(Player *p,const ColBodyHit *hits,int n,const float *mot
     p->yaw=wrap_pi((face+(frontal ? 0 : 32768)+32768)/BAM);
     return (frontal ? 6 : 4)+(fabsf(p->speed)>=3.7037036418914795f);
 }
+#ifndef PLAYER_SOURCE_MOVEMENT
+/* 0547da returns rail mode 19 only when the ground wall query returned 8.
+   A missed support uses the air wall query at 054816. The rail handler
+   maps either impact to 020db0's sideways dismount. The installer's
+   recorded sequences use their separately validated movement behavior. */
+static int rail_wall_exit(Player *p,const Collision *col,const ColBodyHit *hits,int count,
+                          const float motion[3],int supported)
+{
+    if(!count)return 0;
+    int mode=supported ? wall_mode(p,hits,count,motion,col):air_wall_mode(p,hits,count,motion,col);
+    if(mode==(supported ? 8:0))return 0;
+    combo_reset(p);
+    p->pitch=0;
+    start_fall(p,2,92);
+    return 1;
+}
+#endif
 static int body_sweep_impl(Player *p,const Collision *col,int airborne,const float *old_pos,
                       const float *new_pos,const float *up,ColBodyHit *hits)
 {
@@ -2113,6 +2130,11 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         memcpy(p->surface_motion,motion,sizeof motion);
         if(air_query)landing_momentum(p);
         if(!SURF_IS_RAIL(g.surf) && moving_yaw)p->yaw=wrap_pi(p->yaw+moving_yaw/BAM);
+#ifndef PLAYER_SOURCE_MOVEMENT
+        if(p->state==3 && rail_wall_exit(p,col,body,body_count,(float[3]){dx,0,dz},1)) {
+            rail_landing=1;
+        } else
+#endif
         if (SURF_IS_RAIL(g.surf)) {
             if(air_query) {
                 ground_contact_momentum(p); /* 054a12 before rail heading */
@@ -2150,6 +2172,9 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         /* The original rail-query fall uses the ordinary
            fall profile (+204=1, captured Gum clock 447). Sub 2 is the side exit;
            using it here doubled release gravity and broke Gum's next jump. */
+#ifndef PLAYER_SOURCE_MOVEMENT
+        if (p->state == 3)rail_wall_exit(p,col,body,body_count,(float[3]){dx,0,dz},0);
+#endif
         if (p->state == 3) { start_fall(p, 1, 74); combo_reset(p); }
         if(p->state==1 && lost_ground_mode==18)start_wall_ride(p);
         else if (p->state==1 && p->surf==10) {

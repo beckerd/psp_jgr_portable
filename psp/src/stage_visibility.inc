@@ -49,6 +49,33 @@ static const float *stage_batch_proof_extent(const Stage *s,const JgsBatch *b)
 typedef struct {unsigned key,bytes;const unsigned char *bits;} StageDecalBank;
 #include "stage_depth_data.inc"
 static const unsigned char *stage_decal_bits;
+/* Two static warehouses intersect. Keep an exposed version of the shorter
+   roof strip for each LOD, using its own material and the neighbor's end
+   wall as the cut plane. The authenticated geometry remains available for
+   views in which the original selection omits that neighbor. */
+enum {WAREHOUSE_NEAR=231, WAREHOUSE_FAR=1266, WAREHOUSE_NEAR_END=1207, WAREHOUSE_FAR_END=3508,
+      ROOF_NEAR_BATCH=1209, ROOF_FAR_BATCH=3513};
+#define WAREHOUSE_OVERLAP_BANK 0xb04f249eu
+static JgsVert roof_exposed[2][4] __attribute__((aligned(16)));
+static void stage_prepare_roof_overlap(const Stage *s)
+{
+    for(unsigned far=0;far<2;far++) {
+        const JgsBatch *roof=s->batch+(far ? ROOF_FAR_BATCH:ROOF_NEAR_BATCH);
+        const JgsBatch *end_wall=s->batch+(far ? WAREHOUSE_FAR_END:WAREHOUSE_NEAR_END);
+        float seam=stage_batch_vertices(s,end_wall)[0].x;
+        JgsVert *v=roof_exposed[far];
+        memcpy(v,stage_batch_vertices(s,roof),sizeof roof_exposed[far]);
+        for(unsigned left=0;left<=2;left+=2) {
+            const JgsVert *right=v+3-left;
+            float t=(seam-v[left].x)/(right->x-v[left].x);
+            v[left].x=seam;
+            v[left].u+=t*(right->u-v[left].u);
+        }
+    }
+#if defined(__PSP__)
+    sceKernelDcacheWritebackRange(roof_exposed,sizeof roof_exposed);
+#endif
+}
 static int visibility_enabled=1;
 static int geometry_occlusion=1;
 static int plane_occlusion=1;
@@ -173,6 +200,7 @@ int stage_visibility_load(Stage *s,const char *path)
     for(unsigned i=0;i<sizeof stage_decal_banks/sizeof stage_decal_banks[0];i++)
         if(stage_decal_banks[i].key==key && stage_decal_banks[i].bytes==(s->h->n_batch+7)/8)
             stage_decal_bits=stage_decal_banks[i].bits;
+    if(key==WAREHOUSE_OVERLAP_BANK && stage_decal_bits==stage_decal_bits_2)stage_prepare_roof_overlap(s);
     /* Skipping one object's batch writes is safe for the normal ordered,
        disjoint batch ranges. Unusual/shared ranges keep the late test. */
     visibility_early_boxes=1;unsigned previous_end=0;
