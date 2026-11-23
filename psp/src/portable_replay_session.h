@@ -45,6 +45,11 @@ JgrReplaySession *jgr_replay_session_create(JgrDisc *,const char *scratch,
     JgrReplayProgress progress,void *progress_user,char *error,size_t error_size);
 int jgr_replay_session_known(const char *output_name);
 int jgr_replay_session_generate(JgrReplaySession *,const char *output_name,FILE *out);
+/* A packed replay is copied sequentially. The installer can verify its
+ * checksum during that transfer. The synthesized cue table writes directly. */
+typedef int (*JgrReplayCopy)(FILE *packed,FILE *out,void *user);
+int jgr_replay_session_generate_with_copy(JgrReplaySession *,const char *output_name,FILE *out,
+                                          JgrReplayCopy copy,void *user);
 const char *jgr_replay_session_error(const JgrReplaySession *);
 /* Opt-in during integration validation, before the first job. The ordinary
  * installer does not select this until its output identities are validated.

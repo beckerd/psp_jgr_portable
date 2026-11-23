@@ -1,6 +1,8 @@
 """Bounded native city/prop metadata validation; full-disc parity lives in
 `test_native_install.py` and covers all twenty final city/sidecar assets.
 """
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -11,8 +13,26 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
 HARNESS=r'''
+#include <stdlib.h>
+#include <errno.h>
+static void *bounded_calloc(size_t count,size_t width){
+ if(count && width>1024*1024/count){errno=ENOMEM;return NULL;}
+ return calloc(count,width);
+}
+#define calloc bounded_calloc
 #include "portable_stage_props.c"
+#undef calloc
 int main(int argc,char **argv) {
+ if(argc==5){
+  JgrDisc *disc=NULL;char error[160];
+  if(jgr_disc_open(&disc,argv[1],error,sizeof error))return 2;
+  FILE *geometry=fopen(argv[3],"w+b"),*owners=fopen(argv[4],"w+b");
+  if(!geometry||!owners)return 3;
+  int bad=jgr_stage_city(disc,3,argv[2],geometry,owners);
+  if(fclose(geometry))bad=1;
+  if(fclose(owners))bad=1;
+  jgr_disc_close(disc);return bad?4:0;
+ }
  if(argc!=3)return 2;
  FILE *geometry=fopen(argv[1],"rb"),*owners=fopen(argv[2],"rb");
  if(!geometry||!owners)return 3;
@@ -52,6 +72,15 @@ class PropTests(unittest.TestCase):
         result=subprocess.run([str(self.exe),str(a),str(b)],capture_output=True,timeout=5)
         self.assertEqual(result.returncode,0 if good else 4,result.stderr.decode())
     def test_valid_streamed_metadata(self):self.check(*self.fixture(),good=True)
+    @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'),'Original disc not supplied')
+    def test_benten_with_bounded_prop_allocations(self):
+        names=('stage3.jgs','stage3.jrs')
+        outputs=[self.work/name for name in names]
+        subprocess.run([self.exe,os.environ['JGR_TEST_GDI'],self.work,*outputs],check=True)
+        catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+        expected={r['path']:r['sha256'] for r in catalog['files'] if r['path'] in names}
+        for p in outputs:
+            self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(),expected[p.name],p.name)
     def test_bad_ranges_counts_instance_flag_and_bounds(self):
         for offset,value,fmt in ((4,9000,'I'),(8,9000,'I'),(12,70000,'I'),(16,0x7fffffff,'I'),
                                  (24,81,'I'),(36,112,'I'),(44,208,'I'),(104,4,'I'),

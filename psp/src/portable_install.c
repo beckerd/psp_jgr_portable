@@ -77,9 +77,14 @@ typedef struct {unsigned op,bytes,arg[4];unsigned char hash[32];char name[192],s
 typedef struct {uint32_t hash;unsigned index;} RecipeKey;
 typedef struct {Recipe recipe;unsigned index;} RecipeMemo;
 #define RECIPE_MEMOS 8u
-typedef struct {char name[256];} DirectoryName;
-/* One directory at a time, at most 1 MiB during preflight only. A larger or
- * unreadable directory falls back to the original individual stat checks. */
+typedef struct {
+    char name[256];
+#ifdef __PSP__
+    int64_t size;
+#endif
+} DirectoryName;
+/* At most 4096 entries per index. Larger or unreadable directories fall
+ * back to checking individual paths. */
 typedef struct {
     char path[PATH_MAXIMUM];DirectoryName *names;
     unsigned count,capacity;int fallback;
@@ -88,12 +93,12 @@ typedef struct {char name[192],temporary[PATH_MAXIMUM];} AudioDestination;
 typedef struct {
     FILE *plan;JgrDisc *disc;JgrInstallResult *result;JgrReplaySession *replay;
     JgrInstallProgress progress;void *user;
-    unsigned char *buffer,*output_buffer,*bulk_buffer,*verified_files,*absent_files;unsigned *checksums;
+    unsigned char *buffer,*output_buffer,*bulk_buffer,*verified_files,*absent_files,*mismatched_files;unsigned *checksums;
     unsigned bulk_attempted;
     JgrCopyWorker *audio_worker;JgrCopyTask *audio_tasks;AudioDestination *audio_destinations;
     unsigned char *audio_pending;unsigned audio_count,audio_published;
     unsigned manifest_crc,appendix_offset,appendix_bytes,native_replay;char root[512];
-    DirectoryIndex directory;
+    DirectoryIndex assets_directory,directory;
     char created_parent[PATH_MAXIMUM];
     JgrInstallWorkGroup *work;
     RecipeKey *recipe_keys;unsigned recipe_key_count;
@@ -272,33 +277,54 @@ static int name_compare(const char *a,const char *b)
 }
 static int name_order(const void *a,const void *b)
 {return name_compare(((const DirectoryName *)a)->name,((const DirectoryName *)b)->name);}
-static void directory_index_clear(Installer *s)
-{free(s->directory.names);memset(&s->directory,0,sizeof s->directory);}
+static void directory_index_clear(DirectoryIndex *index)
+{free(index->names);memset(index,0,sizeof *index);}
+static void directories_clear(Installer *s)
+{directory_index_clear(&s->assets_directory);directory_index_clear(&s->directory);}
 /* Index only directories named by validated recipes, never recurse through
  * arbitrary card contents. Validate each parent before opening it so a host
  * symlink cannot redirect cleanup. Unknown directory entries are untouched. */
-static int indexed_presence(Installer *s,const char *p)
+static int indexed_presence(Installer *s,const char *p,int64_t *size)
 {
-    const char *slash=strrchr(p,'/');DirectoryIndex *index=&s->directory;
-    if(!slash || (size_t)(slash-p)>=sizeof index->path)return -1;
+    const char *slash=strrchr(p,'/');
+    if(size)*size=-1;
+    if(!slash || (size_t)(slash-p)>=PATH_MAXIMUM)return -1;
     size_t length=(size_t)(slash-p);char directory_path[PATH_MAXIMUM];
     memcpy(directory_path,p,length);directory_path[length]=0;
+    /* Recipe order returns to the asset root after each nested directory.
+     * Cleanup also alternates between the root and city scratch files. */
+    size_t root_length=strlen(s->root);
+    DirectoryIndex *index=length>=root_length && !strcmp(directory_path+root_length,"/data/assets")?
+        &s->assets_directory:&s->directory;
     if(strcmp(index->path,directory_path)) {
-        directory_index_clear(s);memcpy(index->path,directory_path,length+1);
+        directory_index_clear(index);memcpy(index->path,directory_path,length+1);
         struct stat st;
-        for(char *at=directory_path+strlen(s->root)+1;;at++)if(!*at || *at=='/') {
+        for(char *at=directory_path+root_length+1;;at++)if(!*at || *at=='/') {
             char saved=*at;*at=0;int exists=info(directory_path,&st);*at=saved;
             if(exists){if(errno==ENOENT)return 0;return -1;}
             if(!S_ISDIR(st.st_mode))return -1;
             if(!saved)break;
         }
+#ifdef __PSP__
+        SceUID dir=sceIoDopen(directory_path);
+        if(dir<0){index->fallback=1;return 1;}
+#else
         DIR *dir=opendir(directory_path);
         if(!dir){index->fallback=1;return 1;}
+#endif
         for(;;) {
+#ifdef __PSP__
+            SceIoDirent entry={0};
+            int read=sceIoDread(dir,&entry);
+            if(read<=0){if(read<0)index->fallback=1;break;}
+            const char *name=entry.d_name;
+#else
             errno=0;struct dirent *entry=readdir(dir);
             if(!entry){if(errno)index->fallback=1;break;}
-            if(!strcmp(entry->d_name,".") || !strcmp(entry->d_name,".."))continue;
-            size_t n=strlen(entry->d_name);
+            const char *name=entry->d_name;
+#endif
+            if(!strcmp(name,".") || !strcmp(name,".."))continue;
+            size_t n=strlen(name);
             if(n>=sizeof index->names[0].name || index->count==4096){index->fallback=1;break;}
             if(index->count==index->capacity) {
                 unsigned capacity=index->capacity?index->capacity*2:64;
@@ -306,18 +332,39 @@ static int indexed_presence(Installer *s,const char *p)
                 if(!names){index->fallback=1;break;}
                 index->names=names;index->capacity=capacity;
             }
-            memcpy(index->names[index->count++].name,entry->d_name,n+1);
-            if(!(index->count&127) && notify(s)){closedir(dir);return -1;}
+            DirectoryName *saved=&index->names[index->count++];
+            memcpy(saved->name,name,n+1);
+#ifdef __PSP__
+            saved->size=FIO_S_ISREG(entry.d_stat.st_mode)?entry.d_stat.st_size:-1;
+#endif
+            if(!(index->count&127) && notify(s))break;
         }
+#ifdef __PSP__
+        if(sceIoDclose(dir)<0)index->fallback=1;
+#else
         if(closedir(dir))index->fallback=1;
+#endif
+        if(s->result->status)return -1;
         if(index->fallback){free(index->names);index->names=NULL;index->count=index->capacity=0;}
         else if(index->count)qsort(index->names,index->count,sizeof *index->names,name_order);
     }
     if(index->fallback)return 1;
     unsigned low=0,high=index->count;
     while(low<high){unsigned mid=low+(high-low)/2;int order=name_compare(index->names[mid].name,slash+1);
-        if(order<0)low=mid+1;else if(order>0)high=mid;else return 1;}
+        if(order<0)low=mid+1;else if(order>0)high=mid;
+        else {
+#ifdef __PSP__
+            if(size)*size=index->names[mid].size;
+#endif
+            return 1;
+        }}
     return 0;
+}
+static int published_size_matches(const char *path,unsigned bytes,int64_t listed_size)
+{
+    if(listed_size>=0)return (uint64_t)listed_size==bytes;
+    struct stat st;
+    return !info(path,&st) && S_ISREG(st.st_mode) && (uint64_t)st.st_size==bytes;
 }
 /* Only these converter-owned scratch files may be reclaimed after a forced
  * exit. Never scan by suffix: cache fixtures, saves and unknown files belong
@@ -327,7 +374,7 @@ static int discard_scratch(Installer *s,const char *prefix,const char *name)
 {
     char p[PATH_MAXIMUM];struct stat st;
     if(path(s,p,prefix,name))return -1;
-    int present=indexed_presence(s,p);if(present<=0)return present;
+    int present=indexed_presence(s,p,NULL);if(present<=0)return present;
     if(info(p,&st))return errno==ENOENT?0:-1;
     return S_ISREG(st.st_mode)?remove(p):-1;
 }
@@ -363,7 +410,7 @@ static int reclaim_scratch(Installer *s)
     }
     return fseek(s->plan,PLAN_HEADER,SEEK_SET)?-1:0;
 }
-static int validate(Installer *s)
+static int validate(Installer *s,const JgrInstallPrefix *previous_check,unsigned *checked_files)
 {
     unsigned char header[PLAN_HEADER],raw[PLAN_RECORD];Recipe r;char previous[192]={0};unsigned available=0;
     if(fread(header,1,sizeof header,s->plan)!=sizeof header || memcmp(header,"JGRINS1\0",8) ||
@@ -380,6 +427,7 @@ static int validate(Installer *s)
        candidates only: the complete recipe name must still match exactly. */
     s->recipe_keys=malloc((size_t)count*sizeof *s->recipe_keys);
     uint32_t crc=0xffffffffu,appendix_cursor=s->appendix_offset;
+    JgrInstallPrefix prefix={0};
     for(unsigned i=0;i<count;i++) {
         if(read_recipe(s,&r,raw))return -1;
         for(unsigned j=4;j<sizeof r.hash;j++)if(r.hash[j])return -1;
@@ -430,6 +478,8 @@ static int validate(Installer *s)
             appendix_cursor+=r.arg[1];
         }
         if(s->recipe_keys)s->recipe_keys[i]=(RecipeKey){recipe_name_hash(r.name),i};
+        if(previous_check && i<previous_check->files)
+            jgr_install_prefix_add(&prefix,r.name,r.bytes,word(r.hash));
         strcpy(previous,r.name);available+=r.op!=0;
         s->result->phase_current=i+1;
         if((!(i&31) || i+1==count) && notify(s))return -1;
@@ -444,13 +494,15 @@ static int validate(Installer *s)
     if(fgetc(s->plan)!=EOF || ferror(s->plan) || (crc^0xffffffffu)!=word(header+24) || available!=word(header+20))return -1;
     if(s->recipe_keys){qsort(s->recipe_keys,count,sizeof *s->recipe_keys,recipe_key_order);s->recipe_key_count=count;}
     s->result->available=available;
+    if(previous_check && prefix.files==previous_check->files && prefix.crc==previous_check->crc)
+        *checked_files=prefix.files;
     return fseek(s->plan,PLAN_HEADER,SEEK_SET)?-1:0;
 }
-/* A matching file is reusable even after a cancelled conversion. Check actual
-   contents using the recipe's CRC32. */
-static int verified(Installer *s,const char *p,const Recipe *r,unsigned *crc)
+/* Return 1 for a match, -1 for a fully read CRC mismatch, or 0 when the file
+ * could not be checked. Only the latter can benefit from a second attempt. */
+static int verified_payload(Installer *s,const char *p,const Recipe *r,unsigned *crc,int64_t listed_size)
 {
-    struct stat st;if(info(p,&st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size!=r->bytes)return 0;
+    if(!published_size_matches(p,r->bytes,listed_size))return 0;
     FILE *f=fopen(p,"rb");if(!f)return 0;
     if(setvbuf(f,NULL,_IONBF,0)){fclose(f);return 0;}
     uint32_t c=0xffffffffu;unsigned left=r->bytes;int valid=1;
@@ -462,10 +514,13 @@ static int verified(Installer *s,const char *p,const Recipe *r,unsigned *crc)
     }
     if(fgetc(f)!=EOF || ferror(f))valid=0;
     if(fclose(f))valid=0;
-    if((c^0xffffffffu)!=word(r->hash))valid=0;
-    if(valid)*crc=c^0xffffffffu;
-    return valid;
+    if(!valid)return 0;
+    if((c^0xffffffffu)!=word(r->hash))return -1;
+    *crc=c^0xffffffffu;return 1;
 }
+static int verified(Installer *s,const char *p,const Recipe *r,unsigned *crc)
+{return verified_payload(s,p,r,crc,-1)==1;}
+
 static FILE *small_output_open(const Recipe *r,unsigned char **buffer)
 {
     *buffer=NULL;
@@ -487,7 +542,77 @@ static int small_output_verified(const Recipe *r,
     if(c!=word(r->hash))return 0;
     *crc=c;return 1;
 }
-static int capacity(Installer *s,uint64_t required)
+static unsigned conversion_phase(const Recipe *r)
+{
+    if(r->op==91)return 3;
+    if(r->op==20 && !strcmp(r->name,"source_data_ptr_mission_cast.jsd"))return 4;
+    if(r->op==20 && jgr_convert_table_deferred(r->name))return 2;
+    return r->op==61 || r->op==62 || r->op==89 || r->op==92 || r->op==93;
+}
+
+enum { CONVERSION_PHASES=5 };
+#define FILE_ALLOCATION_ALLOWANCE 32768u
+typedef struct {int64_t change,peak;} PhaseSpace;
+typedef struct {
+    PhaseSpace phase[CONVERSION_PHASES];
+    uint64_t parallel_growth,audio_overlap,foreground_overlap,companion_bytes;
+    int rebuilding_cast;
+} OutputSpace;
+
+/* Count regular file storage that publishing a replacement can release. */
+static uint64_t replaceable_bytes(const char *target,int64_t listed_size)
+{
+#ifdef __PSP__
+    if(listed_size>=0)return listed_size>UINT32_MAX?UINT32_MAX:(uint64_t)listed_size;
+#else
+    (void)listed_size;
+#endif
+    struct stat st;
+    if(info(target,&st) || !S_ISREG(st.st_mode) || st.st_size<0)return 0;
+    uint64_t existing=(uint64_t)st.st_size;
+#if !defined(__PSP__) && !defined(__EMSCRIPTEN__)
+    if(st.st_nlink!=1 || st.st_blocks<0)return 0;
+    uint64_t allocated=(uint64_t)st.st_blocks*512;
+    if(allocated<existing)existing=allocated;
+#endif
+    /* The PSP supports FAT files up to 4 GiB minus one byte. This cap also
+     * bounds the signed sum when inspecting unusually large host files. */
+    return existing>UINT32_MAX?UINT32_MAX:existing;
+}
+
+static void account_output(OutputSpace *space,const Recipe *r,const char *existing,int64_t listed_size)
+{
+    uint64_t temporary=(uint64_t)r->bytes+FILE_ALLOCATION_ALLOWANCE;
+    /* The cast converter can stage playerlight.bin beside chars.jgc in the
+     * same call. Recipes are name-sorted, so the cast decision is known. */
+    if(r->op==30 && !strcmp(r->name,"chars.jgc"))space->rebuilding_cast=1;
+    if(space->rebuilding_cast && r->op==30 && !strcmp(r->name,"playerlight.bin")){
+        space->companion_bytes=temporary;
+        return;
+    }
+    uint64_t previous=existing?replaceable_bytes(existing,listed_size):0;
+    int64_t change=(int64_t)temporary-(int64_t)previous;
+    if(previous && previous>=r->bytes){
+        /* Equal-sized files reuse their clusters. Credit only whole allocation
+         * allowances when a shorter replacement releases additional space. */
+        uint64_t shrink=previous-r->bytes;
+        change=-(int64_t)(shrink-shrink%FILE_ALLOCATION_ALLOWANCE);
+    }
+    PhaseSpace *phase=&space->phase[conversion_phase(r)];
+    int64_t staged=phase->change+(int64_t)temporary;
+    if(staged>phase->peak)phase->peak=staged;
+    phase->change+=change;
+
+    /* The audio worker can finish several temporaries before the main thread
+     * publishes any of them. Ignore future shrinkage for that schedule. */
+    uint64_t growth=change>0?(uint64_t)change:0;
+    uint64_t overlap=temporary-growth;
+    space->parallel_growth+=growth;
+    if(r->op==JGR_INSTALL_COPY && !strncmp(r->name,"adx/",4))space->audio_overlap+=overlap;
+    else if(overlap>space->foreground_overlap)space->foreground_overlap=overlap;
+}
+
+static int available_space(Installer *s,uint64_t *free_bytes)
 {
 #ifdef __EMSCRIPTEN__
     /* File System Access does not expose the selected volume's free space.
@@ -496,21 +621,21 @@ static int capacity(Installer *s,uint64_t required)
      * with a meaningful measured quota may supply their remaining bytes. */
     extern double jgr_browser_available_bytes(void);
     (void)s;double available=jgr_browser_available_bytes();
-    if(available==-1.)return 0;
+    if(available==-1.){*free_bytes=UINT64_MAX;return 0;}
     if(!(available>=0.) || available>9007199254740991.)return -1;
-    uint64_t free_bytes=(uint64_t)available;
+    *free_bytes=(uint64_t)available;
 #elif defined(__PSP__)
     char device[8];const char *colon=strchr(s->root,':');
     if(!colon || colon-s->root>6)return -1;
     size_t n=(size_t)(colon-s->root)+1;memcpy(device,s->root,n);device[n]=0;
     SceDevInf data;SceDevctlCmd command={&data};memset(&data,0,sizeof data);
     if(sceIoDevctl(device,SCE_PR_GETDEV,&command,sizeof command,NULL,0)<0 || data.sectorSize<=0 || data.sectorCount<=0)return -1;
-    uint64_t free_bytes=(uint64_t)data.freeClusters*(unsigned)data.sectorSize*(unsigned)data.sectorCount;
+    *free_bytes=(uint64_t)data.freeClusters*(unsigned)data.sectorSize*(unsigned)data.sectorCount;
 #else
     struct statvfs data;if(statvfs(s->root,&data))return -1;
-    uint64_t free_bytes=(uint64_t)data.f_bavail*data.f_frsize;
+    *free_bytes=(uint64_t)data.f_bavail*data.f_frsize;
 #endif
-    return free_bytes>=required?0:1;
+    return 0;
 }
 static int locate_disc(Installer *s,char *out)
 {
@@ -617,21 +742,14 @@ static int audio_drain(Installer *s)
         fail(s,JGR_INSTALL_IO,"Audio copy batch ended before completion");
     audio_release(s);return s->result->status;
 }
-static int audio_prepare(Installer *s)
+static int audio_prepare(Installer *s,unsigned count)
 {
 #ifdef JGR_INSTALL_TESTING
     if(audio_disabled)return 0;
 #endif
+    if(!count || count>JGR_COPY_WORKER_MAX_TASKS)return 0;
     long saved=ftell(s->plan);if(saved<0)return fail(s,JGR_INSTALL_IO,NULL);
-    unsigned count=0;int status=0;
-    if(fseek(s->plan,PLAN_HEADER,SEEK_SET))return fail(s,JGR_INSTALL_IO,NULL);
-    for(unsigned i=0;i<s->result->total;i++){
-        Recipe r;unsigned char raw[PLAN_RECORD];
-        if(read_recipe(s,&r,raw)){status=fail(s,JGR_INSTALL_PLAN,NULL);goto done;}
-        if(r.op==JGR_INSTALL_COPY && !strncmp(r.name,"adx/",4) &&
-           !(s->verified_files[i/8]&(1u<<(i%8))))count++;
-    }
-    if(!count || count>JGR_COPY_WORKER_MAX_TASKS)goto done;
+    int status=0;
     s->audio_tasks=calloc(count,sizeof *s->audio_tasks);
     s->audio_destinations=calloc(count,sizeof *s->audio_destinations);
     s->audio_pending=calloc((s->result->total+7)/8,1);
@@ -642,8 +760,9 @@ static int audio_prepare(Installer *s)
         if(read_recipe(s,&r,raw)){status=fail(s,JGR_INSTALL_PLAN,NULL);goto done;}
         if(r.op!=JGR_INSTALL_COPY || strncmp(r.name,"adx/",4) ||
            (s->verified_files[i/8]&(1u<<(i%8))))continue;
+        if(s->audio_count==count){status=fail(s,JGR_INSTALL_PLAN,NULL);goto done;}
         unsigned n=s->audio_count;JgrCopyTask *task=&s->audio_tasks[n];
-        AudioDestination *destination=&s->audio_destinations[n];char target[PATH_MAXIMUM];struct stat st;
+        AudioDestination *destination=&s->audio_destinations[n];char target[PATH_MAXIMUM];
         if(jgr_disc_source(s->disc,r.source,&task->source) || task->source.size!=r.bytes){
             strcpy(s->result->file,r.name);status=fail(s,JGR_INSTALL_DISC,"Invalid audio source extent");goto done;
         }
@@ -652,14 +771,11 @@ static int audio_prepare(Installer *s)
         }
         int length=snprintf(destination->temporary,sizeof destination->temporary,"%s.setup-tmp",target);
         if(length<0 || (size_t)length>=sizeof destination->temporary){status=fail(s,JGR_INSTALL_IO,NULL);goto done;}
-        int exists=info(destination->temporary,&st);
-        if((!exists && !S_ISREG(st.st_mode)) || (exists && errno!=ENOENT)){
-            status=fail(s,JGR_INSTALL_IO,"Invalid audio temporary file");goto done;
-        }
         strcpy(destination->name,r.name);task->temporary=destination->temporary;
         task->bytes=r.bytes;task->tag=i;task->crc32=word(r.hash);
         s->audio_pending[i/8]|=(unsigned char)(1u<<(i%8));s->audio_count++;
     }
+    if(s->audio_count!=count){status=fail(s,JGR_INSTALL_PLAN,NULL);goto done;}
     char error[160];
     s->audio_worker=jgr_copy_worker_create(s->disc,s->audio_tasks,count,1,error,sizeof error);
     if(!s->audio_worker)goto fallback;
@@ -750,6 +866,19 @@ static FILE *setup_output(const char *name)
     if((!exists && !S_ISREG(st.st_mode)) || (exists && errno!=ENOENT))return NULL;
     return fopen(name,"w+b");
 }
+/* Preflight removed the recipe's old staging file. Create its replacement
+ * exclusively so the card needs one open and a late collision is harmless. */
+static FILE *new_asset_output(char *temporary)
+{
+#ifdef __EMSCRIPTEN__
+    /* The browser's FILE bridge supports ordinary stdio modes. */
+    FILE *file=setup_output(temporary);
+#else
+    FILE *file=fopen(temporary,"w+bx");
+#endif
+    if(!file)temporary[0]=0;
+    return file;
+}
 static int stream_output(Installer *s,FILE *input,unsigned bytes,FILE *output)
 {
     if(fseek(input,0,SEEK_SET))return -1;
@@ -783,7 +912,10 @@ static int city_pair(Installer *s,const Recipe *r,FILE *out)
     int failure_errno=errno;
     if(bad && !s->result->detail[0]){
         JgrStageFailure failure;jgr_stage_failure(&failure);
-        if(failure.step && failure.stage==stage)
+        if(failure.stage==stage && failure.step==JGR_STAGE_FAILURE_WORK_MEMORY)
+            snprintf(s->result->detail,sizeof s->result->detail,
+                "Out of memory preparing city stage %u (heap free %u bytes)",stage,failure.heap_free);
+        else if(failure.step && failure.stage==stage)
             snprintf(s->result->detail,sizeof s->result->detail,
                 "City stage=%u step=%u sec=%u errno=%d src=%lld dst=%lld io=%d/%d hf=%u kf=%u km=%u",
                 failure.stage,failure.step,failure.section,failure.error,
@@ -841,14 +973,41 @@ static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE
     }
     return bad;
 }
-static int generate(Installer *s,const Recipe *r,FILE *out,unsigned *copied_crc)
+typedef struct {Installer *installer;const Recipe *recipe;unsigned *crc;int verified;} CheckedCopy;
+static int copy_checked(FILE *source,FILE *out,void *user)
 {
+    CheckedCopy *copy=user;
+    Installer *s=copy->installer;
+    const Recipe *r=copy->recipe;
+    unsigned left=r->bytes;
+    uint32_t crc=0xffffffffu;
+    (void)setvbuf(source,NULL,_IONBF,0);
+    while(left){
+        unsigned n=left<COPY_BYTES?left:COPY_BYTES;
+        size_t got=fread(s->buffer,1,n,source);
+        if(got!=n){
+            if(ferror(source))return -1;
+            break;
+        }
+        if(fwrite(s->buffer,1,n,out)!=n)return -1;
+        crc=crc_add(crc,s->buffer,n);left-=n;
+        if(notify(s))return -1;
+    }
+    int extra=fgetc(source);
+    if(ferror(source))return -1;
+    if(left || extra!=EOF || (crc^0xffffffffu)!=word(r->hash))
+        return fail(s,JGR_INSTALL_CHECKSUM,"Generated file differs from this build's expected data");
+    *copy->crc=crc^0xffffffffu;copy->verified=1;
+    return 0;
+}
+static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
+{
+    unsigned *copied_crc=copy->crc;
     if(r->op==93){
         FILE *source=dependency(s,r->source);if(!source)return -1;
         int bad=0;
         if(r->arg[0])bad=jgr_model_compact(source,out,r->arg[0]==2);
-        else {size_t n;while((n=fread(s->buffer,1,COPY_BYTES,source)))if(fwrite(s->buffer,1,n,out)!=n){bad=-1;break;}
-            if(ferror(source))bad=-1;}
+        else bad=copy_checked(source,out,copy);
         if(fclose(source))bad=-1;
         return bad;
     }
@@ -862,8 +1021,8 @@ static int generate(Installer *s,const Recipe *r,FILE *out,unsigned *copied_crc)
                 }
             }
         }
-        int bad=jgr_replay_session_generate(s->replay,r->name,out);
-        if(bad)snprintf(s->result->detail,sizeof s->result->detail,"%s",jgr_replay_session_error(s->replay));
+        int bad=jgr_replay_session_generate_with_copy(s->replay,r->name,out,copy_checked,copy);
+        if(bad && !s->result->status)snprintf(s->result->detail,sizeof s->result->detail,"%s",jgr_replay_session_error(s->replay));
         return bad;
     }
     if(r->op==92){FILE *source=dependency(s,r->source);if(!source)return -1;int bad=jgr_people_native(s->disc,r->arg[0],source,out);if(fclose(source))bad=-1;return bad;}
@@ -1010,8 +1169,9 @@ static int publish(Installer *s,const char *temporary)
     if(rename(temporary,target))return manifest_io_failure(s,"Cannot publish manifest");
     return 0;
 }
-int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
-                    int allow_incomplete,JgrInstallProgress progress,void *user,JgrInstallResult *result)
+int jgr_install_run_after_check(const char *root,const char *plan_path,const char *gdi,
+                    int allow_incomplete,JgrInstallProgress progress,void *user,JgrInstallResult *result,
+                    const JgrInstallPrefix *prefix)
 {
     if(!result)return JGR_INSTALL_IO;
     memset(&install_work,0,sizeof install_work);
@@ -1022,10 +1182,12 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
     s.plan=fopen(plan_path,"rb");if(!s.plan)return fail(&s,JGR_INSTALL_PLAN,"Missing conversion instructions");
     char temporary[PATH_MAXIMUM]={0};int status=0;
     if(phase(&s,JGR_INSTALL_PHASE_PLAN,0,0)){status=result->status;goto done;}
-    if(validate(&s)){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_PLAN,"Invalid conversion instructions");goto done;}
+    unsigned checked_files=0;
+    if(validate(&s,prefix,&checked_files)){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_PLAN,"Invalid conversion instructions");goto done;}
     s.buffer=malloc(COPY_BYTES);s.checksums=calloc(result->total,sizeof *s.checksums);
     s.verified_files=calloc((result->total+7)/8,1);
     s.absent_files=calloc((result->total+7)/8,1);
+    s.mismatched_files=calloc((result->total+7)/8,1); /* Optional on a tight heap. */
     if(!s.buffer || !s.checksums || !s.verified_files || !s.absent_files){status=fail(&s,JGR_INSTALL_IO,"Not enough setup memory");goto done;}
     if(parents(&s,"data/assets/","placeholder") || parents(&s,"data/cache/","placeholder") ||
        path(&s,temporary,"data/assets/",".assets-manifest.tmp")){status=fail(&s,JGR_INSTALL_IO,"Cannot create setup directories");goto done;}
@@ -1037,23 +1199,39 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
      * the old scratch occupies the same reserve needed to restart its job. */
     if(phase(&s,JGR_INSTALL_PHASE_CLEANUP,0,result->total)){status=result->status;goto done;}
     if(reclaim_scratch(&s)){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_IO,"Unsafe or unreadable setup scratch file");goto done;}
-    directory_index_clear(&s);
+    directories_clear(&s);
     if(phase(&s,JGR_INSTALL_PHASE_SCAN,0,result->total)){status=result->status;goto done;}
-    unsigned needed=0;uint64_t required=4*1024*1024u,work_bytes=0,texture_cache_bytes=0;
+    OutputSpace outputs={0};
+    unsigned first[CONVERSION_PHASES]={0},end[CONVERSION_PHASES]={0};
+    unsigned needed=0,audio_needed=0;uint64_t work_bytes=0,texture_cache_bytes=0;
     for(unsigned i=0;i<result->total;i++) {
         Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
         if(read_recipe(&s,&r,raw) || path(&s,target,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
         strcpy(result->file,r.name);
-        int present=indexed_presence(&s,target);
+        int64_t listed_size;
+        int present=indexed_presence(&s,target,&listed_size);
         if(present<0){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_IO,"Unsafe or unreadable asset directory");goto done;}
         if(!present)s.absent_files[i/8]|=(unsigned char)(1u<<(i%8));
-        if(present && verified(&s,target,&r,&s.checksums[i])) {
+        int valid=0;
+        if(present) {
+            if(i+1==checked_files && prefix->last_mismatch)valid=-1;
+            else if(i<checked_files){
+                valid=published_size_matches(target,r.bytes,listed_size);
+                if(valid)s.checksums[i]=word(r.hash);
+            } else valid=verified_payload(&s,target,&r,&s.checksums[i],listed_size);
+        }
+        if(valid<0 && s.mismatched_files)s.mismatched_files[i/8]|=(unsigned char)(1u<<(i%8));
+        if(valid==1) {
             s.verified_files[i/8]|=(unsigned char)(1u<<(i%8));
             result->reused++;result->completed_bytes+=r.bytes;
         }
         else if(result->status){status=result->status;goto done;}
         else if(!r.op)result->missing++;
-        else {needed++;required+=(uint64_t)r.bytes+32768u;
+        else {needed++;account_output(&outputs,&r,present?target:NULL,listed_size);
+            unsigned phase=conversion_phase(&r);
+            if(!end[phase])first[phase]=i;
+            end[phase]=i+1;
+            if(r.op==JGR_INSTALL_COPY && !strncmp(r.name,"adx/",4))audio_needed++;
             if(r.op==30)texture_cache_bytes=JGR_MODEL_TEXTURE_CACHE_DISK_BYTES;
             if(r.op==91 && work_bytes<REPLAY_SCRATCH_BYTES)work_bytes=REPLAY_SCRATCH_BYTES;
             if((r.op==30 || r.op==60 || r.op==89) && (uint64_t)r.bytes*3>work_bytes)work_bytes=(uint64_t)r.bytes*3;
@@ -1065,18 +1243,25 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
         result->phase_current=i+1;
         if((!(i&31) || i+1==result->total) && notify(&s)){status=result->status;goto done;}
     }
-    directory_index_clear(&s);
+    directories_clear(&s);
     /* The session texture cache can coexist with converter scratch. Reserve
      * its bounded maximum once, independently of the number of model jobs. */
-    required+=work_bytes+texture_cache_bytes;
-    result->required_bytes=required;
+    uint64_t reserve=4*1024*1024u+work_bytes+texture_cache_bytes+outputs.companion_bytes;
+    int64_t change=0,peak=0;
+    for(unsigned i=0;i<CONVERSION_PHASES;i++){
+        int64_t staged=change+outputs.phase[i].peak;
+        if(staged>peak)peak=staged;
+        change+=outputs.phase[i].change;
+    }
+    result->required_bytes=reserve+(uint64_t)peak;
     if(result->missing && !allow_incomplete){status=fail(&s,JGR_INSTALL_INCOMPLETE,"This build does not yet convert every required asset");goto done;}
     if(needed) {
         /* Preflight failures must not name the last asset from the scan. */
         result->file[0]=0;
         if(phase(&s,JGR_INSTALL_PHASE_SPACE,0,1)){status=result->status;goto done;}
-        int space=capacity(&s,required);
-        if(space){status=fail(&s,space>0?JGR_INSTALL_SPACE:JGR_INSTALL_IO,"Cannot reserve space for generated assets");goto done;}
+        uint64_t free_bytes;
+        if(available_space(&s,&free_bytes)){status=fail(&s,JGR_INSTALL_IO,"Cannot reserve space for generated assets");goto done;}
+        if(free_bytes<result->required_bytes){status=fail(&s,JGR_INSTALL_SPACE,"Cannot reserve space for generated assets");goto done;}
         if(phase(&s,JGR_INSTALL_PHASE_DISC,0,1)){status=result->status;goto done;}
         char selected[PATH_MAXIMUM];
         if(!gdi) {
@@ -1092,12 +1277,13 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
         char table_cache[PATH_MAXIMUM];
         if(path(&s,table_cache,"data/cache","")){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
         jgr_table_city_cache_begin(s.disc,table_cache,table_dependency,&s);
-        if(audio_prepare(&s)){status=result->status;goto done;}
+        uint64_t parallel_required=reserve+outputs.parallel_growth+outputs.audio_overlap+outputs.foreground_overlap;
+        if(free_bytes>=parallel_required && audio_prepare(&s,audio_needed)){status=result->status;goto done;}
         /* Catalog/manifest order stays canonical. Generated sidecars run in
            a second pass so their JGS/JRS dependencies are published first.
            Geometry-bound tables follow, then the isolated replay phase, then
            mission casts that depend on the completed title replay. */
-        for(unsigned phase=0;phase<5;phase++) {
+        for(unsigned phase=0;phase<CONVERSION_PHASES;phase++) {
         if(jgr_scratch_setup_phase(phase)){status=fail(&s,JGR_INSTALL_IO,"Cannot switch setup scratch budget");goto done;}
         if(phase==0){
             jgr_models_cache_begin(s.disc);
@@ -1106,12 +1292,13 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
                 jgr_copy_worker_pause(s.audio_worker,0);
             }
         }
-        if(fseek(s.plan,PLAN_HEADER,SEEK_SET)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
-        for(unsigned i=0;i<result->total;i++) {
+        /* Preflight already located the work for each phase. A one-file
+         * repair reads one conversion record across all five phases. */
+        if(end[phase] && fseek(s.plan,PLAN_HEADER+first[phase]*PLAN_RECORD,SEEK_SET)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
+        for(unsigned i=first[phase];i<end[phase];i++) {
             Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
             if(read_recipe(&s,&r,raw) || path(&s,target,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
-            unsigned recipe_phase=r.op==91?3:r.op==20 && !strcmp(r.name,"source_data_ptr_mission_cast.jsd")?4:r.op==20 && jgr_convert_table_deferred(r.name)?2:(r.op==61 || r.op==62 || r.op==89 || r.op==92 || r.op==93)?1:0;
-            if(!r.op || recipe_phase!=phase)continue;
+            if(!r.op || conversion_phase(&r)!=phase)continue;
             if(s.audio_pending && (s.audio_pending[i/8]&(1u<<(i%8))))continue;
             strcpy(result->file,r.name);
             result->phase=JGR_INSTALL_PHASE_CONVERT;
@@ -1120,7 +1307,8 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
              * changes are an accepted installer trade-off; a repair run
              * hashes existing files again, without trusting this bitmap. */
             if(s.verified_files[i/8]&(1u<<(i%8)))continue;
-            if(!known_absent(&s,i) && verified(&s,target,&r,&s.checksums[i])){
+            int mismatched=s.mismatched_files && (s.mismatched_files[i/8]&(1u<<(i%8)));
+            if(!mismatched && !known_absent(&s,i) && verified(&s,target,&r,&s.checksums[i])){
                 s.verified_files[i/8]|=(unsigned char)(1u<<(i%8));
                 result->reused++;result->completed_bytes+=r.bytes;continue;
             }
@@ -1134,7 +1322,6 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             int temporary_length=snprintf(temporary,sizeof temporary,"%s.setup-tmp",target);
             if(temporary_length<0 || (size_t)temporary_length>=sizeof temporary){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             struct stat st;
-            if(info(temporary,&st)==0 && !S_ISREG(st.st_mode)){status=fail(&s,JGR_INSTALL_IO,"Invalid setup temporary file");goto done;}
             /* City and other converters allocate large working sets outside
              * scratch: release the optional index, file and pixels first.
              * Ordinary copies are bounded and often separate related model
@@ -1158,7 +1345,7 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             } else {free(s.output_buffer);s.output_buffer=NULL;}
             unsigned char *small_buffer=NULL;
             FILE *out=small_output_open(&r,&small_buffer);
-            if(!out)out=fopen(temporary,"w+b");
+            if(!out)out=new_asset_output(temporary);
             if(!out){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             if(s.output_buffer)(void)setvbuf(out,(char *)s.output_buffer,_IOFBF,COPY_BYTES);
             JgrCopyProgress before={0},after={0};int audio_was_running=s.audio_worker!=NULL;
@@ -1174,7 +1361,8 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
             release_report_log(r.name,(unsigned)strlen(r.name));
 #endif
             errno=0;
-            int bad=generate(&s,&r,out,&s.checksums[i]);
+            CheckedCopy copy={&s,&r,&s.checksums[i],0};
+            int bad=generate(&s,&r,out,&copy);
             int write_errno=errno;const char *write_step="conversion";
             if(s.work)s.work->convert_us+=(uint32_t)(copy_clock()-work_started);
             if(s.audio_worker){
@@ -1201,7 +1389,7 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
                     status=fail(&s,JGR_INSTALL_CHECKSUM,"Generated file differs from this build's expected data");goto done;
                 }
                 if(notify(&s)){free(small_buffer);status=result->status;goto done;}
-                FILE *file=fopen(temporary,"wb");
+                FILE *file=new_asset_output(temporary);
                 if(!file){write_errno=errno;write_step="open";bad=1;}
                 else {
                     if(setvbuf(file,NULL,_IONBF,0)){write_errno=errno;write_step="buffer";bad=1;}
@@ -1231,7 +1419,7 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
              * above. No extra temporary stat is needed; final verification
              * still checks each published size/type. Other outputs retain
              * their existing size or completed-file checksum validation. */
-            int valid=(small_verified || r.op==JGR_INSTALL_COPY) ? 1:r.op==81 ?
+            int valid=(small_verified || copy.verified || r.op==JGR_INSTALL_COPY) ? 1:r.op==81 ?
                 !info(temporary,&st) && S_ISREG(st.st_mode) && (uint64_t)st.st_size==r.bytes:
                 verified(&s,temporary,&r,&s.checksums[i]);
             if(s.work)s.work->verify_us+=(uint32_t)(copy_clock()-work_started);
@@ -1264,13 +1452,23 @@ int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
         Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
         if(read_recipe(&s,&r,raw)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
         strcpy(result->file,r.name);
-        struct stat st;int valid=0;
-        if(!path(&s,target,"data/assets/",r.name))valid=(s.verified_files[i/8]&(1u<<(i%8)))?
-            !info(target,&st) && S_ISREG(st.st_mode) && (uint64_t)st.st_size==r.bytes:
-            verified(&s,target,&r,&s.checksums[i]);
+        int valid=0;
+        if(!path(&s,target,"data/assets/",r.name)){
+            if(s.verified_files[i/8]&(1u<<(i%8))){
+                int64_t listed_size=-1;
+#ifdef __PSP__
+                /* The preflight index was released before conversion. FAT
+                 * supplies fresh type and size with each directory entry. */
+                int present=indexed_presence(&s,target,&listed_size);
+                if(present>0)
+#endif
+                    valid=published_size_matches(target,r.bytes,listed_size);
+            } else valid=verified(&s,target,&r,&s.checksums[i]);
+        }
         if(!valid){status=fail(&s,result->status?result->status:JGR_INSTALL_CHECKSUM,NULL);goto done;}
         result->phase_current=i+1;if(notify(&s)){status=result->status;goto done;}
     }
+    directories_clear(&s);
     strcpy(result->file,"assets-manifest.txt");
     if(phase(&s,JGR_INSTALL_PHASE_PUBLISH,0,1)){status=result->status;goto done;}
     /* Reclaim conversion storage before the optional 512 KiB startup pack.
@@ -1300,11 +1498,15 @@ done:
     jgr_models_cache_end();
     copy_buffer_release(&s);
     if(status && *temporary)remove(temporary);
-    directory_index_clear(&s);jgr_replay_session_destroy(s.replay);jgr_disc_close(s.disc);
+    directories_clear(&s);jgr_replay_session_destroy(s.replay);jgr_disc_close(s.disc);
     (void)jgr_scratch_setup_phase(0);
-    free(s.recipe_keys);free(s.checksums);free(s.verified_files);free(s.absent_files);free(s.output_buffer);free(s.buffer);if(s.plan)fclose(s.plan);
+    free(s.recipe_keys);free(s.checksums);free(s.verified_files);free(s.absent_files);free(s.mismatched_files);free(s.output_buffer);free(s.buffer);if(s.plan)fclose(s.plan);
     result->status=status;return status;
 }
+int jgr_install_run(const char *root,const char *plan_path,const char *gdi,
+                    int allow_incomplete,JgrInstallProgress progress,void *user,JgrInstallResult *result)
+{return jgr_install_run_after_check(root,plan_path,gdi,allow_incomplete,progress,user,result,NULL);}
+
 const char *jgr_install_error(int status)
 {
     switch(status) {

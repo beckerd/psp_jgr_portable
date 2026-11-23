@@ -58,10 +58,18 @@ class PortableAssets(unittest.TestCase):
                             '#define JGR_PORTABLE_SCREEN_FREE portable_test_background_free\n')
         library = build / 'portable.so'
         implementation = build / 'assets_test.c'
-        implementation.write_text('#include "portable_assets.c"\n'
+        implementation.write_text('unsigned portable_test_cancel_on_chunk,portable_test_crc_chunks;\n'
+                                  'static size_t read_chunk(void *p,size_t size,size_t count,FILE *f){\n'
+                                  ' size_t got=fread(p,size,count,f);\n'
+                                  ' if(portable_test_cancel_on_chunk && size==1 && got==4096 && ++portable_test_crc_chunks==1)\n'
+                                  '  portable_assets_setup_request_exit();\n'
+                                  ' return got;}\n'
+                                  '#define fread read_chunk\n'
+                                  '#include "portable_assets.c"\n'
                                   'int portable_test_finish_install(PortableAssetsResult *r)\n'
                                   '{return portable_assets_finish_install(r,NULL);}\n'
-                                  'void portable_test_reset_exit(void){setup_exit_requested=0;screen_startup_pending=0;}\n')
+                                  'void portable_test_reset_exit(void){setup_exit_requested=0;screen_startup_pending=0;\n'
+                                  ' portable_test_cancel_on_chunk=portable_test_crc_chunks=0;}\n')
         savedata = build / 'savedata_test.c'
         savedata.write_text('#include "savedata.c"\n'
                             'void savedata_test_reset_service(void){save_hash_service=0;}\n')
@@ -211,6 +219,29 @@ class PortableAssets(unittest.TestCase):
         self.assertTrue(all(p==0x12345678 for p in self.screen))
         self.assertEqual(self.lib.portable_test_read(b'font.bin'),-1)
 
+    def test_exit_during_a_payload_checksum_stops_after_one_chunk(self):
+        C.c_uint.in_dll(self.lib,'portable_test_cancel_on_chunk').value=1
+        result=self.init()
+        self.assertEqual((result.status,result.full_verification,result.cache_written),(-10,1,0))
+        self.assertEqual(C.c_uint.in_dll(self.lib,'portable_test_crc_chunks').value,1)
+        self.assertEqual(self.asset_opens.value,1)
+        self.assertFalse(Path('data/cache/assets.checked').exists())
+        self.lib.portable_test_reset_exit()
+        self.assertEqual(self.init().status,0)
+
+    def test_exit_from_verification_progress_never_seals_the_pack(self):
+        for stop in (1,len(DATA)):
+            with self.subTest(file=stop):
+                self.lib.portable_test_reset_exit()
+                self.asset_opens.value=0
+                @C.CFUNCTYPE(None,C.c_uint,C.c_uint,C.c_char_p)
+                def progress(current,total,name):
+                    if current==stop:self.lib.portable_assets_setup_request_exit()
+                result=Result()
+                self.assertEqual(self.lib.portable_assets_init(C.byref(result),progress),-10)
+                self.assertEqual((result.status,result.cache_written,self.asset_opens.value),(-10,0,stop))
+                self.assertFalse(Path('data/cache/assets.checked').exists())
+
     def test_invalid_marker_falls_back_to_visible_verification(self):
         self.assertEqual(self.init().status,0)
         Path('data/cache/assets.checked').write_bytes(b'partial')
@@ -316,9 +347,9 @@ int portable_bundle_path(unsigned role,char *p,size_t size)
 {(void)role;if(size<7)return -1;strcpy(p,"unused");return 0;}
 const char *portable_bundle_error(int status){(void)status;return "bundle";}
 const char *jgr_install_error(int status){(void)status;return "setup failed";}
-int jgr_install_run(const char *root,const char *plan,const char *disc,int partial,
- JgrInstallProgress progress,void *user,JgrInstallResult *r)
-{(void)root;(void)plan;(void)disc;(void)partial;memset(r,0,sizeof *r);
+int jgr_install_run_after_check(const char *root,const char *plan,const char *disc,int partial,
+ JgrInstallProgress progress,void *user,JgrInstallResult *r,const JgrInstallPrefix *prefix)
+{(void)root;(void)plan;(void)disc;(void)partial;(void)prefix;memset(r,0,sizeof *r);
  if(upgrade_case){
    expect_line(88,"Updating game data for Beta2");
    expect_line(104,"Your existing files will be reused where possible.");
@@ -475,9 +506,11 @@ void jgr_stage_stats(JgrStageStats *s){memset(s,0,sizeof *s);}
 void jgr_replay_stats(JgrReplayStats *s){memset(s,0,sizeof *s);}
 void jgr_install_work_stats(JgrInstallWorkStats *s){memset(s,0,sizeof *s);}
 const char *jgr_install_error(int s){(void)s;return "fixture failure";}
-int jgr_install_run(const char *root,const char *plan,const char *disc,int partial,
- JgrInstallProgress progress,void *user,JgrInstallResult *r)
+unsigned checked_before_install,last_mismatch;
+int jgr_install_run_after_check(const char *root,const char *plan,const char *disc,int partial,
+ JgrInstallProgress progress,void *user,JgrInstallResult *r,const JgrInstallPrefix *prefix)
 {(void)root;(void)plan;(void)disc;(void)partial;installs++;memset(r,0,sizeof *r);
+ checked_before_install=prefix->files;last_mismatch=prefix->last_mismatch;
  FILE *seal=fopen(SEAL_NAME,"rb");seal_at_install=seal!=NULL;if(seal)fclose(seal);
  r->phase=JGR_INSTALL_PHASE_CONVERT;r->pipeline.queued=4;r->pipeline.published=3;r->pipeline.overlapped_jobs=2;r->pipeline.drain_us=123;
  if(scenario==4)portable_assets_setup_request_exit();progress_result=progress(r,user);
@@ -519,6 +552,13 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
                     self.assertIn('APPLICATION status=-1 detail=bundle',Path('data/log/setup.log').read_text())
                     for name in ('asset_stats','asset_opens','manifest_opens','directory_writes'):
                         self.assertEqual(C.c_uint.in_dll(lib,'portable_test_'+name).value,0,name)
+        seal.unlink()
+        late=Path('data/assets/music1.adx')
+        late.write_bytes(b'x'*len(DATA['music1.adx']))
+        lib.lifecycle_reset(0)
+        self.assertLess(lib.portable_assets_bootstrap(),0)
+        self.assertEqual((get('installs'),get('checked_before_install'),get('last_mismatch')),(1,3,1))
+        late.write_bytes(DATA['music1.adx'])
         Path('data/assets/assets-manifest.txt').unlink()
         # The direct path deliberately trusts a completed marker. Corrupt it
         # to exercise first-install/repair UI and worker failure paths below.
@@ -537,6 +577,7 @@ int jgr_install_run(const char *root,const char *plan,const char *disc,int parti
                     self.assertEqual(get('crash_starts'),0)
                 else:
                     self.assertEqual((get('ordered'),get('starts'),get('installs'),get('stops')),(1,1,1,1))
+                    self.assertEqual((get('checked_before_install'),get('last_mismatch')),(0,0))
                     self.assertEqual((get('crash_starts'),get('crash_ordered')),(1,1))
                 if scenario==4:
                     self.assertEqual((status,get('progress_result'),get('notes')),(-10,0,1))

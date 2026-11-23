@@ -2,6 +2,8 @@
 #define JGR_PORTABLE_INSTALL_H
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
+#include "portable_crc32.h"
 
 enum {
     JGR_INSTALL_OK=0, JGR_INSTALL_IO=-1, JGR_INSTALL_PLAN=-2,
@@ -47,6 +49,17 @@ typedef struct {
 } JgrInstallResult;
 /* Return nonzero to continue. Callback runs between bounded chunks. */
 typedef int (*JgrInstallProgress)(const JgrInstallResult *,void *);
+/* Manifest rows checked in this invocation, including a definitive CRC
+ * mismatch in the last row. A read error is never recorded as a mismatch. */
+typedef struct {unsigned files;uint32_t crc;int last_mismatch;} JgrInstallPrefix;
+static inline void jgr_install_prefix_add(JgrInstallPrefix *prefix,const char *name,
+                                          uint32_t bytes,uint32_t checksum)
+{
+    const uint32_t fields[]={bytes,checksum};
+    uint32_t crc=jgr_crc32_add(~prefix->crc,name,strlen(name)+1);
+    prefix->crc=~jgr_crc32_add(crc,fields,sizeof fields);
+    prefix->files++;
+}
 /* Invoked only after the installed-pack check fails. All generated outputs are
    verified before a manifest is published. A valid installed pack needs no
    disc access. allow_incomplete is for developer converter tests only; a
@@ -54,5 +67,8 @@ typedef int (*JgrInstallProgress)(const JgrInstallResult *,void *);
 int jgr_install_run(const char *root,const char *plan_path,const char *gdi_path,
                     int allow_incomplete,JgrInstallProgress progress,void *user,
                     JgrInstallResult *result);
+int jgr_install_run_after_check(const char *root,const char *plan_path,const char *gdi_path,
+                    int allow_incomplete,JgrInstallProgress progress,void *user,
+                    JgrInstallResult *result,const JgrInstallPrefix *prefix);
 const char *jgr_install_error(int status);
 #endif

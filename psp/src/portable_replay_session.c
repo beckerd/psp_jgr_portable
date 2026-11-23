@@ -463,7 +463,7 @@ static int copy_output(FILE *from,FILE *out)
  if(ferror(from))result=-1;
  free(bulk);return result;
 }
-static int generate_output(JgrReplaySession *s,const char *name,FILE *out)
+static int generate_output(JgrReplaySession *s,const char *name,FILE *out,JgrReplayCopy copy,void *user)
 {
  if(!s||!out||!jgr_replay_session_known(name))return -1;
  if(!strcmp(name,"source_data_ptr_challenge_demo_data.jsd")){
@@ -481,23 +481,26 @@ static int generate_output(JgrReplaySession *s,const char *name,FILE *out)
  if(replay_jobs[job].selection.kind==PORTABLE_REPLAY_STAFF&&slot==1)slot=3;
  char file[1200];if(path(s,3+slot,file))return error(s,"Replay scratch path is too long");
  FILE *from=fopen(file,"rb");if(!from)return error(s,"Converted replay scratch is missing");
- int result=copy_output(from,out);
+ int result=copy?copy(from,out,user):copy_output(from,out);
  if(fclose(from))result=-1;
  return result?error(s,"Cannot publish converted replay"):0;
 }
-int jgr_replay_session_generate(JgrReplaySession *s,const char *name,FILE *out)
+int jgr_replay_session_generate_with_copy(JgrReplaySession *s,const char *name,FILE *out,
+                                          JgrReplayCopy copy,void *user)
 {
  REPLAY_STAT(replay_request_begin(name));
 #if JGR_REPLAY_STATS
  long before=out?ftell(out):-1;
 #endif
- int result=generate_output(s,name,out);
+ int result=generate_output(s,name,out,copy,user);
 #if JGR_REPLAY_STATS
  long after=out?ftell(out):-1;
  replay_request_end(result,!result && before>=0 && after>=before?(uint64_t)(after-before):0);
 #endif
  return result;
 }
+int jgr_replay_session_generate(JgrReplaySession *s,const char *name,FILE *out)
+{return jgr_replay_session_generate_with_copy(s,name,out,NULL,NULL);}
 const char *jgr_replay_session_error(const JgrReplaySession *s){return s?s->error:"No replay session";}
 int jgr_replay_session_native_assets(JgrReplaySession *s,const char *directory)
 {

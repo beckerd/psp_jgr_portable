@@ -21,7 +21,10 @@
 #define MIP_BUDGET (2u*1024u*1024u)
 #define MIP_RECORDS 512u
 
-typedef struct {FILE *file;uint32_t size,nt,no,nb,nv,ni,ot,oo,ob,ov,oi,op,key;int error;} Derived;
+typedef struct {
+    FILE *file;uint32_t size,cursor,nt,no,nb,nv,ni,ot,oo,ob,ov,oi,op,key;
+    int error;
+} Derived;
 static uint32_t der_word(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static unsigned der_half(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
@@ -37,9 +40,11 @@ static int der_span(const Derived *d,uint32_t offset,uint32_t n)
 {return offset<=d->size && n<=d->size-offset;}
 static int der_read(Derived *d,uint32_t offset,void *data,uint32_t n)
 {
-    if(!der_span(d,offset,n) || fseek(d->file,(long)offset,SEEK_SET) || fread(data,1,n,d->file)!=n) {
-        d->error=1;memset(data,0,n);return -1;
-    }return 0;
+    if(!der_span(d,offset,n) || (offset!=d->cursor && fseek(d->file,(long)offset,SEEK_SET)) ||
+       fread(data,1,n,d->file)!=n){
+        d->cursor=UINT32_MAX;d->error=1;memset(data,0,n);return -1;
+    }
+    d->cursor=offset+n;return 0;
 }
 static int der_hash(Derived *d,uint32_t offset,uint32_t n,JgrSha256 *sha,uint32_t *fnv)
 {
@@ -56,7 +61,7 @@ static int der_open(Derived *d,FILE *file)
     if(!file || fseek(file,0,SEEK_END))return -1;
     long size=ftell(file);
     if(size<80 || (unsigned long)size>INT32_MAX)return -1;
-    d->size=(uint32_t)size;
+    d->cursor=d->size=(uint32_t)size;
     if(der_read(d,0,h,sizeof h) || memcmp(h,"JGS1",4))return -1;
     d->nt=der_word(h+4);d->no=der_word(h+8);d->nb=der_word(h+12);d->nv=der_word(h+16);d->ni=der_word(h+20);
     d->ot=der_word(h+24);d->oo=der_word(h+28);d->ob=der_word(h+32);d->ov=der_word(h+36);d->oi=der_word(h+40);d->op=der_word(h+44);
@@ -203,26 +208,29 @@ static unsigned char *mip_decode(const unsigned char *payload,unsigned bytes,uns
     return pixels;
  fail:free(pixels);return NULL;
 }
-typedef struct {uint32_t key;unsigned index;} MipColor;
+typedef struct {uint32_t key;unsigned index:8,error:24;} MipColor;
 static int mip_quantize(const unsigned char *rgba,unsigned size,const unsigned char palette[1024],unsigned char *out,int *quality)
 {
-    MipColor *cache=calloc(32768,sizeof *cache);uint64_t error=0;if(!cache)return -1;
+    /* Decoded mip edges are powers of two from 16 through 128. Even an
+     * entirely distinct image fills at most half the table. */
+    unsigned slots=2*size*size,mask=slots-1;
+    MipColor *cache=calloc(slots,sizeof *cache);uint64_t error=0;if(!cache)return -1;
     for(unsigned y=0;y<size;y++)for(unsigned x=0;x<size;x++) {
         const unsigned char *p=rgba+(y*size+x)*4;if(p[3]!=255){free(cache);return 1;}
-        uint32_t key=1u<<24|p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16;unsigned slot=(key*2654435761u)&32767;
-        while(cache[slot].key && cache[slot].key!=key)slot=(slot+1)&32767;
-        unsigned index;
-        if(cache[slot].key)index=cache[slot].index;
-        else {
-            unsigned best=UINT_MAX;index=0;
+        uint32_t key=1u<<24|p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16;
+        unsigned slot=((key*2654435761u)>>16)&mask;
+        while(cache[slot].key && cache[slot].key!=key)slot=(slot+1)&mask;
+        if(!cache[slot].key) {
+            unsigned best=UINT_MAX,index=0;
             for(unsigned i=0;i<256;i++)if(palette[i*4+3]==255) {
                 unsigned distance=0;for(unsigned c=0;c<3;c++){int d=(int)p[c]-palette[i*4+c];distance+=(unsigned)(d*d);}
-                if(distance<best){best=distance;index=i;}
+                if(distance<best){best=distance;index=i;if(!best)break;}
             }
-            if(best==UINT_MAX){free(cache);return 1;}cache[slot]=(MipColor){key,index};
+            if(best==UINT_MAX){free(cache);return 1;}
+            cache[slot]=(MipColor){key,index,best};
         }
-        for(unsigned c=0;c<3;c++){int d=(int)p[c]-palette[index*4+c];error+=(uint64_t)(d*d);}
-        out[((y/8)*(size/16)+x/16)*128+(y%8)*16+x%16]=(unsigned char)index;
+        error+=cache[slot].error;
+        out[((y/8)*(size/16)+x/16)*128+(y%8)*16+x%16]=(unsigned char)cache[slot].index;
     }
     *quality=error<=144ull*size*size*3;free(cache);return 0;
 }

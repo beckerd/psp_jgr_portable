@@ -211,7 +211,12 @@ def audit_split(build, nm, prxgen, expected, actual, private, game_dependencies)
         allowed.update(re.findall(r'__asm__\("(jgr_(?:data|ptr)_[A-Za-z_0-9]+)"\)',
                                  (build / 'src' / name).read_text()))
     native_count, native_bytes = check_setup_storage(expected, setup_actual, allowed, actual)
-    if not {'jgr_disc_open', 'jgr_install_run', 'jgr_replay_session_generate'}.issubset(setup_actual):
+    # The PSP linker removes unused host-facing wrappers. Check the entry
+    # points used by either generation of the setup module.
+    installers = {'jgr_install_run', 'jgr_install_run_after_check'}
+    replay_writers = {'jgr_replay_session_generate', 'jgr_replay_session_generate_with_copy'}
+    if ('jgr_disc_open' not in setup_actual or installers.isdisjoint(setup_actual)
+            or replay_writers.isdisjoint(setup_actual)):
         raise ValueError('Missing setup converter/replay implementation')
     count = check_dependencies(list(setup.glob('*.d')), private)
     entries = []

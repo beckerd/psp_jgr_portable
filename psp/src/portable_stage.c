@@ -669,7 +669,11 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  snprintf(source,sizeof source,"decompile/afs/STAGE%u/000_st%udat.bin",stage,stage);
  if(jgr_disc_source(disc,source,&s.source)||jgr_disc_find(disc,"1ST_READ.BIN",&s.exe)||s.source.size>8*1024*1024||s.exe.size>4*1024*1024)goto done;
  s.code=malloc(s.exe.size);s.data=malloc(s.source.size);s.packs=calloc(128,sizeof *s.packs);s.lists=calloc(MAX_LIST,sizeof *s.lists);s.nodes=calloc(MAX_NODE,sizeof *s.nodes);s.used=calloc(MAX_TEX+1,1);s.remap=malloc((MAX_TEX+1)*2);s.tex=calloc(MAX_TEX+1,sizeof *s.tex);s.model=jgr_model_cache_create();
- if(!s.code||!s.data||!s.packs||!s.lists||!s.nodes||!s.used||!s.remap||!s.tex||!s.model)goto done;
+ if(!s.code||!s.data||!s.packs||!s.lists||!s.nodes||!s.used||!s.remap||!s.tex||!s.model){
+  errno=ENOMEM;
+  stage_failed(stage,JGR_STAGE_FAILURE_WORK_MEMORY,0,NULL,NULL);
+  goto done;
+ }
  memset(s.remap,255,(MAX_TEX+1)*2);
  if(jgr_disc_read(disc,&s.exe,0,s.code,s.exe.size)||jgr_disc_read(disc,&s.source,0,s.data,s.source.size)||textures(&s))goto done;
  if(fixed_city_light(&s))goto done;

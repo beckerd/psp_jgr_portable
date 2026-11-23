@@ -1,6 +1,5 @@
 /* Bounded setup-only indexed texture conversion. Resampling matches Pillow
- * 11.3; palette construction preserves full-precision colours. The shared
- * sort retains its notice in portable_indexed_sort.inc. No asset pixels. */
+ * 11.3; palette construction preserves full-precision colours. */
 #include "portable_indexed.h"
 #include <math.h>
 #include <stdint.h>
@@ -8,7 +7,6 @@
 #include <string.h>
 
 typedef union {struct {unsigned char r,g,b,a;} c;uint32_t v;} Pixel;
-#include "portable_indexed_sort.inc"
 #include "portable_quant_detail.inc"
 
 typedef struct {int first,count,*tap;} IndexedFilter;

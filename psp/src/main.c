@@ -239,6 +239,15 @@ static int save_campaign(const char *path)
     runtime_log_flush();return result;
 }
 static int exit_callback(int a, int b, void *c) { audio_note_exit();running = 0; return 0; }
+/* The PSP dims after one idle minute. Refresh halfway through during playback. */
+static void playback_display_tick(unsigned now_us)
+{
+    static unsigned last_us;
+    if (!last_us || now_us - last_us >= 30u * 1000000u) {
+        scePowerTick(PSP_POWER_TICK_DISPLAY);
+        last_us = now_us;
+    }
+}
 static int power_callback(int unknown, int pwrflags, void *common)
 {
     /* Callbacks publish requests only: no mixer lock, job wait or module
@@ -3857,6 +3866,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             while(!ending.error && !ending_save_error && ending.remainder>=1.f/30.f){
                 ending.remainder-=1.f/30.f;
                 EndingRequest request=endingplay_step(&ending,&L.col,&chars,story,ending.edges,ax<0 ? 4:ax>0 ? 8:0,axis);ending.edges=0;
+                if(!ending.error && (ending.staff_busy || (ending.movie_source.length && !ending.movie.done)))
+                    playback_display_tick(t0);
                 if(ending.movie_source.length && ending.movie.audio_request>=0)
                     runtime_log("MOVIE_AUDIO movie=%d segment=%d caption=%.0f reference=%d start=%d error=%d\n",
                         ending.movie.movie,ending.movie.segment,ending.movie.caption_frame,
@@ -4100,6 +4111,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
         if(state==16) { /* Original a01 precedes the garage carousel. */
             if(!font_real_wide_ready() && !font_real_load_wide("fontwide.bin"))chapter_wide_owned=1;
             if(font_real_wide_ready()) {
+                playback_display_tick(t0);
                 chapter_card.remainder+=garagetest ? 1.f/60.f:dt;
                 while(chapter_card.remainder>=1.f/30.f && !chapter_card.done){chapter_card.remainder-=1.f/30.f;chapter_card_step(&chapter_card);}
             }
@@ -5283,6 +5295,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             }
             int scene_was_resident=sceneplay_resident(&L.scene);
             scene_frozen=sceneplay_tick(&L.scene,pl,dt);
+            if(scene_frozen || L.play.active)playback_display_tick(t0);
             int scene_retired=scene_was_resident && !sceneplay_resident(&L.scene);
             /* Release the worker's reserve before the spray mesh/HUD try
                to allocate. A shortened scene may still have a pending read. */

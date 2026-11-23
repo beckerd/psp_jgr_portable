@@ -2,6 +2,7 @@
 #define JGR_PORTABLE_ASSETS_IMPLEMENTATION 1
 #include "portable_assets.h"
 #include "portable_crc32.h"
+#include "portable_install.h"
 /* The force-included header precedes the implementation guard above. */
 #undef fopen
 #undef stat
@@ -26,7 +27,6 @@
 #include "portable_bundle.h"
 #endif
 #if JGR_DEVICE_SETUP
-#include "portable_install.h"
 #include "portable_models_jobs.h"
 #include "portable_stage.h"
 #include "portable_replay_session.h"
@@ -51,6 +51,7 @@
 #define SEAL_TEMP "data/cache/assets.checked.tmp"
 #define MAX_MANIFEST_BYTES (4u*1024u*1024u)
 #define MAX_ASSET_COUNT 20000u
+#define VERIFY_READ_BYTES (128u*1024u)
 static char app_root[512];
 static unsigned app_root_length;
 #ifdef __PSP__
@@ -274,12 +275,13 @@ static int manifest_entry(FILE *f,char name[JGR_PORTABLE_NAME_MAX],unsigned *byt
 static int crc_file(FILE *f,uint32_t *out,unsigned *bytes,unsigned limit)
 {
     unsigned char buffer[4096];size_t n;uint32_t crc=0xffffffffu;unsigned total=0;
-    while((n=fread(buffer,1,sizeof buffer,f))!=0) {
+    while(!setup_exit_requested && (n=fread(buffer,1,sizeof buffer,f))!=0) {
         setup_power_tick();
-        if(n>limit-total)return -1;
+        if(n>limit-total)return PORTABLE_ASSETS_IO;
         total+=(unsigned)n;crc=crc_update(crc,buffer,n);
     }
-    if(ferror(f))return -1;
+    if(setup_exit_requested)return PORTABLE_ASSETS_CANCELLED;
+    if(ferror(f))return PORTABLE_ASSETS_IO;
     *out=crc^0xffffffffu;*bytes=total;return 0;
 }
 static int make_directory(const char *relative)
@@ -317,13 +319,15 @@ static uint32_t metadata_add(uint32_t crc,const struct stat *info,const char *na
     return crc;
 }
 static int verify_manifest(FILE *f,PortableAssetsResult *r,uint32_t *metadata,
-                         void (*progress)(unsigned,unsigned,const char *))
+                         void (*progress)(unsigned,unsigned,const char *),
+                         JgrInstallPrefix *checked,char *read_buffer)
 {
     if(fseek(f,0,SEEK_SET) || manifest_header(f,r)<0)return r->status ? r->status:failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
     uint32_t stamp=0xffffffffu;
     for(unsigned i=0;i<r->files;i++) {
         char name[JGR_PORTABLE_NAME_MAX],path[JGR_PORTABLE_PATH_MAX];
         unsigned bytes,crc;struct stat info;
+        if(setup_exit_requested)return failure(r,PORTABLE_ASSETS_CANCELLED,NULL);
         if(manifest_entry(f,name,&bytes,&crc)<0)return failure(r,PORTABLE_ASSETS_INVALID_MANIFEST,MANIFEST_NAME);
         if(prefixed_path(path,"data/assets/",name)<0)return failure(r,PORTABLE_ASSETS_PATH,name);
         if(stat(path,&info)<0 || !S_ISREG(info.st_mode))return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
@@ -332,12 +336,21 @@ static int verify_manifest(FILE *f,PortableAssetsResult *r,uint32_t *metadata,
         {
             FILE *asset=fopen(path,"rb");uint32_t actual;unsigned total;
             if(!asset)return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
-            if(setvbuf(asset,NULL,_IONBF,0)){fclose(asset);return failure(r,PORTABLE_ASSETS_IO,name);}
-            int failed=crc_file(asset,&actual,&total,bytes);
-            if(fclose(asset))failed=1;
-            if(failed)return failure(r,PORTABLE_ASSETS_IO,name);
+            /* Read large files from the card in bulk. crc_file still checks
+             * HOME and power between 4 KiB chunks of that buffer. */
+            int bulk=read_buffer && bytes>=VERIFY_READ_BYTES;
+            if(setvbuf(asset,bulk?read_buffer:NULL,bulk?_IOFBF:_IONBF,bulk?VERIFY_READ_BYTES:0)){
+                fclose(asset);return failure(r,PORTABLE_ASSETS_IO,name);
+            }
+            int status=crc_file(asset,&actual,&total,bytes);
+            if(fclose(asset) && !status)status=PORTABLE_ASSETS_IO;
+            if(status)return failure(r,status,name);
             if(total!=bytes)return failure(r,PORTABLE_ASSETS_SIZE,name);
-            if(actual!=crc)return failure(r,PORTABLE_ASSETS_CHECKSUM,name);
+            if(checked)jgr_install_prefix_add(checked,name,bytes,crc);
+            if(actual!=crc){
+                if(checked)checked->last_mismatch=1;
+                return failure(r,PORTABLE_ASSETS_CHECKSUM,name);
+            }
         }
         if(progress && (i==0 || i+1==r->files || !(i&31)))progress(i+1,r->files,name);
     }
@@ -392,13 +405,16 @@ static int seal_write(uint32_t metadata)
     return !bad;
 }
 static int assets_init(PortableAssetsResult *r,
-                       void (*progress)(unsigned,unsigned,const char *),int verified_install)
+                       void (*progress)(unsigned,unsigned,const char *),int verified_install,
+                       JgrInstallPrefix *checked)
 {
+    if(checked)*checked=(JgrInstallPrefix){0};
     if(!r)return PORTABLE_ASSETS_IO;
     memset(r,0,sizeof *r);assets_ready=0;app_root_length=0;setup_beta1_upgrade=0;
 #ifdef __PSP__
     save_root_length=0;
 #endif
+    if(setup_exit_requested)return failure(r,PORTABLE_ASSETS_CANCELLED,NULL);
     if(!getcwd(app_root,sizeof app_root))return failure(r,PORTABLE_ASSETS_PATH,NULL);
     app_root_length=(unsigned)strlen(app_root);
     while(app_root_length>1 && app_root[app_root_length-1]=='/')app_root[--app_root_length]=0;
@@ -413,7 +429,10 @@ static int assets_init(PortableAssetsResult *r,
     FILE *f=fopen(path,"rb");if(!f)return failure(r,PORTABLE_ASSETS_MISSING_MANIFEST,MANIFEST_NAME);
     uint32_t crc=0,metadata=0;unsigned bytes=0;
     int result=manifest_header(f,r);
-    if(!result && (fseek(f,0,SEEK_SET) || crc_file(f,&crc,&bytes,MAX_MANIFEST_BYTES)))result=failure(r,PORTABLE_ASSETS_IO,MANIFEST_NAME);
+    if(!result) {
+        int status=fseek(f,0,SEEK_SET)?PORTABLE_ASSETS_IO:crc_file(f,&crc,&bytes,MAX_MANIFEST_BYTES);
+        if(status)result=failure(r,status,MANIFEST_NAME);
+    }
     if(!result)setup_beta1_upgrade=setup_is_beta1_upgrade(crc);
     if(!result && crc!=JGR_ASSET_MANIFEST_CRC32)result=failure(r,PORTABLE_ASSETS_IDENTITY,MANIFEST_NAME);
     /* The installer publishes this record only after successful validation.
@@ -430,8 +449,11 @@ static int assets_init(PortableAssetsResult *r,
        The metadata word is diagnostic only; normal boots trust the receipt. */
     if(!result && !verified_install) {
         r->full_verification=1;
-        result=verify_manifest(f,r,&metadata,progress);
+        char *read_buffer=malloc(VERIFY_READ_BYTES);
+        result=verify_manifest(f,r,&metadata,progress,checked,read_buffer);
+        free(read_buffer);
     }
+    if(!result && setup_exit_requested)result=failure(r,PORTABLE_ASSETS_CANCELLED,NULL);
     if(!result) {
         r->cache_written=(unsigned)seal_write(metadata);
         if(!r->cache_written)result=failure(r,PORTABLE_ASSETS_IO,SEAL_NAME);
@@ -442,10 +464,10 @@ static int assets_init(PortableAssetsResult *r,
 }
 int portable_assets_init(PortableAssetsResult *r,
                         void (*progress)(unsigned,unsigned,const char *))
-{return assets_init(r,progress,0);}
+{return assets_init(r,progress,0,NULL);}
 int portable_assets_finish_install(PortableAssetsResult *r,
                                    void (*progress)(unsigned,unsigned,const char *))
-{return assets_init(r,progress,1);}
+{return assets_init(r,progress,1,NULL);}
 const char *portable_assets_error(int status)
 {
     switch(status) {
@@ -896,7 +918,12 @@ int portable_assets_bootstrap(void)
     screen_text(216,"0%");
     screen_text(248,"Keep the Memory Stick inserted.");
     screen_asset_result=&result;
+#if JGR_DEVICE_SETUP
+    JgrInstallPrefix checked;
+    int status=assets_init(&result,screen_progress,0,&checked);
+#else
     int status=portable_assets_init(&result,screen_progress);
+#endif
     screen_log("Installed asset check complete",result.file,0,0,1);
     if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}
 #if JGR_BUNDLED_RUNTIME
@@ -954,7 +981,7 @@ int portable_assets_bootstrap(void)
             if(!portable_bundle_path(PORTABLE_BUNDLE_ME,helper,sizeof helper))jgr_setup_me_init(helper);
             screen_worker_log(NULL,1);
 #endif
-            install_status=jgr_install_run(app_root,recipe,NULL,0,screen_install_progress,NULL,&installation);
+            install_status=jgr_install_run_after_check(app_root,recipe,NULL,0,screen_install_progress,NULL,&installation,&checked);
             screen_copy_log(&installation,1);
 #if JGR_SETUP_ME
             /* Installer has drained its CPU worker. The ME transport must

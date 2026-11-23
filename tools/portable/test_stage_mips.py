@@ -94,6 +94,16 @@ int main(void){
  memset(&t,0,sizeof t);t.width=t.height=64;t.cost=1280;source.pf=1;memset(palette,0,sizeof palette);palette[3]=255;
  source_image(raw,sizeof raw,0xffff);assert(!mip_lower(raw,&source,palette,&t));assert(t.matched&&!t.quality);
  source_image(raw,sizeof raw,0);assert(!mip_lower(raw,&source,palette,&t));assert(!t.ambiguous&&!t.quality);free(t.lower);
+ /* Repeated colours must contribute their error once per pixel, including at
+  * the quality cutoff. Equally close entries keep the first opaque index. */
+ unsigned char repeated[16*16*4],indexed[16*16],tied[1024]={0};
+ tied[2*4+3]=tied[9*4+3]=255;
+ for(unsigned shade=12;shade<=13;shade++){
+  memset(repeated,shade,sizeof repeated);
+  for(unsigned i=0;i<16*16;i++)repeated[4*i+3]=255;
+  int good=-1;assert(!mip_quantize(repeated,16,tied,indexed,&good));assert(good==(shade==12));
+  for(unsigned i=0;i<sizeof indexed;i++)assert(indexed[i]==2);
+ }
  /* Full chains preserve the base and authored alpha, including a padded
   * 8x8 T8 image; a full palette with incompatible alpha uses exact RGBA. */
  unsigned char fullbase[2048]={0};fullbase[3]=255;
@@ -121,6 +131,7 @@ int main(void){
  for(unsigned i=0;i<256;i++){generated[4*i]=generated[4*i+1]=generated[4*i+2]=(unsigned char)i;generated[4*i+3]=255;}
  for(unsigned y=0;y<32;y++)for(unsigned x=0;x<32;x++)generated[1024+mip_full_at(x,y,32,1)]=((x+y)&1)?255:0;
  FILE *gf=tmpfile();assert(gf&&fwrite(generated,1,sizeof generated,gf)==sizeof generated);
+ assert(!fseek(gf,0,SEEK_SET));
  Derived gd={0};gd.file=gf;gd.size=sizeof generated;
  memset(&t,0,sizeof t);t.width=t.height=32;t.pixels=1024;t.full=1;
  assert(!mip_generated_lower(&gd,&t));assert(t.layout.levels==2&&t.cost==2432);

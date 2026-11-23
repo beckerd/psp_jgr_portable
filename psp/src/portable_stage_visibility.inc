@@ -71,9 +71,10 @@ static int vis_load(Visibility *v,FILE *jgs,FILE *jrs,unsigned stage)
     unsigned char header[32];if(vfile_read(jrs,(unsigned)length,0,header,32) || memcmp(header,"JRS1",4))return -1;
     unsigned sectors=der_word(header+8),records=der_word(header+12),near=der_word(header+16);
     if(der_word(header+4)!=stage || sectors>65536 || records>65535 || (uint64_t)32+16u*sectors+32u*records!=(unsigned long)length || der_word(header+20)!=d->no || der_word(header+24)!=d->nb || der_word(header+28)!=d->key || near>d->no)return -1;
+    if(fseek(jrs,32+16*sectors,SEEK_SET))return -1;
     unsigned char *moving=calloc(records+1,1);if(!moving)return -1;
     for(unsigned i=0;i<records;i++) {
-        unsigned char row[32];if(vfile_read(jrs,(unsigned)length,32+16*sectors+32*i,row,32)){free(moving);return -1;}
+        unsigned char row[32];if(fread(row,1,sizeof row,jrs)!=sizeof row){free(moving);return -1;}
         unsigned first=der_half(row),count=der_half(row+2),far=der_half(row+4),far_count=der_half(row+6),kind=der_half(row+22);double distance=der_real(row+24);
         if((kind!=9 && kind!=10) && (!count || !far_count))continue;
         if(!count || first>d->no || count>d->no-first || far<near || far>d->no || far_count>d->no-far || !isfinite(distance) || distance<0 || (far_count && distance<=0) || ((kind!=9 && kind!=10) && first+count>near)){free(moving);return -1;}

@@ -1,5 +1,6 @@
 """Colour/alpha precision at unchanged resolution; no game data required."""
 import ctypes as C
+import importlib.util
 from pathlib import Path
 import random
 import subprocess
@@ -57,6 +58,27 @@ class DetailPalette(unittest.TestCase):
         rng=random.Random(23);pixels=[bytes((rng.randrange(80,100),rng.randrange(85,105),rng.randrange(90,110),255)) for _ in range(16384)]
         a,_=self.encode(b''.join(pixels));rng.shuffle(pixels);b,_=self.encode(b''.join(pixels))
         self.assertEqual(a[:1024],b[:1024])
+
+    def test_weighted_splits_and_palette_ties_match_reference(self):
+        spec=importlib.util.spec_from_file_location('texture_palette',ROOT/'decompile/tools/texture_palette.py')
+        reference=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reference)
+        w,h=64,32
+        # The most frequent colour is last on all three axes. The opaque grid
+        # has equal axis ranges and repeated coordinates. Mixed alpha exercises
+        # both sides of the alpha-test boundary and its doubled distance weight.
+        grid=[(r,g,b,255) for r in range(0,256,32) for g in range(0,256,32) for b in range(0,256,32)]
+        groups=[(r,g,b,(0,1,31,32,33,128,254,255)[i%8]) for i,(r,g,b,_) in enumerate(grid)]
+        for name,colors in [('opaque',grid),('mixed',groups)]:
+            with self.subTest(name=name):
+                pixels=colors+[(255,255,255,255)]*(w*h-len(colors))
+                random.Random(37).shuffle(pixels)
+                raw=b''.join(bytes(p) for p in pixels)
+                palette,indices=reference.quantize_rgba(Image.frombytes('RGBA',(w,h),raw))
+                swizzled=b''.join(indices[y*w+x:y*w+x+16]
+                                  for top in range(0,h,8) for x in range(0,w,16) for y in range(top,top+8))
+                actual,_=self.encode(raw,w,h)
+                self.assertEqual(actual,palette+swizzled)
 
     def test_rgba_exact_palette_and_alpha_test_boundary(self):
         palette=[bytes((70+i%7,80+i%11,90+i%13,i)) for i in range(256)]

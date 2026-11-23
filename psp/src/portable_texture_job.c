@@ -65,8 +65,6 @@ static void *texture_calloc(size_t count,size_t bytes)
 static void texture_free(void *p)
 {if(p){ArenaBlock *b=(ArenaBlock*)((unsigned char*)p-sizeof(ArenaBlock));b->used=0;}}
 typedef union {struct {unsigned char r,g,b,a;} c;uint32_t v;} Pixel;
-#define CLIP8(n) ((n)<0?0:(n)>255?255:(n))
-#include "portable_indexed_sort.inc"
 #define malloc texture_alloc
 #define calloc texture_calloc
 #define free texture_free
@@ -74,8 +72,6 @@ typedef union {struct {unsigned char r,g,b,a;} c;uint32_t v;} Pixel;
 #undef malloc
 #undef calloc
 #undef free
-#undef MAX
-#undef CLIP8
 size_t jgr_texture_job_bytes(unsigned w,unsigned h)
 {
     if(w<16 || h<8 || w>1024 || h>1024 || w%16 || h%8)return 0;

@@ -23,6 +23,17 @@ class WorkGroup(C.Structure):
     _fields_=[(name,C.c_uint64) for name in ('convert_us','flush_us','verify_us','publish_us','bytes')]+[(name,C.c_uint) for name in ('started','completed','failed')]
 class WorkStats(C.Structure):
     _fields_=[('city',WorkGroup),('replay',WorkGroup)]
+class CheckedPrefix(C.Structure):
+    _fields_=[('files',C.c_uint),('crc',C.c_uint32),('last_mismatch',C.c_int)]
+
+    @classmethod
+    def from_files(cls,files):
+        crc=0
+        for name,data in sorted(files.items()):
+            crc=zlib.crc32(name.encode()+b'\0',crc)
+            crc=zlib.crc32(struct.pack('=II',len(data),zlib.crc32(data)),crc)
+        return cls(len(files),crc)
+
 class Result(C.Structure):
     _fields_=[('status',C.c_int),('total',C.c_uint),('available',C.c_uint),
               ('written',C.c_uint),('reused',C.c_uint),('missing',C.c_uint),
@@ -187,7 +198,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                        unsigned *indices,unsigned *sizes) {
  Installer s={0};JgrInstallResult r={0};s.result=&r;
  s.plan=fopen(plan,"rb");if(!s.plan)return -1;
- int result=validate(&s);
+ unsigned checked=0;int result=validate(&s,NULL,&checked);
  if(fallback){free(s.recipe_keys);s.recipe_keys=NULL;s.recipe_key_count=0;}
  LOCK();watched_read_bytes=watched_write_bytes=0;watched_read_calls=watched_write_calls=0;UNLOCK();
  for(unsigned i=0;i<count&&!result;i++){
@@ -208,6 +219,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         subprocess.run(command,cwd=ROOT,check=True)
         cls.lib=C.CDLL(str(path/'native.so'))
         cls.lib.jgr_install_run.argtypes=[C.c_char_p,C.c_char_p,C.c_char_p,C.c_int,C.c_void_p,C.c_void_p,C.POINTER(Result)]
+        cls.lib.jgr_install_run_after_check.argtypes=cls.lib.jgr_install_run.argtypes+[C.POINTER(CheckedPrefix)]
         cls.lib.jgr_install_work_stats.argtypes=[C.POINTER(WorkStats)]
         cls.lib.convert_file.argtypes=[C.c_char_p,C.c_char_p,C.c_uint,C.c_uint,C.c_uint,C.c_uint,C.c_uint,C.c_char_p]
         cls.lib.test_capacity_budget.argtypes=[C.c_longlong]
@@ -238,14 +250,112 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         metadata=catalog(files)
         data,report=make_plan(metadata,raw if raw is not None else {k:'decompile/extracted/ASSET.BIN' for k in files},conversions={})
         p.write_bytes(data);return p
-    def install(self,p,partial=0,callback=None,disc=None):
+    def install(self,p,partial=0,callback=None,disc=None,prefix=None):
         result=Result()
-        status=self.lib.jgr_install_run(os.fsencode(self.root),os.fsencode(p),os.fsencode(disc or self.root/'REMOVED.gdi'),partial,callback,None,C.byref(result))
+        args=(os.fsencode(self.root),os.fsencode(p),os.fsencode(disc or self.root/'REMOVED.gdi'),partial,callback,None,C.byref(result))
+        status=self.lib.jgr_install_run(*args) if prefix is None else self.lib.jgr_install_run_after_check(*args,C.byref(prefix))
         self.assertEqual(status,result.status)
         return result
     def cached(self,files):
         for name,data in files.items():
             p=self.root/'data/assets'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+    def test_repair_reuses_only_the_matching_manifest_prefix(self):
+        healthy={'a.bin':b'already checked','b.bin':b'also checked'}
+        files={**healthy,'c.bin':b'still needs checking'}
+        self.cached(files)
+        target=self.root/'data/assets/a.bin'
+        plan=self.plan(files)
+        for prefix,expected in [(CheckedPrefix.from_files(healthy),0),
+                                (CheckedPrefix.from_files({'A.bin':healthy['a.bin'],'b.bin':healthy['b.bin']}),len(healthy['a.bin'])),
+                                (CheckedPrefix.from_files({**healthy,'b.bin':b'short'}),len(healthy['a.bin'])),
+                                (CheckedPrefix.from_files({**healthy,'b.bin':b'ALSO CHECKED'}),len(healthy['a.bin']))]:
+            with self.subTest(crc=prefix.crc):
+                self.lib.test_watch_io(os.fsencode(target))
+                result=self.install(plan,prefix=prefix)
+                self.assertEqual((result.status,result.reused,self.lib.test_read_bytes()),(0,3,expected))
+                self.assertEqual(self.lib.test_capacity_calls(),0)
+        prefix=CheckedPrefix.from_files(healthy)
+        self.cached({'c.bin':b'X'*len(files['c.bin'])})
+        self.assertEqual(self.install(plan,prefix=prefix).status,-3)
+        self.cached({'c.bin':files['c.bin'],'a.bin':b'truncated'})
+        self.assertEqual(self.install(plan,prefix=prefix).status,-3)
+
+    def test_checked_copy_has_no_temp_reread_and_rejects_wrong_crc(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,_=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        data=b'source bank'*24000
+        base=self.root
+        for correct in (True,False):
+            self.root=base/str(correct);self.root.mkdir()
+            self.cached({'base.jgc':data})
+            files={'base.jgc':data,'copy.jgc':data if correct else b'X'+data[1:]}
+            plan=self.root/'install.recipe'
+            plan.write_bytes(make_plan(catalog(files),{},{'copy.jgc':(93,'base.jgc',(0,0,0,0))})[0])
+            target=self.root/'data/assets/copy.jgc'
+            self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+            result=self.install(plan,disc=supplied)
+            self.assertEqual(result.status,0 if correct else -4,result.detail.decode())
+            self.assertEqual(self.lib.test_read_bytes(),0)
+            self.assertEqual(target.exists(),correct)
+            self.assertEqual((target.parent/'assets-manifest.txt').exists(),correct)
+        self.root=base
+    def test_conclusive_crc_failure_is_read_once_and_io_error_can_retry(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        files={'copy.bin':data}
+        plan=self.plan(files,{'copy.bin':'decompile/extracted/BIG.BIN'})
+        target=self.root/'data/assets/copy.bin'
+        checked=CheckedPrefix.from_files(files)
+        checked.last_mismatch=1
+        for prefix,reads in ((None,len(data)),(checked,0)):
+            self.cached({'copy.bin':b'X'+data[1:]})
+            self.lib.test_watch_io(os.fsencode(target))
+            result=self.install(plan,disc=supplied,prefix=prefix)
+            self.assertEqual((result.status,result.written,self.lib.test_read_bytes()),(0,1,reads))
+            self.assertEqual(target.read_bytes(),data)
+        self.lib.test_watch_io(os.fsencode(target))
+        self.lib.test_fail_output(3)  # close fails after the first complete read
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,0,1))
+        self.assertEqual(self.lib.test_read_bytes(),2*len(data))
+    def test_single_repair_reads_one_conversion_record(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        healthy={f'asset{i:03}.bin':b'cached' for i in range(96)}
+        self.cached(healthy)
+        files={**healthy,'repair.bin':data}
+        plan=self.plan(files,{name:'decompile/extracted/BIG.BIN' for name in files})
+        self.lib.test_watch_io(os.fsencode(plan))
+        reads={}
+        @CALLBACK
+        def progress(result,_):
+            phase=result.contents.phase
+            if phase in (4,6) and phase not in reads:reads[phase]=self.lib.test_read_bytes()
+            return 1
+        result=self.install(plan,disc=supplied,callback=progress)
+        self.assertEqual((result.status,result.written,result.reused),(0,1,len(healthy)))
+        self.assertEqual(reads[6]-reads[4],440)
+
+    def test_staging_collision_after_cleanup_preserves_the_existing_file(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        plan=self.plan({'copy.bin':data},{'copy.bin':'decompile/extracted/BIG.BIN'})
+        target=self.root/'data/assets/copy.bin'
+        temporary=target.with_name('copy.bin.setup-tmp')
+        @CALLBACK
+        def collide(result,_):
+            if result.contents.phase==5 and not temporary.exists():temporary.write_bytes(b'late writer')
+            return 1
+        self.assertEqual(self.install(plan,disc=supplied,callback=collide).status,-1)
+        self.assertEqual(temporary.read_bytes(),b'late writer')
+        self.assertFalse(target.exists())
+        self.assertFalse((target.parent/'assets-manifest.txt').exists())
+        self.assertEqual(self.install(plan,disc=supplied).status,0)
+        self.assertEqual(target.read_bytes(),data)
     def test_disc_discovery_ignores_hidden_files(self):
         cases=[
             (['Game (USA).gdi'],0,'Game (USA).gdi'),
@@ -598,6 +708,65 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual(result.required_bytes,required)
         self.lib.test_capacity_budget(required-1)
         self.assertEqual(self.install(p).status,-5)
+
+    def test_tight_card_repairs_serially_with_one_temporary(self):
+        from tools.portable.tests.test_native_disc import fixture
+        disc,original=fixture(self.root)
+        self.lib.test_fixture_disc(1)
+        names=[f'adx/{i}.adx' for i in range(4)]+[f'voice{i}.bin' for i in range(4)]
+        files=dict.fromkeys(names,original)
+        plan=self.plan(files,dict.fromkeys(names,'decompile/extracted/BIG.BIN'))
+        damaged=bytes([original[0]^1])+original[1:]
+        self.cached(dict.fromkeys(names,damaged))
+        required=4*1024*1024+len(original)+32768
+        self.lib.test_capacity_budget(required-1)
+        result=self.install(plan,disc=disc)
+        self.assertEqual((result.status,result.required_bytes,result.written),(-5,required,0))
+        self.lib.test_capacity_budget(required)
+        result=self.install(plan,disc=disc)
+        self.assertEqual((result.status,result.written,result.pipeline.queued),(0,8,0),result.detail.decode())
+        for name in names:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
+
+    def test_cast_repair_reserves_both_simultaneous_temporaries(self):
+        catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+        rows=[r for r in catalog['files'] if r['path'] in ('chars.jgc','playerlight.bin')]
+        plan=self.root/'install.recipe'
+        plan.write_bytes(make_plan({'files':rows},{},conversion_recipes())[0])
+        self.cached({r['path']:b'x'*r['bytes'] for r in rows})
+        sizes=[r['bytes'] for r in rows]
+        required=(4+32)*1024*1024+3*max(sizes)+sum(size+32768 for size in sizes)
+        self.lib.test_capacity_budget(required-1)
+        result=self.install(plan)
+        self.assertEqual((result.status,result.required_bytes),(-5,required))
+        self.lib.test_capacity_budget(required)
+        self.assertEqual(self.install(plan).status,-3,'There is sufficient space to request the disc')
+
+    def test_space_tracks_partial_files_and_the_order_of_publication(self):
+        from tools.portable.tests.test_native_disc import fixture
+        disc,original=fixture(self.root)
+        self.lib.test_fixture_disc(1)
+        files=dict.fromkeys(('a.bin','b.bin','c.bin'),original)
+        plan=self.plan(files,dict.fromkeys(files,'decompile/extracted/BIG.BIN'))
+        self.cached({'a.bin':bytes([original[0]^1])+original[1:],'b.bin':original[:20000]})
+        # The same-size first replacement frees its staging space before the
+        # short file grows and the missing file is written.
+        required=4*1024*1024+2*(len(original)+32768)-20000
+        self.lib.test_capacity_budget(required)
+        result=self.install(plan,disc=disc)
+        self.assertEqual((result.status,result.required_bytes,result.written),(0,required,3))
+        for name in files:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
+
+    def test_smaller_replacement_frees_space_for_later_missing_files(self):
+        from tools.portable.tests.test_native_disc import fixture
+        disc,original=fixture(self.root)
+        self.lib.test_fixture_disc(1)
+        files=dict.fromkeys(('a.bin','b.bin','c.bin'),original)
+        plan=self.plan(files,dict.fromkeys(files,'decompile/extracted/BIG.BIN'))
+        self.cached({'a.bin':original*4})
+        required=4*1024*1024+len(original)+32768
+        self.lib.test_capacity_budget(required)
+        result=self.install(plan,disc=disc)
+        self.assertEqual((result.status,result.required_bytes,result.written),(0,required,3))
 
     def test_crc_cutscene_stream_is_verified_without_reread_and_publishes_atomically(self):
         supplied=os.environ.get('JGR_TEST_GDI')

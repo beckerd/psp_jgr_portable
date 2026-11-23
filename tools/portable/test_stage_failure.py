@@ -24,6 +24,11 @@ BRIDGE = r'''
 #include "portable_scratch.h"
 static unsigned scratch_opens;
 static FILE *counted_open(JgrScratchPool *pool,const char *path){scratch_opens++;return jgr_scratch_open(pool,path);}
+static unsigned fail_allocation;
+static void *stage_malloc(size_t n){
+ if(fail_allocation && !--fail_allocation){errno=ENOENT;return NULL;}
+ return malloc(n);
+}
 static FILE *fail_file,*caller_keys;static unsigned fail_close,caller_keys_closed;static unsigned clocks;
 static size_t failing_write(const void *p,size_t n,size_t c,FILE *f){
  if(f==fail_file){errno=EIO;return 0;}return fwrite(p,n,c,f);
@@ -32,7 +37,9 @@ static int failing_close(FILE *f){if(f==caller_keys)caller_keys_closed=1;int res
 #define fwrite failing_write
 #define fclose failing_close
 #define jgr_scratch_open counted_open
+#define malloc stage_malloc
 #include "portable_stage.c"
+#undef malloc
 #undef jgr_scratch_open
 #undef fwrite
 #undef fclose
@@ -51,6 +58,7 @@ int original(const char *gdi,const char *folder,unsigned mode){
  JgrDisc *disc=NULL;char error[256];if(jgr_disc_open(&disc,gdi,error,sizeof error))return -2;
  FILE *raw=tmpfile(),*owners=tmpfile(),*keys=tmpfile();if(!raw||!owners||!keys)return -3;
  caller_keys=keys;caller_keys_closed=0;fail_file=mode==1?owners:mode==2?keys:NULL;fail_close=mode==1||mode==3;
+ fail_allocation=mode==4?2:0;
  int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL);int error_number=errno;
  fail_file=NULL;fail_close=0;if(caller_keys_closed)return -7;if(fseek(keys,0,SEEK_END))return -8;fclose(raw);fclose(owners);fclose(keys);caller_keys=NULL;jgr_disc_close(disc);errno=error_number;return result;
 }
@@ -131,12 +139,13 @@ class StageFailure(unittest.TestCase):
         self.assertEqual([raw.read_bytes(), owners.read_bytes()], outputs[1][:2])
         self.assertFalse(list(self.work.glob('jgs-setup-*.tmp')))
 
-    def test_original_city_postfinish_faults_report_the_exact_boundary(self):
+    def test_original_city_faults_report_the_exact_boundary(self):
         gdi = os.environ.get('JGR_TEST_GDI')
         if not gdi:
             self.skipTest('Original source disc not supplied')
         lib = self.libs[1]
-        for mode, step, error in ((1, 2, errno.EIO), (2, 11, errno.EIO), (3, 4, errno.ENOSPC)):
+        for mode, step, error in ((1, 2, errno.EIO), (2, 11, errno.EIO), (3, 4, errno.ENOSPC),
+                                  (4, 13, errno.ENOMEM)):
             with self.subTest(mode=mode):
                 self.assertEqual(lib.original(os.fsencode(gdi), os.fsencode(self.work), mode), -1)
                 self.assertEqual(C.get_errno(), error)

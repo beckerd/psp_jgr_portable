@@ -205,7 +205,7 @@ static int instances_for(Context *c,const Prop *p,unsigned first,unsigned count,
   JgrModelNode node;if(jgr_model_node(c->disc,&c->data,SB,item.address,&node))goto done;double local[16],matrix[16];jgr_model_node_matrix(local,&node,0);jgr_model_multiply(matrix,item.matrix,local);
   if(node.model&&!(node.eval&8)){if(drawn>=count||first+drawn>=c->bank.count[1])goto done;Instance *instance=c->instances+first+drawn++;if(instance->enabled)goto done;instance->enabled=1;instance->mesh=node.model;instance->list=texlist;memcpy(instance->matrix,matrix,sizeof matrix);unsigned i;
    for(i=0;i<c->nlocals;i++)if(c->locals[i].mesh==node.model&&c->locals[i].texlist==texlist)break;
-   if(i==c->nlocals){if(i>=MAX_OBJECTS)goto done;JgrStageProp *j=c->locals+c->nlocals++;j->mesh=node.model;j->texlist=texlist;jgr_model_identity(j->matrix);}instance->local=i;
+   if(i==c->nlocals){if(i>=c->bank.count[1])goto done;JgrStageProp *j=c->locals+c->nlocals++;j->mesh=node.model;j->texlist=texlist;jgr_model_identity(j->matrix);}instance->local=i;
   }
   if(node.sibling){if(pending>=4096)goto done;stack[pending].address=node.sibling;memcpy(stack[pending++].matrix,item.matrix,sizeof item.matrix);}
   if(node.child&&!(node.eval&16)){if(pending>=4096)goto done;stack[pending].address=node.child;memcpy(stack[pending++].matrix,matrix,sizeof matrix);}
@@ -271,8 +271,15 @@ static int share_geometry(Context *c,FILE *out){
  Bank *b=&c->bank,local;memset(&local,0,sizeof local);Range *ranges[2]={NULL,NULL};unsigned range_count[2]={0},sizes[2]={0};int result=-1;
  LocalBatch *locals=calloc(b->count[2]?b->count[2]:1,sizeof *locals);unsigned char *instances=calloc(b->count[1]?b->count[1]:1,64),*extension=NULL;Shared *shared=calloc(b->count[2]?b->count[2]:1,sizeof *shared);unsigned nshared=0;
  if(!locals||!instances||!shared)goto done;
- c->instances=calloc(b->count[1]?b->count[1]:1,sizeof *c->instances);c->locals=calloc(MAX_OBJECTS,sizeof *c->locals);if(!c->instances||!c->locals)goto done;
+ /* Each object can enable one instance and introduce at most one local mesh. */
+ unsigned objects=b->count[1]?b->count[1]:1;
+ c->instances=calloc(objects,sizeof *c->instances);
+ c->locals=calloc(objects,sizeof *c->locals);
+ if(!c->instances||!c->locals)goto done;
  for(unsigned i=0;i<c->nprops;i++){Prop *p=c->props+i;unsigned char *r=record(c,p->record);if(instances_for(c,p,u16(r),u16(r+2),p->model,p->texlist))goto done;if(u16(r+6)&&instances_for(c,p,u16(r+4),u16(r+6),p->far_model,p->far_texlist))goto done;}
+ /* Placements have been copied into the instance table. Release them before
+  * the nested bank converter needs a contiguous copy of the stage data. */
+ free(c->props);c->props=NULL;
  FILE *local_file=temporary(c,4),*vertex_file=temporary(c,5),*index_file=temporary(c,6),*local_storage=temporary(c,7);if(!local_file||!vertex_file||!index_file||!local_storage||jgr_stage_prop_bank(c->disc,c->stage,c->directory,c->locals,c->nlocals,local_file)||fflush(local_file)||load_bank(&local,local_file)||localize(c,&local,local_storage,locals,instances))goto done;
  for(unsigned field=0;field<2;field++)if(retained(b,locals,field,field?index_file:vertex_file,ranges+field,range_count+field,sizes+field))goto done;
  if(sizes[1]&1){if(fputc(0,index_file)==EOF||fputc(0,index_file)==EOF)goto done;sizes[1]++;}

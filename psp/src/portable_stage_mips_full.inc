@@ -15,7 +15,10 @@ static unsigned mip_full_distance(uint32_t a,uint32_t b)
 static unsigned mip_full_nearest(uint32_t color,const uint32_t *palette,unsigned count,unsigned *error)
 {
     unsigned best=1000000,index=0;
-    for(unsigned j=0;j<count;j++){unsigned e=mip_full_distance(color,palette[j]);if(e<best){best=e;index=j;}}
+    for(unsigned j=0;j<count;j++){
+        unsigned e=mip_full_distance(color,palette[j]);
+        if(e<best){best=e;index=j;if(!e)break;}
+    }
     *error=best;return index;
 }
 static unsigned mip_full_at(unsigned x,unsigned y,unsigned stride,unsigned bytes)
@@ -54,13 +57,23 @@ static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsi
         for(unsigned j=0;j<count;j++){unsigned e=mip_full_distance(colors[j].rgba,palette[np]);if(e<colors[j].error){colors[j].error=e;colors[j].index=np;}}
         np++;
     }
+    /* The histogram already has the final nearest entry and error for each
+     * colour. Reuse the sorting buffer for per-pixel indices during encoding. */
+    uint32_t *indices=sorted;
     unsigned direct=0;at=0;
     for(unsigned l=1;l<=levels;l++) {
         unsigned w=t->width>>l;uint64_t error=0;
         for(unsigned j=0;j<w*w;j++) {
-            unsigned e;unsigned index=mip_full_nearest(rgba[at++],palette,np,&e);
-            if((palette[index]>>24)!=(rgba[at-1]>>24))direct=1;
-            error+=e;
+            uint32_t color=rgba[at];
+            unsigned lo=0,hi=count;
+            while(lo<hi){
+                unsigned mid=lo+(hi-lo)/2;
+                if(colors[mid].rgba<color)lo=mid+1;else hi=mid;
+            }
+            const MipFullColor *match=&colors[lo];
+            indices[at++]=match->index;
+            if((palette[match->index]>>24)!=(color>>24))direct=1;
+            error+=match->error;
         }
         if(error>144ull*w*w*3)direct=1;
     }
@@ -77,9 +90,10 @@ static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsi
     for(unsigned l=1;l<=levels;l++) {
         unsigned w=t->width>>l,stride=stage_texture_stride(w,layout.packed4);
         for(unsigned y=0;y<w;y++)for(unsigned x=0;x<w;x++) {
-            uint32_t color=rgba[at++];unsigned dst=offset+mip_full_at(x,y,stride,bpp),error;
-            if(direct)der_encode(encoded+dst,color);
-            else encoded[dst]=(unsigned char)mip_full_nearest(color,palette,np,&error);
+            unsigned dst=offset+mip_full_at(x,y,stride,bpp);
+            if(direct)der_encode(encoded+dst,rgba[at]);
+            else encoded[dst]=(unsigned char)indices[at];
+            at++;
         }
         offset+=stage_texture_image_bytes(w,w,layout.packed4);
     }

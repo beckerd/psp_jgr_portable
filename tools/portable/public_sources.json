@@ -939,6 +939,11 @@
       "review": "Resolves converter texture bindings through source-file readers."
     },
     {
+      "path": "decompile/tools/texture_palette.py",
+      "sha256": "c64eb09d498183996432a52fd538fa507257419b88a1b8f5a36e4f9077908bf6",
+      "review": "Independent integer reference for setup palette selection and pixel indexing."
+    },
+    {
       "path": "decompile/tools/title_route_assets.py",
       "sha256": "d5b2db42643fb7f13104f1d7b281bea7a1cb4fd87742579b221e2207235e7919",
       "review": "Serializes observed title choreography and actor/camera state."
@@ -1037,9 +1042,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "bcba5cf812702e7806f95947c36b02ee1af953bc5f8cd0591fd76aed19ca1e6e",
+      "sha256": "b68fd9852753aa66efead1edc99abefdad906a5fa8966a3a7a9575a339c6e520",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 589800
+      "bytes": 590376
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1671,7 +1676,7 @@
     },
     {
       "path": "psp/tests/test_portable_assets.py",
-      "sha256": "d05d857ba7e9f8510f995f1a773ecd31cdb6426c096766d28025f704e610a6ef",
+      "sha256": "c89d615fd26fdc38b311b2d3f76f874e3e9c6714e2fd7106f2e55fcee35dac6f",
       "review": "Tests portable asset validation, startup, path routing, external saves, metadata preservation, and firmware-service failures or missing hash outputs."
     },
     {
@@ -1853,9 +1858,9 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "a7dfd34ba6bfb49c64df5e617e44b64f828d6c86483801acedb3297f4cbf942f",
+      "sha256": "8e9c33bf67f02e13c01b25d08418d2fdc54e1b5dc2a9b19573b2bf32405a5e7f",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 17180
+      "bytes": 17545
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -2206,7 +2211,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "91c86585bd02813f201be401ae4d74bf5d703d283ae34a8224a5ff79e285c8f4",
+      "sha256": "62e07179042503b9684a6c2d84286dfa16015db172f75147ace9ea3113158678",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 47909
     },
@@ -2301,8 +2306,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "325b39e2cab54aca9cbb218105db5875fb3034ec72e1a474745fabaa4dbdba56",
-      "review": "Hash-bound source inventory and dispositions of content-review findings."
+      "sha256": "1f98d3bd6fd16890cccfbb6258a3e48fa5be885a7b39fbfb8cce287f19d5f7a6",
+      "review": "Hash-bound source inventory and dispositions of content-review findings.",
+      "bytes": 318755
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2579,9 +2585,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "218b4b87a8b478188022df8394da2770d5b6fc3cbd56061028372c67a1d060b1",
+      "sha256": "12a59b2495bf2eda1e1b3707cc9d67a60123d3a5b5c6f77fa9a15afdba185789",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 537914
+      "bytes": 537607
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2690,9 +2696,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "6590d05fc9af1f3f4d52509a04e8b67abdcb3cf9d212fbac7ae057369739376d",
+      "sha256": "9328a9fa2abde2ac4d13845b93971beccd30a7dc12ddda62f465eaf4209033be",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 12599
+      "bytes": 13254
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2832,6 +2838,11 @@
       "review": "Compares native texture encoding with the pinned desktop encoder using synthetic images."
     },
     {
+      "path": "tools/portable/test_indexed_detail.py",
+      "sha256": "5bf93f908eba44d8713ed3f32efe70def6f096336b49fb0ebbb6bedb69fff4ca",
+      "review": "Checks setup palettes and swizzled indices against synthetic inputs and the independent host reference."
+    },
+    {
       "path": "tools/portable/test_misc.py",
       "sha256": "48ee4da6a3da261114bd6a1518b563cf73ce5e95c922a3f49d347c590d3ee782",
       "review": "Tests miscellaneous native serializers, invalid requests, and optional source-disc parity."
@@ -2899,7 +2910,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "6926a59d692968c1c1605825bf7ece1529e98d1c9d85e6c035f89eda7d797e1b",
+      "sha256": "ae84eefc7075f8b8a13973b0cbf41ed1fc75c7a93f58f8529cd1458cc931497d",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {
@@ -3036,14 +3047,14 @@
     },
     {
       "path": "tools/portable/test_stage_failure.py",
-      "sha256": "452eaa45feae251efd71e813d2b9f8edd2d38824a9c1940bb115960c621d6649",
+      "sha256": "c453d5fd0f162d22ff8bb4b93a9fcf7cd762a1686fb3f9ce52b55506c646e372",
       "review": "Tests preservation of the first city-conversion failure context."
     },
     {
       "path": "tools/portable/test_stage_mips.py",
-      "sha256": "9c997ed8027717c350978877a71813ebccfec8b343da376b9006da2d6ea6c636",
+      "sha256": "8b7b4ab283fedd3e72e53ef2d95ed91f9b27ced37eb17f1d854f69c7997c028e",
       "review": "Tests source mipmap selection and session source fingerprints.",
-      "bytes": 14450
+      "bytes": 15030
     },
     {
       "path": "tools/portable/test_stage_pack.py",
@@ -3057,7 +3068,7 @@
     },
     {
       "path": "tools/portable/test_stage_props.py",
-      "sha256": "f5afacafc68e8ed2c6c37d7585e3313a002a5a0216ad58f9cc85c0e604249349",
+      "sha256": "69527b1d830f6e64c823d802e2e172ff3fbd79690b7a536024bea2b3e2502775",
       "review": "Tests native city and prop metadata bounds; full-disc comparisons are exercised by the installer tests."
     },
     {

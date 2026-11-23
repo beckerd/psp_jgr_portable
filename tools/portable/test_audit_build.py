@@ -173,6 +173,14 @@ class SplitAudit(unittest.TestCase):
         with patch('audit_build.subprocess.check_output',return_value=self.setup_symbols), patch('audit_build.subprocess.run',side_effect=generate):
             return audit_split(self.build,'nm','prxgen',{'jgr_data_fixture'},self.actual,{'original_payload.inc'},1)
 
+    def test_streaming_installer_entries_still_require_the_replay_writer(self):
+        self.setup_symbols=self.setup_symbols.replace('jgr_install_run ', 'jgr_install_run_after_check ')
+        self.setup_symbols=self.setup_symbols.replace('jgr_replay_session_generate ', 'jgr_replay_session_generate_with_copy ')
+        self.assertEqual(self.audit()['bundle_roles'],[1,2,3,4,5])
+        self.setup_symbols=self.setup_symbols.replace('jgr_replay_session_generate_with_copy ', 'unrelated_function ')
+        with self.assertRaisesRegex(ValueError,'Missing setup converter/replay'):
+            self.audit()
+
     def test_binds_both_executables_and_all_bundle_roles(self):
         result=self.audit()
         self.assertEqual(result['bundle_roles'],[1,2,3,4,5])
