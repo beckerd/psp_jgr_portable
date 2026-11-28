@@ -42,11 +42,13 @@ typedef struct {
     ColTri floors[2][GRIND_TRIANGLES];unsigned handle,buffer,valid,sound[4],pose_frame,geometry_frame,settled;float distance2;
     CharMaterialInstance *render;GrindLiftBounds render_bounds;
 } GrindLift;
-typedef struct {float root[16],u,v;CharMaterialInstance *render;unsigned born;} GrindSign;
+typedef struct {float root[16],u,v;CharMaterialInstance *render;unsigned born;uint16_t meshes,center_first;} GrindSign;
 struct GrindProps {
     Chars models,sign_models;Stage lights;Collision *collision;GrindLift lift[2];unsigned clocks[GRIND_LIGHTS],ticks,draws;
     GrindSignType sign_types[GRIND_SIGN_TYPES];GrindSignPlacement sign_places[GRIND_SIGN_PLACEMENTS];
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
+    /* The eight bind-pose UV placements have 65 hierarchy nodes in both bank layouts. */
+    float uv_centers[65][3];
     CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted;
     CharMaterialBounds *sign_bounds,*lift_bounds;GrindStatic *sign_static;
     uint32_t sign_active;unsigned char sign_list[GRIND_SIGN_PLACEMENTS],sign_count;int sign_sector;
@@ -130,6 +132,63 @@ static void grind_signs_prepare_blend(Chars *c)
         unsigned src=(b->flags>>5)&7u,dst=(b->flags>>8)&7u;
         if(src==4 && dst==6)b->flags=(b->flags&~(7u<<8))|(1u<<8);
     }
+}
+static void grind_uv_centers(GrindProps *h)
+{
+    Chars *c=&h->sign_models;unsigned next=0;
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+        const GrindSignType *t=h->sign_types+h->sign_places[i].type;
+        if(!t->keys)continue;
+        const JgcChar *ch=c->chars+t->near_model;
+        if(ch->nbones>16 || ch->nbones>sizeof h->uv_centers/sizeof *h->uv_centers-next)continue;
+        GrindSign *s=h->signs+i;s->center_first=next;next+=ch->nbones;
+        float mats[64][16];chars_mesh_matrices(c,ch,-1,0,s->root,mats);
+        for(unsigned b=0;b<ch->nbones;b++){
+            const JgcBone *bone=c->bones+ch->bone0+b;
+            float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
+            for(unsigned j=0;j<bone->nbatch;j++){
+                const JgcBatch *batch=c->batch+bone->batch0+j;
+                const unsigned char *v=chars_batch_vertices(c,batch);
+                for(unsigned k=0;k<batch->n_vert;k++,v+=c->vert_stride){
+                    float pos[3];memcpy(pos,v+12,sizeof pos);
+                    for(unsigned axis=0;axis<3;axis++){
+                        if(pos[axis]<low[axis])low[axis]=pos[axis];
+                        if(pos[axis]>high[axis])high[axis]=pos[axis];
+                    }
+                }
+            }
+            if(low[0]>high[0])continue;
+            /* All 35 of these source NJS_MODEL centers match the local
+               extents' midpoints within one float rounding step. */
+            float center[3];for(unsigned k=0;k<3;k++)center[k]=low[k]*.5f+high[k]*.5f;
+            source_point(mats[b],center,h->uv_centers[s->center_first+b]);
+            s->meshes|=1u<<b;
+        }
+    }
+}
+static uint16_t grind_uv_hidden(const GrindProps *h,const GrindSign *s,const float clip[16])
+{
+    /* 0ff5fc passes 500 to both tree walkers. 0c9dd0 rejects when the
+       individual transformed model center's forward Z exceeds that value.
+       For this perspective matrix clip W is camera-space forward Z. */
+    uint16_t hidden=0;
+    if(clip)for(unsigned b=0,mask=s->meshes;mask;b++,mask>>=1){
+        if(!(mask&1))continue;
+        const float *p=h->uv_centers[s->center_first+b];
+        if(clip[12]*p[0]+clip[13]*p[1]+clip[14]*p[2]+clip[15]>500.f)hidden|=1u<<b;
+    }
+    return hidden;
+}
+static unsigned grind_sign_merge_batches(GrindProps *h)
+{
+    /* Adjacent nodes can cross 500 independently, even where they happen
+       to use the same material. Preserve those four models' node ranges. */
+    unsigned char keep_nodes[GRIND_SIGN_LEGACY_MODELS]={0};
+    for(unsigned i=0;i<GRIND_SIGN_TYPES;i++){
+        const GrindSignType *t=h->sign_types+i;
+        if(t->keys)keep_nodes[t->near_model]=1;
+    }
+    return chars_merge_material_ordered_nodes(&h->sign_models,keep_nodes);
 }
 static int grind_signs_load(GrindProps *h)
 {
@@ -250,6 +309,7 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     if(!error){error=stage_load(&h->lights,"grind_lights.jgs");}
     if(!error)error=grind_signs_load(h);
     if(error){grind_props_free(&h);return error;}
+    grind_uv_centers(h);
     grind_signs_restore_light_rgb(h);
     unsigned binding=grind_static_source_hash(&h->sign_models,2166136261u);
     /* GSP2/3 replace moving light with frame-zero colours and omit the
@@ -257,7 +317,7 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     grind_signs_mark_depth(&h->sign_models,NULL,binding);
     grind_signs_prepare_blend(&h->sign_models);
     unsigned lit=grind_signs_prepare(h);
-    unsigned merged=chars_merge_material_ordered(&h->sign_models);
+    unsigned merged=grind_sign_merge_batches(h);
     h->lift_bounds=chars_material_bounds_create(&h->models);
     h->sign_bounds=chars_material_bounds_create(&h->sign_models);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
@@ -525,7 +585,13 @@ void grind_props_prepare_view(GrindPropsView *view,GrindProps *h,const float eye
             const JgcChar *ch=h->sign_models.chars+model;
             frame=grind_sign_frame(h->signs+i,ticks,h->sign_models.motions[ch->motion0].nframes);
         }
+        uint16_t hidden_meshes=0;
+        if(draw && t->keys && h->signs[i].meshes){
+            hidden_meshes=grind_uv_hidden(h,h->signs+i,clip);
+            if(hidden_meshes==h->signs[i].meshes)model=UINT8_MAX;
+        }
         unsigned slot=view->sign_count++;
+        view->signs[slot].hidden_meshes=hidden_meshes;
         view->signs[slot].placement=i;view->signs[slot].model=model;view->signs[slot].frame=frame;
     }
 }
@@ -641,8 +707,9 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
         if(cached)chars_material_prefetch(&h->sign_models,model,s->root,-1,0,0);
         if(t->keys){
             chars_material_uv_offset((int)t->uv_texture,s->u,s->v);
-            if(!grind_static_draw(h->sign_static,&h->sign_models,i,model,s->root,0,pass,planes))
-                chars_draw_material_bind_clipped(&h->sign_models,model,s->root,pass,planes);
+            uint16_t hidden=view->signs[a].hidden_meshes;
+            if(hidden || !grind_static_draw(h->sign_static,&h->sign_models,i,model,s->root,0,pass,planes))
+                chars_draw_material_bind_meshes_clipped(&h->sign_models,model,s->root,pass,planes,hidden);
             chars_material_uv_offset(-1,0,0);
         }else{
             unsigned frame=view->signs[a].frame;

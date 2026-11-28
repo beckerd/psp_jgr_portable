@@ -194,6 +194,41 @@ static unsigned check_authored_mip_bindings(Chars *c)
     }
     return count;
 }
+/* All 260 integer frames of the billboard's six phase-select graphics.
+   Compare both LODs with the source motion before the depth correction. */
+static void billboard_layers(Chars *c,int verify)
+{
+    static CharPose original[2][260][6],near_logo[260];
+    static const unsigned layers[]={15,16,17,21,22,23};
+    unsigned first=c->h->n_chars==36 ? 1:2;
+    for(unsigned lod=0;lod<2;lod++){
+        const JgcChar *ch=c->chars+first+lod;
+        assert(c->motions[ch->motion0].nframes==260);
+        for(unsigned f=0;f<260;f++){
+            CharSampleCursor sample;chars_sample_prepare(c,ch,ch->motion0,(float)f,&sample);
+            if(!lod){
+                CharPose pose;chars_sample_prepared(&sample,7,&pose);
+                if(!verify)near_logo[f]=pose;
+                else{
+                    assert(!memcmp(near_logo[f].pos,pose.pos,sizeof pose.pos));
+                    assert(!memcmp(near_logo[f].scl,pose.scl,sizeof pose.scl));
+                }
+            }
+            unsigned count=0;
+            for(unsigned k=0;k<6;k++){
+                CharPose pose;chars_sample_prepared(&sample,layers[k],&pose);
+                CharPose *before=&original[lod][f][k];
+                if(!verify){*before=pose;continue;}
+                if(before->pos[2]<.4295f){
+                    assert(!memcmp(pose.pos,before->pos,sizeof pose.pos));
+                    assert(!memcmp(pose.scl,before->scl,sizeof pose.scl));
+                    count++;
+                }else assert(!pose.scl[0] && !pose.scl[1] && !pose.scl[2]);
+            }
+            if(verify)assert(count==3);
+        }
+    }
+}
 int main(int argc,char **argv)
 {
     if(argc==1){puts("Grind signs: original assets not supplied");return 0;}assert(argc==4);
@@ -230,8 +265,13 @@ int main(int argc,char **argv)
     const JgcChar *ticker=source->chars+(source->h->n_chars==36 ? 10:12);
     const unsigned ticker_first=source->bones[ticker->bone0+1].batch0;
     JgcBatch authored_ticker[8];memcpy(authored_ticker,source->batch+ticker_first,sizeof authored_ticker);
+    billboard_layers(source,0);
     for(unsigned mode=0;mode<3;mode++)grind_signs_mark_depth(&h[mode].sign_models,NULL,binding);
     grind_signs_mark_depth(&paged.sign_models,NULL,paged_binding);
+    billboard_layers(source,1);billboard_layers(&paged.sign_models,1);
+    assert(source->tex[17].w==8 && source->tex[17].mip_layout==((MODEL_MIP_5650<<4)|3));
+    assert(!memcmp(chars_texture_address(source,source->tex+17,source->tex[17].off_pix),
+                   chars_texture_address(&paged.sign_models,paged.sign_models.tex+17,paged.sign_models.tex[17].off_pix),512));
     static const unsigned char ticker_texture[]={34,34,34,34,10,10,35,35};
     for(unsigned i=0;i<8;i++){
         const JgcBatch *b=source->batch+ticker_first+i;

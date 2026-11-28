@@ -49,6 +49,39 @@ static const float *stage_batch_proof_extent(const Stage *s,const JgsBatch *b)
 typedef struct {unsigned key,bytes;const unsigned char *bits;} StageDecalBank;
 #include "stage_depth_data.inc"
 static const unsigned char *stage_decal_bits;
+static float (*stage_window_planes)[4];
+static void stage_window_prepare(const Stage *s)
+{
+    /* Build camera-side equations once from the player's authenticated city
+       vertices. Unavailable optional memory leaves the normal draw intact. */
+    stage_window_planes=calloc(sizeof stage_window_run,sizeof *stage_window_planes);
+    if(!stage_window_planes)return;
+    for(unsigned b=0;b<s->h->n_batch;b++){
+        unsigned run=stage_window_first[b];
+        if(!run)continue;
+        const JgsBatch *batch=s->batch+b;
+        const JgsVert *v=stage_batch_vertices(s,batch);
+        const unsigned short *ix=stage_batch_indices(s,batch);
+        for(unsigned at=0;at<batch->n_idx;run++){
+            int count=stage_window_run[run];
+            if(count>0){
+                const float *a=&v[ix[at]].x,*b1=&v[ix[at+1]].x,*c=&v[ix[at+2]].x;
+                float u[3]={b1[0]-a[0],b1[1]-a[1],b1[2]-a[2]};
+                float t[3]={c[0]-a[0],c[1]-a[1],c[2]-a[2]};
+                float *p=stage_window_planes[run];
+                p[0]=u[1]*t[2]-u[2]*t[1];p[1]=u[2]*t[0]-u[0]*t[2];p[2]=u[0]*t[1]-u[1]*t[0];
+                p[3]=-(p[0]*a[0]+p[1]*a[1]+p[2]*a[2]);
+            }
+            at+=3u*(unsigned)abs(count);
+        }
+    }
+}
+static unsigned stage_window_batch(const Stage *s,const JgsBatch *b)
+{
+    if(!stage_window_planes || visibility_owner!=s->base || s->mesh_reduced)return 0;
+    return stage_window_first[b-s->batch];
+}
+
 /* Two static warehouses intersect. Keep an exposed version of the shorter
    roof strip for each LOD, using its own material and the neighbor's end
    wall as the cut plane. The authenticated geometry remains available for
@@ -101,7 +134,7 @@ static int occlusion_backoff;
 static unsigned occlusion_idle_searches;
 static float occlusion_backoff_eye[3];
 static void stage_visibility_forget(const Stage *s)
-{stage_capture_forget();stage_prepared_forget();stage_frustum_forget();occlusion_backoff=0;occlusion_idle_searches=0;if(s && visibility_owner==s->base){visibility_owner=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;}}
+{stage_capture_forget();stage_prepared_forget();stage_frustum_forget();occlusion_backoff=0;occlusion_idle_searches=0;if(s && visibility_owner==s->base){visibility_owner=NULL;free(stage_window_planes);stage_window_planes=NULL;free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;}}
 static void visibility_prepare_batches(const Stage *s)
 {
     if(!s->batch_bounds)return;
@@ -150,7 +183,10 @@ int stage_visibility_load(Stage *s,const char *path)
 {
     stage_frustum_forget();
     stage_prepared_forget();
-    gfx_wait_idle();visibility_owner=NULL;visibility_early_boxes=0;stage_decal_bits=NULL;visibility_selection.valid=0;
+    gfx_wait_idle();
+    stage_chain_forget();
+    visibility_owner=NULL;visibility_early_boxes=0;stage_decal_bits=NULL;visibility_selection.valid=0;
+    free(stage_window_planes);stage_window_planes=NULL;
     free(visibility_batch_extents);visibility_batch_extents=NULL;visibility_batch_count=0;
     if(!s || !s->base)return -2;
     SceUID fd=sceIoOpen(path,PSP_O_RDONLY,0777);if(fd<0)return -1;
@@ -215,6 +251,7 @@ int stage_visibility_load(Stage *s,const char *path)
         previous_end=o->first_batch+o->n_batch;
     }
     visibility_prepare_batches(s);visibility_owner=s->base;result=0;
+    if(key==0x3df74c48u && s->h->n_batch==sizeof stage_window_first/sizeof *stage_window_first)stage_window_prepare(s);
 done:
     sceIoClose(fd);return result;
 }

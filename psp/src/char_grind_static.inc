@@ -260,6 +260,158 @@ static void grind_sign_prepare_ticker(Chars *c,unsigned model)
         if(c->geometry)c->geometry[first+i]=pages[src];
     }
 }
+/* The type-14 display animates six bright/dim graphics by moving each
+   entirely in front of or behind its opaque panel. The two authored
+   positions have identical X/Y. Encode the same visibility in scale so
+   the GE needn't distinguish fractions of a unit at skyline distances. */
+static void grind_sign_resolve_art(Chars *c,JgcBone *bone,JgcChan *channel,float visible_pos[3],int shared)
+{
+    float (*keys)[3]=(void *)chars_data(c,c->h->off_keys+channel->off_pos);
+    if(!shared){
+        for(unsigned k=0;k<channel->npos;k++){
+            if(keys[k][2]<.4295f){
+                memcpy(visible_pos,keys[k],3*sizeof(float));
+                memcpy(keys[k],bone->scl,3*sizeof(float));
+            }else memset(keys[k],0,3*sizeof(float));
+        }
+        sceKernelDcacheWritebackRange(keys,channel->npos*sizeof *keys);
+    }
+    memcpy(bone->pos,visible_pos,3*sizeof(float));
+    bone->ev&=~1u;
+    channel->off_scl=channel->off_pos;channel->nscl=channel->npos;
+    channel->off_pos=channel->npos=0;
+}
+
+/* The moving wipe is a tilted quad passing through a flat backing. Scale
+   the tiny normal separation about that backing so their intersection
+   remains in place. Fully exposed or concealed frames need a small GE
+   margin at the far edge, too. Only these three interior quads move. */
+static float grind_sign_wipe_depth(float z,float lo,float hi,float backing,float scale)
+{
+    float out=backing+(z-backing)*scale;
+    if(z+hi<backing)return fminf(out,backing-2.5f-hi*scale);
+    if(z+lo>backing)return fmaxf(out,backing+2.5f-lo*scale);
+    return out;
+}
+static void grind_sign_resolve_wipe(Chars *c,JgcBone *bone,const JgcChan *channel,
+                                    unsigned index,int shared)
+{
+    JgcBatch *batch=c->batch+bone->batch0;
+    float backing=index==7 ? .955f:.4295f,scale=index==7 ? 32.f:192.f;
+    unsigned char *vertices=chars_batch_vertices(c,batch);
+    float lo=INFINITY,hi=-INFINITY;
+    for(unsigned k=0;k<batch->n_vert;k++){
+        SkinVert *v=(void *)(vertices+k*c->vert_stride);
+        lo=fminf(lo,v->z);hi=fmaxf(hi,v->z);v->z*=scale;
+    }
+    bone->pos[2]=grind_sign_wipe_depth(bone->pos[2],lo,hi,backing,scale);
+    if(!shared){
+        float (*keys)[3]=(void *)chars_data(c,c->h->off_keys+channel->off_pos);
+        for(unsigned k=0;k<channel->npos;k++)
+            keys[k][2]=grind_sign_wipe_depth(keys[k][2],lo,hi,backing,scale);
+        sceKernelDcacheWritebackRange(keys,channel->npos*sizeof *keys);
+    }
+    /* Paint over the backing without leaving biased depth for nearby
+       actors or for graphics higher up the face of the same sign. */
+    batch->flags|=1;
+    if(c->render_radius)c->render_radius[bone-c->bones]+=fmaxf(fabsf(lo),fabsf(hi))*(scale-1.f);
+}
+static void grind_sign_paint_order(Chars *c,const JgcChar *ch,const unsigned char *slots,const unsigned char *order,unsigned n)
+{
+    JgcBatch saved[9];CharBatchGeometry pages[9];
+    for(unsigned i=0;i<n;i++){
+        unsigned from=c->bones[ch->bone0+order[i]].batch0;
+        saved[i]=c->batch[from];
+        if(c->geometry)pages[i]=c->geometry[from];
+    }
+    for(unsigned i=0;i<n;i++){
+        unsigned dest=c->bones[ch->bone0+slots[i]].batch0;
+        c->batch[dest]=saved[i];
+        if(c->geometry)c->geometry[dest]=pages[i];
+    }
+}
+static void grind_sign_prepare_billboard(Chars *c,unsigned first)
+{
+    static const unsigned char upper_slots[]={2,7},upper[]={7,2};
+    static const unsigned char screen_slots[]={15,16,17,18,19,20,21,22,23};
+    static const unsigned char screen[]={19,20,17,23,15,16,21,22,18};
+    const JgcChar *ch=c->chars+first;
+    JgcChan *channels[2];
+    for(unsigned lod=0;lod<2;lod++)
+        channels[lod]=(void *)chars_data(c,c->motions[ch[lod].motion0].chan0);
+    if(channels[0][15].npos!=260 || channels[1][15].npos!=260)return;
+    for(unsigned i=2;i<24;i++){
+        int art=(i>=15 && i<=17) || (i>=21 && i<=23);
+        int wipe=i==19 || i==20;
+        float visible_pos[3]={0};
+        int common=channels[0][i].off_pos==channels[1][i].off_pos;
+        for(unsigned lod=0;lod<2;lod++){
+            JgcBone *bone=c->bones+ch[lod].bone0+i;
+            if(art)grind_sign_resolve_art(c,bone,channels[lod]+i,visible_pos,lod && common);
+            if(wipe)grind_sign_resolve_wipe(c,bone,channels[lod]+i,i,lod && common);
+            if(art || i==2 || i==9 || i==18)c->batch[bone->batch0].flags|=MATERIAL_CLOSE_DECAL;
+        }
+    }
+    /* The two bright disks have identical phase and scale. Reuse their
+       common scale track and spend the released storage on the distant
+       logo's depth motion. At arm's length its source plane is already
+       resolvable, and stays behind its surrounding frame. */
+    JgcChan *far_logo=channels[1]+7;
+    for(unsigned lod=0;lod<2;lod++){
+        JgcChan *disk=channels[lod]+16;
+        if(lod){
+            unsigned spare=disk->off_scl;
+            unsigned bytes=far_logo->npos*3*sizeof(float);
+            unsigned char *keys=chars_data(c,c->h->off_keys);
+            memcpy(keys+spare,keys+far_logo->off_pos,bytes);
+            far_logo->off_pos=spare;
+        }
+        disk->off_scl=channels[lod][15].off_scl;
+    }
+    c->batch[c->bones[ch[0].bone0+7].batch0].flags|=1;
+    grind_sign_resolve_wipe(c,c->bones+ch[1].bone0+7,far_logo,7,0);
+    for(unsigned lod=0;lod<2;lod++){
+        grind_sign_paint_order(c,ch+lod,upper_slots,upper,sizeof upper);
+        grind_sign_paint_order(c,ch+lod,screen_slots,screen,sizeof screen);
+        if(c->motion_radius)c->motion_radius[first+lod]+=12.f;
+        sceKernelDcacheWritebackRange(channels[lod],24*sizeof(JgcChan));
+        sceKernelDcacheWritebackRange(c->bones+ch[lod].bone0,24*sizeof(JgcBone));
+    }
+}
+
+/* This 8x8 LED sheet repeats sixty times across the white billboard. The
+   source has no lower levels. Keep its eight original rows for close views
+   and let the GE average them when multiple rows fall into one pixel. */
+static void grind_sign_prepare_led_texture(Chars *c)
+{
+    JgcTex *t=c->tex+17;
+    if(t->w!=16 || t->h!=8 || t->mip_layout || t->off_pix-t->off_clut!=1024)return;
+    unsigned char *palette=chars_texture_address(c,t,t->off_clut);
+    const unsigned char *indices=chars_texture_address(c,t,t->off_pix);
+    unsigned char rows[8][3];
+    for(unsigned y=0;y<8;y++) {
+        /* One 16-byte-wide swizzle block per padded row. Both halves
+           and all eight original texels in each row are equivalent. */
+        unsigned index=indices[y*16];
+        memcpy(rows[y],palette+4*index,3);
+        for(unsigned x=0;x<16;x++)
+            if(memcmp(palette+4*indices[y*16+x],palette+4*index,4))return;
+        if(palette[4*index+3]!=255)return;
+    }
+    /* Four native-colour GE blocks (512 bytes) fit in the old palette. */
+    uint16_t *pixels=(uint16_t *)palette;
+    for(unsigned w=8;w;w>>=1) {
+        for(unsigned y=0;y<8;y++) {
+            const unsigned char *rgb=rows[y%w];
+            uint16_t color=(rgb[0]>>3)|((rgb[1]>>2)<<5)|((rgb[2]>>3)<<11);
+            for(unsigned x=0;x<8;x++)*pixels++=color;
+        }
+        for(unsigned y=0;y<w/2;y++)for(unsigned k=0;k<3;k++)
+            rows[y][k]=(rows[y*2][k]+rows[y*2+1][k]+1)/2;
+    }
+    t->w=8;t->off_pix=t->off_clut;t->mip_layout=(MODEL_MIP_5650<<4)|3;
+    sceKernelDcacheWritebackRange(palette,512);
+}
 void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
 {
     /* Current source bindings hash only model bytes. Legacy cache bindings
@@ -273,7 +425,11 @@ void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
         if(!p && c->geometry)grind_sign_refresh_owners(c);
         return;
     }
-    if(!p && source)grind_sign_prepare_ticker(c,compact ? 10:12);
+    if(!p && source) {
+        grind_sign_prepare_ticker(c,compact ? 10:12);
+        grind_sign_prepare_led_texture(c);
+        grind_sign_prepare_billboard(c,compact ? 1:2);
+    }
     for(unsigned m=0;m<c->h->n_chars;m++){
         /* Compact JGC omits UV-only far rows 1, 9 and 36. Existing audited
            labels and vertices below refer to the original complete bank. */

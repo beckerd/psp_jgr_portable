@@ -23,6 +23,8 @@ void grind_lift_draw_cached(Chars *,unsigned,const float *,const CharPose *,unsi
 void grind_static_free(GrindStatic *);
 void grind_static_scope(GrindStatic *,int);
 void grind_static_guard(const float [6][4]);
+unsigned chars_merge_material_ordered_nodes(Chars *,const unsigned char *keep_nodes);
+void chars_draw_material_bind_meshes_clipped(Chars *,int,const float *,int,const float [6][4],unsigned hidden_meshes);
 int grind_static_draw(GrindStatic *,Chars *,unsigned,unsigned,const float *,unsigned,int,const float [6][4]);
 unsigned grind_static_source_hash(const Chars *,unsigned);
 unsigned grind_static_hash(unsigned,const void *,unsigned);

@@ -387,8 +387,7 @@ static void stage_blend_dst(int dst,int *current)
 enum {STAGE_ROOF_DEPTH_BIAS=8};
 static unsigned stage_decal_bias(const Stage *s,const JgsBatch *b)
 {
-    unsigned i=(unsigned)(b-s->batch);
-    unsigned bit=1u<<(i&7);
+    unsigned i=(unsigned)(b-s->batch),bit=1u<<(i&7);
     if(!stage_decal_bits || visibility_owner!=s->base || !(b->flags&JGS_B_ALPHA) ||
        !(stage_decal_bits[i>>3]&bit))return 0;
     /* The long warehouse strips cross eight GE depth steps during the 540
@@ -1488,7 +1487,7 @@ static void __attribute__((noinline)) draw_exposed_roof(Stage *s,const JgsVert e
     }
     stage_clip_scope_end(&scope);draw_clipped(s,clipped,count,&fans);
 }
-static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask,int plan_checked)
+static void draw_batch_default_geometry(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask,int plan_checked)
 {
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
@@ -1521,6 +1520,80 @@ static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float plane
     }
     if(draw_city_current(s,batch,planes,guard,mask))return;
     draw_batch_clipped(s,batch,planes,guard,mask,0,batch->n_idx);
+}
+/* Each span keeps the source index order. Looking through a building sees
+   the reverse of its window and needs the opposite hardware depth offset.
+   Mixed batches keep projecting, unsupported faces at their original depth. */
+static int stage_window_sign(unsigned run)
+{
+    const float *p=stage_window_planes[run],*eye=source_render.eye;
+    if(stage_window_run[run]<0)return 0;
+    float d=p[0]*eye[0]+p[1]*eye[1]+p[2]*eye[2]+p[3];
+    unsigned set=stage_window_occluder_set[run];
+    if(d>0.f && set){
+        if(stage_prepared.owner!=source_render.owner || !stage_prepared.ready)return 0;
+        const unsigned short *blockers=stage_window_occluders+set;
+        for(unsigned i=1;i<=blockers[0];i++)
+            if(blockers[i]>=stage_object_mask_capacity(&stage_prepared) || stage_prepared.masks[blockers[i]]>=0)return 0;
+    }
+    return (d>0.f)-(d<0.f);
+}
+static void stage_window_depth_state(const JgsBatch *batch,int bias)
+{
+    sceGuDepthOffset(bias);
+    /* Reflections already wrote the real wall depth. Leaving that depth
+       lets nearer signs draw over glass even when a window ties on the GE. */
+    if(batch->flags&JGS_B_ALPHA)sceGuDepthMask(bias ? GU_TRUE:GU_FALSE);
+}
+static void draw_batch_geometry(Stage *s,const JgsBatch *b,const float planes[6][4],
+    const float guard[6][4],unsigned mask,int plan_checked)
+{
+    unsigned run=stage_window_batch(s,b);
+    if(!run || source_render.owner!=s || !source_render.view_valid){
+        draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);return;
+    }
+    int bias=stage_window_sign(run);
+    unsigned count=3u*(unsigned)abs(stage_window_run[run++]);
+    while(count<b->n_idx && stage_window_sign(run)==bias)
+        count+=3u*(unsigned)abs(stage_window_run[run++]);
+    if(count==b->n_idx){
+        if(bias)stage_window_depth_state(b,bias);
+        draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);
+        if(bias)stage_window_depth_state(b,0);
+        return;
+    }
+    StageIndexRuns visible={0};
+    int planned=city_plan_runs(s,b,planes,mask,&visible);
+    if(!planned && (mask || !stage_screen_runs(s,b,planes,&visible))){
+        visible.count=1;visible.span[0]=(StageIndexSpan){0,b->n_idx};
+        visible.live_spans=mask ? 1u:0u;
+    }
+    if(!visible.count)return;
+    const JgsVert *v=stage_batch_vertices(s,b);
+    const unsigned short *ix=stage_batch_indices(s,b);
+    unsigned span=0,first=0,last=count;
+    int applied=0;
+    while(first<b->n_idx && span<visible.count){
+        const StageIndexSpan *part=visible.span+span;
+        unsigned start=first>part->first ? first:part->first;
+        unsigned end=last<part->first+part->count ? last:part->first+part->count;
+        if(start<end){
+            if(bias!=applied){stage_window_depth_state(b,bias);applied=bias;}
+            if(mask && (visible.live_spans&(1u<<span)))
+                draw_batch_clipped(s,b,planes,guard,mask,start,end);
+            else {profile.fast_triangles+=(end-start)/3;draw_indexed(s,v,ix+start,end-start);}
+        }
+        if(part->first+part->count<=last)span++;
+        if(last<=part->first+part->count){
+            first=last;
+            if(first<b->n_idx){
+                bias=stage_window_sign(run);
+                do {last+=3u*(unsigned)abs(stage_window_run[run++]);}
+                while(last<b->n_idx && stage_window_sign(run)==bias);
+            }
+        }
+    }
+    if(applied)stage_window_depth_state(b,0);
 }
 static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
 {
@@ -1585,6 +1658,7 @@ static void stage_bind_material(Stage *s,int key,int *current)
 extern int stage_flat;
 static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode,int *tex,int *two,const float planes[6][4])
 {
+    if(stage_window_batch(s,b))return 0;
     if(ge_schedule_city_direct())mask=0;
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
     unsigned index=(unsigned)(b-s->batch);
@@ -1970,7 +2044,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             }
             if (!counted) { s->drawn_obj++; counted = 1; }
             if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
-            if(grouping && !batch_mask && !(bt->flags&JGS_B_NOTEX)) {
+            if(grouping && !batch_mask && !(bt->flags&JGS_B_NOTEX) && !stage_window_batch(s,bt)) {
                 const StageBatchBound *bound=s->batch_bounds+b;StageOrderEntry entry={.batch=bt,.bound=bound,.mask=0};
                 if(isfinite(bound->cx) && isfinite(bound->cz) && fabsf(bound->cx)<1e8f && fabsf(bound->cz)<1e8f) {
                     int x=(int)floorf(bound->cx/512.f),z=(int)floorf(bound->cz/512.f);

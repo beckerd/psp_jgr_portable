@@ -33,13 +33,72 @@ static void check_window_images(const Stage *s)
     }
 }
 
+static void check_window_depth(Stage *s,const char *path)
+{
+    char side[1024];assert(strlen(path)<sizeof side);
+    strcpy(side,path);strcpy(strrchr(side,'.'),".jvo");
+    assert(!stage_visibility_load(s,side) && stage_window_planes);
+    unsigned matched=0,supported=0,untouched=0;
+    for(unsigned i=0;i<s->h->n_batch;i++){
+        const JgsBatch *b=s->batch+i;
+        unsigned run=stage_window_batch(s,b);
+        if(!run)continue;
+        matched++;
+        const unsigned short *ix=stage_batch_indices(s,b);
+        const JgsVert *v=stage_batch_vertices(s,b);
+        unsigned at=0;
+        while(at<b->n_idx){
+            int faces=stage_window_run[run];
+            assert(faces && at+3u*(unsigned)abs(faces)<=b->n_idx);
+            if(faces>0){
+                const float *p=stage_window_planes[run],*vertex=&v[ix[at]].x;
+                float length=sqrtf(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]);assert(length>0);
+                for(int side=-1;side<=1;side+=2){
+                    for(int k=0;k<3;k++)source_render.eye[k]=vertex[k]+side*5.f*p[k]/length;
+                    int expected=side>0 && stage_window_occluder_set[run] ? 0:side;
+                    assert(stage_window_sign(run)==expected);
+                    stage_window_depth_state(b,expected);
+                    assert((int)gu_depthoffset==expected && gu.depthmask==(expected && (b->flags&JGS_B_ALPHA)));
+                    stage_window_depth_state(b,0);
+                    assert(!gu_depthoffset && gu.depthmask==GU_FALSE);
+                }
+                supported+=(unsigned)faces;
+            }else{assert(stage_window_sign(run)==0);untouched+=(unsigned)-faces;}
+            at+=3u*(unsigned)abs(faces);run++;
+        }
+    }
+    assert(matched>200 && supported>900 && untouched>20);
+    assert(stage_window_batch(s,s->batch+442) && stage_window_batch(s,s->batch+1374));
+    assert(stage_window_batch(s,s->batch+78) && stage_window_batch(s,s->batch+1094));
+    assert(!stage_window_batch(s,s->batch+18) && !stage_window_batch(s,s->batch+1564));
+    /* The far window and a different building share this thin depth range.
+       Its exterior correction is valid again as soon as both blocking LODs leave. */
+    const JgsBatch *b=s->batch+1494;
+    unsigned run=stage_window_batch(s,b),set=stage_window_occluder_set[run];
+    assert(set && stage_window_occluders[set]==2);
+    const float *normal=stage_window_planes[run];
+    const float *corner=&stage_batch_vertices(s,b)[stage_batch_indices(s,b)[0]].x;
+    stage_prepared.owner=s;stage_prepared.ready=1;stage_prepared.batch_capacity=0;
+    memset(stage_prepared.masks,-1,sizeof stage_prepared.masks);
+    for(unsigned k=0;k<3;k++)source_render.eye[k]=corner[k]+normal[k];
+    assert(stage_window_sign(run)==1);
+    for(unsigned i=1;i<=2;i++){
+        unsigned object=stage_window_occluders[set+i];
+        stage_prepared.masks[object]=0;assert(stage_window_sign(run)==0);
+        for(unsigned k=0;k<3;k++)source_render.eye[k]=corner[k]-normal[k];
+        assert(stage_window_sign(run)==-1);
+        stage_prepared.masks[object]=-1;
+        for(unsigned k=0;k<3;k++)source_render.eye[k]=corner[k]+normal[k];
+    }
+    stage_prepared_forget();
+}
 static unsigned check_bank(const char *path,unsigned expected)
 {
     Stage s={0};load(&s,path);
     char side[1024];assert(strlen(path)<sizeof side);
     strcpy(side,path);strcpy(strrchr(side,'.'),".jrs");assert(!stage_render_load(&s,side));
     int glass=source_render.h->key==0xbcc41b89u;
-    if(glass){expected=0xdf6ed5c9u;check_window_images(&s);}
+    if(glass){expected=0xdf6ed5c9u;check_window_images(&s);check_window_depth(&s,path);}
     else if(!expected)expected=source_render.h->key==0xb2f38b65u ? 0x9eb80864u:0x24cfc474u;
     unsigned hash=2166136261u;
     for(unsigned i=0;i<s.h->n_batch;i++) {
@@ -64,7 +123,7 @@ static unsigned check_bank(const char *path,unsigned expected)
     printf("city sampler stage %u: %u batches, signature %08x (expected %08x)\n",
            source_render.h->stage,s.h->n_batch,hash,expected);fflush(stdout);
     assert(hash==expected);
-    stage_render_forget(&s);assert(!stage_sampler_owner);
+    stage_visibility_forget(&s);stage_render_forget(&s);assert(!stage_sampler_owner);
     free(s.object_passes);free(s.batch_bounds);free(s.base);return hash;
 }
 

@@ -67,12 +67,77 @@ static void check_camera_selection(GrindProps *h,const Zones *zones)
     }
     assert(near && far && scrolling && rejected);
 }
+static unsigned node_triangles(const Chars *c,const JgcBone *bone)
+{
+    unsigned faces=0;
+    for(unsigned j=0;j<bone->nbatch;j++)faces+=c->batch[bone->batch0+j].n_idx/3;
+    return faces;
+}
+static void check_uv_depth(GrindProps *h,const char *model_file)
+{
+    grind_uv_centers(h);
+    float clip[16]={0};unsigned placements=0,meshes=0;
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+        GrindSign *s=h->signs+i;
+        if(!h->sign_types[h->sign_places[i].type].keys){assert(!s->meshes);continue;}
+        placements++;meshes+=__builtin_popcount((unsigned)s->meshes);
+        clip[15]=500.f;assert(grind_uv_hidden(h,s,clip)==0);
+        clip[15]=nextafterf(500.f,INFINITY);assert(grind_uv_hidden(h,s,clip)==s->meshes);
+    }
+    assert(placements==8 && meshes==57);
+    /* The English red neon has five source mesh nodes. From the sector-17
+       rooftop, the lettering and backing on the far side alone exceed 500. */
+    const float eye[3]={-305,347.15f,475};
+    const float forward[3]={-.173523679f,.57538867f,.799260557f};
+    memcpy(clip+12,forward,sizeof forward);
+    clip[15]=-(eye[0]*forward[0]+eye[1]*forward[1]+eye[2]*forward[2]);
+    assert(grind_uv_hidden(h,h->signs+11,clip)==((1u<<2)|(1u<<5)));
+    h->sign_list[0]=11;h->sign_count=1;
+    ObjectView circle={.valid=1,.radius2=1e12f};
+    GrindPropsView view;grind_props_prepare_view(&view,h,eye,NULL,clip,&circle,&circle);
+    assert(view.sign_count==1 && view.signs[0].model!=UINT8_MAX &&
+           view.signs[0].hidden_meshes==((1u<<2)|(1u<<5)));
+    memset(clip,0,sizeof clip);clip[15]=501.f;
+    grind_props_prepare_view(&view,h,eye,NULL,clip,&circle,&circle);
+    assert(view.sign_count==1 && view.signs[0].model==UINT8_MAX);
+    const unsigned type=h->sign_places[11].type;GrindSignClock expected=h->sign_clocks[type];
+    grind_sign_uv_step(&expected,h->sign_types+type,h->sign_keys+h->sign_types[type].first_key);
+    for(int pass=0;pass<2;pass++)grind_props_draw(&view,pass,1);
+    assert(!memcmp(&expected,h->sign_clocks+type,sizeof expected));
+    memset(h->sign_clocks,0,sizeof h->sign_clocks);
+
+    Chars original=h->sign_models;h->sign_models=(Chars){0};
+    Chars *merged=&h->sign_models;load(merged,model_file);
+    assert(grind_sign_merge_batches(h)>0);
+    for(unsigned i=0;i<GRIND_SIGN_TYPES;i++){
+        const GrindSignType *t=h->sign_types+i;
+        if(!t->keys)continue;
+        const JgcChar *ch=merged->chars+t->near_model;
+        for(unsigned b=ch->bone0;b<ch->bone0+ch->nbones;b++)
+            assert(node_triangles(merged,merged->bones+b)==node_triangles(&original,original.bones+b));
+    }
+    const unsigned model=h->sign_types[type].near_model;
+    const JgcChar *ch=merged->chars+model;
+    /* Hide all five sign meshes except its near two-triangle lettering.
+       This catches merges that reparent every strip to the root. */
+    chars_frame_begin();record_reset();merged->drawn_tris=0;
+    unsigned hidden=h->signs[11].meshes&~(1u<<1);
+    for(int pass=0;pass<2;pass++)
+        chars_draw_material_bind_meshes_clipped(merged,model,h->signs[11].root,pass,NULL,hidden);
+    chars_frame_end();
+    assert(merged->drawn_tris==node_triangles(&original,original.bones+ch->bone0+1));
+    forget_packets(merged);forget_preparation(merged);free(merged->batch_owner_offsets);free(merged->base);
+    h->sign_models=original;
+}
 int main(int argc,char **argv)
 {
     assert(argc==4);GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
     Zones real={0};assert(!zones_load(&real,argv[3]) && real.nzones==81);
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);char *slash=strrchr(dir,'/');assert(slash);*slash=0;
-    assert(!chdir(dir) && !load_legacy_gsp_signs(h));grind_signs_restore_light_rgb(h);
+    assert(!chdir(dir) && !grind_signs_load(h));grind_signs_restore_light_rgb(h);
+    for(unsigned i=0;i<13;i++){grind_lights[i].source_flags=8;grind_lights[i].period=17;}
+    check_uv_depth(h,argv[1]);
+    grind_signs_simple_displays(h);
     h->sign_sector=-1;h->ticks=100;unsigned transitions=0;
     for(int from=0;from<81;from++)for(int to=0;to<81;to++){
         grind_props_sector(h,&real,from);uint32_t old=h->sign_active;unsigned born[31];
@@ -98,7 +163,6 @@ int main(int argc,char **argv)
        sector admission without self in its neighbour list, and no tasks. */
     Zones z={.nzones=81};int both[]={5,20};z.nb[0]=both;z.nnb[0]=2;
     h->sign_sector=-1;grind_props_sector(h,&z,0);assert(h->sign_count==2);
-    for(unsigned i=0;i<13;i++){grind_lights[i].source_flags=8;grind_lights[i].period=17;}
     for(unsigned i=0;i<2;i++)grind_placements[i].pos[0]=1e8f;
     online=0;unsigned tick=h->ticks;
     for(unsigned i=0;i<20;i++)check_draw(h,SAVINGS_NO_GRIND_LIFTS,++tick);

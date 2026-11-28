@@ -77,6 +77,18 @@ int main(int argc,char **argv)
         /* Authored banks skip runtime reduction; the real loader still
            builds their command packets. This fixture uses a direct loader. */
         cache_commands(&s);
+        if(source_render.h->key==0xbcc41b89u) {
+            unsigned checked=0;
+            for(unsigned i=0;i<s.h->n_batch;i++) {
+                const JgsBatch *b=s.batch+i;
+                if(!stage_window_batch(&s,b))continue;
+                StageDrawEntry entry={i,0,0};
+                assert(!stage_chain_eligible(&s,&entry));
+                assert(!stage_far_batch_eligible(&s,&entry,stage_sampler_key(&s,b),0,0,stage_batch_alpha(&s,b)));
+                checked++;
+            }
+            assert(checked);
+        }
         command_cache_enabled=2;stage_city_plan_mode(1);stage_material_order_mode(1);
         unsigned work_before[6];stage_chain_totals(work_before);
         for(unsigned view=0;view<32;view++)for(unsigned palette=0;palette<2;palette++) {

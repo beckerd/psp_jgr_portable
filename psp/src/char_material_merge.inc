@@ -4,7 +4,7 @@
    separate for per-strip depth sorting; ordered owners may also join them.
    Uses the bank's existing
    storage; temporary compilation buffers are released before returning. */
-static unsigned merge_material_batches(Chars *c,int merge_transparent,int ordered_pair)
+static unsigned merge_material_batches(Chars *c,int merge_transparent,int ordered_pair,const unsigned char *keep_nodes)
 {
     if(!c || !c->h || c->geometry || c->lighting || c->lighting_source || c->indexed_prepare ||
        c->vert_stride<28 || !c->h->n_batches || !c->h->n_idx)return 0;
@@ -45,13 +45,15 @@ static unsigned merge_material_batches(Chars *c,int merge_transparent,int ordere
     memcpy(bones,c->bones,h->n_bones*sizeof *bones);
     for(unsigned ci=0;ci<h->n_chars;ci++) {
         const JgcChar *ch=c->chars+ci;unsigned first=count;
-        for(unsigned pass=0;pass<2;pass++) {
+        int by_node=keep_nodes && keep_nodes[ci];
+        for(unsigned pass=0;pass<(by_node ? 1u:2u);pass++) {
             JgcBatch *previous=NULL;
             for(unsigned bi=0;bi<ch->nbones;bi++) {
                 const JgcBone *bone=c->bones+ch->bone0+bi;
+                if(by_node){previous=NULL;bones[ch->bone0+bi].batch0=count;}
                 for(unsigned j=bone->batch0;j<bone->batch0+bone->nbatch;j++) {
                     const JgcBatch *b=c->batch+j;
-                    if((b->flags&1u)!=pass)continue;
+                    if(!by_node && (b->flags&1u)!=pass)continue;
                     if(b->vert_off>h->n_verts || b->n_vert>h->n_verts-b->vert_off ||
                        b->idx_off>h->n_idx || b->n_idx>h->n_idx-b->idx_off || b->n_idx>h->n_idx-used)goto done;
                     /* Bound each joined span to the CPU vertex workspace.
@@ -79,9 +81,10 @@ static unsigned merge_material_batches(Chars *c,int merge_transparent,int ordere
                         vertex_used+=b->n_vert;
                     }
                 }
+                if(by_node)bones[ch->bone0+bi].nbatch=count-bones[ch->bone0+bi].batch0;
             }
         }
-        for(unsigned bi=0;bi<ch->nbones;bi++) {
+        if(!by_node)for(unsigned bi=0;bi<ch->nbones;bi++) {
             bones[ch->bone0+bi].batch0=first;
             bones[ch->bone0+bi].nbatch=bi ? 0:count-first;
         }
@@ -109,12 +112,14 @@ done:
     free(vertices);free(indices);free(bones);free(batches);return merged;
 }
 unsigned chars_merge_material_batches(Chars *c)
-{return merge_material_batches(c,0,-1);}
+{return merge_material_batches(c,0,-1,NULL);}
 /* Only for owners that never depth-sort individual material strips.
    Adjacent equal-state translucent triangles retain their exact order; a
    merge changes submission boundaries, never the PVR list or blend state. */
 unsigned chars_merge_material_ordered(Chars *c)
-{return merge_material_batches(c,1,-1);}
+{return merge_material_batches(c,1,-1,NULL);}
+unsigned chars_merge_material_ordered_nodes(Chars *c,const unsigned char *keep_nodes)
+{return merge_material_batches(c,1,-1,keep_nodes);}
 /* Other models in the same bank may depth-sort their individual alpha strips. */
 unsigned chars_merge_material_pair(Chars *c,unsigned pair)
-{return merge_material_batches(c,1,(int)pair);}
+{return merge_material_batches(c,1,(int)pair,NULL);}

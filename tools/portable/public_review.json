@@ -1234,8 +1234,8 @@
     },
     {
       "path": "psp/src/char_grind_static.inc",
-      "bytes": 36446,
-      "sha256": "a522b4fccf45b23a502ae1f9e66a6549ae1a6da4d805412dde4240aa48bcfaac"
+      "bytes": 43819,
+      "sha256": "24d5bcb9d887461b8d4a332544da79f40076069d0c80e67da1275170ccaa26a0"
     },
     {
       "path": "psp/src/char_lod.inc",
@@ -1264,8 +1264,8 @@
     },
     {
       "path": "psp/src/char_material_merge.inc",
-      "bytes": 6624,
-      "sha256": "f3affaf2a4d49e39b98643ba5b06cae6125a8157f260139761fb84b28a511505"
+      "bytes": 7330,
+      "sha256": "341ac6f339d1cb2ab0dfaa0e412ea0c1efe52f6065d09cce703e2ecd4ce7e8c3"
     },
     {
       "path": "psp/src/char_ped_me.inc",
@@ -1329,8 +1329,8 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 147904,
-      "sha256": "b55f7aee62fdafa6cddf8edfa3f931b416f399a6b6aa3058fac9530ec2fb80bb"
+      "bytes": 148306,
+      "sha256": "8d94ec870bc6a185bc0ddc3aca63ddeaa4ca47a43475d07bed5dbb2064897ca2"
     },
     {
       "path": "psp/src/charanim.h",
@@ -2074,13 +2074,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "bytes": 35698,
-      "sha256": "d7813382952d1388ff67f324dc76d43ed7ef6dadc038907a8493e740d5959628"
+      "bytes": 38987,
+      "sha256": "8c4478748753a67671ad8ebeaa04c5b8fcc432b5eec16625905e64d8a9aa94c3"
     },
     {
       "path": "psp/src/grind_props.h",
-      "bytes": 1454,
-      "sha256": "f57204b87dbc4eeddfd9b97e04278966711037d770762c8b3f9947124ad8e2b9"
+      "bytes": 1477,
+      "sha256": "026a77b9f434250f1fa334792bc8810b305c41cc2d3947c864d7233e6318329f"
     },
     {
       "path": "psp/src/grind_signs_format.h",
@@ -2089,8 +2089,8 @@
     },
     {
       "path": "psp/src/grind_static.h",
-      "bytes": 1765,
-      "sha256": "97f45fc25c0232823d89e2606fc27fae0da91c325a49a10d5d0deeea9e718330"
+      "bytes": 1970,
+      "sha256": "a87d669e8be759b58f0fce6cf5ad8fbeb164311b4b9a353024c60302b6ebc48d"
     },
     {
       "path": "psp/src/grind_trial_sky.h",
@@ -6084,8 +6084,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 132367,
-      "sha256": "78d6744b31889991d8df247e33d7bdc08d41d213acd980ca0b711bf27882b4aa"
+      "bytes": 135859,
+      "sha256": "bf4a195bdd4503df162bd53b2ecb209a9c8277be7a3deb85dd5a8d539a77a51a"
     },
     {
       "path": "psp/src/stage.h",
@@ -6129,13 +6129,13 @@
     },
     {
       "path": "psp/src/stage_command_chain.inc",
-      "bytes": 8492,
-      "sha256": "bc8ed3a2fdb13779fbb91cf6cfe7db346b7ce222adab25addd816c256d091e09"
+      "bytes": 8521,
+      "sha256": "51a54bfc3605e7b94531bde11c61122f42aa472bd301e696efd6bce5a0513046"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
-      "bytes": 7660,
-      "sha256": "a5634867fb845641f3c2a21d9dda0203339864b9929ca49d88e309ca89610e56"
+      "bytes": 16627,
+      "sha256": "8895c5b7f8bd3b49a4181d297865a9ded7c50a5d7428a78818098929c25c2fdb"
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
@@ -6159,8 +6159,8 @@
     },
     {
       "path": "psp/src/stage_far_batch.inc",
-      "sha256": "25630e52ad37d558067ee917bfcb70d0aa9d20d290c6f3bde24dc7f292f563b4",
-      "bytes": 5617
+      "sha256": "fede831102c215f00fa7a9012ae20f7329d2d1d6c53f5d172462cbe7ad501759",
+      "bytes": 5745
     },
     {
       "path": "psp/src/stage_frame_dump.inc",
@@ -6279,8 +6279,8 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "bytes": 40197,
-      "sha256": "be56210ec4cdf0b1b3a46ddfacf32e6980ee5da7b8a9244c16466244e0f3799a"
+      "bytes": 42246,
+      "sha256": "d96be0148d2cd874881fe9c7953dab0f1447654e5066d47f02ee3529fe077716"
     },
     {
       "path": "psp/src/stage_water.inc",
@@ -6624,8 +6624,8 @@
     },
     {
       "path": "psp/tests/grind_sign_lifecycle.c",
-      "bytes": 11275,
-      "sha256": "0fbfd1d7b33ed6e36b6d37ba6c23a7a59fd35afb7d042908b46b43cc10753259"
+      "bytes": 14670,
+      "sha256": "ccd05b05dd14642717a4d12f84cc0eee21bf5cc50a849b3cc6c21720985d7cfb"
     },
     {
       "path": "psp/tests/grind_sign_lod_trials.c",
@@ -6644,8 +6644,8 @@
     },
     {
       "path": "psp/tests/grind_signs_prepared.c",
-      "bytes": 20362,
-      "sha256": "67774b51ef3bc95227c6372aedb7221c1dc3e284d33223fb888935cd10c842a6"
+      "bytes": 22369,
+      "sha256": "c9958d0c2e75942b89619c3e83335835036883fee7cdfd86f05b0083ac107c09"
     },
     {
       "path": "psp/tests/grind_signs_static.c",
@@ -6959,8 +6959,8 @@
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 3707,
-      "sha256": "7cd41ec11d13f26b2d1561df31829996fd8ce62820305308c5eca3c5901f414b"
+      "bytes": 6940,
+      "sha256": "96d7090bb70b7ccaa36b18b0fab01b70027962740faeb1da38fe6d3bcb4f047e"
     },
     {
       "path": "psp/tests/stage_city_submission.c",
@@ -6974,8 +6974,8 @@
     },
     {
       "path": "psp/tests/stage_command_chain.c",
-      "bytes": 8704,
-      "sha256": "f7469d91e51b3498248beb377e7276e252490351670e717c2462a16e079fbdd5"
+      "bytes": 9233,
+      "sha256": "0aceecdc2b509656a601d9a9c1bd3a9e5caf9297c090d8d7876b4358b1d97341"
     },
     {
       "path": "psp/tests/stage_distance.c",
@@ -8145,7 +8145,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 538696,
-      "sha256": "7582e0cd8f025e9f8aafecbe30035b7fc05bb9a18690be192983f30a80229bd5"
+      "sha256": "35e226c2817467c1a1f5343cefd833122e6ce064a51631cf44792b6697192304"
     },
     {
       "path": "tools/portable/source_data_mixed.json",

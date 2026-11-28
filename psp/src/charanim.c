@@ -80,6 +80,7 @@ void chars_final_floor_clip(const Chars *bank,const float clip[16])
 static const float *material_sort_forward;
 void chars_material_depth_sort(const float forward[3]){material_sort_forward=forward;}
 static int material_selective;
+static unsigned material_hidden_meshes;
 static unsigned material_clip_mask=63;
 #ifndef CHAR_GE_SKINNING
 #ifdef __PSP__
@@ -2489,6 +2490,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
         DrawPlanCursor it=draw_plan_begin(plan,plan_kind,pass);
         unsigned i,j;DrawPlanEntry *entry;
         while(draw_plan_next(&it,c,ch,&i,&j,&entry)) {
+            if(material_hidden_meshes && i<16 && (material_hidden_meshes&(1u<<i)))continue;
             const JgcBatch *b=&c->batch[j];skin_batch_bone=i;
             const BindGeometryBatch *bound=cached && fixed ? fixed->batch+(j-fixed->first):NULL;
             MaterialCacheEntry *resident=cached && !bound ? material_cache_peek(c,b):NULL;
@@ -2633,6 +2635,12 @@ void chars_draw_material_bind_clipped(Chars *c,int ci,const float *xf,int pass,c
     material_bind_pose=1;
     chars_draw_material_pass_clipped(c,ci,xf,0,0,pass,planes);
     material_bind_pose=0;
+}
+void chars_draw_material_bind_meshes_clipped(Chars *c,int ci,const float *xf,int pass,const float planes[6][4],unsigned hidden_meshes)
+{
+    material_hidden_meshes=hidden_meshes;
+    chars_draw_material_bind_clipped(c,ci,xf,pass,planes);
+    material_hidden_meshes=0;
 }
 void chars_draw_effect(Chars *c,int ci,const float *xf,float frame,float alpha)
 { chars_draw_material(c,ci,xf,NULL,0,frame,alpha,NULL); }

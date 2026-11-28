@@ -15,7 +15,7 @@ typedef struct {
     float guard[6][4];
     unsigned char guard_valid,hide_draws,hide_signs,sign_count;
     struct {const CharPose *pose;unsigned frame,model;} lifts[2];
-    struct {unsigned char placement,model;unsigned frame;} signs[GRIND_SIGN_PLACEMENTS];
+    struct {unsigned char placement,model;uint16_t hidden_meshes;unsigned frame;} signs[GRIND_SIGN_PLACEMENTS];
 } GrindPropsView;
 int grind_props_load(GrindProps **,Collision *);
 void grind_props_free(GrindProps **);

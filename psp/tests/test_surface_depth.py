@@ -11,11 +11,24 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'decompile/tools'))
-from stage_surface_depth_assets import calibrate, coverage, GRIND_DECAL_KEYS, STAGES
+from stage_surface_depth_assets import calibrate, coverage, grind_foreign_window_blockers, GRIND_DECAL_KEYS, STAGES
 from stage_visibility_assets import load
 
 
 class SurfaceDepth(unittest.TestCase):
+    def test_neighboring_wall_can_cover_a_window_at_either_lod(self):
+        front = np.array([[0., 0., 0.], [8., 0., 0.], [0., 8., 0.]])
+        wall = front[::-1] + [0., 0., .4]
+        faces = [front, wall, wall, wall, wall+[0., 0., 2.], wall+[12., 0., 0.],
+                 wall[::-1], wall-[0., 0., .8], wall]
+        placements = [0, 1, 1, 0, 2, 3, 4, 5, 6]
+        objects = [(0, 0, 0, 0, i, 1, 2 if i == 2 else 0, owner)
+                   for i, owner in enumerate(placements)]
+        batches = [(i*3, 0, 3, 3, 0, int(i in (0, 8))) for i in range(len(faces))]
+        blockers = grind_foreign_window_blockers(objects, batches, np.concatenate(faces),
+                                                 np.arange(3), {(0, 0)})
+        self.assertEqual(blockers, {(0, 0): (1, 2)})
+
     def test_backing_and_bounded_roof_edge_overhang(self):
         backing = np.array([[[0., 0., 0.], [100., 0., 0.], [0., 100., 0.]]])
         paint = backing[0] + [0, 0, .08]
@@ -73,6 +86,41 @@ class SurfaceDepth(unittest.TestCase):
                 '-Ipsp/tests/render_stubs', '-Ipsp/src', 'psp/tests/sign_offsets.c',
                 '-lm', '-o', str(exe)], cwd=ROOT, check=True)
             subprocess.run([str(exe), str(assets/'stage2.jgs'), str(assets/'stage2.jvo')], check=True, timeout=60)
+
+    def test_grind_window_depth_layers_in_both_models(self):
+        assets = self.assets()
+        _, objects, batches, vertices, indices = load(assets/'stage6.jgs')
+        if struct.unpack_from('<I', (assets/'stage6.jrs').read_bytes(), 28)[0] != 0xbcc41b89:
+            self.skipTest('This window layout belongs to the 132-texture Grind bank')
+
+        def triangles(batch):
+            vo, io, _, count, _, _ = batches[batch]
+            return vertices[vo+indices[io:io+count].reshape(-1, 3)]
+
+        # These source models put reflective backings in the same object
+        # or a sibling object of the same placement and detail level.
+        for near, far, near_faces, far_faces in (
+            (102, 1112, 2, 2), (417, 1357, 6, 4), (432, 1367, 6, 4),
+            (442, 1374, 8, 8), (449, 1380, 6, 6),
+        ):
+            owners = []
+            for batch, lod, expected in ((near, 0, near_faces), (far, 2, far_faces)):
+                self.assertEqual(batches[batch][4:], (34, 1))
+                obj = next(o for o in objects if o[4] <= batch < o[4]+o[5])
+                self.assertEqual(obj[6]&2, lod)
+                owners.append(obj[7])
+                support = np.concatenate([
+                    triangles(b) for o in objects if o[7] == obj[7] and o[6]&2 == lod
+                    for b in range(o[4], o[4]+o[5])
+                    if batches[b][4] in (21, 22, 23) and not batches[b][5]&1
+                ])
+                proofs = [coverage(t, support) for t in triangles(batch)]
+                facing = [(gap, area) for _, gap, area in proofs if area > .90]
+                self.assertEqual(len(facing), expected, batch)
+                for gap, _ in facing:
+                    self.assertGreater(gap[0], .10)
+                    self.assertLessEqual(gap[1], .5)
+            self.assertEqual(owners[0], owners[1])
 
     def test_grind_optional_city_has_same_proven_decals(self):
         package = os.environ.get('JGR_TEST_FAR_PACKAGE')

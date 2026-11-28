@@ -17,6 +17,8 @@ static int stage_far_batch_eligible(const Stage *s,const StageDrawEntry *e,int t
 {
     if(e->mask || (e->flags&STAGE_DRAW_FAR)!=far || (e->flags&STAGE_DRAW_INSTANCE))return 0;
     const JgsBatch *b=s->batch+e->index;
+    /* Window runs can use different depth offsets on opposite faces of a building. */
+    if(stage_window_batch(s,b))return 0;
     int key=stage_sampler_key(s,b);
     if(!savings_probe_far_texture(!!far,b->flags&JGS_B_NOTEX ? -2:b->tex))return 0;
     return key==texture && b->n_idx && b->n_idx%3==0 &&

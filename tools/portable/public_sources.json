@@ -1125,9 +1125,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "78d6744b31889991d8df247e33d7bdc08d41d213acd980ca0b711bf27882b4aa",
+      "sha256": "bf4a195bdd4503df162bd53b2ecb209a9c8277be7a3deb85dd5a8d539a77a51a",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 132367
+      "bytes": 135859
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1513,8 +1513,8 @@
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 3707,
-      "sha256": "7cd41ec11d13f26b2d1561df31829996fd8ce62820305308c5eca3c5901f414b",
+      "bytes": 6940,
+      "sha256": "96d7090bb70b7ccaa36b18b0fab01b70027962740faeb1da38fe6d3bcb4f047e",
       "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
     },
     {
@@ -2312,9 +2312,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "5a3b06c7e30716d2e9a19fbea1f062d16dcfce013a90c6f052d581d70d4fabb5",
+      "sha256": "f6d6d43139590b3354f8c5d8338549f55a6455afed825c2a1da8c2245373fc31",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 319916
+      "bytes": 319917
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2591,7 +2591,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "7582e0cd8f025e9f8aafecbe30035b7fc05bb9a18690be192983f30a80229bd5",
+      "sha256": "35e226c2817467c1a1f5343cefd833122e6ce064a51631cf44792b6697192304",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 538696
     },
