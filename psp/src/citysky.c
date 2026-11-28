@@ -120,3 +120,13 @@ void citysky_draw(CitySky *sky,const float eye[3],const float planes[6][4],float
     fps_profile_geometry(FPS_GEOMETRY_SKY,sky->models.drawn_tris-before);
 #endif
 }
+#if JGR_GRIND_VIEW_TRIALS
+static int depth_masked;
+int citysky_depth_masked(void){return depth_masked;}
+void citysky_draw_masked(CitySky *sky,const float eye[3],const float planes[6][4])
+{
+    depth_masked=1;
+    citysky_draw(sky,eye,planes,0.f);
+    depth_masked=0;
+}
+#endif

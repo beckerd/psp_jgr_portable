@@ -1,6 +1,9 @@
 #define JGR_GRIND_BOUNDS_NO_MAIN 1
 #include "grind_signs_bounds.c"
 static unsigned cases,work[4],lift_skin[3];
+static CharMaterialBounds *lift_boxes;
+static GrindLiftBounds lift_bound;
+static unsigned enclosed_vertices;
 static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose *pose,
     int bind,unsigned frame,const float planes[6][4],CharMaterialInstance *instance,const CharLight *lift_light)
 {
@@ -8,9 +11,10 @@ static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose
     for(unsigned mode=0;mode<3;mode++) {
         float copied[6][4];memcpy(copied,planes,sizeof copied);
         record_reset();chars_frame_begin();chars_world_frustum(copied);
+        int visible=!pose || !mode || grind_lift_pose_visible(c,ci,root,pose,frame,instance,lift_boxes,&lift_bound);
         chars_material_instance_scope(mode?instance:NULL,frame);
         unsigned before=cpu_skin_vertices;
-        for(unsigned pass=0;pass<2;pass++) {
+        for(unsigned pass=0;visible && pass<2;pass++) {
             if(pose && mode) {
                 grind_lift_draw_cached(c,ci,root,pose,frame,instance,lift_light,pass,copied);
                 assert(!scene_light[0] && !scene_light[1]);
@@ -27,6 +31,27 @@ static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose
         chars_material_instance_scope(NULL,0);chars_world_frustum(NULL);chars_frame_end();
         if(!mode){expected=draw_hash;triangles=draw_triangles;}
         else if(draw_hash!=expected || draw_triangles!=triangles){fprintf(stderr,"instance mismatch model=%u frame=%u mode=%u case=%u\n",ci,frame,mode,cases);abort();}
+    }
+    if(pose) {
+        assert(lift_bound.box.valid);
+        const JgcChar *ch=c->chars+ci;
+        for(unsigned i=0;i<ch->nbones;i++) {
+            const JgcBone *b=c->bones+ch->bone0+i;
+            for(unsigned j=b->batch0;j<b->batch0+b->nbatch;j++){
+                const JgcBatch *batch=c->batch+j;
+                const unsigned char *v=chars_batch_vertices(c,batch);
+                for(unsigned k=0;k<batch->n_vert;k++,v+=c->vert_stride) {
+                    const SkinVert *vertex=(const void *)v;
+                    const float *m=instance->matrices[vertex->bone];
+                    for(unsigned axis=0;axis<3;axis++){
+                        const float *r=m+axis*4;
+                        double x=(double)r[0]*vertex->x+(double)r[1]*vertex->y+(double)r[2]*vertex->z+r[3];
+                        assert(x>=lift_bound.box.low[axis] && x<=lift_bound.box.high[axis]);
+                    }
+                    enclosed_vertices++;
+                }
+            }
+        }
     }
     cases++;
 }
@@ -77,7 +102,7 @@ int main(int argc,char **argv)
 {
     assert(argc==8 && !chars_material_instance_create(0) && !chars_material_instance_create(CHAR_RENDER_MAX_BONES+1));
     allocation_fails=1;assert(!chars_material_instance_create(6));allocation_fails=0;
-    GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);load(&h->models,argv[3]);
+    GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);load(&h->models,argv[3]);lift_boxes=chars_material_bounds_create(&h->models);assert(lift_boxes);
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);char *slash=strrchr(dir,'/');assert(slash);*slash=0;
     assert(!chdir(dir) && !grind_signs_load(h));grind_signs_restore_light_rgb(h);grind_signs_prepare(h);
     check_skater_light(h,argv[4],argv[5],16);
@@ -128,11 +153,13 @@ int main(int argc,char **argv)
                     }
                 }
             }
+            if(view==2){root[0]=0;root[2]=-1;root[3]=144;root[8]=1;root[10]=0;root[11]=139;}
             camera_planes(eye,view*1.4f+3.14159265f,0,planes);check_instance(&h->models,lod,root,poses,0,frame,planes,p,&h->sign_normal);
         }
     }
     assert(lift_skin[2]<lift_skin[0]/4);printf("Lift cache checks: reference=%u first_pass=%u repeated_pose=%u CPU vertices\n",lift_skin[0],lift_skin[1],lift_skin[2]);
+    printf("Tight lift box enclosed %u posed vertices across both detail levels and all 226 frames\n",enclosed_vertices);
     finish_instance(p);assert(work[0] && work[1]>work[0] && work[2] && work[3]);
     printf("Grind instance checks passed: %u sign/lift/LOD/pose/camera cases, exact triangles/attributes/state; builds=%u hierarchy_reuse=%u visibility_reuse=%u guard_reuse=%u\n",cases,work[0],work[1],work[2],work[3]);
-    free(h->sign_keys);free(h->sign_bounds);free(h->sign_models.base);free(h->models.base);free(h);return 0;
+    free(lift_boxes);free(h->sign_keys);free(h->sign_bounds);free(h->sign_models.base);free(h->models.base);free(h);return 0;
 }

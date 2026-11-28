@@ -1,3 +1,4 @@
+#include "ge_mip_image.h"
 /* NPC-only visual detail. Original meshes, poses and textures remain resident.
    Small swizzled images are prepared during loading, never during a draw.
    Pages are immutable until their bank is freed after gfx_wait_idle(). */
@@ -48,7 +49,7 @@ static unsigned lod_swizzled(unsigned x,unsigned y,unsigned width)
 static void prepare_lod_texture(Chars *c,unsigned texture)
 {
     const JgcTex *t=c->tex+texture;
-    if(t->w<=32 || t->h<=16)return;
+    if(t->mip_layout || t->w<=32 || t->h<=16)return;
     LodTexture *slot=lod_texture_slot(c,texture);
     if(!slot || slot->bank)return;
     unsigned w=t->w/2,h=t->h/2;
@@ -109,6 +110,19 @@ void chars_prepare_lod(Chars *c,int model)
 static void lod_bind_image(Chars *c,unsigned texture)
 {
     const JgcTex *t=c->tex+texture;
+    if(t->mip_layout) {
+        const unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
+        unsigned last=t->mip_layout&15;
+        if(t->mip_layout&MODEL_MIP_INDEXED)
+            sceGuClutLoad((t->off_pix-t->off_clut)/32,chars_texture_address(c,t,t->off_clut));
+        for(unsigned l=0;l<=last;l++){
+            unsigned w=t->w>>l,stride=model_mip_image_stride(w,t->mip_layout);
+            if(l==last)sceGuTexImage(l,w,w,stride,pixels);
+            else ge_mip_image(l,w,w,stride,pixels);
+            pixels+=model_mip_image_bytes(w,t->mip_layout);
+        }
+        return;
+    }
     LodTexture *mip=lod_level ? lod_texture_slot(c,texture):NULL;
     if(mip && mip->bank==c) {
         sceGuClutLoad(mip->clut_blocks,chars_texture_address(c,t,t->off_clut));

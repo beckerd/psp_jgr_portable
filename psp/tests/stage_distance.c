@@ -179,6 +179,55 @@ static void check_shibuya_task_views(Stage *s)
         assert(!source_render.choice[i]);
     }
 }
+static void grind_building_depth(Stage *s)
+{
+    const StageBuildingDepth *d=source_render.building_depth;
+    if(!d)return; /* Legacy JRS1 banks have no original node centers. */
+    assert(d->near_count==452 && d->far_count==344);
+    const float forward[3]={0,1,0};
+    for(unsigned far=0;far<=1;far++){
+        const JgsObj *mesh=s->obj+(far?source_render.h->near_objects:0);
+        const float *center=d->center[far?d->near_count:0];
+        /* The first skyline mesh has a very different JGS vertex mean.
+           Camera-forward Y also proves this is not radial or horizontal. */
+        assert(fabsf(center[1]-mesh->cy)>100.f);
+        float eye[3]={center[0]+10000.f,center[1]-3000.f,center[2]};
+        stage_set_source_rendering(0,far,1);
+        stage_render_view(s,eye,forward,1.f,NULL);stage_render_prepare(s);
+        assert(stage_building_z(center,eye,forward)==3000.f && stage_render_object(s,mesh));
+        eye[1]-=.5f;
+        stage_render_view(s,eye,forward,1.f,NULL);stage_render_prepare(s);
+        assert(source_render.check_building_depth && !stage_render_object(s,mesh));
+        stage_set_source_rendering(0,far,0);stage_render_prepare(s);
+        assert(stage_render_object(s,mesh));
+        stage_set_source_rendering(0,far,1);eye[1]+=1.f;
+        stage_render_view(s,eye,forward,1.f,NULL);stage_render_prepare(s);
+        assert(stage_render_object(s,mesh));
+        eye[1]+=7000.f;
+        stage_render_view(s,eye,forward,1.f,NULL);stage_render_prepare(s);
+        assert(!source_render.check_building_depth && stage_render_object(s,mesh));
+        stage_render_view(s,eye,(float[3]){0},1.f,NULL);
+        assert(!source_render.check_building_depth);
+    }
+    /* A distant camera must leave ordinary street fixtures alone. */
+    stage_set_source_rendering(0,0,1);
+    stage_render_view(s,(float[3]){0,-9000,0},forward,1.f,NULL);stage_render_prepare(s);
+    assert(source_render.check_building_depth && stage_render_object(s,s->obj+d->near_count));
+    stage_set_source_rendering(1,1,1);
+    /* Move beyond the normal playable cameras. Render the sector-zero
+       skyline through both the compact list and full traversal paths. */
+    float eye[3]={d->center[0][0],d->center[0][1],d->center[0][2]-3200.f};
+    float clip[16],planes[6][4],look[3];camera(eye,0,clip,planes,look);
+    stage_render_sector(s,0);stage_render_view(s,eye,look,1.f/1.3f,NULL);
+    assert(source_render.check_building_depth);stage_draw_distance(s,0);
+    for(int list=0;list<=1;list++){
+        source_render.check_building_depth=0;stage_prepared_forget();render(s,planes,clip,list);
+        unsigned before=draw_triangles;
+        source_render.check_building_depth=1;stage_prepared_forget();render(s,planes,clip,list);
+        assert(draw_triangles<before);
+        printf("Grind skyline depth check: visible_list=%d triangles=%u->%u\n",list,before,draw_triangles);
+    }
+}
 static void real_stage(const char *path)
 {
     Stage s={0};load(&s,path);s.sky_explicit=1;
@@ -192,11 +241,13 @@ static void real_stage(const char *path)
         }
     }
     if(source_render.h->stage==6){
+        grind_building_depth(&s);
         /* Looking north from the recorded rooftop eye sees the always-
            admitted sector-zero skyline beyond the generic city limit. */
         const float eye[3]={7.86035f,283.f,-53.82643f};
         float clip[16],planes[6][4],forward[3];camera(eye,0.f,clip,planes,forward);
         stage_render_sector(&s,58);stage_render_view(&s,eye,forward,1.f/1.3f,NULL);
+        assert(!source_render.check_building_depth);
         stage_draw_distance(&s,1500.f);render(&s,planes,clip,1);
         unsigned chopped=draw_triangles;
         stage_draw_distance(&s,stage_gameplay_forward_limit(6));render(&s,planes,clip,1);

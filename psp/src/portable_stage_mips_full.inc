@@ -1,4 +1,4 @@
-/* JGM3 prepares complete, GE-ready chains down to 8 pixels. The base image
+/* JGM3 prepares authored levels up to the GE's eight image slots. The base image
  * keeps its exact decoded colours. Reuse its palette colours, then spend
  * spare entries on authored mip colours with the largest weighted error.
  * Alpha must match exactly; RGB retains the existing 12/255 RMSE ceiling
@@ -23,21 +23,37 @@ static unsigned mip_full_nearest(uint32_t color,const uint32_t *palette,unsigned
 }
 static unsigned mip_full_at(unsigned x,unsigned y,unsigned stride,unsigned bytes)
 {unsigned bx=x*bytes;return (y/8)*stride*bytes*8+(bx/16)*128+(y%8)*16+bx%16;}
+static unsigned mip_full_levels(unsigned width)
+{
+    unsigned levels=0;
+    while(width>1 && levels<7){width/=2;levels++;}
+    return levels;
+}
 static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsigned char *base,MipTexture *t)
 {
     MIP_COUNT(lower_candidates);
-    unsigned levels=0,total=0;for(unsigned w=t->width/2;w>=8;w/=2){levels++;total+=w*w;}
-    uint32_t *rgba=malloc(total*4),*sorted=malloc(total*4);MipFullColor *colors=calloc(total,sizeof *colors);
+    unsigned levels=mip_full_levels(t->width),total=0,upper=0;
+    for(unsigned l=1;l<=levels;l++){
+        unsigned w=t->width>>l;total+=w*w;
+        if(w>=8)upper=total;
+    }
+    uint32_t *rgba=malloc(total*4),*sorted=malloc(total*4);MipFullColor *colors=calloc(upper,sizeof *colors);
     unsigned char *encoded=NULL;int result=-1;unsigned at=0;
     if(!rgba || !sorted || !colors)goto done;
+    /* Full authored levels in DMA-aligned twiddled PVRTs follow four extra
+       padding bytes. Keep the legacy base fingerprint decoder unchanged. */
+    unsigned pad=s->df==0x12 ? 4:0;
+    if(s->bytes<pad)goto done;
     for(unsigned l=1;l<=levels;l++) {
-        unsigned w=t->width>>l;unsigned char *p=mip_decode(raw,s->bytes,s->pf,s->df,s->width,w);
+        unsigned w=t->width>>l;unsigned char *p=mip_decode(raw+pad,s->bytes-pad,s->pf,s->df,s->width,w);
         if(!p)goto done;
         for(unsigned j=0;j<w*w;j++)rgba[at++]=der_word(p+j*4);
         free(p);
     }
-    memcpy(sorted,rgba,total*4);qsort(sorted,total,4,mip_full_compare);
-    unsigned count=0;for(unsigned j=0;j<total;j++) {
+    /* Freeze the existing 8x8-and-larger palette before adding far colours.
+       A distant texel must never change the colour seen at a closer distance. */
+    memcpy(sorted,rgba,upper*4);qsort(sorted,upper,4,mip_full_compare);
+    unsigned count=0;for(unsigned j=0;j<upper;j++) {
         if(!count || colors[count-1].rgba!=sorted[j])colors[count++].rgba=sorted[j];
         colors[count-1].count++;
     }
@@ -61,8 +77,8 @@ static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsi
      * colour. Reuse the sorting buffer for per-pixel indices during encoding. */
     uint32_t *indices=sorted;
     unsigned direct=0;at=0;
-    for(unsigned l=1;l<=levels;l++) {
-        unsigned w=t->width>>l;uint64_t error=0;
+    for(unsigned w=t->width/2;w>=8;w/=2) {
+        uint64_t error=0;
         for(unsigned j=0;j<w*w;j++) {
             uint32_t color=rgba[at];
             unsigned lo=0,hi=count;
@@ -74,6 +90,19 @@ static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsi
             indices[at++]=match->index;
             if((palette[match->index]>>24)!=(color>>24))direct=1;
             error+=match->error;
+        }
+        if(error>144ull*w*w*3)direct=1;
+    }
+    unsigned upper_direct=direct;
+    for(unsigned w=4;at<total;w/=2) {
+        uint64_t error=0;
+        for(unsigned j=0;j<w*w;j++){
+            uint32_t color=rgba[at];unsigned distance;
+            unsigned index=mip_full_nearest(color,palette,np,&distance);
+            if(distance && np<256){index=np++;palette[index]=color;distance=0;}
+            indices[at++]=index;
+            if((palette[index]>>24)!=(color>>24))direct=1;
+            error+=distance;
         }
         if(error>144ull*w*w*3)direct=1;
     }
@@ -91,7 +120,7 @@ static int mip_full_lower(const unsigned char *raw,const MipSource *s,const unsi
         unsigned w=t->width>>l,stride=stage_texture_stride(w,layout.packed4);
         for(unsigned y=0;y<w;y++)for(unsigned x=0;x<w;x++) {
             unsigned dst=offset+mip_full_at(x,y,stride,bpp);
-            if(direct)der_encode(encoded+dst,rgba[at]);
+            if(direct)der_encode(encoded+dst,at<upper && !upper_direct ? palette[indices[at]]:rgba[at]);
             else encoded[dst]=(unsigned char)indices[at];
             at++;
         }

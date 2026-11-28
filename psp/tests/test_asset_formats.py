@@ -193,14 +193,22 @@ int check_visibility(const char *path){
                 else:continue
                 if magic.startswith((b'JGC',b'JGS')):
                     stream.seek(offset);table=stream.read(count*16)
-                    # Both model formats bind swizzled T8 and a 256-entry RGBA CLUT.
-                    # An inflated row stride can run into another texture inside the bank.
+                    # Check complete GE image spans, including tile padding on tiny mips.
                     spans=set()
                     for i in range(count):
-                        w,h,_,_,clut,pixels=struct.unpack_from('<4H2I',table,i*16)
+                        w,h,_,layout,clut,pixels=struct.unpack_from('<4H2I',table,i*16)
                         dimensions.append((w,h))
-                        self.assertTrue(w>=16 and h>=8,(path.name,i,w,h))
                         self.assertEqual((clut|pixels)&15,0,(path.name,i))
+                        if layout and magic.startswith(b'JGC'):
+                            self.assertIn(layout>>4,(1,2,3))
+                            self.assertEqual(w,h)
+                            self.assertGreaterEqual(w,8)
+                            self.assertEqual(layout&15,min(7,w.bit_length()-1))
+                            self.assertEqual(clut,pixels)
+                            size=sum(2*max(8,w>>l)**2 for l in range((layout&15)+1))
+                            spans.add((pixels,pixels+size))
+                            continue
+                        self.assertTrue(w>=16 and h>=8,(path.name,i,w,h))
                         self.assertLessEqual(clut+1024,pixels,(path.name,i))
                         spans.update(((clut,clut+1024),(pixels,pixels+w*h)))
                     previous_end=offset+len(table)

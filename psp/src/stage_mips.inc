@@ -1,6 +1,7 @@
+#include "ge_mip_image.h"
 /* Authored city mips. JGM2 packs base and lower images losslessly into one
    allocation per texture, pinned in VRAM when useful and otherwise in RAM.
-   JGM3 stores complete prepared chains (including alpha) down to 8 pixels.
+   JGM3 stores prepared chains, including alpha and swizzled sub-tile levels.
    JGM1/2 remain readable for existing optional sidecars. */
 #define STAGE_MIP_BYTES (2u*1024u*1024u)
 #define STAGE_MIP_SLOTS STAGE_TEXTURE_CACHE_SLOTS
@@ -29,7 +30,7 @@ static struct {
     unsigned grind_window_bank,grind_window_selected;
     unsigned short slot[STAGE_TEXTURE_CACHE_SLOTS];
     unsigned char levels[STAGE_MIP_SLOTS];
-    const unsigned char *pixels[STAGE_MIP_SLOTS][5];
+    const unsigned char *lower[STAGE_MIP_SLOTS]; /* contiguous swizzled levels */
     StageAwningMips *awning;
 } stage_mips;
 static int stage_mipmaps_enabled=1;
@@ -74,8 +75,7 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
             if(p->palette_bytes>1024 || (p->palette_bytes&31) || p->packed4>(prepared ? 2:1) ||
                (p->packed4==2 ? (p->palette_bytes!=0 || !p->levels):!p->palette_bytes) ||
                (p->packed4==1 && p->palette_bytes!=64) ||
-               (prepared ? p->levels>5:(p->levels && p->levels!=2)) ||
-               (p->levels && ((t->w>>p->levels)<8 || (t->h>>p->levels)<8)) ||
+               (prepared ? p->levels>7:(p->levels && (p->levels!=2 || t->w<64 || t->h<32))) ||
                t->w<16 || t->h<8 || t->w>512 || t->h>512 || (t->w&(t->w-1)) || (t->h&(t->h-1)))goto invalid;
         }
     }
@@ -86,12 +86,15 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
         const StageMipRecord *r=plan->record+i;
         if(r->texture>=s->h->n_tex || r->texture>=STAGE_TEXTURE_CACHE_SLOTS || seen[r->texture] ||
            (compact && (layout[r->texture].levels!=r->levels || layout[r->texture].base_key!=r->base_key)) ||
-           (prepared ? (!r->levels || r->levels>5):r->levels!=2) || r->reserved || r->w<(prepared ? 32:64) || r->h<32 || r->w>512 || r->h>512 ||
+           (prepared ? !r->levels:r->levels!=2) || r->reserved || r->w<(prepared ? 32:64) || r->h<32 || r->w>512 || r->h>512 ||
            (r->w&(r->w-1)) || (r->h&(r->h-1)))goto invalid;
         const JgsTex *t=s->tex+r->texture;
         if(prepared) {
+            /* Older JGM3 writers stop at 8x8. Full chains stop at 1x1
+               or the GE's seventh lower level, whichever comes first. */
+            unsigned last=r->w>>r->levels;
             if(t->w!=r->w || t->h!=r->h || t->off_pix!=t->off_clut+1024 ||
-               (r->w>>r->levels)!=8 || (r->h>>r->levels)!=8 ||
+               r->w!=r->h || !last || (last!=8 && last!=1 && r->levels!=7) ||
                r->offset[0]!=used || r->offset[1] || r->bytes[1] ||
                r->bytes[0]!=stage_texture_storage(layout+r->texture,r->w,r->h) ||
                used>h[4] || r->bytes[0]>h[4]-used)goto invalid;
@@ -114,7 +117,7 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     }
     stage_mips.owner=s;
     stage_mips.grind_window_bank=prepared && h[1]==0xb5fff677u && h[2]==130 &&
-        layout[52].base_key==0x95f684c9u && layout[52].levels==4;
+        layout[52].base_key==0x95f684c9u && layout[52].levels;
     return;
 invalid:
     free(layout);free(plan->record);plan->record=NULL;
@@ -140,7 +143,7 @@ static void stage_mip_load_texture(StageMipPlan *plan,unsigned texture,
             at+=chunk;
         }
         stage_mips.slot[texture]=(unsigned short)(i+1);stage_mips.levels[i]=2;
-        for(unsigned level=0;level<2;level++)stage_mips.pixels[i][level]=plan->memory+r->offset[level];
+        stage_mips.lower[i]=plan->memory+r->offset[0];
         stage_mips.count++;stage_mips.bytes+=total;
         return;
     }
@@ -163,7 +166,6 @@ static void stage_prepare_benten_awning(Stage *s)
     memset(m->clut,0,sizeof m->clut);
     memcpy(m->clut,palette,17*4);
     unsigned used=17,offset=0;
-    const unsigned char *levels[5];
     /* This bank has at most 262 authored slots. Its last directory slot
        is free, so all draw and cache paths can treat this as a regular mip. */
     const unsigned index=STAGE_MIP_SLOTS-1;
@@ -189,12 +191,11 @@ static void stage_prepare_benten_awning(Stage *s)
             }
             image[y*16+x]=(unsigned char)index;
         }
-        levels[level-1]=image;
         offset+=bytes;
     }
     stage_mips.owner=s;
     stage_mips.awning=m;
-    memcpy(stage_mips.pixels[index],levels,sizeof levels);
+    stage_mips.lower[index]=m->lower;
     stage_mips.slot[texture]=(unsigned short)(index+1);
     stage_mips.levels[index]=5;
     stage_mips.count++;
@@ -229,6 +230,12 @@ static void stage_mip_state(Stage *s,unsigned texture,const unsigned char **clut
     sceGuTexFilter(filter,GU_LINEAR);
     if(slot) {
         const JgsTex *t=s->tex+texture;
-        for(unsigned level=1;level<=levels;level++)sceGuTexImage(level,t->w>>level,t->h>>level,stage_texture_stride(t->w>>level,packed4),stage_mips.pixels[slot-1][level-1]);
+        const unsigned char *pixels=stage_mips.lower[slot-1];
+        for(unsigned level=1;level<=levels;level++) {
+            unsigned w=t->w>>level,h=t->h>>level;
+            /* bind_tex sets the base image and flushes after all lower levels. */
+            ge_mip_image(level,w,h,stage_texture_stride(w,packed4),pixels);
+            pixels+=stage_texture_image_bytes(w,h,packed4);
+        }
     }
 }

@@ -86,7 +86,7 @@ typedef struct {
     unsigned first_baked_bone; /* a mixed tree may contain an unlit vehicle before its rider */
     FILE *lighting; /* optional caller-owned raw PLT record stream. */
 } JgrJgcCharacter;
-typedef struct {unsigned width,height,flags;uint32_t clut,pixels;} JgrJgcTexture;
+typedef struct {unsigned width,height,flags;uint32_t clut,pixels;unsigned mip_layout;} JgrJgcTexture;
 typedef int (*JgrJgcTextureEmit)(unsigned source_index,FILE *pixels,
                                 JgrJgcTexture *record,void *user);
 /* Ten empty caller-owned seekable temporary streams: chars, bones, batches,

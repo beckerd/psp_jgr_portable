@@ -54,8 +54,10 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
             record_bytes(&gu.mipstride[level],sizeof gu.mipstride[level]);
             record_bytes(&gu.miptexture[level],sizeof gu.miptexture[level]);
         }
-        record_bytes(gu_clut_mode,sizeof gu_clut_mode);record_bytes(&gu_clut,sizeof gu_clut);
-        record_bytes(&gu_clut_blocks,sizeof gu_clut_blocks);
+        if(gu.texmode==GU_PSM_T8 || gu.texmode==GU_PSM_T4){
+            record_bytes(gu_clut_mode,sizeof gu_clut_mode);record_bytes(&gu_clut,sizeof gu_clut);
+            record_bytes(&gu_clut_blocks,sizeof gu_clut_blocks);
+        }
     }
     record_bytes(gu_matrices,sizeof gu_matrices);
     unsigned stride=24,weight=(format>>9)&3;

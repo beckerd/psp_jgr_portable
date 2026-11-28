@@ -79,7 +79,7 @@ int jgr_grind_signs(JgrDisc *d,FILE *out)
  for(unsigned i=0;i<GRIND_SIGN_TYPES;i++){
   GrindSignType *t=types+i;memset(t,0,sizeof *t);t->type=sign_types[i];t->near_model=models++;t->far_model=t->near_model;t->uv_texture=UINT32_MAX;
   unsigned descriptor=sign_uv_pointer(t->type);
-  if(!descriptor || t->type==12 || t->type==17 || t->type==32)t->far_model=models++;
+  if(!descriptor)t->far_model=models++;
   for(unsigned lod=0;lod<(t->near_model==t->far_model?1u:2u);lod++){
    unsigned list,count;if(get(d,&exe,EB,(lod?0x8c20b52c:0x8c20b40c)+t->type*4,&list) || sign_mapping(d,&exe,list,map,&count))goto done;
    /* keep-textures=mapped in grind_signs.jgc retains this exact union;

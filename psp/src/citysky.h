@@ -24,6 +24,12 @@ void citysky_sector(CitySky *,int sector);
 void citysky_camera(CitySky *,const Zones *,const float eye[3],
                     const float *event_forward,const float *handoff);
 void citysky_draw(CitySky *,const float eye[3],const float planes[6][4],float dt);
+#if JGR_GRIND_VIEW_TRIALS
+void citysky_draw_masked(CitySky *,const float eye[3],const float planes[6][4]);
+int citysky_depth_masked(void);
+#else
+static inline int citysky_depth_masked(void){return 0;}
+#endif
 /* Prepare the exact upcoming camera asynchronously; draw never waits. */
 void citysky_begin(CitySky *,const float eye[3],const float planes[6][4]);
 void citysky_step(CitySky *,float dt);

@@ -149,13 +149,15 @@ typedef struct {
 typedef struct PreparedTexture PreparedTexture;
 typedef struct {
     JgrJgcBuild *build;PreparedTexture *prepared;
-    JgrDisc *disc;TextureBank *banks;unsigned count,total,white,sector_tail,legacy,axis_cap;
+    JgrDisc *disc;TextureBank *banks;unsigned count,total,white,sector_tail,legacy,axis_cap,authored_mips;
     uint16_t *caps;unsigned char *used_caps;
     unsigned stage;JgrDiscFile exe;unsigned char *code;
 } Textures;
 static uint32_t word(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static unsigned half(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
+static int source_mip_type(unsigned type)
+{return type==2 || type==4 || type==0x11 || type==0x12;}
 /* These bytes are regenerated from the current open disc. Destination stream
  * offsets are deliberately absent: a hit must relocate its palette/pixels. */
 #define TEXTURE_CACHE_BYTES (512u*1024u)
@@ -230,7 +232,7 @@ static int texture_cache_write(FILE *out,JgrJgcTexture *record,const TextureKey 
 {
     long at=ftell(out);if(at<0 || (unsigned long)at>0x7fffff00UL)return -1;
     while(at&15){if(fputc(0,out)==EOF)return -1;at++;}
-    record->width=key->width;record->height=key->height;record->flags=flags;
+    record->width=key->width;record->height=key->height;record->flags=flags;record->mip_layout=0;
     record->clut=(uint32_t)at;record->pixels=(uint32_t)at+1024;
     unsigned bytes=1024+key->width*key->height;
     return fwrite(data,1,bytes,out)==bytes?0:-1;
@@ -380,7 +382,9 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
     if(!plan || bytes<32 || bytes>MAX_BLOCK || offset>UINT32_MAX-bytes || (saved=ftell(plan))<0)return -1;
     if(read_plan(plan,offset,header,32) || memcmp(header,"JGRJGC1\0",8) || word(header+8)!=1 || word(header+12)!=ROW_BYTES || word(header+28))goto done;
     unsigned count=word(header+16),cap=word(header+20),flags=word(header+24);
-    if(!count || count>4096 || count>(bytes-32)/ROW_BYTES || cap<16 || cap>512 || (cap&(cap-1)) || (flags&~65534u) || (flags&24u)==24u)goto done;
+    if(!count || count>4096 || count>(bytes-32)/ROW_BYTES || cap<16 || cap>512 || (cap&(cap-1)) || (flags&~262142u) || (flags&24u)==24u)goto done;
+    if((flags&131072u) && !(flags&65536u))goto done;
+    if((flags&65536u) && (flags&(4u|24u|32768u|16384u)))goto done;
     if((flags&14336u) && (count!=1 || ((flags&14336u)&((flags&14336u)-1))))goto done;
     uint32_t tail=32+count*ROW_BYTES;
     for(unsigned i=0;i<count;i++){
@@ -599,11 +603,24 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
-    CachedTexture *cached=texture_cache_find(all->disc,&key);
+    int authored=all->authored_mips && source_mip_type(key.type);
+    CachedTexture *cached=authored ? NULL:texture_cache_find(all->disc,&key);
     if(cached){MODEL_STATISTICS(model_statistics.cache_hits++);return texture_cache_write(pixels,record,&key,cached->data,cached->flags);}
     while(jgr_scratch_heap_available()<TEXTURE_CACHE_HEADROOM+size+sw*sh*4 && texture_cache_evict()){}
     unsigned char *raw=malloc(size?size:1),*rgba=NULL;int result=-1;if(!raw)return -1;
     if(jgr_disc_read(all->disc,&b->source,payload_at,raw,size))goto done;
+    if(authored){
+        /* Exact PVR colors and square logical extents, including 8x8 signs.
+           Ordinary base-image caches contain indexed pixels only. */
+        long pos=ftell(pixels);
+        if(sw!=sh || pos<0 || (unsigned long)pos>0x7fffff00UL || (pos&15))goto done;
+        record->width=record->height=sw<cap ? sw:cap;
+        record->clut=record->pixels=(uint32_t)pos;
+        unsigned palette_bytes=0;
+        result=jgr_pvr_model_mips(raw,size,key.format,key.type,sw,record->width,all->authored_mips&2,pixels,&record->mip_layout,&record->flags,&palette_bytes);
+        record->pixels+=palette_bytes;
+        goto done;
+    }
     uint32_t raw_crc=texture_disk.file?texture_raw_crc(raw,size):0;
     unsigned cached_flags=0;unsigned char *reused=texture_disk_find(all->disc,&key,raw,raw_crc,&cached_flags);
     if(reused) {
@@ -664,6 +681,7 @@ static PreparedTexture *prepare_texture_impl(Textures *all,unsigned index)
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
+    if(all->authored_mips && source_mip_type(key.type))return NULL;
     if(texture_cache_find(all->disc,&key))return NULL;
     /* Resampler can own source, destination, horizontal intermediate and taps
      * simultaneously. A conservative bound avoids crowding normal allocation. */
@@ -791,6 +809,7 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
     model_step("allocate texture banks",0);
     if(lighting_output && (lighting_output==output || word(header+24)!=16384)){errno=EINVAL;model_failure(errno);return -1;}
     textures.banks=calloc(MAX_BANKS,sizeof *textures.banks);if(!textures.banks){model_failure(errno);return -1;}textures.white=!!(word(header+24)&4);textures.sector_tail=!!(word(header+24)&32);textures.legacy=!!(word(header+24)&128);textures.axis_cap=!!(word(header+24)&32768);
+    textures.authored_mips=(word(header+24)>>16)&3u;
     textures.caps=calloc(MAX_TEXTURES,sizeof *textures.caps);textures.used_caps=calloc(MAX_TEXTURES,1);
     MODEL_STATISTICS(model_statistics.jobs++);
     if(!textures.caps || !textures.used_caps)goto done;

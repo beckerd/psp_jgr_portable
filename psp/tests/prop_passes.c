@@ -128,7 +128,7 @@ int main(int argc,char **argv)
     /* Sampler changes between mipmapped/untextured/ordinary strips survive
        shared bindings, including repeated use of the same texture. */
     stage_mips.owner=&s;stage_mips.slot[0]=1;
-    stage_mips.pixels[0][0]=pixels;stage_mips.pixels[0][1]=pixels+512;check(&s);
+    stage_mips.lower[0]=pixels;stage_mips.levels[0]=2;check(&s);
     memset(&stage_mips,0,sizeof stage_mips);
     /* The cache precedes JRS binding: tex59 can switch from alpha to opaque. */
     StageRenderHeader header={.stage=2,.key=KOGANE_TUNNEL_STAGE_KEY};

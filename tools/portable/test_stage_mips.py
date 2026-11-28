@@ -104,27 +104,56 @@ int main(void){
   int good=-1;assert(!mip_quantize(repeated,16,tied,indexed,&good));assert(good==(shade==12));
   for(unsigned i=0;i<sizeof indexed;i++)assert(indexed[i]==2);
  }
- /* Full chains preserve the base and authored alpha, including a padded
-  * 8x8 T8 image; a full palette with incompatible alpha uses exact RGBA. */
+ /* The one-pixel VQ level selects the bottom-right texel, distinct from all
+  * three other corners. The following 2x2 level has its own index. */
+ unsigned char vq[2050]={0};vq[2048]=1;vq[2049]=2;
+ vq[14]=0x00;vq[15]=0xf8;vq[16]=0x1f;
+ unsigned char *one=mip_decode(vq,sizeof vq,1,4,128,1),*two=mip_decode(vq,sizeof vq,1,4,128,2);
+ assert(one&&two&&one[0]==255&&one[2]==0&&two[0]==0&&two[2]==255);free(one);free(two);
+ assert(!mip_decode(vq,2048,1,4,128,1));
+ /* Every lower image occupies whole swizzle tiles, even at 1x1. */
  unsigned char fullbase[2048]={0};fullbase[3]=255;
  memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;source.pf=2;source_image(raw,sizeof raw,0x8f00);
- assert(!mip_lower(raw,&source,fullbase,&t));assert(t.matched&&t.quality&&t.layout.levels==2&&!t.layout.packed4);
- assert(t.layout.palette_bytes==32&&t.cost==32+1024+256+128);
+ assert(mip_full_levels(256)==7&&mip_full_levels(128)==7&&mip_full_levels(64)==6);
+ assert(!mip_lower(raw,&source,fullbase,&t));assert(t.matched&&t.quality&&t.layout.levels==5&&!t.layout.packed4);
+ assert(t.layout.palette_bytes==32&&t.cost==32+1024+256+4*128);
  for(unsigned i=0;i<1024;i++)assert(!memcmp(t.lower+t.lower[32+i]*4,fullbase,4));
  unsigned end=32+1024+256;
- for(unsigned y=0;y<8;y++)for(unsigned x=0;x<8;x++) {
-  unsigned index=t.lower[end+y*16+x];assert(t.lower[4*index]==255&&t.lower[4*index+3]==136);
+ for(unsigned w=8;w;w/=2,end+=128)for(unsigned y=0;y<8;y++)for(unsigned x=0;x<16;x++) {
+  unsigned index=t.lower[end+y*16+x];
+  if(x<w && y<w)assert(t.lower[4*index]==255&&t.lower[4*index+3]==136);else assert(!index);
  }
- assert(!mip_lower(raw,&source,fullbase,&t)&&!t.ambiguous);free(t.lower);
+ assert(!mip_lower(raw,&source,fullbase,&t)&&!t.ambiguous);
+ raw[2]=0x0f; /* Only the 1x1 image differs between these two aliases. */
+ assert(!mip_lower(raw,&source,fullbase,&t)&&t.ambiguous);free(t.lower);
+ raw[2]=0;
  for(unsigned i=0;i<256;i++){fullbase[i*4]=(unsigned char)i;fullbase[i*4+3]=255;}
  for(unsigned i=0;i<1024;i++)fullbase[1024+i]=(unsigned char)i;
  memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;
- assert(!mip_lower(raw,&source,fullbase,&t));assert(t.layout.packed4==2&&!t.layout.palette_bytes&&t.cost==(1024+256+64)*4);
+ assert(!mip_lower(raw,&source,fullbase,&t));assert(t.layout.packed4==2&&!t.layout.palette_bytes&&t.cost==(1024+256+64)*4+3*128);
  for(unsigned y=0;y<32;y++)for(unsigned x=0;x<32;x++) {
   unsigned index=fullbase[1024+mip_full_at(x,y,32,1)];assert(!memcmp(t.lower+mip_full_at(x,y,32,4),fullbase+index*4,4));
  }
- for(unsigned i=1024*4;i<t.cost;i+=4)assert(t.lower[i]==255&&t.lower[i+3]==136);
+ for(unsigned i=1024*4;i<(1024+256+64)*4;i+=4)assert(t.lower[i]==255&&t.lower[i+3]==136);
+ end=(1024+256+64)*4;
+ for(unsigned w=4;w;w/=2,end+=128)for(unsigned y=0;y<8;y++)for(unsigned x=0;x<4;x++){
+  unsigned i=end+(y*4+x)*4;
+  if(x<w && y<w)assert(t.lower[i]==255&&t.lower[i+3]==136);else assert(!der_word(t.lower+i));
+ }
  free(t.lower);
+ /* The 1x1 authored level has a different alpha. Promoting this chain to
+  * RGBA preserves the pre-existing 16x16/8x8 palette approximation. */
+ source_image(raw,sizeof raw,0xf001);raw[2]=0x0f;raw[3]=0;
+ memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;source.pf=2;
+ assert(!mip_lower(raw,&source,fullbase,&t)&&t.layout.packed4==2);
+ assert(der_word(t.lower+1024*4)==0xff000000u);
+ assert(der_word(t.lower+t.cost-128)==0x00ff0000u);
+ free(t.lower);
+ /* DMA-aligned twiddled data stores its authored 1x1 at offset six. */
+ source.df=0x12;raw[6]=0xf0;raw[7]=0x0f;
+ memset(&t,0,sizeof t);t.width=t.height=32;t.full=1;
+ assert(!mip_lower(raw,&source,fullbase,&t)&&t.layout.packed4==2);
+ assert(der_word(t.lower+t.cost-128)==0x0000ffffu);free(t.lower);
  /* Generated far images preserve their full base and filter independently
   * of original PVR matching. A checkerboard has an exact gray-128 chain. */
  unsigned char generated[2048];

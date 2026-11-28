@@ -4,7 +4,8 @@
 /* Disc-derived GSN1. All integers/floats are little endian; no pointers. */
 #define GRIND_SIGN_TYPES 20u
 #define GRIND_SIGN_PLACEMENTS 31u
-#define GRIND_SIGN_MODELS 39u
+#define GRIND_SIGN_MODELS 36u
+#define GRIND_SIGN_LEGACY_MODELS 39u
 #define GRIND_SIGN_MAX_KEYS 4096u
 #define GRIND_SIGN_SECTORS 81u
 #define GRIND_SIGN_VERSION 2u

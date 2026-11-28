@@ -237,6 +237,24 @@ and `gmake -C psp release`. The resulting `psp/EBOOT.PBP` appears as
 **JGR - Grind Square Test** and boots directly into S6M01 as Beat. It reads
 saved options and keeps campaign changes in memory.
 
+### Grind Square Triangle diagnostic
+
+Run `gmake -C psp -j8 grind-view-diagnostic`. The build at
+`build/grind-view-diagnostic/psp/EBOOT.PBP` uses the same assets and direct
+Grind Square start as the test build above. Stop at a slow spot and press
+**Triangle**. Each block repeats a five-degree pan to each side of that view.
+The mission clock and steering are held while actors and audio continue.
+Triangle stops the test. A complete sweep takes about 45–70 seconds at
+30–20 FPS. Afterward the HUD cycles through the normal and trial FPS.
+
+The sweep tests drawing the sky after opaque buildings, closer building and
+sign LOD (individually and together), and frozen sign animation. It also
+measures the cost of the whole sky, distant city geometry, three specific sign
+placements, and the number of pixels drawn. During the pixel test the world
+occupies a 360×204 viewport and the HUD stays at native resolution. Review
+the numbered report in the game's `data/log` directory with
+`python3 tools/analyze_savings_probe.py path/to/savings_001.txt`.
+
 ### Triangle view diagnostic
 
 Build with `gmake -C psp -j8 view-diagnostic` using the same PSP SDK as the release.
@@ -364,14 +382,15 @@ share this deterministic encoder; conversion adds no per-frame work. Texture
 resolutions and authored mipmap selection are unchanged. Regenerate prepared
 assets with the matching preparer to receive the corrected palettes.
 
-Grind Square uses JGM3 prepared city mip chains. Source matching includes
-transparent textures and 32-pixel bases; each matched original chain ends at
-8 pixels. The other cities retain JGM2. The eight-byte texture plan remains
+Grind Square uses JGM3 prepared city mip chains. The largest base is 128×128.
+All 33 matched city textures include the authored levels down to 1×1. Buildings
+use 29 of these textures. The loader also accepts older chains ending at 8×8.
+The other cities retain JGM2. The eight-byte texture plan contains
 palette size, storage format (0=T8, 1=T4, 2=RGBA8888), lower-level count and
 original base FNV. A JGM3 record uses its first offset/size for a complete
 prepared palette, base and lower images; its second offset/size is zero.
 Images are swizzled with at least one 16-byte-wide, eight-row hardware block.
-This also pads the 8-pixel T8 level to a 16-pixel buffer stride.
+Each 4×4, 2×2 and 1×1 image uses one 128-byte block.
 
 Preparation preserves every decoded base colour and every original mip alpha
 value. Spare palette entries represent authored lower colours; a chain falls
@@ -511,9 +530,19 @@ pack supplies the city and elevator banks for this version.
 
 The sign bank contains the original animated sign sheets, including ten
 512 × 512 atlases. Eight scrolling placements use their detailed models.
-The other 23 follow the original near/far selector. Moving parts use their
-current pose for lighting, and the reflective sign layers sample the
+The other 23 follow the original near/far selector. In each camera view,
+sign prefetch and both material passes share the visible placement list,
+model choices, skeletal frames and clipping planes. Scrolling signs advance
+their shared UV tracks in placement order during the opaque pass. Moving parts
+use their current pose for lighting, and the reflective sign layers sample the
 environment texture with the camera view.
+
+Twelve sign textures and two elevator textures have mipmaps on the Dreamcast
+disc. Setup packs their original color and alpha into PSP 16-bit textures
+at each supported size. The GE selects a level as the surface shrinks on
+screen. Eleven 8×8 signs, one 32×32 sign and the 128×128 lift texture reach
+1×1. The 256×256 lift reaches 2×2 in the GE's eight texture levels. All ten
+512×512 billboard atlases keep their original single image.
 
 Grind city rendering also joins adjacent visible near or far packets with the
 same material. Transparent packets retain their exact triangle order and

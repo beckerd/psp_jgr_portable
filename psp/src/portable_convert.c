@@ -1,5 +1,6 @@
 /* On-device equivalents of the reviewed TEX1/L2D1 host format converters. */
 #include "portable_convert.h"
+#include "model_texture_mips.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -62,6 +63,95 @@ static void rgba(unsigned pf,unsigned v,unsigned char *p)
 }
 static unsigned mip(unsigned width,int vq)
 {unsigned n=0;for(unsigned s=1;s<width;s*=2){unsigned b=vq?s*s/4:s*s*2;n+=b?b:1;}return n;}
+
+static unsigned model_packed_color(unsigned pf,unsigned v)
+{
+    if(pf==0)return (v&0x83e0)|((v&31)<<10)|((v>>10)&31);
+    if(pf==1)return (v&0x07e0)|((v&31)<<11)|(v>>11);
+    return (v&0xf0f0)|((v&15)<<8)|((v>>8)&15);
+}
+
+typedef struct {
+    const unsigned char *raw;
+    unsigned offset,entries,format,vq,width;
+} ModelMipPlane;
+
+static int model_mip_texel(const ModelMipPlane *p,unsigned x,unsigned y,unsigned *value)
+{
+    unsigned at=p->offset+twiddle(x,y)*2;
+    if(p->vq){
+        unsigned entry=p->raw[p->offset+twiddle(x/2,y/2)];
+        if(entry>=p->entries)return -1;
+        /* The PVR takes the bottom-right codebook texel at 1x1. */
+        unsigned corner=p->width==1 ? 3:(x&1)*2+(y&1);
+        at=entry*8+corner*2;
+    }
+    *value=model_packed_color(p->format,half(p->raw+at));return 0;
+}
+typedef struct {uint16_t values[256],slots[512];unsigned count;} ModelPalette;
+static unsigned model_palette_index(ModelPalette *p,unsigned value)
+{
+    unsigned i=((value*2654435761u)>>23)&511;
+    while(p->slots[i]){
+        unsigned index=p->slots[i]-1;
+        if(p->values[index]==value)return index;
+        i=(i+1)&511;
+    }
+    if(p->count==256)return 256;
+    p->values[p->count]=(uint16_t)value;p->slots[i]=(uint16_t)(p->count+1);return p->count++;
+}
+
+int jgr_pvr_model_mips(const unsigned char *raw,unsigned bytes,unsigned pf,unsigned df,
+                       unsigned source_width,unsigned base_width,int try_indexed,FILE *out,
+                       unsigned *layout,unsigned *alpha,unsigned *palette_bytes)
+{
+    if(!raw || !out || !layout || !alpha || !palette_bytes || pf>2 ||
+       (df!=2 && df!=4 && df!=0x11 && df!=0x12) ||
+       source_width>1024 || (source_width&(source_width-1)) ||
+       base_width<8 || base_width>source_width || (base_width&(base_width-1)))return -1;
+    unsigned vq=df==4 || df==0x11;
+    unsigned entries=df==4 ? 256:source_width<=16 ? 16:source_width<=32 ? 64:256;
+    unsigned levels=model_mip_levels(base_width),format=pf+1;
+    ModelMipPlane planes[8];ModelPalette palette={0};int indexed=try_indexed;
+    for(unsigned level=0;level<=levels;level++){
+        unsigned w=base_width>>level;
+        unsigned offset=vq ? entries*8+mip(w,1):(df==0x12 ? 6:2)+mip(w,0);
+        unsigned length=vq ? (w<2 ? 1:w*w/4):2*w*w;
+        if(offset>bytes || length>bytes-offset)return -1;
+        planes[level]=(ModelMipPlane){raw,offset,entries,pf,vq,w};
+        for(unsigned y=0;indexed && y<w;y++)for(unsigned x=0;x<w;x++){
+            unsigned value;if(model_mip_texel(planes+level,x,y,&value))return -1;
+            if(model_palette_index(&palette,value)==256){indexed=0;break;}
+        }
+    }
+    *layout=(format<<4)|levels;*palette_bytes=0;*alpha=0;
+    if(indexed){
+        unsigned tag=*layout|MODEL_MIP_INDEXED,padded=(palette.count*2+31)&~31u;
+        if(padded+model_mip_chain_bytes(base_width,base_width,tag)<model_mip_chain_bytes(base_width,base_width,*layout)){
+            unsigned char colors[512]={0};
+            for(unsigned i=0;i<palette.count;i++){colors[i*2]=(unsigned char)palette.values[i];colors[i*2+1]=(unsigned char)(palette.values[i]>>8);}
+            if(fwrite(colors,1,padded,out)!=padded)return -1;
+            *layout=tag;*palette_bytes=padded;
+        }else indexed=0;
+    }
+    unsigned tile_width=indexed ? 16:8;
+    for(unsigned level=0;level<=levels;level++){
+        unsigned w=planes[level].width;
+        for(unsigned ty=0;ty<w;ty+=8)for(unsigned tx=0;tx<w;tx+=tile_width){
+            unsigned char tile[128]={0};
+            for(unsigned y=ty;y<w && y<ty+8;y++)for(unsigned x=tx;x<w && x<tx+tile_width;x++){
+                unsigned value;if(model_mip_texel(planes+level,x,y,&value))return -1;
+                unsigned dst=(y-ty)*16+(x-tx)*(indexed?1u:2u);
+                if(indexed)tile[dst]=(unsigned char)model_palette_index(&palette,value);
+                else{tile[dst]=(unsigned char)value;tile[dst+1]=(unsigned char)(value>>8);}
+                if(!level && ((pf==0 && !(value&0x8000)) || (pf==2 && (value>>12)!=15)))*alpha=1;
+            }
+            if(fwrite(tile,1,sizeof tile,out)!=sizeof tile)return -1;
+        }
+    }
+    return 0;
+}
+
 unsigned char *jgr_pvr_decode_payload(const unsigned char *b,unsigned size,unsigned pf,unsigned df,unsigned w,unsigned h)
 {
     if(!b || pf>2 || !w || !h || w>1024 || h>1024 || (w&(w-1)) || (h&(h-1)))return NULL;

@@ -13,6 +13,7 @@
 #include <limits.h>
 #include "stage_texture_usage.inc"
 #include "stage_texture_pack.h"
+#include "stage_authored_geometry.h"
 #define DERIVED_MAX_TEXTURES 4096u
 #define DERIVED_MAX_OBJECTS 8191u
 #define DERIVED_MAX_BATCHES 65536u
@@ -196,8 +197,10 @@ static unsigned char *mip_decode(const unsigned char *payload,unsigned bytes,uns
         unsigned at;
         if(df==2 || df==0x12)at=offset+2*mip_twiddle(x,y);
         else {
-            unsigned index=offset+mip_twiddle(x/2,y/2);if(size<2 || index>=bytes || payload[index]>=entries)goto fail;
-            at=payload[index]*8+2*((x&1)*2+(y&1));
+            unsigned index=offset+mip_twiddle(x/2,y/2);if(index>=bytes || payload[index]>=entries)goto fail;
+            /* The single-texel VQ level uses the block's bottom-right texel. */
+            unsigned corner=size==1 ? 3:(x&1)*2+(y&1);
+            at=payload[index]*8+2*corner;
         }
         if(at>=bytes || bytes-at<2)goto fail;
         unsigned v=der_half(payload+at);unsigned char *p=pixels+(y*size+x)*4;
@@ -370,7 +373,7 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
         t->full=stage==6;
         if((!t->full && (t->flags&1)) || t->width<(t->full ? 32:64) || t->height<32 || t->width!=t->height || t->width>256 || !t->weight || (stage==2 && i==60))continue;
         t->cost=(t->width*t->height/4)+(t->width*t->height/16);
-        if(t->full){StageTextureLayout plan={1024,0,0,0};for(unsigned w=t->width/2;w>=8;w/=2)plan.levels++;t->cost=stage_texture_storage(&plan,t->width,t->height);}
+        if(t->full){StageTextureLayout plan={1024,0,(unsigned char)mip_full_levels(t->width),0};t->cost=stage_texture_storage(&plan,t->width,t->height);}
         t->rank_cost=t->cost;t->eligible=1;t->fnv=2166136261u;
         JgrSha256 sha;jgr_sha256_init(&sha);
         if(der_hash(&d,t->clut,1024,&sha,&t->fnv) || der_hash(&d,t->pixels,t->width*t->height,&sha,&t->fnv))goto done;

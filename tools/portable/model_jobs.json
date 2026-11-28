@@ -2409,6 +2409,7 @@
         "lift1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe5040:8cc7e208:texbinding=1,8c010000,8c219698,8c217b78,8c800000,0:lighting=1:cull=none"
       ],
       "options": {
+        "authored-mips": "indexed",
         "motions": 1,
         "texmax": 512,
         "source-material": 1,
@@ -2418,7 +2419,6 @@
     "grind_signs.jgc": {
       "specs": [
         "sign12_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc04970:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c2188f8,8c800000,0",
-        "sign12_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe62a0:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c217c30,8c800000,0",
         "sign14_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc06e8c:8cc8f400:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218994,8c800000,0",
         "sign14_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe7dc0:8cc8f400:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217ccc,8c800000,0",
         "sign15_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0c4dc:8cc92118:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218a6c,8c800000,0",
@@ -2426,7 +2426,6 @@
         "sign16_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0ef28:8cc95ae0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218b58,8c800000,0",
         "sign16_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbed474:8cc95ae0:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217e80,8c800000,0",
         "sign17_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc0facc:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c218bc8,8c800000,0",
-        "sign17_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbed994:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c217ef0,8c800000,0",
         "sign18_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc11c24:8cc95c80:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218c40,8c800000,0",
         "sign18_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbeeba0:8cc95c80:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c217f68,8c800000,0",
         "sign19_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc13828:0:mot=0:lighting=2:texbinding=1,8c010000,8c219698,8c218c8c,8c800000,0",
@@ -2453,11 +2452,11 @@
         "sign31_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc29f40:8ccf8528:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c219318,8c800000,0",
         "sign31_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbfea50:8ccf8528:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c218610,8c800000,0",
         "sign32_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc2b55c:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c219384,8c800000,0",
-        "sign32_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbff4a8:0:mot=0:lighting=1:texbinding=1,8c010000,8c219698,8c21867c,8c800000,0",
         "sign33_0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc2ba74:8ccf85f8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2193cc,8c800000,0",
         "sign33_1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbff8ac:8ccf85f8:mot=1:lighting=1:texbinding=1,8c010000,8c219698,8c2186c4,8c800000,0"
       ],
       "options": {
+        "authored-mips": 1,
         "motions": 1,
         "texmax": 512,
         "source-material": 1,

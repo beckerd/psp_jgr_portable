@@ -3443,9 +3443,9 @@
     },
     {
       "path": "grind_lifts.jgc",
-      "bytes": 298352,
-      "crc32": 147638235,
-      "sha256": "36833f5fa27fc16da416bb6b4684cf2fcd69845e8c978e53082cb084eb7ec49e"
+      "bytes": 325072,
+      "crc32": 2439478893,
+      "sha256": "d2f579b8a7c794808a3964bd768035870ec97c9c03a77a5d1380c408b6ffe749"
     },
     {
       "path": "grind_lights.jgs",
@@ -3456,14 +3456,14 @@
     {
       "path": "grind_signs.bin",
       "bytes": 22396,
-      "sha256": "906a82b1990c6a9a4dfedae50b9ce724a811bfc70ec5d98619e3f91673072b63",
-      "crc32": 2252978454
+      "sha256": "e82c05587bb6cf19a922356bd7151c42ffc9acc55ede1f86280d826631c5885e",
+      "crc32": 1945413811
     },
     {
       "path": "grind_signs.jgc",
-      "bytes": 4194160,
-      "sha256": "1fccc45341b21a5dbe7e7d1d0aa884d972fc112ec3d734daeca6cc972a33c7b5",
-      "crc32": 1106952314
+      "bytes": 4179088,
+      "sha256": "65f3ab91ee62c337e8bd2d93cfc9f8ffb0348bb48d9426c17351bc424d834fcc",
+      "crc32": 2985788192
     },
     {
       "path": "grindmap.bin",
@@ -11323,9 +11323,9 @@
     },
     {
       "path": "stage6.jgm",
-      "bytes": 674544,
-      "crc32": 2401514404,
-      "sha256": "3842d20b467f549f0787e4260c31a77a7bf0bca0196dd65fc8cbc11f738c1576"
+      "bytes": 687344,
+      "crc32": 1388592101,
+      "sha256": "836877a8ceb3b1aa547e1654382212fcccaae10a25abe9071fbd42871848ac34"
     },
     {
       "path": "stage6.jgs",
@@ -11335,9 +11335,9 @@
     },
     {
       "path": "stage6.jrs",
-      "bytes": 5392,
-      "sha256": "7da7360d1bde755bd64726a17fadc3e27ebc04f036279ebb6b2f558c9ddd96aa",
-      "crc32": 425129431
+      "bytes": 14960,
+      "sha256": "fba4cf9ccd092ba30541886dfaca89cd59c8481456513100a9b07044a87a1a6f",
+      "crc32": 3383674170
     },
     {
       "path": "stage6.jvo",

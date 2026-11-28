@@ -18,6 +18,7 @@ from grind_opaque_materials import bake_building_materials
 from grind_opaque_shells import simplify_opaque_shells
 from prepare_grind_far_signs import texture_bank,attrs
 from package import GRIND_CITY_FILES, asset_manifest, checksums, grind_city_input_crc32
+from stage_ownership import placement_data
 H=struct.Struct('<4s11I6f');O=struct.Struct('<4f4I');B=struct.Struct('<2I4H');V=struct.Struct('<2fI3f')
 
 def fnv(data,key=2166136261):
@@ -302,7 +303,10 @@ def mips(original,city,pages,bases,chains,old_count):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--assets',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--texture-budget',type=int,default=DEFAULT_TEXTURE_BUDGET);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
     src=args.assets/'stage6.jgs';city,report,pages,bases,chains,old_count=prepare(src.read_bytes(),args.texture_budget);dest=args.out/'stage6.jgs';dest.write_bytes(city)
-    jrs=bytearray(src.with_suffix('.jrs').read_bytes());struct.pack_into('<I',jrs,28,fnv(city[:H.unpack_from(city)[9]]));dest.with_suffix('.jrs').write_bytes(jrs)
+    # Facades combine geometry from several original nodes. Their original
+    # node centers cannot be used to cull the replacement geometry.
+    jrs=bytearray(placement_data(src.with_suffix('.jrs').read_bytes()))
+    struct.pack_into('<I',jrs,28,fnv(city[:H.unpack_from(city)[9]]));dest.with_suffix('.jrs').write_bytes(jrs)
     dest.with_suffix('.jgm').write_bytes(mips(src.with_suffix('.jgm').read_bytes(),city,pages,bases,chains,old_count))
     # Reuse the production native visibility preparer, on the computer only.
     import test_stage_derived as derived

@@ -15,7 +15,10 @@ typedef struct {unsigned short first,count;unsigned char caster:6,closed:1,share
        Equal X limits denote an unbounded or legacy range. */
     int16_t box[2][3];
     uint8_t outside[2]; /* Nested tails, measured in groups of complete triangles. */
-    uint16_t placement; /* Source city placement that owns this retained range. */
+    union {
+        uint16_t placement; /* Source city placement that owns this range. */
+        struct {uint8_t cw_only,ccw_only;} actor; /* Triangle counts in the capture view. */
+    };
 } ShadowFrameRange;
 /* The usual range holds at most 255 triangles, so each count is exact.
    Larger ranges round down; the boundary group is always drawn. */
@@ -59,7 +62,7 @@ static inline ShadowPacketView shadow_actor_packet_view(const ShadowFramePackets
 {
     return (ShadowPacketView){p->nv-p->city_vertices,p->ni-p->city_indices,p->count-p->city_packets,
                               0,0,p->actor_meshes,p->clipped-p->city_clipped,p->range+p->city_packets,
-                              p->vertices+p->city_vertices,p->indices+p->city_indices,{0},{0}};
+                              p->vertices+p->city_vertices,p->indices+p->city_indices,p->windings,{0}};
 }
 
 typedef struct {

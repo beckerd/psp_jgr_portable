@@ -65,9 +65,9 @@ void step(unsigned *state,unsigned period,const GrindSignKey *keys,unsigned coun
         metadata=self.work/'grind_signs.bin'
         self.assertEqual(self.lib.convert(os.fsencode(path),os.fsencode(metadata)),0)
         data=metadata.read_bytes();head=struct.unpack_from('<4s7I',data)
-        self.assertEqual(head,(b'GSN1',2,20,31,1708,39,50,0))
+        self.assertEqual(head,(b'GSN1',2,20,31,1708,36,50,0))
         types=[struct.unpack_from('<7I',data,100+28*i) for i in range(20)]
-        self.assertEqual({kind for kind,near,far,_,_,_,keys in types if keys and near!=far},{12,17,32})
+        self.assertEqual({kind for kind,near,far,_,_,_,keys in types if keys and near==far},{12,17,19,32})
         originals=[r for r in s.records(0x8c20ae08,81,52,36) if r['pid'] in {t[0] for t in types}]
         self.assertEqual(len(originals),31)
         for i,original in enumerate(originals):
@@ -109,7 +109,7 @@ void step(unsigned *state,unsigned period,const GrindSignKey *keys,unsigned coun
         model=self.work/'grind_signs.jgc'
         subprocess.run([self.work/'models','convert',plan,path,self.work,model],check=True)
         mesh=model.read_bytes();h=struct.unpack_from('<4s16I',mesh)
-        self.assertEqual((h[0],h[1],h[6],h[7]),(b'JGC3',39,50,32))
+        self.assertEqual((h[0],h[1],h[6],h[7]),(b'JGC3',36,50,32))
         for texture in range(h[6]):
             width,height=struct.unpack_from('<2H',mesh,h[13]+texture*16)
             self.assertLessEqual(max(width,height),512,(texture,width,height))
@@ -134,9 +134,10 @@ void step(unsigned *state,unsigned period,const GrindSignKey *keys,unsigned coun
                 first,count=struct.unpack_from('<2I',mesh,h[9]+48*bone+40)
                 for batch in range(first,first+count):actual+=struct.unpack_from('<H',mesh,h[10]+16*batch+10)[0]//3
             self.assertEqual(actual,expected,(i,parts[0]));triangles+=actual;counts[parts[0]]=actual
-        self.assertEqual(triangles,3314)
-        for kind,pair in {12:(110,46),17:(34,10),32:(76,30)}.items():
-            self.assertEqual(tuple(counts[f'sign{kind}_{lod}'] for lod in range(2)),pair)
+        self.assertEqual(triangles,3228)
+        for kind,faces in {12:110,17:34,32:76}.items():
+            self.assertEqual(counts[f'sign{kind}_0'],faces)
+            self.assertNotIn(f'sign{kind}_1',counts)
         catalog={r['path']:r for r in json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files']}
         for file in (metadata,model):
             self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(),catalog[file.name]['sha256'])

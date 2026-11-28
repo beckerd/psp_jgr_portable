@@ -120,5 +120,12 @@ static int write_ownership(Stage *s,FILE *out)
   row[20]=r->place.sector;row[21]=r->place.sector>>8;row[22]=r->kind;real(row+24,r->lod);encode(row+28,r->place.address);
   if(fwrite(row,1,32,out)!=32)return -1;
  }
+ if(s->stage==6){
+  /* The near and far building nodes each form a contiguous prefix in
+   * their city object range. visit() verifies that ordering as it writes. */
+  uint32_t tail[3]={s->building_centers[0],s->building_centers[1],ew(s,0x8c20bb58)};
+  if(!tail[0]||!tail[1]||ef(s,0x8c20bb58)!=3000.0||fwrite("JGD1",1,4,out)!=4||
+     words(out,tail,3)||stream(s->sections[6],out))return -1;
+ }
  return 0;
 }

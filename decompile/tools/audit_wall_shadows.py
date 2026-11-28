@@ -17,15 +17,14 @@ from pathlib import Path
 
 import numpy as np
 from jgs_instances import expand_world_vertices
-from stage_visibility_assets import fnv, load
+from stage_visibility_assets import fnv, load, placement_data
 
 
 def owner_info(path, raw, objects, batches):
-    data = path.read_bytes()
+    data = placement_data(path.read_bytes())
     magic, stage, sectors, records, near_count, count, nb, key = struct.unpack_from('<4s7I', data)
     vertex_offset = struct.unpack_from('<I', raw, 36)[0]
-    if (magic != b'JRS1' or count != len(objects) or nb != len(batches) or
-            key != fnv(raw[:vertex_offset]) or len(data) != 32 + 16*sectors + 32*records):
+    if count != len(objects) or nb != len(batches) or key != fnv(raw[:vertex_offset]):
         raise ValueError(f'{path} does not match the city mesh')
     pvs = [int.from_bytes(data[32+i*16:48+i*16], 'little') for i in range(sectors)]
     owners = [None]

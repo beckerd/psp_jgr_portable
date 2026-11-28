@@ -21,6 +21,14 @@ models without a range check. Gameplay in Grind Square uses the original
 range rules for each placement. In a 75-view emulator comparison the old
 PSP 1,500-unit city cutoff removed visible scenery in eleven views.
 
+After selecting a building model, the Dreamcast walker at 0x8c0c9e64
+tests each drawable node's authored sphere center in camera space. A
+forward depth greater than 3,000 units skips that node, including skyline
+nodes. The stage6.jrs installer stores the transformed near and far centers.
+The PSP checks the furthest corner of their combined bounds first. When
+that corner is within range, all nodes pass without individual depth tests.
+Existing JRS1 banks without the optional center data use ordinary visibility.
+
 The PSP uses the 130 original texture bindings at both distances, including
 window sheets 21, 22 and 23. The city encoder uses its usual 128-pixel
 limit and the mip bank includes the 33 matched authored chains. The renderer

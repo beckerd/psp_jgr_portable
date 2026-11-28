@@ -22,7 +22,7 @@ OPERATION = 30
 MAX_ROWS = 4096
 ALLOWED_OPTIONS = {'motions', 'lod', 'texmax', 'toon', 'nolight', 'source-material',
                    'source-environment', 'keep-textures', 'texwhite', 'compact', 'mesh-only',
-                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'city-palette', 'output-lighting', 'face-spray', 'face-surface', 'face-expression', 'shared-cast', 'texture-axis-cap'}
+                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'city-palette', 'output-lighting', 'face-spray', 'face-surface', 'face-expression', 'shared-cast', 'texture-axis-cap', 'authored-mips'}
 
 
 def source_name(name):
@@ -71,6 +71,8 @@ def recipe(specs, options=None):
     global_flags |= 512 if 'body-before-decal' in options else 0
     global_flags |= 16384 if 'shared-cast' in options else 0
     global_flags |= 32768 if 'texture-axis-cap' in options else 0
+    global_flags |= 65536 if 'authored-mips' in options else 0
+    global_flags |= 131072 if options.get('authored-mips')=='indexed' else 0
     global_flags |= 1024 if 'output-lighting' in options else 0
     global_flags |= 2048 if 'face-spray' in options else 4096 if 'face-surface' in options else 8192 if 'face-expression' in options else 0
     defaults = (0 if 'nolight' in options else 1) | (2 if 'toon' in options else 0)
@@ -203,14 +205,13 @@ def grind_sign_recipe(exe):
     rows = []
     for kind in types:
         motion = word(motion_literals[kind]) if kind in motion_literals else 0
-        # Preserve the established bank layout including all authored far
-        # meshes. The UV dispatcher selects the detailed model in gameplay.
-        for lod in range(2 if motion or kind in (12,17,32) else 1):
+        # UV-only tasks always dispatch the detailed model.
+        for lod in range(2 if motion else 1):
             roots, lists = ((0x8c20b37c,0x8c20b40c),(0x8c20b49c,0x8c20b52c))[lod]
             rows.append(f'sign{kind}_{lod}:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:'
                 f'0,0,0,0:rawat:8cb00000:{word(roots+kind*4):x}:{motion:x}:mot={int(bool(motion))}:'
                 f'lighting={2 if kind==19 else 1}:texbinding=1,8c010000,8c219698,{word(lists+kind*4):x},8c800000,0')
-    return recipe(rows, {'motions':1,'texmax':512,'source-material':1,'source-environment':1,'keep-textures':'mapped'})
+    return recipe(rows, {'motions':1,'texmax':512,'source-material':1,'source-environment':1,'keep-textures':'mapped','authored-mips':1})
 
 
 def waiting_rival_jobs(exe, shared):
@@ -508,7 +509,7 @@ def additional_recipes(tree):
             root,tl=eu(rt+40),eu(tt+40)
             rows.append(f'lift{lod}:afs/STAGE6/000_st6dat.bin:{tex}:0,0,0,0:rawat:8cb00000:{root:x}:8cc7e208:'
                         f'texbinding=1,8c010000,8c219698,{tl:x},8c800000,0:lighting=1:cull=none')
-        jobs['grind_lifts.jgc']=recipe(rows,{'motions':1,'texmax':512,'source-material':1,'source-environment':1})
+        jobs['grind_lifts.jgc']=recipe(rows,{'motions':1,'texmax':512,'source-material':1,'source-environment':1,'authored-mips':'indexed'})
         jobs['grind_signs.jgc']=grind_sign_recipe((dec/'extracted/1ST_READ.BIN').read_bytes())
         for output,dat,tex,roots,motions,names,options in (
             ('title.jgc','afs/U_TITLE/000_titledat.bin','afs/U_TITLE/001_titletxr.bin',

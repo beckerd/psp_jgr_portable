@@ -132,17 +132,17 @@ Source UV-sign model selection
 The original UV dispatcher at 0x8c0ff5fc draws the detailed tree for all
 eight scrolling placements at every admitted distance. Only the skeletal
 sign dispatcher at 0x8c0fc7c4 selects a far model beyond 250 units.
-The sign bank contains alternate trees for UV types 12, 17 and 32 for
-compatibility with earlier installations. Gameplay selects the detailed
-tree for those types. Their seven placements have 398 authored triangles
-in the detailed trees. Both material passes use the same UV clock.
+The prepared bank omits the unused far rows for UV types 12, 17 and 32.
+These seven placements draw 398 detailed triangles in total. Older paired
+39-model banks and placement files remain readable. The 36-model bank saves
+9,056 bytes. The projected sign depth corrections and ticker materials use
+the corresponding rows in either layout.
 
-The prepared bank now contains 39 models, 719 bones, 737 source batches,
-5,851 vertices and 3,314 triangles across both LODs. Its 4,194,160 bytes add
-9,056 bytes and no textures. Ordered preparation leaves 454 batches; 3,196
-vertex records are prelit. All 12,170 animation/LOD/view cases preserve the
-unoptimized renderer's ordered triangles, UVs, lighting and draw state.
-The tight-bound comparison covers 4,816 cases including the new far models.
+The sign and lift banks share an identical 256-by-256 sheet. The lift loader
+compares the complete palette and pixel payload with the resident sign image
+before borrowing it for the lifetime of this level. Two elevator mip chains
+use exact 5551 palettes across every source level. Together the palettes
+and indices occupy 110,688 bytes, down from 219,008 bytes.
 
 FPS_GRIND_GEOMETRY now reports the actual submitted sign triangles over both
 material passes, with cumulative and per-frame counts alongside FPS_GRIND.

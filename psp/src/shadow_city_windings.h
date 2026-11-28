@@ -20,6 +20,7 @@ typedef struct {
     unsigned low,high,count,point_at,face_at,classes[4];
     float m[12],lens[2],depth[2],bound,translation;
     int moved;
+    const float *held_lens;
 } ShadowWindingJob;
 static inline float shadow_ge_value(float v)
 {
@@ -90,7 +91,7 @@ static inline int shadow_winding_begin(ShadowWindingJob *j,const uint16_t *ix,un
     for(unsigned i=1;i<n;i++){if(ix[i]<low)low=ix[i];if(ix[i]>high)high=ix[i];}
     if(high-low>=SHADOW_WINDING_LIMIT)return 0;
     j->low=j->point_at=low;j->high=high;j->count=n;j->face_at=0;memset(j->classes,0,sizeof j->classes);
-    j->moved=view!=NULL;j->translation=0;
+    j->held_lens=NULL;j->moved=view!=NULL;j->translation=0;
     if(view){for(unsigned i=0;i<12;i++)j->m[i]=shadow_ge_value(view[i]);
         j->translation=fabsf(j->m[3])+fabsf(j->m[7])+fabsf(j->m[11]);}
     j->lens[0]=240.f*projection[0];j->lens[1]=136.f*projection[1];
@@ -120,6 +121,10 @@ static inline int shadow_winding_step(ShadowWindingJob *j,const float (*vertices
             float x=p[0]*j->lens[0],y=-p[1]*j->lens[1],hx=240.f*w,hy=136.f*w;
             float margin=error*j->bound+.25f*w;
             q->outside=(x< -hx-margin)|((x>hx+margin)<<1)|((y< -hy-margin)<<2)|((y>hy+margin)<<3);
+            /* A skater can replay at a later camera and translated root.
+               Certify its exterior tail for the widest existing camera guard.
+               Facing still belongs exclusively to the exact capture view. */
+            if(j->held_lens && q->outside)q->outside=shadow_screen_tiers(v,j->held_lens)>>4;
             if(fabsf(x)<hx-margin && fabsf(y)<hy-margin) {
                 float inv=1.f/w;q->x=x*inv;q->y=y*inv;
                 q->error=.25f+1.334f*error*j->bound*inv;

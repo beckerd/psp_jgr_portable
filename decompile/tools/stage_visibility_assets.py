@@ -11,9 +11,11 @@ the tested layout. A full bake may fill more of the current fixed arena than
 an older bank. Splitting disconnected components is experimental and opt-in.
 """
 from pathlib import Path
-import struct, math, collections, argparse, json, hashlib
+import struct, math, collections, argparse, json, hashlib, sys
 import numpy as np
 from jgs_instances import expand_world_vertices
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/portable'))
+from stage_ownership import placement_data
 
 VISIBILITY_BYTES=144*1024
 
@@ -144,10 +146,9 @@ def movable_objects(source, data, objects, batches):
     """
     path=Path(source).with_suffix('.jrs')
     if not path.exists():return set()
-    metadata=path.read_bytes()
-    if len(metadata)<32:raise ValueError('truncated JRS1 ownership metadata')
+    metadata=placement_data(path.read_bytes())
     magic,stage,sectors,records,near,no,nb,key=struct.unpack_from('<4s7I',metadata)
-    if magic!=b'JRS1' or len(metadata)!=32+16*sectors+32*records or (no,nb)!=(len(objects),len(batches)):
+    if (no,nb)!=(len(objects),len(batches)):
         raise ValueError('JRS1 ownership bank shape mismatch')
     if key!=fnv(data[:struct.unpack_from('<I',data,36)[0]]):
         raise ValueError('JRS1 ownership bank fingerprint mismatch')

@@ -20,7 +20,7 @@ typedef struct {
 /* One scratch per worker, reused across the skaters in submission order. */
 typedef struct {
     unsigned phase,bone,piece,exits;
-    float root[16],light[3],exit_plane[4][3],exit_scale[4];
+    float root[16],light[3],exit_plane[4][3],exit_scale[4],cap_far_limit;
     float matrices[64][16],bone_lights[64][3];
 } ShadowActorJob;
 
@@ -33,5 +33,5 @@ int shadow_actor_snapshot(ShadowActorInput *out,const LevelShadow *shadows,const
 /* Worker: start with phase=0. Returns 0 for more work, 1 when complete,
    or -1 on invalid input/volume. The callback consumes a piece immediately. */
 int shadow_actor_job_step(ShadowActorJob *job,const LevelShadow *shadows,const ShadowActorInput *actor,
-    const float view[16],const float projection[16],LevelShadowSubmit submit,void *context);
+    const float view[16],const float projection[16],int current_view,LevelShadowSubmit submit,void *context);
 #endif

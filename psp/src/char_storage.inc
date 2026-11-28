@@ -1,5 +1,20 @@
 /* Last-resort immutable JGC storage for fragmented movie handoffs. Each
    batch stays contiguous; neighbouring batches share 128 KiB pages. */
+#include "model_texture_mips.h"
+/* Validate the entire GE-readable image span before allocating paged
+   storage or publishing a texture. Small swizzled mips each occupy a tile. */
+static int char_texture_span(const JgcHeader *h,const JgcTex *t,unsigned size,unsigned *pixels)
+{
+    if(t->off_clut<h->off_pix || t->off_clut>size || t->off_pix<h->off_pix || t->off_pix>size)return 0;
+    if(!t->mip_layout) {
+        if(size-t->off_clut<1024)return 0;
+        *pixels=(unsigned)t->w*t->h;
+    }else{
+        *pixels=model_mip_chain_bytes(t->w,t->h,t->mip_layout);
+        if(!*pixels || !model_mip_palette_valid(t->mip_layout,t->off_clut,t->off_pix) || (t->off_pix&15))return 0;
+    }
+    return *pixels<=size-t->off_pix;
+}
 struct CharGeometryPage {struct CharGeometryPage *next;};
 
 /* Early JGC banks omitted the blend factors for two mode-0 actor meshes.
@@ -48,7 +63,7 @@ static void release_char_pages(Chars *c)
 {
     while(c->geometry_pages){CharGeometryPage *p=c->geometry_pages;c->geometry_pages=p->next;free(p);}
     free(c->geometry);free(c->texture_metadata);
-    if(c->texture_parts){for(unsigned i=0;c->h && i<c->h->n_tex;i++)free(c->texture_parts[i]);free(c->texture_parts);}
+    if(c->texture_parts){for(unsigned i=0;c->h && i<c->h->n_tex;i++)if(c->texture_parts[i]!=c->borrowed_texture)free(c->texture_parts[i]);free(c->texture_parts);}
 }
 static int char_read_at(SceUID fd,unsigned char *dest,unsigned offset,unsigned bytes)
 {return sceIoLseek(fd,offset,PSP_SEEK_SET)<0 ? -3:read_char_part(fd,dest,bytes);}
@@ -76,7 +91,26 @@ static int char_select_rows(Chars *c,const JgcHeader *h,unsigned mask)
 invalid:
     free(used);return -4;
 }
-static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,unsigned mask)
+/* A graphics bank may borrow one immutable sheet from a bank that outlives
+   it. Compare the file bytes before borrowing; matching dimensions alone
+   cannot distinguish two different pieces of artwork. */
+static const unsigned char *char_matching_texture(SceUID fd,const JgcTex *t,unsigned bytes,
+                                                  const Chars *owner,unsigned slot)
+{
+    if(!owner || !owner->h || slot>=owner->h->n_tex || (owner->texture_parts && !owner->texture_parts[slot]))return NULL;
+    const JgcTex *source=owner->tex+slot;
+    if(t->w!=source->w || t->h!=source->h || t->flags!=source->flags || t->mip_layout!=source->mip_layout ||
+       t->off_pix-t->off_clut!=source->off_pix-source->off_clut)return NULL;
+    const unsigned char *image=chars_texture_address(owner,source,source->off_clut);
+    if(sceIoLseek(fd,t->off_clut,PSP_SEEK_SET)<0)return NULL;
+    unsigned char block[1024];
+    for(unsigned at=0;at<bytes;at+=sizeof block){
+        unsigned n=bytes-at;if(n>sizeof block)n=sizeof block;
+        if(read_char_part(fd,block,n) || memcmp(image+at,block,n))return NULL;
+    }
+    return image;
+}
+static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,unsigned mask,const Chars *texture_owner,unsigned share_slot)
 {
     /* JGC2 skaters use PLT1 lighting bound to the complete vertex bank.
        Preserve their existing contiguous/section path and failure behavior;
@@ -141,14 +175,19 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,u
     c->tex=(JgcTex *)c->texture_metadata;
     c->texture_parts=calloc(h->n_tex ? h->n_tex:1,sizeof *c->texture_parts);if(!c->texture_parts)return -2;
     for(unsigned i=0;i<h->n_tex;i++) {
-        const JgcTex *t=c->tex+i;unsigned pixels=(unsigned)t->w*t->h;
-        if(t->off_clut<h->off_pix || t->off_clut>size || size-t->off_clut<1024 ||
-           t->off_pix<t->off_clut+1024 || t->off_pix>size || pixels>size-t->off_pix || ((t->off_pix-t->off_clut)&15))return -4;
+        const JgcTex *t=c->tex+i;unsigned pixels;
+        if(!char_texture_span(h,t,size,&pixels) ||
+           (!t->mip_layout && t->off_pix<t->off_clut+1024) || ((t->off_pix-t->off_clut)&15))return -4;
         if(mask) {
             unsigned b=0;while(b<h->n_batches && (!c->batch[b].n_idx || (c->batch[b].flags&4) || c->batch[b].tex!=i))b++;
             if(b==h->n_batches)continue;
         }
-        bytes=t->off_pix-t->off_clut+pixels;c->resident_bytes+=bytes;
+        bytes=t->off_pix-t->off_clut+pixels;
+        if(texture_owner && i==share_slot){
+            c->borrowed_texture=char_matching_texture(fd,t,bytes,texture_owner,i);
+            if(c->borrowed_texture){c->texture_parts[i]=(unsigned char *)c->borrowed_texture;continue;}
+        }
+        c->resident_bytes+=bytes;
         c->texture_parts[i]=memalign(64,(bytes+63)&~63u);if(!c->texture_parts[i])return -2;
         if(char_read_at(fd,c->texture_parts[i],t->off_clut,bytes))return -3;
     }

@@ -8,7 +8,9 @@ static unsigned mip_triangles;
 static void count_mip_triangle(void)
 {
     if(gu.enabled[GU_TEXTURE_2D] && gu.maxmips>0) {
+#if !JGR_GRIND_VIEW_TRIALS
         assert(gu.levelmode==GU_TEXTURE_AUTO && gu.levelbias==(selected_mode==SAVINGS_CITY_MIP_BIAS ? 1.f:0.f));
+#endif
         mip_triangles++;
     }
 }
@@ -43,14 +45,17 @@ int main(int argc,char **argv)
     unsigned pairs=0,empty=0;selected_mode=SAVINGS_CITY_LOD50;
     for(unsigned i=0;i<source_render.h->records;i++) {
         const StageRenderRecord *r=source_render.record+i;if(!r->lod2)continue;
+#if JGR_GRIND_VIEW_TRIALS
+        if(r->lod2!=400.f*400.f){assert(stage_render_lod2(&s,r,r->lod2*.5f)==r->lod2);continue;}
+#endif
         if(stage_render_lod2(&s,r,r->lod2*.5f)==r->lod2*.25f)pairs++;else empty++;
     }
     /* Malformed/empty alternatives retain stock distance, including an
        empty object range with a positive authored LOD threshold. */
-    StageRenderRecord absent={.lod2=90000,.far_first=source_render.h->objects};
-    assert(stage_render_lod2(&s,&absent,30000)==90000);
+    StageRenderRecord absent={.lod2=160000,.far_first=source_render.h->objects};
+    assert(stage_render_lod2(&s,&absent,80000)==160000);
     JgsObj no_mesh={0};Stage zero={.obj=&no_mesh};absent.far_first=0;absent.far_count=1;
-    assert(stage_render_lod2(&zero,&absent,30000)==90000);
+    assert(stage_render_lod2(&zero,&absent,80000)==160000);
     printf("CITY_LOD_CONTENT renderable_pairs=%u empty_alternates=%u\n",pairs,empty);assert(pairs);
     FILE *f=fopen(argv[2],"r");assert(f);unsigned sector,views=0,changed_views=0;float eye[3],clip[16];
     unsigned char choices[4096];unsigned modes[]={SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50};
@@ -64,12 +69,14 @@ int main(int argc,char **argv)
         LodDraw baseline=lod_draw(&s,SAVINGS_NORMAL,planes,clip);
         memcpy(choices,source_render.choice,source_render.h->records);
         unsigned baseline_mip_triangles=mip_triangles;
+#if !JGR_GRIND_VIEW_TRIALS
         for(unsigned repeat=0;repeat<2;repeat++) {
             LodDraw texture=lod_draw(&s,SAVINGS_CITY_MIP_BIAS,planes,clip);
             assert(texture.calls==baseline.calls && texture.triangles==baseline.triangles);
             assert(mip_triangles==baseline_mip_triangles && texture.near==baseline.near && texture.far==baseline.far);
             assert(!memcmp(choices,source_render.choice,source_render.h->records));
         }
+#endif
         printf("CITY_MIP_VIEW zone=%u mip_triangles=%u total_triangles=%u\n",sector,mip_triangles,baseline.triangles);
         LodDraw normal=lod_draw(&s,SAVINGS_NORMAL,planes,clip);
         assert(normal.hash==baseline.hash && normal.calls==baseline.calls);
@@ -79,7 +86,12 @@ int main(int argc,char **argv)
             assert(!memcmp(masks,source_render.sector_mask,sizeof masks));
             for(unsigned i=0;i<source_render.h->records;i++) {
                 unsigned a=choices[i],b=source_render.choice[i];assert(!!a==!!b);
-                if(a!=b){assert(a==1 && b==2);changed++;}
+                if(a!=b){
+                    assert(a==1 && b==2);changed++;
+#if JGR_GRIND_VIEW_TRIALS
+                    assert(source_render.record[i].lod2==400.f*400.f);
+#endif
+                }
             }
             if(m==0){
                 if(changed || trial.hash!=baseline.hash || trial.calls!=baseline.calls)

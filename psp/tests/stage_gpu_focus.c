@@ -71,7 +71,7 @@ int main(void)
     stage_prepare_object_passes(&s);prepare_batch_bounds(&s);
     for(unsigned variant=0;variant<4;variant++) {
         command_owner=&s;command_count=5;command_cache_enabled=variant ? 2:0;
-        if(variant==3) {stage_mips.owner=&s;stage_mips.slot[0]=1;stage_mips.pixels[0][0]=pixels;stage_mips.pixels[0][1]=pixels+512;}
+        if(variant==3) {stage_mips.owner=&s;stage_mips.slot[0]=1;stage_mips.lower[0]=pixels;stage_mips.levels[0]=2;}
         stage_frame_begin();stage_prepare_draw(&s,planes,clip,0);StagePreparedDraw prepared=stage_prepared;
         if(variant==2) {
             for(unsigned pass=0;pass<2;pass++)for(unsigned i=0;i<prepared.draw_count[pass];i++)

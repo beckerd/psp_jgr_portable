@@ -34,7 +34,7 @@ typedef struct {
     float view[16],projection[16],planes[6][4];
     ShadowCityVisibility visibility;
     unsigned update_city,update_actors,actors,slot[SHADOW_FRAME_ACTORS];
-    unsigned partition_city;
+    unsigned partition_city,partition_actor;
     unsigned max_ranges,max_vertices,max_indices;
     ShadowActorInput actor[SHADOW_FRAME_ACTORS];
 } ShadowFrameInput;

@@ -10,11 +10,30 @@
 #include <string.h>
 #include <stdint.h>
 #include "stage.h"
+#include "ge_mip_image.h"
 PSP_MODULE_INFO("City texture GE proof",0,1,0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER|THREAD_ATTR_VFPU);
 PSP_HEAP_SIZE_KB(-1024);
 static unsigned commands[16384] __attribute__((aligned(64)));
 static unsigned reference[128*128];
+static unsigned check_mip_image_words(void)
+{
+    unsigned errors=0;
+    const void *addresses[]={reference,sceGeEdramGetAddr()};
+    sceGuStart(GU_CALL,commands);
+    for(unsigned i=0;i<2;i++)for(unsigned level=0;level<8;level++) {
+        unsigned width=128u>>level,height=width>1 ? width>>1:1;
+        unsigned stride=width<16 ? 16:width;
+        unsigned *sdk=gu_list->current;
+        sceGuTexImage(level,width,height,stride,addresses[i]);
+        unsigned *compact=gu_list->current;
+        ge_mip_image(level,width,height,stride,addresses[i]);
+        errors+=compact-sdk!=4 || gu_list->current-compact!=3 ||
+                memcmp(sdk,compact,3*sizeof *sdk)!=0 || sdk[3]!=0xcb000000u;
+    }
+    sceGuFinish();
+    return errors;
+}
 static unsigned char *read_file(const char *path)
 {FILE *f=fopen(path,"rb");if(!f)return NULL;fseek(f,0,SEEK_END);unsigned n=(unsigned)ftell(f);rewind(f);unsigned char *p=memalign(64,(n+63)&~63u);if(!p || fread(p,1,n,f)!=n){free(p);p=NULL;}fclose(f);return p;}
 static void draw(const JgsTex *t,const StageTextureLayout *p,const unsigned char *clut,
@@ -38,7 +57,7 @@ int main(void)
     scePowerSetClockFrequency(333,333,166);sceGuInit();sceGuStart(GU_DIRECT,commands);
     sceGuDrawBuffer(GU_PSM_8888,0,512);sceGuOffset(2048-240,2048-136);sceGuViewport(2048,2048,480,272);
     sceGuScissor(0,0,480,272);sceGuEnable(GU_SCISSOR_TEST);sceGuFinish();sceGuSync(0,0);
-    const unsigned stages[]={1,2,3,5,6};unsigned cases=0,errors=0,textures=0;FILE *log=fopen("texture-ge.log","wb");
+    const unsigned stages[]={1,2,3,5,6};unsigned cases=0,errors=check_mip_image_words(),textures=0;FILE *log=fopen("texture-ge.log","wb");
     for(unsigned bank=0;bank<5;bank++) {
         char path[96];snprintf(path,sizeof path,"assets/stage%u.jgs",stages[bank]);unsigned char *jgs=read_file(path);
         snprintf(path,sizeof path,"assets/stage%u.jgm",stages[bank]);unsigned char *jgm=read_file(path);

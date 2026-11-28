@@ -31,6 +31,40 @@ static void partitioned_city(void)
            !shadow_tail_indices(p->range+1,2) && !shadow_tail_indices(p->range+2,2) &&
            shadow_tail_indices(p->range+3,1)==3);
 }
+/* A captured skater can change camera, root, or lens while a new pose is
+   pending. Compare its packed ranges to the same triangles in both passes. */
+static void skater_replay_windings(void)
+{
+    float eye[16],lens[16];
+    m_identity(eye);m_perspective(lens,1.1f,480.f/272.f,8.f,6000.f);
+    memset(&shared,0,sizeof shared);
+    ShadowFramePackets *p=&shared.out;
+    const float vertices[][3]={{-6,-3,-50},{1,4,-50},{8,-3,-50},{-4,-1,-70},
+        {-3,240,-55},{3,240,-52},{3,245,-55}};
+    const uint16_t indices[]={0,1,2,2,1,3,4,5,6};
+    memcpy(p->vertices,vertices,sizeof vertices);memcpy(p->indices,indices,sizeof indices);
+    p->nv=7;p->ni=9;p->count=1;
+    p->range[0]=(ShadowFrameRange){.count=9,.caster=1,.pieces=1};
+    original.out=*p;
+    assert(shadow_winding_projection(p->windings.projection,lens));
+    while(!partition_skater_step(&shared)){}
+    assert(p->range[0].actor.cw_only==1 && p->range[0].actor.ccw_only==1 && p->range[0].outside[0]==1);
+    for(unsigned trial=0;trial<4;trial++) {
+        memcpy(projection,lens,sizeof projection);
+        if(trial==3)projection[0]*=.75f;
+        unsigned counts[2];unsigned char reference[H][W];
+        for(unsigned pass=0;pass<2;pass++) {
+            ShadowFrameDisplay d={.actors=shadow_actor_packet_view(pass?p:&original.out),.actor_view=eye,.caster_mask=2};
+            d.actor_delta[0][1]=trial==1?2.f:trial==2?-235.f:0.f;
+            level_shadow_draw_begin(eye,projection);gu_used=0;level_shadow_draw_display(&d);
+            for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)scene[y][x]=(x%3)*.45f;
+            memset(shaded,0,sizeof shaded);level_shadow_draw_world();counts[pass]=work.world_triangles;
+            if(pass)assert(!memcmp(reference,stencil,sizeof reference));
+            else memcpy(reference,stencil,sizeof reference);
+        }
+        assert(counts[0]==6 && counts[1]==(trial==0?2u:trial==1?4u:6u));
+    }
+}
 static void nested_city_tails(void)
 {
     ShadowFrame *f=&shared;memset(f,0,sizeof *f);
@@ -163,7 +197,7 @@ static void city_mesh_variants(LevelShadow *bank)
 }
 int main(int argc,char **argv)
 {
-    partitioned_city();nested_city_tails();
+    partitioned_city();nested_city_tails();skater_replay_windings();
     assert(argc==3 || argc==5);LevelShadow s={0};assert(!level_shadow_load(&s,argv[1],argv[2],1));
     city_mesh_variants(&s);
     assert(s.shared_city_first==51 && s.shared_city_second==81);

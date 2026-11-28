@@ -19,7 +19,22 @@ TRIM_TEXTURES={14,17,21,22,28,29,30,31,37,38,40,41,43,44}
 def texture_bank(data,offset,count):
     out=[]
     for i in range(count):
-        w,h,_,_,clut,pix=struct.unpack_from('<4H2I',data,offset+i*16)
+        w,h,_,layout,clut,pix=struct.unpack_from('<4H2I',data,offset+i*16)
+        if layout:
+            channel_bits = {1: (5,5,5,1), 2: (5,6,5,0), 3: (4,4,4,4)}[layout >> 4]
+            y,x = np.mgrid[:h,:w]
+            stride = max(w,8)
+            at = (y//8)*stride*8 + (x//8)*64 + (y%8)*8 + x%8
+            words = np.frombuffer(data, '<u2', stride*max(8,h), pix)[at]
+            rgba = np.full((h,w,4), 255, dtype=np.uint8)
+            shift = 0
+            for channel,bits in enumerate(channel_bits):
+                if bits:
+                    mask = (1 << bits) - 1
+                    rgba[:,:,channel] = ((words >> shift) & mask) * 255 // mask
+                shift += bits
+            out.append(rgba.astype(float))
+            continue
         palette=np.frombuffer(data[clut:clut+1024],np.uint8).reshape(256,4)
         y,x=np.mgrid[:h,:w];at=(y//8)*w*8+(x//16)*128+(y%8)*16+x%16
         out.append(palette[np.frombuffer(data[pix:pix+w*h],np.uint8)[at]].astype(float))

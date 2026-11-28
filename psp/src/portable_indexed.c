@@ -204,7 +204,7 @@ static int indexed_prepared(const unsigned char *image,unsigned w,unsigned h,uns
     if(!detail_quantize(image,w*h,&palette,&indices))goto done;
     if(memory)memcpy(memory,palette,1024);
     else {
-        record->width=w;record->height=h;record->flags=alpha;
+        record->width=w;record->height=h;record->flags=alpha;record->mip_layout=0;
         if(align_pixels(out,&record->clut) || fwrite(palette,4,256,out)!=256 || align_pixels(out,&record->pixels))goto done;
     }
     unsigned written=1024;

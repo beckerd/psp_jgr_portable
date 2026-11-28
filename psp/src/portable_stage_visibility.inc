@@ -70,7 +70,14 @@ static int vis_load(Visibility *v,FILE *jgs,FILE *jrs,unsigned stage)
     long length=ftell(jrs);if(length<32 || (unsigned long)length>16u*1024u*1024u)return -1;
     unsigned char header[32];if(vfile_read(jrs,(unsigned)length,0,header,32) || memcmp(header,"JRS1",4))return -1;
     unsigned sectors=der_word(header+8),records=der_word(header+12),near=der_word(header+16);
-    if(der_word(header+4)!=stage || sectors>65536 || records>65535 || (uint64_t)32+16u*sectors+32u*records!=(unsigned long)length || der_word(header+20)!=d->no || der_word(header+24)!=d->nb || der_word(header+28)!=d->key || near>d->no)return -1;
+    if(der_word(header+4)!=stage || sectors>65536 || records>65535 || der_word(header+20)!=d->no || der_word(header+24)!=d->nb || der_word(header+28)!=d->key || near>d->no)return -1;
+    unsigned base_bytes=32+16*sectors+32*records;
+    if(base_bytes>(unsigned)length)return -1;
+    if(base_bytes!=(unsigned)length) {
+        unsigned char depth[16];
+        if(stage!=6 || vfile_read(jrs,(unsigned)length,base_bytes,depth,sizeof depth) || memcmp(depth,"JGD1",4) ||
+           der_real(depth+12)!=3000.f || !jrs_building_depth_layout(der_word(depth+4),der_word(depth+8),near,d->no,(unsigned)length-base_bytes))return -1;
+    }
     if(fseek(jrs,32+16*sectors,SEEK_SET))return -1;
     unsigned char *moving=calloc(records+1,1);if(!moving)return -1;
     for(unsigned i=0;i<records;i++) {

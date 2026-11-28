@@ -10,6 +10,12 @@
 #ifndef JGR_GRIND_LOD_TRIALS
 #define JGR_GRIND_LOD_TRIALS 0
 #endif
+#ifndef JGR_GRIND_VIEW_TRIALS
+#define JGR_GRIND_VIEW_TRIALS 0
+#endif
+#if JGR_GRIND_VIEW_TRIALS && !JGR_GRIND_LOD_TRIALS
+#error "GRIND_VIEW_TRIALS requires GRIND_LOD_TRIALS"
+#endif
 #if JGR_GRIND_HOTSPOTS && (!JGR_GRIND_FOCUS || !JGR_GRIND_PROBE)
 #error "GRIND_HOTSPOTS requires GRIND_FOCUS and GRIND_PROBE"
 #endif
@@ -31,9 +37,11 @@ enum {
     SAVINGS_SIGN24,SAVINGS_SIGN27,SAVINGS_SIGN23,SAVINGS_SIGN16,SAVINGS_SIGN20,SAVINGS_SIGN21,
     SAVINGS_FAR_BACKING,SAVINGS_FAR_WINDOW34,SAVINGS_FAR_WINDOW25,SAVINGS_FAR_WALL70,
     SAVINGS_FAR_DOOR90,SAVINGS_FAR_SHOPS64,
-    SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50,SAVINGS_CITY_MIP_BIAS,SAVINGS_MODES
+    SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50,SAVINGS_CITY_MIP_BIAS,
+    SAVINGS_GRIND_LATE_SKY,SAVINGS_FREEZE_GRIND_SIGNS,SAVINGS_NO_OCCLUDED_SIGN_GROUP,SAVINGS_MODES
 };
-#define SAVINGS_TEST_MODES (JGR_GRIND_LOD_TRIALS ? 7u:JGR_GRIND_PROBE ? 15u:17u)
+#define SAVINGS_VIEW_CANDIDATES 9u
+#define SAVINGS_TEST_MODES (JGR_GRIND_VIEW_TRIALS ? 1u+SAVINGS_VIEW_CANDIDATES:JGR_GRIND_LOD_TRIALS ? 7u:JGR_GRIND_PROBE ? 15u:17u)
 #define SAVINGS_PROBE_BYTES (JGR_SAVINGS_PROBE ? 49152u:0u)
 #define SAVINGS_WARMUP 12u
 #define SAVINGS_SAMPLES 24u
@@ -51,6 +59,10 @@ void savings_probe_scene(unsigned frame,unsigned stage,int eligible,const float 
 void savings_probe_sample(const FpsProfileTotal *,const FpsProfileScene *);
 int savings_probe_save(void);
 void savings_probe_status(char *,unsigned);
+#if JGR_GRIND_VIEW_TRIALS
+unsigned savings_probe_camera_frame(void);
+int savings_probe_view_result(unsigned index,float *normal_fps,float *trial_fps,const char **label);
+#endif
 /* Successful short-trial capture only: a candidate and its local normal
    brackets, aggregated across both repeats. No significance claim. */
 int savings_probe_lod_result(unsigned mode,float *normal_fps,float *trial_fps);

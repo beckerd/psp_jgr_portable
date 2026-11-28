@@ -15,6 +15,10 @@ typedef struct {
     unsigned short near_first,near_count,far_first,far_count;
     float position[3];unsigned short sector,kind;float lod2;unsigned source;
 } StageRenderRecord;
+typedef struct {
+    char magic[4];unsigned near_count,far_count;float limit;
+    float center[][3];
+} StageBuildingDepth;
 static struct {
     const Stage *owner;unsigned char *data,*choice,*prop_hidden;
     const StageRenderHeader *h;const unsigned *neighbours;const StageRenderRecord *record;
@@ -29,6 +33,9 @@ static struct {
     unsigned water_mask;int water_bound;
     float eye[3],forward[3],horizontal_tangent;
     float center[3],radius[3],wedge_offset;
+    const StageBuildingDepth *building_depth;
+    float building_bounds[2][3];
+    int check_building_depth;
 } source_render;
 
 /* Cache only sector membership. Live range/LOD/prop decisions still run
@@ -83,6 +90,11 @@ static float stage_render_lod2(const Stage *s,const StageRenderRecord *r,float d
 {
     float normal=savings_probe_lod2(r->lod2);
 #if JGR_GRIND_LOD_TRIALS
+#if JGR_GRIND_VIEW_TRIALS
+    /* The Grind Square bank binds the 400-unit source records to buildings.
+       Its 250-unit records are separate city props. */
+    if(r->lod2!=400.f*400.f)return normal;
+#endif
     float trial=savings_probe_city_lod2(r->lod2);
     if(trial!=normal && distance>=trial && distance<normal) {
         /* The experiment may select an authored far mesh sooner, but an
@@ -141,12 +153,25 @@ int stage_render_load(Stage *s,const char *path)
     if(size<(SceOff)sizeof header || size>128*1024 || sceIoRead(fd,&header,sizeof header)!=sizeof header)goto done;
     if(memcmp(header.magic,"JRS1",4) || header.stage<1 || header.stage>6 || header.stage==4 ||
        !header.sectors || header.sectors>128 || !header.records || header.records>4096 ||
-       header.objects!=s->h->n_obj || header.batches!=s->h->n_batch || header.near_objects>header.objects ||
-       sizeof header+header.sectors*16+header.records*sizeof(StageRenderRecord)!=(unsigned)size)goto done;
+       header.objects!=s->h->n_obj || header.batches!=s->h->n_batch || header.near_objects>header.objects)goto done;
+    unsigned base_bytes=sizeof header+header.sectors*16+header.records*sizeof(StageRenderRecord);
+    if(base_bytes>(unsigned)size || (base_bytes!=(unsigned)size && header.stage!=6))goto done;
     if(visibility_hash(2166136261u,s->base,s->h->off_vert)!=header.key){result=-3;goto done;}
     data=malloc((unsigned)size+header.records*4);if(!data){result=-4;goto done;}
     memcpy(data,&header,sizeof header);unsigned got=sizeof header;
     while(got<(unsigned)size){int n=sceIoRead(fd,data+got,(unsigned)size-got);if(n<=0)goto done;got+=n;asset_progress();}
+    const StageBuildingDepth *depth=NULL;
+    if(base_bytes!=(unsigned)size) {
+        unsigned bytes=(unsigned)size-base_bytes;
+        depth=(const void *)(data+base_bytes);
+        if(bytes<sizeof *depth || memcmp(depth->magic,"JGD1",4) || depth->limit!=3000.f ||
+           !jrs_building_depth_layout(depth->near_count,depth->far_count,header.near_objects,header.objects,bytes))goto done;
+        for(unsigned i=0;i<depth->near_count+depth->far_count;i++)for(unsigned k=0;k<3;k++) {
+            float v=depth->center[i][k];if(!isfinite(v))goto done;
+            if(!i || v<source_render.building_bounds[0][k])source_render.building_bounds[0][k]=v;
+            if(!i || v>source_render.building_bounds[1][k])source_render.building_bounds[1][k]=v;
+        }
+    }
     const StageRenderRecord *records=(const void *)(data+sizeof header+header.sectors*16);
     for(unsigned i=0;i<header.records;i++) {
         const StageRenderRecord *r=records+i;
@@ -168,6 +193,12 @@ int stage_render_load(Stage *s,const char *path)
     for(unsigned i=0;i<header.objects;i++) {
         const JgsObj *o=s->obj+i;
         if(o->pad>header.records)goto done;
+        if(depth) {
+            int in_run=i<depth->near_count || (i>=header.near_objects && i-header.near_objects<depth->far_count);
+            /* In this bank only buildings have the 400-unit LOD. Binding
+               the runs to those records also excludes every unowned mesh. */
+            if(in_run!=!!(o->pad && records[o->pad-1].lod2==400.f*400.f))goto done;
+        }
         if(i<header.near_objects)continue;
         if(!o->pad)goto done;
         const StageRenderRecord *r=records+o->pad-1;
@@ -183,7 +214,7 @@ int stage_render_load(Stage *s,const char *path)
         source_render.graffiti_lod2[slot]=records[i].lod2;
         ((StageRenderRecord *)records)[i].lod2=0.f;
     }
-    source_render.owner=s;source_render.data=data;source_render.h=(const void *)data;
+    source_render.owner=s;source_render.data=data;source_render.h=(const void *)data;source_render.building_depth=depth;
     /* Shibuya model 8cbe94c8 belongs to pickup tasks. Its unplaced bank
        entry has no static city owner. The task renderer uses its own copy. */
     if(header.stage==1 && header.key==0xcc6c6791u && header.near_objects>395)
@@ -289,6 +320,10 @@ int stage_render_large_circle(const Stage *s,float *ahead,float *radius)
     if(source_render.owner!=s)return 0;
     *ahead=source_render.center[1];*radius=source_render.radius[1];return 1;
 }
+static float stage_building_z(const float center[3],const float eye[3],const float forward[3])
+{
+    return (center[0]-eye[0])*forward[0]+(center[1]-eye[1])*forward[1]+(center[2]-eye[2])*forward[2];
+}
 void stage_render_view(Stage *s,const float eye[3],const float forward[3],float tangent,const float player[3])
 {
     if(source_render.owner!=s)return;
@@ -315,15 +350,20 @@ void stage_render_view(Stage *s,const float eye[3],const float forward[3],float 
     /* Camera and source membership are separate inputs. A stationary
        camera must still observe the player crossing the special volume.
        Invalidate before changing values so abandoned draws roll back. */
-    if(!source_render.view_valid || memcmp(source_render.eye,eye,12) ||
-       memcmp(source_render.forward,normalized,12) ||
-       memcmp(&source_render.horizontal_tangent,&tangent,4) || source_render.special!=special)
+    int moved=!source_render.view_valid || memcmp(source_render.eye,eye,12) || memcmp(source_render.forward,normalized,12);
+    if(moved || memcmp(&source_render.horizontal_tangent,&tangent,4) || source_render.special!=special)
         stage_prepared_forget();
+    if(moved && source_render.building_depth){
+        /* The furthest corner bounds every authored center for this view.
+           Normal gameplay cameras can skip all individual depth tests. */
+        float corner[3];for(unsigned k=0;k<3;k++)corner[k]=source_render.building_bounds[normalized[k]>=0][k];
+        source_render.check_building_depth=stage_building_z(corner,eye,normalized)>source_render.building_depth->limit;
+    }
     memcpy(source_render.eye,eye,12);memcpy(source_render.forward,normalized,12);
     source_render.horizontal_tangent=tangent;source_render.special=special;source_render.view_valid=1;
     return;
 invalid:
-    stage_prepared_forget();source_render.view_valid=0;
+    stage_prepared_forget();source_render.view_valid=0;source_render.check_building_depth=0;
 }
 static int source_circle(const StageRenderRecord *r,const float eye[3],float fx,float fz,float offset,float radius)
 {
@@ -504,7 +544,16 @@ static int stage_render_object(const Stage *s,const JgsObj *o)
     if(source_render.owner!=s)return !(o->flags&JGS_O_FAR);
     if(!o->pad)return !(o->flags&JGS_O_FAR) && o!=source_render.task_template;
     if(source_render.prop_hidden[o->pad-1])return 0;
-    return source_render.choice[o->pad-1]==((o->flags&JGS_O_FAR) ? 2:1);
+    if(source_render.choice[o->pad-1]!=((o->flags&JGS_O_FAR) ? 2:1))return 0;
+    if(source_render.check_building_depth && source_ranges){
+        unsigned i=(unsigned)(o-s->obj);
+        const StageBuildingDepth *d=source_render.building_depth;
+        if(i>=source_render.h->near_objects)i=i-source_render.h->near_objects+d->near_count;
+        else if(i>=d->near_count)return 1;
+        if(i<d->near_count+d->far_count &&
+           stage_building_z(d->center[i],source_render.eye,source_render.forward)>d->limit)return 0;
+    }
+    return 1;
 }
 
 static const StageRenderRecord *stage_prop_record(const Stage *s,int handle)

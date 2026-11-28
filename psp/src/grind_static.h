@@ -1,6 +1,7 @@
 #ifndef JGR_GRIND_STATIC_H
 #define JGR_GRIND_STATIC_H
 #include "charpose.h"
+#include "char_material_bounds.h"
 /* Computer-prepared world geometry. File records contain offsets, never
    pointers; textures and the original animated channels stay in the JGC. */
 typedef struct GrindStatic GrindStatic;
@@ -15,6 +16,9 @@ void grind_static_prefetch(GrindStatic *,Chars *,unsigned,unsigned,const float *
 void grind_static_me_totals(unsigned [8]);
 void grind_static_poll(const Chars *);
 void grind_static_retire(GrindStatic *,const Chars *,unsigned);
+typedef struct {unsigned hierarchy;CharBindBound box;} GrindLiftBounds;
+int grind_lift_pose_visible(Chars *,unsigned,const float *,const CharPose *,unsigned,CharMaterialInstance *,
+                            const CharMaterialBounds *,GrindLiftBounds *);
 void grind_lift_draw_cached(Chars *,unsigned,const float *,const CharPose *,unsigned,CharMaterialInstance *,const CharLight *,int,const float [6][4]);
 void grind_static_free(GrindStatic *);
 void grind_static_scope(GrindStatic *,int);

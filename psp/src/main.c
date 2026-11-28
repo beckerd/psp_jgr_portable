@@ -82,6 +82,9 @@
 #include "citytags.h"
 #include "spray_bubble.h"
 #include "citysky.h"
+#if JGR_GRIND_VIEW_TRIALS
+#include "grind_trial_sky.h"
+#endif
 #include "kogane_house.h"
 #include "kogane_cover.h"
 #include "shibuya_gates.h"
@@ -451,8 +454,33 @@ static int gang_model(int kind);
 static int gang_detail_model(int model)
 {return model==16 || model==17 || model==48 || model==18 || model==34;} /* officers, dogs, motorcycle/rider */
 static int gang_motion(const Gang *,const GangMember *,int);
-static void prepare_gang_poses(Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16])
+/* Love Trap starts 13 direct encounters across the shared gang pool. */
+#define LEVEL_GANG_CAPACITY 16
+/* One view's pose and draw phases share these decisions. The bounded table
+   fits two full formations. Larger encounters use the ordinary draw path for
+   overflow members, and members without pose preparation always use it. */
+typedef struct {
+    float root[16],alpha;
+    Chars *bank;
+    int model,visible;
+} GangMemberView;
+typedef struct {
+    unsigned char slot[LEVEL_GANG_CAPACITY][GANG_MAX_MEMBERS];
+    GangMemberView saved[2*GANG_MAX_MEMBERS];
+} GangRenderView;
+static void gang_select_member(GangMemberView *item,Chars *chars,Chars waiting[3],const Gang *g,
+                               const GangMember *member,int model,const float view[16])
 {
+    gang_member_matrix(g,member,item->root);
+    int mode;
+    item->alpha=gang_view_alpha(g,item->root,view,&mode);
+    item->model=model;
+    if(item->alpha>0.f)item->bank=gang_render_model(chars,waiting,g,mode,&item->model);
+}
+static void prepare_gang_poses(GangRenderView *selection,Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16])
+{
+    unsigned used=0;
+    memset(selection->slot,0,count*sizeof selection->slot[0]);
     for(int i=0;i<count;i++) {
         Gang *g=gangs+i;int ch=gang_model(g->kind);
         if(!g->active || (unsigned)ch>=chars->h->n_chars || (g->mode==2 && ch==39))continue;
@@ -463,14 +491,16 @@ static void prepare_gang_poses(Chars *chars,Chars waiting[3],Gang *gangs,int cou
             GangMember *m=g->m+j;
             if((gang_source_member(g) || g->kind==23 || g->kind==25 || g->mode==7) && (m->flags&0x120))continue;
             if((g->kind==5 || g->kind==23) && m->anim==20)continue;
-            float root[16];gang_member_matrix(g,m,root);
-            int view_mode;
-            if(!(gang_view_alpha(g,root,view,&view_mode)>0.f))continue; /* beyond the source gate */
-            int draw_model=ch;
-            Chars *bank=gang_render_model(chars,waiting,g,view_mode,&draw_model);
+            GangMemberView local,*item=&local;
+            if(used<sizeof selection->saved/sizeof selection->saved[0]){
+                item=selection->saved+used;selection->slot[i][j]=++used;
+            }
+            gang_select_member(item,chars,waiting,g,m,ch,view);
+            if(!(item->alpha>0.f))continue;
+            Chars *bank=item->bank;int draw_model=item->model;
             const JgcChar *model=bank->chars+draw_model;
-            int visible=chars_actor_visible(bank,draw_model,root);
-            if(!visible || (g->mode==7 && (m->flags&0x200000)))continue;
+            item->visible=chars_actor_visible(bank,draw_model,item->root);
+            if(!item->visible || (g->mode==7 && (m->flags&0x200000)))continue;
             int motion=gang_motion(g,m,ch);float frame=gang_render_frame(g,m,motion,chars,ch);
             if((gang_source_member(g) && model->nbones<=20) || g->mode==8) {
                 chars_pose_prefetch_channels(bank,draw_model,motion,frame);
@@ -485,13 +515,36 @@ static void prepare_gang_poses(Chars *chars,Chars waiting[3],Gang *gangs,int cou
                 chars_pose_prefetch_channels(bank,draw_model,motion,frame);
                 chars_pose_prefetch_channels(bank,draw_model,m->secondary_anim-8,m->secondary_frame);
             } else if(!(g->mode==1 && g->kind>=18 && g->kind<=20 &&
-                        chars_actor_me_prepare(m,bank,draw_model,root,motion,frame)))
+                        chars_actor_me_prepare(m,bank,draw_model,item->root,motion,frame)))
                 chars_pose_prefetch(bank,draw_model,motion,frame);
         }
     }
 }
 static void m_ident(float *m) { for (int i = 0; i < 16; i++) m[i] = (i % 5) == 0 ? 1.f : 0.f; }
 static void gu_set(int mode, const float *m) { ScePspFMatrix4 g; float *d = (float *)&g; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) d[c*4+r] = m[r*4+c]; sceGuSetMatrix(mode, &g); }
+#if JGR_GRIND_VIEW_TRIALS
+typedef struct {
+    CitySky *sky;
+    const float *eye,*sky_projection,*world_projection;
+    const float (*planes)[4];
+} GrindSkyView;
+static void draw_masked_grind_sky(void *context)
+{
+    const GrindSkyView *view=context;
+    FPS_PHASE(FPS_CPU_DRAW+GFX_SKY);
+    gu_set(GU_PROJECTION,view->sky_projection);
+    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGumUpdateMatrix();
+    /* The opaque city has written reversed depth. Draw background color
+       only at the clear value, leaving depth intact for windows and actors. */
+    sceGuDepthRange(GE_DEPTH_FAR,GE_DEPTH_FAR);sceGuDepthFunc(GU_EQUAL);
+    citysky_draw_masked(view->sky,view->eye,view->planes);
+    gu_set(GU_PROJECTION,view->world_projection);
+    sceGuDepthRange(GE_DEPTH_NEAR,GE_DEPTH_FAR);sceGuDepthFunc(GU_GEQUAL);
+    sceGuEnable(GU_DEPTH_TEST);sceGuDepthMask(GU_FALSE);
+    sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();sceGumUpdateMatrix();
+    FPS_PHASE(FPS_CPU_DRAW+GFX_STAGE);
+}
+#endif
 
 /* ---- level ---- */
 typedef struct { int id; const char *name; } LevelInfo;
@@ -511,10 +564,6 @@ typedef struct {
     unsigned handle, flags, graffiti;
     int record, state, active, unresolved_children;
 } GroupParent;
-/* Love Trap starts 13 direct encounters: Onishima, nine waiting bikes and
-   three spraying rivals. Keep every spawn path tied to the actual pool size.
-   Four additional PSP Gang slots cost 11,184 static bytes, not thread stack. */
-#define LEVEL_GANG_CAPACITY 16
 typedef struct {
     int id, loaded; Stage st; Collision col; Graffiti gf; Npcs npcs; Player pl; MissionState ms; float mtick; Police police; Graphs graphs; int graphs_ok; unsigned char *groups; int ngroups, groups_len; Gang gangs[LEVEL_GANG_CAPACITY]; int ngangs;
     LevelShadow shadows;
@@ -1204,7 +1253,7 @@ static void level_shadows_cpu(Level *level,const ShadowFrameScene *scene,const f
         if(!level_shadow_skater(&scratch->actor,&level->shadows,p,scene->caster[slot].model))continue;
         scratch->job.phase=0;
         level_shadow_draw_actor_begin();
-        while(!shadow_actor_job_step(&scratch->job,&level->shadows,&scratch->actor,view,projection,
+        while(!shadow_actor_job_step(&scratch->job,&level->shadows,&scratch->actor,view,projection,1,
                                      level_shadow_draw_capture,(void *)1)){}
         level_shadow_draw_actor_end();
     }
@@ -2613,6 +2662,41 @@ static void title_apply(Level *L,unsigned frame,float fraction)
 }
 static int recruit_demo_active(const Level *L)
 {return !L->demo_on && L->play.active && L->title_route.image;}
+#if JGR_GRIND_VIEW_TRIALS
+/* Apply the same world-space yaw to the captured camera axes every block.
+   Retain the source lens, roll and eye. Game logic and animation keep running. */
+static void grind_trial_camera(float eye[3],float forward[3],float view[16],
+                              float *focal,int *fov,float *near_clip,float *far_clip)
+{
+    static struct {
+        float eye[3],forward[3],view[16],focal,near_clip,far_clip;
+        int fov,valid;
+    } anchor;
+    if(!savings_probe_active()){anchor.valid=0;return;}
+    if(!anchor.valid){
+        memcpy(anchor.eye,eye,sizeof anchor.eye);
+        memcpy(anchor.forward,forward,sizeof anchor.forward);
+        memcpy(anchor.view,view,sizeof anchor.view);
+        anchor.focal=*focal;anchor.fov=*fov;anchor.near_clip=*near_clip;anchor.far_clip=*far_clip;
+        anchor.valid=1;
+    }
+    memcpy(eye,anchor.eye,sizeof anchor.eye);
+    memcpy(view,anchor.view,sizeof anchor.view);
+    *focal=anchor.focal;*fov=anchor.fov;*near_clip=anchor.near_clip;*far_clip=anchor.far_clip;
+    float phase=(float)savings_probe_camera_frame()-(float)SAVINGS_WARMUP;
+    float yaw=(5.f*3.14159265f/180.f)*sinf(phase*(6.28318531f/SAVINGS_SAMPLES));
+    float s=sinf(yaw),c=cosf(yaw);
+    for(unsigned i=0;i<3;i++){
+        float *row=view+4*i;
+        float x=row[0],z=row[2];
+        row[0]=c*x+s*z;row[2]=c*z-s*x;
+        row[3]=-((eye[0]*row[0]+eye[1]*row[1])+eye[2]*row[2]);
+    }
+    forward[0]=c*anchor.forward[0]+s*anchor.forward[2];
+    forward[1]=anchor.forward[1];
+    forward[2]=c*anchor.forward[2]-s*anchor.forward[0];
+}
+#endif
 #if JGR_VIEW_DIAGNOSTIC
 /* Retain the last submitted gameplay camera. A press while skating should
    select the view the player saw, including its lens and camera roll. */
@@ -5045,8 +5129,19 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
 #endif
 #if JGR_SAVINGS_PROBE
         if(gamemode && !title_mode && !L.pause.active && !L.ms.phase && (!JGR_GRIND_PROBE || L.id==6)) {
+#if JGR_GRIND_VIEW_TRIALS
+            if(!L.demo_on && !sceneplay_blocks_gameplay(&L.scene) && !L.failure.active &&
+               !L.result.active && !L.pl.spray_active && !L.gf.mg_active) {
+#endif
             if(pressed&PSP_CTRL_TRIANGLE)savings_probe_button();
             pressed&=~PSP_CTRL_TRIANGLE;pad.Buttons&=~PSP_CTRL_TRIANGLE;
+#if JGR_GRIND_VIEW_TRIALS
+            }
+            if(savings_probe_active()){
+                pad.Buttons&=PSP_CTRL_START;pressed&=PSP_CTRL_START;
+                pad.Lx=pad.Ly=128;
+            }
+#endif
         }
 #endif
 #if JGR_VIEW_DIAGNOSTIC
@@ -6169,6 +6264,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                        finish the test while its other tasks keep running. */
                     if((diagnostic_start || view_probe_active()) &&
                        L.ms.active && !L.ms.phase && L.ms.time_left>0)L.ms.time_left++;
+#elif JGR_GRIND_VIEW_TRIALS
+                    if(savings_probe_active() && L.ms.active && !L.ms.phase && L.ms.time_left>0)L.ms.time_left++;
 #endif
                     mission_tick(&L.ms,&L.gf,pl->health<=0);
                 }
@@ -6367,6 +6464,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             near_clip=camera->near_clip;far_clip=camera->far_clip;
             player_camera_matrix(eye,fwd,camera->roll,view);
         } else m_lookat(view,eye,fwd,up);
+#if JGR_GRIND_VIEW_TRIALS
+        grind_trial_camera(eye,fwd,view,&focal,&view_fov,&near_clip,&far_clip);
+#endif
 #if JGR_VIEW_DIAGNOSTIC
         int diagnostic_eligible=view_diagnostic_gameplay(&L,state,gamemode,title_mode) &&
                                 !scene_frozen && !freeze && !render_bench.active;
@@ -6536,7 +6636,7 @@ render_bench_redraw:
             grind_props_early_prefetch(L.grind_props,eye,planes);
         /* Actor-only stages already have all inputs here. Give them the
            display wait as well as city rendering in which to finish. */
-        int early_shadows=!JGR_SAVINGS_PROBE && L.shadows.city && !L.shadows.city->placements;
+        int early_shadows=(!JGR_SAVINGS_PROBE || JGR_GRIND_VIEW_TRIALS) && L.shadows.city && !L.shadows.city->placements;
         if(early_shadows)level_shadows_offer(&L,view,proj,planes,!scene_frozen,(unsigned)frames,spike_eligible);
 #if JGR_FPS_SUMMARY
         if(title_mode && tlogo_ok && L.demo_tick_n<465)fps_profile_title_logo();
@@ -6631,9 +6731,13 @@ render_bench_redraw:
             kogane_house_prefetch(L.house,eye,fwd,planes,&objects,&range_view);
             FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
         }
-        if(L.grind_props && !view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY)) {
+        static GangRenderView gang_view; /* frame-local contents, off the PSP main stack */
+        GrindPropsView grind_view;
+        grind_view.props=L.grind_props;
+        if(L.grind_props) {
             FPS_PHASE(FPS_CPU_DRAW+GFX_PROPS);FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
-            grind_props_prefetch(L.grind_props,eye,&range_view);
+            grind_props_prepare_view(&grind_view,L.grind_props,eye,planes,clip,&range_view,&large_view);
+            if(!view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY))grind_props_prefetch(&grind_view);
             FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
         }
         if(!cherr && !scene_frozen) {
@@ -6651,7 +6755,7 @@ render_bench_redraw:
                 L.hferr ? NULL:&L.col,eye);
             FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
-            if(!view_mode_hides(trial_mode,VIEW_NO_ENEMIES))prepare_gang_poses(&chars,L.rival_wait,L.gangs,L.ngangs,view);
+            if(!view_mode_hides(trial_mode,VIEW_NO_ENEMIES))prepare_gang_poses(&gang_view,&chars,L.rival_wait,L.gangs,L.ngangs,view);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
             FPS_PHASE(FPS_CPU_PED_OCCLUSION);if(show_peds)npcs_occlusion_finish();
@@ -6682,11 +6786,20 @@ render_bench_redraw:
         }
         gfx_profile_section(GFX_SKY);
         if (!L.err) {   /* Original background roots, before depth-tested architecture. */
+#if JGR_GRIND_VIEW_TRIALS
+            GrindSkyView late_sky={0};
+#endif
             gu_set(GU_PROJECTION,skyproj);sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();
             {
               if(!nosky && !view_mode_hides(trial_mode,VIEW_NO_SKY) && !savings_probe_hide(SAVINGS_NO_SKY)) {
                   if(L.sky.models.h) {
                       int previous=sky_previous;
+#if JGR_GRIND_VIEW_TRIALS
+                      if(L.id==6 && savings_probe_mode()==SAVINGS_GRIND_LATE_SKY &&
+                         !view_mode_hides(trial_mode,VIEW_NO_CITY) && stage_can_draw_late_sky(&L.st))
+                          late_sky=(GrindSkyView){&L.sky,eye,skyproj,proj,skyplanes};
+                      else
+#endif
                       citysky_draw(&L.sky,eye,skyplanes,0.f);
                       if(previous!=L.sky.sector)runtime_log("CITY_SKY sector=%d previous=%d visible=%d event=%d yaw=%u\n",
                           L.sky.sector,previous,L.sky.visible,scene_frozen ? L.scene.vm.id:-1,L.sky.yaw[0][1]);
@@ -6716,7 +6829,13 @@ render_bench_redraw:
 #if JGR_WORKLOAD_PROBE
             if(ge_schedule_workload()!=WORKLOAD_NO_CITY)
 #endif
-            if(!savings_probe_hide(SAVINGS_NO_CITY_DRAW))stage_draw(&L.st, planes, clip, cullmode);
+            if(!savings_probe_hide(SAVINGS_NO_CITY_DRAW)) {
+#if JGR_GRIND_VIEW_TRIALS
+                if(late_sky.sky)stage_draw_with_sky(&L.st,planes,clip,cullmode,draw_masked_grind_sky,&late_sky);
+                else
+#endif
+                stage_draw(&L.st, planes, clip, cullmode);
+            }
             else L.st.drawn_obj=L.st.drawn_tris=L.st.drawn_batches=L.st.texswitch=0;
 #if JGR_WORKLOAD_PROBE
             else L.st.drawn_obj=L.st.drawn_tris=L.st.drawn_batches=L.st.texswitch=0;
@@ -6750,7 +6869,7 @@ render_bench_redraw:
         }
         /* The sign and light clocks advance for visible placements even
            when their geometry is disabled for the current trial. */
-        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,&large_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        grind_props_draw(&grind_view,0,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         FPS_PROP_PHASE(FPS_PROP_STREET);
         if(!view_mode_hides(trial_mode,VIEW_NO_STREET_PROPS))street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,0);
         FPS_PROP_PHASE(FPS_PROP_PLACED);
@@ -6864,20 +6983,18 @@ render_bench_redraw:
                     int motion = gang_motion(g, m, ch);
                     float frame = gang_render_frame(g,m,motion,&chars,ch);
                     if (m->motion != motion) { m->motion = motion; if (gang_render_resets_motion(g)) m->frame = frame = 0.f; }
-                    float root[16];gang_member_matrix(g,m,root);
-                    /* Source draw gate on the camera depth of the actor's
-                       bound centre: 06dd7c fades or 0c9d50 cuts. The frustum
-                       test below stands in for the original viewport cone. */
-                    int view_mode;
-                    float gate_alpha=gang_view_alpha(g,root,view,&view_mode);
+                    unsigned slot=gang_view.slot[i][j];
+                    GangMemberView local,*item=slot?gang_view.saved+slot-1:&local;
+                    if(!slot)gang_select_member(item,&chars,L.rival_wait,g,m,ch,view);
+                    float gate_alpha=item->alpha;
                     if(!(gate_alpha>0.f))continue;
-                    int source_model=ch;Chars *bank=gang_render_model(&chars,L.rival_wait,g,view_mode,&ch);
-                    /* Encounter children do not pass through npcs_draw.
-                       Their custom police poses and full bike/rider meshes
-                       must opt into the same scoped visual detail tier. */
+                    const float *root=item->root;
+                    int source_model=ch;ch=item->model;Chars *bank=item->bank;
+                    /* The custom pose branches draw from the roster bank.
+                       Its frustum decision is shared only for that same bank. */
                     if(((gang_source_member(g) && chars.chars[ch].nbones<=20) ||
                         (g->mode==8 && chars.chars[ch].nbones>=3 && chars.chars[ch].nbones<=64)) &&
-                       !chars_actor_visible(&chars,ch,root))continue;
+                       !(slot && bank==&chars ? item->visible:chars_actor_visible(&chars,ch,root)))continue;
                     int previous_detail=chars_npc_detail_begin(gang_detail_model(source_model) ? root:NULL,view,focal);
                     if(gate_alpha<1.f)chars_fade_begin(gate_alpha);
                     if(g->kind==6 && enemycombat_draw_strong(&L.combat,g,m,root,planes)) {
@@ -6976,7 +7093,7 @@ render_bench_redraw:
         if(!view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY)) {
             benten_train_draw(L.trains,eye,planes,1);benten_crane_draw(L.crane,planes,&range_view,1);
         }
-        grind_props_draw(L.grind_props,eye,planes,clip,&range_view,&large_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
+        grind_props_draw(&grind_view,1,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
         FPS_PROP_PHASE(FPS_PROP_STREET);
         if(!view_mode_hides(trial_mode,VIEW_NO_STREET_PROPS))street_props_draw(L.street_props,eye,fwd,1.f/proj[0],clip,1);
         gfx_profile_section(GFX_EFFECTS);
@@ -7195,11 +7312,25 @@ render_bench_redraw:
             font_draw(8,238,1,GCOLOR(255,230,80,255),buf);
             if(savings_probe_active()) {
                 float measured=savings_probe_fps();
+#if JGR_GRIND_VIEW_TRIALS
+                if(measured>0.f)snprintf(buf,sizeof buf,"%.1f FPS   CAMERA SWEEP   TRIANGLE TO STOP",measured);
+                else snprintf(buf,sizeof buf,"WARMUP   CAMERA SWEEP   TRIANGLE TO STOP");
+#else
                 if(measured>0.f)snprintf(buf,sizeof buf,"%.1f FPS MEASURED - HOLD STILL - TRIANGLE: STOP",measured);
                 else snprintf(buf,sizeof buf,"WARMUP - HOLD STILL - TRIANGLE: STOP");
+#endif
                 font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
             }
-#if JGR_GRIND_LOD_TRIALS
+#if JGR_GRIND_VIEW_TRIALS
+            else {
+                const char *label;
+                float baseline,trial;
+                if(savings_probe_view_result(((unsigned)frames/75u)%SAVINGS_VIEW_CANDIDATES,&baseline,&trial,&label)){
+                    snprintf(buf,sizeof buf,"%s  %.1f > %.1f FPS",label,baseline,trial);
+                    font_draw(8,252,1,GCOLOR(255,230,80,255),buf);
+                }
+            }
+#elif JGR_GRIND_LOD_TRIALS
             else {
                 float model_normal,model_trial,texture_normal,texture_trial;
                 if(savings_probe_lod_result(SAVINGS_SIGN_CITY_LOD50,&model_normal,&model_trial) &&

@@ -131,7 +131,7 @@ static void worker_overlay(const LevelShadow *s,const Chars *bank,const JgcChar 
     int done=0;unsigned chunks=0;
     while(!done) {
         unsigned before=pieces;
-        done=shadow_actor_job_step(&job,s,&input,view,NULL,check_mesh,NULL);
+        done=shadow_actor_job_step(&job,s,&input,view,NULL,0,check_mesh,NULL);
         unsigned piece_slots=s->proxy?expected_pieces:ch->nbones;
         assert(done>=0 && ++chunks<=1+(ch->nbones+3)/4+piece_slots && pieces-before<=1);
     }

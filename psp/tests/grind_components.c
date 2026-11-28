@@ -5,11 +5,13 @@
 #define JGR_FPS_LOGGING 0
 #define JGR_GRIND_FIXTURE_NO_MAIN 1
 #include "grind_signs_prepared.c"
-GrindPlacement grind_placements[2];
 GrindLight grind_lights[13];
 static unsigned selected,light_calls,advance=1;
 unsigned savings_probe_mode(void){return selected;}
 int savings_probe_active(void){return selected!=0;}
+#if JGR_GRIND_VIEW_TRIALS
+int citysky_depth_masked(void){return 0;} /* This fixture only submits prop geometry. */
+#endif
 void stage_object_batch_begin(StageObjectBatch *batch,Stage *stage){(void)batch;(void)stage;}
 void stage_object_batch_end(StageObjectBatch *batch){(void)batch;}
 void stage_draw_placed_object(Stage *stage,StageObjectBatch *batch,int obj,const float *clip,int texture,float v)
@@ -26,8 +28,10 @@ static void draw(GrindProps *h,unsigned mode,unsigned tick)
        valid medium circle. Most texture-clock signs are inside it. */
     float eye[3]={0,100,0};ObjectView medium={.valid=1,.radius2=1e12f},large={0};
     selected=mode;h->ticks=tick;chars_frame_begin();record_reset();
-    grind_props_prefetch(h,eye,&medium);
-    for(unsigned pass=0;pass<2;pass++)grind_props_draw(h,eye,NULL,NULL,&medium,&large,pass,advance);
+    GrindPropsView view;
+    grind_props_prepare_view(&view,h,eye,NULL,NULL,&medium,&large);
+    grind_props_prefetch(&view);
+    for(unsigned pass=0;pass<2;pass++)grind_props_draw(&view,pass,advance);
     chars_frame_end();
 }
 #ifndef JGR_GRIND_COMPONENTS_NO_MAIN
@@ -76,6 +80,48 @@ int main(int argc,char **argv)
     advance=0;draw(h,SAVINGS_HOLD_GRIND_SIGNS,41);uint64_t held=draw_hash;
     draw(h,SAVINGS_HOLD_GRIND_SIGNS,97);assert(draw_hash==held && h->ticks==97);
     draw(h,SAVINGS_NORMAL,97);assert(draw_hash!=held && !h->hold_sign_active);
+#if JGR_GRIND_VIEW_TRIALS
+    unsigned sign_pairs=0;
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+        const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
+        float eye[3]={p->pos[0]+125.f,p->pos[1],p->pos[2]};
+        selected=SAVINGS_CITY_LOD50;assert(grind_sign_draw_model(h,t,p,eye)==t->near_model);
+        selected=SAVINGS_SIGN_LOD50;
+        if(t->keys || t->near_model==t->far_model){assert(grind_sign_draw_model(h,t,p,eye)==t->near_model);continue;}
+        if(grind_sign_draw_model(h,t,p,eye)!=t->far_model)continue;
+        ++sign_pairs;eye[0]-=.5f;assert(grind_sign_draw_model(h,t,p,eye)==t->near_model);
+    }
+    assert(sign_pairs);
+    advance=1;reset_clocks(h);
+    for(unsigned tick=1;tick<=40;tick++)draw(h,SAVINGS_NORMAL,tick);
+    uint64_t restored=draw_hash;
+    memcpy(clocks,h->sign_clocks,sizeof clocks);memcpy(lights,h->clocks,sizeof lights);
+    reset_clocks(h);
+    for(unsigned tick=1;tick<=12;tick++)draw(h,SAVINGS_NORMAL,tick);
+    GrindSignClock frozen[GRIND_SIGN_TYPES];memcpy(frozen,h->sign_clocks,sizeof frozen);
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){uv[i][0]=h->signs[i].u;uv[i][1]=h->signs[i].v;}
+    for(unsigned tick=13;tick<40;tick++){
+        draw(h,SAVINGS_FREEZE_GRIND_SIGNS,tick);
+        if(tick==13)held=draw_hash;
+        assert(draw_hash==held && draw_triangles && h->ticks==tick);
+        assert(!memcmp(frozen,h->sign_clocks,sizeof frozen));
+        for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++)assert(uv[i][0]==h->signs[i].u && uv[i][1]==h->signs[i].v);
+    }
+    draw(h,SAVINGS_NORMAL,40);
+    assert(draw_hash==restored && !memcmp(clocks,h->sign_clocks,sizeof clocks) && !memcmp(lights,h->clocks,sizeof lights));
+    reset_clocks(h);
+    selected=SAVINGS_NO_OCCLUDED_SIGN_GROUP;
+    GrindPropsView group;float group_eye[3]={0,100,0};ObjectView group_medium={.valid=1,.radius2=1e12f};
+    grind_props_prepare_view(&group,h,group_eye,NULL,NULL,&group_medium,NULL);
+    uint32_t visible=0;
+    for(unsigned a=0;a<group.sign_count;a++)
+        if(group.signs[a].model!=UINT8_MAX)visible|=1u<<group.signs[a].placement;
+    assert(visible==(h->sign_active&~((1u<<21)|(1u<<22)|(1u<<29))));
+    for(unsigned tick=1;tick<40;tick++)draw(h,SAVINGS_NO_OCCLUDED_SIGN_GROUP,tick);
+    draw(h,SAVINGS_NORMAL,40);
+    assert(draw_hash==restored && !memcmp(clocks,h->sign_clocks,sizeof clocks));
+    advance=0;
+#endif
     /* Holding only the visual pose must not freeze live elevator state or
        the pose consumed by nearby collision updates. */
     for(unsigned i=0;i<2;i++){

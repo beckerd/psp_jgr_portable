@@ -13,7 +13,7 @@ typedef struct { unsigned bone0, nbones, motion0, nmotions; float x, y, z, yaw; 
 typedef struct { short parent; unsigned short ev; float pos[3]; int ang[3]; float scl[3]; unsigned batch0, nbatch; } JgcBone;
 typedef struct { unsigned nframes, chan0; } JgcMotion;
 typedef struct { unsigned npos, off_pos, nang, off_ang, nscl, off_scl; } JgcChan;
-typedef struct { unsigned short w, h, flags, pad; unsigned off_clut, off_pix; } JgcTex;
+typedef struct { unsigned short w, h, flags, mip_layout; unsigned off_clut, off_pix; } JgcTex;
 typedef struct { unsigned vert_off, idx_off; unsigned short n_vert, n_idx, tex, flags; } JgcBatch;
 
 typedef struct CharGeometryPage CharGeometryPage;
@@ -39,6 +39,7 @@ typedef struct Chars {
     unsigned long long resident_mask;
     CharBatchGeometry *geometry;CharGeometryPage *geometry_pages;
     unsigned char **texture_parts,*texture_metadata;
+    const unsigned char *borrowed_texture; /* owned by the longer-lived companion bank */
     void *indexed_prepare; /* optional bounded Final source-reference maps */
 } Chars;
 
@@ -78,6 +79,7 @@ unsigned chars_merge_material_batches(Chars *c);
    depth sorting; original triangle order is preserved across each merge. */
 unsigned chars_merge_material_ordered(Chars *c);
 int  chars_load_sections(Chars *c,const char *path);
+int  chars_load_sharing(Chars *c,const char *path,const Chars *texture_owner,unsigned slot);
 int  chars_load_roster(Chars *,const char *path,unsigned long long mask);
 int  chars_share_motions(Chars *variant,const Chars *owner,int model);
 void chars_free(Chars *c);

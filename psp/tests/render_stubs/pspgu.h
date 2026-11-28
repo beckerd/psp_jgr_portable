@@ -48,6 +48,8 @@
 #define GU_ONE_MINUS_DST_ALPHA 5
 #define GU_FIX 10
 #define GU_GREATER 6
+#define GU_PSM_5650 0
+#define GU_PSM_5551 1
 #define GU_PSM_8888 3
 #define GU_PSM_4444 2
 #define GU_PSM_T4 4

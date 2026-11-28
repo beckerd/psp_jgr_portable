@@ -4,6 +4,7 @@
 #include <pspgu.h>
 #include <pspgum.h>
 #include "sky_me.h"
+#include "citysky.h"
 #include "sky_render_job.h"
 #include "ge_submit.h"
 #include "gfx.h"
@@ -86,7 +87,8 @@ int sky_me_draw(Chars *c,const int models[3],const float roots[3][16],unsigned c
     }
     front=back;profile.drawn++;
     const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};ge_submit_model(identity);
-    sceGuDisable(GU_DEPTH_TEST);sceGuDepthMask(GU_TRUE);sceGuDisable(GU_ALPHA_TEST);
+    if(citysky_depth_masked())sceGuEnable(GU_DEPTH_TEST);else sceGuDisable(GU_DEPTH_TEST);
+    sceGuDepthMask(GU_TRUE);sceGuDisable(GU_ALPHA_TEST);
     int texture=-1;
     static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
         GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};

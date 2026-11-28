@@ -158,9 +158,15 @@ static void prepare_char_samplers(Chars *c)
     for(unsigned i=0;i<c->h->n_tex;i++){
         /* Masked model banks retain the directory for nonresident images. */
         if(c->texture_parts && !c->texture_parts[i]){samplers[i]=0;continue;}
+        const JgcTex *t=c->tex+i;
+        if(t->mip_layout) {
+            /* Authored mip chains use geometry-derived wrap. Their native
+               palette span, when present, is stored in the texture offsets. */
+            samplers[i]&=CHAR_CLAMP_U|CHAR_CLAMP_V;
+            continue;
+        }
         if(samplers[i] && !(samplers[i]&CHAR_SAMPLER_GENERATED))
             samplers[i]=(unsigned char)char_authored_wrap(c,i,samplers[i]);
-        const JgcTex *t=c->tex+i;
         const unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
         unsigned blocks=image_clut_blocks(pixels,(unsigned)t->w*t->h);
         samplers[i]=(unsigned char)((samplers[i]&(CHAR_CLAMP_U|CHAR_CLAMP_V))|((32-blocks)<<2));

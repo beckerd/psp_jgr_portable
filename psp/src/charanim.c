@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "charanim_scope.h"
+#include "model_texture_mips.h"
 #include "fps_render_detail.h"
 #include "asset_progress.h"
 #ifdef JGR_CHAR_ALLOC_LIMIT
@@ -36,6 +37,7 @@ void chars_hud_depth(float scale,float shift){hud_reciprocal_scale=scale;hud_dep
 #include "pose_sample.h"
 #include "source_light.h"
 #include "skyclip.h"
+#include "citysky.h"
 #include "ge_submit.h"
 #include "rival_probe.h"
 static const float (*background_planes)[4];
@@ -550,7 +552,7 @@ static int chars_validate_source_lod(Chars *c)
 #include "char_texture_wrap.inc"
 #include "char_storage.inc"
 #include "char_vehicle_shadows.inc"
-static int chars_load_storage(Chars *c, const char *path,int sections,unsigned model_mask)
+static int chars_load_storage(Chars *c, const char *path,int sections,unsigned model_mask,const Chars *texture_owner,unsigned slot)
 {
     forget_packets(c);memset(c,0,sizeof *c);
 #ifdef JGR_CHAR_ALLOC_LIMIT
@@ -562,7 +564,7 @@ static int chars_load_storage(Chars *c, const char *path,int sections,unsigned m
     if(size<(SceOff)sizeof header || size>0x02000000){result=-4;goto failed;}
     if(read_char_part(fd,(unsigned char *)&header,sizeof header))goto failed;
     if(!char_layout_valid(&header,(unsigned)size)){result=-4;goto failed;}
-    if(model_mask){result=read_char_pages(c,fd,&header,(unsigned)size,model_mask);goto storage_ready;}
+    if(model_mask || texture_owner){result=read_char_pages(c,fd,&header,(unsigned)size,model_mask,texture_owner,slot);goto storage_ready;}
     if(sceIoLseek(fd,0,PSP_SEEK_SET)<0){result=-3;goto failed;}
 #ifndef JGR_CHAR_SPLIT_ALLOC
     if(!sections)c->base=memalign(64,((unsigned)size+63)&~63u);
@@ -579,7 +581,7 @@ static int chars_load_storage(Chars *c, const char *path,int sections,unsigned m
             for(unsigned j=0;j<5;j++)if(!(allocated&(1u<<j)) && (best==5 || offsets[j+1]-offsets[j]>offsets[best+1]-offsets[best]))best=j;
             allocated|=1u<<best;unsigned length=offsets[best+1]-offsets[best];
             if(length && !(parts[best]=memalign(64,(length+63)&~63u))){for(unsigned j=0;j<5;j++)free(parts[j]);
-                result=read_char_pages(c,fd,&header,(unsigned)size,0);goto storage_ready;}
+                result=read_char_pages(c,fd,&header,(unsigned)size,0,NULL,0);goto storage_ready;}
         }
         c->base=parts[0];c->vertex_data=parts[1];c->index_data=parts[2];c->motion_data=parts[3];c->texture_data=parts[4];
         for(unsigned j=0;j<5;j++)if((result=read_char_part(fd,parts[j],offsets[j+1]-offsets[j])))goto failed;
@@ -594,12 +596,11 @@ storage_ready:
     c->motions=c->h->n_motions ? (JgcMotion *)chars_data(c,c->h->off_motions):NULL;
     if(!chars_validate_source_lod(c)){result=-4;goto failed;}
     for(unsigned i=0;i<c->h->n_tex;i++) {
-        const JgcTex *t=c->tex+i;
-        if(t->off_clut<c->h->off_pix || t->off_clut>(unsigned)size || (unsigned)size-t->off_clut<1024 ||
-           t->off_pix<c->h->off_pix || t->off_pix>(unsigned)size || (unsigned)t->w*t->h>(unsigned)size-t->off_pix){result=-4;goto failed;}
+        unsigned pixels;
+        if(!char_texture_span(c->h,c->tex+i,(unsigned)size,&pixels)){result=-4;goto failed;}
     }
     if(c->geometry)printf("CHAR_ALLOC paged path=%s batches=%u textures=%u\n",path,c->h->n_batches,c->h->n_tex);
-    sceIoClose(fd);if(!model_mask)c->resident_bytes=(unsigned)size;
+    sceIoClose(fd);if(!model_mask && !texture_owner)c->resident_bytes=(unsigned)size;
     int shadows=chars_offset_vehicle_shadows(c,path);
     if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
@@ -608,9 +609,12 @@ storage_ready:
 failed:
     sceIoClose(fd);chars_free(c);return result;
 }
-int chars_load(Chars *c,const char *path){return chars_load_storage(c,path,0,0);}
-int chars_load_rows(Chars *c,const char *path,unsigned mask){return chars_load_storage(c,path,0,mask);}
-int chars_load_sections(Chars *c,const char *path){return chars_load_storage(c,path,1,0);}
+int chars_load(Chars *c,const char *path){return chars_load_storage(c,path,0,0,NULL,0);}
+int chars_load_rows(Chars *c,const char *path,unsigned mask){return chars_load_storage(c,path,0,mask,NULL,0);}
+int chars_load_sections(Chars *c,const char *path){return chars_load_storage(c,path,1,0,NULL,0);}
+
+int chars_load_sharing(Chars *c,const char *path,const Chars *owner,unsigned slot)
+{return chars_load_storage(c,path,0,0,owner,slot);}
 
 #include "char_roster.inc"
 
@@ -1881,17 +1885,39 @@ static unsigned scrolling_wrap(const Chars *c,unsigned tex,float u,float v)
     if(v)wrap&=~CHAR_CLAMP_V;
     return wrap;
 }
+/* Image-only changes share sampler state inside one uninterrupted model
+   draw. A full bind always re-establishes it after another renderer ran. */
+static unsigned char_bound_layout;
+static void char_texture_layout(const JgcTex *t,int full)
+{
+    unsigned layout=t->mip_layout;
+    if(!full && char_bound_layout==layout)return;
+    if(layout) {
+        static const int formats[]={0,GU_PSM_5551,GU_PSM_5650,GU_PSM_4444};
+        int format=formats[(layout&~MODEL_MIP_INDEXED)>>4];
+        if(layout&MODEL_MIP_INDEXED)sceGuClutMode(format,0,0xff,0);
+        sceGuTexMode(layout&MODEL_MIP_INDEXED ? GU_PSM_T8:format,layout&15,0,1);
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+        sceGuTexFilter(GU_LINEAR_MIPMAP_NEAREST,GU_LINEAR);
+    }else{
+        sceGuClutMode(GU_PSM_8888,0,0xff,0);
+        sceGuTexMode(GU_PSM_T8,0,0,1);
+        sceGuTexFilter(GU_LINEAR,GU_LINEAR);
+    }
+    char_bound_layout=layout;
+}
 static void bind_tex_image_sampler(Chars *c,int t,unsigned wrap)
 {
+    char_texture_layout(c->tex+t,0);
     lod_bind_image(c,(unsigned)t);char_set_wrap(wrap);
 }
 static void bind_tex_image(Chars *c,int t)
 {bind_tex_image_sampler(c,t,char_model_wrap(c,(unsigned)t));}
 static void bind_tex_sampler(Chars *c,int t,unsigned wrap)
 {
-    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
-    sceGuTexMode(GU_PSM_T8, 0, 0, 1); lod_bind_image(c,(unsigned)t);
-    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR); char_set_wrap(wrap);
+    char_texture_layout(c->tex+t,1);
+    lod_bind_image(c,(unsigned)t);
+    sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);char_set_wrap(wrap);
 }
 static void bind_tex(Chars *c,int t)
 {bind_tex_sampler(c,t,char_model_wrap(c,(unsigned)t));}
@@ -2448,7 +2474,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     if(batch_planes)material_guard_codes(c,ch,mats,batch_planes,visible_cross,visible_outside);
     }
     float identity[16];m_ident(identity);gu_model(identity);cur_tex=-1;
-    if(background_planes)sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
+    if(background_planes && !citysky_depth_masked())sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
     sceGuDisable(GU_ALPHA_TEST);
     /* State is owned only by this synchronous material traversal. The
        skin/clip emitters change matrices and lighting, not these fields. */

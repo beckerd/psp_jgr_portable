@@ -40,7 +40,7 @@ class AssetStorageAudit(unittest.TestCase):
         flags='-DJGR_DIAGNOSTICS=0 -DJGR_FPS_LOGGING=0 -DJGR_VIEW_CAPTURE=0 -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=1'
         self.assertTrue(check_release_config(flags, {'grind_static_draw': ('T',0,100)})['passed'])
         for extra in ('-DJGR_SAVINGS_PROBE=1','-DJGR_VIEW_DIAGNOSTIC=1','-DJGR_TEST_FIXTURES=1','-DJGR_GRIND_FOCUS=1',
-                      '-DJGR_GRIND_LOD_TRIALS=1','-DJGR_SHADOW_COST=1','-DJGR_FPS_LOGGING=1','-UJGR_DIAGNOSTICS'):
+                      '-DJGR_GRIND_LOD_TRIALS=1','-DJGR_GRIND_VIEW_TRIALS=1','-DJGR_SHADOW_COST=1','-DJGR_FPS_LOGGING=1','-UJGR_DIAGNOSTICS'):
             with self.subTest(extra=extra),self.assertRaises(ValueError):check_release_config(flags+' '+extra,{})
         for name in ('fps_profile_phase','gang_cost_enter','savings_probe_sample','view_probe_present','grind_work','grind_me_work'):
             with self.subTest(symbol=name),self.assertRaisesRegex(ValueError,'instrumentation'):

@@ -7,7 +7,7 @@
 static inline int shadow_topology_volume_bindings(const float (*v)[3],unsigned n,
     const unsigned char (*triangles)[3],const float (*normals)[3],unsigned count,const float local_light[3],
     const unsigned char *normal_bones,const float (*bone_lights)[3],const float light[3],
-    float length,float (*volume)[3],uint16_t *out,unsigned capacity)
+    float length,float (*volume)[3],uint16_t *out,unsigned capacity,int omit_far_cap)
 {
     uint32_t adjacent[32]={0};uint16_t back[192];unsigned nb=0,used=0;
     if(!isfinite(length))return -1;
@@ -35,7 +35,7 @@ static inline int shadow_topology_volume_bindings(const float (*v)[3],unsigned n
         if(facing) {
             if(capacity-used<6)return -1;
             out[used++]=a;out[used++]=b;out[used++]=c;
-            out[used++]=c+n;out[used++]=b+n;out[used++]=a+n;
+            if(!omit_far_cap){out[used++]=c+n;out[used++]=b+n;out[used++]=a+n;}
             adjacent[a]|=(1u<<b)|(1u<<c);adjacent[b]|=(1u<<a)|(1u<<c);adjacent[c]|=(1u<<a)|(1u<<b);
         }else {if(nb>=192)return -1;back[nb++]=(uint16_t)t;}
     }
@@ -56,7 +56,7 @@ static inline int shadow_topology_volume_bindings(const float (*v)[3],unsigned n
 static inline int shadow_topology_volume_normals(const float (*v)[3],unsigned n,
     const unsigned char (*triangles)[3],const float (*normals)[3],unsigned count,const float local_light[3],const float light[3],
     float length,float (*volume)[3],uint16_t *out,unsigned capacity)
-{return shadow_topology_volume_bindings(v,n,triangles,normals,count,local_light,NULL,NULL,light,length,volume,out,capacity);}
+{return shadow_topology_volume_bindings(v,n,triangles,normals,count,local_light,NULL,NULL,light,length,volume,out,capacity,0);}
 static inline int shadow_topology_volume(const float (*v)[3],unsigned n,
     const unsigned char (*triangles)[3],unsigned count,const float light[3],
     float length,float (*volume)[3],uint16_t *out,unsigned capacity)

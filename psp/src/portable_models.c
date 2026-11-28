@@ -1,5 +1,6 @@
 /* Native setup-time model parsing and deterministic mesh assembly. */
 #include "portable_models.h"
+#include "model_texture_mips.h"
 #include "portable_mesh_lod.h"
 #include "portable_crc32.h"
 #include <math.h>
@@ -932,9 +933,14 @@ int jgr_jgc_finish(JgrJgcBuild *b,FILE *out,JgrJgcTextureEmit texture,void *user
     free(b->source_keys);b->source_keys=NULL;
     mapping=calloc(JGC_MAX_TEXTURES,sizeof *mapping);alpha=calloc(JGC_MAX_TEXTURES,1);if(!mapping || !alpha)goto done;
     for(unsigned i=0;i<JGC_MAX_TEXTURES;i++)if(b->used[i]){
-        JgrJgcTexture t;memset(&t,0,sizeof t);if(!texture || texture(i,b->section[8],&t,user) || !t.width || !t.height || t.width>1024 || t.height>1024 || (t.width&15) || (t.height&7) || (t.flags&~1))goto done;
-        uint32_t bytes;if(position(b->section[8],&bytes) || !span(t.clut,1024,1,bytes) || !span(t.pixels,t.width,t.height,bytes))goto done;
-        mapping[i]=(uint16_t)textures;alpha[textures]=(unsigned char)t.flags;w16(record,t.width);w16(record+2,t.height);w16(record+4,t.flags);w16(record+6,0);w32(record+8,t.clut);w32(record+12,t.pixels);
+        JgrJgcTexture t={0};uint32_t bytes;
+        if(!texture || texture(i,b->section[8],&t,user) || (t.flags&~1) || !t.width ||
+           !t.height || t.width>1024 || t.height>1024 || position(b->section[8],&bytes))goto done;
+        if(t.mip_layout){
+            unsigned required=model_mip_chain_bytes(t.width,t.height,t.mip_layout);
+            if(!required || !model_mip_palette_valid(t.mip_layout,t.clut,t.pixels) || (t.pixels&15) || !span(t.pixels,required,1,bytes))goto done;
+        }else if((t.width&15) || (t.height&7) || !span(t.clut,1024,1,bytes) || !span(t.pixels,t.width,t.height,bytes))goto done;
+        mapping[i]=(uint16_t)textures;alpha[textures]=(unsigned char)t.flags;w16(record,t.width);w16(record+2,t.height);w16(record+4,t.flags);w16(record+6,t.mip_layout);w32(record+8,t.clut);w32(record+12,t.pixels);
         if(append_bytes(b->section[5],record,16))goto done;
         textures++;
     }

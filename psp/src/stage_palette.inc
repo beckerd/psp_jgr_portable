@@ -24,8 +24,10 @@ static void stage_palette_prepare(const Stage *s)
         /* Include resident mips even when currently disabled: the filter
            can be switched without loading a new bank. */
         unsigned slot=stage_mips.owner==s ? stage_mips.slot[i]:0;
-        if(slot && !(slot==STAGE_MIP_SLOTS && stage_mips.awning))for(unsigned level=1;level<=2;level++)
-            maximum=palette_max_index(stage_mips.pixels[slot-1][level-1],((unsigned)t->w*t->h)>>(level*2),maximum);
+        if(slot && !(slot==STAGE_MIP_SLOTS && stage_mips.awning)) {
+            unsigned pixels=(unsigned)t->w*t->h;
+            maximum=palette_max_index(stage_mips.lower[slot-1],pixels/4+pixels/16,maximum);
+        }
         palette_blocks[i]=(unsigned char)(maximum/8+1);
     }
     palette_owner=s;

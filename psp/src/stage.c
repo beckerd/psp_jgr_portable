@@ -2,6 +2,9 @@
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
 #include "savings_probe.h"
+#if JGR_GRIND_VIEW_TRIALS
+#include "grind_trial_sky.h"
+#endif
 #include "view_probe.h"
 #include "gfx.h"
 #include <pspkernel.h>
@@ -584,10 +587,8 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
                 stage_mips.slot[i]=(unsigned short)slot;
                 unsigned offset=layout->palette_bytes+stage_texture_image_bytes(t->w,t->h,layout->packed4);
                 stage_mips.levels[slot-1]=layout->levels;
-                for(unsigned l=1;l<=layout->levels;l++) {
-                    unsigned n=stage_texture_image_bytes(t->w>>l,t->h>>l,layout->packed4);
-                    stage_mips.pixels[slot-1][l-1]=packed+offset;offset+=n;stage_mips.bytes+=n;
-                }
+                stage_mips.lower[slot-1]=packed+offset;
+                stage_mips.bytes+=storage-offset;
                 stage_mips.count++;
             }
             continue;
@@ -2367,7 +2368,22 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
 
 #include "stage_city_submission.inc"
 #include "stage_replay.inc"
+#if JGR_GRIND_VIEW_TRIALS
+static unsigned late_sky_frames;
+unsigned stage_late_sky_frames(void){return late_sky_frames;}
+int stage_can_draw_late_sky(const Stage *s)
+{
+    /* A reused view can replay a single list containing opaque AND alpha
+       geometry. Leave its sky in the normal early pass. */
+    return stage_prepared.owner==s && stage_prepared.ready && stage_prepared.pending && !stage_prepared.reused;
+}
 void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
+{stage_draw_with_sky(s,visible,clip,cullmode,NULL,NULL);}
+void stage_draw_with_sky(Stage *s,const float visible[6][4],const float clip[16],int cullmode,
+                         void (*draw_sky)(void *),void *sky_view)
+#else
+void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cullmode)
+#endif
 {
     int saved_flat=stage_flat;
     if(savings_probe_mode()==SAVINGS_CITY_FLAT)stage_flat=1;
@@ -2419,6 +2435,13 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     /* opaque */
     sceGuDisable(GU_BLEND); sceGuDisable(GU_ALPHA_TEST);
     if(!bypass && !view_mode_hides(mode,VIEW_NO_CITY_OPAQUE))draw_pass(s,visible,planes,guard,clip,cullmode,0,visibility,batch_visibility);
+#if JGR_GRIND_VIEW_TRIALS
+    if(draw_sky) {
+        draw_sky(sky_view);late_sky_frames++;
+        stage_texture_state();sceGuEnable(GU_TEXTURE_2D);
+        sceGuFrontFace(cullmode==2 ? GU_CCW:GU_CW);
+    }
+#endif
     /* alpha: punch-through test + blend, no depth write */
     sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff);
     sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);

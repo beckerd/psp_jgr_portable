@@ -56,8 +56,8 @@
     {
       "path": "decompile/tools/audit_wall_shadows.py",
       "review": "Screens installed city triangles and shadow volumes for near-coplanar wall contacts. Contains an independently implemented geometric intersection test and no mesh data.",
-      "bytes": 13377,
-      "sha256": "34f29bd1304873e34ddb587cc02871ea739f3645cbc65a1ed289ce30fcaba3d8"
+      "bytes": 13330,
+      "sha256": "6dfef16b2b9d3be83dadfb5cfffaf5e21abe9e7681167dbefd23e5260c1cb4c3"
     },
     {
       "path": "decompile/tools/baked_asset_colors.py",
@@ -895,7 +895,7 @@
     },
     {
       "path": "decompile/tools/stage_visibility_assets.py",
-      "sha256": "4b9d9b7cebf567f2d4f289376870b11f20d1279c39bcbe0201b0bbbbb8b7b564",
+      "sha256": "495fe2febaaa143062e39ecdf2f8459f2a33a463b39db0bfd4739593bb5060be",
       "review": "Builds opaque occluders and object bounds for stage visibility tests."
     },
     {
@@ -975,9 +975,9 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "207a0fabe33eaaa6ba79fa4304806131972922f1c89ea6c97995c940e196f82a",
+      "sha256": "0d1ac780fa5527e5b6c8173e2baaea32913dca3ab29c5b30ce525d3b6c23fa33",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 7605
+      "bytes": 9187
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1042,9 +1042,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "b68fd9852753aa66efead1edc99abefdad906a5fa8966a3a7a9575a339c6e520",
+      "sha256": "34707d52c2982a4dd79efcbf2f7cad203264151d4ddedfde674e988db4493959",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 590376
+      "bytes": 596124
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1125,9 +1125,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "6c1610ec081a0926c673cc1a7948979a9d196f2378e8e839747a0268578ccfa1",
+      "sha256": "78d6744b31889991d8df247e33d7bdc08d41d213acd980ca0b711bf27882b4aa",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 128659
+      "bytes": 132367
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1263,8 +1263,8 @@
     },
     {
       "path": "psp/tests/grind_components.c",
-      "bytes": 5702,
-      "sha256": "16d7ff9a9937ca8186e5a1fa05b6b63543bf4a0891f443b8c2baa03b6a9b2013",
+      "bytes": 8265,
+      "sha256": "ae18020a7a41d04f7667fd5fe8e13160e8b4c6ceaeb3ae2dcf9588cd790e0a81",
       "review": "Host regression exercising prepared Grind street objects and animation clocks."
     },
     {
@@ -1285,9 +1285,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "4e550d45063f02d64564612692d8fceea0fa5c98a40eb6fda61ebde615b2b162",
+      "sha256": "afdebfbd5b34f21a50a2026ddbe99521605413c661b6cd038b7e221d70c942f3",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 50551
+      "bytes": 50553
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -1432,7 +1432,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "961114439ded18ad1030ecd4247407a791d4d65d78ef22a920bf0e2344c35799",
+      "sha256": "adc2804808920a95f8e52e35b6648072a68e38a8a2a835607dbc0ab99f3365c0",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1566,9 +1566,9 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "sha256": "643d68469b4cdb2c477442be1f5c7d33f4948c179d86015eb1dab12a70806526",
+      "sha256": "80db1418f46601f72025d91791bb52cd430539ae78fed6a5e29b5970677c187a",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
-      "bytes": 11979
+      "bytes": 12450
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -1616,6 +1616,12 @@
       "path": "psp/tests/test_gang_navigation.py",
       "sha256": "c41a198d459e94d4fb9a7acdb3b06e5ad40be4850aa2bc181fbf372463711df4",
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
+    },
+    {
+      "path": "psp/tests/test_grind_view_trials.py",
+      "sha256": "d7fae5b526d99d24a97b12e71edc589a256e26d466d8119fdaa7580eb1f0a283",
+      "bytes": 5093,
+      "review": "Checks the Grind Square diagnostic switches and paired camera trials."
     },
     {
       "path": "psp/tests/test_level_shadows.py",
@@ -1686,9 +1692,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "08f46de064c7ac24a0b061f31db6121eef0637cca88f71c7b4c1674dbbb39585",
+      "sha256": "c67cc9e74e6473aa305e49a7c45167f32702a76c616fce40adbef6a0736ed81e",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 30277
+      "bytes": 30410
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -1825,14 +1831,14 @@
     {
       "path": "tools/analyze_savings_probe.py",
       "review": "Diagnostic component removal and validation; algorithms and metadata only, no game payload.",
-      "bytes": 14638,
-      "sha256": "ee58bde163caae28274dd34c0b99710cfd97f604012cf45cbaf75928ab847a07"
+      "bytes": 17343,
+      "sha256": "bc986bd7ea37c913fc257fee00bb9d65bbc29e49785d8f161f841d8a2264c3fa"
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "e964d969c2f9f6f13201aec7fed397328068858e5af0254f70162726186eae58",
+      "sha256": "f57a10a64c3985558fcefc00e0008e67a1fc4e2e77d00df38e2ce67182f3273c",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 36292
+      "bytes": 34809
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1846,9 +1852,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "c3a4d83268b4c1977f5377882881146016ba2550ae0c5677fa5542ccf900e4f9",
+      "sha256": "777716d1ac38b2feb09ed66a24ce1f737bc5f662c1e33c14bd50222991a9d640",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 351385
+      "bytes": 351386
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -1858,9 +1864,9 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "8e9c33bf67f02e13c01b25d08418d2fdc54e1b5dc2a9b19573b2bf32405a5e7f",
+      "sha256": "29aaae70d7d12c39cd1520ae6cc91d7ca8d1f71638258de3f00185bc6b7a20a0",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 17545
+      "bytes": 17554
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -2077,8 +2083,8 @@
     {
       "path": "tools/portable/grind_city.txt",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 2341,
-      "sha256": "e6ed742fca104285fa26254ac7c70187135bbd48f0af6257204cd2d34c4aca47"
+      "bytes": 2504,
+      "sha256": "f1e0fdccbab009e258cca99d3470bc676845b8a4baa6b71c696de2995f2c844c"
     },
     {
       "path": "tools/portable/grind_far_atlas.py",
@@ -2125,8 +2131,8 @@
     {
       "path": "tools/portable/grind_signs.txt",
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
-      "bytes": 15146,
-      "sha256": "59fd77266ac310854f15f7f245e95b10d435a8f3551cc81fd125eac29a29fec2"
+      "bytes": 13499,
+      "sha256": "8f5ba2265010ece5e42f630a45bd6a11cfb4161f46edfe35cf3cf553d457332d"
     },
     {
       "path": "tools/portable/grind_window_shading.py",
@@ -2184,9 +2190,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "3627559d5c05877d02b5a6b8c6b82d2ed2ad11b5d74e09042f932f256d30ebe4",
+      "sha256": "8f0a1af913579466bfb7b69e19de022143e3b587bdfa2f1cfc74c844cefee10a",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 676287
+      "bytes": 675816
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2195,9 +2201,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "bbb3c755af7b7dd60a7af265233425279a064b0864c8534c2b5f805e74510b58",
+      "sha256": "83170d6748b7c075c1845bfcb732d40efcde1b990c14427bd57e55f079145195",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 42487
+      "bytes": 42549
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2211,9 +2217,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "62e07179042503b9684a6c2d84286dfa16015db172f75147ace9ea3113158678",
+      "sha256": "06aaba843ce8566a708933f6909586aeaa92f6fa7f01c0b9806ff070bb1c28e2",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 47909
+      "bytes": 48013
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2289,14 +2295,14 @@
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 20181,
-      "sha256": "1e422212f70a737da659d4ede56722c9374a88ee908ee79ae3c5316619210ae4"
+      "bytes": 20645,
+      "sha256": "4c81f63370fbeb60760bc3ca8ae32ddf1434e939c342497000c569318d1c149f"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 11320,
-      "sha256": "432771486754bb1f4f9ffd5a6cb31a51b5b42a14beefbefbe43aaf2e066e1b97"
+      "bytes": 12003,
+      "sha256": "1a8b7853d9a8c76a96896fc134d1bd040a1c746252f9669b9fc04c02496dad5e"
     },
     {
       "path": "tools/portable/prepare_grind_signs.py",
@@ -2585,9 +2591,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "12a59b2495bf2eda1e1b3707cc9d67a60123d3a5b5c6f77fa9a15afdba185789",
+      "sha256": "efed5cfd0ecf93f13f7f62bec6abbc392990ee37fed098c436f3e330833e7267",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 537607
+      "bytes": 538426
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2675,6 +2681,12 @@
       "review": "Extracts stage placements from executable tables."
     },
     {
+      "path": "tools/portable/stage_ownership.py",
+      "bytes": 966,
+      "sha256": "c29ac71e17df5cd835d0a61e0a056ab635df9164d42f3dae44fa8e40233488f8",
+      "review": "Reads city placement metadata and validates the optional Grind Square building depth trailer."
+    },
+    {
       "path": "tools/portable/stage_texture_order.json",
       "sha256": "4a651bef2b04dc99ba9ad44ebdfdc8e0212a7b40d4a568a849245cfece9cd3b8",
       "review": "Texture ordering metadata for stage asset serialization."
@@ -2696,9 +2708,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "9328a9fa2abde2ac4d13845b93971beccd30a7dc12ddda62f465eaf4209033be",
+      "sha256": "26b61a30aa4bf63453c68c5486a80a371c90a55cfb9801b320e60af9b1066f53",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 13254
+      "bytes": 13282
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2776,8 +2788,8 @@
     {
       "path": "tools/portable/test_grind_city.py",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 5948,
-      "sha256": "816b97dc32f21b314f9221b618e6107a8da0abf026370753af1072e8d8731cc3"
+      "bytes": 6493,
+      "sha256": "9a9356adbc83d7b40e98f93811562a7e7ac74ba76510f576162ed87951c9dfc1"
     },
     {
       "path": "tools/portable/test_grind_convert.py",
@@ -2787,14 +2799,14 @@
     {
       "path": "tools/portable/test_grind_far_assets.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 30555,
-      "sha256": "438868fdce6152b2fdcd0861ff8388865315e2da4505139ffc743b2d127a0c69"
+      "bytes": 32981,
+      "sha256": "c323f2bd574ac288d3b3d9ac23cfc928d4bf47ae4761f19a31067eb2486e6ce6"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
-      "sha256": "f72816273b6aec68c5ae3f6d4178b677b481932fb49692ebb19064d40ab6d01d",
-      "bytes": 12871
+      "sha256": "71bf757a0ef9d458e8f659c08c017ac48d28ea6367a9967bb60444b7959b528b",
+      "bytes": 11973
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",
@@ -2807,6 +2819,12 @@
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
       "bytes": 3485,
       "sha256": "37a67071f5b7ac490fcebd73cc21df5dae6f564adabcbff253d9aa8df7f53a58"
+    },
+    {
+      "path": "tools/portable/test_grind_prop_mips.py",
+      "bytes": 5446,
+      "sha256": "330e6d0f2488daa777ac153a6ee49144ccd876531b90d3954fce68cb29651c8e",
+      "review": "Checks each prepared Grind Square model mip against textures on the user-supplied Dreamcast disc."
     },
     {
       "path": "tools/portable/test_grind_sign_optimize.py",
@@ -2823,8 +2841,8 @@
     {
       "path": "tools/portable/test_grind_signs.py",
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
-      "bytes": 8721,
-      "sha256": "19bcb3bfc41a5d101070f5582d7764bea9e082061e338ae12fe6d20b7057a754"
+      "bytes": 8733,
+      "sha256": "e4abc6fce102533812d2895e0eadb74529780d20f53eb1e4c2c26b0f7cf98818"
     },
     {
       "path": "tools/portable/test_grind_window_shading.py",
@@ -3036,9 +3054,9 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "89b121f726b4d247483ed57a57dbb4950a7287f6473b062d0128fa53654a28f1",
+      "sha256": "1465287c519c640cda6387c448c0260e51cf6dfb09ada9afd5a0646cc418ed9f",
       "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
-      "bytes": 11218
+      "bytes": 11135
     },
     {
       "path": "tools/portable/test_stage_derived.py",
@@ -3052,9 +3070,9 @@
     },
     {
       "path": "tools/portable/test_stage_mips.py",
-      "sha256": "8b7b4ab283fedd3e72e53ef2d95ed91f9b27ced37eb17f1d854f69c7997c028e",
+      "sha256": "7fcb42cab0403d3d86ad907e5b808aaccc64e442c73165664364537870d87907",
       "review": "Tests source mipmap selection and session source fingerprints.",
-      "bytes": 15030
+      "bytes": 16709
     },
     {
       "path": "tools/portable/test_stage_pack.py",

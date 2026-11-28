@@ -10,6 +10,48 @@ void grind_static_me_totals(unsigned out[8]){memset(out,0,8*sizeof *out);}
 #endif
 /* The stage normal light is constant in all sectors. Cache each lift
    separately because the two placements have opposite rotations. */
+/* Enclose the transformed owner boxes of the actual six-bone lift. Key the
+   result to the same hierarchy generation as the material renderer. A held
+   cabin reuses this box even as the camera turns. */
+static void grind_lift_world_box(const JgcChar *ch,const CharMaterialBounds *boxes,const CharMaterialInstance *p,
+                                 CharBindBound *out)
+{
+    CharBindBound bound={.low={INFINITY,INFINITY,INFINITY},.high={-INFINITY,-INFINITY,-INFINITY}};
+    out->valid=0;
+    for(unsigned i=0;i<ch->nbones;i++) {
+        const CharMaterialBounds *local=boxes+ch->bone0+i;
+        if(local->extent[0]<0)continue;
+        for(unsigned axis=0;axis<3;axis++) {
+            const float *r=p->matrices[i]+4*axis;
+            float center=r[3],extent=0.f,magnitude=fabsf(r[3]);
+            for(unsigned k=0;k<3;k++){
+                float v=r[k]*local->center[k];
+                center+=v;extent+=fabsf(r[k])*local->extent[k];magnitude+=fabsf(v);
+            }
+            extent+=.05f+(magnitude+extent)*2e-5f;
+            float low=center-extent,high=center+extent;
+            if(!isfinite(low) || !isfinite(high))return;
+            if(low<bound.low[axis])bound.low[axis]=low;
+            if(high>bound.high[axis])bound.high[axis]=high;
+        }
+    }
+    bound.valid=bound.low[0]<=bound.high[0];*out=bound;
+}
+int grind_lift_pose_visible(Chars *c,unsigned model,const float *root,const CharPose *pose,unsigned revision,
+                            CharMaterialInstance *instance,const CharMaterialBounds *boxes,GrindLiftBounds *bounds)
+{
+    if(!instance || !world_planes || !boxes)return 1;
+    if(instance->valid && memcmp(instance->root,root,64))forget_material_cache(c);
+    const JgcChar *ch=c->chars+model;
+    chars_material_instance_scope(instance,revision);
+    CharMaterialInstance *prepared=material_instance_prepare(c,model,root,pose,ch->nmotions?(int)ch->motion0:-1,0.f);
+    chars_material_instance_scope(NULL,0);
+    if(!prepared)return 1;
+    if(bounds->hierarchy!=prepared->work[0]) {
+        grind_lift_world_box(ch,boxes,prepared,&bounds->box);bounds->hierarchy=prepared->work[0];
+    }
+    return chars_bind_bound_visible(&bounds->box,world_planes,0);
+}
 void grind_lift_draw_cached(Chars *c,unsigned model,const float *root,const CharPose *pose,unsigned revision,
                             CharMaterialInstance *instance,const CharLight *light,int pass,const float planes[6][4])
 {
@@ -95,16 +137,17 @@ static const struct {unsigned short slot,art,backing;} grind_sign_panels[]={
     {4,700,646}, {5,851,814}, {20,3519,3465}, {21,3670,3633},
     {26,4196,4142}, {27,4347,4310}, {50,7018,6964}, {51,7169,7132}
 };
-static void grind_sign_source_panels(Chars *c)
+static void grind_sign_source_panels(Chars *c,unsigned removed_vertices)
 {
     static const unsigned short starts[][3]={{1466,1500,1504},{1634,1659,1663}};
     for(unsigned i=0;i<2;i++){
         unsigned char *corners[3]={0};
         for(unsigned b=0;b<c->h->n_batches;b++){
             const JgcBatch *batch=c->batch+b;
-            for(unsigned j=0;j<3;j++)if(starts[i][j]>=batch->vert_off &&
-                starts[i][j]-batch->vert_off+4<=batch->n_vert){
-                corners[j]=chars_batch_vertices(c,batch)+(starts[i][j]-batch->vert_off)*c->vert_stride;
+            for(unsigned j=0;j<3;j++){
+                unsigned first=starts[i][j]-removed_vertices;
+                if(first>=batch->vert_off && first-batch->vert_off+4<=batch->n_vert)
+                    corners[j]=chars_batch_vertices(c,batch)+(first-batch->vert_off)*c->vert_stride;
             }
         }
         if(!corners[0] || !corners[1] || !corners[2])continue;
@@ -128,11 +171,18 @@ static void grind_sign_refresh_owners(Chars *c)
         c->batch_owner_offsets=NULL;c->batch_owner_bytes=0;prepare_batch_owners(c);
     }
 }
-static void grind_sign_world_panels(GrindStatic *p)
+static void grind_sign_world_panels(GrindStatic *p,int compact)
 {
     for(unsigned i=0;i<sizeof grind_sign_panels/sizeof *grind_sign_panels;i++){
-        const unsigned art=grind_sign_panels[i].art,back=grind_sign_panels[i].backing;
+        unsigned art=grind_sign_panels[i].art,back=grind_sign_panels[i].backing;
         const GrindStaticSlot *slot=p->slots+grind_sign_panels[i].slot;
+        if(compact){
+            /* Compact UV-only slots have no far vertices. These two
+               corner groups remain at their original slot-local offsets. */
+            unsigned begin=p->draws[slot->pass[0]].batch.vert_off;
+            int far=grind_sign_panels[i].slot&1;
+            art=begin+(far?89:174);back=begin+(far?52:120);
+        }
         for(unsigned k=0;k<8;k++)
             memcpy(&p->vertices[art+k].x,&p->vertices[back+k%4].x,3*sizeof(float));
         sceKernelDcacheWritebackRange(p->vertices+art,8*sizeof *p->vertices);
@@ -150,23 +200,24 @@ static void grind_sign_world_panels(GrindStatic *p)
    All four triangles are covered by both city LODs. Give their existing
    recess another 1.5 model units so the GE resolves the wall in front.
    Keep the art drawable when only the sign's task is visible. */
-static void grind_sign_recess_source(Chars *c,const JgcBatch *b)
+static void grind_sign_recess_source(Chars *c,const JgcBatch *b,unsigned removed_vertices)
 {
-    if(b->n_vert!=4 || (b->vert_off!=2879 && b->vert_off!=2995))return;
+    unsigned first=b->vert_off+removed_vertices;
+    if(b->n_vert!=4 || (first!=2879 && first!=2995))return;
     unsigned char *v=chars_batch_vertices(c,b);
     /* The two authored planes are near x=5 and x=0. Retain each corner's
        original rounding, and leave an already recessed bank alone. */
-    if(((SkinVert *)v)->x < (b->vert_off==2879 ? 4.25f:-.75f))return;
+    if(((SkinVert *)v)->x < (first==2879 ? 4.25f:-.75f))return;
     for(unsigned i=0;i<4;i++)((SkinVert *)(v+i*c->vert_stride))->x-=1.5f;
     sceKernelDcacheWritebackRange(v,4*c->vert_stride);
 }
-static void grind_sign_recess_world(GrindStatic *p)
+static void grind_sign_recess_world(GrindStatic *p,int compact)
 {
     if(p->wall_panels_recessed)return;
     GrindStaticSlot *slot=p->slots+17;
     static const unsigned starts[]={2533,2557};
     for(unsigned j=0;j<2;j++){
-        unsigned first=starts[j];
+        unsigned first=compact ? p->draws[slot->pass[0]].batch.vert_off+(j?124:100):starts[j];
         for(unsigned i=first;i<first+4;i++){
             DrawVert *v=p->vertices+i;
             /* The baked placement's static transform of local (-1.5,0,0). */
@@ -184,13 +235,13 @@ static void grind_sign_recess_world(GrindStatic *p)
     }
     p->wall_panels_recessed=1;
 }
-static void grind_sign_prepare_ticker(Chars *c)
+static void grind_sign_prepare_ticker(Chars *c,unsigned model)
 {
     /* The type-19 ticker uses 0c9f1c -> 235a5e. Its eight type-42
        meshes go through 256a4c, which copies the packed vertex color
        and transforms normals only for environment UVs. The legacy JGC
        marks these meshes as cel-lit, which paints the ribbons black. */
-    const JgcChar *ch=c->chars+12;
+    const JgcChar *ch=c->chars+model;
     unsigned first=c->bones[ch->bone0+1].batch0;
     if(c->batch[first].tex!=10)return;
     JgcBatch source[8];
@@ -213,37 +264,46 @@ void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
 {
     /* Current source bindings hash only model bytes. Legacy cache bindings
        also include placement matrices, which depend on the sine table. */
-    if(binding!=0x2faf0428u && binding!=0xa676e048u &&
-       binding!=0x2277854fu && binding!=0xb5fbe70fu){
+    /* Each JGC texture layout has contiguous and paged fingerprints. */
+    int compact_source=binding==0x12674337u || binding==0xa2914cebu;
+    int compact=compact_source || binding==0xb0356a13u || binding==0x8b340c0fu;
+    int source=compact_source || binding==0x8822c78fu || binding==0x541a52efu ||
+               binding==0x2faf0428u || binding==0xa676e048u;
+    if(!compact && !source && binding!=0x2277854fu && binding!=0xb5fbe70fu){
         if(!p && c->geometry)grind_sign_refresh_owners(c);
         return;
     }
-    if(!p && (binding==0x2faf0428u || binding==0xa676e048u))grind_sign_prepare_ticker(c);
+    if(!p && source)grind_sign_prepare_ticker(c,compact ? 10:12);
     for(unsigned m=0;m<c->h->n_chars;m++){
+        /* Compact JGC omits UV-only far rows 1, 9 and 36. Existing audited
+           labels and vertices below refer to the original complete bank. */
+        unsigned original=compact ? m+(m>=1)+(m>=8)+(m>=34):m;
         const JgcChar *ch=c->chars+m;
         for(unsigned k=0;k<ch->nbones;k++){
             const JgcBone *bone=c->bones+ch->bone0+k;
             for(unsigned j=bone->batch0;j<bone->batch0+bone->nbatch;j++){
                 JgcBatch *b=c->batch+j;
-                if(b->flags&1)b->flags|=grind_sign_depth_tag(m,b->tex);
-                if(!p && m==16)grind_sign_recess_source(c,b);
+                if(b->flags&1)b->flags|=grind_sign_depth_tag(original,b->tex);
+                if(!p && original==16)grind_sign_recess_source(c,b,compact ? 104:0);
             }
         }
     }
-    if(!p){grind_sign_source_panels(c);grind_sign_refresh_owners(c);return;}
+    if(!p){grind_sign_source_panels(c,compact ? 84:0);grind_sign_refresh_owners(c);return;}
     /* Atlas page numbers change between preparations. Only the published
        bank below has the audited page-zero foreground layers on models 7 and 14. */
     unsigned checksum=p->h->checksum;
     if(checksum!=0xe68ae4e4u && checksum!=0x32be4103u && checksum!=0xbc086012u &&
-       checksum!=0xedad1b00u && checksum!=0x6ea96730u)return;
-    grind_sign_world_panels(p);
-    grind_sign_recess_world(p);
+       checksum!=0xedad1b00u && checksum!=0x6ea96730u && checksum!=0xd7831b7du && checksum!=0x1e349c7du)return;
+    grind_sign_world_panels(p,compact);
+    grind_sign_recess_world(p,compact);
     for(unsigned i=0;i<p->h->slots;i++){
         const GrindStaticSlot *slot=p->slots+i;
         if(slot->model==~0u)continue;
         for(unsigned j=slot->pass[1];j<slot->pass[2];j++){
             JgcBatch *b=&p->draws[j].batch;
-            unsigned tag=grind_sign_depth_tag(slot->model,b->tex);
+            unsigned m=slot->model;
+            unsigned original=compact ? m+(m>=1)+(m>=8)+(m>=34):m;
+            unsigned tag=grind_sign_depth_tag(original,b->tex);
             if(checksum==0xe68ae4e4u && b->tex==0x8000 && (slot->model==7 || slot->model==14))tag=MATERIAL_DECAL;
             b->flags|=tag;
         }
@@ -290,7 +350,7 @@ GrindStatic *grind_static_load(Chars *c,const char *path,unsigned binding)
         unsigned end=tail[2]+tail[1]*sizeof(JgcTex);
         for(unsigned i=0;i<p->texture_count;i++) {
             const JgcTex *t=p->textures+i;unsigned bytes=(unsigned)t->w*t->h;
-            if(t->w<16 || t->w>256 || t->h<8 || t->h>256 || (t->w&(t->w-1)) || (t->h&(t->h-1)) ||
+            if(t->mip_layout || t->w<16 || t->w>256 || t->h<8 || t->h>256 || (t->w&(t->w-1)) || (t->h&(t->h-1)) ||
                t->off_clut<end || (t->off_clut&63) || t->off_clut>head.bytes-16 ||
                1024+bytes>head.bytes-16-t->off_clut || t->off_pix!=t->off_clut+1024)goto fail;
             end=t->off_pix+bytes;
@@ -534,8 +594,8 @@ int grind_static_draw(GrindStatic *p,Chars *c,unsigned placement,unsigned model,
             if(rebound) {
                 if(b->tex&0x8000) {
                     const JgcTex *t=p->textures+(b->tex&0x7fff);
-                    if(!grind_static_state.bound){sceGuClutMode(GU_PSM_8888,0,0xff,0);sceGuTexMode(GU_PSM_T8,0,0,1);
-                        sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);}
+                    char_texture_layout(t,!grind_static_state.bound);
+                    if(!grind_static_state.bound)sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
                     char_set_wrap(0); /* atlas regions already contain the original filter footprint */
                     sceGuClutLoad(32,(char *)p->image+t->off_clut);
                     sceGuTexImage(0,t->w,t->h,t->w,(char *)p->image+t->off_pix);

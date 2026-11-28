@@ -20,6 +20,7 @@ static void sceKernelDcacheWritebackInvalidateRange(void *p,unsigned bytes)
 #include "pickup_batch.c"
 #undef main
 #include "grind_props.c"
+GrindPlacement grind_placements[2];
 #include <unistd.h>
 /* GSP2/3 stripped environment materials during preparation. Reproduce
    that bank only in the desktop cache builder and its compatibility tests. */
@@ -60,7 +61,20 @@ static unsigned grind_signs_simple_displays(GrindProps *h)
 }
 static unsigned grind_signs_binding(const GrindProps *h)
 {
-    unsigned hash=grind_static_source_hash(&h->sign_models,2166136261u);
+    /* Archived GSP fixtures were keyed on the indexed texture directory.
+       Reconstruct those offsets just for their geometry fingerprint. The
+       fixture still draws from the actual loaded textures and mip chains. */
+    const Chars *c=&h->sign_models;
+    JgcTex saved[50];assert(c->h->n_tex==50);memcpy(saved,c->tex,sizeof saved);
+    unsigned at=c->h->off_pix;
+    for(unsigned i=0;i<c->h->n_tex;i++){
+        JgcTex *t=c->tex+i;
+        if(t->w<16)t->w=16;
+        t->mip_layout=0;t->off_clut=at;t->off_pix=at+1024;
+        at=t->off_pix+(unsigned)t->w*t->h;
+    }
+    unsigned hash=grind_static_source_hash(c,2166136261u);
+    memcpy(c->tex,saved,sizeof saved);
     hash=grind_static_hash(hash,h->sign_types,sizeof h->sign_types);
     hash=grind_static_hash(hash,&h->sign_normal,sizeof h->sign_normal);
     hash=grind_static_hash(hash,&h->sign_cel,sizeof h->sign_cel);
@@ -147,9 +161,42 @@ static void check_worker(Chars *c,unsigned ci,const float *root,int motion,float
     chars_material_cache_mode(1);
 }
 #ifndef JGR_GRIND_FIXTURE_NO_MAIN
+static unsigned check_authored_mip_bindings(Chars *c)
+{
+    unsigned indexed=0,count=0;
+    while(indexed<c->h->n_tex && c->tex[indexed].mip_layout)indexed++;
+    assert(indexed<c->h->n_tex);
+    bind_tex(c,(int)indexed);
+    for(unsigned i=0;i<c->h->n_tex;i++){
+        JgcTex t=c->tex[i];
+        if(!t.mip_layout)continue;
+        unsigned levels=t.mip_layout&15,format=(t.mip_layout&~MODEL_MIP_INDEXED)>>4;
+        int palette=!!(t.mip_layout&MODEL_MIP_INDEXED);
+        int expected_format=format==MODEL_MIP_5551 ? GU_PSM_5551:format==MODEL_MIP_5650 ? GU_PSM_5650:GU_PSM_4444;
+        unsigned before=test_clut_loads;
+        bind_tex_image(c,(int)i);
+        assert(test_clut_loads==before+palette && gu.texmode==(palette ? GU_PSM_T8:expected_format) && gu.maxmips==(int)levels &&
+               gu.minfilter==GU_LINEAR_MIPMAP_NEAREST && gu.magfilter==GU_LINEAR && !gu.levelbias);
+        unsigned bytes=0;
+        const unsigned char *pixels=chars_texture_address(c,c->tex+i,t.off_pix);
+        for(unsigned l=0;l<=levels;l++){
+            unsigned w=t.w>>l,buffer=model_mip_image_stride(w,t.mip_layout);
+            assert(gu.mipwidth[l]==(int)w && gu.mipheight[l]==(int)w && gu.mipstride[l]==(int)buffer);
+            assert(gu.miptexture[l]==pixels+bytes);
+            bytes+=model_mip_image_bytes(w,t.mip_layout);
+        }
+        unsigned actual;
+        assert(char_texture_span(c->h,&t,t.off_pix+bytes,&actual) && actual==bytes);
+        assert(!char_texture_span(c->h,&t,t.off_pix+bytes-1,&actual));
+        bind_tex_image(c,(int)indexed);
+        assert(gu.texmode==GU_PSM_T8 && !gu.maxmips && gu.minfilter==GU_LINEAR && test_clut_loads==before+palette+1);
+        count++;
+    }
+    return count;
+}
 int main(int argc,char **argv)
 {
-    if(argc==1){puts("Grind signs: original assets not supplied");return 0;}assert(argc==3);
+    if(argc==1){puts("Grind signs: original assets not supplied");return 0;}assert(argc==4);
     GrindProps *h=calloc(3,sizeof *h);assert(h);
     char directory[4096];snprintf(directory,sizeof directory,"%s",argv[2]);char *slash=strrchr(directory,'/');assert(slash);*slash=0;
     for(unsigned mode=0;mode<3;mode++)load(&h[mode].sign_models,argv[1]);
@@ -161,9 +208,26 @@ int main(int argc,char **argv)
     assert(paged.sign_models.geometry_pages && !grind_signs_load(&paged));
     grind_signs_restore_light_rgb(&paged);
     unsigned paged_binding=grind_static_source_hash(&paged.sign_models,2166136261u);
-    assert(binding==0x2faf0428u && paged_binding==0xa676e048u);
+    unsigned signs=check_authored_mip_bindings(&h->sign_models);
+    assert(check_authored_mip_bindings(&paged.sign_models)==signs);
+    Chars lifts={0};
+    assert(!chars_load_sharing(&lifts,argv[3],&h->sign_models,1));
+    assert(lifts.borrowed_texture==chars_texture_address(&h->sign_models,h->sign_models.tex+1,h->sign_models.tex[1].off_clut));
+    unsigned lift_mips=check_authored_mip_bindings(&lifts);
+    chars_free(&lifts);
+    unsigned char *shared=chars_texture_address(&h->sign_models,h->sign_models.tex+1,h->sign_models.tex[1].off_clut);
+    shared[1024]^=1;
+    assert(!chars_load_sharing(&lifts,argv[3],&h->sign_models,1) && !lifts.borrowed_texture);
+    assert(lifts.texture_parts[1][1024]!=(unsigned)shared[1024]);
+    shared[1024]^=1;chars_free(&lifts);
+    if(signs){
+        if(h->sign_models.h->n_chars==36)assert(binding==0x12674337u && paged_binding==0xa2914cebu);
+        else assert(binding==0x8822c78fu && paged_binding==0x541a52efu);
+        assert(signs==12 && lift_mips==2);
+        printf("Authored mip bindings verified for %u sign and %u elevator textures\n",signs,lift_mips);
+    }else assert(!lift_mips && binding==0x2faf0428u && paged_binding==0xa676e048u);
     Chars *source=&h->sign_models;
-    const JgcChar *ticker=source->chars+12;
+    const JgcChar *ticker=source->chars+(source->h->n_chars==36 ? 10:12);
     const unsigned ticker_first=source->bones[ticker->bone0+1].batch0;
     JgcBatch authored_ticker[8];memcpy(authored_ticker,source->batch+ticker_first,sizeof authored_ticker);
     for(unsigned mode=0;mode<3;mode++)grind_signs_mark_depth(&h[mode].sign_models,NULL,binding);
@@ -201,7 +265,7 @@ int main(int argc,char **argv)
         if(b->flags>>14)decals++;
     }
     free(original_flags);
-    assert(reflections==40 && decals && glows==177);
+    assert(reflections==40 && decals && glows==(source->h->n_chars==36 ? 172:177));
     printf("Authored sign materials: %u reflective triangles, %u depth-corrected batches across both memory layouts\n",reflections,decals);
     chars_free(&paged.sign_models);free(paged.sign_keys);
     unsigned lit=grind_signs_prepare(h+1),old=h[1].sign_models.h->n_batches;
@@ -249,7 +313,10 @@ int main(int argc,char **argv)
     unsigned waits=delays,cached_visits=0;
     const float eye[3]={0,0,0};
     for(unsigned frame=0;frame<15;frame++) {
-        chars_frame_begin();grind_props_prefetch(h+2,eye,NULL);if(frame)drain();
+        chars_frame_begin();
+        GrindPropsView view;
+        grind_props_prepare_view(&view,h+2,eye,NULL,NULL,NULL,NULL);
+        grind_props_prefetch(&view);if(frame)drain();
         chars_scene_lighting(&h[2].sign_normal,&h[2].sign_cel);
         for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++) {
             const GrindSignType *t=h[2].sign_types+h[2].sign_places[i].type;

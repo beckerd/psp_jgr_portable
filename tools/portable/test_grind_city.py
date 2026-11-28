@@ -3,8 +3,12 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stage_ownership import placement_data
 
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = r'''
@@ -111,7 +115,7 @@ class GrindCityTests(unittest.TestCase):
         # Sector memberships, near/far thresholds, and ownership stay exact.
         ar = (Path(os.environ['JGR_TEST_BEFORE_ASSETS'])/'stage6.jrs').read_bytes()
         br = (Path(os.environ['JGR_TEST_ASSETS'])/'stage6.jrs').read_bytes()
-        self.assertEqual(ar[:28], br[:28]); self.assertEqual(ar[32:], br[32:])
+        self.assertEqual(ar[:28], br[:28]); self.assertEqual(placement_data(ar)[32:], placement_data(br)[32:])
 
 
 if __name__ == '__main__': unittest.main()

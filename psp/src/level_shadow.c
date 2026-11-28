@@ -1,6 +1,7 @@
 #include "level_shadow.h"
 #include "render_math.h"
 #include "shadow_actor_job.h"
+#include "shadow_city_windings.h"
 #include "source_shadow.h"
 #include "shadow_topology.h"
 #include "shadow_cost.h"
@@ -478,7 +479,7 @@ static void shadow_actor_scope_end(ShadowCostScope *scope)
 static int shadow_player_submit(const float v[32][3],unsigned nv,const unsigned char (*triangles)[3],
     const float (*normals)[3],unsigned nt,const float local_light[3],const unsigned char *normal_bones,
     const float (*bone_lights)[3],const float light[3],float length,unsigned exits,
-    const float exit_plane[4][3],const float exit_scale[4],LevelShadowSubmit submit,void *context,int measure)
+    const float exit_plane[4][3],const float exit_scale[4],float cap_far_limit,LevelShadowSubmit submit,void *context,int measure)
 {
     float volume[64][3];
     float nearest=INFINITY,reach[4]={-INFINITY,-INFINITY,-INFINITY,-INFINITY};
@@ -489,19 +490,34 @@ static int shadow_player_submit(const float v[32][3],unsigned nv,const unsigned 
             if(d>reach[e])reach[e]=d;
         }
     }
-    float node_length=length;
+    float node_length=length;unsigned exit=0;
     if(nearest>=8.f) {
         float stop=length;
-        for(unsigned e=0;e<exits;e++){float t=reach[e]*exit_scale[e]+.05f;if(t<stop)stop=t;}
+        for(unsigned e=0;e<exits;e++){float t=reach[e]*exit_scale[e]+.05f;if(t<stop){stop=t;exit=e;}}
         if(stop<=0){if(measure)shadow_cost_add(SC_PLAYER_REJECTS,1);return 0;}
         if(stop<length && nearest+fminf(light[2]*stop,0.f)>=8.f)node_length=stop;
+    }
+    /* The synchronous view can drop the far end when all its corners
+       lie past one side of the viewport. Check the actual extrusion with
+       a 20% screen margin and stay clear of the clipper's far-cap fan. */
+    int omit_far_cap=cap_far_limit>0 && node_length<length;
+    if(omit_far_cap) {
+        const float *p=exit_plane[exit];
+        float end[3]={light[0]*node_length,light[1]*node_length,light[2]*node_length};
+        for(unsigned i=0;i<nv;i++) {
+            float w=v[i][2]+end[2];
+            if(!(w>=8.f && w<cap_far_limit &&
+                 p[0]*(v[i][0]+end[0])+p[1]*(v[i][1]+end[1])+.6f*p[2]*w < -0.1f)) {
+                omit_far_cap=0;break;
+            }
+        }
     }
     uint16_t indices[3072];int count;
     {ACTOR_SCOPE(volume_cost,SC_VOLUME);
      if(measure)shadow_cost_add(SC_VOLUME_TRIANGLES,nt);
      int clean=nearest>=1.f && nearest+fminf(light[2]*node_length,0.f)>=1.f;
      count=shadow_topology_volume_bindings(v,nv,triangles,clean?normals:NULL,nt,local_light,
-         normal_bones,bone_lights,light,node_length,volume,indices,3072);}
+         normal_bones,bone_lights,light,node_length,volume,indices,3072,omit_far_cap);}
     if(count<0)return -2;
     if(!count)return 0;
     {ACTOR_SCOPE(axis_cost,SC_PLAYER_TRANSFORM);
@@ -518,7 +534,7 @@ static void shadow_actor_space(ShadowActorJob *job,const float root[16],const fl
     /* A closed cap at twice the visible screen extent remains off-screen.
        Only outward-facing sides can shorten an extrusion. No near/far cap
        is removed; near-intersecting limbs retain the source builder. */
-    job->exits=0;
+    job->exits=0;job->cap_far_limit=0;
     if(projection && projection[0]>0 && projection[5]>0 && projection[14]==-1 && projection[15]==0 &&
        projection[1]==0 && projection[2]==0 && projection[4]==0 && projection[6]==0) {
         float tx=2.f/projection[0],ty=2.f/projection[5];
@@ -566,7 +582,7 @@ static int shadow_actor_piece(const ShadowActorJob *job,const LevelShadow *s,uns
     }
     if(measure)shadow_cost_add(SC_PLAYER_VERTICES,nv);}
     return shadow_player_submit(v,nv,triangles,normals,nt,local_light,normal_bones,job->bone_lights,
-        job->light,s->city->extrusion,job->exits,job->exit_plane,job->exit_scale,submit,context,measure);
+        job->light,s->city->extrusion,job->exits,job->exit_plane,job->exit_scale,job->cap_far_limit,submit,context,measure);
 }
 int level_shadow_player(const LevelShadow *s,const Chars *bank,unsigned model,const CharPose *prepared,
     int motion,float frame,int motion2,float frame2,float blend,int overlay,float overlay_frame,float overlay_blend,
@@ -683,7 +699,7 @@ static void shadow_actor_pose(CharPose *p,const ShadowActorInput *actor,unsigned
 }
 
 int shadow_actor_job_step(ShadowActorJob *job,const LevelShadow *s,const ShadowActorInput *actor,
-    const float view[16],const float projection[16],LevelShadowSubmit submit,void *context)
+    const float view[16],const float projection[16],int current_view,LevelShadowSubmit submit,void *context)
 {
     if(!job->phase) {
         if(!s||!s->player||!s->city||!submit||actor->model>=SHADOW_PLAYER_MODELS||
@@ -692,6 +708,11 @@ int shadow_actor_job_step(ShadowActorJob *job,const LevelShadow *s,const ShadowA
         float norm=sqrtf(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]);
         float light[3]={raw[0]/norm,raw[1]/norm,raw[2]/norm};
         shadow_actor_space(job,actor->root,view,light,projection);
+        if(current_view && s->city->stage==6 && job->exits) {
+            float lens[4];
+            if(shadow_winding_projection(lens,projection) && lens[2]<-1.f && lens[3]<0.f)
+                job->cap_far_limit=.75f*lens[3]/(1.f+lens[2]);
+        }
         job->bone=job->piece=0;job->phase=1;
         return 0;
     }

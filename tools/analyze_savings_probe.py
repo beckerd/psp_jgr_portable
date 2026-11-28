@@ -15,6 +15,18 @@ LOD_TRIAL_MODES = (
     ('hide_grind_signs', 'ceiling'),
     ('hide_city_far', 'ceiling'),
 )
+VIEW_TRIAL_MODES = (
+    ('normal', 'baseline'),
+    ('sky_after_opaque_city', 'candidate'),
+    ('city_authored_LOD_50pct', 'candidate'),
+    ('sign_authored_LOD_50pct', 'candidate'),
+    ('sign_city_authored_LOD_50pct', 'candidate'),
+    ('freeze_sign_pose_and_UV', 'isolation'),
+    ('hide_sign_placements_21_22_29', 'ceiling'),
+    ('world_viewport_75pct', 'isolation'),
+    ('hide_sky_draw_keep_prep', 'ceiling'),
+    ('hide_city_far', 'ceiling'),
+)
 
 
 def fields(line):
@@ -27,7 +39,8 @@ def analyze(text):
         raise ValueError('Not a savings capture')
     header = fields(lines[0])
     lod_trials = header.get('version') == '4' and header.get('profile') == 'grind_lod_trials' and header.get('stage') == '6'
-    focus = lod_trials or (header.get('version') == '3' and header.get('profile') in ('grind_focus', 'grind_hotspots') and header.get('stage') == '6')
+    view_trials = header.get('version') == '5' and header.get('profile') == 'grind_view_trials' and header.get('stage') == '6'
+    focus = lod_trials or view_trials or (header.get('version') == '3' and header.get('profile') in ('grind_focus', 'grind_hotspots') and header.get('stage') == '6')
     grind = focus or (header.get('version') == '2' and header.get('profile') == 'grind_components' and header.get('stage') == '6')
     if not grind and not (header.get('version') == '1' and header.get('stage') == '2'):
         raise ValueError('Unsupported savings profile/version/stage')
@@ -43,15 +56,21 @@ def analyze(text):
     n = len(modes)-1
     if set(modes) != set(range(n+1)) or int(method['blocks']) != 4*n+1:
         raise ValueError('Invalid mode table')
-    if lod_trials:
-        expected = {i: pair for i, pair in enumerate(LOD_TRIAL_MODES)}
+    if lod_trials or view_trials:
+        expected = dict(enumerate(VIEW_TRIAL_MODES if view_trials else LOD_TRIAL_MODES))
         actual = {i: (r.get('name'), r.get('kind')) for i, r in modes.items()}
         if actual != expected or len(records['MODE']) != len(expected):
-            raise ValueError('Grind LOD candidates and diagnostic ceilings must be explicitly identified')
-        rules = records.get('LOD_TRIAL_RULES', [])
-        required = dict(world_resolution_quarters='4', HUD_native='1', default_gameplay_unchanged='1',
-                        candidate_requires_renderable_far='1', sign_distance_scale='0.5',
-                        city_distance_scale='0.5', squared_threshold_scale='0.25',
+            raise ValueError('Grind Square trial names or comparison types changed')
+        rules = records.get('VIEW_TRIAL_RULES' if view_trials else 'LOD_TRIAL_RULES', [])
+        required = dict(candidate_requires_renderable_far='1', sign_distance_scale='0.5', city_distance_scale='0.5')
+        if view_trials:
+            required.update(pan_phase_per_block='1',anchor_eye='1',phase_matrix_check='1',actual_late_sky_count='1',
+                            viewport_quarters='3',viewport_upscale='0',freeze_sign_pose_and_UV='1',group_placements='21,22,29')
+            span = float(rules[0].get('pan_clip_span', 'nan')) if rules else 0
+            if not math.isfinite(span) or span < .0001:
+                raise ValueError('Camera pan did not run')
+        else:
+            required.update(world_resolution_quarters='4', HUD_native='1', default_gameplay_unchanged='1', squared_threshold_scale='0.25',
                         sign_only_keeps_city_LOD='1', city_only_keeps_sign_LOD='1',
                         generic_scenery_LOD_unchanged='1', combined_measured_separately='1',
                         mip_bias_offset='1', mip_bias_preserves_geometry='1', mip_bias_restored='1',
@@ -80,7 +99,7 @@ def analyze(text):
         expected = 0 if i % 2 == 0 else i//2+1 if i//2 < n else 2*n-i//2
         if int(b['index']) != i or int(b['mode']) != expected or int(b['frames']) != samples:
             raise ValueError('Incorrect order or unbalanced samples')
-        if not 0 <= float(b['eye_drift2']) <= 16 or not 0 <= float(b['clip_drift']) <= .02:
+        if not 0 <= float(b['eye_drift2']) <= (.000001 if view_trials else 16) or not 0 <= float(b['clip_drift']) <= (.00025 if view_trials else .02):
             raise ValueError('Camera changed')
         for key, dimension in keys.items():
             b[key] = [int(v) for v in b[key].split(',')]
@@ -142,6 +161,12 @@ def analyze(text):
                 if len(vector) != len(names) or any(v < 0 for v in vector):
                     raise ValueError('Invalid focus vector')
                 b['metrics'].update({name: value/divisor for name, value in zip(names, vector)})
+        if view_trials:
+            late_frames = int(b['late_sky_frames'])
+            if not 0 <= late_frames <= samples or (modes[expected]['name'] != 'sky_after_opaque_city' and late_frames):
+                raise ValueError('Late sky counted outside its trial')
+            b['metrics']['late_sky_pct'] = 100*late_frames/samples
+            b['metrics']['frames_within_34ms_pct'] = 100*sum(t <= 34000 for t in b['elapsed_samples_us'])/samples
     normal = [b['metrics'] for b in blocks[::2]]
     baseline = {k: mean(b[k] for b in normal) for k in normal[0]}
     baseline['fps'] = 1000/baseline['elapsed_ms']
@@ -187,16 +212,30 @@ def analyze(text):
                      'ge_positive_in_both_repeats': min(ge_savings) > 0,
                      'positive_in_both_repeats': min(savings) > 0,
                      'repeatable_signal': stable, 'trials': trials})
+        if view_trials and modes[mode]['name'] == 'sky_after_opaque_city':
+            exercised = all(t['test']['late_sky_pct'] > 0 for t in trials)
+            rows[-1]['late_sky_exercised_in_both_repeats'] = exercised
+            if not exercised:
+                rows[-1]['repeatable_signal'] = False
+                rows[-1]['frame_repeatable_signal'] = False
     rows.sort(key=lambda r: (r['kind'] != 'candidate', -r['elapsed_saved_ms'], -r['cpu_saved_ms']))
-    policy_limits = (
-        'LOD candidates use renderable authored far geometry at half its normal switch distance; appearance must be reviewed. '
-        'The separate mip candidate adds one to city texture bias while retaining geometry; texture sharpness must be reviewed. '
-        'Removal modes are diagnostic ceilings, not proposed gameplay policies. World and HUD resolution stay native. '
-        'The combined candidate is measured separately; its savings must not be inferred by addition. '
-        if lod_trials else
-        'Focus viewport controls shrink the image without upscale and leave the 8888 framebuffer unchanged. '
-        'The CPU-reference mode disables only prepared-sign ME jobs: negative savings favor ME. ')
-    return {'build': header['build'], 'profile': header.get('profile', 'kogane'), 'baseline': baseline,
+    if view_trials:
+        policy_limits = (
+            'The same camera pan repeats from the selected position in every block. Actors and signs continue on their own clocks. '
+            'Late-sky percentage counts actual draws after opaque city. The three-sign removal measures only those placements from this view. '
+            'The 75% viewport reduces each world dimension and retains native HUD rendering. Sign freeze holds visible poses and UV offsets. '
+            'Compare time within 34 ms as well as average FPS. ')
+    elif lod_trials:
+        policy_limits = (
+            'LOD candidates use renderable authored far geometry at half its normal switch distance; appearance must be reviewed. '
+            'The separate mip candidate adds one to city texture bias while retaining geometry; texture sharpness must be reviewed. '
+            'Removal modes are diagnostic ceilings, not proposed gameplay policies. World and HUD resolution stay native. '
+            'The combined candidate is measured separately; its savings must not be inferred by addition. ')
+    else:
+        policy_limits = (
+            'Focus viewport controls shrink the image without upscale and leave the 8888 framebuffer unchanged. '
+            'The CPU-reference mode disables only prepared-sign ME jobs: negative savings favor ME. ')
+    result = {'build': header['build'], 'profile': header.get('profile', 'kogane'), 'baseline': baseline,
             'cpu_reduction_to_33_33ms': max(0., baseline['cpu_ms']-1000/30),
             'limits': 'CPU wall-time target is a screening threshold, not a guarantee of 30 FPS. '
                       'Live actors evolve; inspect neighboring baselines and both repeats. Pedestrian CPU fallbacks flag a noisy capture. '
@@ -205,6 +244,10 @@ def analyze(text):
                       + policy_limits +
                       'Do not add savings from separate modes. Stationary-view gains need a moving playtest.',
             'results': rows}
+    if view_trials:
+        result['media_engine'] = records['HEALTH'][0]
+        result['view'] = records['VIEW'][0]
+    return result
 
 
 def main():

@@ -3,13 +3,12 @@
 #include "stage_screen_cached.c"
 static void palette_synthetic(void)
 {
-    unsigned char pixels[128]={0},mip1[32]={0},mip2[8]={0};
+    unsigned char pixels[128]={0},lower[32+8]={0};
     JgsHeader h={.n_tex=1};JgsTex t={.w=16,.h=8};Stage s={.base=pixels,.h=&h,.tex=&t};
     pixels[90]=7;stage_palette_mode(1);stage_palette_frame_begin();stage_palette_prepare(&s);
     assert(stage_palette_count(&s,0)==1);
     pixels[90]=8;stage_palette_prepare(&s);assert(stage_palette_count(&s,0)==2);
-    mip2[7]=255;stage_mips.owner=&s;stage_mips.slot[0]=1;
-    stage_mips.pixels[0][0]=mip1;stage_mips.pixels[0][1]=mip2;
+    lower[32+7]=255;stage_mips.owner=&s;stage_mips.slot[0]=1;stage_mips.lower[0]=lower;
     stage_mipmaps_enabled=0;stage_palette_prepare(&s);assert(stage_palette_count(&s,0)==32);
     stage_mipmaps_enabled=1;memset(&stage_mips,0,sizeof stage_mips);
     water_surface.owner=&s;assert(stage_palette_count(&s,60)==4);water_surface.owner=NULL;
@@ -27,8 +26,8 @@ static void palette_coverage(const Stage *s)
             const JgsTex *t=s->tex+i;const unsigned char *pixels=texture_address(s,t,t->off_pix);
             for(unsigned j=0;j<(unsigned)t->w*t->h;j++)assert(pixels[j]<limit);
             unsigned slot=stage_mips.owner==s ? stage_mips.slot[i]:0;
-            if(slot)for(unsigned level=1;level<=2;level++)for(unsigned j=0;j<((unsigned)t->w*t->h)>>(level*2);j++)
-                assert(stage_mips.pixels[slot-1][level-1][j]<limit);
+            if(slot)for(unsigned j=0;j<((unsigned)t->w*t->h)*5/16;j++)
+                assert(stage_mips.lower[slot-1][j]<limit);
         }
     }
 }

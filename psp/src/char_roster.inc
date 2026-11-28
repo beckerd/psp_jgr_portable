@@ -219,7 +219,7 @@ int chars_load_roster(Chars *c,const char *path,unsigned long long mask)
         }
         for(unsigned j=0;j<m->n_tex;j++) {
             JgcTex *t=c->tex+tex+j;
-            if(!t->w || !t->h || t->w>512 || t->h>512 || t->off_clut<m->off_pix || t->off_pix<m->off_pix ||
+            if(t->mip_layout || !t->w || !t->h || t->w>512 || t->h>512 || t->off_clut<m->off_pix || t->off_pix<m->off_pix ||
                !roster_range(t->off_clut,1024,e->bytes) || !roster_range(t->off_pix,t->w*t->h,e->bytes))goto failed;
             t->off_clut+=pixels-m->off_pix;t->off_pix+=pixels-m->off_pix;
         }

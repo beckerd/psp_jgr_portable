@@ -10,6 +10,18 @@ FLAGS = ['-DJGR_SAVINGS_PROBE=1', '-DJGR_GRIND_PROBE=1', '-DJGR_GRIND_FOCUS=1',
 class GrindLodRenderTests(unittest.TestCase):
     fixture = rendering.RenderBatchingTests.fixture
 
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS'), 'prepared Grind assets required')
+    def test_current_view_sign_freeze_and_placement_control(self):
+        self.fixture('grind_components', ['grind_signs.jgc', 'grind_signs.bin', 'grind_lifts.jgc'],
+                     ['psp/src/charpose.c', 'psp/src/ped_render_job.c'],
+                     FLAGS + ['-DJGR_GRIND_VIEW_TRIALS=1'])
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_CITY_VIEWS'),
+                         'prepared city and saved camera views required')
+    def test_current_view_lod_only_changes_buildings(self):
+        self.fixture('stage_lod_trials', ['stage6.jgs', os.environ['JGR_TEST_CITY_VIEWS']],
+                     defines=FLAGS + ['-DJGR_GRIND_VIEW_TRIALS=1'])
+
     @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_CITY_VIEWS'),
                          'prepared city and saved camera views required')
     def test_actual_city_pairs_and_cache_restoration(self):

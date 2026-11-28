@@ -24,8 +24,11 @@ static void render_signs(GrindProps *h,unsigned mode,unsigned tick,const float e
                          const float clip[16],const ObjectView *medium,const ObjectView *large,int advancing)
 {
     selected=mode;h->ticks=tick;chars_frame_begin();record_reset();actual_draw_calls=0;
-    grind_props_early_prefetch(h,eye,planes);grind_props_prefetch(h,eye,medium);
-    for(unsigned pass=0;pass<2;pass++)grind_props_draw(h,eye,planes,clip,medium,large,pass,advancing);
+    grind_props_early_prefetch(h,eye,planes);
+    GrindPropsView view;
+    grind_props_prepare_view(&view,h,eye,planes,clip,medium,large);
+    grind_props_prefetch(&view);
+    for(unsigned pass=0;pass<2;pass++)grind_props_draw(&view,pass,advancing);
     chars_frame_end();
 }
 int main(int argc,char **argv)

@@ -26,6 +26,47 @@ static void check_draw(GrindProps *h,unsigned mode,unsigned tick)
     }
     draw(h,mode,tick);assert(!memcmp(expected,h->sign_clocks,sizeof expected));
 }
+static void check_camera_selection(GrindProps *h,const Zones *zones)
+{
+    unsigned near=0,far=0,scrolling=0,rejected=0;
+    for(int sector=0;sector<zones->nzones;sector++){
+        grind_props_sector(h,zones,sector);
+        for(unsigned a=0;a<h->sign_count;a++){
+            const float *focus=h->sign_places[h->sign_list[a]].pos;
+            ObjectView medium={.valid=1,.cx=focus[0],.cz=focus[2],.radius2=400.f*400.f};
+            ObjectView large={.valid=1,.cx=focus[0],.cz=focus[2],.radius2=650.f*650.f};
+            /* The camera moves at a fixed simulation tick, crossing the LOD
+               boundary along Y. Both camera circles remain fixed in XZ. */
+            for(int step=-1;step<=1;step++){
+                float eye[3]={focus[0],focus[1]+250.f+step,focus[2]};
+                GrindPropsView view;grind_props_prepare_view(&view,h,eye,NULL,NULL,&medium,&large);
+                unsigned n=0;
+                for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+                    const GrindSignPlacement *p=h->sign_places+i;
+                    if(!zone_neighbour(zones,sector,p->sector))continue;
+                    const GrindSignType *t=h->sign_types+p->type;
+                    if(!object_circle_visible(t->keys?&medium:&large,p->pos[0],p->pos[1],p->pos[2])){
+                        rejected++;continue;
+                    }
+                    const float dx=eye[0]-p->pos[0],dy=eye[1]-p->pos[1],dz=eye[2]-p->pos[2];
+                    int distant=!t->keys && dx*dx+dy*dy+dz*dz>=250.f*250.f;
+                    assert(n<view.sign_count && view.signs[n].placement==i);
+                    unsigned model=distant?t->far_model:t->near_model;
+                    unsigned frame=0;
+                    if(!t->keys && h->ticks>h->signs[i].born){
+                        const JgcChar *ch=h->sign_models.chars+model;
+                        unsigned frames=h->sign_models.motions[ch->motion0].nframes;
+                        if(frames)frame=(h->ticks-h->signs[i].born)%frames;
+                    }
+                    assert(view.signs[n].model==model && view.signs[n].frame==frame);n++;
+                    if(t->keys)scrolling++;else if(distant)far++;else near++;
+                }
+                assert(n==view.sign_count);
+            }
+        }
+    }
+    assert(near && far && scrolling && rejected);
+}
 int main(int argc,char **argv)
 {
     assert(argc==4);GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
@@ -52,6 +93,7 @@ int main(int argc,char **argv)
     }
     grind_props_sector(h,&real,41);assert(h->sign_count==18);
     grind_props_sector(h,&real,64);assert(h->sign_count==28);
+    check_camera_selection(h,&real);
     /* Small independent source lists exercise repeated UV type 17, current
        sector admission without self in its neighbour list, and no tasks. */
     Zones z={.nzones=81};int both[]={5,20};z.nb[0]=both;z.nnb[0]=2;
@@ -61,6 +103,23 @@ int main(int argc,char **argv)
     online=0;unsigned tick=h->ticks;
     for(unsigned i=0;i<20;i++)check_draw(h,SAVINGS_NO_GRIND_LIFTS,++tick);
     GrindSignClock saved[20];memcpy(saved,h->sign_clocks,sizeof saved);
+    /* A translucent-only traversal can draw from a freshly prepared view.
+       Neither view preparation nor that traversal advances shared UVs. */
+    {
+        float eye[3]={0,100,0};
+        ObjectView medium={.valid=1,.radius2=1e12f};
+        GrindPropsView view;
+        float before[GRIND_SIGN_PLACEMENTS][2];
+        for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+            before[i][0]=h->signs[i].u;before[i][1]=h->signs[i].v;
+        }
+        chars_frame_begin();record_reset();
+        grind_props_prepare_view(&view,h,eye,NULL,NULL,&medium,NULL);
+        grind_props_draw(&view,1,1);chars_frame_end();
+        assert(!memcmp(saved,h->sign_clocks,sizeof saved));
+        for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++)
+            assert(h->signs[i].u==before[i][0] && h->signs[i].v==before[i][1]);
+    }
     grind_props_sector(h,&z,5);assert(h->sign_count==1 && !memcmp(saved,h->sign_clocks,sizeof saved));
     for(unsigned i=0;i<20;i++)check_draw(h,SAVINGS_NO_GRIND_LIFTS,++tick);
     grind_props_sector(h,&z,2);assert(!h->sign_count);memcpy(saved,h->sign_clocks,sizeof saved);
@@ -93,7 +152,10 @@ int main(int argc,char **argv)
             assert(placement<31 && (h->sign_active&(1u<<placement)));
         }
         h->sign_sector=-1;grind_props_sector(h,&z,2);assert(!h->sign_count);
-        unsigned queued=sequence;grind_props_early_prefetch(h,eye,NULL);grind_props_prefetch(h,eye,NULL);assert(sequence==queued);
+        unsigned queued=sequence;grind_props_early_prefetch(h,eye,NULL);
+        GrindPropsView empty;
+        grind_props_prepare_view(&empty,h,eye,NULL,NULL,NULL,NULL);
+        grind_props_prefetch(&empty);assert(sequence==queued);
         for(unsigned j=0;j<2;j++)if(prop_me_slots[j].ticket){assert(!prop_me_slots[j].instance && prop_me_slots[j].owner==c);}
         unsigned tickets[2]={prop_me_slots[0].ticket,prop_me_slots[1].ticket};
         h->sign_sector=-1;grind_props_sector(h,&real,sector);grind_props_early_prefetch(h,eye,NULL);

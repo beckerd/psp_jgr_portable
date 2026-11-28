@@ -10,6 +10,7 @@ import grind_far_atlas as atlas
 import prepare_grind_far_city as city
 import prepare_grind_far_signs as signs
 import deploy_prepared as deploy
+from stage_ownership import placement_data
 
 @lru_cache(maxsize=1)
 def prepared_before_buildings(source, budget):
@@ -263,7 +264,7 @@ class GrindFarAssetsTests(unittest.TestCase):
                 for k in range(0,len(ix),3):actual.append(tuple(new[nh[9]+(b[0]+i)*24+12:nh[9]+(b[0]+i+1)*24] for i in ix[k:k+3]))
             self.assertFalse(Counter(expected)-Counter(actual))
 
-        original_jrs=(assets/'stage6.jrs').read_bytes();new_jrs=(work/'city/stage6.jrs').read_bytes()
+        original_jrs=placement_data((assets/'stage6.jrs').read_bytes());new_jrs=(work/'city/stage6.jrs').read_bytes()
         self.assertEqual(original_jrs[:28]+original_jrs[32:],new_jrs[:28]+new_jrs[32:])
         # Old mip plans/payload remain byte-exact; new facade chains append.
         m=(assets/'stage6.jgm').read_bytes();n=(work/'city/stage6.jgm').read_bytes();mh=struct.unpack_from('<8I',m);nn=struct.unpack_from('<8I',n)

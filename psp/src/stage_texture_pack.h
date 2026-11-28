@@ -11,8 +11,9 @@ typedef struct {
 } StageTextureLayout;
 static inline unsigned stage_texture_stride(unsigned w,int packed4)
 {unsigned minimum=packed4==1 ? 32:packed4==2 ? 4:16;return w<minimum ? minimum:w;}
+/* Even the 1x1 level occupies a complete 16-byte by 8-row swizzle tile. */
 static inline unsigned stage_texture_image_bytes(unsigned w,unsigned h,int packed4)
-{return stage_texture_stride(w,packed4)*h*(packed4==2 ? 4:1)/(packed4==1 ? 2:1);}
+{return stage_texture_stride(w,packed4)*(h<8 ? 8:h)*(packed4==2 ? 4:1)/(packed4==1 ? 2:1);}
 static inline unsigned stage_texture_storage(const StageTextureLayout *p,unsigned w,unsigned h)
 {
     unsigned n=p->palette_bytes;

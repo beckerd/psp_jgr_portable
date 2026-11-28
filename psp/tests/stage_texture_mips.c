@@ -13,7 +13,7 @@ static unsigned char *file_bytes(const char *path,unsigned *size)
 static unsigned char *linear(const unsigned char *src,unsigned width,unsigned height,int t4)
 {
     unsigned stride=t4 && width<32 ? 32:width<16 ? 16:width,row=stride/(t4 ? 2:1);
-    unsigned char *dst=calloc(stride,height);assert(dst);
+    unsigned char *dst=calloc(stride,height<8 ? 8:height);assert(dst);
     /* Hardware blocks are sixteen bytes across and eight scanlines high. */
     for(unsigned by=0;by<height;by+=8)for(unsigned bx=0;bx<row;bx+=16)
         for(unsigned y=0;y<8;y++)for(unsigned x=0;x<16;x++) {
@@ -61,6 +61,22 @@ static void malformed_and_wide_directory(void)
         if(variant==1)h[1]=saved;if(variant==2)h[3]=saved;
         records[299].texture=299;records[299].offset[1]=299*1280+1024;layout[299].palette_bytes=32;
     }
+    /* JGM1 places both lower images consecutively at the end of VRAM. */
+    unsigned char base[1024+64*64]={0},lower[1280]={0};
+    lower[1023]=63;lower[1024]=200;lower[1279]=255;
+    memcpy(h,"JGM1",4);h[3]=1;h[4]=sizeof lower;h[5]=32;h[6]=64;h[7]=64+sizeof lower;
+    StageMipRecord legacy={0,64,64,2,stage_mip_hash(base,sizeof base),{0,1024},{1024,256},0};
+    FILE *f=fopen(side,"wb");assert(f);
+    assert(fwrite(h,32,1,f)==1 && fwrite(&legacy,sizeof legacy,1,f)==1 &&
+           fwrite(lower,sizeof lower,1,f)==1 && !fclose(f));
+    StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768);
+    assert(plan.fd>=0 && !plan.compact && !s.texture_layout);
+    stage_mip_load_texture(&plan,0,base,sizeof base);
+    const unsigned char *clut=NULL;unsigned blocks=0;
+    stage_mip_state(&s,0,&clut,&blocks);
+    assert(gu.maxmips==2 && !memcmp(gu.miptexture[1],lower,1024));
+    assert(!memcmp(gu.miptexture[2],lower+1024,256));
+    stage_mip_close(&plan);stage_mip_forget(&s);
     unlink(side);rmdir(dir);free(vram);free(blob);free(s.base);
 }
 
@@ -115,15 +131,16 @@ static void malformed_prepared_directory(void)
     unsigned metadata=sizeof(JgsHeader)+sizeof(JgsTex);
     Stage s={0};s.base=calloc(1,metadata);assert(s.base);s.h=(void *)s.base;s.h->n_tex=1;s.h->off_vert=metadata;
     s.tex=(void *)(s.base+sizeof(JgsHeader));s.tex[0]=(JgsTex){32,32,JGS_TEX_ALPHA,0,0,1024};
-    enum {PAYLOAD=32+1024+256+128,SIZE=72+PAYLOAD};unsigned char good[SIZE]={0},blob[SIZE];unsigned *h=(void *)good;
+    enum {PAYLOAD=32+1024+256+128,SIZE=72+PAYLOAD};unsigned char good[SIZE]={0},blob[SIZE+3*128];unsigned *h=(void *)good;
     memcpy(good,"JGM3",4);h[1]=stage_mip_hash(s.base,metadata);h[2]=h[3]=1;h[4]=PAYLOAD;h[5]=40;h[6]=72;h[7]=SIZE;
     *(StageTextureLayout *)(good+32)=(StageTextureLayout){32,0,2,0};
     *(StageMipRecord *)(good+40)=(StageMipRecord){0,32,32,2,0,{0,0},{PAYLOAD,0},0};
     char dir[]="/tmp/jgr-prepared-mips-XXXXXX";assert(mkdtemp(dir));char path[256],side[256];
     snprintf(path,sizeof path,"%s/test.jgs",dir);snprintf(side,sizeof side,"%s/test.jgm",dir);
     void *vram=memalign(64,32768);assert(vram);
-    for(unsigned variant=0;variant<12;variant++) {
+    for(unsigned variant=0;variant<15;variant++) {
         memcpy(blob,good,SIZE);StageTextureLayout *p=(void *)(blob+32);StageMipRecord *r=(void *)(blob+40);
+        unsigned size=SIZE-(variant==11);
         if(variant==1)p->levels=r->levels=6;
         if(variant==2)p->levels=r->levels=3; /* stop below 8 */
         if(variant==3)p->levels=r->levels=1; /* stop above 8 */
@@ -134,17 +151,50 @@ static void malformed_prepared_directory(void)
         if(variant==8)p->packed4=2; /* direct colour cannot have a CLUT */
         if(variant==9)p->packed4=3;
         if(variant==10)p->base_key=1;
-        FILE *f=fopen(side,"wb");assert(f);unsigned size=SIZE-(variant==11);
+        if(variant>=12) {
+            /* A complete 32x32 chain has three more 128-byte GE tiles.
+               Also reject an unpadded tail and a correctly sized partial chain. */
+            unsigned extra=variant==12 ? 384:variant==13 ? 112:128;
+            p->levels=r->levels=variant==14 ? 3:5;
+            size+=extra;r->bytes[0]+=extra;
+            ((unsigned *)blob)[4]+=extra;((unsigned *)blob)[7]=size;
+            memset(blob+SIZE,0,extra);
+        }
+        FILE *f=fopen(side,"wb");assert(f);
         assert(fwrite(blob,1,size,f)==size && !fclose(f));StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768);
-        if(!variant)assert(plan.prepared && plan.compact && plan.count==1 && s.texture_layout);
+        if(!variant || variant==12)assert(plan.prepared && plan.compact && plan.count==1 && s.texture_layout);
         else assert(plan.fd<0 && !plan.record && !s.texture_layout && !stage_mips.owner);
         stage_mip_close(&plan);stage_mip_forget(&s);free(s.texture_layout);s.texture_layout=NULL;
     }
     unlink(side);rmdir(dir);free(vram);free(s.base);
 }
+static void complete_chain_sampler(void)
+{
+    JgsHeader header={.n_tex=1};JgsTex tex={.w=128,.h=128};
+    StageTextureLayout layout={.levels=7};
+    Stage stage={.h=&header,.tex=&tex,.texture_layout=&layout};
+    unsigned char lower[32768]={0};
+    stage_mips.owner=&stage;stage_mips.slot[0]=1;stage_mips.levels[0]=7;stage_mips.lower[0]=lower;
+    for(unsigned format=0;format<3;format++) {
+        const unsigned char *clut=NULL;unsigned blocks=0,offset=0;
+        layout.packed4=format;
+        stage_mip_state(&stage,0,&clut,&blocks);
+        assert(gu.maxmips==7 && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+        unsigned block_pixels=(unsigned[]){16,32,4}[format];
+        for(unsigned level=1;level<=7;level++) {
+            unsigned w=128>>level,stride=w<block_pixels ? block_pixels:w;
+            unsigned tiles=(stride/block_pixels)*(w<8 ? 1:w/8);
+            assert(gu.miptexture[level]==lower+offset && gu.mipstride[level]==(int)stride);
+            assert(gu.mipwidth[level]==(int)w && gu.mipheight[level]==(int)w);
+            offset+=tiles*128;
+        }
+        assert(offset<=sizeof lower);
+    }
+    stage_mip_forget(&stage);
+}
 int main(int argc,char **argv)
 {
-    assert(argc==6);malformed_and_wide_directory();malformed_prepared_directory();
+    assert(argc==6);malformed_and_wide_directory();malformed_prepared_directory();complete_chain_sampler();
     unsigned char standard[2][STAGE_TEXTURE_CACHE_SLOTS]={0};
     for(unsigned pass=0;pass<5;pass++)for(int arg=1;arg<argc;arg++) {
         /* Normal and tutorial at hardware capacity, plus a constrained tutorial.
@@ -192,11 +242,12 @@ int main(int argc,char **argv)
                 const StageMipRecord *r=(const void *)(m+mh[5]+32*(slot-1));assert(r->texture==i);
                 unsigned offset=p->palette_bytes+stage_texture_image_bytes(t->w,t->h,p->packed4);
                 for(unsigned l=1;l<=p->levels;l++) {
-                    if(prepared) {
-                        unsigned bytes=stage_texture_image_bytes(t->w>>l,t->h>>l,p->packed4);
-                        assert(!memcmp(m+mh[6]+r->offset[0]+offset,stage_mips.pixels[slot-1][l-1],bytes));offset+=bytes;
-                    }else compare_image(m+mh[6]+r->offset[l-1],raw+t->off_clut,stage_mips.pixels[slot-1][l-1],clut,t->w>>l,t->h>>l,p->packed4);
-                    assert(gu.miptexture[l]==stage_mips.pixels[slot-1][l-1]);
+                    unsigned bytes=stage_texture_image_bytes(t->w>>l,t->h>>l,p->packed4);
+                    assert(gu.miptexture[l]==clut+offset);
+                    if(prepared)
+                        assert(!memcmp(m+mh[6]+r->offset[0]+offset,gu.miptexture[l],bytes));
+                    else compare_image(m+mh[6]+r->offset[l-1],raw+t->off_clut,gu.miptexture[l],clut,t->w>>l,t->h>>l,p->packed4);
+                    offset+=bytes;
                     assert(gu.mipwidth[l]==(t->w>>l) && gu.mipheight[l]==(t->h>>l));
                     assert(gu.mipstride[l]==(int)stage_texture_stride(t->w>>l,p->packed4));
                 }

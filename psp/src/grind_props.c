@@ -40,7 +40,7 @@ typedef struct {unsigned first,count,texture,period,times[8];float position[3];u
 typedef struct {
     GrindLiftState state;float root[16],box[24],low[3],high[3];CharPose pose[6];
     ColTri floors[2][GRIND_TRIANGLES];unsigned handle,buffer,valid,sound[4],pose_frame,geometry_frame,settled;float distance2;
-    CharMaterialInstance *render;
+    CharMaterialInstance *render;GrindLiftBounds render_bounds;
 } GrindLift;
 typedef struct {float root[16],u,v;CharMaterialInstance *render;unsigned born;} GrindSign;
 struct GrindProps {
@@ -48,11 +48,14 @@ struct GrindProps {
     GrindSignType sign_types[GRIND_SIGN_TYPES];GrindSignPlacement sign_places[GRIND_SIGN_PLACEMENTS];
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
     CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted;
-    CharMaterialBounds *sign_bounds;GrindStatic *sign_static;
+    CharMaterialBounds *sign_bounds,*lift_bounds;GrindStatic *sign_static;
     uint32_t sign_active;unsigned char sign_list[GRIND_SIGN_PLACEMENTS],sign_count;int sign_sector;
 #if JGR_GRIND_PROBE
     unsigned held_sign_ticks,hold_sign_active;
     CharPose held_lift_pose[2][6];unsigned held_lift_frame[2],held_lift_valid;
+#endif
+#if JGR_GRIND_VIEW_TRIALS
+    unsigned freeze_sign_uv,skipped_uv_steps[GRIND_SIGN_TYPES];
 #endif
 };
 void grind_props_skater_lighting(const GrindProps *h)
@@ -132,7 +135,8 @@ static int grind_signs_load(GrindProps *h)
 {
     GrindSignHeader head;GrindSignLight light;int result=-3;FILE *f=fopen("grind_signs.bin","rb");if(!f)return -1;
     if(fread(&head,1,sizeof head,f)!=sizeof head || memcmp(head.magic,"GSN1",4) || head.version!=GRIND_SIGN_VERSION ||
-       head.types!=GRIND_SIGN_TYPES || head.placements!=GRIND_SIGN_PLACEMENTS || head.models!=GRIND_SIGN_MODELS ||
+       head.types!=GRIND_SIGN_TYPES || head.placements!=GRIND_SIGN_PLACEMENTS || head.models!=h->sign_models.h->n_chars ||
+       (head.models!=GRIND_SIGN_MODELS && head.models!=GRIND_SIGN_LEGACY_MODELS) ||
        head.textures!=h->sign_models.h->n_tex || head.reserved || !head.keys || head.keys>GRIND_SIGN_MAX_KEYS ||
        fread(&light,1,sizeof light,f)!=sizeof light || fread(h->sign_types,1,sizeof h->sign_types,f)!=sizeof h->sign_types ||
        fread(h->sign_places,1,sizeof h->sign_places,f)!=sizeof h->sign_places)goto done;
@@ -222,6 +226,9 @@ void grind_props_reset(GrindProps *h)
 #if JGR_GRIND_PROBE
     h->hold_sign_active=h->held_sign_ticks=h->held_lift_valid=0;
 #endif
+#if JGR_GRIND_VIEW_TRIALS
+    h->freeze_sign_uv=0;memset(h->skipped_uv_steps,0,sizeof h->skipped_uv_steps);
+#endif
 }
 void grind_props_free(GrindProps **owner)
 {if(owner && *owner){GrindProps *h=*owner;unsigned work[2][4]={{0}};
@@ -233,15 +240,14 @@ void grind_props_free(GrindProps **owner)
     }
     printf("GRIND_PREPARATION signs_build=%u signs_reuse=%u signs_visibility_reuse=%u signs_guard_reuse=%u lifts_build=%u lifts_reuse=%u lifts_visibility_reuse=%u lifts_guard_reuse=%u\n",
         work[0][0],work[0][1],work[0][2],work[0][3],work[1][0],work[1][1],work[1][2],work[1][3]);
-    grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_static_free(h->sign_static);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
+    grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_static_free(h->sign_static);free(h->lift_bounds);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
 int grind_props_load(GrindProps **owner,Collision *collision)
 {
     grind_props_free(owner);GrindProps *h=calloc(1,sizeof *h);if(!h)return -2;h->collision=collision;
-    int error=chars_load(&h->models,"grind_lifts.jgc");
+    int error=chars_load_sections(&h->sign_models,"grind_signs.jgc");
+    if(!error)error=chars_load_sharing(&h->models,"grind_lifts.jgc",&h->sign_models,1);
     if(!error && (h->models.h->n_chars!=2 || h->models.chars[0].nbones!=6 || h->models.chars[1].nbones!=6 || h->models.motions[0].nframes!=226))error=-3;
     if(!error){error=stage_load(&h->lights,"grind_lights.jgs");}
-    if(!error)error=chars_load_sections(&h->sign_models,"grind_signs.jgc");
-    if(!error && h->sign_models.h->n_chars!=GRIND_SIGN_MODELS)error=-3;
     if(!error)error=grind_signs_load(h);
     if(error){grind_props_free(&h);return error;}
     grind_signs_restore_light_rgb(h);
@@ -252,6 +258,7 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     grind_signs_prepare_blend(&h->sign_models);
     unsigned lit=grind_signs_prepare(h);
     unsigned merged=chars_merge_material_ordered(&h->sign_models);
+    h->lift_bounds=chars_material_bounds_create(&h->models);
     h->sign_bounds=chars_material_bounds_create(&h->sign_models);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
         const GrindSignType *t=h->sign_types+h->sign_places[i].type;
@@ -387,12 +394,34 @@ static unsigned grind_sign_ticks(GrindProps *h)
 {
 #if JGR_GRIND_PROBE
     int hold=savings_probe_hide(SAVINGS_HOLD_GRIND_SIGNS);
+#if JGR_GRIND_VIEW_TRIALS
+    unsigned freeze=savings_probe_mode()==SAVINGS_FREEZE_GRIND_SIGNS;
+    /* On return to normal, restore the exact shared clock. Every admitted
+       placement can advance its type's track once per drawn frame. */
+    if(h->freeze_sign_uv && !freeze)for(unsigned i=0;i<GRIND_SIGN_TYPES;i++){
+        const GrindSignType *t=h->sign_types+i;
+        for(unsigned n=h->skipped_uv_steps[i];n;n--)
+            grind_sign_uv_step(h->sign_clocks+i,t,h->sign_keys+t->first_key);
+        h->skipped_uv_steps[i]=0;
+    }
+    h->freeze_sign_uv=freeze;hold|=freeze;
+#endif
     if(hold && !h->hold_sign_active)h->held_sign_ticks=h->ticks;
     h->hold_sign_active=hold;
     return hold ? h->held_sign_ticks:h->ticks;
 #else
     return h->ticks;
 #endif
+}
+static uint32_t grind_probe_hidden_signs(void)
+{
+#if JGR_GRIND_VIEW_TRIALS
+    /* Zero-based placements in the source bank. Other camera positions
+       can see these signs, so this omission is a diagnostic ceiling. */
+    if(savings_probe_mode()==SAVINGS_NO_OCCLUDED_SIGN_GROUP)
+        return (1u<<21)|(1u<<22)|(1u<<29);
+#endif
+    return 0;
 }
 static unsigned grind_sign_frame(const GrindSign *s,unsigned ticks,unsigned frames)
 {
@@ -406,11 +435,12 @@ void grind_props_early_prefetch(GrindProps *h,const float eye[3],const float pla
     grind_static_poll(&h->sign_models);
     if(savings_probe_hide(SAVINGS_NO_GRIND_SIGNS) || savings_probe_hide(SAVINGS_SIGN_CPU))return;
     unsigned tick=grind_sign_ticks(h),best[2]={~0u,~0u},cost[2]={0,0},models[2]={0,0},frames[2]={0,0};
+    uint32_t hidden=grind_probe_hidden_signs();
     /* Spend the bounded two-job pool on the largest visible moving pieces.
        The renderer still applies the original object-circle gates. */
     for(unsigned a=0;a<h->sign_count;a++) {unsigned i=h->sign_list[a];
         const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
-        if(t->keys || !savings_probe_sign_draw(t->type))continue;
+        if(t->keys || (hidden&(1u<<i)) || !savings_probe_sign_draw(t->type))continue;
         unsigned model=grind_sign_draw_model(h,t,p,eye),work=grind_static_work(h->sign_static,i,model,planes);
         if(!work || work>PROP_ME_VERTICES)continue;
         const JgcChar *ch=h->sign_models.chars+model;unsigned n=h->sign_models.motions[ch->motion0].nframes;
@@ -423,9 +453,86 @@ void grind_props_early_prefetch(GrindProps *h,const float eye[3],const float pla
     if(!h->sign_worker_attempted){h->sign_worker_attempted=1;chars_material_prefetch_open(&h->sign_models);}
     for(unsigned i=0;i<2;i++)if(cost[i])grind_static_prefetch(h->sign_static,&h->sign_models,best[i],models[i],h->signs[best[i]].root,frames[i],&h->sign_normal);
 }
-void grind_props_prefetch(GrindProps *h,const float eye[3],const ObjectView *medium)
+static void grind_lifts_prepare_view(GrindPropsView *view,const float eye[3])
 {
-    if(!h || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS))return;
+    GrindProps *h=view->props;
+    view->lifts[0].pose=view->lifts[1].pose=NULL;
+    if(!h->models.h || view->hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIFTS))return;
+#if JGR_GRIND_PROBE
+    if(!savings_probe_hide(SAVINGS_HOLD_LIFTS))h->held_lift_valid=0;
+#endif
+    chars_world_frustum(view->planes);
+    for(unsigned i=0;i<2;i++) {
+        const float *p=grind_placements[i].pos;float dx=eye[0]-p[0],dy=eye[1]-p[1],dz=eye[2]-p[2];
+        /* 0f8724's medium-circle gate precedes its 500-unit LOD test. */
+        if(!object_circle_visible(view->medium,p[0],p[1],p[2]))continue;
+        unsigned lod=((dx*dx+dy*dy)+dz*dz)>=250000.f;
+        if(!chars_actor_visible(&h->models,(int)lod,h->lift[i].root))continue;
+        grind_lift_pose(h,h->lift+i);
+        const CharPose *pose=h->lift[i].pose;unsigned pose_frame=h->lift[i].pose_frame;
+#if JGR_GRIND_PROBE
+        if(savings_probe_hide(SAVINGS_HOLD_LIFTS)) {
+            if(!(h->held_lift_valid&(1u<<i))){memcpy(h->held_lift_pose[i],pose,sizeof h->held_lift_pose[i]);h->held_lift_frame[i]=pose_frame;h->held_lift_valid|=1u<<i;}
+            pose=h->held_lift_pose[i];pose_frame=h->held_lift_frame[i];
+        }
+#endif
+        /* The moving cabin occupies only part of its full travel envelope.
+           Use the same posed bounds and matrices as both material passes. */
+        if(!grind_lift_pose_visible(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,
+                                    h->lift_bounds,&h->lift[i].render_bounds))continue;
+        view->lifts[i].pose=pose;view->lifts[i].frame=pose_frame;view->lifts[i].model=lod;
+    }
+    chars_world_frustum(NULL);
+}
+void grind_props_prepare_view(GrindPropsView *view,GrindProps *h,const float eye[3],const float planes[6][4],
+                              const float clip[16],const ObjectView *medium,const ObjectView *large)
+{
+    view->props=h;view->sign_count=0;
+    if(!h)return;
+    view->planes=planes;view->clip=clip;view->medium=medium;
+    /* Same conservative +/-6 NDC guard used by city geometry: its maximum
+       screen X is 3488, within the GE's 0..4096 coordinate range. */
+    float (*guard)[4]=view->guard;view->guard_valid=0;
+    if(JGR_GRIND_GUARD && clip && planes){
+        int valid=1;
+        for(unsigned p=0;p<6;p++){
+            float n=0,scale=p<4?1.f/6.f:1.f,sign=p&1?-1.f:1.f;
+            for(unsigned k=0;k<4;k++){guard[p][k]=clip[12+k]+sign*scale*clip[p/2*4+k];if(k<3)n+=guard[p][k]*guard[p][k];}
+            n=sqrtf(n);if(!(n>0) || !isfinite(n)){valid=0;break;}
+            for(unsigned k=0;k<4;k++){guard[p][k]/=n;if(!isfinite(guard[p][k]))valid=0;}
+        }
+        view->guard_valid=valid;
+    }
+    view->hide_draws=view_mode_hides(view_probe_mode(),VIEW_NO_SPECIAL_SCENERY);
+    FPS_PROP_PHASE(FPS_PROP_GRIND_LIFTS);
+    grind_lifts_prepare_view(view,eye);
+    FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
+    unsigned ticks=grind_sign_ticks(h);
+    uint32_t hidden=grind_probe_hidden_signs();
+    view->hide_signs=view->hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS);
+    for(unsigned a=0;a<h->sign_count;a++) {
+        unsigned i=h->sign_list[a];
+        const GrindSignPlacement *p=h->sign_places+i;
+        const GrindSignType *t=h->sign_types+p->type;
+        int draw=!view->hide_signs && !(hidden&(1u<<i)) && savings_probe_sign_draw(t->type);
+        /* Hidden scrolling signs still advance their shared track if the
+           source circle admits them. Keep those entries in placement order. */
+        if(!draw && !t->keys)continue;
+        if(!object_circle_visible(t->keys?medium:large,p->pos[0],p->pos[1],p->pos[2]))continue;
+        unsigned model=draw ? grind_sign_draw_model(h,t,p,eye):UINT8_MAX;
+        unsigned frame=0;
+        if(draw && !t->keys) {
+            const JgcChar *ch=h->sign_models.chars+model;
+            frame=grind_sign_frame(h->signs+i,ticks,h->sign_models.motions[ch->motion0].nframes);
+        }
+        unsigned slot=view->sign_count++;
+        view->signs[slot].placement=i;view->signs[slot].model=model;view->signs[slot].frame=frame;
+    }
+}
+void grind_props_prefetch(const GrindPropsView *view)
+{
+    GrindProps *h=view->props;
+    if(!h || view->hide_signs)return;
     FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
     FPS_RENDER_DETAIL(sign_detail,FPS_RENDER_HOUSE_OTHER);
     if(h->sign_static)return;
@@ -436,38 +543,35 @@ void grind_props_prefetch(GrindProps *h,const float eye[3],const ObjectView *med
     /* Six stationary UV signs fit the existing cache at either LOD.
        The optional ME job never delays drawing; a late job uses CPU fallback.
        No animation prediction, stale lighting or additional draw pass. */
-    for(unsigned a=0;a<h->sign_count;a++) {unsigned i=h->sign_list[a];
+    for(unsigned a=0;a<view->sign_count;a++) {unsigned i=view->signs[a].placement;
         const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
-        if(!savings_probe_sign_draw(t->type))continue;
-        if((t->type!=17 && t->type!=32) || !object_circle_visible(medium,p->pos[0],p->pos[1],p->pos[2]))continue;
+        if((t->type!=17 && t->type!=32) || view->signs[a].model==UINT8_MAX)continue;
         if(!h->sign_worker_attempted){h->sign_worker_attempted=1;chars_material_prefetch_open(&h->sign_models);}
         chars_material_cache_scope(h->signs+i,1);
-        chars_material_prefetch(&h->sign_models,grind_sign_draw_model(h,t,p,eye),h->signs[i].root,-1,0,1);
+        chars_material_prefetch(&h->sign_models,view->signs[a].model,h->signs[i].root,-1,0,1);
     }
     chars_material_cache_scope(NULL,0);chars_scene_lighting(NULL,NULL);
 }
-void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],const float clip[16],
-                      const ObjectView *medium,const ObjectView *large,int pass,int advance)
+static void grind_sign_snapshot_uv(GrindProps *h,unsigned i,const GrindSignType *t,int advance)
 {
-    if(!h)return;
-    int hide_draws=view_mode_hides(view_probe_mode(),VIEW_NO_SPECIAL_SCENERY);
-    /* Same conservative +/-6 NDC guard used by city geometry: its maximum
-       screen X is 3488, within the GE's 0..4096 coordinate range. */
-    float guard[6][4];const float (*clip_guard)[4]=NULL;
-    if(JGR_GRIND_GUARD && clip && planes){
-        int valid=1;
-        for(unsigned p=0;p<6;p++){
-            float n=0,scale=p<4?1.f/6.f:1.f,sign=p&1?-1.f:1.f;
-            for(unsigned k=0;k<4;k++){guard[p][k]=clip[12+k]+sign*scale*clip[p/2*4+k];if(k<3)n+=guard[p][k]*guard[p][k];}
-            n=sqrtf(n);if(!(n>0) || !isfinite(n)){valid=0;break;}
-            for(unsigned k=0;k<4;k++){guard[p][k]/=n;if(!isfinite(guard[p][k]))valid=0;}
-        }
-        if(valid)clip_guard=guard;
+#if JGR_GRIND_VIEW_TRIALS
+    if(h->freeze_sign_uv){
+        h->skipped_uv_steps[h->sign_places[i].type]+=!!advance;
+        return; /* Keep this placement's last displayed U/V, including shared tracks. */
     }
-    unsigned sign_ticks=grind_sign_ticks(h);
-#if JGR_GRIND_PROBE
-    if(!pass && !savings_probe_hide(SAVINGS_HOLD_LIFTS))h->held_lift_valid=0;
 #endif
+    GrindSignClock *clock=h->sign_clocks+h->sign_places[i].type;
+    if(advance)grind_sign_uv_step(clock,t,h->sign_keys+t->first_key);
+    h->signs[i].u=clock->u/255.f;h->signs[i].v=clock->v/255.f;
+}
+void grind_props_draw(const GrindPropsView *view,int pass,int advance)
+{
+    GrindProps *h=view->props;
+    if(!h)return;
+    const float *clip=view->clip;
+    const float (*planes)[4]=view->planes,(*clip_guard)[4]=view->guard_valid ? view->guard:NULL;
+    const ObjectView *medium=view->medium;
+    int hide_draws=view->hide_draws;
     if(!pass){
         FPS_PROP_PHASE(FPS_PROP_GRIND_LIGHTS);
 #if JGR_FPS_LOGGING
@@ -494,20 +598,9 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
     FPS_PROP_PHASE(FPS_PROP_GRIND_LIFTS);
     chars_world_frustum(planes);
     for(unsigned i=0;i<2;i++){
-        if(hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIFTS))break;
-        const float *p=grind_placements[i].pos;float dx=eye[0]-p[0],dy=eye[1]-p[1],dz=eye[2]-p[2];
-        /* 0f8724's medium-circle gate precedes its 500-unit LOD test. */
-        if(!object_circle_visible(medium,p[0],p[1],p[2]))continue;
-        unsigned lod=((dx*dx+dy*dy)+dz*dz)>=250000.f;
-        if(!chars_actor_visible(&h->models,(int)lod,h->lift[i].root))continue;
-        grind_lift_pose(h,h->lift+i);
-        const CharPose *pose=h->lift[i].pose;unsigned pose_frame=h->lift[i].pose_frame;
-#if JGR_GRIND_PROBE
-        if(savings_probe_hide(SAVINGS_HOLD_LIFTS)) {
-            if(!(h->held_lift_valid&(1u<<i))){memcpy(h->held_lift_pose[i],pose,sizeof h->held_lift_pose[i]);h->held_lift_frame[i]=pose_frame;h->held_lift_valid|=1u<<i;}
-            pose=h->held_lift_pose[i];pose_frame=h->held_lift_frame[i];
-        }
-#endif
+        const CharPose *pose=view->lifts[i].pose;
+        if(!pose)continue;
+        unsigned lod=view->lifts[i].model,pose_frame=view->lifts[i].frame;
         chars_material_instance_scope(h->lift[i].render,pose_frame);
         h->models.drawn_tris=0;grind_lift_draw_cached(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,
                                                      &h->sign_normal,pass,clip_guard?clip_guard:planes);
@@ -521,13 +614,10 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
     FPS_RENDER_DETAIL(sign_detail,FPS_RENDER_HOUSE_OTHER);
     /* Hidden signs still advance the original visibility-dependent shared
        UV clocks, once per placement on the opaque pass. */
-    if(hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS)){
-        if(!pass)for(unsigned a=0;a<h->sign_count;a++){unsigned i=h->sign_list[a];
-            const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;
-            if(!t->keys || !object_circle_visible(medium,p->pos[0],p->pos[1],p->pos[2]))continue;
-            GrindSignClock *clock=h->sign_clocks+p->type;
-            if(advance)grind_sign_uv_step(clock,t,h->sign_keys+t->first_key);
-            h->signs[i].u=clock->u/255.f;h->signs[i].v=clock->v/255.f;
+    if(view->hide_signs){
+        if(!pass)for(unsigned a=0;a<view->sign_count;a++) {
+            unsigned i=view->signs[a].placement;
+            grind_sign_snapshot_uv(h,i,h->sign_types+h->sign_places[i].type,advance);
         }
         return;
     }
@@ -539,37 +629,23 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
 #endif
     grind_static_scope(h->sign_static,1);
     grind_static_guard(clip_guard);
-    for(unsigned a=0;a<h->sign_count;a++){unsigned i=h->sign_list[a];
-        const GrindSignPlacement *p=h->sign_places+i;const GrindSignType *t=h->sign_types+p->type;GrindSign *s=h->signs+i;
-        if(!object_circle_visible(t->keys?medium:large,p->pos[0],p->pos[1],p->pos[2]))continue;
-        /* Selected hidden types keep exactly the same shared UV clock
-           advancement and born/sector state as visible types. */
-        if(!savings_probe_sign_draw(t->type)) {
-            if(t->keys && !pass) {
-                GrindSignClock *clock=h->sign_clocks+p->type;
-                if(advance)grind_sign_uv_step(clock,t,h->sign_keys+t->first_key);
-                s->u=clock->u/255.f;s->v=clock->v/255.f;
-            }
-            continue;
-        }
-        unsigned model=grind_sign_draw_model(h,t,p,eye);
+    for(unsigned a=0;a<view->sign_count;a++) {
+        unsigned i=view->signs[a].placement,model=view->signs[a].model;
+        const GrindSignType *t=h->sign_types+h->sign_places[i].type;
+        GrindSign *s=h->signs+i;
+        if(!pass && t->keys)grind_sign_snapshot_uv(h,i,t,advance);
+        if(model==UINT8_MAX)continue;
         chars_material_instance_scope(s->render,0);
         int cached=!h->sign_static && (t->type==17 || t->type==32);
         chars_material_cache_scope(cached ? s:NULL,1);
         if(cached)chars_material_prefetch(&h->sign_models,model,s->root,-1,0,0);
         if(t->keys){
-            if(!pass){
-                GrindSignClock *clock=h->sign_clocks+p->type;
-                if(advance)grind_sign_uv_step(clock,t,h->sign_keys+t->first_key);
-                s->u=clock->u/255.f;s->v=clock->v/255.f;
-            }
             chars_material_uv_offset((int)t->uv_texture,s->u,s->v);
             if(!grind_static_draw(h->sign_static,&h->sign_models,i,model,s->root,0,pass,planes))
                 chars_draw_material_bind_clipped(&h->sign_models,model,s->root,pass,planes);
             chars_material_uv_offset(-1,0,0);
         }else{
-            const JgcChar *ch=h->sign_models.chars+model;unsigned frames=h->sign_models.motions[ch->motion0].nframes;
-            unsigned frame=grind_sign_frame(s,sign_ticks,frames);
+            unsigned frame=view->signs[a].frame;
             if(!grind_static_draw(h->sign_static,&h->sign_models,i,model,s->root,frame,pass,planes))
                 chars_draw_material_pass_clipped(&h->sign_models,model,s->root,0,(float)frame,pass,planes);
         }

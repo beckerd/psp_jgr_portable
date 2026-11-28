@@ -49,7 +49,7 @@ static Held city_front,actor_front;
 static ShadowStationaryWindings held_city_windings;
 static float city_planes[6][4];
 static unsigned ticket,discard,trimming,clock_frame,offered,missed,city_expected;
-static unsigned timely_city_jobs;
+static unsigned timely_city_jobs,timely_actor_jobs;
 static ShadowFrameStats stats;
 static int ge_pinned;
 static unsigned cache_bytes(unsigned n){return (n+63u)&~63u;}
@@ -123,6 +123,33 @@ static int partition_city_step(ShadowFrame *f)
     }
     return w->screen.range==out->count;
 }
+/* Each skater packet keeps all of its indices. Reuse the worker's winding
+   scratch after the last bone is consumed. Leaving the ordinary per-slice
+   yields in place lets the mixer preempt this optional work. */
+static int partition_skater_step(ShadowFrame *f)
+{
+    ShadowFrameWork *w=&f->work;ShadowFramePackets *out=&f->out;
+    if(w->shared_range>=out->count)return 1;
+    ShadowFrameRange *r=out->range+w->shared_range;
+    uint16_t *indices=out->indices+out->city_indices+r->first;
+    ShadowWindingJob *job=&w->windings;
+    if(!w->windings_started && r->count<=255u*3u) {
+        w->windings_started=shadow_winding_begin(job,indices,r->count,out->windings.projection,NULL);
+        if(w->windings_started)job->held_lens=out->windings.projection;
+    }
+    if(w->windings_started) {
+        if(!shadow_winding_step(job,out->vertices+out->city_vertices,indices))return 0;
+        if(job->classes[0]+job->classes[1]+job->classes[2]) {
+            ShadowCityWindings cuts;
+            shadow_winding_pack(job,indices,w->packet.indices,&cuts);
+            memcpy(indices,w->packet.indices,r->count*sizeof *indices);
+            r->actor.cw_only=job->classes[1]/3;r->actor.ccw_only=job->classes[2]/3;
+            r->outside[1]=r->outside[0]=job->classes[0]/3;
+        }
+    }
+    w->windings_started=0;
+    return ++w->shared_range==out->count;
+}
 static int prepare_chunk(ShadowFrame *f)
 {
     ShadowFrameInput *in=&f->in;
@@ -144,6 +171,8 @@ static int prepare_chunk(ShadowFrame *f)
         w->phase=1;
     }
     if(f->out.overflow)return 1;
+    if(w->phase==4)return partition_skater_step(f);
+    if(w->phase==5)return partition_city_step(f);
     if(w->packet.count) {
         shadow_packet_step(&w->packet,&f->out);
         if(w->phase==1 && in->assets.shared_city_second && w->source_group==in->assets.shared_city_first &&
@@ -218,10 +247,20 @@ static int prepare_chunk(ShadowFrame *f)
         w->actor++;
         w->actor_job.phase=w->actor_done=0;
     }
-    if(w->actor>=in->actors)return 1;
+    if(w->actor>=in->actors) {
+        if(!in->partition_actor || f->out.city_packets || !f->out.count ||
+           !shadow_winding_projection(f->out.windings.projection,in->projection))return 1;
+        if(in->partition_actor==1) {
+            memcpy(f->out.screen_lens,f->out.windings.projection,sizeof f->out.screen_lens);
+            w->screen.vertex=w->screen.range=w->screen.first=w->screen.end=0;
+            w->phase=5;return partition_city_step(f);
+        }
+        w->phase=4;w->shared_range=0;w->windings_started=0;
+        return partition_skater_step(f);
+    }
     w->source_group=SHADOW_CITY_MAX_PLACEMENTS+in->slot[w->actor];
     w->continuation=0;
-    int result=shadow_actor_job_step(&w->actor_job,&in->assets,&in->actor[w->actor],in->view,in->projection,capture,f);
+    int result=shadow_actor_job_step(&w->actor_job,&in->assets,&in->actor[w->actor],in->view,in->projection,0,capture,f);
     if(result<0){f->out.overflow=1;return 1;}
     w->actor_done=(unsigned)result;
     return 0;
@@ -275,7 +314,7 @@ static void cancel_pending(void)
 }
 static void forget_view(void)
 {
-    timely_city_jobs=0;
+    timely_city_jobs=timely_actor_jobs=0;
     city_front.location=actor_front.location=FRONT_NONE;
     city_front.scheduled=actor_front.scheduled=0;
     cancel_pending();
@@ -327,7 +366,7 @@ static void collect(void)
     if(result<0)return;
     ticket=0;
     if(discard || !result) {
-        timely_city_jobs=0;
+        timely_city_jobs=timely_actor_jobs=0;
         discard=0;
         if(!owner || trimming)free_frame();
         return;
@@ -337,7 +376,7 @@ static void collect(void)
     if(out->overflow || out->count>SHADOW_FRAME_PACKETS || out->nv>SHADOW_FRAME_VERTICES ||
        out->ni>SHADOW_FRAME_INDICES || out->city_packets>out->count ||
        out->city_vertices>out->nv || out->city_indices>out->ni || out->city_clipped>out->clipped) {
-        timely_city_jobs=0;stats.overflow++;return;
+        timely_city_jobs=timely_actor_jobs=0;stats.overflow++;return;
     }
     if(out->count) {
         sceKernelDcacheInvalidateRange(out->range,cache_bytes(out->count*sizeof *out->range));
@@ -359,6 +398,7 @@ static void collect(void)
         if(age<=SHADOW_CITY_REFRESH_FRAMES)stats.city_ready_by_refresh++;
     }
     if(frame->in.update_actors) {
+        if(age>1)timely_actor_jobs=0;else if(timely_actor_jobs<2)timely_actor_jobs++;
         actor_front.packets=shadow_actor_packet_view(out);
         actor_front.visible_actors=out->actor_mask;
         actor_front.shown=pending;actor_front.location=FRONT_WORKER;stats.actor_ready++;
@@ -527,7 +567,15 @@ ShadowFrameInput *shadow_frame_acquire(LevelShadow *s,const float view[16],const
     }
     frame->in.assets=*s;frame->in.actors=0;frame->in.visibility=scene->city;
     frame->in.update_city=city;frame->in.update_actors=actors;
-    frame->in.partition_city=0;
+    frame->in.partition_city=frame->in.partition_actor=0;
+    /* Spend spare worker time only after two prompt captures. During camera
+       or caster motion, prepare just the reusable offscreen tails. */
+    if(actors && timely_actor_jobs>=2 && s->city->stage==6 && !s->city->placements) {
+        const Capture *old=&actor_front.shown;
+        frame->in.partition_actor=1+(actor_front.location &&
+            !memcmp(view,old->view,sizeof old->view) &&
+            !memcmp(scene->caster,old->scene.caster,sizeof scene->caster));
+    }
     memcpy(frame->in.view,view,sizeof frame->in.view);
     memcpy(frame->in.projection,projection,sizeof frame->in.projection);
     memcpy(frame->in.planes,planes,sizeof frame->in.planes);

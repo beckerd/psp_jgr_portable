@@ -143,6 +143,7 @@ typedef struct {
  Owner *owners;unsigned nowners,owner_capacity,record,object_flags,force_list,near_objects;
  Origin *origins;unsigned origin_capacity;uint32_t root;unsigned origin_kind;
  unsigned final_city,key_batch,roof_keys;Tunnel *tunnel;
+ unsigned building_centers[2];
 
 } Stage;
 static uint32_t word(const unsigned char *p){return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
@@ -331,6 +332,26 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  }
 
  if(!s->npoints)return 0;
+ if(s->final_city && s->stage==6 && s->record && s->owners[s->record-1].place.category==0){
+  /* 0c9e64 tests the model's own sphere center. The render object's mean
+   * vertex position below serves a different purpose and can be far away. */
+  unsigned far=!!s->object_flags;
+  if(s->objects!=(far?s->near_objects:0)+s->building_centers[far])return -1;
+  if(!valid_data(s,node->model,24))return -1;
+  double local[3];
+  for(unsigned k=0;k<3;k++){
+   uint32_t bits=word(s->data+(node->model-SB)+8+4*k);float v;memcpy(&v,&bits,4);if(!isfinite(v))return -1;
+   local[k]=v;
+  }
+  unsigned char point[12];
+  for(unsigned k=0;k<3;k++){
+   const double *m=matrix+k*4;double v=m[0]*local[0]+m[1]*local[1]+m[2]*local[2]+m[3];
+   if(!isfinite((float)v))return -1;
+   real(point+4*k,v);
+  }
+  if(fwrite(point,1,sizeof point,s->sections[6])!=sizeof point)return -1;
+  s->building_centers[far]++;
+ }
  double center[3]={0},radius=0;for(unsigned i=0;i<s->npoints;i++)for(unsigned k=0;k<3;k++)center[k]+=s->points[3*i+k];
  for(unsigned k=0;k<3;k++)center[k]/=s->npoints;
  for(unsigned i=0;i<s->npoints;i++){double r=0;for(unsigned k=0;k<3;k++){double d=s->points[3*i+k]-center[k];r+=d*d;}if(r>radius)radius=r;}
@@ -683,7 +704,7 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  }
  scratch=jgr_scratch_begin();if(!scratch)goto done;
  for(unsigned i=0;i<7;i++) {
-  if(i==4||(i==6&&!(s.final_city&&stage==2)))continue;
+  if(i==4||(i==6&&!(s.final_city&&(stage==2||stage==6))))continue;
   /* The caller retains the ordering keys through packing. Build directly in
    * that stream so assembly needs no second full-size key bank or copy. */
   if(i==6&&keys){s.sections[i]=keys;continue;}

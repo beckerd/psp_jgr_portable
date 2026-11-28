@@ -13,6 +13,9 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if JGR_GRIND_VIEW_TRIALS
+#include "grind_trial_sky.h"
+#endif
 
 static const char *const names[SAVINGS_MODES]={
     "normal","city_1000","city_800","city_600","existing_LOD_75pct",
@@ -28,9 +31,23 @@ static const char *const names[SAVINGS_MODES]={
     "hide_sign_type24","hide_sign_type27","hide_sign_type23","hide_sign_type16","hide_sign_type20","hide_sign_type21",
     "hide_far_backing130_132","hide_far_blue_windows34","hide_far_purple_windows25","hide_far_brick70",
     "hide_far_doors90","hide_far_shopfront64",
-    "sign_authored_LOD_50pct","city_authored_LOD_50pct","sign_city_authored_LOD_50pct","city_mip_bias_plus_one"
+    "sign_authored_LOD_50pct","city_authored_LOD_50pct","sign_city_authored_LOD_50pct","city_mip_bias_plus_one",
+    "sky_after_opaque_city","freeze_sign_pose_and_UV","hide_sign_placements_21_22_29"
 };
-#if JGR_GRIND_LOD_TRIALS
+#if JGR_GRIND_VIEW_TRIALS
+static const struct {unsigned mode;const char *label,*kind;} view_trials[SAVINGS_TEST_MODES]={
+    {SAVINGS_NORMAL,"Normal","baseline"},
+    {SAVINGS_GRIND_LATE_SKY,"Sky after buildings","candidate"},
+    {SAVINGS_CITY_LOD50,"Earlier building LOD","candidate"},
+    {SAVINGS_SIGN_LOD50,"Earlier sign LOD","candidate"},
+    {SAVINGS_SIGN_CITY_LOD50,"Both LODs earlier","candidate"},
+    {SAVINGS_FREEZE_GRIND_SIGNS,"Freeze sign animation","isolation"},
+    {SAVINGS_NO_OCCLUDED_SIGN_GROUP,"Hide three signs","ceiling"},
+    {SAVINGS_WORLD75,"75% world viewport","isolation"},
+    {SAVINGS_NO_SKY,"Hide sky","ceiling"},
+    {SAVINGS_CITY_NO_FAR,"Hide far city","ceiling"}
+};
+#elif JGR_GRIND_LOD_TRIALS
 static const unsigned test_modes[SAVINGS_TEST_MODES]={
     SAVINGS_NORMAL,SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50,SAVINGS_CITY_MIP_BIAS,
     SAVINGS_NO_GRIND_SIGNS,SAVINGS_CITY_NO_FAR
@@ -65,6 +82,9 @@ typedef struct {
     unsigned render[FPS_RENDER_DETAILS],props[FPS_PROP_PHASES],work[FPS_CITY_WORK];
     unsigned cpu_samples[SAVINGS_SAMPLES],elapsed_samples[SAVINGS_SAMPLES];
     unsigned observer,observer_max;
+#if JGR_GRIND_VIEW_TRIALS
+    unsigned late_sky_frames;
+#endif
     float eye_drift2,clip_drift;
     FpsProfileScene scene;
 #if JGR_GRIND_FOCUS
@@ -80,6 +100,11 @@ static struct {
     unsigned stops,timeouts,fallbacks,me_available,audio_enabled,ped_enabled;
     float clip[16],reference_clip[16];
     FpsProfileScene reference;
+#if JGR_GRIND_VIEW_TRIALS
+    float phase_clip[SAVINGS_WARMUP+SAVINGS_SAMPLES][16];
+    float pan_span;
+    unsigned sky_before;
+#endif
     int io_error;
 } probe;
 typedef char SavingsBudget[(sizeof probe+sizeof names+256<=SAVINGS_PROBE_BYTES)?1:-1];
@@ -94,7 +119,9 @@ static unsigned index_at(unsigned block)
 }
 static unsigned mode_from_index(unsigned index)
 {
-#if JGR_GRIND_PROBE
+#if JGR_GRIND_VIEW_TRIALS
+    return view_trials[index].mode;
+#elif JGR_GRIND_PROBE
     return test_modes[index];
 #else
     return index;
@@ -113,6 +140,14 @@ float savings_probe_fps(void)
 int savings_probe_active(void){return probe.running || probe.requested;}
 int savings_probe_ready(void){return probe.ready;}
 int savings_probe_owns_frame(unsigned frame){return probe.pending_valid && probe.frame==frame;}
+#if JGR_GRIND_VIEW_TRIALS
+unsigned savings_probe_camera_frame(void)
+{
+    /* Camera prep precedes gfx_begin, where presentation retires the
+       submitted frame and advances the block. Keep that normal overlap. */
+    return (probe.age+probe.pending_valid)%(SAVINGS_WARMUP+SAVINGS_SAMPLES);
+}
+#endif
 static int health(int initial)
 {
     MeProfile m;AudioMeProfile a;me_profile_snapshot(&m);audio_me_profile_read(&a);
@@ -121,7 +156,13 @@ static int health(int initial)
         probe.me_available=m.available;probe.audio_enabled=a.enabled;
         probe.ped_enabled=pedestrian_me_enabled();
     }
-    return m.available && a.enabled && pedestrian_me_enabled() && m.stops==probe.stops &&
+#if JGR_GRIND_VIEW_TRIALS
+    int stable=m.available==probe.me_available && a.enabled==probe.audio_enabled &&
+        pedestrian_me_enabled()==(int)probe.ped_enabled;
+#else
+    int stable=m.available && a.enabled && pedestrian_me_enabled();
+#endif
+    return stable && m.stops==probe.stops &&
         a.timeouts==probe.timeouts && a.fallbacks==probe.fallbacks;
 }
 void savings_probe_cancel(unsigned reason)
@@ -152,6 +193,9 @@ void savings_probe_scene(unsigned frame,unsigned stage,int eligible,const float 
         probe.requested=0;probe.running=1;
     }
     memcpy(probe.clip,clip,sizeof probe.clip);probe.frame=frame;
+#if JGR_GRIND_VIEW_TRIALS
+    probe.sky_before=stage_late_sky_frames();
+#endif
     probe.pending_block=probe.at;probe.pending_valid=1;
 }
 void savings_probe_sample(const FpsProfileTotal *f,const FpsProfileScene *scene)
@@ -168,17 +212,36 @@ void savings_probe_sample(const FpsProfileTotal *f,const FpsProfileScene *scene)
     }
     float eye2=0,clip_drift=0;
     for(unsigned k=0;k<3;k++){float d=scene->eye[k]-probe.reference.eye[k];eye2+=d*d;}
+#if JGR_GRIND_VIEW_TRIALS
+    float *phase=probe.phase_clip[probe.age];
+    if(!probe.at)memcpy(phase,probe.clip,sizeof probe.clip);
+    for(unsigned k=0;k<16;k++) {
+        float d=fabsf(probe.clip[k]-phase[k]);
+        if(!isfinite(d)){savings_probe_cancel(2);return;}
+        if(d>clip_drift)clip_drift=d;
+        if(!probe.at && k<12 && (k&3)!=3) {
+            float span=fabsf(probe.clip[k]-probe.reference_clip[k]);
+            if(span>probe.pan_span)probe.pan_span=span;
+        }
+    }
+    if(!isfinite(eye2) || eye2>.000001f || clip_drift>.00025f || scene->zone!=probe.reference.zone ||
+       (!probe.at && probe.age+1==SAVINGS_WARMUP+SAVINGS_SAMPLES && probe.pan_span<.0001f)) {
+#else
     /* Clip matrix's rotational terms include camera pitch and lens changes.
        Translation has its own world-space eye tolerance. */
     for(unsigned k=0;k<12;k++)if((k&3)!=3) {
         float d=fabsf(probe.clip[k]-probe.reference_clip[k]);if(d>clip_drift)clip_drift=d;
     }
     if(!isfinite(eye2) || !isfinite(clip_drift) || eye2>16.f || clip_drift>.02f || scene->zone!=probe.reference.zone) {
+#endif
         savings_probe_cancel(2);return;
     }
     if(++probe.age<=SAVINGS_WARMUP)return;
     SavingsBlock *b=probe.blocks+probe.at;
     if(!b->frames){b->first=scene->frame;b->scene=*scene;}
+#if JGR_GRIND_VIEW_TRIALS
+    b->late_sky_frames+=stage_late_sky_frames()!=probe.sky_before;
+#endif
     b->last=scene->frame;
     b->elapsed+=f->elapsed_us;b->ge+=f->ge_us;b->vblank+=f->vblank_us;
     b->ticks+=f->player_ticks;b->peds+=f->ped_drawn;b->fallbacks+=f->ped_fallbacks;b->sky_cpu+=f->sky_cpu;
@@ -219,8 +282,10 @@ int savings_probe_lod_result(unsigned mode,float *normal_fps,float *trial_fps)
 #if JGR_GRIND_LOD_TRIALS
     if(probe.saved!=1 || probe.error || probe.at!=SAVINGS_BLOCKS ||
        !normal_fps || !trial_fps)return 0;
+#if !JGR_GRIND_VIEW_TRIALS
     if(mode!=SAVINGS_SIGN_LOD50 && mode!=SAVINGS_CITY_LOD50 &&
        mode!=SAVINGS_SIGN_CITY_LOD50 && mode!=SAVINGS_CITY_MIP_BIAS)return 0;
+#endif
     uint64_t normal_us=0,trial_us=0;unsigned normal_frames=0,trial_frames=0,repeats=0;
     for(unsigned i=1;i+1<SAVINGS_BLOCKS;i+=2)if(mode_at(i)==mode) {
         const SavingsBlock *a=probe.blocks+i-1,*b=a+1,*c=b+1;
@@ -235,6 +300,15 @@ int savings_probe_lod_result(unsigned mode,float *normal_fps,float *trial_fps)
     (void)mode;(void)normal_fps;(void)trial_fps;return 0;
 #endif
 }
+#if JGR_GRIND_VIEW_TRIALS
+int savings_probe_view_result(unsigned index,float *normal_fps,float *trial_fps,const char **label)
+{
+    if(index>=SAVINGS_VIEW_CANDIDATES || !label)return 0;
+    const unsigned id=index+1;
+    if(!savings_probe_lod_result(view_trials[id].mode,normal_fps,trial_fps))return 0;
+    *label=view_trials[id].label;return 1;
+}
+#endif
 int savings_probe_save(void)
 {
     if(!probe.ready)return 0;
@@ -249,13 +323,17 @@ int savings_probe_save(void)
     FILE *out=ok ? fopen(temporary,"wb"):NULL;
     if(!out){ok=0;if(!probe.io_error)probe.io_error=errno;}
     if(out) {
-        fprintf(out,"JGR_SAVINGS version=%u build=%s stage=%u profile=%s\n",JGR_GRIND_LOD_TRIALS?4:JGR_GRIND_FOCUS?3:JGR_GRIND_PROBE?2:1,crash_build_id(),probe.stage,JGR_GRIND_LOD_TRIALS?"grind_lod_trials":JGR_GRIND_HOTSPOTS?"grind_hotspots":JGR_GRIND_FOCUS?"grind_focus":JGR_GRIND_PROBE?"grind_components":"kogane");
+        fprintf(out,"JGR_SAVINGS version=%u build=%s stage=%u profile=%s\n",JGR_GRIND_VIEW_TRIALS?5:JGR_GRIND_LOD_TRIALS?4:JGR_GRIND_FOCUS?3:JGR_GRIND_PROBE?2:1,crash_build_id(),probe.stage,JGR_GRIND_VIEW_TRIALS?"grind_view_trials":JGR_GRIND_LOD_TRIALS?"grind_lod_trials":JGR_GRIND_HOTSPOTS?"grind_hotspots":JGR_GRIND_FOCUS?"grind_focus":JGR_GRIND_PROBE?"grind_components":"kogane");
         fprintf(out,"METHOD blocks=%u warmup=%u samples=%u live_simulation=1 ME_scheduler_unchanged=1 reverse_repeat=1 bracketed_baseline=1 io_after_test=1\n",SAVINGS_BLOCKS,SAVINGS_WARMUP,SAVINGS_SAMPLES);
-        fprintf(out,"LIMITS fixed_camera_live_actors=1 visual_removal_is_upper_bound=1 ranges_are_forward_whole_bounds=1 lod_uses_existing_pairs=1 empty_far_models_may_disappear=%u no_building_LOD_generated=1 city_draw_test_retains_preparation=1 no_world_arrows_keeps_attached_arrows=1 effect_test_keeps_arrows_pickups_attached_paint=1 cpu_wall_includes_preemption_and_ME_waits=1 presentation_can_overlap_next_logic=1 no_additive_savings_assumption=1\n",JGR_GRIND_LOD_TRIALS?0u:1u);
+        fprintf(out,"LIMITS fixed_camera_live_actors=%u visual_removal_is_upper_bound=1 ranges_are_forward_whole_bounds=1 lod_uses_existing_pairs=1 empty_far_models_may_disappear=%u no_building_LOD_generated=1 city_draw_test_retains_preparation=1 no_world_arrows_keeps_attached_arrows=1 effect_test_keeps_arrows_pickups_attached_paint=1 cpu_wall_includes_preemption_and_ME_waits=1 presentation_can_overlap_next_logic=1 no_additive_savings_assumption=1\n",!JGR_GRIND_VIEW_TRIALS,JGR_GRIND_LOD_TRIALS?0u:1u);
         if(JGR_GRIND_PROBE)fputs("GRIND_RULES sign_hide_keeps_UV_clocks=1 held_geometry_keeps_simulation_and_UV=1 lift_hide_keeps_collision=1 traffic_hide_keeps_logic=1 city_hide_keeps_occlusion=1 actor_hide_includes_actor_shadows=1 sky_hide_keeps_preparation=1 detailed_city_timers=0\n",out);
         if(JGR_GRIND_FOCUS && !JGR_GRIND_LOD_TRIALS)fputs("FOCUS_RULES viewport_shrinks_without_upscale=1 HUD_native=1 framebuffer_8888_unchanged=1 city_filter_keeps_occlusion=1 held_lift_keeps_collision=1 ME_current_pose_only=1 ME_no_render_wait=1 normal_movement_work_logged=1\n",out);
         if(JGR_GRIND_HOTSPOTS)fputs("HOTSPOT_RULES sign_groups_skip_prefetch_and_draw=1 sign_groups_keep_sector_lifecycle_and_UV=1 far_groups_keep_near_geometry=1 far_groups_keep_visibility_prep=1 normal_play_gang_sample_period=8 group_removal_is_upper_bound=1\n",out);
+#if JGR_GRIND_VIEW_TRIALS
+        fprintf(out,"VIEW_TRIAL_RULES pan_phase_per_block=1 anchor_eye=1 phase_matrix_check=1 pan_clip_span=%.9g actual_late_sky_count=1 candidate_requires_renderable_far=1 sign_distance_scale=0.5 city_distance_scale=0.5 viewport_quarters=3 viewport_upscale=0 freeze_sign_pose_and_UV=1 group_placements=21,22,29\n",probe.pan_span);
+#else
         if(JGR_GRIND_LOD_TRIALS)fputs("LOD_TRIAL_RULES world_resolution_quarters=4 HUD_native=1 default_gameplay_unchanged=1 candidate_requires_renderable_far=1 sign_distance_scale=0.5 city_distance_scale=0.5 squared_threshold_scale=0.25 sign_only_keeps_city_LOD=1 city_only_keeps_sign_LOD=1 generic_scenery_LOD_unchanged=1 combined_measured_separately=1 mip_bias_offset=1 mip_bias_preserves_geometry=1 mip_bias_restored=1 removal_modes_are_ceilings=1 visual_review_required=1 moving_playtest_required=1\n",out);
+#endif
         fprintf(out,"LAYOUT cpu=%u player=%u player_detail=%u render=%u props=%u city_work=%u\n",FPS_CPU_PHASES,FPS_PLAYER_PHASES,FPS_PLAYER_DETAILS,FPS_RENDER_DETAILS,FPS_PROP_PHASES,FPS_CITY_WORK);
 #if JGR_GRIND_FOCUS
         fputs("FOCUS_LAYOUT us=graph,parent,AI,attached,sign_queue,sign_import work=ME_queued,ME_imported,ME_late,ME_busy,ME_unavailable,ME_vertices,CPU_vertices,CPU_bones\n",out);
@@ -264,7 +342,14 @@ int savings_probe_save(void)
         fprintf(out,"VIEW zone=%d player=%.9g,%.9g,%.9g eye=%.9g,%.9g,%.9g clip=",probe.reference.zone,probe.reference.position[0],probe.reference.position[1],probe.reference.position[2],probe.reference.eye[0],probe.reference.eye[1],probe.reference.eye[2]);
         for(unsigned i=0;i<16;i++)fprintf(out,"%s%.9g",i?",":"",probe.reference_clip[i]);
         fputc('\n',out);
-        for(unsigned i=0;i<SAVINGS_TEST_MODES;i++)fprintf(out,"MODE id=%u name=%s kind=%s\n",i,names[mode_from_index(i)],i==0?"baseline":JGR_GRIND_LOD_TRIALS?(i<=4?"candidate":"ceiling"):JGR_GRIND_FOCUS?"diagnostic":JGR_GRIND_PROBE?"ceiling":i<=SAVINGS_COMBINED?"candidate":"ceiling");
+        for(unsigned i=0;i<SAVINGS_TEST_MODES;i++) {
+#if JGR_GRIND_VIEW_TRIALS
+            const char *kind=view_trials[i].kind;
+#else
+            const char *kind=i==0?"baseline":JGR_GRIND_LOD_TRIALS?(i<=4?"candidate":"ceiling"):JGR_GRIND_FOCUS?"diagnostic":JGR_GRIND_PROBE?"ceiling":i<=SAVINGS_COMBINED?"candidate":"ceiling";
+#endif
+            fprintf(out,"MODE id=%u name=%s kind=%s\n",i,names[mode_from_index(i)],kind);
+        }
         for(unsigned i=0;i<SAVINGS_BLOCKS;i++) {
             const SavingsBlock *b=probe.blocks+i;if(!b->frames)continue;
             fprintf(out,"BLOCK index=%u mode=%u frames=%u first=%u last=%u elapsed_us=%u ge_us=%u vblank_us=%u ticks=%u peds=%u fallbacks=%u sky_cpu=%u ped_wait_us=%u render_wait_us=%u traffic_wait_us=%u city_triangles=%u observer_us=%u observer_max_us=%u eye_drift2=%.9g clip_drift=%.9g cpu_us=",i,index_at(i),b->frames,b->first,b->last,b->elapsed,b->ge,b->vblank,b->ticks,b->peds,b->fallbacks,b->sky_cpu,b->ped_wait,b->render_wait,b->traffic_wait,b->city_triangles,b->observer,b->observer_max,b->eye_drift2,b->clip_drift);
@@ -274,6 +359,9 @@ int savings_probe_save(void)
             fputs(" props_us=",out);values(out,b->props,FPS_PROP_PHASES);fputs(" city_work=",out);values(out,b->work,FPS_CITY_WORK);
             fprintf(out," sign_triangles=%u house_frames=%u city_frames=%u city_clock_reads=%u geometry=",b->sign_triangles,b->house_frames,b->city_frames,b->city_reads);values(out,b->geometry,FPS_GEOMETRY_GROUPS);
             fputs(" cpu_samples_us=",out);values(out,b->cpu_samples,b->frames);
+#if JGR_GRIND_VIEW_TRIALS
+            fprintf(out," late_sky_frames=%u",b->late_sky_frames);
+#endif
 #if JGR_GRIND_FOCUS
             fputs(" focus_us=",out);values(out,b->focus.us,GRIND_TIMES);
             fputs(" focus_work=",out);values(out,b->focus.work,GRIND_COUNTERS);
@@ -298,13 +386,18 @@ int savings_probe_save(void)
 }
 void savings_probe_status(char *out,unsigned bytes)
 {
+#if JGR_GRIND_VIEW_TRIALS
+    if(probe.running)snprintf(out,bytes,"TEST %u/%u  %s",probe.at+1,SAVINGS_BLOCKS,view_trials[index_at(probe.at)].label);
+#else
     if(probe.running)snprintf(out,bytes,"TEST %u/%u %s",probe.at+1,SAVINGS_BLOCKS,names[mode_at(probe.at)]);
+#endif
     else if(probe.requested)snprintf(out,bytes,"TEST STARTING - HOLD STILL");
     else if(probe.saved==2)snprintf(out,bytes,"TEST WRITE FAILED (%d) - TRIANGLE RETRIES",probe.io_error);
     else if(probe.saved)snprintf(out,bytes,"TEST %03u %s - TRIANGLE: AGAIN",probe.slot,
         probe.error==2?"MOVED / SAVED":probe.error==3?"ME OFF/CHANGED / SAVED":
         probe.error==4?"GAMEPLAY CHANGED / SAVED":probe.error==5?"BAD SAMPLE / SAVED":
         probe.error?"STOPPED / SAVED":"SAVED");
+    else if(JGR_GRIND_VIEW_TRIALS)snprintf(out,bytes,"TRIANGLE: COMPARE THIS VIEW");
     else if(JGR_GRIND_LOD_TRIALS)snprintf(out,bytes,"TRIANGLE: GRIND LOD TEST (%u BLOCKS) - HOLD STILL",SAVINGS_BLOCKS);
     else snprintf(out,bytes,"TRIANGLE: %s TEST (~2 MIN)",JGR_GRIND_HOTSPOTS?"GRIND SIGN/FAR":JGR_GRIND_FOCUS?"GRIND GPU/CPU/ME":JGR_GRIND_PROBE?"GRIND COMPONENT":"KOGANE SAVINGS");
 }

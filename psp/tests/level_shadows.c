@@ -739,7 +739,7 @@ static void geometry_equivalence(const LevelShadow *s)
             int done=0;unsigned chunks=0;
             while(!done) {
                 unsigned before=b.meshes;
-                done=shadow_actor_job_step(&job,&scene,&actor,view,proj,digest_mesh,&b);
+                done=shadow_actor_job_step(&job,&scene,&actor,view,proj,0,digest_mesh,&b);
                 assert(done>=0 && ++chunks<=1+(n+3)/4+n && b.meshes-before<=1);
             }
             assert(a.hash==b.hash && a.meshes==b.meshes);

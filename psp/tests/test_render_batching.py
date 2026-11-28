@@ -269,7 +269,7 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
 
     def test_grind_sign_preparation_preserves_every_animation_frame(self):
-        self.fixture('grind_signs_prepared', ['grind_signs.jgc', 'grind_signs.bin'],
+        self.fixture('grind_signs_prepared', ['grind_signs.jgc', 'grind_signs.bin', 'grind_lifts.jgc'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
     def test_grind_static_world_geometry_and_animation(self):

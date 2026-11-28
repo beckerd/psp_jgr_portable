@@ -19,7 +19,7 @@
 #endif
 /* City uses 0. For actors, 1 + transform selects the held skater's view. */
 typedef int16_t ShadowPacketBox[2][3];
-typedef struct {float (*v)[3];uint16_t *ix;unsigned count,player;} ShadowPacket;
+typedef struct {float (*v)[3];uint16_t *ix;unsigned count;unsigned player:8,cw_only:12,ccw_only:12;} ShadowPacket;
 /* At most 512 city placements plus 16 complete 20-node PLAY proxies.
    Clipped triangles are batched per mesh, not turned into GU calls. */
 static ShadowPacket packets[1024];static unsigned packet_count;
@@ -254,7 +254,8 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
     uint16_t *indices=NULL;
     unsigned first=packet_count;
     int collect_boxes=(caster_mask&1) && receiver_region.enabled && !receiver_region.unbounded && !receiver_region.boxes;
-    unsigned previous_caster=0,plane_transform=~0u;
+    unsigned previous_caster=0,plane_transform=~0u,skater_transform=~0u;
+    int capture_view=0,guarded_view=0;
     float planes[4][5];
     for(unsigned i=0;i<out->count;i++) {
         ShadowFrameRange r=out->range[i];
@@ -267,6 +268,19 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
             if(!r.count)continue;
         }
         unsigned transform_index=r.caster ? transform[r.caster]:0;
+        unsigned cw=0,ccw=0;
+        if(r.caster && have_winding_projection && (r.actor.cw_only || r.actor.ccw_only || r.outside[1])) {
+            if(skater_transform!=transform_index) {
+                const float *view=replay_view[transform_index];
+                guarded_view=shadow_screen_replay_tier(out->windings.projection,winding_projection,view);
+                capture_view=guarded_view && !memcmp(view,identity4x4,sizeof camera) &&
+                    !memcmp(winding_projection,out->windings.projection,sizeof winding_projection);
+                skater_transform=transform_index;
+            }
+            if(guarded_view){unsigned n=shadow_tail_indices(&r,guarded_view);r.count-=n;work.offscreen_triangles+=n/3;}
+            if(!r.count)continue;
+            if(capture_view){cw=r.actor.cw_only*3u;ccw=r.actor.ccw_only*3u;}
+        }
         if(screen_lens[0] && r.box[0][0]<r.box[1][0]) {
             if(plane_transform!=transform_index) {
                 static const float full_view[4]={1.02f,1.02f,1.02f,1.02f};
@@ -295,7 +309,8 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
         /* City and actor captures can come from different frames. Once the
            visible city prefix is known, adjacent pieces of a skater can
            share face passes within the 127-triangle stencil headroom. */
-        if(player && r.caster==previous_caster && work.triangles<=127 &&
+        if(player && !cw && !ccw && r.caster==previous_caster && work.triangles<=127 &&
+           !packets[packet_count-1].cw_only && !packets[packet_count-1].ccw_only &&
            packets[packet_count-1].ix+packets[packet_count-1].count==indices+r.first)
             packets[packet_count-1].count+=r.count;
         else {
@@ -317,7 +332,7 @@ static void replay_packets(const ShadowPacketView *out,const unsigned transform[
                     receiver_region.closed[slot/32]|=1u<<(slot%32);
                 receiver_region.count=slot+1;
             }
-            packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player};
+            packets[packet_count++]=(ShadowPacket){vertices,indices+r.first,r.count,player,cw,ccw};
         }
         previous_caster=r.caster;
         if(player)work.player_meshes+=r.pieces;
@@ -430,7 +445,7 @@ static void clipped_flush(Clipped *c)
     SHADOW_COST_SCOPE(cost,c->player?SC_PLAYER_PACKET:SC_CITY_PACKET);
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;c->count=0;return;}
     ShadowPacket *p=packets+packet_count++;
-    p->v=sceGuGetMemory(c->count*12);p->ix=NULL;p->count=c->count;p->player=c->player;
+    p->cw_only=p->ccw_only=0;p->v=sceGuGetMemory(c->count*12);p->ix=NULL;p->count=c->count;p->player=c->player;
     memcpy(p->v,c->vertices,c->count*12);work.bytes+=c->count*12;
     work.triangles+=c->count/3;work.clipped_triangles+=c->count/3;c->count=0;
 }
@@ -441,7 +456,7 @@ static void mixed_flush(Mixed *c)
     if(!c->count){clipped_flush(&c->clipped);return;}
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;c->count=c->clipped.count=0;return;}
     unsigned boundary=c->clipped.count,n=c->count+boundary;
-    ShadowPacket *p=packets+packet_count++;p->player=c->clipped.player;p->count=n;
+    ShadowPacket *p=packets+packet_count++;p->cw_only=p->ccw_only=0;p->player=c->clipped.player;p->count=n;
     /* One combined indexed packet avoids replaying two packets in both
        stencil passes. Include the NEW boundary indices in the cost test.
        If a chunk has too few interior triangles, expand it in one packet. */
@@ -489,7 +504,7 @@ void level_shadow_draw_capture(void *player,const float (*v)[3],unsigned nv,cons
        A later compatible actor run can still start a new bounded batch. */
     actor_batch_flush();first=packet_count;
     if(packet_count==sizeof packets/sizeof *packets){work.overflow++;return;}
-    ShadowPacket *p=packets+packet_count;p->player=player!=NULL;
+    ShadowPacket *p=packets+packet_count;p->cw_only=p->ccw_only=0;p->player=player!=NULL;
     if(!any) {
         SHADOW_COST_SCOPE(packet_cost,player?SC_PLAYER_PACKET:SC_CITY_PACKET);
         p->v=sceGuGetMemory(nv*12);p->ix=sceGuGetMemory(ni*2);p->count=ni;
@@ -613,10 +628,13 @@ static void draw_volumes(int actors,const float restrict_planes[4][5],int layer)
         if(next!=transform){transform=next;matrix(GU_VIEW,replay_view[transform]);}
         int format=GU_VERTEX_32BITF|GU_TRANSFORM_3D|(p->ix?GU_INDEX_16BIT:0);
         const ShadowStationaryPass *split=i-stationary.first<stationary.count ? stationary.pass[i-stationary.first]:NULL;
-        if((split && split->valid) || (shared_windings.source && p->ix==shared_windings.source)) {
+        if(p->cw_only || p->ccw_only || (split && split->valid) || (shared_windings.source && p->ix==shared_windings.source)) {
             const uint16_t *order[2];
             unsigned count[2];
-            if(split && split->valid) {
+            if(p->cw_only || p->ccw_only) {
+                order[0]=p->ix;order[1]=p->ix+p->cw_only;
+                count[0]=p->count-p->ccw_only;count[1]=p->count-p->cw_only;
+            } else if(split && split->valid) {
                 order[0]=p->ix;order[1]=p->ix+split->back_first;
                 count[0]=split->front;count[1]=split->back;
             } else {
