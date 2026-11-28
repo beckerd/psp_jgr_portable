@@ -26,6 +26,7 @@ typedef struct {
 static struct {
     const Stage *owner;
     unsigned count,bytes;
+    unsigned grind_window_bank,grind_window_selected;
     unsigned short slot[STAGE_TEXTURE_CACHE_SLOTS];
     unsigned char levels[STAGE_MIP_SLOTS];
     const unsigned char *pixels[STAGE_MIP_SLOTS][5];
@@ -112,6 +113,8 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
         stage_mip_forget(stage_mips.owner);
     }
     stage_mips.owner=s;
+    stage_mips.grind_window_bank=prepared && h[1]==0xb5fff677u && h[2]==130 &&
+        layout[52].base_key==0x95f684c9u && layout[52].levels==4;
     return;
 invalid:
     free(layout);free(plan->record);plan->record=NULL;
@@ -206,6 +209,16 @@ static void stage_mip_state(Stage *s,unsigned texture,const unsigned char **clut
     int packed4=s->texture_layout ? s->texture_layout[texture].packed4:0;
     if(stage_water_texture(s,texture))packed4=0;
     unsigned levels=slot ? stage_mips.levels[slot-1]:0;
+    if(slot && stage_mips.grind_window_bank) {
+        unsigned window=texture==52;
+        if(window!=stage_mips.grind_window_selected) {
+            /* GE screen derivatives see 272 scanlines where the Dreamcast
+               sees 480. At the same camera the coarser mip drops the thin
+               frame bars. log2(272/480) rounded to a GE 1/16 step. */
+            sceGuTexLevelMode(GU_TEXTURE_AUTO,savings_probe_city_mip_bias(window ? -.8125f:0.f));
+            stage_mips.grind_window_selected=window;
+        }
+    }
     sceGuTexMode(packed4==2 ? GU_PSM_8888:packed4==1 ? GU_PSM_T4:GU_PSM_T8,levels,0,1);
     int filter=slot ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR;
     if(slot==STAGE_MIP_SLOTS && stage_mips.awning) {

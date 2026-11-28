@@ -63,6 +63,12 @@ static inline int stage_has_authored_geometry(const Stage *s)
 {return s && s->h && jgs_authored_geometry(s->base,s->h->off_tex);}
 
 #define STAGE_CITY_FORWARD_LIMIT 1500.f
+static inline float stage_gameplay_forward_limit(int stage)
+{
+    /* Grind Square's sector-zero skyline is always admitted by 0f54d0.
+       It remains visible beyond 1,500 units from the skateable rooftops. */
+    return stage==6 ? 0.f:STAGE_CITY_FORWARD_LIMIT;
+}
 void stage_draw_distance(Stage *,float forward_limit);
 typedef struct {
     unsigned frames,object_tests,objects_rejected,batch_tests,batches_rejected,avoided_batches,occluders_rejected;

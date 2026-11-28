@@ -31,7 +31,7 @@ int main(int argc,char **argv)
     assert(argc==4);GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
     Zones real={0};assert(!zones_load(&real,argv[3]) && real.nzones==81);
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);char *slash=strrchr(dir,'/');assert(slash);*slash=0;
-    assert(!chdir(dir) && !grind_signs_load(h));grind_signs_restore_light_rgb(h);
+    assert(!chdir(dir) && !load_legacy_gsp_signs(h));grind_signs_restore_light_rgb(h);
     h->sign_sector=-1;h->ticks=100;unsigned transitions=0;
     for(int from=0;from<81;from++)for(int to=0;to<81;to++){
         grind_props_sector(h,&real,from);uint32_t old=h->sign_active;unsigned born[31];

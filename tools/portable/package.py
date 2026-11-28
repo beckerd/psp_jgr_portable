@@ -20,6 +20,7 @@ LAYOUT_VERSION = 2
 MANIFEST_NAME = 'assets-manifest.txt'
 EXECUTABLES = {'EBOOT.PBP', 'jgr_me.prx', 'jgr_crash.prx'}
 NON_ASSETS = EXECUTABLES | {'crash_handler_license.txt'}
+GRIND_CITY_FILES = tuple('stage6.' + ext for ext in ('jgs', 'jrs', 'jvo', 'jgm'))
 
 
 def safe_name(name):
@@ -65,13 +66,25 @@ def asset_manifest(rows):
     return encoded
 
 
+def grind_city_input_crc32(manifest):
+    """Bind a prepared city to the four source banks, independent of other levels."""
+    names = {name.encode('ascii') for name in GRIND_CITY_FILES}
+    rows = [line for line in manifest.splitlines(keepends=True)
+            if line.split() and line.split()[-1] in names]
+    if {row.split()[-1] for row in rows} != names or len(rows) != len(names):
+        return 0
+    return zlib.crc32(b''.join(sorted(rows, key=lambda row: row.split()[-1])))
+
+
 def write_identity(manifest, count, path):
     crc = zlib.crc32(manifest) & 0xffffffff
     content = ('/* Generated asset identity; no original game content. */\n'
                '#ifndef JGR_PORTABLE_ASSET_IDENTITY_H\n#define JGR_PORTABLE_ASSET_IDENTITY_H\n'
                '#define JGR_ASSET_LAYOUT_VERSION %du\n'
                '#define JGR_ASSET_MANIFEST_CRC32 0x%08xu\n'
-               '#define JGR_ASSET_FILE_COUNT %du\n#endif\n') % (LAYOUT_VERSION, crc, count)
+               '#define JGR_GRIND_CITY_INPUT_CRC32 0x%08xu\n'
+               '#define JGR_ASSET_FILE_COUNT %du\n#endif\n') % (
+                   LAYOUT_VERSION, crc, grind_city_input_crc32(manifest), count)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + '.tmp')
     temporary.write_text(content)

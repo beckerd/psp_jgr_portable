@@ -49,8 +49,8 @@ static void runtime_profile_dump(const char *reason)
         reason,paint[0],paint[1],paint[2],paint[3],paint[4],paint[5],paint[6],paint[7]);
     graffiti_wall_cache_totals(paint_cache);
     StageDistanceProfile distance;stage_distance_totals(&distance);
-    runtime_log("CITY_DISTANCE reason=%s scope=cumulative forward_limit=%.0f frames=%u object_tests=%u objects_rejected=%u batch_tests=%u batches_rejected=%u avoided_batches=%u occluders_rejected=%u\n",
-        reason,(double)STAGE_CITY_FORWARD_LIMIT,distance.frames,distance.object_tests,distance.objects_rejected,
+    runtime_log("CITY_DISTANCE reason=%s scope=cumulative forward_limit=%.0f grind_forward_limit=%.0f frames=%u object_tests=%u objects_rejected=%u batch_tests=%u batches_rejected=%u avoided_batches=%u occluders_rejected=%u\n",
+        reason,(double)STAGE_CITY_FORWARD_LIMIT,(double)stage_gameplay_forward_limit(6),distance.frames,distance.object_tests,distance.objects_rejected,
         distance.batch_tests,distance.batches_rejected,distance.avoided_batches,distance.occluders_rejected);
     runtime_log("GRAFFITI_WALL_CACHE reason=%s scope=cumulative builds=%u hits=%u rebuilds=%u uncached_meshes=%u source_runs=%u saved_draws=%u peak_bytes=%u allocation_failures=%u\n",
         reason,paint_cache[0],paint_cache[1],paint_cache[2],paint_cache[3],paint_cache[4],paint_cache[5],paint_cache[6],paint_cache[7]);

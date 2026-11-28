@@ -7,7 +7,8 @@
 static void sceKernelDcacheWritebackAll(void){}
 static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(void)n;}
 #include "charanim.c"
-static uint64_t digest;
+static uint64_t digest,shade_digest;
+static int record_shading;
 static unsigned submitted,triangles,slots,draws,index_bytes;
 static void bytes(const void *p,unsigned n)
 {const unsigned char *b=p;while(n--)digest=(digest^*b++)*UINT64_C(1099511628211);}
@@ -35,6 +36,8 @@ static void sceGuDrawArray(int primitive,int format,int count,const void *indice
         unsigned at[3]={i,i+1,i+2};
         if(primitive==GU_TRIANGLE_STRIP){at[0]=i-2;at[1]=i-1;at[2]=i;if(i&1){at[0]=i-1;at[1]=i-2;}}
         DrawVert t[3];for(unsigned k=0;k<3;k++)t[k]=decode((const unsigned char *)vertices+(idx ? (format&GU_INDEX_8BIT ? ((const unsigned char *)idx)[at[k]]:idx[at[k]]):at[k])*stride,weights);
+        if(record_shading)for(unsigned k=0;k<3;k++)
+            shade_digest=(shade_digest^t[k].color)*UINT64_C(1099511628211);
         if(!memcmp(t,t+1,sizeof *t) || !memcmp(t,t+2,sizeof *t) || !memcmp(t+1,t+2,sizeof *t))continue;
         for(unsigned k=0;k<3;k++)bytes(t+k,sizeof *t);
         bytes(gu.enabled,sizeof gu.enabled);bytes(&gu.depthmask,sizeof gu.depthmask);
@@ -120,10 +123,76 @@ static void test_tinted_storage(void)
     }
     forget_packets(&bank);
 }
+typedef struct {uint64_t shade,draw;unsigned triangles,cpu;} BodySample;
+static BodySample sample_body(Chars *bank,unsigned model,const void *owner,float yaw,float x)
+{
+    digest=shade_digest=UINT64_C(1469598103934665603);
+    unsigned before=bank->drawn_tris,skin=cpu_skin_vertices;
+    chars_grind_body_actor(owner);
+    chars_draw_one(bank,model,x,0,0,yaw,0,0);
+    chars_grind_body_actor(NULL);
+    assert(gu_alpha[0]==GU_GREATER && gu_alpha[1]==0x20 && gu_alpha[2]==255);
+    assert(gu_texture_components==GU_TCC_RGBA);
+    return (BodySample){shade_digest,digest,bank->drawn_tris-before,cpu_skin_vertices-skin};
+}
+
+static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
+{
+    const CharLight light={{-.49f,-1.f,.41f},1.f,0.f,{0,0xd7c9e3}};
+    int actors[2];BodySample samples[3][2];
+    assert(!chars_load_lighting(bank,lighting));
+    chars_player_mesh_mode(1);chars_player_mesh_scope(1);
+    chars_scene_lighting(NULL,&light);chars_source_lighting(1);record_shading=1;
+    for(unsigned frame=0;frame<3;frame++) {
+        chars_frame_begin();gu_used=0;
+        for(unsigned actor=0;actor<2;actor++) {
+            /* Two instances share a mesh, face opposite directions, and both turn on the held frame. */
+            float yaw=(actor^(frame!=0)) ? 2.9f:0.f;
+            samples[frame][actor]=sample_body(bank,model,actors+actor,yaw,frame*3.f);
+            assert(!samples[frame][actor].cpu);
+        }
+        chars_frame_end();
+    }
+    assert(samples[0][0].shade!=samples[0][1].shade);
+    for(unsigned actor=0;actor<2;actor++) {
+        assert(samples[1][actor].shade==samples[0][actor].shade);
+        assert(samples[1][actor].draw!=samples[0][actor].draw);
+        assert(samples[2][actor].shade==samples[0][1-actor].shade);
+    }
+    chars_frame_begin();gu_used=0;
+    BodySample full=sample_body(bank,model,NULL,0.f,0.f);
+    assert(full.cpu && full.triangles>samples[0][0].triangles);
+    BodySample warm=sample_body(bank,model,actors,0.f,0.f);
+    assert(!warm.cpu);
+    chars_damage_flash(.5f);
+    /* A second draw with a different flash cannot recolour an in-flight packet. */
+    BodySample pulse=sample_body(bank,model,actors,0.f,0.f);
+    BodySample reference=sample_body(bank,model,NULL,0.f,0.f);
+    assert(pulse.draw==reference.draw && pulse.shade!=full.shade);
+    assert(pulse.cpu);
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    BodySample hit=sample_body(bank,model,actors,0.f,0.f);
+    assert(!hit.cpu && hit.shade!=samples[0][0].shade);
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    chars_damage_flash(0.f);
+    assert(sample_body(bank,model,actors,0.f,0.f).shade==samples[0][0].shade);
+    chars_frame_end();
+
+    /* Removing the old sidecar ends the residency of its lighting samples. */
+    chars_free_lighting(bank);
+    for(unsigned i=0;i<512;i++)assert(ge_packets[i].bank!=bank || !(ge_packets[i].flags&GE_PACKET_GRIND_BODY));
+    assert(!chars_load_lighting(bank,lighting));
+    chars_frame_begin();gu_used=0;
+    BodySample first=sample_body(bank,model,actors,0.f,0.f);
+    assert(first.shade==samples[0][0].shade && !first.cpu);
+    chars_frame_end();chars_free_lighting(bank);
+    chars_source_lighting(0);chars_scene_lighting(NULL,NULL);chars_player_mesh_scope(0);record_shading=0;
+}
+
 int main(int argc,char **argv)
 {
     test_pulse_channels();test_tinted_storage();
-    assert(argc==2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
+    assert(argc>=3 && argc%2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
     for(unsigned ci=0;ci<c.h->n_chars;ci++)for(unsigned f=0;f<4;f++) {
         uint64_t ref=run(&c,ci,f,0);unsigned n=triangles,original_slots=slots,original_draws=draws;old+=submitted;
         for(unsigned repeat=0;repeat<2;repeat++) {
@@ -138,5 +207,11 @@ int main(int argc,char **argv)
         cases++;
     }
     assert(new<old);printf("player mesh checks passed cases=%u GE indices=%lu->%lu reduction=%.2f%%\n",cases,old,new,100.*(old-new)/old);
+    for(unsigned model=0;model<16;model++)check_grind_cadence(&c,argv[2],model);
+    for(int i=3;i<argc;i+=2) {
+        Chars spray;load(&spray,argv[i]);check_grind_cadence(&spray,argv[i+1],0);
+        forget_packets(&spray);free(spray.base);
+    }
+    puts("Grind Square lighting checks passed for 16 skaters and their tagging meshes");
     forget_packets(&c);free(c.base);return 0;
 }

@@ -19,9 +19,18 @@ import zlib
 
 import bundle
 from install_plan import HEADER, RECORD, MAGIC
-from package import asset_manifest, LAYOUT_VERSION, MANIFEST_NAME
+from package import asset_manifest, grind_city_input_crc32, GRIND_CITY_FILES, LAYOUT_VERSION, MANIFEST_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# These four released files can also be installed directly from a Memory
+# Stick copy, where the preparer's SHA-256 report was never written.
+LEGACY_CITY_SHA256 = (
+    'c1a101141315aaf0f7bce7dd646de5ac24daecfae04b57b3022e26f02d41512d',
+    'b50785525bb2bc1690bde94dde2c99dd58977383b9b80bd7c8284f40ed42e4d7',
+    'bfbf8320ec9f7b91a144689b7107236724271d9974abf1834aa81e12ae0a8a63',
+    '0ed16f939010f8a602e1817e4a6b4fc11c38893b4275b345cb2d2c5eef191686',
+)
 
 
 def release_data(eboot, rows):
@@ -120,18 +129,40 @@ def completed_assets(target, manifest, count):
 def prepared_city_files(directory, manifest):
     directory=Path(directory)
     seal=(directory/'ready.bin').read_bytes()
-    if len(seal)!=32:raise ValueError('Invalid prepared city receipt')
-    h=struct.unpack('<8I',seal)
-    if h[:3]!=(0x31434647,1,zlib.crc32(manifest)):raise ValueError('Prepared city belongs to another asset pack')
-    report=json.loads((directory/'report.json').read_text())['files'];files={};heads=[]
-    for i,ext in enumerate(('jgs','jrs','jvo','jgm')):
-        name='stage6.'+ext;data=(directory/name).read_bytes();row=report[name]
-        if len(data)!=h[3+i] or len(data)!=row['bytes'] or hashlib.sha256(data).hexdigest()!=row['sha256']:
+    if len(seal) not in (32,48):raise ValueError('Invalid prepared city receipt')
+    h=struct.unpack_from('<8I',seal)
+    if h[0]!=0x31434647 or (h[1],len(seal)) not in ((1,32),(2,48)):
+        raise ValueError('Invalid prepared city receipt')
+    source_key=grind_city_input_crc32(manifest)
+    known_legacy=(h[1]==1 and source_key==0x5779222c and h[7]==0xa761fbbb and
+                  h[2] in (0x1c5625d0,0xe27da7d5,0x8c38f0aa,0x0e554c68))
+    if not (h[1:3]==(1,zlib.crc32(manifest)) or known_legacy or
+            (source_key and h[1:3]==(2,source_key))):
+        raise ValueError('Prepared city belongs to another asset pack')
+    report_path=directory/'report.json'
+    report=json.loads(report_path.read_text())['files'] if report_path.exists() else None
+    if h[1]==1 and not known_legacy and report is None:
+        raise ValueError('Legacy prepared city requires its SHA-256 report')
+    expected_crcs=struct.unpack_from('<4I',seal,32) if h[1]==2 else None
+    files={};heads=[];crcs=[]
+    for i,name in enumerate(GRIND_CITY_FILES):
+        data=(directory/name).read_bytes()
+        crc=zlib.crc32(data);crcs.append(crc)
+        if len(data)<32 or len(data)!=h[3+i] or (expected_crcs and crc!=expected_crcs[i]):
             raise ValueError('Prepared city checksum mismatch: '+name)
+        if report is not None or known_legacy:
+            sha=hashlib.sha256(data).hexdigest()
+            if ((known_legacy and sha!=LEGACY_CITY_SHA256[i]) or
+                (report is not None and (len(data)!=report[name]['bytes'] or sha!=report[name]['sha256']))):
+                raise ValueError('Prepared city checksum mismatch: '+name)
         files[name]=data;heads.append(struct.unpack_from('<8I',data))
     if (tuple(v[0] for v in heads)!=(0x3153474a,0x3153524a,0x354f564a,0x334d474a) or
-            heads[1][1]!=6 or heads[1][7]!=heads[3][1] or heads[2][3]!=h[7]):
+            heads[1][1]!=6 or heads[1][7]!=heads[3][1] or heads[2][3]!=h[7] or
+            heads[0][1]!=heads[3][2] or heads[0][2]!=heads[1][5] or
+            heads[0][3]!=heads[1][6] or heads[2][1]!=heads[0][2]):
         raise ValueError('Prepared city sidecar mismatch')
+    if h[1]==1 and source_key:
+        seal=struct.pack('<12I',h[0],2,source_key,*h[3:],*crcs)
     files['ready.bin']=seal
     return files
 

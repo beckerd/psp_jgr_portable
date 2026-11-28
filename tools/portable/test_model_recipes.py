@@ -85,13 +85,15 @@ class ModelRecipes(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.validate(row['block']), 0)
 
-    def test_distant_detail_is_explicit_and_only_on_far_lift(self):
+    def test_grind_lift_uses_both_authored_models(self):
         job=model_recipes.recipes()['grind_lifts.jgc']
-        self.assertNotIn(':far-detail=',job['specs'][0])
-        self.assertTrue(job['specs'][1].endswith(':far-detail=1'))
+        self.assertEqual(len(job['specs']),2)
+        self.assertNotEqual(job['specs'][0].split(':')[6],job['specs'][1].split(':')[6])
+        for spec in job['specs']:
+            self.assertNotIn(':far-detail=',spec)
         self.assertEqual(self.validate(job['block']),0)
         with self.assertRaises(ValueError):
-            model_recipes.recipe([job['specs'][1].replace('far-detail=1','far-detail=2')],job['options'])
+            model_recipes.recipe([job['specs'][1]+':far-detail=2'],job['options'])
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_bantam_far_window_preserves_existing_models(self):

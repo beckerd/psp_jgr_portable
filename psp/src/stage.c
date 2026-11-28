@@ -185,8 +185,10 @@ static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
 static void stage_visibility_forget(const Stage *s);
 static void stage_render_forget(const Stage *s);
 static void stage_sign_offsets_forget(const Stage *s);
+static const Stage *grind_light_owner;
 static void forget_textures(const Stage *s)
 {
+    if(grind_light_owner==s)grind_light_owner=NULL;
     if(palette_owner==s)palette_owner=NULL;
     stage_sign_offsets_forget(s);
     stage_capture_forget();
@@ -464,6 +466,7 @@ next_bound:;
         const StageInstance *instance=stage_object_instance(s,o);if(!instance)continue;
         const JgsObj *object=s->obj+o;
         for(unsigned bi=object->first_batch;bi<object->first_batch+object->n_batch;bi++) {
+            if(!isfinite(s->batch_bounds[bi].r))continue; /* No validated local box to transform. */
             const JgsBatch *batch=s->batch+bi;const JgsVert *vertices=stage_batch_vertices(s,batch);
             float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
             for(unsigned j=0;j<batch->n_vert;j++) {
@@ -754,6 +757,8 @@ loaded:
     stage_ped_proxy_bind(s);
     int shadows=stage_offset_parked_shadows(s,path);
     if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
+    if(s->h->n_obj==47 && s->h->n_batch==47 && s->h->n_tex==2 &&
+       stage_geometry_fingerprint(s)==0x4894d2f2u)grind_light_owner=s;
     stage_prepare_object_passes(s);prepare_batch_bounds(s);
     prepare_clip_groups(s);
     sceKernelDcacheWritebackAll();
@@ -1345,7 +1350,7 @@ static unsigned stage_clip_triangle(StageClipScope *scope,const JgsVert tri[3],
 #endif
 }
 static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch *batch,
-    const float planes[6][4],const float guard[6][4],unsigned mask)
+    const float planes[6][4],const float guard[6][4],unsigned mask,unsigned first_index,unsigned end_index)
 {
     const JgsVert *vertices=stage_batch_vertices(s,batch);
     const unsigned short *indices=stage_batch_indices(s,batch);
@@ -1359,7 +1364,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
     StageIndexRuns runs={0};
     StageClipScope clip_scope;clip_scope.active=0;
     const StageBatchBound *groups=NULL,*coarse=NULL;unsigned group_step=STAGE_CLIP_GROUP_INDICES,point_mask=mask;
-    if(s->clip_groups && s->clip_groups[batch-s->batch]!=~0u) {
+    if(first_index==0 && end_index==batch->n_idx && s->clip_groups && s->clip_groups[batch-s->batch]!=~0u) {
         unsigned entry=s->clip_groups[batch-s->batch],ref=reference_group_count(s,batch);
         if(refined_clipping && (entry&STAGE_CLIP_REFINED)) {
             groups=s->group_bounds+(entry&~STAGE_CLIP_REFINED)+ref;group_step=96;
@@ -1375,7 +1380,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         mesh_group_masks(s,guard,group_view,groups,coarse,(batch->n_idx+group_step-1)/group_step,mask,group_masks);
     }
     unsigned next_group=0;
-    for(unsigned j=0;j+2<batch->n_idx;j+=3) {
+    for(unsigned j=first_index;j+2<end_index;j+=3) {
         if(groups && j==next_group) {
             unsigned end=j+group_step;if(end>batch->n_idx)end=batch->n_idx;
             next_group=end;profile.tested_groups++;
@@ -1403,7 +1408,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
                 j=end-3;continue;
             }
         }
-        unsigned run=point_cache_run(&cache.reuse,j/3,((groups ? next_group:batch->n_idx)-j)/3,point_mask,planes);
+        unsigned run=point_cache_run(&cache.reuse,j/3,((groups ? next_group:end_index)-j)/3,point_mask,planes);
         if(run) {
             unsigned count=(run&STAGE_RUN_LENGTH)*3;
             if((run&STAGE_RUN_KIND)==STAGE_RUN_INSIDE) {
@@ -1428,7 +1433,7 @@ static void __attribute__((noinline)) draw_batch_clipped(Stage *s,const JgsBatch
         if(vector_codes && (cache.reuse.entry || (point_mask&(point_mask-1)))) {
             if(j>=codes_end) {
                 codes_start=j;codes_end=j+sizeof codes/sizeof *codes;
-                if(codes_end>batch->n_idx)codes_end=batch->n_idx;
+                if(codes_end>end_index)codes_end=end_index;
                 /* Do not classify triangles a later group test may skip. */
                 if(groups && codes_end>next_group)codes_end=next_group;
                 vertex_codes(&cache,indices+j,codes_end-j,vertices,&packed,point_mask,codes,j,planes);
@@ -1514,7 +1519,7 @@ static void draw_batch_geometry(Stage *s,const JgsBatch *batch,const float plane
         draw_indexed(s,vertices,indices,batch->n_idx);return;
     }
     if(draw_city_current(s,batch,planes,guard,mask))return;
-    draw_batch_clipped(s,batch,planes,guard,mask);
+    draw_batch_clipped(s,batch,planes,guard,mask,0,batch->n_idx);
 }
 static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
 {
@@ -1537,7 +1542,10 @@ static void stage_texture_sampler(int wrap_u,int wrap_v)
     sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
     sceGuTexFilter(GU_LINEAR,GU_LINEAR);
     sceGuTexWrap(wrap_u,wrap_v);
-    if(stage_mips.owner)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+    if(stage_mips.owner) {
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+        stage_mips.grind_window_selected=0;
+    }
 }
 static void stage_texture_state(void){stage_texture_sampler(GU_REPEAT,GU_REPEAT);}
 static void bind_tex(Stage *s, int key)
@@ -2059,6 +2067,45 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
 #include "stage_draw_list.inc"
 #include "stage_material_order.inc"
 
+/* Foreground portions of Grind Square's scrolling trim and its end fittings.
+   Intervals are triangle numbers in the fingerprinted bank. Other faces of
+   the same fixtures remain at their original depth, including the free sides
+   of the long angled strips. Fittings cover real geometry and still write Z. */
+typedef struct {unsigned char first,end;} GrindLightSpan;
+typedef struct {unsigned char bias; GrindLightSpan spans[2];} GrindLightDepth;
+static const GrindLightDepth grind_light_depth[47]={
+    [1]={1,{{0,2}}}, [6]={2,{{0,6}}}, [8]={2,{{4,6}}},
+    [23]={2,{{0,6}}}, [28]={1,{{0,4}}}, [38]={1,{{1,2}}},
+    [43]={2,{{2,6}}}, [44]={3,{{0,8}}},
+    [45]={1,{{24,32}}}, [46]={2,{{2,6},{8,9}}},
+};
+static void draw_light_indices(Stage *s,const JgsBatch *bt,const float planes[6][4],
+                               const float guard[6][4],unsigned mask,unsigned first,unsigned end)
+{
+    if(first==end)return;
+    if(mask)draw_batch_clipped(s,bt,planes,guard,mask,first,end);
+    else {
+        profile.fast_triangles+=(end-first)/3;
+        draw_indexed(s,stage_batch_vertices(s,bt),stage_batch_indices(s,bt)+first,end-first);
+    }
+}
+static void draw_grind_light(Stage *s,const JgsBatch *bt,const GrindLightDepth *depth,
+                             const float planes[6][4],const float guard[6][4],unsigned mask)
+{
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,(unsigned)(bt-s->batch),bt->tex,bt->flags);
+    GPU_TEXTURE_SCOPE(s,bt);
+    unsigned start=0;
+    for(unsigned i=0;i<2 && depth->spans[i].end;i++) {
+        unsigned first=3u*depth->spans[i].first,end=3u*depth->spans[i].end;
+        draw_light_indices(s,bt,planes,guard,mask,start,first);
+        sceGuDepthOffset(depth->bias);
+        draw_light_indices(s,bt,planes,guard,mask,first,end);
+        sceGuDepthOffset(0);
+        start=end;
+    }
+    draw_light_indices(s,bt,planes,guard,mask,start,bt->n_idx);
+}
+
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
    rails or walls. A world-space sphere test alone cannot protect the GE. */
@@ -2133,7 +2180,9 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
             int add_light=placed && pass && bt->flags==(JGS_B_ALPHA|JGS_B_2SIDED|JGS_B_NOTEX) &&
                           bt->n_vert==40 && bt->n_idx==108;
             if(pass)stage_blend_dst(add_light ? GU_FIX:stage_city_blend_dst(s,bt),&blend_dst);
-            if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
+            if(placed && grind_light_owner==s && grind_light_depth[b].bias)
+                draw_grind_light(s,bt,grind_light_depth+b,planes,guard,(unsigned)batch_mask);
+            else if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
         }
     }
@@ -2384,6 +2433,12 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
+    /* Replayed city lists can also end on a window material. Restore the
+       sampler before characters or screen effects take it over. */
+    if(stage_mips.owner==s && stage_mips.grind_window_bank) {
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+        stage_mips.grind_window_selected=0;
+    }
 #if JGR_GRIND_LOD_TRIALS
     if(mip_bias)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
 #endif

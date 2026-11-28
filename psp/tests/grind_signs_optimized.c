@@ -11,8 +11,25 @@ int main(int argc,char **argv)
     assert(fread(exact_sine,1,sizeof exact_sine,f)==sizeof exact_sine && !fclose(f));chars_set_pose_sine(player_fsca_sin);
     GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
     char directory[4096];snprintf(directory,sizeof directory,"%s",argv[2]);*strrchr(directory,'/')=0;assert(!chdir(directory));
-    assert(!grind_signs_load(h));grind_signs_restore_light_rgb(h);Chars *c=&h->sign_models;static_test_sections(c);
+    assert(!load_legacy_gsp_signs(h));grind_signs_restore_light_rgb(h);Chars *c=&h->sign_models;static_test_sections(c);
     GrindStatic *p=grind_static_load(c,argv[4],grind_signs_binding(h));assert(p);unsigned cases=0,checked=0;
+    DrawVert far_panels[28];
+    if(p->h->checksum==0xe68ae4e4u)memcpy(far_panels,p->vertices+2533,sizeof far_panels);
+    grind_signs_mark_depth(c,p,p->h->binding);
+    if(p->h->checksum==0xe68ae4e4u){
+        /* Includes exposed faces sharing the final atlas packet. Only the
+           two wall-covered quads may move, with UV and colour intact. */
+        for(unsigned i=0;i<28;i++){
+            if(i<4 || i>=24){far_panels[i].x-=1.2772522f;far_panels[i].z-=.3661499f;}
+            assert(!memcmp(far_panels+i,p->vertices+2533+i,sizeof *far_panels));
+        }
+        unsigned total=0,atlas=0,strong=0;
+        for(unsigned i=0;i<p->h->draws;i++){
+            const JgcBatch *b=&p->draws[i].batch;
+            if(b->flags>>14){assert(b->flags&1);total++;atlas+=!!(b->tex&0x8000);strong+=(b->flags>>14)==2;}
+        }
+        assert(total==71 && atlas==10 && strong==31);
+    }
     for(unsigned i=0;i<31;i++)for(unsigned lod=0;lod<2;lod++) {
         const GrindSignType *type=h->sign_types+h->sign_places[i].type;
         unsigned model=lod?type->far_model:type->near_model;const JgcChar *ch=c->chars+model;
@@ -24,7 +41,7 @@ int main(int argc,char **argv)
         for(unsigned frame=0;frame<frames;frame++) {
             chars_frame_begin();record_reset();grind_static_scope(p,1);
             for(unsigned pass=0;pass<2;pass++)assert(grind_static_draw(p,c,i,model,h->signs[i].root,frame,pass,NULL));
-            grind_static_scope(p,0);
+            grind_static_scope(p,0);assert(gu_depthoffset==0);
             if(best_vertices)for(unsigned k=0;k<slot->count;k++) {
                 const GrindStaticUpdate *up=p->updates+slot->update+k;const JgcBatch *b=c->batch+up->batch;
                 const unsigned short *ix=chars_batch_indices(c,b);const DrawVert *v=p->vertices+up->vertex;float area=0;

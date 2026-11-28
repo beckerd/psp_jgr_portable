@@ -381,7 +381,7 @@ void chars_material_uv_offset(int texture,float u,float v);
 void chars_draw_background(Chars *,int,const float *xf,const float planes[6][4]);
 /* Set the current row-major PSP view for source environment-map strips. */
 void chars_environment_view(const float *view);
-void chars_final_lighting(int enabled);
+void chars_source_lighting(int enabled);
 /* Scoped PLAY recovery material offset; caller restores zero after actor. */
 void chars_recovery_flash(float strength);
 void chars_damage_flash(float strength);

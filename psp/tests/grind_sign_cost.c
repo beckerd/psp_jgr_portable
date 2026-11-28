@@ -50,7 +50,7 @@ int main(int argc,char **argv)
     GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
     Zones z={0};assert(!zones_load(&z,argv[5]));
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);*strrchr(dir,'/')=0;assert(!chdir(dir));
-    assert(!grind_signs_load(h));grind_signs_restore_light_rgb(h);static_test_sections(&h->sign_models);
+    assert(!load_legacy_gsp_signs(h));grind_signs_restore_light_rgb(h);static_test_sections(&h->sign_models);
     h->sign_static=grind_static_load(&h->sign_models,argv[4],grind_signs_binding(h));assert(h->sign_static);h->sign_sector=-1;
     FILE *views=fopen(argv[6],"r");assert(views);unsigned zone;float eye[3],clip[16],planes[6][4],guard[6][4];
     while(fscanf(views,"%u %f %f %f",&zone,eye,eye+1,eye+2)==4){

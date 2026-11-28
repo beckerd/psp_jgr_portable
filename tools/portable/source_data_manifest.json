@@ -677,7 +677,7 @@
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "38bbe44b6d43cf1b56d312e6bc81931352abc0f89f356f586c7457a5517f5aba",
+      "sha256": "5aa9dae8424d15ea564746eae19a2ff9aca3f600bd19f0a71d3887be8754a55f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -4590,7 +4590,7 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "sha256": "89178caf352d8c2f473b364bec6f36bea9d7f1b5297406a141b1f488f9c5f931",
+      "sha256": "4398d0a4403cb0e85641c9a0152c526bbb38ccda75d76da3ae093953bd66b193",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files. Audited Kogane and Benten wire/pole families now apply source-record scale and Z/Y/X rotation, including distant draws. Geometry remains generated from the user disc; no coordinates or meshes are embedded."
     },
@@ -8304,7 +8304,7 @@
     },
     {
       "path": "psp/src/stage.h",
-      "sha256": "cb19a3dd2acf57ed65e2388c4c830391dac6e5f01b22f7436c94c8e9dce97776",
+      "sha256": "db2d28d9572ad437b1d9bc3342b53d52027d369d562d0a5f549db595b1af47a2",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8616,7 +8616,7 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "sha256": "3fbbe1e27ee0c5e686e38dbec50759cbe20a64c1dec19429e1b72b856dcf017f",
+      "sha256": "95b3d0723ac4276b578ef4789889ad1d714f203a41cc4b697828fdf371f889df",
       "kind": "port_numeric_calibration",
       "review": "Port performance calibration: texture lookup keys/counts and residency priorities fitted from projected-area/draw-count samples by stage_texture_residency.py. The five canonical-subdivision geometry fingerprints have independent equivalence evidence for texture ordinals, descriptors, palettes, pixels and weights; reproducing the fit requires private telemetry. Geometry lookup keys updated for corrected wire/pole transforms after independent native/desktop parity and unchanged texture ordinal/payload verification; measured texture weights are unchanged."
     },

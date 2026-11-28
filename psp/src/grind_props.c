@@ -47,7 +47,7 @@ struct GrindProps {
     Chars models,sign_models;Stage lights;Collision *collision;GrindLift lift[2];unsigned clocks[GRIND_LIGHTS],ticks,draws;
     GrindSignType sign_types[GRIND_SIGN_TYPES];GrindSignPlacement sign_places[GRIND_SIGN_PLACEMENTS];
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
-    CharLight sign_normal,sign_cel;unsigned sign_worker_attempted;
+    CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted;
     CharMaterialBounds *sign_bounds;GrindStatic *sign_static;
     uint32_t sign_active;unsigned char sign_list[GRIND_SIGN_PLACEMENTS],sign_count;int sign_sector;
 #if JGR_GRIND_PROBE
@@ -55,6 +55,11 @@ struct GrindProps {
     CharPose held_lift_pose[2][6];unsigned held_lift_frame[2],held_lift_valid;
 #endif
 };
+void grind_props_skater_lighting(const GrindProps *h)
+{
+    chars_source_lighting(h!=NULL);
+    chars_scene_lighting(h ? &h->sign_normal:NULL,h ? &h->skater_cel:NULL);
+}
 static int grind_channel_constant(const unsigned char *keys,unsigned offset,unsigned count,unsigned bytes)
 {
     for(unsigned k=1;k<count;k++)if(memcmp(keys+offset,keys+offset+k*bytes,bytes))return 0;
@@ -110,38 +115,18 @@ static unsigned grind_signs_prepare(GrindProps *h)
     sceKernelDcacheWritebackRange(c->batch,c->h->n_batches*sizeof *c->batch);
     return prepared;
 }
-/* Reflected trim is optional decoration: omit it from all sign assemblies,
-   retaining ordinary textured surfaces and all original UV clocks. Apply before the
-   prepared-bank binding so an older cache cannot restore removed layers. */
-static unsigned grind_signs_simple_displays(GrindProps *h)
+static void grind_signs_prepare_blend(Chars *c)
 {
-    Chars *c=&h->sign_models;unsigned removed=0;
-    for(unsigned i=0;i<GRIND_SIGN_TYPES;i++) {
-        const GrindSignType *t=h->sign_types+i;
-        for(unsigned lod=0;lod<(t->near_model==t->far_model?1u:2u);lod++) {
-            const JgcChar *ch=c->chars+(lod?t->far_model:t->near_model);
-            for(unsigned k=0;k<ch->nbones;k++) {
-                JgcBone *bone=c->bones+ch->bone0+k;unsigned kept=0;
-                for(unsigned b=0;b<bone->nbatch;b++) {
-                    JgcBatch *batch=c->batch+bone->batch0+b;
-                    if(batch->flags&2048){removed+=batch->n_idx/3;continue;}
-                    c->batch[bone->batch0+kept++]=*batch;
-                }
-                bone->nbatch=kept;
-            }
-        }
+    /* The glow strips add SRC_ALPHA over an opaque PVR destination.
+       The PSP shares destination alpha with the shadow stencil (128 at
+       the rooftop billboard). Use one for the destination multiplier
+       so drawing the glow cannot darken its own underlying artwork. */
+    for(unsigned i=0;i<c->h->n_batches;i++){
+        JgcBatch *b=c->batch+i;
+        if((b->flags&(1u|16u))!=(1u|16u))continue;
+        unsigned src=(b->flags>>5)&7u,dst=(b->flags>>8)&7u;
+        if(src==4 && dst==6)b->flags=(b->flags&~(7u<<8))|(1u<<8);
     }
-    if(removed) {
-        /* Keep the directory dense for ordinary material batching too.
-           Vertex/index offsets stay unchanged; no mesh data is copied. */
-        unsigned at=0;
-        for(unsigned k=0;k<c->h->n_bones;k++) {
-            JgcBone *bone=c->bones+k;unsigned first=bone->batch0;bone->batch0=at;
-            for(unsigned b=0;b<bone->nbatch;b++)c->batch[at++]=c->batch[first+b];
-        }
-        c->h->n_batches=at;
-    }
-    return removed;
 }
 static int grind_signs_load(GrindProps *h)
 {
@@ -178,21 +163,15 @@ static int grind_signs_load(GrindProps *h)
         }
     }
     h->sign_normal.diffuse=light.normal[6];h->sign_normal.ambient=light.normal[7];h->sign_cel.diffuse=1.f;
-    unsigned simplified=grind_signs_simple_displays(h);
-    printf("GRIND_SIGN_SIMPLIFY reflection_triangles_removed=%u ticker_clocks_preserved=1\n",simplified);
+    /* 293e64 packs the first sector colour in slot 1. The PLAY emitter
+       at 2945ce indexes that slot when signed intensity is positive. */
+    h->skater_cel=h->sign_cel;
+    h->skater_cel.color[0]=h->sign_cel.color[1];
+    h->skater_cel.color[1]=h->sign_cel.color[0];
     printf("GRIND_SIGNS placements=%u types=%u models=%u textures=%u vertices=%u keys=%u\n",
         (unsigned)head.placements,(unsigned)head.types,(unsigned)head.models,(unsigned)head.textures,h->sign_models.h->n_verts,(unsigned)head.keys);
     result=0;
 done:fclose(f);return result;
-}
-static unsigned grind_signs_binding(const GrindProps *h)
-{
-    unsigned hash=grind_static_source_hash(&h->sign_models,2166136261u);
-    hash=grind_static_hash(hash,h->sign_types,sizeof h->sign_types);
-    hash=grind_static_hash(hash,&h->sign_normal,sizeof h->sign_normal);
-    hash=grind_static_hash(hash,&h->sign_cel,sizeof h->sign_cel);
-    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++)hash=grind_static_hash(hash,h->signs[i].root,sizeof h->signs[i].root);
-    return hash;
 }
 static void grind_sign_retire(GrindProps *h,unsigned i)
 {
@@ -266,23 +245,18 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     if(!error)error=grind_signs_load(h);
     if(error){grind_props_free(&h);return error;}
     grind_signs_restore_light_rgb(h);
-    if(h->sign_models.vertex_data)h->sign_static=grind_static_load(&h->sign_models,"data/cache/grind_signs.gsp",grind_signs_binding(h));
-    unsigned lit=0,merged=0;
-    if(!h->sign_static){
-        /* Missing/stale optional preparation stays playable without live
-           light or reflection work. The computer-prepared bank supplies
-           the intended colors; fallback uses the asset's base colors. */
-        for(unsigned b=0;b<h->sign_models.h->n_batches;b++)h->sign_models.batch[b].flags|=8;
-        merged=chars_merge_material_ordered(&h->sign_models);
-        printf("GRIND_STATIC unlit_fallback=1 prepared_bank_required_for_colors=1\n");
-    }
-    if(!h->sign_static){
-        h->sign_bounds=chars_material_bounds_create(&h->sign_models);
-        for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
-            const GrindSignType *t=h->sign_types+h->sign_places[i].type;
-            unsigned a=h->sign_models.chars[t->near_model].nbones,b=h->sign_models.chars[t->far_model].nbones;
-            h->signs[i].render=chars_material_instance_create(a>b?a:b);
-        }
+    unsigned binding=grind_static_source_hash(&h->sign_models,2166136261u);
+    /* GSP2/3 replace moving light with frame-zero colours and omit the
+       ticker reflections. Use the source materials for all installations. */
+    grind_signs_mark_depth(&h->sign_models,NULL,binding);
+    grind_signs_prepare_blend(&h->sign_models);
+    unsigned lit=grind_signs_prepare(h);
+    unsigned merged=chars_merge_material_ordered(&h->sign_models);
+    h->sign_bounds=chars_material_bounds_create(&h->sign_models);
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+        const GrindSignType *t=h->sign_types+h->sign_places[i].type;
+        unsigned a=h->sign_models.chars[t->near_model].nbones,b=h->sign_models.chars[t->far_model].nbones;
+        h->signs[i].render=chars_material_instance_create(a>b?a:b);
     }
     for(unsigned i=0;i<2;i++)h->lift[i].render=chars_material_instance_create(6);
     printf("GRIND_SIGNS prepared_light_vertices=%u merged_batches=%u remaining_batches=%u\n",lit,merged,h->sign_models.h->n_batches);
@@ -378,17 +352,17 @@ void grind_props_contacts(GrindProps *h,const Player *p)
 }
 static unsigned grind_sign_model(const GrindSignType *t,const GrindSignPlacement *p,const float eye[3])
 {
-    if(t->near_model==t->far_model)return t->near_model;
+    /* 0ff5fc always submits the detailed UV-scrolling sign. Only the
+       skeletal dispatcher 0fc7c4 selects a tree by camera distance. */
+    if(t->keys || t->near_model==t->far_model)return t->near_model;
     float dx=eye[0]-p->pos[0],dy=eye[1]-p->pos[1],dz=eye[2]-p->pos[2];
-    /* 0fc7c4 distance for animated signs; the PSP also uses the original
-       far trees for UV types 12/17/32. UV clocks remain shared across LODs. */
     return (dx*dx+dy*dy)+dz*dz>=62500.f ? t->far_model:t->near_model;
 }
 static unsigned grind_sign_draw_model(const GrindProps *h,const GrindSignType *t,const GrindSignPlacement *p,const float eye[3])
 {
 #if JGR_GRIND_LOD_TRIALS
     float threshold=savings_probe_sign_lod2(62500.f);
-    if(threshold!=62500.f && t->near_model!=t->far_model) {
+    if(!t->keys && threshold!=62500.f && t->near_model!=t->far_model) {
         float dx=eye[0]-p->pos[0],dy=eye[1]-p->pos[1],dz=eye[2]-p->pos[2];
         float distance=(dx*dx+dy*dy)+dz*dz;
         if(!(distance>=threshold))return t->near_model;
@@ -535,7 +509,8 @@ void grind_props_draw(GrindProps *h,const float eye[3],const float planes[6][4],
         }
 #endif
         chars_material_instance_scope(h->lift[i].render,pose_frame);
-        h->models.drawn_tris=0;grind_lift_draw_cached(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,pass,clip_guard?clip_guard:planes);
+        h->models.drawn_tris=0;grind_lift_draw_cached(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,
+                                                     &h->sign_normal,pass,clip_guard?clip_guard:planes);
 #if JGR_FPS_LOGGING
         fps_profile_geometry(lod ? FPS_GEOMETRY_LIFT_FAR:FPS_GEOMETRY_LIFT_NEAR,h->models.drawn_tris);
 #endif

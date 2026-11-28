@@ -53,6 +53,7 @@
 #define GU_PSM_T4 4
 #define GU_PSM_T8 5
 #define GU_TFX_MODULATE 0
+#define GU_TCC_RGB 0
 #define GU_TCC_RGBA 1
 #define GU_LINEAR 1
 #define GU_LINEAR_MIPMAP_NEAREST 5
@@ -93,7 +94,7 @@ static inline void sceGuStencilOp(int f,int zf,int zp){gu_stencilop[0]=f;gu_sten
 static inline void sceGuPixelMask(unsigned m){gu_pixelmask=m;}
 static inline void sceGuDepthFunc(int f){gu_depthfunc=f;}
 static inline void sceGuColor(unsigned c){}
-static int gu_alpha[3],gu_clut_mode[4],gu_clut_blocks;
+static int gu_alpha[3],gu_clut_mode[4],gu_clut_blocks,gu_texture_components;
 static const void *gu_clut;
 static inline void sceGuAlphaFunc(int op,int ref,int mask) {gu_alpha[0]=op;gu_alpha[1]=ref;gu_alpha[2]=mask;}
 static inline void sceGuClutMode(int a,int b,int c,int d) {gu_clut_mode[0]=a;gu_clut_mode[1]=b;gu_clut_mode[2]=c;gu_clut_mode[3]=d;}
@@ -102,7 +103,7 @@ static inline void sceGuTexMode(int a,int b,int c,int d) { gu.texmode=a;gu.maxmi
 static inline void sceGuTexImage(int a,int b,int c,int d,const void *p)
 { assert(a>=0 && a<8);gu.mipwidth[a]=b;gu.mipheight[a]=c;gu.mipstride[a]=d;gu.miptexture[a]=p;
   if(!a){gu.texwidth=b;gu.texheight=c;gu.texstride=d;gu.texture=p;} }
-static inline void sceGuTexFunc(int a,int b) {}
+static inline void sceGuTexFunc(int a,int b) {(void)a;gu_texture_components=b;}
 static inline void sceGuTexFilter(int a,int b) {gu.minfilter=a;gu.magfilter=b;}
 static inline void sceGuTexLevelMode(int a,float b) {gu.levelmode=a;gu.levelbias=b;}
 static inline void sceGuTexWrap(int u,int v) {gu.wrap_u=u;gu.wrap_v=v;}

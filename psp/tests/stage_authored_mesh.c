@@ -8,11 +8,24 @@ static void observe_authored(int,int,int,const void *,const void *);
 static int observing;
 static float authored_guard[6][4];
 static unsigned checked_views,checked_vertices;
+static int checking_lights;
+static unsigned light_bias_count[4];
+static uint64_t light_triangles;
 static void observe_authored(int primitive,int format,int count,const void *indices,const void *vertices)
 {
-    (void)format;if(!observing)return;
-    assert(primitive==GU_TRIANGLES && count%3==0);
+    (void)format;
     const unsigned short *ix=indices;const JgsVert *v=vertices;
+    if(checking_lights){
+        assert(gu_depthoffset<=3 && gu.depthmask==GU_FALSE);
+        light_bias_count[gu_depthoffset]+=count/3;
+        for(int i=0;i<count;i+=3) {
+            unsigned h=2166136261u;
+            for(int j=i;j<i+3;j++)h=visibility_hash(h,v+(ix ? ix[j]:j),sizeof *v);
+            light_triangles+=h;
+        }
+    }
+    if(!observing)return;
+    assert(primitive==GU_TRIANGLES && count%3==0);
     for(unsigned i=0;i<(unsigned)count;i++) {
         const JgsVert *p=v+(ix ? ix[i]:i);
         assert(isfinite(p->x) && isfinite(p->y) && isfinite(p->z) && isfinite(p->u) && isfinite(p->v));
@@ -23,6 +36,33 @@ static void observe_authored(int primitive,int format,int count,const void *indi
         }
         checked_vertices++;
     }
+}
+static void check_light_layers(Stage *s)
+{
+    assert(stage_geometry_fingerprint(s)==0x4894d2f2u);
+    unsigned biased=0;
+    checking_lights=1;
+    for(unsigned i=0;i<s->h->n_obj;i++){
+        const JgsObj *o=s->obj+i;
+        for(unsigned frame=0;frame<9;frame++){
+            float yaw=frame*.78539816f,eye[3]={o->cx+12*sinf(yaw),o->cy,o->cz+12*cosf(yaw)};
+            float clip[16],planes[6][4],fwd[3];
+            camera(eye,yaw+3.14159265f,clip,planes,fwd);
+            uint64_t reference_hash=0;unsigned reference_count=0;
+            for(unsigned fixed=0;fixed<2;fixed++){
+                grind_light_owner=fixed ? s:NULL;
+                record_reset();light_triangles=0;memset(light_bias_count,0,sizeof light_bias_count);
+                stage_draw_placed_object(s,NULL,i,frame ? clip:NULL,1,.25f);
+                assert(!gu_depthoffset);
+                if(!fixed){reference_hash=light_triangles;reference_count=draw_triangles;}
+                else {
+                    assert(light_triangles==reference_hash && draw_triangles==reference_count);
+                    if(!frame)biased+=draw_triangles-light_bias_count[0];
+                }
+            }
+        }
+    }
+    assert(biased==46);checking_lights=0;grind_light_owner=NULL;
 }
 int main(int argc,char **argv)
 {
@@ -76,6 +116,7 @@ int main(int argc,char **argv)
                 observing=0;checked_views++;
             }
         }
+        if(city==5)check_light_layers(&s);
         stage_free(&s);
     }
     assert(checked_views>10000 && checked_vertices>10000);

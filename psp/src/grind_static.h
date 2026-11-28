@@ -7,6 +7,7 @@ typedef struct GrindStatic GrindStatic;
 GrindStatic *grind_static_load(Chars *,const char *,unsigned);
 struct GrindProps;
 unsigned grind_props_static_bytes(const struct GrindProps *);
+void grind_signs_mark_depth(Chars *,GrindStatic *,unsigned binding);
 unsigned grind_static_bytes(const GrindStatic *);
 void grind_props_early_prefetch(struct GrindProps *,const float [3],const float [6][4]);
 unsigned grind_static_work(const GrindStatic *,unsigned,unsigned,const float [6][4]);
@@ -14,7 +15,7 @@ void grind_static_prefetch(GrindStatic *,Chars *,unsigned,unsigned,const float *
 void grind_static_me_totals(unsigned [8]);
 void grind_static_poll(const Chars *);
 void grind_static_retire(GrindStatic *,const Chars *,unsigned);
-void grind_lift_draw_cached(Chars *,unsigned,const float *,const CharPose *,unsigned,CharMaterialInstance *,int,const float [6][4]);
+void grind_lift_draw_cached(Chars *,unsigned,const float *,const CharPose *,unsigned,CharMaterialInstance *,const CharLight *,int,const float [6][4]);
 void grind_static_free(GrindStatic *);
 void grind_static_scope(GrindStatic *,int);
 void grind_static_guard(const float [6][4]);

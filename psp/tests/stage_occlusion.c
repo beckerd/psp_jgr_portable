@@ -1,5 +1,6 @@
 /* Compare complete preparation, live cones and rendered geometry against
    the frozen pre-cleanup implementation, using identical camera histories. */
+#include <fenv.h>
 typedef struct {unsigned gate_objects,batch_reads,depth_objects;} OcclusionWork;
 static OcclusionWork work,before_total,after_total;
 #define STAGE_DISTANCE_NO_MAIN
@@ -78,6 +79,47 @@ static void compare_occlusion(Stage *s,const float planes[6][4],const float clip
     else stage_prepared.pending=0;
     occlusion_cases++;
 }
+static void unbounded_batch_checks(void)
+{
+    unsigned char owner;
+    JgsHeader h={.n_obj=1,.n_batch=3,.n_vert=3,.n_idx=6};
+    JgsObj object={.n_batch=3};
+    /* Zero-face batch, normal triangle, then a triangle with an invalid index. */
+    JgsBatch batches[3]={{0},{.n_vert=3,.n_idx=3},{.n_vert=3,.n_idx=3,.idx_off=3}};
+    JgsVert vertices[3]={{.x=-1,.y=139,.z=730},{.x=1,.y=139,.z=730},{.y=141,.z=730}};
+    unsigned short indices[6]={0,1,2,0,1,3},instance_id=0;
+    StageInstance instance={.matrix={1,0,0,2,0,1,0,0,0,0,1,0}};
+    Stage s={.base=&owner,.h=&h,.obj=&object,.batch=batches,.vert=vertices,.idx=indices,
+             .object_instance=&instance_id,.instances=&instance};
+    const float sides[6][4]={{1,0,0,16},{-1,0,0,16},{0,1,0,200},{0,-1,0,200}};
+    ClipMathPlanes packed;clip_math_prepare(&packed,sides);
+    StageOcclusionCone cone={.count=5,.depth={0,0,1,-700}};
+    /* Clip-space W recovered from the physical PSP after finishing the
+       seventh stroke on Grind Square spot 21. Its X coefficient is zero. */
+    float clip[16]={[13]=-.0926233754f,[14]=.995701313f,[15]=-629.986328125f};
+    for(instance_id=0;instance_id<=1;instance_id++) {
+        feclearexcept(FE_INVALID);
+        prepare_batch_bounds(&s);
+        assert(!(fetestexcept(FE_INVALID)));
+        assert(isinf(s.batch_bounds[0].r) && isinf(s.batch_bounds[2].r));
+        assert(s.batch_bounds[1].cx==(instance_id ? 2.f:0.f));
+        visibility_owner=s.base;visibility_prepare_batches(&s);
+        assert(visibility_batch_count==3);
+        for(unsigned sign=0;sign<2;sign++) {
+            clip[12]=sign ? -0.f:0.f;
+            feclearexcept(FE_INVALID);
+            assert(!visibility_batch_hidden(&s,0,&cone,&packed,clip,-16.f));
+            assert(!visibility_batch_hidden(&s,2,&cone,&packed,clip,-16.f));
+            assert(!(fetestexcept(FE_INVALID)));
+            assert(visibility_batch_hidden(&s,1,&cone,&packed,clip,-16.f));
+            cone.depth[3]=-800;
+            assert(!visibility_batch_hidden(&s,1,&cone,&packed,clip,-16.f));
+            cone.depth[3]=-700;
+        }
+        stage_visibility_forget(&s);free(s.batch_bounds);
+    }
+}
+
 static void threshold_checks(void)
 {
     unsigned char pixel=0;JgsHeader h={.n_obj=3,.n_batch=302};
@@ -142,6 +184,7 @@ static void city_checks(const char *path)
 }
 int main(int argc,char **argv)
 {
+    unbounded_batch_checks();
     threshold_checks();
     if(argc>1) {
         char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;

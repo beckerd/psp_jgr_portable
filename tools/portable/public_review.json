@@ -1334,8 +1334,8 @@
     },
     {
       "path": "psp/src/charanim.h",
-      "bytes": 28501,
-      "sha256": "38bbe44b6d43cf1b56d312e6bc81931352abc0f89f356f586c7457a5517f5aba"
+      "bytes": 28502,
+      "sha256": "5aa9dae8424d15ea564746eae19a2ff9aca3f600bd19f0a71d3887be8754a55f"
     },
     {
       "path": "psp/src/charanim_scope.h",
@@ -3279,8 +3279,8 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "bytes": 52642,
-      "sha256": "89178caf352d8c2f473b364bec6f36bea9d7f1b5297406a141b1f488f9c5f931"
+      "bytes": 52206,
+      "sha256": "4398d0a4403cb0e85641c9a0152c526bbb38ccda75d76da3ae093953bd66b193"
     },
     {
       "path": "psp/src/portable_stage.h",
@@ -6069,8 +6069,8 @@
     },
     {
       "path": "psp/src/stage.h",
-      "bytes": 19446,
-      "sha256": "2cbbf308340148515f6842e0f6ec95042d7b084e9bf75560f87f4a326adb3a52"
+      "bytes": 19711,
+      "sha256": "db2d28d9572ad437b1d9bc3342b53d52027d369d562d0a5f549db595b1af47a2"
     },
     {
       "path": "psp/src/stage_authored_geometry.h",
@@ -6254,8 +6254,8 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "bytes": 9095,
-      "sha256": "3fbbe1e27ee0c5e686e38dbec50759cbe20a64c1dec19429e1b72b856dcf017f"
+      "bytes": 9195,
+      "sha256": "95b3d0723ac4276b578ef4789889ad1d714f203a41cc4b697828fdf371f889df"
     },
     {
       "path": "psp/src/stage_visibility.inc",

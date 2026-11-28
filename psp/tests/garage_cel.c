@@ -58,7 +58,7 @@ int main(void)
     JgcBatch batch={.n_vert=6,.n_idx=sizeof indices/sizeof indices[0],.flags=2<<12};
     Chars bank={.verts=vertices,.vert_stride=sizeof vertices[0],.h=&header,.batch=&batch};
     DrawVert reference[sizeof emitted/sizeof emitted[0]];
-    chars_final_lighting(0);
+    chars_source_lighting(0);
     garage_light_begin();
     render(&bank,&model,indices,0);
     memcpy(reference,emitted,sizeof reference);

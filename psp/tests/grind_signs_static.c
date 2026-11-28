@@ -55,7 +55,7 @@ int main(int argc,char **argv)
     assert(fread(exact_sine,1,sizeof exact_sine,f)==sizeof exact_sine && !fclose(f));chars_set_pose_sine(player_fsca_sin);
     GrindProps *h=calloc(2,sizeof *h);assert(h);load(&h[0].sign_models,argv[1]);load(&h[1].sign_models,argv[1]);
     char directory[4096];snprintf(directory,sizeof directory,"%s",argv[2]);char *slash=strrchr(directory,'/');assert(slash);*slash=0;assert(!chdir(directory));
-    for(unsigned mode=0;mode<2;mode++){assert(!grind_signs_load(h+mode));grind_signs_restore_light_rgb(h+mode);}
+    for(unsigned mode=0;mode<2;mode++){assert(!load_legacy_gsp_signs(h+mode));grind_signs_restore_light_rgb(h+mode);}
     char temporary[]="/tmp/jgr-grind-static-XXXXXX";int fd=mkstemp(temporary);assert(fd>=0);close(fd);
     const char *output=getenv("JGR_GSP_OUTPUT");if(!output)output=temporary;
     static_prepare(h,output);Chars *c=&h[1].sign_models;unsigned binding=grind_signs_binding(h+1);static_test_sections(c);
@@ -63,7 +63,40 @@ int main(int argc,char **argv)
     allocation_fails=1;assert(!grind_static_load(c,output,binding));allocation_fails=0;assert(c->vertex_data && !c->geometry);
     GrindStatic *prepared=grind_static_load(c,output,binding);assert(prepared && !c->vertex_data && c->geometry);
     c->texture_data=h[0].sign_models.base+h[0].sign_models.h->off_pix;
-    grind_signs_prepare(h);chars_merge_material_ordered(&h[0].sign_models);
+    grind_signs_prepare(h);
+    /* Compare the effective GE offset on every triangle, on both the
+       ordinary bank and the prepared CPU/ME paths. */
+    grind_signs_mark_depth(&h[0].sign_models,NULL,binding);
+    chars_merge_material_ordered(&h[0].sign_models);
+    grind_signs_mark_depth(c,prepared,binding);
+    GrindProps page={0};
+    allocation_limit=512*1024;
+    assert(!chars_load_sections(&page.sign_models,argv[1]));
+    allocation_limit=0;
+    Chars *paged=&page.sign_models;
+    assert(paged->geometry_pages && !paged->vertex_data && !paged->verts);
+    assert(!load_legacy_gsp_signs(&page));grind_signs_restore_light_rgb(&page);
+    unsigned paged_binding=grind_signs_binding(&page);
+    assert(paged_binding==0xb5fbe70fu);
+    grind_signs_mark_depth(paged,NULL,paged_binding);
+    GrindProps contiguous={0};load(&contiguous.sign_models,argv[1]);
+    assert(!load_legacy_gsp_signs(&contiguous));grind_signs_restore_light_rgb(&contiguous);
+    Chars *ordinary=&contiguous.sign_models;
+    grind_signs_mark_depth(ordinary,NULL,grind_signs_binding(&contiguous));
+    assert(ordinary->h->n_batches==paged->h->n_batches);
+    for(unsigned j=0;j<ordinary->h->n_batches;j++){
+        const JgcBatch *a=ordinary->batch+j,*b=paged->batch+j;
+        assert(!memcmp(a,b,sizeof *a));
+        assert(!memcmp(chars_batch_vertices(ordinary,a),chars_batch_vertices(paged,b),40*a->n_vert));
+        assert(!memcmp(chars_batch_indices(ordinary,a),chars_batch_indices(paged,b),2*a->n_idx));
+    }
+    printf("Fragmented sign fallback matches all %u contiguous batches after corner and depth fixes\n",ordinary->h->n_batches);
+    chars_free(paged);free(page.sign_keys);free(ordinary->base);free(contiguous.sign_keys);
+    unsigned tagged=0;
+    for(unsigned j=0;j<prepared->h->draws;j++)if(prepared->draws[j].batch.flags>>14){
+        assert(prepared->draws[j].batch.flags&1);tagged++;
+    }
+    assert(tagged==88);
     unsigned *frozen=frozen_light_reference(h);
     unsigned cases=0,skin[3]={0},calls[3]={0},triangles[3]={0};
     assert(chars_material_prefetch_open(c));
@@ -131,7 +164,7 @@ int main(int argc,char **argv)
                     if(t->keys)chars_draw_material_bind_clipped(bank,model,h[mode].signs[i].root,pass,planes);
                     else chars_draw_material_pass_clipped(bank,model,h[mode].signs[i].root,0,frame,pass,planes);
                 }
-                if(mode)grind_static_scope(prepared,0);
+                if(mode)grind_static_scope(prepared,0);assert(gu_depthoffset==0);
             }
             gu[mode]+=test_gu_calls-before;scene_skin[mode]+=cpu_skin_vertices-skinned;scene_bones[mode]+=preparation_profile.built_bones+preparation_profile.reused_bones-bones;chars_material_uv_offset(-1,0,0);chars_world_frustum(NULL);chars_scene_lighting(NULL,NULL);chars_frame_end();
             if(!mode)expected=draw_hash;else assert(expected==draw_hash);

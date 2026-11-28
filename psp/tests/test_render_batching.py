@@ -315,7 +315,8 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
     def test_grind_instance_reuse_preserves_animation_and_camera_changes(self):
-        self.fixture('grind_instances', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc'],
+        self.fixture('grind_instances', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc',
+                                       'chars_compact.jgc','playerlight.bin','spraymesh04.jgc','spraychar04.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
     def test_kogane_material_batching_preserves_every_animation_frame(self):

@@ -20,6 +20,12 @@ static void camera(const float eye[3],float yaw,float clip[16],float planes[6][4
 static void boundaries(void)
 {
     unsigned char pixel=0;Stage s={.base=&pixel};float clip[16],planes[6][4],f[3];
+    camera((float[3]){0},0,clip,planes,f);
+    for(int stage=1;stage<=6;stage++){
+        stage_draw_distance(&s,stage_gameplay_forward_limit(stage));stage_distance_prepare(&s,clip);
+        assert(stage_distance_active(&s)==(stage!=6));
+        if(stage!=6)assert(s.draw_forward_limit==1500.f);
+    }
     stage_draw_distance(&s,1200);camera((float[3]){0},0,clip,planes,f);stage_distance_prepare(&s,clip);
     assert(!stage_distance_bound((float[3]){0,0,1200},0,NULL));
     assert(!stage_distance_bound((float[3]){0,0,1300},100,NULL));
@@ -184,6 +190,17 @@ static void real_stage(const char *path)
         for(unsigned i=0;i<sizeof saved_views/sizeof *saved_views;i++) {
             const SavedView *v=saved_views+i;check_view(&s,v->eye,v->forward,v->clip,v->sector,v->name);
         }
+    }
+    if(source_render.h->stage==6){
+        /* Looking north from the recorded rooftop eye sees the always-
+           admitted sector-zero skyline beyond the generic city limit. */
+        const float eye[3]={7.86035f,283.f,-53.82643f};
+        float clip[16],planes[6][4],forward[3];camera(eye,0.f,clip,planes,forward);
+        stage_render_sector(&s,58);stage_render_view(&s,eye,forward,1.f/1.3f,NULL);
+        stage_draw_distance(&s,1500.f);render(&s,planes,clip,1);
+        unsigned chopped=draw_triangles;
+        stage_draw_distance(&s,stage_gameplay_forward_limit(6));render(&s,planes,clip,1);
+        assert(draw_triangles>chopped);
     }
     for(unsigned sector=0;sector<source_render.h->sectors;sector+=3) {
         const StageRenderRecord *r=source_render.record+(sector*7)%source_render.h->records;

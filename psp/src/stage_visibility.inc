@@ -135,6 +135,17 @@ static unsigned visibility_hash(unsigned hash,const void *data,unsigned bytes)
     while(bytes--)hash=(hash^*p++)*16777619u;
     return hash;
 }
+static unsigned stage_geometry_fingerprint(const Stage *s)
+{
+    unsigned key=visibility_hash(2166136261u,s->base,s->h->off_vert);
+    for(unsigned i=0;i<s->h->n_batch;i++) {
+        const JgsBatch *b=s->batch+i;
+        key=visibility_hash(key,stage_batch_vertices(s,b),b->n_vert*sizeof(JgsVert));
+        key=visibility_hash(key,stage_batch_indices(s,b),b->n_idx*sizeof(unsigned short));
+        if(!(i&63))asset_progress();
+    }
+    return key;
+}
 int stage_visibility_load(Stage *s,const char *path)
 {
     stage_frustum_forget();
@@ -156,13 +167,7 @@ int stage_visibility_load(Stage *s,const char *path)
        !h->grid_w || !h->grid_h || h->grid_w>64 || h->grid_h>64 ||
        (unsigned)size>STAGE_VISIBILITY_BYTES-h->objects*sizeof(float) ||
        sizeof *h+h->objects*sizeof(StageBox)+h->occluders*sizeof(StageOccluder)+h->grid_w*h->grid_h*128+h->groups*sizeof(StageVisibilityGroup)+h->objects*2!=(unsigned)size)goto done;
-    unsigned key=visibility_hash(2166136261u,s->base,s->h->off_vert);
-    for(unsigned i=0;i<s->h->n_batch;i++) {
-        const JgsBatch *b=s->batch+i;
-        key=visibility_hash(key,stage_batch_vertices(s,b),b->n_vert*sizeof(JgsVert));
-        key=visibility_hash(key,stage_batch_indices(s,b),b->n_idx*sizeof(unsigned short));
-        if(!(i&63))asset_progress();
-    }
+    unsigned key=stage_geometry_fingerprint(s);
     if(key!=h->key){result=-3;goto done;}
     const StageBox *box=(const void *)(h+1);
     for(unsigned i=0;i<h->objects;i++)for(unsigned k=0;k<3;k++)
@@ -493,7 +498,11 @@ static void visibility_publish_actors(const Stage *s,const StageOccluder *occlud
 static int visibility_batch_hidden(const Stage *s,unsigned batch,const StageOcclusionCone *cone,
                                     const ClipMathPlanes *sides,const float clip[16],float offset)
 {
-    StageBox box;memcpy(box.center,&s->batch_bounds[batch].cx,12);memcpy(box.extent,visibility_batch_extents[batch],12);
+    /* Empty or unbounded batches have no box to test. Projecting their
+       infinite extent along a camera axis of zero raises an invalid operation. */
+    const float *extent=stage_batch_proof_extent(s,s->batch+batch);
+    if(!extent)return 0;
+    StageBox box;memcpy(box.center,&s->batch_bounds[batch].cx,12);memcpy(box.extent,extent,12);
     float near_w=visibility_dot(clip+12,box.center)+clip[15]-.2f;
     for(unsigned k=0;k<3;k++)near_w-=fabsf(clip[12+k])*box.extent[k];
     profile.occlusion_batch_tests++;

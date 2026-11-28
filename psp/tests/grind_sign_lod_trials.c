@@ -35,7 +35,7 @@ int main(int argc,char **argv)
     GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);load(&h->models,argv[3]);
     Zones z={0};assert(!zones_load(&z,argv[6]));
     char directory[4096];strcpy(directory,argv[2]);*strrchr(directory,'/')=0;assert(!chdir(directory));
-    assert(!grind_signs_load(h));grind_signs_restore_light_rgb(h);sections(&h->sign_models);
+    assert(!load_legacy_gsp_signs(h));grind_signs_restore_light_rgb(h);sections(&h->sign_models);
     h->sign_static=grind_static_load(&h->sign_models,argv[4],grind_signs_binding(h));assert(h->sign_static);
     online=0; /* Count the complete deterministic fallback, never wait for ME. */
     for(unsigned i=0;i<2;i++)grind_placements[i].pos[0]=1e8f;

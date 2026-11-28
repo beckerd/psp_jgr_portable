@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'decompile/tools'))
-from stage_surface_depth_assets import coverage, STAGES
+from stage_surface_depth_assets import calibrate, coverage, GRIND_DECAL_KEYS, STAGES
 from stage_visibility_assets import load
 
 
@@ -73,6 +73,22 @@ class SurfaceDepth(unittest.TestCase):
                 '-Ipsp/tests/render_stubs', '-Ipsp/src', 'psp/tests/sign_offsets.c',
                 '-lm', '-o', str(exe)], cwd=ROOT, check=True)
             subprocess.run([str(exe), str(assets/'stage2.jgs'), str(assets/'stage2.jvo')], check=True, timeout=60)
+
+    def test_grind_optional_city_has_same_proven_decals(self):
+        package = os.environ.get('JGR_TEST_FAR_PACKAGE')
+        if not package:
+            self.skipTest('Set JGR_TEST_FAR_PACKAGE to the prepared Grind package')
+        banks = (self.assets()/'stage6.jgs', Path(package)/'city/stage6.jgs')
+        for bank in banks:
+            row = calibrate(bank, 6)
+            self.assertIn(row['key'], GRIND_DECAL_KEYS)
+            self.assertEqual(row['batches'], 1795)
+            self.assertEqual([(d['batch'], d['source'], d['triangles']) for d in row['decals']],
+                             [(1564, 67, 4), (1580, 68, 4), (1596, 69, 4)])
+            for decal in row['decals']:
+                self.assertGreaterEqual(decal['coverage'], .999999)
+                self.assertGreater(decal['gap'][0], .002)
+                self.assertLess(decal['gap'][1], .5)
 
     def test_warehouse_overlap_both_models(self):
         bank = self.assets()/'stage2.jgs'

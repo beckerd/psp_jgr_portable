@@ -397,13 +397,14 @@ static void loading_end(void)
     runtime_release_health("load_end");
     runtime_log_safe_checkpoint("load_end");
 }
-static void draw_player(Chars *chars,int model,const Player *p,int human)
+static void draw_player(Chars *chars,int model,const Player *p,int human,const GrindProps *grind)
 {
     if(savings_probe_hide(SAVINGS_NO_ACTORS))return;
 #if JGR_WORKLOAD_PROBE
     if(ge_schedule_workload()==WORKLOAD_NO_PLAYER)return;
 #endif
     CHAR_WORK_BEGIN(work);
+    if(grind){grind_props_skater_lighting(grind);chars_grind_body_actor(p);}
     chars_player_mesh_scope(1);
     float receiver_box[2][3];
     int track_box=level_shadow_draw_skater_begin();
@@ -430,6 +431,7 @@ static void draw_player(Chars *chars,int model,const Player *p,int human)
         level_shadow_draw_skater_end(receiver_box);
     }
     chars_player_mesh_scope(0);
+    if(grind){chars_grind_body_actor(NULL);grind_props_skater_lighting(NULL);}
     CHAR_WORK_END(CHAR_WORK_PLAYER,work);
 }
 /* CPU queue construction precedes the actor draw pass. Keep it visible
@@ -605,11 +607,11 @@ static int gameplay_characters_load(const Mission *m,int full)
     return cherr;
 }
 
-static Chars spraychar;static int spraychar_model=-1,spraychar_error=-1;
-static void bind_spray_character(Player *p,int model,int final)
+static Chars spraychar;static int spraychar_model=-1,spraychar_error=-1,spraychar_lighting_attempted;
+static void bind_spray_character(Player *p,int model,int final,const GrindProps *grind)
 {
     if(spraychar_model!=model) {
-        p->spray_bank=NULL;chars_free(&spraychar);spraychar_model=model;
+        p->spray_bank=NULL;chars_free(&spraychar);spraychar_model=model;spraychar_lighting_attempted=0;
         char path[128];snprintf(path,sizeof path,"spraymesh%02d.jgc",model);
         spraychar_error=chars_load(&spraychar,path);
         if(!spraychar_error)spraychar_error=chars_share_motions(&spraychar,&chars,model);
@@ -621,7 +623,8 @@ static void bind_spray_character(Player *p,int model,int final)
         if(spraychar_error)chars_free(&spraychar);
         printf("SPRAY mesh model=%d status=%d\n",model,spraychar_error);
     }
-    if(!spraychar_error && final && !spraychar.lighting) {
+    if(!spraychar_error && !spraychar.lighting && (final || (grind && !spraychar_lighting_attempted))) {
+        spraychar_lighting_attempted=1;
         char path[128];snprintf(path,sizeof path,"spraychar%02d.bin",model);
         int err=chars_load_lighting(&spraychar,path);
         printf("SPRAY mesh lighting model=%d status=%d\n",model,err);
@@ -916,8 +919,6 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
 
 static const char *lvlpath(char *buf, int n, const char *name, int id, const char *ext)
 { snprintf(buf, n, "%s%d.%s", name, id, ext); return buf; }
-
-#include "grind_city_cache.h"
 
 /* highest surface under (x,z) below ytop (replaces the old heightfield query) */
 static int ground_at(const Collision *c, float x, float z, float ytop, float *g)
@@ -2317,9 +2318,11 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
         runtime_log("CITY_TAGS rival_art=%u mask=%u error=%d\n",art,L->city_tags.mask_index,error);
         if(error){L->campaign_error=8;return;}
     }
-    if(L->final.loaded) {
+    if((L->final.loaded || L->grind_props) && !chars.lighting) {
         int light=chars_load_lighting(&chars,"playerlight.bin");
-        printf("FINAL playable lighting status=%d bytes=%u\n",light,light ? 0:20+chars.h->n_verts*20);
+        printf("STAGE_LIGHT playable stage=%d status=%d bytes=%u\n",L->id,light,light ? 0:20+chars.h->n_verts*20);
+    }
+    if(L->final.loaded) {
         if(finalarena_reset(&L->final))L->hferr=-1;
         if(audio_load_final_attacks()){L->final.error=-11;L->campaign_error=8;}
         if(L->gferr)L->final.progression_error=1;
@@ -2696,15 +2699,9 @@ static void level_load(Level *L, int id, const Mission *m)
     loading_phase="stage";
     {struct mallinfo mi=mallinfo();runtime_log("STAGE_LOAD stage=%d before arena=%u used=%u free=%u top=%u\n",id,(unsigned)mi.arena,(unsigned)mi.uordblks,(unsigned)mi.fordblks,(unsigned)mi.keepcost);}
     unsigned city_vram_bytes;void *city_vram=gfx_stage_texture_memory(&city_vram_bytes);
-    int prepared_city=id==6 && grind_city_cache_ready();
     int gum_tutorial=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M11");
-    L->err = stage_load_mission_city_vram(&L->st,grind_city_path(a,96,id,"jgs",prepared_city),
+    L->err = stage_load_mission_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),
                                             city_vram,city_vram_bytes,gum_tutorial);
-    if(L->err && prepared_city) {
-        stage_free(&L->st);prepared_city=0;
-        L->err=stage_load_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),city_vram,city_vram_bytes);
-    }
-    runtime_log("GRIND_FAR_CITY prepared=%d\n",prepared_city);
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      jgr_loading_poll();
@@ -2732,13 +2729,13 @@ static void level_load(Level *L, int id, const Mission *m)
         loading_end();return;
     }
     if(!L->err) {
-        int source=stage_render_load(&L->st,grind_city_path(a,96,id,"jrs",prepared_city));
+        int source=stage_render_load(&L->st,lvlpath(a,96,"stage",id,"jrs"));
         runtime_log("STAGE_SOURCE stage=%d result=%d near_objects=%u\n",id,source,stage_render_near_objects(&L->st));
         if(id!=4 && source) {
             L->campaign_error=8;runtime_log("CAMPAIGN required renderer metadata unavailable stage=%d error=%d\n",id,source);
             loading_end();return;
         }
-        int visibility=stage_visibility_load(&L->st,grind_city_path(a,96,id,"jvo",prepared_city));
+        int visibility=stage_visibility_load(&L->st,lvlpath(a,96,"stage",id,"jvo"));
         runtime_log("STAGE_VISIBILITY stage=%d result=%d\n",id,visibility);
         int sign_panels=stage_apply_sign_offsets(&L->st);
         runtime_log("SIGN_OFFSETS stage=%d offset=%.3f panels=%d\n",id,STAGE_SIGN_OFFSET,sign_panels);
@@ -3932,7 +3929,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     m_perspective(proj,2.f*atanf(240.f/focal),640.f/480.f,near,far);
                     if(ending.staff_busy){float vp[6];staff_card_viewport(&ending.card,vp);
                         sceGuViewport(2048+(int)((vp[2]-320)*.75f),2048+(int)((vp[3]-240)*(272.f/480.f)),(int)(vp[0]*.75f),(int)(vp[1]*(272.f/480.f)));}
-                    gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);gfx_mode3d();chars_final_lighting(0);chars_environment_view(view);
+                    gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);gfx_mode3d();chars_source_lighting(0);chars_environment_view(view);
                     if(ending.staff_busy){
                         m_mul(clip,proj,view);frustum_planes(clip,planes);
                         if(!L.err){endingplay_draw_sky(&ending,&camera,planes);
@@ -5309,7 +5306,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             /* Intro EVENT/actor/voice banks occupy the same 32-MiB heap.
                Do not pin a failed can-bank load at the intro memory peak:
                load it after the intro releases its temporary resources. */
-            if(!cherr && !sceneplay_resident(&L.scene))bind_spray_character(pl,pchar,L.final.loaded);
+            if(!cherr && !sceneplay_resident(&L.scene))bind_spray_character(pl,pchar,L.final.loaded,L.grind_props);
             if(scene_frozen && L.scene.vm.phase==0x14 && L.scene.transferred && logfd>=0) {
                 char sb[240];int n=snprintf(sb,sizeof sb,"SCENE id=%d phase=%d clock=%.0f vm_error=%d audio_loaded=%d voice_serial=%u voice=%d audio_error=%d transferred=%d\n",
                     L.scene.vm.id,L.scene.vm.phase,L.scene.vm.clock,L.scene.vm.error,L.scene.audio_loaded,L.scene.voice_serial,L.scene.voice_ref,L.scene.audio_error,L.scene.transferred);
@@ -6599,7 +6596,7 @@ render_bench_redraw:
             {const float actor[3]={L.pl.x,L.pl.y,L.pl.z};
              stage_render_view(&L.st,eye,fwd,1.f/proj[0],actor);
              street_props_set_view(L.street_props,eye,fwd,1.f/proj[0]);}
-            stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? savings_probe_city_distance(STAGE_CITY_FORWARD_LIMIT):0.f);
+            stage_draw_distance(&L.st,gamemode && !scene_frozen && !L.demo_on && !recruit_demo_active(&L) ? savings_probe_city_distance(stage_gameplay_forward_limit(L.id)):0.f);
             stage_render_background(&L.st,L.sky.visible);
         }
         ObjectView objects;object_view_setup(&objects,L.id,eye,fwd,1.f/proj[0],1.f);
@@ -6670,7 +6667,8 @@ render_bench_redraw:
         npcs_view_finish();
         FPS_PHASE(FPS_CPU_DRAW+GFX_OTHER);
         if (wire) sceGuDisable(GU_TEXTURE_2D);
-        chars_final_lighting(L.final.loaded);
+        if(L.grind_props)chars_environment_view(view);
+        chars_source_lighting(L.final.loaded);
         if(L.final.loaded && !view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY)){
             /* Final Groove's animated architecture uses the character
                renderer. Reject complete off-view models and batches before
@@ -6826,11 +6824,11 @@ render_bench_redraw:
         if(!scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_ENEMIES))enemycombat_draw(&L.combat,view,planes);
         gfx_profile_section(GFX_ACTORS);
         chars_world_frustum(planes);
-        if (!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS)) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl,0);
+        if (!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS)) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl,0,L.grind_props);
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0;
-            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl,1);
+            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl,1,L.grind_props);
             FPS_PHASE(FPS_CPU_NPC_DRAW);
             gfx_raster_scope(ISO_PEDS);
             if(show_peds)npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);

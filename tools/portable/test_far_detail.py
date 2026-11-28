@@ -45,7 +45,11 @@ class FarDetailTests(unittest.TestCase):
                     vo,io,nv,ni,t,f=struct.unpack_from('<II4H',b,h[8]+k*16)
                     groups.append((nv,ni,t,f,b[h[9]+vo*24:h[9]+(vo+nv)*24],b[h[10]+io*2:h[10]+(io+ni)*2]))
                 payload.append((obj[:4],groups))
-            return payload,b[h[11]:],r,rh
+            textures=[]
+            for i in range(130):
+                width,height,flags,_,palette,pixels=struct.unpack_from('<4H2I',b,h[6]+i*16)
+                textures.append((width,height,flags,b[palette:palette+1024],b[pixels:pixels+width*height]))
+            return payload,textures,r,rh
         a,ta,ra,ha=city(old);b,tb,rb,hb=city(new);self.assertEqual(a,b);self.assertEqual(ta,tb)
         self.assertEqual(ha[1:4],hb[1:4])
         for i in range(ha[3]): # placement, sector, visibility rule, LOD distance, original source identity

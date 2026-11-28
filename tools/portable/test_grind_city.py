@@ -1,4 +1,4 @@
-"""Far-window images change only distant texture bindings, never geometry."""
+"""Grind Square's near and far buildings retain their source window bindings."""
 import os
 from pathlib import Path
 import struct
@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UNIT = r'''
 #include <assert.h>
 #include "portable_stage.c"
+/* Build a legacy package after verifying the production converter below. */
+#include "portable_grind_city.inc"
 typedef struct {float u,v;uint32_t color;float p[3];} GrindCityVertex;
 static void run(void) {
  Stage s={0};s.stage=6;s.final_city=1;s.textures=130;s.ntex=130;
@@ -39,6 +41,12 @@ static void run(void) {
  assert(fwrite(batches,1,sizeof batches,s.sections[1])==sizeof batches);
  assert(fwrite(v,1,sizeof v,s.sections[2])==sizeof v);
  assert(fwrite(indices,1,sizeof indices,s.sections[3])==sizeof indices);
+ FILE *output=tmpfile();assert(output && !finish(&s,output));
+ unsigned char header[80];assert(!grind_city_read(output,header,sizeof header));
+ assert(word(header+4)==130);
+ GrindCityBatch authored[3];assert(!fseek(output,word(header+32),SEEK_SET));
+ assert(fread(authored,sizeof authored,1,output)==1 && !memcmp(authored,batches,sizeof batches));
+ fclose(output);
  assert(!grind_city_prepare(&s));
  GrindCityBatch after[3];GrindCityVertex av[12];unsigned short ai[18];
  assert(!grind_city_read(s.sections[1],after,sizeof after));assert(!grind_city_read(s.sections[2],av,sizeof av));assert(!grind_city_read(s.sections[3],ai,sizeof ai));
@@ -67,7 +75,7 @@ def city(path):
 
 
 class GrindCityTests(unittest.TestCase):
-    def test_far_only_bindings_leave_geometry_and_layers_intact(self):
+    def test_native_windows_keep_their_bindings_even_on_distant_geometry(self):
         with tempfile.TemporaryDirectory(prefix='jgr-grind-city-') as tmp:
             p = Path(tmp); (p/'test.c').write_text(UNIT)
             names = ('portable_stage_pack', 'portable_scratch', 'portable_models', 'portable_disc', 'portable_convert', 'portable_indexed')
@@ -77,28 +85,29 @@ class GrindCityTests(unittest.TestCase):
             subprocess.run([p/'test'], check=True)
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_BEFORE_ASSETS'), 'Before/after assets required')
-    def test_near_art_and_geometry_and_far_triangle_budget(self):
+    def test_original_window_bindings_and_authored_lod_records(self):
         old = city(Path(os.environ['JGR_TEST_BEFORE_ASSETS'])/'stage6.jgs')
         new = city(Path(os.environ['JGR_TEST_ASSETS'])/'stage6.jgs')
         a, ha, oa, ba, ta = old; b, hb, ob, bb, tb = new
-        self.assertEqual(ha[1], 130); self.assertEqual(hb[1], 133)
+        self.assertEqual(ha[1], 133); self.assertEqual(hb[1], 130)
         self.assertEqual(ha[2:4], hb[2:4])
         for i in range(130):
             x = struct.unpack_from('<4H2I', a, ha[6]+16*i)
             y = struct.unpack_from('<4H2I', b, hb[6]+16*i)
             self.assertEqual(x[:4], y[:4]); n = x[0]*x[1]
             self.assertEqual(a[x[4]:x[4]+1024+n], b[y[4]:y[4]+1024+n])
-        far_batches = {i for o in oa if o[6]&2 for i in range(o[4], o[4]+o[5])}
-        self.assertEqual(oa, ob)
-        corrections = rebound = 0
+        near_batches = {i for o in oa if not (o[6]&2) for i in range(o[4], o[4]+o[5])}
+        restored = 0
         for i, (x, y) in enumerate(zip(ba, bb)):
-            self.assertEqual(x[:4], y[:4]); self.assertEqual(ta(i), tb(i))
-            self.assertIn(y[5], (x[5], x[5]&~1))
-            corrections += bool(x[5]&1 and not y[5]&1)
-            if i in far_batches and x[3] and x[4] in (21, 22, 23):
-                self.assertEqual(y[4], 130+x[4]-21); rebound += 1
+            self.assertEqual(x[5], y[5])
+            if i in near_batches:
+                self.assertEqual(ta(i), tb(i))
+            if x[4] in (130, 131, 132):
+                self.assertNotIn(i, near_batches)
+                self.assertEqual(y[4], 21+x[4]-130)
+                restored += 1
             else: self.assertEqual(x[4], y[4])
-        self.assertEqual(corrections, 148); self.assertGreater(rebound, 140)
+        self.assertGreater(restored, 140)
         # Sector memberships, near/far thresholds, and ownership stay exact.
         ar = (Path(os.environ['JGR_TEST_BEFORE_ASSETS'])/'stage6.jrs').read_bytes()
         br = (Path(os.environ['JGR_TEST_ASSETS'])/'stage6.jrs').read_bytes()

@@ -2,7 +2,7 @@
 #include "grind_signs_bounds.c"
 static unsigned cases,work[4],lift_skin[3];
 static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose *pose,
-    int bind,unsigned frame,const float planes[6][4],CharMaterialInstance *instance)
+    int bind,unsigned frame,const float planes[6][4],CharMaterialInstance *instance,const CharLight *lift_light)
 {
     uint64_t expected=0;unsigned triangles=0;
     for(unsigned mode=0;mode<3;mode++) {
@@ -11,8 +11,15 @@ static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose
         chars_material_instance_scope(mode?instance:NULL,frame);
         unsigned before=cpu_skin_vertices;
         for(unsigned pass=0;pass<2;pass++) {
-            if(pose && mode)grind_lift_draw_cached(c,ci,root,pose,frame,instance,pass,copied);
-            else if(pose)chars_draw_material_pose_clipped(c,ci,root,pose,pass,copied);
+            if(pose && mode) {
+                grind_lift_draw_cached(c,ci,root,pose,frame,instance,lift_light,pass,copied);
+                assert(!scene_light[0] && !scene_light[1]);
+            }
+            else if(pose) {
+                chars_scene_lighting(lift_light,NULL);
+                chars_draw_material_pose_clipped(c,ci,root,pose,pass,copied);
+                chars_scene_lighting(NULL,NULL);
+            }
             else if(bind)chars_draw_material_bind_clipped(c,ci,root,pass,copied);
             else chars_draw_material_pass_clipped(c,ci,root,0,frame,pass,copied);
         }
@@ -25,13 +32,56 @@ static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose
 }
 static void finish_instance(CharMaterialInstance *p)
 {unsigned w[4];chars_material_instance_work(p,w);for(unsigned k=0;k<4;k++)work[k]+=w[k];chars_material_instance_free(p);}
+static void check_skater_light(const GrindProps *h,const char *mesh,const char *light,unsigned count)
+{
+    Chars c={0};load(&c,mesh);assert(!chars_load_lighting(&c,light));
+    assert(h->sign_cel.color[0]==0xd7c9e3 && h->sign_cel.color[1]==0);
+    unsigned sides[2]={0};
+    for(unsigned model=0;model<count;model++) {
+        const JgcChar *ch=c.chars+model;assert(ch->nbones && ch->nbones<=CHAR_RENDER_MAX_BONES);
+        float mats[CHAR_RENDER_MAX_BONES][16];
+        for(unsigned reverse=0;reverse<2;reverse++) {
+            for(unsigned k=0;k<ch->nbones;k++){
+                m_ident(mats[k]);if(reverse)mats[k][0]=mats[k][10]=-1.f;
+            }
+            memset(cel_local_valid,0,sizeof cel_local_valid); /* New actor transform, as in draw_posed. */
+            grind_props_skater_lighting(h);
+            assert(scene_light[1]->color[0]==0 && scene_light[1]->color[1]==0xd7c9e3);
+            for(unsigned k=0;k<ch->nbones;k++){
+                const JgcBone *bone=c.bones+ch->bone0+k;
+                for(unsigned i=0;i<bone->nbatch;i++) {
+                    const JgcBatch *b=c.batch+bone->batch0+i;
+                    DrawVert *v=skin_batch(&c,ch,b,mats);
+                    if(b->flags&8 || !b->n_vert || (c.lighting[b->vert_off].flags&3)!=2)continue;
+                    assert(cel_values);
+                    for(unsigned j=0;j<b->n_vert;j++) {
+                        const PlayerLightVertex *original=c.lighting+b->vert_off+j;
+                        const float *n=original->normal;
+                        const float direction=reverse ? -1.f:1.f;
+                        double dot=((double)n[0]*-.49f+(double)n[2]*.41f)*direction-n[1];
+                        assert(v[j].color==original->material);
+                        if(fabs(dot)>1e-6)assert((cel_values[j]>0)==(dot<0));
+                        sides[cel_values[j]>0]++;
+                    }
+                }
+            }
+            grind_props_skater_lighting(NULL);
+            assert(!scene_light[0] && !scene_light[1] && !source_lighting_enabled);
+        }
+    }
+    assert(sides[0] && sides[1]);
+    printf("Grind skater stage light: %u models, %u lit and %u dark vertex uses across two orientations\n",count,sides[1],sides[0]);
+    chars_free_lighting(&c);free(c.base);
+}
 int main(int argc,char **argv)
 {
-    assert(argc==4 && !chars_material_instance_create(0) && !chars_material_instance_create(CHAR_RENDER_MAX_BONES+1));
+    assert(argc==8 && !chars_material_instance_create(0) && !chars_material_instance_create(CHAR_RENDER_MAX_BONES+1));
     allocation_fails=1;assert(!chars_material_instance_create(6));allocation_fails=0;
     GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);load(&h->models,argv[3]);
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);char *slash=strrchr(dir,'/');assert(slash);*slash=0;
     assert(!chdir(dir) && !grind_signs_load(h));grind_signs_restore_light_rgb(h);grind_signs_prepare(h);
+    check_skater_light(h,argv[4],argv[5],16);
+    check_skater_light(h,argv[6],argv[7],1);
     Chars *c=&h->sign_models;chars_merge_material_ordered(c);prepare_render_bounds(c);h->sign_bounds=chars_material_bounds_create(c);assert(h->sign_bounds);
     chars_material_bounds_scope(c,h->sign_bounds);chars_scene_lighting(&h->sign_normal,&h->sign_cel);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
@@ -43,7 +93,7 @@ int main(int argc,char **argv)
                 float root[16],planes[6][4],eye[3],yaw=view*.8f,pitch=sinf(view)*.5f;
                 memcpy(root,h->signs[i].root,sizeof root);if(view==7)root[3]+=20;
                 eye[0]=root[3]-sinf(yaw)*120;eye[1]=root[7]-sinf(pitch)*120;eye[2]=root[11]-cosf(yaw)*120;
-                camera_planes(eye,yaw,pitch,planes);check_instance(c,ci,root,NULL,t->keys,frame,planes,p);
+                camera_planes(eye,yaw,pitch,planes);check_instance(c,ci,root,NULL,t->keys,frame,planes,p,NULL);
             }
         }
         finish_instance(p);
@@ -78,7 +128,7 @@ int main(int argc,char **argv)
                     }
                 }
             }
-            camera_planes(eye,view*1.4f+3.14159265f,0,planes);check_instance(&h->models,lod,root,poses,0,frame,planes,p);
+            camera_planes(eye,view*1.4f+3.14159265f,0,planes);check_instance(&h->models,lod,root,poses,0,frame,planes,p,&h->sign_normal);
         }
     }
     assert(lift_skin[2]<lift_skin[0]/4);printf("Lift cache checks: reference=%u first_pass=%u repeated_pose=%u CPU vertices\n",lift_skin[0],lift_skin[1],lift_skin[2]);

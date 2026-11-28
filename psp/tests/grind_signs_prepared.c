@@ -5,8 +5,9 @@
 #define JGR_TEST_TRIANGLE_STREAM 1
 static unsigned delays,invalidates,publishes,sequence,allocations;
 static int online=1,queue_full,allocation_fails;
+static size_t allocation_limit;
 static void *test_memalign(size_t alignment,size_t bytes)
-{allocations++;return allocation_fails ? NULL:memalign(alignment,bytes);}
+{allocations++;return allocation_fails || (allocation_limit && bytes>allocation_limit) ? NULL:memalign(alignment,bytes);}
 #define memalign test_memalign
 static struct {unsigned ticket;int (*fn)(int);int arg,done,cancel;} jobs[2];
 static void step_queue(void);
@@ -20,6 +21,58 @@ static void sceKernelDcacheWritebackInvalidateRange(void *p,unsigned bytes)
 #undef main
 #include "grind_props.c"
 #include <unistd.h>
+/* GSP2/3 stripped environment materials during preparation. Reproduce
+   that bank only in the desktop cache builder and its compatibility tests. */
+static unsigned grind_signs_simple_displays(GrindProps *h)
+{
+    Chars *c=&h->sign_models;unsigned removed=0;
+    for(unsigned i=0;i<GRIND_SIGN_TYPES;i++) {
+        const GrindSignType *t=h->sign_types+i;
+        for(unsigned lod=0;lod<(t->near_model==t->far_model?1u:2u);lod++) {
+            const JgcChar *ch=c->chars+(lod?t->far_model:t->near_model);
+            for(unsigned k=0;k<ch->nbones;k++) {
+                JgcBone *bone=c->bones+ch->bone0+k;unsigned kept=0;
+                for(unsigned b=0;b<bone->nbatch;b++) {
+                    JgcBatch *batch=c->batch+bone->batch0+b;
+                    if(batch->flags&2048){removed+=batch->n_idx/3;continue;}
+                    unsigned dst=bone->batch0+kept++;
+                    if(c->geometry)c->geometry[dst]=c->geometry[bone->batch0+b];
+                    c->batch[dst]=*batch;
+                }
+                bone->nbatch=kept;
+            }
+        }
+    }
+    if(removed) {
+        /* Keep the directory dense for ordinary material batching too.
+           Vertex/index offsets stay unchanged; no mesh data is copied. */
+        unsigned at=0;
+        for(unsigned k=0;k<c->h->n_bones;k++) {
+            JgcBone *bone=c->bones+k;unsigned first=bone->batch0;bone->batch0=at;
+            for(unsigned b=0;b<bone->nbatch;b++){
+                if(c->geometry)c->geometry[at]=c->geometry[first+b];
+                c->batch[at++]=c->batch[first+b];
+            }
+        }
+        c->h->n_batches=at;
+    }
+    return removed;
+}
+static unsigned grind_signs_binding(const GrindProps *h)
+{
+    unsigned hash=grind_static_source_hash(&h->sign_models,2166136261u);
+    hash=grind_static_hash(hash,h->sign_types,sizeof h->sign_types);
+    hash=grind_static_hash(hash,&h->sign_normal,sizeof h->sign_normal);
+    hash=grind_static_hash(hash,&h->sign_cel,sizeof h->sign_cel);
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++)hash=grind_static_hash(hash,h->signs[i].root,sizeof h->signs[i].root);
+    return hash;
+}
+static int load_legacy_gsp_signs(GrindProps *h)
+{
+    int result=grind_signs_load(h);
+    if(!result)grind_signs_simple_displays(h);
+    return result;
+}
 static void fixture_all_signs(GrindProps *h)
 {
     Zones z={.nzones=81};int members[81];for(unsigned i=0;i<81;i++)members[i]=i;
@@ -102,6 +155,55 @@ int main(int argc,char **argv)
     for(unsigned mode=0;mode<3;mode++)load(&h[mode].sign_models,argv[1]);
     assert(!chdir(directory));for(unsigned mode=0;mode<3;mode++){assert(!grind_signs_load(h+mode));fixture_all_signs(h+mode);}
     for(unsigned mode=0;mode<3;mode++)grind_signs_restore_light_rgb(h+mode);
+    unsigned binding=grind_static_source_hash(&h->sign_models,2166136261u);
+    GrindProps paged={0};allocation_limit=512*1024;
+    assert(!chars_load_sections(&paged.sign_models,argv[1]));allocation_limit=0;
+    assert(paged.sign_models.geometry_pages && !grind_signs_load(&paged));
+    grind_signs_restore_light_rgb(&paged);
+    unsigned paged_binding=grind_static_source_hash(&paged.sign_models,2166136261u);
+    assert(binding==0x2faf0428u && paged_binding==0xa676e048u);
+    Chars *source=&h->sign_models;
+    const JgcChar *ticker=source->chars+12;
+    const unsigned ticker_first=source->bones[ticker->bone0+1].batch0;
+    JgcBatch authored_ticker[8];memcpy(authored_ticker,source->batch+ticker_first,sizeof authored_ticker);
+    for(unsigned mode=0;mode<3;mode++)grind_signs_mark_depth(&h[mode].sign_models,NULL,binding);
+    grind_signs_mark_depth(&paged.sign_models,NULL,paged_binding);
+    static const unsigned char ticker_texture[]={34,34,34,34,10,10,35,35};
+    for(unsigned i=0;i<8;i++){
+        const JgcBatch *b=source->batch+ticker_first+i;
+        assert(b->tex==ticker_texture[i] && !(b->flags&(3u<<12)));
+        unsigned j=0;while(j<8 && authored_ticker[j].vert_off!=b->vert_off)j++;
+        assert(j<8 && (authored_ticker[j].flags>>12)==2);
+        JgcBatch expected=authored_ticker[j];expected.flags&=~(3u<<12);
+        assert(!memcmp(&expected,b,sizeof expected));
+        assert(!memcmp(chars_batch_indices(source,b),
+                       chars_batch_indices(&paged.sign_models,paged.sign_models.batch+ticker_first+i),
+                       b->n_idx*sizeof(unsigned short)));
+    }
+    /* Reference the polygon fields before the PSP destination-alpha
+       adaptation, including the independently tagged depth priorities. */
+    unsigned short *original_flags=malloc(source->h->n_batches*sizeof *original_flags);assert(original_flags);
+    for(unsigned i=0;i<source->h->n_batches;i++)original_flags[i]=source->batch[i].flags;
+    for(unsigned mode=0;mode<3;mode++)grind_signs_prepare_blend(&h[mode].sign_models);
+    grind_signs_prepare_blend(&paged.sign_models);
+    unsigned reflections=0,decals=0;
+    unsigned glows=0;
+    for(unsigned i=0;i<source->h->n_batches;i++){
+        const JgcBatch *b=source->batch+i;
+        unsigned before=original_flags[i],expected=before;
+        if((before&17)==17 && ((before>>5)&7)==4 && ((before>>8)&7)==6){
+            expected=(before&~(7u<<8))|(1u<<8);glows++;
+        }
+        assert(b->flags==expected);
+        assert(!memcmp(b,paged.sign_models.batch+i,sizeof *b));
+        assert(!memcmp(chars_batch_vertices(source,b),chars_batch_vertices(&paged.sign_models,paged.sign_models.batch+i),b->n_vert*source->vert_stride));
+        if(b->flags&2048)reflections+=b->n_idx/3;
+        if(b->flags>>14)decals++;
+    }
+    free(original_flags);
+    assert(reflections==40 && decals && glows==177);
+    printf("Authored sign materials: %u reflective triangles, %u depth-corrected batches across both memory layouts\n",reflections,decals);
+    chars_free(&paged.sign_models);free(paged.sign_keys);
     unsigned lit=grind_signs_prepare(h+1),old=h[1].sign_models.h->n_batches;
     assert(grind_signs_prepare(h+2)==lit);
     unsigned previous=chars_merge_material_batches(&h[1].sign_models);
@@ -176,7 +278,7 @@ int main(int argc,char **argv)
         const GrindSignPlacement *p=h[2].sign_places+i;const GrindSignType *t=h[2].sign_types+p->type;
         float near_eye[3]={p->pos[0],p->pos[1]+249.f,p->pos[2]},far_eye[3]={p->pos[0],p->pos[1]+251.f,p->pos[2]};
         assert(grind_sign_model(t,p,near_eye)==t->near_model);
-        assert(grind_sign_model(t,p,far_eye)==t->far_model);
+        assert(grind_sign_model(t,p,far_eye)==(t->keys?t->near_model:t->far_model));
     }
     {GrindSignType t={.near_model=1,.far_model=2};GrindSignPlacement p={0};
      const float edge[3]={150,200,0};assert(grind_sign_model(&t,&p,edge)==2);}

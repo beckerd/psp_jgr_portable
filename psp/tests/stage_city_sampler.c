@@ -37,7 +37,7 @@ static unsigned check_bank(const char *path,unsigned expected)
 
 int main(int argc,char **argv)
 {
-    static const unsigned expected[]={3794535282u,712745177u,2172855486u,430564677u,1499933693u};
+    static const unsigned expected[]={3794535282u,712745177u,2172855486u,430564677u,0xb3028f87u};
     assert(argc==6);
     for(int i=1;i<argc;i++)check_bank(argv[i],expected[i-1]);
     const char *facade=getenv("JGR_TEST_GRIND_FACADE");

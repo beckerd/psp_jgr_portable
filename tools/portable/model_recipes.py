@@ -203,8 +203,8 @@ def grind_sign_recipe(exe):
     rows = []
     for kind in types:
         motion = word(motion_literals[kind]) if kind in motion_literals else 0
-        # UV signs keep their source clock; these three also have useful
-        # authored far meshes, selected by the PSP's distance adapter.
+        # Preserve the established bank layout including all authored far
+        # meshes. The UV dispatcher selects the detailed model in gameplay.
         for lod in range(2 if motion or kind in (12,17,32) else 1):
             roots, lists = ((0x8c20b37c,0x8c20b40c),(0x8c20b49c,0x8c20b52c))[lod]
             rows.append(f'sign{kind}_{lod}:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:'
@@ -507,7 +507,7 @@ def additional_recipes(tree):
         for lod,(rt,tt) in enumerate(((0x8c20b37c,0x8c20b40c),(0x8c20b49c,0x8c20b52c))):
             root,tl=eu(rt+40),eu(tt+40)
             rows.append(f'lift{lod}:afs/STAGE6/000_st6dat.bin:{tex}:0,0,0,0:rawat:8cb00000:{root:x}:8cc7e208:'
-                        f'texbinding=1,8c010000,8c219698,{tl:x},8c800000,0:lighting=1:cull=none'+(':far-detail=1' if lod else ''))
+                        f'texbinding=1,8c010000,8c219698,{tl:x},8c800000,0:lighting=1:cull=none')
         jobs['grind_lifts.jgc']=recipe(rows,{'motions':1,'texmax':512,'source-material':1,'source-environment':1})
         jobs['grind_signs.jgc']=grind_sign_recipe((dec/'extracted/1ST_READ.BIN').read_bytes())
         for output,dat,tex,roots,motions,names,options in (

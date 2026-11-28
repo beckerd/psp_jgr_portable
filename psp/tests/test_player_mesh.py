@@ -88,6 +88,10 @@ int main(void){
                      'psp/src/pedestrian_me.c','-lm','-o',str(exe)]
             built=subprocess.run(command,cwd=ROOT,capture_output=True,text=True)
             self.assertEqual(built.returncode,0,built.stdout+built.stderr)
-            result=subprocess.run([str(exe),str(Path(assets)/'chars.jgc')],capture_output=True,text=True)
+            bank = Path(assets)
+            args = [str(exe), bank/'chars.jgc', bank/'playerlight.bin']
+            for model in range(16):
+                args.extend([bank/f'spraychar{model:02}.jgc', bank/f'spraychar{model:02}.bin'])
+            result=subprocess.run(args,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             print(result.stdout,end='')

@@ -464,9 +464,44 @@ class GrindFarAssetsTests(unittest.TestCase):
             jrs=cache/'stage6.jrs';original=jrs.read_bytes();bad=bytearray(original);bad[28]^=1;jrs.write_bytes(bad);check(1);jrs.write_bytes(original)
             jrs.write_bytes(original[:-1]);check(1);jrs.write_bytes(original)
             # Desktop verification hashes on the computer, before publishing.
-            manifest=b'synthetic manifest';bad=bytearray(seal);struct.pack_into('<I',bad,8,zlib.crc32(manifest));ready.write_bytes(bad)
+            manifest=b'synthetic manifest';bad=bytearray(seal[:32]);struct.pack_into('<2I',bad,4,1,zlib.crc32(manifest));ready.write_bytes(bad)
             self.assertEqual(len(deploy.prepared_city_files(cache,manifest)),5)
             bad=bytearray(original);bad[-1]^=1;jrs.write_bytes(bad)
             with self.assertRaisesRegex(ValueError,'checksum'):deploy.prepared_city_files(cache,manifest)
+            jrs.write_bytes(original)
+            rows=[dict(path=name,bytes=100+i,crc32=i) for i,name in enumerate(city.GRIND_CITY_FILES)]
+            manifest=city.asset_manifest(rows)
+            crcs=[zlib.crc32((cache/name).read_bytes()) for name in city.GRIND_CITY_FILES]
+            scoped=bytearray(seal[:32])+struct.pack('<4I',*crcs)
+            struct.pack_into('<2I',scoped,4,2,city.grind_city_input_crc32(manifest))
+            ready.write_bytes(scoped)
+            unrelated=dict(path='music.bin',bytes=1,crc32=123)
+            self.assertEqual(len(deploy.prepared_city_files(cache,city.asset_manifest(rows+[unrelated]))),5)
+            for i in range(len(rows)):
+                changed=list(rows);changed[i]=dict(changed[i],crc32=456)
+                with self.assertRaisesRegex(ValueError,'another asset pack'):
+                    deploy.prepared_city_files(cache,city.asset_manifest(changed))
+            with self.assertRaisesRegex(ValueError,'another asset pack'):
+                deploy.prepared_city_files(cache,city.asset_manifest(rows[1:]))
+
+            # Existing handheld installations can retain the released city
+            # across changes elsewhere in the pack. A same-sized payload
+            # change in any of those four legacy files must disable it.
+            if struct.unpack_from('<I',seal,28)[0]==0xa761fbbb:
+                legacy=bytearray(seal[:32]);struct.pack_into('<2I',legacy,4,1,0x1c5625d0)
+                ready.write_bytes(legacy);check(0)
+                real_manifest=city.asset_manifest(json.loads((root/'tools/portable/asset_catalog.json').read_text())['files'])
+                (cache/'report.json').unlink()
+                upgraded=deploy.prepared_city_files(cache,real_manifest)['ready.bin']
+                self.assertEqual(len(upgraded),48)
+                for receipt in (legacy,upgraded):
+                    ready.write_bytes(receipt);check(0)
+                    for name in city.GRIND_CITY_FILES:
+                        path=cache/name;data=path.read_bytes()
+                        path.write_bytes(data[:-1]+bytes([data[-1]^1]))
+                        check(1)
+                        with self.assertRaisesRegex(ValueError,'checksum'):deploy.prepared_city_files(cache,real_manifest)
+                        path.write_bytes(data)
+                ready.write_bytes(upgraded[:-1]);check(1)
 
 if __name__=='__main__':unittest.main()

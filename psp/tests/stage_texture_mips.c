@@ -159,6 +159,8 @@ int main(int argc,char **argv)
         int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
         assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,tutorial},argv[arg]));sceIoClose(fd);
         assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
+        assert(stage_mips.grind_window_bank==(mh[1]==0xb5fff677u));
+        stage_texture_state();
         stage_palette_prepare(&s);unsigned resident=0,packed=0;
         assert(texture_bytes<=capacity);
         if(pass==2 || pass==3) {
@@ -186,6 +188,7 @@ int main(int argc,char **argv)
             bind_tex(&s,(int)i);assert(gu.texmode==(p->packed4==2 ? GU_PSM_8888:p->packed4==1 ? GU_PSM_T4:GU_PSM_T8));assert(gu.maxmips==(slot ? p->levels:0));
             assert(gu.texture==texture_address(&s,t,t->off_pix));assert(gu.texstride==(int)texture_stride(&s,i));
             if(slot) {
+                assert(gu.levelbias==(stage_mips.grind_window_bank && i==52 ? -.8125f:0.f));
                 const StageMipRecord *r=(const void *)(m+mh[5]+32*(slot-1));assert(r->texture==i);
                 unsigned offset=p->palette_bytes+stage_texture_image_bytes(t->w,t->h,p->packed4);
                 for(unsigned l=1;l<=p->levels;l++) {

@@ -2406,7 +2406,7 @@
     "grind_lifts.jgc": {
       "specs": [
         "lift0:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cc025f4:8cc7e208:texbinding=1,8c010000,8c219698,8c218840,8c800000,0:lighting=1:cull=none",
-        "lift1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe5040:8cc7e208:texbinding=1,8c010000,8c219698,8c217b78,8c800000,0:lighting=1:cull=none:far-detail=1"
+        "lift1:afs/STAGE6/000_st6dat.bin:afs/STAGE6/001_st6txr.bin:0,0,0,0:rawat:8cb00000:8cbe5040:8cc7e208:texbinding=1,8c010000,8c219698,8c217b78,8c800000,0:lighting=1:cull=none"
       ],
       "options": {
         "motions": 1,

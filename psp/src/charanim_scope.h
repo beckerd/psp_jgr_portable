@@ -12,6 +12,8 @@ int chars_load_rows(Chars *,const char *path,unsigned model_mask);
 /* Camera-space normal light for PVR intensity-coloured HUD meshes.
    Use PSP view coordinates and close the scope with NULL. */
 void chars_hud_normal_lighting(const CharLight *light);
+/* An actor owns its held Grind Square cel sample across render frames. */
+void chars_grind_body_actor(const void *actor);
 /* One GU state setup for a run of draws from one bank (the pedestrian loop). */
 void chars_actor_scope_begin(const Chars *bank);
 void chars_actor_scope_end(void);

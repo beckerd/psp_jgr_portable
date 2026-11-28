@@ -28,7 +28,7 @@ class GarageRenderListTests(unittest.TestCase):
 #include <string.h>
 #define __PSP__ 1
 #include "garage_render_list.h"
-enum { GU_DIRECT, HANG_GE_WAIT, GE_PACKET_FINAL=8, draw_size=70000 };
+enum { GU_DIRECT, HANG_GE_WAIT, GE_PACKET_FINAL=8, GE_PACKET_GRIND_BODY=1024, draw_size=70000 };
 static unsigned char dlist[300000];
 static unsigned list_capacity=sizeof dlist, used, finished, fenced, copied, splits;
 static int owner;
@@ -54,7 +54,7 @@ static void sceGuStart(int kind,void *list)
 {
     assert(kind==GU_DIRECT && list==dlist && fenced);
     assert(!ge_packets[511].bank);
-    assert(ge_packets[0].bank==&owner && ge_packets[1].bank==&owner);
+    assert(ge_packets[0].bank==&owner && ge_packets[1].bank==&owner && ge_packets[2].bank==&owner);
     finished=fenced=used=0;
     splits++;
 }
@@ -71,6 +71,7 @@ int main(void)
     ge_packets[0].pages=1;
     ge_packets[0].bank=ge_packets[1].bank=&owner;
     ge_packets[1].flags=GE_PACKET_FINAL;
+    ge_packets[2].bank=&owner;ge_packets[2].flags=GE_PACKET_GRIND_BODY;
     for(unsigned draw=1;draw<=12;draw++){
         garage_list_batch(100,210,draw%2);
         assert(used+draw_size+8<=list_capacity);

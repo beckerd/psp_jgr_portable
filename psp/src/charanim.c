@@ -1,5 +1,6 @@
 #include "diagnostics.h"
 #include "gfx.h"
+#include "ge_projection.h"
 #include "garage_render_list.h"
 #include "kogane_window_mesh.h"
 #include <pspkernel.h>
@@ -100,6 +101,8 @@ void chars_final_admission_retry_mode(int enabled){(void)enabled;}
 #endif
 static unsigned ge_skin_batches,ge_skin_vertices,cpu_skin_batches,cpu_skin_vertices;
 static int player_mesh_enabled=1,player_mesh_scope;
+static const void *grind_body_actor;
+void chars_grind_body_actor(const void *actor){grind_body_actor=actor;}
 static unsigned player_mesh_work[4];
 void chars_player_mesh_mode(int enabled){player_mesh_enabled=!!enabled;}
 void chars_player_mesh_scope(int active){player_mesh_scope=!!active;}
@@ -120,17 +123,21 @@ typedef struct {
     unsigned short bones[8];
     /* nbones is bounded by CHAR_RENDER_MAX_BONES on every render path.
        Preserve the full byte used by the cel packet's cut counter. */
-    unsigned nbones:14,count:8,flags:10;
+    unsigned nbones:13,count:8,flags:11;
     unsigned short page,pages; /* zero pages: transient live-list storage */
     union {
         const unsigned short *indices;
         const void *tint_source;
+        const void *light_actor;
     };
-    unsigned end; /* exclusive source batch index; zero for a single batch */
+    union {
+        unsigned end; /* exclusive source batch index, zero for one batch */
+        unsigned light_frame;
+    };
     unsigned short nvert,nidx;
     unsigned short source_nvert,source_nidx;
 } GePacket;
-enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128,GE_PACKET_RUNS=256,GE_PACKET_TINT=512 };
+enum { GE_PACKET_PED=1,GE_PACKET_STRIP=2,GE_PACKET_NATIVE=4,GE_PACKET_FINAL=8,GE_PACKET_FINAL_UNLIT=16,GE_PACKET_FINAL_NORMAL=32,GE_PACKET_FINAL_CEL=64,GE_PACKET_ACTOR_INDICES=128,GE_PACKET_RUNS=256,GE_PACKET_TINT=512,GE_PACKET_GRIND_BODY=1024 };
 static CharFinalVertexProfile final_vertex_profile;
 static int final_vertex_enabled=1;
 void chars_final_vertex_mode(int enabled){final_vertex_enabled=!!enabled;}
@@ -186,10 +193,11 @@ static GePacket *packet_slot_type(const Chars *c,const JgcBatch *b,unsigned nbon
     if(c->indexed_prepare){key=final_packet_hash(c,b);ways=8;}
     else {key=((size_t)c>>4)^((size_t)b>>4);key^=key>>9;key^=grouped ? 0x6d:0;key^=compact ? 0x39:0;ways=4;}
     if(type)key^=type==GE_PACKET_TINT ? 0xa9:0x57;
+    if(type==GE_PACKET_GRIND_BODY)key^=(uintptr_t)grind_body_actor>>4;
     GePacket *set=ge_packets+((key&(512u/ways-1u))*ways),*victim=NULL;
     for(unsigned i=0;i<ways;i++) {
         GePacket *p=set+i;
-        if(!(p->flags&GE_PACKET_FINAL) && (p->flags&(GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT))==type && p->bank==c && p->batch==b && p->nbones==nbones && !!p->end==grouped && !!(p->flags&GE_PACKET_PED)==compact)return p;
+        if(!(p->flags&GE_PACKET_FINAL) && (p->flags&(GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT|GE_PACKET_GRIND_BODY))==type && p->bank==c && p->batch==b && p->nbones==nbones && (type==GE_PACKET_GRIND_BODY ? p->light_actor==grind_body_actor:!!p->end==grouped) && !!(p->flags&GE_PACKET_PED)==compact)return p;
         if(!p->bank)victim=p;
     }
     if(victim || type==GE_PACKET_TINT)return victim;
@@ -325,9 +333,9 @@ static unsigned render_frame_serial;
 unsigned chars_frame_serial(void){return render_frame_serial;}
 void chars_forget_list_packets(void)
 {
-    /* Final's zero-page entries remember immutable no-normal classification;
-       all other zero-page GE packets refer to transient direct-list storage. */
-    for(unsigned i=0;i<512;i++)if(!ge_packets[i].pages && !(ge_packets[i].flags&GE_PACKET_FINAL))ge_packets[i].bank=NULL;
+    /* Final and Grind keep mesh classifications in zero-page entries.
+       Other zero-page entries refer to the old direct list. */
+    for(unsigned i=0;i<512;i++)if(!ge_packets[i].pages && !(ge_packets[i].flags&(GE_PACKET_FINAL|GE_PACKET_GRIND_BODY)))ge_packets[i].bank=NULL;
 }
 void chars_frame_begin(void)
 {
@@ -364,7 +372,12 @@ void chars_skin_profile(unsigned out[4])
 }
 
 void chars_free_lighting(Chars *c)
-{free(c->lighting_image);c->lighting_image=NULL;c->lighting=NULL;}
+{
+    if(c->lighting)for(unsigned i=0;i<512;i++) {
+        if(ge_packets[i].bank==c && ge_packets[i].flags==GE_PACKET_GRIND_BODY)ge_packets[i].bank=NULL;
+    }
+    free(c->lighting_image);c->lighting_image=NULL;c->lighting=NULL;
+}
 int chars_load_lighting(Chars *c,const char *path)
 {
     if(!c->h || c->geometry || c->vert_stride!=28 || c->h->n_verts>100000)return -1;
@@ -812,7 +825,7 @@ static float cel_boundary_value(unsigned index)
     return exact_cel_value(index);
 #endif
 }
-void chars_final_lighting(int enabled){source_lighting_enabled=enabled;}
+void chars_source_lighting(int enabled){source_lighting_enabled=enabled;}
 void chars_hud_normal_lighting(const CharLight *light){hud_normal_light=light;}
 void chars_spray_hud_lighting(int enabled)
 {
@@ -1208,12 +1221,14 @@ static unsigned char *tinted_packet_vertices(const Chars *c,const JgcBatch *b,co
     return out;
 }
 #endif
+#include "grind_body_ge.inc"
 static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)
 {
 #if CHAR_GE_SKINNING
 #if JGR_FINAL_GE_NORMAL
     if(!capture && !limit && final_ge_normal_draw(c,ch,b,mats,palette))return 1;
 #endif
+    if(!capture && !limit && grind_body_draw(c,ch,b,mats,palette))return 1;
     int final_unlit=final_indexed_ge_unlit(c,b);
     if(c->vert_stride<28 || !b->n_vert || background_planes || material_planes ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || (b->flags&2048) ||
@@ -1233,7 +1248,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
        not. Bone slots retain only THIS actor's current pose; a new actor
        always starts with an empty palette cache. */
     GePacket *cached=packet_slot(c,b,ch->nbones,grouped,compact);
-    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL|GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
+    if(cached && !(cached->flags&(GE_PACKET_FINAL|GE_PACKET_FINAL_NORMAL|GE_PACKET_FINAL_CEL|GE_PACKET_ACTOR_INDICES|GE_PACKET_TINT|GE_PACKET_GRIND_BODY)) && cached->bank==c && cached->batch==b && cached->nbones==ch->nbones && !!cached->end==grouped && !!(cached->flags&GE_PACKET_PED)==compact && !!(cached->flags&GE_PACKET_FINAL_UNLIT)==final_unlit) {
         count=cached->count;vertices=cached->vertices;
         if(grouped)end=cached->end;
         nvert=cached->nvert;nidx=cached->nidx;indices=cached->indices;flags=cached->flags;
@@ -2370,6 +2385,18 @@ int chars_material_pass_present(Chars *c,int ci,int pass)
     if(!c || !c->h || (unsigned)ci>=c->h->n_chars || (unsigned)pass>1)return 0;
     return material_plan_has_pass(c,(unsigned)ci,2,(unsigned)pass,draw_plan_get(c,(unsigned)ci,2));
 }
+/* JGC uses bits 0..13. The two upper bits are reserved for verified
+   translucent foreground layers, tagged once when the Grind bank loads. */
+enum { MATERIAL_DECAL=1u<<14, MATERIAL_CLOSE_DECAL=2u<<14 };
+static void material_decal_depth(unsigned flags,unsigned *current)
+{
+    unsigned priority=flags&(MATERIAL_DECAL|MATERIAL_CLOSE_DECAL);
+    if(priority!=*current){
+        unsigned offset=priority==MATERIAL_CLOSE_DECAL ? 8:GE_DECAL_DEPTH_BIAS;
+        sceGuDepthOffset(priority ? offset:0);
+        *current=priority;
+    }
+}
 void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map,int only_pass)
 {
     if ((unsigned)ci>=c->h->n_chars || alpha<=0.f || only_pass < -1 || only_pass > 1) return;
@@ -2426,7 +2453,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     /* State is owned only by this synchronous material traversal. The
        skin/clip emitters change matrices and lighting, not these fields. */
     int blend_state=-2,depth_state=-1,texture_state=-1,cull_state=-1,front_set=0,external_bound=0;
-    int source_tex=-1;
+    int source_tex=-1;unsigned decal_priority=0;
     /* PVR submits opaque geometry before its translucent list, regardless
        of hierarchy order. This applies to rooms as well as HUD masks:
        garage walls must not overwrite the already-drawn chain-link alpha. */
@@ -2460,6 +2487,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
             {FPS_RENDER_DETAIL(material_detail,FPS_RENDER_HOUSE_MATERIAL);
             garage_list_batch(b->n_vert,b->n_idx,material_planes!=NULL);
             if (transparent) {
+                material_decal_depth(b->flags,&decal_priority);
                 static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
                     GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
                 unsigned src=(b->flags&16) ? (b->flags>>5)&7 : 4;
@@ -2549,6 +2577,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     material_cache_readonly=saved_readonly;
     material_clip_mask=63;
     if(material_uv_texture>=0)sceGuTexOffset(0.f,0.f);
+    if(decal_priority)sceGuDepthOffset(0);
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();
 }
 void chars_draw_material(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map)

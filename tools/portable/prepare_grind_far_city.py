@@ -5,7 +5,7 @@ Combine backed windows within each authored record. Bake distant opaque city
 blocks into shaded geometry and retain patterned materials on landmarks. Ship
 only sampled composite pages, with prepared mips down to eight pixels.
 """
-import argparse,json,struct,subprocess,sys,hashlib,re,copy
+import argparse,json,struct,subprocess,sys,hashlib,re,copy,zlib
 from collections import defaultdict
 from bisect import bisect_right
 from pathlib import Path
@@ -17,6 +17,7 @@ from grind_window_shading import bake_window_backings
 from grind_opaque_materials import bake_building_materials
 from grind_opaque_shells import simplify_opaque_shells
 from prepare_grind_far_signs import texture_bank,attrs
+from package import GRIND_CITY_FILES, asset_manifest, checksums, grind_city_input_crc32
 H=struct.Struct('<4s11I6f');O=struct.Struct('<4f4I');B=struct.Struct('<2I4H');V=struct.Struct('<2fI3f')
 
 def fnv(data,key=2166136261):
@@ -310,9 +311,16 @@ def main():
         result=subprocess.run([str(derived.DerivedTests.exe),'unused',str(dest),'6','visibility'],capture_output=True,check=True);dest.with_suffix('.jvo').write_bytes(result.stdout)
     finally:derived.DerivedTests.tearDownClass()
     for i,page in enumerate(pages):page.save(args.out/f'facade-{i}.png')
-    identity=Path(__file__).resolve().parents[2]/'psp/src/portable_asset_identity.h';manifest=int(re.search(r'JGR_ASSET_MANIFEST_CRC32 0x([0-9a-f]+)',identity.read_text())[1],16)
-    sizes=[dest.with_suffix('.'+ext).stat().st_size for ext in ('jgs','jrs','jvo','jgm')]
-    seal=struct.pack('<8I',int.from_bytes(b'GFC1','little'),1,manifest,*sizes,struct.unpack_from('<I',result.stdout,12)[0]);(args.out/'ready.bin').write_bytes(seal)
+    source_rows=[]
+    for name in GRIND_CITY_FILES:
+        size,_,crc=checksums(args.assets/name)
+        source_rows.append(dict(path=name,bytes=size,crc32=crc))
+    source_key=grind_city_input_crc32(asset_manifest(source_rows))
+    sizes=[(args.out/name).stat().st_size for name in GRIND_CITY_FILES]
+    output_crcs=[zlib.crc32((args.out/name).read_bytes()) for name in GRIND_CITY_FILES]
+    seal=struct.pack('<12I',int.from_bytes(b'GFC1','little'),2,source_key,*sizes,
+                     struct.unpack_from('<I',result.stdout,12)[0],*output_crcs)
+    (args.out/'ready.bin').write_bytes(seal)
     report['visibility_key']=hex(struct.unpack_from('<I',result.stdout,12)[0]);report['files']={f.name:dict(bytes=f.stat().st_size,sha256=hashlib.sha256(f.read_bytes()).hexdigest()) for f in args.out.glob('stage6.*')}
     key=fnv(city[:H.unpack_from(city)[9]])
     usage='/* Prepared facade residency: original measured weights plus area-share estimates. */\n'

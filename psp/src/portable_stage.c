@@ -318,12 +318,6 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  if(s->fixed_light_enabled){o.light=1;o.baked_light=&s->fixed_light;o.scaled_light_normals=1;o.global_light_rgb=1;}
  if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.post_matrix=s->post;}
  if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;
- /* Only the far street-detail bank in Grind Square. The two authored
-    reduced source props (4/5), near meshes and building LODs stay exact. */
- if(s->final_city && s->stage==6 && s->object_flags==2 && s->record && s->record<=s->nowners){
-  const Placement *p=&s->owners[s->record-1].place;
-  if(p->category==2 && p->pid!=4 && p->pid!=5)o.far_mesh_error=4.;
- }
  if(s->city==4){o.light=0;o.source_material=1;o.baked_light=NULL;}
  double lm[16];if(s->lighting){jgr_model_multiply(lm,s->lighting,matrix);o.light_matrix=lm;}
  unsigned first=s->batches;s->npoints=0;
@@ -391,12 +385,10 @@ static int stream(FILE *from,FILE *to)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;size_t n;while((n=fread(b,1,sizeof b,from)))if(fwrite(b,1,n,to)!=n)return -1;return ferror(from)?-1:0;}
 static int stream_bytes(FILE *from,FILE *to,unsigned count)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;while(count){unsigned n=count<sizeof b?count:sizeof b;if(fread(b,1,n,from)!=n||fwrite(b,1,n,to)!=n)return -1;count-=n;}return 0;}
-#include "portable_grind_city.inc"
 static int finish(Stage *s,FILE *out)
 {
  jgr_stage_stats_phase(JGR_STAGE_PHASE_TEXTURE);
  for(unsigned i=0;i<=s->ntex;i++)if(s->used[i]&&s->remap[i]==0xffff&&write_texture(s,i))return -1;
- if(grind_city_prepare(s))return -1;
  jgr_stage_stats_phase(JGR_STAGE_PHASE_ASSEMBLY);
  unsigned sizes[6]={s->textures*16,s->objects*32,s->batches*16,s->vertices*24,s->indices*2,0};uint32_t offsets_[6];unsigned cursor=80;
  for(unsigned i=0;i<6;i++){offsets_[i]=cursor;if(sizes[i]>0x70000000-cursor)return -1;cursor=(cursor+sizes[i]+15)&~15u;}

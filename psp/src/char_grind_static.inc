@@ -8,20 +8,23 @@ void grind_static_me_totals(unsigned out[8]){memcpy(out,grind_me_work,sizeof gri
 #define GRIND_STAT(statement) ((void)0)
 void grind_static_me_totals(unsigned out[8]){memset(out,0,8*sizeof *out);}
 #endif
-/* Fixed placement, exact default-light renderer. The existing pinned cache
-   owns the vertices; pose revision and bank/batch/instance identify them.
-   Keep the original float lighting constants, including unlit materials. */
+/* The stage normal light is constant in all sectors. Cache each lift
+   separately because the two placements have opposite rotations. */
 void grind_lift_draw_cached(Chars *c,unsigned model,const float *root,const CharPose *pose,unsigned revision,
-                            CharMaterialInstance *instance,int pass,const float planes[6][4])
+                            CharMaterialInstance *instance,const CharLight *light,int pass,const float planes[6][4])
 {
     const void *saved_instance=material_cache_instance;unsigned saved_revision=material_cache_revision;
-    int saved_default=material_cache_default_light;
-    if(instance && !scene_light[0] && !scene_light[1]) {
+    const CharLight *saved_normal=scene_light[0],*saved_cel=scene_light[1];
+    int saved_lift=material_cache_lift;
+    chars_scene_lighting(light,NULL);
+    if(instance) {
         if(instance->valid && memcmp(instance->root,root,64))forget_material_cache(c);
-        material_cache_default_light=1;chars_material_cache_scope(instance,(revision<<1)|!!source_lighting_enabled);
+        material_cache_lift=1;
     }
+    chars_material_cache_scope(instance,revision);
     chars_draw_material_pose_clipped(c,model,root,pose,pass,planes);
-    material_cache_default_light=saved_default;chars_material_cache_scope(saved_instance,saved_revision);
+    material_cache_lift=saved_lift;chars_material_cache_scope(saved_instance,saved_revision);
+    chars_scene_lighting(saved_normal,saved_cel);
 }
 typedef struct {SkinVert vertex;float normal[3];} GrindStaticSource;
 typedef struct {unsigned model,pass[3],update,count,frame;float center[3],extent[3];} GrindStaticSlot;
@@ -33,15 +36,218 @@ typedef struct {
 } GrindStaticHeader;
 struct GrindStatic {void *image;GrindStaticHeader *h;GrindStaticSlot *slots;GrindStaticDraw *draws;
     GrindStaticUpdate *updates;DrawVert *vertices;unsigned short *indices;unsigned updates_done,vertices_done;
-    JgcTex *textures;unsigned texture_count;
+    JgcTex *textures;unsigned texture_count,wall_panels_recessed;
     unsigned bones[62][2],work[62];};
 unsigned grind_static_hash(unsigned h,const void *data,unsigned size)
 {const unsigned char *p=data;for(unsigned i=0;i<size;i++)h=(h^p[i])*16777619u;return h;}
 unsigned grind_static_source_hash(const Chars *c,unsigned h)
 {
+    if(!c->verts && !c->geometry_pages)return 0;
+    if(c->geometry_pages){
+        /* Under fragmentation vertices and indices live in separate
+           per-batch pages. Fingerprint the actual live draw streams. */
+        h=grind_static_hash(h,c->base,c->h->off_verts);
+        for(unsigned i=0;i<c->h->n_batches;i++){
+            const JgcBatch *b=c->batch+i;
+            h=grind_static_hash(h,chars_batch_vertices(c,b),b->n_vert*c->vert_stride);
+            h=grind_static_hash(h,chars_batch_indices(c,b),b->n_idx*2u);
+        }
+        h=grind_static_hash(h,c->tex,c->h->n_tex*sizeof *c->tex);
+        return grind_static_hash(h,c->motion_data,c->h->off_pix-c->h->off_motions);
+    }
     const unsigned at[5]={0,c->h->off_verts,c->h->off_idx,c->h->off_motions,c->h->off_pix};
     for(unsigned i=0;i<4;i++)h=grind_static_hash(h,chars_data(c,at[i]),at[i+1]-at[i]);
     return h;
+}
+/* Each listed (model, texture) covers a shallow, same-facing opaque
+   backing across all its placements and supported animation frames.
+   Three near LODs need extra depth priority at oblique angles. */
+static unsigned grind_sign_depth_tag(unsigned model,unsigned tex)
+{
+    switch(model){
+    case 0: case 1: case 2: case 3: case 25: case 26:
+        return tex==14 ? MATERIAL_DECAL:0;
+    case 4: case 5:
+        return tex==13 ? MATERIAL_DECAL:0;
+    case 6: case 7:
+        if(tex==13 || tex==22 || tex==28 || tex==30)
+            return model==6 ? MATERIAL_CLOSE_DECAL:MATERIAL_DECAL;
+        return 0;
+    case 10:
+        return tex==33 ? MATERIAL_CLOSE_DECAL:0;
+    case 11: case 13: case 14: case 15: case 16:
+        return tex==33 ? MATERIAL_DECAL:0;
+    case 19: case 20:
+        return tex==17 ? MATERIAL_DECAL:0;
+    case 31: case 32:
+        return tex==22 || tex==33 ? MATERIAL_DECAL:0;
+    case 37:
+        return tex==22 ? MATERIAL_CLOSE_DECAL:0;
+    case 38:
+        return tex==22 ? MATERIAL_DECAL:0;
+    default: return 0;
+    }
+}
+/* These two highlight quads are congruent with the same rigid backing.
+   Their four corners occur in the same order. Giving all three the exact
+   same XYZ removes GE depth interpolation differences at grazing angles. */
+static const struct {unsigned short slot,art,backing;} grind_sign_panels[]={
+    {4,700,646}, {5,851,814}, {20,3519,3465}, {21,3670,3633},
+    {26,4196,4142}, {27,4347,4310}, {50,7018,6964}, {51,7169,7132}
+};
+static void grind_sign_source_panels(Chars *c)
+{
+    static const unsigned short starts[][3]={{1466,1500,1504},{1634,1659,1663}};
+    for(unsigned i=0;i<2;i++){
+        unsigned char *corners[3]={0};
+        for(unsigned b=0;b<c->h->n_batches;b++){
+            const JgcBatch *batch=c->batch+b;
+            for(unsigned j=0;j<3;j++)if(starts[i][j]>=batch->vert_off &&
+                starts[i][j]-batch->vert_off+4<=batch->n_vert){
+                corners[j]=chars_batch_vertices(c,batch)+(starts[i][j]-batch->vert_off)*c->vert_stride;
+            }
+        }
+        if(!corners[0] || !corners[1] || !corners[2])continue;
+        for(unsigned j=1;j<3;j++){
+            for(unsigned k=0;k<4;k++){
+                SkinVert *v=(void *)(corners[j]+k*c->vert_stride);
+                const SkinVert *back=(const void *)(corners[0]+k*c->vert_stride);
+                memcpy(&v->x,&back->x,3*sizeof(float));v->bone=back->bone;
+            }
+            sceKernelDcacheWritebackRange(corners[j],4*c->vert_stride);
+        }
+    }
+}
+static void grind_sign_refresh_owners(Chars *c)
+{
+    /* The backing owner already encloses these exact points. Its saved
+       radius remains conservative. Membership must reflect the new owner
+       even if the subsequent optional material merge cannot allocate. */
+    if(c->batch_owner_offsets){
+        owner_storage_bytes-=c->batch_owner_bytes;free(c->batch_owner_offsets);
+        c->batch_owner_offsets=NULL;c->batch_owner_bytes=0;prepare_batch_owners(c);
+    }
+}
+static void grind_sign_world_panels(GrindStatic *p)
+{
+    for(unsigned i=0;i<sizeof grind_sign_panels/sizeof *grind_sign_panels;i++){
+        const unsigned art=grind_sign_panels[i].art,back=grind_sign_panels[i].backing;
+        const GrindStaticSlot *slot=p->slots+grind_sign_panels[i].slot;
+        for(unsigned k=0;k<8;k++)
+            memcpy(&p->vertices[art+k].x,&p->vertices[back+k%4].x,3*sizeof(float));
+        sceKernelDcacheWritebackRange(p->vertices+art,8*sizeof *p->vertices);
+        /* The slot already includes the backing. Expand just the draw
+           bounds that contain the shifted corners (maximum shift .059). */
+        for(unsigned j=slot->pass[1];j<slot->pass[2];j++){
+            GrindStaticDraw *d=p->draws+j;
+            unsigned start=d->batch.vert_off,end=start+d->batch.n_vert;
+            for(unsigned k=art;k<art+8;k++)if(k>=start && k<end)
+                for(unsigned a=0;a<3;a++)d->extent[a]=fmaxf(d->extent[a],fabsf((&p->vertices[k].x)[a]-d->center[a])+.001f);
+        }
+    }
+}
+/* Two quads of the type-21 far sign are affixed behind the exterior wall.
+   All four triangles are covered by both city LODs. Give their existing
+   recess another 1.5 model units so the GE resolves the wall in front.
+   Keep the art drawable when only the sign's task is visible. */
+static void grind_sign_recess_source(Chars *c,const JgcBatch *b)
+{
+    if(b->n_vert!=4 || (b->vert_off!=2879 && b->vert_off!=2995))return;
+    unsigned char *v=chars_batch_vertices(c,b);
+    /* The two authored planes are near x=5 and x=0. Retain each corner's
+       original rounding, and leave an already recessed bank alone. */
+    if(((SkinVert *)v)->x < (b->vert_off==2879 ? 4.25f:-.75f))return;
+    for(unsigned i=0;i<4;i++)((SkinVert *)(v+i*c->vert_stride))->x-=1.5f;
+    sceKernelDcacheWritebackRange(v,4*c->vert_stride);
+}
+static void grind_sign_recess_world(GrindStatic *p)
+{
+    if(p->wall_panels_recessed)return;
+    GrindStaticSlot *slot=p->slots+17;
+    static const unsigned starts[]={2533,2557};
+    for(unsigned j=0;j<2;j++){
+        unsigned first=starts[j];
+        for(unsigned i=first;i<first+4;i++){
+            DrawVert *v=p->vertices+i;
+            /* The baked placement's static transform of local (-1.5,0,0). */
+            v->x-=1.2772522f;v->z-=.3661499f;
+            for(unsigned axis=0;axis<3;axis++)
+                slot->extent[axis]=fmaxf(slot->extent[axis],fabsf((&v->x)[axis]-slot->center[axis])+.001f);
+            for(unsigned k=slot->pass[1];k<slot->pass[2];k++){
+                GrindStaticDraw *draw=p->draws+k;
+                if(i<draw->batch.vert_off || i-draw->batch.vert_off>=draw->batch.n_vert)continue;
+                for(unsigned axis=0;axis<3;axis++)
+                    draw->extent[axis]=fmaxf(draw->extent[axis],fabsf((&v->x)[axis]-draw->center[axis])+.001f);
+            }
+        }
+        sceKernelDcacheWritebackRange(p->vertices+first,4*sizeof *p->vertices);
+    }
+    p->wall_panels_recessed=1;
+}
+static void grind_sign_prepare_ticker(Chars *c)
+{
+    /* The type-19 ticker uses 0c9f1c -> 235a5e. Its eight type-42
+       meshes go through 256a4c, which copies the packed vertex color
+       and transforms normals only for environment UVs. The legacy JGC
+       marks these meshes as cel-lit, which paints the ribbons black. */
+    const JgcChar *ch=c->chars+12;
+    unsigned first=c->bones[ch->bone0+1].batch0;
+    if(c->batch[first].tex!=10)return;
+    JgcBatch source[8];
+    CharBatchGeometry pages[8];
+    memcpy(source,c->batch+first,sizeof source);
+    if(c->geometry)memcpy(pages,c->geometry+first,sizeof pages);
+    /* The curved strips form two one-sided sandwiches. The PVR resolves
+       the colored backing (34), scrolling lettering (10), then outer
+       reflection (35) in depth order. PSP blends in submission order.
+       Reorder only their descriptors; vertices retain their bone IDs. */
+    static const unsigned char back_to_front[]={3,5,6,7,0,1,2,4};
+    for(unsigned i=0;i<8;i++){
+        unsigned src=back_to_front[i];
+        c->batch[first+i]=source[src];
+        c->batch[first+i].flags&=~(3u<<12);
+        if(c->geometry)c->geometry[first+i]=pages[src];
+    }
+}
+void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
+{
+    /* Current source bindings hash only model bytes. Legacy cache bindings
+       also include placement matrices, which depend on the sine table. */
+    if(binding!=0x2faf0428u && binding!=0xa676e048u &&
+       binding!=0x2277854fu && binding!=0xb5fbe70fu){
+        if(!p && c->geometry)grind_sign_refresh_owners(c);
+        return;
+    }
+    if(!p && (binding==0x2faf0428u || binding==0xa676e048u))grind_sign_prepare_ticker(c);
+    for(unsigned m=0;m<c->h->n_chars;m++){
+        const JgcChar *ch=c->chars+m;
+        for(unsigned k=0;k<ch->nbones;k++){
+            const JgcBone *bone=c->bones+ch->bone0+k;
+            for(unsigned j=bone->batch0;j<bone->batch0+bone->nbatch;j++){
+                JgcBatch *b=c->batch+j;
+                if(b->flags&1)b->flags|=grind_sign_depth_tag(m,b->tex);
+                if(!p && m==16)grind_sign_recess_source(c,b);
+            }
+        }
+    }
+    if(!p){grind_sign_source_panels(c);grind_sign_refresh_owners(c);return;}
+    /* Atlas page numbers change between preparations. Only the published
+       bank below has the audited page-zero foreground layers on models 7 and 14. */
+    unsigned checksum=p->h->checksum;
+    if(checksum!=0xe68ae4e4u && checksum!=0x32be4103u && checksum!=0xbc086012u &&
+       checksum!=0xedad1b00u && checksum!=0x6ea96730u)return;
+    grind_sign_world_panels(p);
+    grind_sign_recess_world(p);
+    for(unsigned i=0;i<p->h->slots;i++){
+        const GrindStaticSlot *slot=p->slots+i;
+        if(slot->model==~0u)continue;
+        for(unsigned j=slot->pass[1];j<slot->pass[2];j++){
+            JgcBatch *b=&p->draws[j].batch;
+            unsigned tag=grind_sign_depth_tag(slot->model,b->tex);
+            if(checksum==0xe68ae4e4u && b->tex==0x8000 && (slot->model==7 || slot->model==14))tag=MATERIAL_DECAL;
+            b->flags|=tag;
+        }
+    }
 }
 static int grind_static_range(unsigned offset,unsigned count,unsigned stride,unsigned bytes)
 {return offset>=sizeof(GrindStaticHeader) && !(offset&15) && offset<=bytes && count<=(bytes-offset)/stride;}
@@ -249,12 +455,13 @@ static void grind_static_pose(const GrindStatic *p,const Chars *c,const GrindSta
 /* The caller owns an uninterrupted sign run. A camera-dependent fallback
    closes the run before borrowing GU state; the next prepared sign reopens
    it. Texture sampler setup is shared, with per-placement UV offsets. */
-static struct {GrindStatic *owner;int active,valid,pass,blend,texture,cull,tex;unsigned front,bound;float u,v;} grind_static_state;
+static struct {GrindStatic *owner;int active,valid,pass,blend,texture,cull,tex;unsigned front,bound,decal_priority;float u,v;} grind_static_state;
 static const float (*grind_guard)[4];
 void grind_static_guard(const float planes[6][4]){grind_guard=planes;}
 static void grind_static_flush(void)
 {
     if(!grind_static_state.valid)return;
+    if(grind_static_state.decal_priority)sceGuDepthOffset(0);
     if(grind_static_state.u!=0 || grind_static_state.v!=0)sceGuTexOffset(0,0);
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();grind_static_state.valid=0;cur_tex=-1;
 }
@@ -305,7 +512,7 @@ int grind_static_draw(GrindStatic *p,Chars *c,unsigned placement,unsigned model,
         sceGuEnable(GU_DEPTH_TEST);sceGuDisable(GU_ALPHA_TEST);
         grind_static_state.owner=p;grind_static_state.valid=1;grind_static_state.pass=pass;
         grind_static_state.blend=-2;grind_static_state.texture=grind_static_state.cull=grind_static_state.tex=-1;
-        grind_static_state.front=grind_static_state.bound=0;grind_static_state.u=grind_static_state.v=0;
+        grind_static_state.front=grind_static_state.bound=grind_static_state.decal_priority=0;grind_static_state.u=grind_static_state.v=0;
         sceGuDepthMask(pass?GU_TRUE:GU_FALSE);if(shadow_receiver)shadow_receiver(!pass);
     }
     for(unsigned j=s->pass[pass];j<s->pass[pass+1];j++) {
@@ -315,6 +522,7 @@ int grind_static_draw(GrindStatic *p,Chars *c,unsigned placement,unsigned model,
         if(cross<0)continue;
         {FPS_RENDER_DETAIL(detail,FPS_RENDER_HOUSE_MATERIAL);
         if(pass) {
+            material_decal_depth(b->flags,&grind_static_state.decal_priority);
             static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
             unsigned src=(b->flags&16)?(b->flags>>5)&7:4,dst=(b->flags&16)?(b->flags>>8)&7:5;
             int key=(src<<3)|dst;if(grind_static_state.blend!=key){sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factors[src],factors[dst],src==1?0xffffff:0,dst==1?0xffffff:0);grind_static_state.blend=key;}

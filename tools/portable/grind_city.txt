@@ -1,38 +1,33 @@
-Grind Square prepared far-window materials
+Grind Square city rendering
 
-The ordinary city converter preserves the original CNK UseAlpha bit. The
-Dreamcast sector dispatcher at 8c0f5494 selects mode 0x400 via 8c27125c.
-The strip parser at 8c234928 overrides strip flags only for mode bit 0x800,
-which is absent. Its subsequent 0x8 tests select opaque versus blended
-submission. The building walker 8c0c9e64 calls 8c234fc6 without changing that
-mode. Original opaque strips must not become blended just because their
-atlas has transparent pixels. This policy is limited to Grind's fixed city;
-movable banks and the other levels retain their existing policies.
+Story missions load the stage6 geometry, ownership, visibility and mip banks
+from the standard asset pack. Geometry comes from the near and far model
+tables in the original executable. Buildings retain their separate walls,
+window frames, transparent glass and opaque backing. Far street details
+use the vertices, texture coordinates and triangles from their source models.
 
-portable_grind_city.inc prepares separate 32x32 versions of the original
-128x128 window images 21/22/23. The shared image encoder filters before
-quantization. Only far-model batches receive the smaller image bindings.
-All near bindings and all 130 original base images stay exact. The three
-new opaque images have generated mip chains through 16 and 8 pixels; all
-33 original authored mip chains remain unchanged.
+The Dreamcast sector dispatcher at 8c0f5494 selects mode 0x400 via 8c27125c.
+The strip parser at 8c234928 overrides strip flags only for mode bit 0x800.
+Its subsequent 0x8 tests select opaque versus blended submission. The
+building walker 8c0c9e64 calls 8c234fc6 with that same mode. The Grind city
+converter uses the source strip's UseAlpha bit even when opaque and
+transparent strips share a texture sheet.
 
 The original building LOD switch is 400 world units, measured in 3D from
-the camera to the placement origin. No new disappearance cutoff is added.
-Every object, vertex, UV, index, window layer, sector rule, and LOD threshold
-is retained. There is no runtime image generation or extra render pass.
-148 batches retain their authored opaque material setting.
+the camera to the placement origin. The 127 static placement records and 81
+sector lists retain their original thresholds and sector membership.
+The original building dispatcher at 8c0f54d0 draws sector-zero skyline
+models without a range check. Gameplay in Grind Square uses the original
+range rules for each placement. In a 75-view emulator comparison the old
+PSP 1,500-unit city cutoff removed visible scenery in eleven views.
 
-A trial facade composition saved only 12 triangles across the level bank
-and added two composite images. That approach was removed at the user's
-request: it did not justify its complexity or additional texture memory.
-The final implementation changes texture bindings and material flags only.
+The PSP uses the 130 original texture bindings at both distances, including
+window sheets 21, 22 and 23. The city encoder uses its usual 128-pixel
+limit and the mip bank includes the 33 matched authored chains. The renderer
+uses the original sector lighting and small depth offsets for certified
+foreground signs and decals. Existing installs can keep their separate
+far-city cache on disk. This renderer reads its city from the asset pack.
 
-Validation: test_grind_city.py checks far-only bindings and unchanged
-geometry/layers under ASan/UBSan, plus full before/after asset comparison.
-test_stage_mips.py independently checks generated lower-level filtering.
-The ordinary lighting comparison has a pre-existing failure at an already
-simplified far street-detail vertex (object 899, batch 1710, vertex 49);
-the same assertion fails against the exact pre-change prepared bank.
-These changes leave that geometry and its vertex colors unchanged.
-Physical PSP timing remains required; image-size reductions are not FPS
-claims. Native PSP preparation and desktop results must match exactly.
+test_grind_city.py checks the near and far window bindings. The original-disc
+test in test_grind_lighting.py compares both LODs' face counts, winding, UVs,
+positions and vertex lighting against an independent Dreamcast decoder.

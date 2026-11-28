@@ -33,8 +33,8 @@ The other 23 placements use 0x8c0fc7c4, with the large-circle gate and a
 one source frame per simulation tick, beginning at zero, and wrap after
 nframes-1. Poses are evaluated only for visible models. Each original near
 and far tree retains its own bind values and material passes. These signs
-use the existing normal/environment/alpha paths; type 19 uses the source
-cel mode. Grind's uniform sector light is scoped to these new signs only.
+use the existing normal/environment/alpha paths. Type 19's type-42 vertex
+chunks supply packed colors and reflection normals.
 
 Implementation
 --------------
@@ -127,33 +127,22 @@ Grind signs, emitted as FPS_GRIND_DETAIL. It separates pose, bounds, material,
 skinning, clip/submission, cache and remaining work. Counters reuse the same
 fixed storage as Kogane's material timing; the levels are mutually exclusive.
 
-UV-sign distance LOD (2026-11-13)
---------------------------------
-The PSP now also selects authored far roots for UV types 12, 17 and 32 at
-the same 250-unit distance used by animated signs. This is a PSP adaptation:
-the Dreamcast UV-only dispatcher always selected their detailed roots.
-Their seven placements fall from 398 to 146 triangles when distant:
-one type 12: 110 -> 46; four type 17: 34 -> 10 each; two type 32: 76 -> 30.
-Type 19 retains its detailed model because its far root saves no geometry.
-
-Near and far models share the original UV clock and texture mapping. LOD
-selection does not reset/advance the clock or alter visibility-dependent
-updates. Worker prefetch and both material passes select the same model.
-The existing cache keys separate both models, so late worker results cannot
-replace the other LOD's geometry. Cached near/far/near transitions are checked
-against ordinary rendering, with zero waits and no warmed hierarchy visits.
+Source UV-sign model selection
+------------------------------
+The original UV dispatcher at 0x8c0ff5fc draws the detailed tree for all
+eight scrolling placements at every admitted distance. Only the skeletal
+sign dispatcher at 0x8c0fc7c4 selects a far model beyond 250 units.
+The sign bank contains alternate trees for UV types 12, 17 and 32 for
+compatibility with earlier installations. Gameplay selects the detailed
+tree for those types. Their seven placements have 398 authored triangles
+in the detailed trees. Both material passes use the same UV clock.
 
 The prepared bank now contains 39 models, 719 bones, 737 source batches,
 5,851 vertices and 3,314 triangles across both LODs. Its 4,194,160 bytes add
-9,056 bytes and no textures. Ordered preparation leaves 456 batches; 3,196
+9,056 bytes and no textures. Ordered preparation leaves 454 batches; 3,196
 vertex records are prelit. All 12,170 animation/LOD/view cases preserve the
 unoptimized renderer's ordered triangles, UVs, lighting and draw state.
 The tight-bound comparison covers 4,816 cases including the new far models.
-
-Seventeen approximate logged-camera reconstructions measured 9,274 -> 8,422
-sign triangles with these LODs. This is an offline geometry comparison,
-not a physical PSP frame-time result. More aggressive simplification of
-animated far sign clusters remains a separate visual/performance experiment.
 
 FPS_GRIND_GEOMETRY now reports the actual submitted sign triangles over both
 material passes, with cumulative and per-frame counts alongside FPS_GRIND.
@@ -198,52 +187,38 @@ active lists, and retirement/re-entry with unfinished ME work. The two saved
 view sectors now admit 18 and 28 signs respectively, versus 31 previously.
 These are candidate counts; they are not a measured PSP frame-rate gain.
 
-Prepared colors and direct sign submission (2026-11-15)
------------------------------------------------------
-This PSP adaptation supersedes the live-lighting paths described above.
-All 31 placements now use computer-prepared colors. Animated pieces retain
-their frame-zero placement lighting as their geometry moves; UV clocks,
-motion keys, sector lifetime and near/far selection are unchanged. No sign
-performs runtime normal lighting, cel boundary splitting or reflections.
-The only reflection layers in this bank were type 19's two 20-triangle
-overlays. Both are removed before cache binding and material batching.
+Authored sign materials
+-----------------------
+Gameplay loads the disc-derived JGC textures and geometry on every entry.
+Earlier GSP2/3 packages flattened moving lighting to the frame-zero pose
+and omitted the curved ticker's two 20-triangle reflection overlays. Some
+packages also used atlased far drawings and stationary trim. Those packages
+can remain installed. The game always selects the authored sign renderer.
 
-Type 19 is the pair of curved ticker columns behind the rhino, not the
-rhino itself. Its remaining source cel colors are resolved offline. It
-becomes 120 retained triangles, 134 vertices and two material batches.
-The original scrolling texture track remains active. All eight UV-only
-placements have zero animated geometry updates.
+Moving pieces use their source lighting or authored vertex colors. All 50
+texture slots retain their original bindings, including the ten 512-square sheets.
+Only lighting proven invariant across animation and placement is prepared
+once. The ordinary renderer batches consecutive materials with identical
+state and preserves transparent draw order. Depth corrections for the
+verified coplanar decoration apply in both contiguous and fragmented RAM.
 
-GSP version 2 stores 8,821 prepared world vertices, 1,224 retained moving
-source vertices, 702 draw records and 368 update records in 327,424 bytes.
-The EBOOT requires this version and its matching source/placement/light
-binding. A missing or stale optional cache uses unlit asset colors without
-live lighting; install the prepared cache for the intended appearance.
-The ordinary disc-derived JGC and texture bank need no reconversion.
+The curved street ticker dispatches through 0c9f1c -> 235a5e. The type-42
+vertex kernel at 256a4c copies each packed color and transforms its normal
+for camera-relative environment UVs. An older sign bank requested the
+character cel palette, turning the backing black. Gameplay restores its
+vertex colors at load. Rays through the source meshes hit the outer
+reflection, then the moving lettering, then the curved backing. The PSP
+submits those layers back-to-front. All eight strips keep their original
+positions, scrolling texture, and reflection normals.
 
-Moving pieces update XYZ only, preserving prepared colors and UVs. The
-existing optional ME queue has a position-only job path; it skips normals,
-light palettes and color writes. CPU fallback performs the same position
-transforms without waiting for unfinished ME jobs. Static geometry needs
-neither pose evaluation nor vertex updates after loading.
+The rooftop planet and other illuminated signs use 177 glow batches
+with source-alpha / destination-alpha blending. The PSP shadow stencil
+occupies framebuffer alpha and supplied 128 at the planet. For this
+bank the renderer uses the original opaque backing's destination factor
+of one. The other 222 translucent batches keep inverse-source-alpha
+blending. Both material corrections are prepared before gameplay.
 
-Signs retain the real camera frustum for whole-sign and material rejection.
-As with city geometry, a wider +/-6 NDC guard allows safe screen-edge
-crossings to reach the GE directly. Near/far and out-of-guard geometry
-retain CPU clipping. Elevators use the same guard after real-view rejection;
-their unchanged poses already reuse render and collision preparation.
-
-The saved sector-57 camera audit across 120 animation frames changes sign
-submission from 995.28 to 953 triangles/frame, 166.43 to 161 draws/frame,
-29,567.73 to 1,024 temporary GU vertex bytes/frame, and 788.67 to 610.67
-CPU-transformed vertices/frame. Remaining transforms have no lighting.
-In the sector-41 view, temporary vertex bytes drop from 10,180.13 to zero;
-direct submission retains a few screen-edge triangles (612.15 -> 614).
-These are operation counts from the real C renderer, not PSP milliseconds.
-
-Validation covers 24,592 placement/LOD/frame/view cases against independent
-source geometry with frame-zero colors, exact ME/CPU output and zero render
-waits, 6,561 sector-transition pairs, and 5,432 sign/lift cache cases.
-The guard sweep covers 558 cameras and checks every submitted vertex against
-the GE coordinate limits. Physical PSP timing remains required to assess
-the total frame-rate improvement.
+The geometry and material regression uses all 31 placements and tests both
+model trees across 12,170 animation, camera and placement cases. The current
+comparison retains all 40 reflective triangles and checks equivalent depth
+corrections on 48 material batches in the two memory layouts.

@@ -8,6 +8,7 @@ int grind_props_load(GrindProps **,Collision *);
 void grind_props_free(GrindProps **);
 void grind_props_reset(GrindProps *);
 void grind_props_sector(GrindProps *,const Zones *,int);
+void grind_props_skater_lighting(const GrindProps *);
 int grind_props_tick(GrindProps *,const Player *);
 void grind_props_contacts(GrindProps *,const Player *);
 void grind_props_prefetch(GrindProps *,const float eye[3],const ObjectView *medium);

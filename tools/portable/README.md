@@ -135,7 +135,7 @@ they are not per-frame triangle counts or a substitute for hardware FPS tests.
 
 ### Game executable and temporary converter
 
-Grind Square distant street details are simplified during preparation, with a four-unit endpoint error limit. The far elevator recipe uses `far-detail=1` (1.5 units). Small flat components, long supports, bone ownership, corner attributes and material order are retained; no connected component may disappear. Near meshes, collisions, animation tracks and the existing 250/500-unit selectors stay unchanged. The reducer runs only in the converter; prepared assets require no additional gameplay work. `test_far_detail.py` verifies the error bound and near/animation preservation.
+Grind Square prepares the Dreamcast's near and far city meshes and both elevator models directly from the disc. Buildings keep their separate window, frame and backing materials. The PSP uses its normal indexed city texture format and source mip chains.
 
 The application packages the game in EBOOT's `DATA.PSP` section. When the prepared
 asset receipt is missing or mismatched, an early startup hook verifies and
@@ -229,6 +229,13 @@ Then run `audit_build.py --build psp --release --out /path/to/audit.json` (suppl
 `--nm /path/to/psp-nm` if the SDK is not on PATH). In addition to the ordinary
 artifact checks, this rejects active capture flags and linked performance
 collectors, including Grind/gang timing and the Triangle benchmark.
+
+### Grind Square test build
+
+In a separate checkout, run `git apply tools/portable/patches/grind-square-test.patch`
+and `gmake -C psp release`. The resulting `psp/EBOOT.PBP` appears as
+**JGR - Grind Square Test** and boots directly into S6M01 as Beat. It reads
+saved options and keeps campaign changes in memory.
 
 ### Triangle view diagnostic
 
@@ -495,61 +502,18 @@ their total cost. The resolution stays at 480×272. The result screen shows
 normal and test FPS for the combined model changes and the texture change.
 The file also records each repeat and its adjacent normal samples.
 
-### Prepared Grind Square signs
+### Grind Square scenery and signs
 
-The sign bank retains its original prepared atlas resolution, including ten
-512-square pages containing multiple smaller graphics. Do not downsample
-these sheets to enforce a cap intended for individual images.
+The stage loader reads the four ordinary stage 6 city banks from `data/assets`.
+The optional facades and sign atlases prepared for earlier builds are bypassed
+when playing this level. Original-disc setup or the matching desktop asset
+pack supplies the city and elevator banks for this version.
 
-Prepare the optional runtime cache on the computer after preparing the normal assets:
-
-```sh
-python3 tools/portable/prepare_grind_signs.py --assets /path/to/data/assets --out /path/to/grind_signs.gsp
-```
-
-The host C preparer first checks the original cache against every source animation frame, both LODs, clipped views, triangle order, UV changes and shared material state. A computer-only pass then removes redundant planar tessellation in distant signs and combines compatible opaque materials. Near models, textures, prepared colors and animation updates remain unchanged; transparent material order is preserved. Planar cleanup retains the geometric boundary and limits UV differences to one source texel. A `.report.json` beside the cache records each placement/LOD's triangles and draws. Preparation requires a C compiler and the repository's host renderer fixtures.
-
-Pass `--grind-signs-cache /path/to/grind_signs.gsp` to `deploy_prepared.py`. Deployment validates and copies the cache alongside EBOOT, before publishing the completion receipt; existing saves remain untouched. Keep this file in `data/cache/grind_signs.gsp`, beside `data/assets`.
-
-The cache retains world-space geometry for fixed sign pieces, fixed colors, prepared draw ranges and bounds covering every animation frame. The original sector lifecycle, object-circle gates and view bounds decide which signs draw. The experimental per-sign/per-panel city-occlusion work was removed after hardware regression; early ME scheduling again precedes city preparation. UV clocks and sector entry/reset behavior retain the source cadence. Both LODs remain available, the transparent pass retains its authored material order, and geometry is never duplicated into additional passes.
-
-The optional far-assets pass targets sign classes 16, 20, 21, 23, 24 and 27. Decorative trim uses a prepared visible pose at the existing far LOD; lettering, ticker motion, sector resets and shared UV clocks remain live. Small complete draw regions share lossless indexed pages, without downsampling or splitting a draw across pages. Nearby packets and original sheets remain intact. GSP3 appends validated texture pages; GSP2 stays supported.
-
-The far-sign preparer packs compatible adjacent material runs together, allowing
-an image to appear on multiple pages when that removes a texture switch. It
-merges only consecutive compatible draws and retains triangle order, including
-transparent geometry. Palette encoding is lossless. Merged bounds can admit a
-few additional offscreen triangles; camera sweeps check the net submission work
-alongside animation, clipping and texture sampling.
-
-To create that pass, first export representative far poses using the existing host animation check, then prepare the cache (NumPy and Pillow are computer-side dependencies):
-
-```sh
-JGR_TEST_ASSETS=/path/to/data/assets JGR_TEST_GRIND_GSP=/path/to/base.gsp \
-JGR_GSP_FAR_POSES=/path/to/far-poses.bin python3 -m unittest \
-psp.tests.test_render_batching.RenderBatchingTests.test_optimized_grind_sign_cache_all_motion_bounds
-python3 tools/portable/prepare_grind_far_signs.py --assets /path/to/data/assets \
-  --cache /path/to/base.gsp --poses /path/to/far-poses.bin --out /path/to/grind_signs.gsp
-python3 tools/portable/prepare_grind_far_city.py --assets /path/to/data/assets --out /path/to/grind_city
-```
-
-The city pass combines covered window and wall layers within each authored far
-record. It bakes broad paint colours and lighting into the vertices of distant
-buildings and groups opaque surfaces that use the same raster state within one
-object. It removes duplicate faces and redundant subdivisions on planar walls.
-Openings and roof edges constrain simplification. Uncovered glass keeps its
-ordered transparent draw. The towers, purple window facade, and green shopfront
-keep patterned textures at a distance.
-
-The desktop converter can use up to 353,792 bytes of facade textures to prepare
-colours. The PSP loads only the composite pages still sampled by the final
-meshes. The default build uses one 128-pixel page and its mips through 8 pixels,
-totalling 22,912 bytes. The generated `texture-usage.inc` contains the new
-residency binding for `stage_grind_facade_residency.inc`. Keep the entries for
-older caches. Verify the 40 banner ranges and aliases before registering the
-visibility key in `stage_sign_offset_data.inc`.
-
-Deploy with `--grind-city-cache /path/to/grind_city` as well as `--grind-signs-cache`. The computer verifies and installs the four city files, then publishes a small receipt bound to the original asset catalog. The game reads their headers at level load and uses the existing city loaders; no preparation or new per-frame culling runs on PSP. Missing or mismatched packages use the original city. These are optional private prepared caches, separate from the original asset pack. Work-count and image comparisons do not establish a hardware FPS gain.
+The sign bank contains the original animated sign sheets, including ten
+512 × 512 atlases. Eight scrolling placements use their detailed models.
+The other 23 follow the original near/far selector. Moving parts use their
+current pose for lighting, and the reflective sign layers sample the
+environment texture with the camera view.
 
 Grind city rendering also joins adjacent visible near or far packets with the
 same material. Transparent packets retain their exact triangle order and
@@ -563,8 +527,6 @@ for comparison builds.
 The focused Grind diagnostic includes an isolated `hide_shadows` step in place of the former far-city batching comparison. The saved capture names identify each mode; normal gameplay uses the optimized shadow path. Emulator comparisons validate rendering, while physical PSP captures remain necessary for timing claims.
 
 All 16 gameplay skaters use 12 animated shadow pieces, including when they appear as rivals. Each keeps the original six leg and skate meshes. The loader combines them with upper-body shapes from the installed shadow banks. Combo retains two separate upper-left-arm pieces to accommodate his different right-arm geometry. See `level_shadows.txt` for the grouping, clipping and validation.
-
-The PSP checks the cache's version, content checksum, source geometry, placement transforms and lighting once on load. A missing, incompatible or unallocatable cache uses the ordinary renderer. It never generates this cache on the PSP. The prepared image replaces the original full vertex allocation and avoids the generic sign instance/bone-bounds caches. The existing two-job ME pool can prepare the largest visible animated pieces early; a late job uses the current CPU pose without waiting. GE buffers remain resident, and animated updates occur after the previous frame's GE fence.
 
 The optional Grind hotspot build adds `-DJGR_GRIND_HOTSPOTS=1` to the existing `JGR_SAVINGS_PROBE`, `JGR_GRIND_PROBE`, and `JGR_GRIND_FOCUS` flags. Triangle starts the same approximately two-minute, baseline-bracketed test, now removing six sign classes (24, 27, 23, 16, 20, 21) and six far-city material groups separately. The log uses `profile=grind_hotspots`; `tools/analyze_savings_probe.py` accepts it. Sign trials skip preparation and drawing for that class while retaining sector state and shared UV clocks. City trials retain visibility preparation and near geometry. The removal results are diagnostic upper bounds, not final visuals or additive savings.
 
