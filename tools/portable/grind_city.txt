@@ -29,8 +29,10 @@ The PSP checks the furthest corner of their combined bounds first. When
 that corner is within range, all nodes pass without individual depth tests.
 Existing JRS1 banks without the optional center data use ordinary visibility.
 
-The PSP uses the 130 original texture bindings at both distances, including
-window sheets 21, 22 and 23. The city encoder uses its usual 128-pixel
+At both distances the PSP keeps the 130 original textures. It prepares two
+indexed copies of the window grid for the Dreamcast's per-strip mirroring
+and clamping within a single draw. The reflection sheets (21, 22 and 23)
+use the original textured-normal lighting during setup. The city encoder uses its usual 128-pixel
 limit and the mip bank includes the 33 matched authored chains. The renderer
 uses the original sector lighting and small depth offsets for certified
 foreground signs and decals. Existing installs can keep their separate

@@ -32,7 +32,7 @@ static int detached_offset_count;
    the calibrated sign fronts, backing and aliases in stage6_sign_offsets. */
 #define GRIND_SIGN_SET(key) {key,sizeof stage6_sign_offsets / sizeof *stage6_sign_offsets,stage6_sign_offsets}
 static const StageSignSet grind_sign_variants[]={
-    GRIND_SIGN_SET(0x9bc6fc33u),
+    GRIND_SIGN_SET(0x0fea543eu), GRIND_SIGN_SET(0x9bc6fc33u),
     GRIND_SIGN_SET(0x9f2e9920u), GRIND_SIGN_SET(0x56a8465eu), GRIND_SIGN_SET(0x8e236946u),
     GRIND_SIGN_SET(0x615738f4u), GRIND_SIGN_SET(0xdb07eb9cu), GRIND_SIGN_SET(0x28aa01c6u),
     GRIND_SIGN_SET(0x47ec880bu), GRIND_SIGN_SET(0xdffe5da8u), GRIND_SIGN_SET(0xff4119feu), GRIND_SIGN_SET(0xa761fbbbu),

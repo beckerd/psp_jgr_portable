@@ -15,7 +15,7 @@ from pink_sign_depth_assets import area, fingerprint, subtract
 STAGES = (1, 2, 3, 5, 6)
 # These Grind banks share the three completely backed decals, including the
 # optional far-city layout whose other materials and visibility key differ.
-GRIND_DECAL_KEYS = (0x9f2e9920, 0x9bc6fc33, 0xa761fbbb, 0x0fea543e)
+GRIND_DECAL_KEYS = (0x9f2e9920, 0x9bc6fc33, 0xa761fbbb, 0x0fea543e, 0x3df74c48)
 
 
 def coverage(triangle, support, edge_fraction=1e-6):

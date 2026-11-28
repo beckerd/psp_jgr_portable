@@ -93,7 +93,7 @@ class GrindCityTests(unittest.TestCase):
         old = city(Path(os.environ['JGR_TEST_BEFORE_ASSETS'])/'stage6.jgs')
         new = city(Path(os.environ['JGR_TEST_ASSETS'])/'stage6.jgs')
         a, ha, oa, ba, ta = old; b, hb, ob, bb, tb = new
-        self.assertEqual(ha[1], 133); self.assertEqual(hb[1], 130)
+        self.assertEqual(ha[1], 133); self.assertEqual(hb[1], 132)
         self.assertEqual(ha[2:4], hb[2:4])
         for i in range(130):
             x = struct.unpack_from('<4H2I', a, ha[6]+16*i)
@@ -102,15 +102,30 @@ class GrindCityTests(unittest.TestCase):
             self.assertEqual(a[x[4]:x[4]+1024+n], b[y[4]:y[4]+1024+n])
         near_batches = {i for o in oa if not (o[6]&2) for i in range(o[4], o[4]+o[5])}
         restored = 0
+        tinted_corners = aligned_corners = 0
         for i, (x, y) in enumerate(zip(ba, bb)):
             self.assertEqual(x[5], y[5])
             if i in near_batches:
-                self.assertEqual(ta(i), tb(i))
+                old_corners, new_corners = ta(i), tb(i)
+                self.assertEqual(len(old_corners), len(new_corners))
+                for old_corner, new_corner in zip(old_corners, new_corners):
+                    self.assertEqual(old_corner[11:], new_corner[11:])  # alpha and position
+                    if x[4] in (21, 22, 23):
+                        tinted_corners += old_corner[8:11] != new_corner[8:11]
+                    else:
+                        self.assertEqual(old_corner[8:11], new_corner[8:11])
+                    if x[4] == 25 and y[4] in (130, 131):
+                        aligned_corners += old_corner[:8] != new_corner[:8]
+                    else:
+                        self.assertEqual(old_corner[:8], new_corner[:8])
             if x[4] in (130, 131, 132):
                 self.assertNotIn(i, near_batches)
                 self.assertEqual(y[4], 21+x[4]-130)
                 restored += 1
+            elif y[4] in (130, 131):
+                self.assertEqual(x[4], 25)
             else: self.assertEqual(x[4], y[4])
+        self.assertEqual((tinted_corners, aligned_corners), (138, 60))
         self.assertGreater(restored, 140)
         # Sector memberships, near/far thresholds, and ownership stay exact.
         ar = (Path(os.environ['JGR_TEST_BEFORE_ASSETS'])/'stage6.jrs').read_bytes()

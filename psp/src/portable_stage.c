@@ -12,6 +12,7 @@
 #include "portable_convert.h"
 #include "portable_indexed.h"
 #include "portable_stage_pack.h"
+#include "portable_grind_window.h"
 #include "stage_authored_geometry.h"
 #include <stdlib.h>
 #include <string.h>
@@ -144,6 +145,7 @@ typedef struct {
  Origin *origins;unsigned origin_capacity;uint32_t root;unsigned origin_kind;
  unsigned final_city,key_batch,roof_keys;Tunnel *tunnel;
  unsigned building_centers[2];
+ unsigned grid_alias;
 
 } Stage;
 static uint32_t word(const unsigned char *p){return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
@@ -287,7 +289,15 @@ static int emit(const JgrModelBatch *b,void *opaque)
    }else s->tunnel->indices[s->tunnel->count++]=(uint16_t)s->batches;
   }
  }
- if(texture!=0xffff){if(texture>s->ntex)return -1;s->used[texture]=1;}
+ if(texture!=0xffff){
+  if(texture>s->ntex)return -1;
+  s->used[texture]=1;
+  if(s->grid_alias && texture==GRIND_GRID && !(flags&8)){
+   texture=s->ntex+s->grid_alias;
+   if(texture>MAX_TEX)return -1;
+   s->used[texture]=1;
+  }
+ }
  row[12]=texture;row[13]=texture>>8;row[14]=flags;row[15]=flags>>8;
  if(fwrite(row,1,16,s->sections[1])!=16 || fwrite(b->vertex_bytes,24,b->vertices,s->sections[2])!=b->vertices || fwrite(b->index_bytes,2,b->indices,s->sections[3])!=b->indices)return -1;
  if(s->final_city&&s->stage==2&&fwrite(b->vertex_bytes,24,b->vertices,s->sections[6])!=b->vertices){stage_failed(s->stage,JGR_STAGE_FAILURE_KEY_WRITE,6,NULL,s->sections[6]);return -1;}
@@ -312,11 +322,23 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  unsigned list=s->root_list;for(unsigned i=0;!s->force_list&&i<s->nnodes;i++)if(s->nodes[i].node==node->address){list=s->nodes[i].list;break;}
  uint16_t map[128];for(unsigned i=0;i<128;i++)map[i]=(list<s->nlists && i<s->lists[list].count && s->lists[list].map[i]!=0xffff)?s->lists[list].map[i]:s->ntex;
  JgrModelOptions o;jgr_model_options_default(&o);o.owner=-1;o.cache_vertices=0;o.texture_count=s->ntex+1;o.texture_map=map;o.texture_slots=128;memcpy(o.matrix,matrix,sizeof o.matrix);
- /* Preserve authored vertex colours and ignore-light materials. The fixed
+ s->grid_alias=0;
+ if(s->final_city && s->stage==6 && s->record){
+  uint32_t place=s->owners[s->record-1].place.address;
+  if(place==0x8cc6eaa8u)s->grid_alias=1;
+  else if(place==0x8cc6d7ecu || place==0x8cc6e2c0u)s->grid_alias=2;
+ }
+ o.grind_window_grid=s->grid_alias;
+ /* Preserve authored vertex colours. The fixed
   * Grind Square city light is evaluated once in world space by the model
   * converter, including each placement and node's rotation/scale. */
  o.light=0;
- if(s->fixed_light_enabled){o.light=1;o.baked_light=&s->fixed_light;o.scaled_light_normals=1;o.global_light_rgb=1;}
+ if(s->fixed_light_enabled){
+  o.light=1;o.baked_light=&s->fixed_light;o.scaled_light_normals=1;o.global_light_rgb=1;
+  /* Grind Square's reflection sheets (source GBIX 60071..60073). The
+   * textured-normal path at 8c234a20 shades them even with strip bit 0 set. */
+  o.lit_texture_first=21;o.lit_texture_count=3;
+ }
  if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.post_matrix=s->post;}
  if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;
  if(s->city==4){o.light=0;o.source_material=1;o.baked_light=NULL;}
@@ -406,10 +428,50 @@ static int stream(FILE *from,FILE *to)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;size_t n;while((n=fread(b,1,sizeof b,from)))if(fwrite(b,1,n,to)!=n)return -1;return ferror(from)?-1:0;}
 static int stream_bytes(FILE *from,FILE *to,unsigned count)
 {unsigned char b[4096];if(fseek(from,0,SEEK_SET))return -1;while(count){unsigned n=count<sizeof b?count:sizeof b;if(fread(b,1,n,from)!=n||fwrite(b,1,n,to)!=n)return -1;count-=n;}return 0;}
+
+/* Copy the original indexed pixels and palette directly. One variant holds a
+ * pair of mirrored tiles. The other keeps two repeated tiles and a clamped
+ * tile side by side; the one-pixel gutters preserve bilinear samples at each
+ * edge. Both go through the ordinary stage texture binding and packing path. */
+static int write_grid_variant(Stage *s,unsigned alias)
+{
+ if(s->remap[GRIND_GRID]>=s->textures)return -1;
+ const JgrJgcTexture *source=s->tex+s->remap[GRIND_GRID];
+ if(source->width!=GRIND_GRID_WIDTH || source->height!=128 || s->textures>=MAX_TEX)return -1;
+ unsigned width=alias==1 ? 256:512;
+ unsigned char input[128*8],output[512*8],palette[1024];
+ FILE *f=s->sections[5];
+ if(fseek(f,source->clut,SEEK_SET) || fread(palette,1,sizeof palette,f)!=sizeof palette ||
+    fseek(f,0,SEEK_END))return -1;
+ long start=ftell(f);
+ if(start<0 || fwrite(palette,1,sizeof palette,f)!=sizeof palette)return -1;
+ for(unsigned y=0;y<128;y+=8){
+  if(fseek(f,source->pixels+y*128,SEEK_SET) || fread(input,1,sizeof input,f)!=sizeof input)return -1;
+  for(unsigned x=0;x<width;x++){
+   unsigned column;
+   if(alias==1)column=x<128 ? x:255-x;
+   else if(x<GRIND_GRID_CLAMP_START-1)column=(x-GRIND_GRID_REPEAT_START)&127u;
+   else if(x<GRIND_GRID_CLAMP_START)column=0;
+   else column=x-GRIND_GRID_CLAMP_START<128 ? x-GRIND_GRID_CLAMP_START:127;
+   for(unsigned row=0;row<8;row++)
+    output[(x/16)*128+row*16+x%16]=input[(column/16)*128+row*16+column%16];
+  }
+  if(fseek(f,0,SEEK_END) || fwrite(output,8,width,f)!=width)return -1;
+ }
+ JgrJgcTexture copy=*source;
+ copy.width=width;copy.clut=(uint32_t)start;copy.pixels=copy.clut+sizeof palette;
+ s->remap[s->ntex+alias]=s->textures;
+ s->tex[s->textures++]=copy;
+ return 0;
+}
 static int finish(Stage *s,FILE *out)
 {
  jgr_stage_stats_phase(JGR_STAGE_PHASE_TEXTURE);
  for(unsigned i=0;i<=s->ntex;i++)if(s->used[i]&&s->remap[i]==0xffff&&write_texture(s,i))return -1;
+ if(s->final_city && s->stage==6){
+  for(unsigned alias=1;alias<=2;alias++)if(s->ntex+alias<=MAX_TEX && s->used[s->ntex+alias] &&
+                                             write_grid_variant(s,alias))return -1;
+ }
  jgr_stage_stats_phase(JGR_STAGE_PHASE_ASSEMBLY);
  unsigned sizes[6]={s->textures*16,s->objects*32,s->batches*16,s->vertices*24,s->indices*2,0};uint32_t offsets_[6];unsigned cursor=80;
  for(unsigned i=0;i<6;i++){offsets_[i]=cursor;if(sizes[i]>0x70000000-cursor)return -1;cursor=(cursor+sizes[i]+15)&~15u;}

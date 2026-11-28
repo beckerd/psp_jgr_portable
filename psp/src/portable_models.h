@@ -29,6 +29,8 @@ typedef struct {
     unsigned palette_mix, retain_lighting; /* zero keeps ordinary conversion. */
     unsigned scaled_light_normals; /* Original normal-light kernel retains model scale. */
     unsigned global_light_rgb; /* Normal intensity polygons use stage RGB, not material RGB. */
+    unsigned lit_texture_first, lit_texture_count; /* Mapped textures whose normal kernel ignores strip bit 0. */
+    unsigned grind_window_grid; /* Bake original window addressing into city UVs. */
     double shadow_lift;
     double far_mesh_error; /* setup-only endpoint error; zero preserves source geometry */
 } JgrModelOptions;

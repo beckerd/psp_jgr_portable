@@ -116,7 +116,8 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
         stage_mip_forget(stage_mips.owner);
     }
     stage_mips.owner=s;
-    stage_mips.grind_window_bank=prepared && h[1]==0xb5fff677u && h[2]==130 &&
+    stage_mips.grind_window_bank=prepared &&
+        ((h[1]==0xb5fff677u && h[2]==130) || (h[1]==0xbcc41b89u && h[2]==132)) &&
         layout[52].base_key==0x95f684c9u && layout[52].levels;
     return;
 invalid:

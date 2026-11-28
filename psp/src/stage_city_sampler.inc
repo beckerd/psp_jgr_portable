@@ -46,12 +46,12 @@ static unsigned stage_sampler_word(unsigned mode)
 }
 static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
 {
-    /* JRS has verified the metadata. The prepared Grind facade keeps the
-       original material indices and adds its own guttered atlas at the end. */
+    /* JRS has verified the metadata. Prepared Grind banks retain the source
+       material indices and append any alternate texture bindings. */
     static const unsigned keys[]={0,0xcc6c6791u,0xd7ce59d8u,0xe9eefc31u,0,0x6f21f855u,0xb5fff677u};
     stage_sampler_owner=NULL;
     if(stage>=sizeof keys/sizeof *keys || !keys[stage] ||
-       (keys[stage]!=key && !(stage==6 && (key==0xe2db52f8u || key==0x68f02265u || key==0x1c52d959u || key==0xb2f38b65u))) ||
+       (keys[stage]!=key && !(stage==6 && (key==0xe2db52f8u || key==0x68f02265u || key==0x1c52d959u || key==0xb2f38b65u || key==0xbcc41b89u))) ||
        s->h->n_batch>STAGE_SAMPLER_BATCHES || s->h->n_tex>STAGE_SAMPLER_STRIDE)return;
     float limits[STAGE_SAMPLER_STRIDE][2];
     for(unsigned i=0;i<s->h->n_tex;i++)limits[i][0]=limits[i][1]=.125f;
@@ -69,6 +69,15 @@ static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
         for(unsigned j=0;j<b->n_vert && mode;j++) {
             if(verts[j].u < -u || verts[j].u-1.f > u)mode&=~2u;
             if(verts[j].v < -v || verts[j].v-1.f > v)mode&=~1u;
+        }
+        if(stage==6 && key==0xbcc41b89u){
+            /* The mirrored image already contains both halves of the U
+               period. The mixed atlas has gutters in U and tiles in V. */
+            if(b->tex==130)mode=1;
+            if(b->tex==131)mode=2;
+            /* These three instances of the same far reflection strip clamp
+               both axes in the Dreamcast material, including beyond U=1. */
+            if(b->tex==22 && (i==1135 || i==1157 || i==1179))mode=3;
         }
         stage_sampler_modes[i/4]|=(unsigned char)(mode<<(2*(i%4)));
     }

@@ -880,7 +880,7 @@
     },
     {
       "path": "decompile/tools/stage_mips.py",
-      "sha256": "8ac6440317f5ccbfa28ba9028f4c60e9722ae9a612b905e51cc126e2b3673f51",
+      "sha256": "9a26d7be5e729b83385c96dfa6137261182a7cf581f1a5a87187325633caf6a8",
       "review": "Builds stage mipmaps from the source mip levels."
     },
     {
@@ -1136,7 +1136,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "f3231e440465e410c1feee58136e3df5cce9384d91fe2c76e5b7d628646da915",
+      "sha256": "e753d5a569d95665f3b244202ab530ca4e1b60094dd271f050acf336c024eed8",
       "review": "Five complete-bank fingerprints and 667 certified quad records: 263 Shibuya, 88 Kogane, 146 Benten, 130 Bantam Street and 40 Grind Square. All 645 preceding records and aliases are preserved. Adds two white-poster LOD fronts and 20 quad references in one red display stack. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
       "bytes": 40449
     },
@@ -1147,7 +1147,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "f7cf6a41936e6ed66279470d803361fa7c48ea00e599115b21e2675c70c19033",
+      "sha256": "2a11c76d5047794f34d2fc03defd5eb98d202cb9bf17bfc25b192611363b92a6",
       "review": "Applies bank-specific offsets to existing sign, roof and track geometry once at load. Expands bounds for the adjusted vertices and keeps each Benten track strip's occluder on its supporting plane. Preserves shared and paged vertex storage and the existing draw paths."
     },
     {
@@ -1513,8 +1513,8 @@
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 2285,
-      "sha256": "cc9fff7c5c8337414e30d545b60011d7d6d91d627304681b7d2eebaa14e6696b",
+      "bytes": 3707,
+      "sha256": "7cd41ec11d13f26b2d1561df31829996fd8ce62820305308c5eca3c5901f414b",
       "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
     },
     {
@@ -1852,9 +1852,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "777716d1ac38b2feb09ed66a24ce1f737bc5f662c1e33c14bd50222991a9d640",
+      "sha256": "d68b521b2e18a5de26022b88cdb1b5ae0253ae40f1c27b9195eb9c152f7e2857",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 351386
+      "bytes": 351385
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2083,8 +2083,8 @@
     {
       "path": "tools/portable/grind_city.txt",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 2504,
-      "sha256": "f1e0fdccbab009e258cca99d3470bc676845b8a4baa6b71c696de2995f2c844c"
+      "bytes": 2677,
+      "sha256": "c92622088be360e87740dcdd91700f55fee890593adb4bc370d90d2206870393"
     },
     {
       "path": "tools/portable/grind_far_atlas.py",
@@ -2101,8 +2101,8 @@
     {
       "path": "tools/portable/grind_lighting.txt",
       "review": "Documents stationary Grind Square lighting conversion, source equation, validation scope, and runtime cost; no original mesh or texture payload.",
-      "sha256": "c19d5198c20a8881a24bb87282baa0a9ae8e392e7f05eb5109e66de0d2d1ff45",
-      "bytes": 4323
+      "sha256": "214896f3b1bd45218794b07fb2b7a3302e98bb077a507e77a4244cf5fa9e1e9f",
+      "bytes": 4484
     },
     {
       "path": "tools/portable/grind_opaque_materials.py",
@@ -2217,9 +2217,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "06aaba843ce8566a708933f6909586aeaa92f6fa7f01c0b9806ff070bb1c28e2",
+      "sha256": "d72612b9dc7f550025980dd905fff3ff31fa64a86c73ac4a969c02b46376796c",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 48013
+      "bytes": 48120
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2312,9 +2312,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "1f98d3bd6fd16890cccfbb6258a3e48fa5be885a7b39fbfb8cce287f19d5f7a6",
+      "sha256": "5a3b06c7e30716d2e9a19fbea1f062d16dcfce013a90c6f052d581d70d4fabb5",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 318755
+      "bytes": 319916
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2591,9 +2591,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "efed5cfd0ecf93f13f7f62bec6abbc392990ee37fed098c436f3e330833e7267",
+      "sha256": "7582e0cd8f025e9f8aafecbe30035b7fc05bb9a18690be192983f30a80229bd5",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 538426
+      "bytes": 538696
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2788,8 +2788,8 @@
     {
       "path": "tools/portable/test_grind_city.py",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 6493,
-      "sha256": "9a9356adbc83d7b40e98f93811562a7e7ac74ba76510f576162ed87951c9dfc1"
+      "bytes": 7397,
+      "sha256": "23da344d2ac029044cb9fd96abdb5663b47e80b3dc0bce0e926c115e78cda197"
     },
     {
       "path": "tools/portable/test_grind_convert.py",
@@ -2805,8 +2805,8 @@
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
-      "sha256": "71bf757a0ef9d458e8f659c08c017ac48d28ea6367a9967bb60444b7959b528b",
-      "bytes": 11973
+      "sha256": "a0595ade4ae6acc377d4a1164587fd843fc2790ba320f005215ff7bce5c52356",
+      "bytes": 14049
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",
@@ -3054,7 +3054,7 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "1465287c519c640cda6387c448c0260e51cf6dfb09ada9afd5a0646cc418ed9f",
+      "sha256": "5f3b2fb559f8a0c5de1269054ef16c87955fb03ff8549446b6e13b4f0fffb369",
       "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
       "bytes": 11135
     },

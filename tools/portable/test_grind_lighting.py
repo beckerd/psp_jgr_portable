@@ -101,8 +101,8 @@ class GrindLighting(unittest.TestCase):
 
         Verify triangle winding, UVs and source positions at both LODs.
         Source positions locate candidate normals at hard edges. Allow one
-        channel unit for host arithmetic at quantization boundaries; authored
-        vertex colors and ignore-light surfaces must match exactly.
+        channel unit for host arithmetic at quantization boundaries. Authored
+        vertex colors must match exactly.
         """
         from disc import Disc
         sys.path.insert(0, str(ROOT / 'decompile/tools'))
@@ -147,6 +147,7 @@ class GrindLighting(unittest.TestCase):
                     if not roots or not objects:
                         continue
                     expected = collections.defaultdict(set)
+                    reflection_expected = collections.defaultdict(set)
                     source_triangles = collections.Counter()
                     actual_triangles = collections.Counter()
                     root = s.words(roots + record['pid'] * 4)[0]
@@ -166,39 +167,64 @@ class GrindLighting(unittest.TestCase):
                                 pos, normal, color = vertices[index]
                                 base = material if color is None else color
                                 channels = [(base >> k) & 255 for k in (16, 8, 0)]
-                                lit = normal is not None and color is None and not flags & 1
-                                if lit:
+                                has_normal_light = normal is not None and color is None
+                                lit = has_normal_light and not flags & 1
+                                if has_normal_light:
                                     # 23471e -> 276000 submits global stage RGB
                                     # directly, without material diffuse RGB.
-                                    if texture != 0xffff:
-                                        channels = [255, 255, 255]
+                                    diffuse_rgb = [255, 255, 255] if texture != 0xffff else channels
                                     world_normal = [sum(m[j*4+k]*normal[k] for k in range(3)) for j in range(3)]
                                     intensity = max(ambient, ambient - diffuse * sum(light[k]*world_normal[k] for k in range(3)))
-                                    channels = [max(0, min(255, int(c*rgb[k]*intensity))) for k, c in enumerate(channels)]
+                                    normal_rgb = [max(0, min(255, int(c*rgb[k]*intensity))) for k, c in enumerate(diffuse_rgb)]
                                 # JGS stores binary32 positions; round after that
                                 # conversion, including halfway decimal cases.
                                 position = tuple(round(x, 3) for x in struct.unpack('<3f', struct.pack('<3f', *nl.xform(m, pos))))
-                                rgba = (*channels, base >> 24, int(lit))
+                                rgba = (*(normal_rgb if lit else channels), base >> 24, int(lit))
                                 expected[position].add(rgba)
+                                # On the original textured-normal draw path,
+                                # even reflection strips with bit 0 set receive
+                                # the sector light. Vertex-colored strips keep
+                                # the authored color.
+                                if texture != 0xffff:
+                                    reflection_expected[position].add(
+                                        (*(normal_rgb if has_normal_light else channels),
+                                         base >> 24, int(has_normal_light)))
                                 corners.append((position, struct.pack('<2f', *uv)))
                             if len(corners) == 3:
                                 source_triangles[oriented_face(corners)] += 1
                     for obj in range(first, first + objects):
                         fb, nb = struct.unpack_from('<2I', g, oo + obj*32 + 16)
                         for batch in range(fb, fb + nb):
-                            vo, io, nv, ni, _, flags = struct.unpack_from('<II4H', g, ob + batch*16)
+                            vo, io, nv, ni, texture, flags = struct.unpack_from('<II4H', g, ob + batch*16)
                             indices = struct.unpack_from('<' + 'H'*ni, g, oi + io*2)
                             ids = set(indices)
+                            if texture in (21, 22, 23) and flags & 8:
+                                checked['lit_reflection_faces'] += ni // 3
                             for start in range(0, ni, 3):
                                 corners = []
                                 for index in indices[start:start+3]:
                                     u, v, _, x, y, z = struct.unpack_from('<2fI3f', g, ov + (vo+index)*24)
+                                    if texture in (130, 131):
+                                        # Recover the original sheet-25 UVN integers.
+                                        # The mirrored grid spans two tiles. The
+                                        # four-tile atlas has repeat and clamp regions
+                                        # starting at columns 1 and 260, respectively.
+                                        if texture == 130:
+                                            u *= 2
+                                        else:
+                                            px = u * 512
+                                            u = (px - (260 if px >= 260 else 1)) / 128
+                                        self.assertTrue((u*256).is_integer() and (v*256).is_integer())
+                                        # Ninja's converter-side oracle represents UVN
+                                        # as signed integers / 255; the PVR uses / 256.
+                                        u, v = u*256/255, v*256/255
                                     corners.append((tuple(round(p, 3) for p in (x, y, z)), struct.pack('<2f', u, v)))
                                 actual_triangles[oriented_face(corners)] += 1
                             for index in ids:
                                 _, _, color, x, y, z = struct.unpack_from('<2fI3f', g, ov + (vo+index)*24)
                                 actual = tuple((color >> (k*8)) & 255 for k in range(4))
-                                candidates = expected[tuple(round(v, 3) for v in (x, y, z))]
+                                colors = reflection_expected if texture in (21, 22, 23) else expected
+                                candidates = colors[tuple(round(v, 3) for v in (x, y, z))]
                                 matches = [c for c in candidates if color_matches(color, c)]
                                 self.assertTrue(matches, (hex(record['address']), lod, obj, batch, index, (x,y,z), actual, candidates, sorted(expected, key=lambda p: math.dist(p,(x,y,z)))[:2]))
                                 checked['vertices'] += 1
@@ -208,6 +234,7 @@ class GrindLighting(unittest.TestCase):
                     checked['far_faces' if lod else 'near_faces'] += sum(actual_triangles.values())
         self.assertGreater(checked['lit'], 20000)
         self.assertGreater(checked['unlit'], 1000)
+        self.assertEqual(checked['lit_reflection_faces'], 84)
         if os.environ.get('JGR_GRIND_LIGHT_REPORT'):
             Path(os.environ['JGR_GRIND_LIGHT_REPORT']).write_text(json.dumps(dict(checked), indent=2) + '\n')
 

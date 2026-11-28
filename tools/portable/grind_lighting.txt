@@ -15,8 +15,10 @@ RGB. Untextured normal polygons retain that multiplication (234b24..234b56).
 The original kernel (0x8c2337b4) transforms the light by
 the matrix transpose without renormalizing it. scaled_light_normals retains
 that behavior for this conversion; existing character bakes keep their
-previous normal policy. Source vertex colors, ignore-light strips, and
-alpha are preserved. Animated neon and movable object conversion are
+previous normal policy. Reflection sheets 21 through 23 receive the sector
+light even when strip bit 0 is set. The original textured-normal kernel at
+0x8c234a20 shades these surfaces. Source vertex colors and alpha are
+preserved. Animated neon and movable object conversion are
 separate paths. Live character cel lighting remains a separate restoration.
 
 All near and far stationary city models use the once-prepared colors. The
@@ -24,7 +26,7 @@ PSP continues to modulate textures by the existing vertex colors: no extra
 passes, lights, normals, or per-frame CPU lighting evaluation are required.
 This is source surface lighting, independent of cast-shadow generation.
 
-Validation against the supported original USA disc:
+Initial fixed-lighting validation against the supported original USA disc:
 - test_grind_lighting.py independently decodes source normals/materials,
   transforms and light settings for 25,184 drawn vertex uses across both
   detail levels: 23,726 lit and 1,458 authored/unlit. Normal-lit channels

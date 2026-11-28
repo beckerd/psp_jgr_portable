@@ -1,5 +1,6 @@
 /* Native setup-time model parsing and deterministic mesh assembly. */
 #include "portable_models.h"
+#include "portable_grind_window.h"
 #include "model_texture_mips.h"
 #include "portable_mesh_lod.h"
 #include "portable_crc32.h"
@@ -275,6 +276,9 @@ static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse
         if(a->group_count>=MAX_GROUPS)return -1;
         Group *group=a->groups+a->group_count++;group->texture=target;group->flags=bflags;group->corners=3;return 0;}
     Group group=a->groups[a->selected];if(group.texture!=target || group.flags!=bflags)return 0;
+    /* Keep the authored strip flags in the batch. Only its baked lighting
+     * follows the selected original textured-normal kernel. */
+    if(target>=o->lit_texture_first && target-o->lit_texture_first<o->lit_texture_count)flags&=~1u;
     for(unsigned i=0;i<3;i++){
         const Corner *k=corners+i;if(k->index>=a->cache->capacity)continue;const Vertex *v=a->cache->vertices+k->index;
         if(!(v->flags&1) || (!o->cache_vertices && v->generation!=a->cache->generation))continue;
@@ -327,10 +331,10 @@ static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse
 static int parse_strips(Reader *r,uint32_t at,Assembly *a)
 {
     static const unsigned char extra[]={0,2,2,3,5,5,2,4,4,1,3,3};
-    unsigned texture=0,blend=0x25,guard=0;uint32_t diffuse=0xffffffffu;
+    unsigned texture=0,blend=0x25,guard=0,sampler=0;uint32_t diffuse=0xffffffffu;
     while(guard++<MAX_REFERENCES){unsigned char head[8];if(read_at(r,at,head,2))return -1;unsigned type=head[0],flags=head[1];if(type==255)return 0;
         if(!type || (type>=1 && type<=5)){if(type==1)blend=flags;at+=2;continue;}
-        if(type==8 || type==9){if(read_at(r,at,head,4))return -1;texture=u16(head+2)&8191;at+=4;continue;}
+        if(type==8 || type==9){if(read_at(r,at,head,4))return -1;texture=u16(head+2)&8191;sampler=flags>>4;at+=4;continue;}
         if((type>=16 && type<=31)||(type>=56 && type<=58)){
             if(read_at(r,at,head,4))return -1;
             unsigned bytes=4+2*u16(head+2);if(bytes>r->file->size-at)return -1;
@@ -343,6 +347,9 @@ static int parse_strips(Reader *r,uint32_t at,Assembly *a)
         unsigned divisor=(type==65||type==68||type==71||type==73)?255:(type==66||type==69||type==72||type==74)?1023:1;
         int has_uv=type==65||type==66||type==68||type==69||type==71||type==72;
         int environment=a->options->source_environment && type==64 && (flags&64);
+        const JgrModelOptions *options=a->options;
+        int grid=options->grind_window_grid && has_uv && texture<options->texture_slots &&
+                 options->texture_map[texture]==GRIND_GRID && !(flags&1);
         unsigned draw_flags=flags;if(a->options->source_material)draw_flags|=(16|((blend>>3&7)<<5)|((blend&7)<<8))<<8;if(environment)draw_flags|=2048<<8;
         for(unsigned strip=0;strip<count;strip++){
             if(p>end || end-p<2 || read_at(r,p,head,2))return -1;
@@ -350,6 +357,17 @@ static int parse_strips(Reader *r,uint32_t at,Assembly *a)
             unsigned stride=2+2*extra[type-64];if(n>(end-p)/stride)return -1;Corner previous[2];memset(previous,0,sizeof previous);
             for(unsigned k=0;k<n;k++){
                 Corner current;if(read_at(r,p,head,has_uv?6:2))return -1;p+=stride;current.index=u16(head);current.u=has_uv?s16(head+2):0;current.v=has_uv?s16(head+4):0;current.divisor=divisor;
+                if(grid){
+                    /* PVR UVN/UVH use fixed-point /256 and /1024. Window
+                     * strip groups can mix repeat and clamp in one draw. */
+                    unsigned fixed=divisor+1;
+                    if(options->grind_window_grid==1 && sampler==9){current.divisor=2*fixed;current.v*=2;}
+                    else if(options->grind_window_grid==2 && (sampler==0 || sampler==2)){
+                        unsigned start=sampler==2 ? GRIND_GRID_CLAMP_START:GRIND_GRID_REPEAT_START;
+                        current.u+=(int)(start*fixed/GRIND_GRID_WIDTH);
+                        current.divisor=4*fixed;current.v*=4;
+                    }else return -1;
+                }
                 if(k>=2){Corner tri[3]={previous[0],previous[1],current};if(((k-2)&1)^(signed_n<0)){Corner swap=tri[0];tri[0]=tri[1];tri[1]=swap;}if(triangle(a,(has_uv||environment)?texture:65535,draw_flags,diffuse,tri))return -1;}
                 previous[0]=previous[1];previous[1]=current;
             }

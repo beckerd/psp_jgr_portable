@@ -150,9 +150,10 @@ def source_chunks(city):
 
 def usage_weights(city, key, count, include):
     text = include.read_text()
-    if not re.search(r'\{0x%08xu,%d,stage_texture_weight_%d\}' % (key, count, city), text):
+    binding = re.search(r'\{0x%08xu,%d,(stage_texture_weight_%d(?:_\w+)?)\}' % (key, count, city), text)
+    if not binding:
         raise ValueError(f'stage {city}: texture usage metadata key mismatch')
-    match = re.search(r'stage_texture_weight_%d\[\]=\{([^}]+)\}' % city, text)
+    match = re.search(re.escape(binding[1]) + r'\[\]=\{([^}]+)\}', text)
     result = [int(x) for x in match[1].split(',')]
     if len(result) != count:
         raise ValueError('texture usage count mismatch')

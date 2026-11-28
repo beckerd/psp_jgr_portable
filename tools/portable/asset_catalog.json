@@ -11323,27 +11323,27 @@
     },
     {
       "path": "stage6.jgm",
-      "bytes": 687344,
-      "crc32": 1388592101,
-      "sha256": "836877a8ceb3b1aa547e1654382212fcccaae10a25abe9071fbd42871848ac34"
+      "bytes": 687360,
+      "crc32": 2601810636,
+      "sha256": "dd0c93821f2421268d8bd2e0e4472854abab1640dc070a8931ebdc19454d6b75"
     },
     {
       "path": "stage6.jgs",
-      "bytes": 2598928,
-      "crc32": 1773425821,
-      "sha256": "6f4df76f97056d2de7033fe439cc9d8fa3bca5ce1f09fddd6e8795c47bd340c2"
+      "bytes": 2698832,
+      "crc32": 3305113953,
+      "sha256": "424ff304d413966c7fa7d683ccf4099904bbdf7bb278e978045c204f95db72a7"
     },
     {
       "path": "stage6.jrs",
       "bytes": 14960,
-      "sha256": "fba4cf9ccd092ba30541886dfaca89cd59c8481456513100a9b07044a87a1a6f",
-      "crc32": 3383674170
+      "sha256": "599be4e1e658e0e8b809b5444d729f7b0a1bc5c39a77a83ce14ef87b693eb3fd",
+      "crc32": 294234633
     },
     {
       "path": "stage6.jvo",
       "bytes": 94414,
-      "sha256": "02e1fb7000d0a977edcbae941c7f4d262edc56ea51a63a2f4b917f51295ccd47",
-      "crc32": 2668318788
+      "sha256": "41463df7ca2fc0ad66b0b377c848bd21ee8ae8684d547a32b80398d0f1c63746",
+      "crc32": 3783619811
     },
     {
       "path": "stage6.sob",

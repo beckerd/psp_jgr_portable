@@ -209,7 +209,7 @@ int main(int argc,char **argv)
         int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
         assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,tutorial},argv[arg]));sceIoClose(fd);
         assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
-        assert(stage_mips.grind_window_bank==(mh[1]==0xb5fff677u));
+        assert(stage_mips.grind_window_bank==(mh[1]==0xb5fff677u || mh[1]==0xbcc41b89u));
         stage_texture_state();
         stage_palette_prepare(&s);unsigned resident=0,packed=0;
         assert(texture_bytes<=capacity);

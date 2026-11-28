@@ -119,4 +119,5 @@ static const StageDecalBank stage_decal_banks[]={
     {0x9bc6fc33u,sizeof stage_decal_bits_6,stage_decal_bits_6},
     {0xa761fbbbu,sizeof stage_decal_bits_6,stage_decal_bits_6},
     {0x0fea543eu,sizeof stage_decal_bits_6,stage_decal_bits_6},
+    {0x3df74c48u,sizeof stage_decal_bits_6,stage_decal_bits_6},
 };

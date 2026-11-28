@@ -7,16 +7,49 @@ float test_small[6][4] __asm__("jgr_data_mixed_object_view_h__small_0_small");
 float test_volume[36] __asm__("jgr_data_mixed_stage_render_inc__volume_0_volume");
 unsigned test_seeds[3] __asm__("jgr_data_mixed_stage_render_inc__seeds_0_seeds");
 
+static unsigned window_index(const Stage *s,unsigned texture,unsigned x,unsigned y)
+{
+    const JgsTex *t=s->tex+texture;
+    unsigned offset=(y/8)*t->w*8+(x/16)*128+(y%8)*16+x%16;
+    return s->base[t->off_pix+offset];
+}
+
+static void check_window_images(const Stage *s)
+{
+    assert(s->tex[25].w==128 && s->tex[130].w==256 && s->tex[131].w==512);
+    for(unsigned t=130;t<=131;t++){
+        assert(s->tex[t].h==128);
+        assert(!memcmp(s->base+s->tex[t].off_clut,s->base+s->tex[25].off_clut,1024));
+        for(unsigned y=0;y<128;y++){
+            for(unsigned x=0;x<s->tex[t].w;x++){
+                int source;
+                if(t==130)source=x<128 ? (int)x:255-(int)x;
+                else if(x<=257)source=((int)x+127)%128;  /* two repeats and both gutters */
+                else if(x>=259 && x<=388)source=x==259 ? 0:x==388 ? 127:(int)x-260;
+                else continue;                            /* unused padding */
+                assert(window_index(s,t,x,y)==window_index(s,25,(unsigned)source,y));
+            }
+        }
+    }
+}
+
 static unsigned check_bank(const char *path,unsigned expected)
 {
     Stage s={0};load(&s,path);
     char side[1024];assert(strlen(path)<sizeof side);
     strcpy(side,path);strcpy(strrchr(side,'.'),".jrs");assert(!stage_render_load(&s,side));
-    if(!expected)expected=source_render.h->key==0xb2f38b65u ? 0x9eb80864u:0x24cfc474u;
+    int glass=source_render.h->key==0xbcc41b89u;
+    if(glass){expected=0xdf6ed5c9u;check_window_images(&s);}
+    else if(!expected)expected=source_render.h->key==0xb2f38b65u ? 0x9eb80864u:0x24cfc474u;
     unsigned hash=2166136261u;
     for(unsigned i=0;i<s.h->n_batch;i++) {
         const JgsBatch *b=s.batch+i;
         unsigned mode=stage_sampler_mode(&s,b);hash=(hash^mode)*16777619u;
+        if(glass){
+            if(i==54 || i==1078)assert(b->tex==130 && mode==1);
+            if(i==415 || i==430 || i==1355 || i==1365)assert(b->tex==131 && mode==2);
+            if(i==1135 || i==1157 || i==1179)assert(b->tex==22 && mode==3);
+        }
         if(!b->n_idx || b->flags&JGS_B_NOTEX)continue;
         int key=stage_sampler_key(&s,b),current=-1;
         stage_bind_material(&s,key,&current);
