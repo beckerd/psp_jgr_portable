@@ -1,4 +1,5 @@
 #include "grind_props.h"
+#include "ctrl.h"
 #include "grind_lift_state.h"
 #include "charpose.h"
 #include "char_material_bounds.h"
@@ -52,6 +53,7 @@ struct GrindProps {
     CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted;
     CharMaterialBounds *sign_bounds,*lift_bounds;GrindStatic *sign_static;
     uint32_t sign_active;unsigned char sign_list[GRIND_SIGN_PLACEMENTS],sign_count;int sign_sector;
+    CtrlFrameClock viewer_sign_clock;
 #if JGR_GRIND_PROBE
     unsigned held_sign_ticks,hold_sign_active;
     CharPose held_lift_pose[2][6];unsigned held_lift_frame[2],held_lift_valid;
@@ -86,6 +88,20 @@ static void grind_signs_restore_light_rgb(GrindProps *h)
         }
     }
 }
+/* Hidden sign layers collapse to zero area for an entire tick. Lighting
+   can still be baked once if all their visible ticks use the same scale. */
+static int grind_visible_scale(const CharSampleCursor *sample,const JgcChan *channel,CharPose *pose)
+{
+    const float (*scales)[3]=(const void *)(sample->keys+channel->off_scl);
+    const float *visible=NULL;
+    for(unsigned k=0;k<channel->nscl;k++){
+        if(!scales[k][0] && !scales[k][1] && !scales[k][2])continue;
+        if(visible && memcmp(visible,scales[k],sizeof *scales))return 0;
+        visible=scales[k];
+    }
+    if(visible)memcpy(pose->scl,visible,sizeof *scales);
+    return 1;
+}
 static unsigned grind_signs_prepare(GrindProps *h)
 {
     Chars *c=&h->sign_models;unsigned prepared=0;
@@ -106,7 +122,7 @@ static unsigned grind_signs_prepare(GrindProps *h)
                 if(sample.channels) {
                     const JgcChan *channel=sample.channels+b;
                     stable[b]=grind_channel_constant(sample.keys,channel->off_ang,channel->nang,6) &&
-                        grind_channel_constant(sample.keys,channel->off_scl,channel->nscl,12);
+                        grind_visible_scale(&sample,channel,poses+b);
                 }
                 int parent=c->bones[ch->bone0+b].parent-(int)ch->bone0;
                 if(parent>=(int)b){stable[b]=0;continue;}
@@ -276,6 +292,7 @@ void grind_props_reset(GrindProps *h)
         o->pose_frame=o->geometry_frame=~0u;o->settled=0;
     }
     memset(h->clocks,0,sizeof h->clocks);h->ticks=h->draws=0;
+    h->viewer_sign_clock=(CtrlFrameClock){0};
     memset(h->sign_clocks,0,sizeof h->sign_clocks);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
         if(h->sign_active&(1u<<i))grind_sign_retire(h,i);
@@ -380,6 +397,12 @@ static void grind_lift_pose(GrindProps *h,GrindLift *o)
     CharSampleCursor sample;chars_sample_prepare(&h->models,h->models.chars,0,o->state.frame,&sample);
     for(unsigned b=0;b<6;b++)chars_sample_prepared(&sample,b,o->pose+b);
     o->pose_frame=o->state.frame;
+}
+/* The free camera skips player physics, which normally advances the model
+   animation clock. UV-scrolling signs have their own per-placement clocks. */
+void grind_props_animate_viewer_signs(GrindProps *h,float dt)
+{
+    if(h)h->ticks+=ctrl_frame_steps(&h->viewer_sign_clock,dt);
 }
 int grind_props_tick(GrindProps *h,const Player *p)
 {

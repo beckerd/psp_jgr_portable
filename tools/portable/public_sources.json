@@ -1042,9 +1042,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "34707d52c2982a4dd79efcbf2f7cad203264151d4ddedfde674e988db4493959",
+      "sha256": "f8172184af6b72d17426b7024bb592f8107abd98fcbbb9179efcc22b0b7f40ea",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 596124
+      "bytes": 596199
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -2312,7 +2312,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "f6d6d43139590b3354f8c5d8338549f55a6455afed825c2a1da8c2245373fc31",
+      "sha256": "93213f3474f91072c11f56371c23303d7b054502d74bde164f41afdc4a0033fb",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
       "bytes": 319917
     },
@@ -2591,7 +2591,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "35e226c2817467c1a1f5343cefd833122e6ce064a51631cf44792b6697192304",
+      "sha256": "52635f33dc1dfeeef69d2abc778d5b30e06468ef15b4d4f7ae4a672ac9e44c4d",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 538696
     },

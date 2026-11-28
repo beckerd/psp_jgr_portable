@@ -6358,6 +6358,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if(!camtest_on && !L.dcam_on && L.follow.view.active)
                 memcpy(fwd_override,L.follow.view.forward,12);
         } else {
+            if(!freeze)grind_props_animate_viewer_signs(L.grind_props,dt);
             float ax = (pad.Lx - 128) / 128.f, ay = (pad.Ly - 128) / 128.f; if (fabsf(ax) < 0.15f) ax = 0; if (fabsf(ay) < 0.15f) ay = 0;
             float speed = (pad.Buttons & PSP_CTRL_CROSS) ? 600.f : 200.f;
             if (!(pad.Buttons & PSP_CTRL_LTRIGGER)) { if (pad.Buttons & PSP_CTRL_LEFT) yaw += 1.8f * dt; if (pad.Buttons & PSP_CTRL_RIGHT) yaw -= 1.8f * dt; if (pad.Buttons & PSP_CTRL_UP) pitch += 1.2f * dt; if (pad.Buttons & PSP_CTRL_DOWN) pitch -= 1.2f * dt; }

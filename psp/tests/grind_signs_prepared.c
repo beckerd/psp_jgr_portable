@@ -120,6 +120,88 @@ int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *max
 {int result;while((result=me_queue_poll(ticket,chunks,ticks,maximum))<0)sceKernelDelayThread(1000);return result;}
 static void step_queue(void)
 {for(unsigned i=0;i<2;i++)if(jobs[i].ticket && !jobs[i].done)jobs[i].done=jobs[i].cancel || jobs[i].fn(jobs[i].arg);}
+#ifndef JGR_GRIND_FIXTURE_NO_MAIN
+/* Compare the GRIND SQUARE and vertical neon panels against their source
+   depth switches, including both LODs and both geometry storage layouts. */
+static void neon_layers(Chars *c,int verify)
+{
+    static const unsigned char nodes[][9]={{19,20,21,22,23,24,25,26,28},{1,2,3,4,11,14,15,17}};
+    static CharPose source[2][2][240][9];
+    for(unsigned panel=0;panel<2;panel++)for(unsigned lod=0;lod<2;lod++){
+        unsigned model=(panel ? 27:19)+(c->h->n_chars==36 ? 0:2)+lod;
+        const JgcChar *ch=c->chars+model;
+        unsigned frames=panel ? 40:240;
+        assert(c->motions[ch->motion0].nframes==frames);
+        for(unsigned f=0;f<frames;f++){
+            CharSampleCursor sample;chars_sample_prepare(c,ch,ch->motion0,(float)f,&sample);
+            for(unsigned k=0;k<(panel ? 8u:9u);k++){
+                unsigned i=nodes[panel][k],backing=panel ? (k<4 ? 12:13):1;
+                CharPose pose;chars_sample_prepared(&sample,i,&pose);
+                CharPose *old=&source[panel][lod][f][k];
+                if(!verify){*old=pose;continue;}
+                assert((c->batch[sample.bones[i].batch0].flags&(1|MATERIAL_DECAL))==(1|MATERIAL_DECAL));
+                assert(!memcmp(old->pos,pose.pos,2*sizeof(float)));
+                if(old->pos[2]>sample.bones[backing].pos[2]){
+                    assert(fabsf(old->pos[2]-pose.pos[2])<.002f);
+                    assert(!memcmp(old->scl,pose.scl,sizeof pose.scl));
+                }else assert(!pose.scl[0] && !pose.scl[1] && !pose.scl[2]);
+            }
+        }
+    }
+}
+static void neon_title_atlas(Chars *c,int verify)
+{
+    static unsigned char original[512*512];
+    static float source_uv[2][3][4][2];
+    const JgcTex *t=c->tex+11;
+    const unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
+    assert(t->w==512 && t->h==512 && !t->mip_layout);
+    if(!verify){
+        memcpy(original,pixels,sizeof original);
+        /* No wrapped copy of any original triangle can reach the
+           destination, even with an extra texel for bilinear samples. */
+        for(unsigned b=0;b<c->h->n_batches;b++){
+            const JgcBatch *batch=c->batch+b;if(batch->tex!=11)continue;
+            const unsigned char *v=chars_batch_vertices(c,batch);
+            const unsigned short *idx=chars_batch_indices(c,batch);
+            for(unsigned k=0;k<batch->n_idx;k+=3){
+                float lo[2]={INFINITY,INFINITY},hi[2]={-INFINITY,-INFINITY};
+                for(unsigned j=k;j<k+3;j++){
+                    const SkinVert *p=(const void *)(v+idx[j]*c->vert_stride);
+                    lo[0]=fminf(lo[0],p->u*512);lo[1]=fminf(lo[1],p->v*512);
+                    hi[0]=fmaxf(hi[0],p->u*512);hi[1]=fmaxf(hi[1],p->v*512);
+                }
+                assert(lo[0]>=0 && lo[1]>=0 && hi[0]<520 && hi[1]<520);
+                for(int oy=-512;oy<=512;oy+=512)for(int ox=-512;ox<=512;ox+=512)
+                    assert(hi[0]+ox<7 || lo[0]+ox>62 || hi[1]+oy<201 || lo[1]+oy>234);
+            }
+        }
+    }else{
+        unsigned changed=0;
+        for(unsigned y=0;y<512;y++)for(unsigned x=0;x<512;x++){
+            unsigned address=lod_swizzled(x,y,512);
+            if(original[address]==pixels[address])continue;
+            assert(x>=8 && x<61 && y>=202 && y<233);changed++;
+        }
+        assert(changed>500);
+    }
+    for(unsigned lod=0;lod<2;lod++)for(unsigned n=0;n<3;n++){
+        unsigned ci=(n==2 ? 27:19)+(c->h->n_chars==36 ? 0:2)+lod;
+        unsigned owner=c->chars[ci].bone0+(n==2 ? 18:27+n);
+        const JgcBatch *b=c->batch+c->bones[owner].batch0;
+        const unsigned char *verts=chars_batch_vertices(c,b);assert(b->tex==11 && b->n_vert==4);
+        for(unsigned k=0;k<4;k++){
+            const SkinVert *p=(const void *)(verts+k*c->vert_stride);
+            float *uv=source_uv[lod][n][k];
+            if(!verify){uv[0]=p->u;uv[1]=p->v;}
+            else if(lod){
+                assert(fabsf((p->u*512-8)*6+201-uv[0]*512)<.001f);
+                assert(fabsf((p->v*512-202)*6+332-uv[1]*512)<.001f);
+            }else assert(p->u==uv[0] && p->v==uv[1]);
+        }
+    }
+}
+#endif
 static void drain(void)
 {
     unsigned rounds=0;while((jobs[0].ticket && !jobs[0].done) || (jobs[1].ticket && !jobs[1].done)) {
@@ -194,6 +276,48 @@ static unsigned check_authored_mip_bindings(Chars *c)
     }
     return count;
 }
+/* Capture the source Z ordering before preparation. Check both materials
+   in each alternating pair, each marquee letter, and the animated wipe. */
+static void rokkaku_layers(Chars *c,int verify)
+{
+    static float scales[2][240][30][3],uv[2][2][8];
+    static const unsigned char layers[]={5,6,7,13,14,15,16,17,18,19,20,21,24,25,29};
+    unsigned first=c->h->n_chars==36 ? 17:19;
+    for(unsigned lod=0;lod<2;lod++){
+        const JgcChar *ch=c->chars+first+lod;
+        JgcBone *bones=c->bones+ch->bone0;
+        for(unsigned j=0;j<2;j++){
+            const JgcBatch *b=c->batch+bones[j ? 7:4].batch0;
+            assert(b->tex==17 && b->n_vert<=8);
+            if(verify && j)assert((b->flags&(1|MATERIAL_DECAL|MATERIAL_CLOSE_DECAL))==(1|MATERIAL_CLOSE_DECAL));
+            for(unsigned v=0;v<b->n_vert;v++){
+                SkinVert *p=(void *)(chars_batch_vertices(c,b)+v*c->vert_stride);
+                if(!verify)uv[lod][j][v]=p->v;
+                else {
+                    float before=uv[lod][j][v];
+                    assert(fabsf(p->v-(lod ? 1.f+(before-1.f)*.18f:before))<.0001f);
+                }
+            }
+        }
+        for(unsigned f=0;f<240;f++){
+            CharSampleCursor sample;CharPose pose[30];
+            chars_sample_prepare(c,ch,ch->motion0,(float)f,&sample);
+            for(unsigned i=0;i<30;i++)chars_sample_prepared(&sample,i,pose+i);
+            for(unsigned j=0;j<sizeof layers;j++){
+                unsigned i=layers[j];float *expected=scales[lod][f][i];
+                if(!verify){
+                    float z=pose[i].pos[2];
+                    int shown=z>pose[4].pos[2];
+                    if(i>=13 && i<=19)shown=z>pose[12].pos[2]+5.f*pose[12].scl[2];
+                    if(i==20 || i==21)shown=z>=pose[i+4].pos[2];
+                    if(i==24 || i==25)shown=z>pose[i-4].pos[2];
+                    if(shown)memcpy(expected,pose[i].scl,sizeof pose[i].scl);
+                    else memset(expected,0,sizeof pose[i].scl);
+                }else assert(!memcmp(expected,pose[i].scl,sizeof pose[i].scl));
+            }
+        }
+    }
+}
 /* All 260 integer frames of the billboard's six phase-select graphics.
    Compare both LODs with the source motion before the depth correction. */
 static void billboard_layers(Chars *c,int verify)
@@ -265,10 +389,14 @@ int main(int argc,char **argv)
     const JgcChar *ticker=source->chars+(source->h->n_chars==36 ? 10:12);
     const unsigned ticker_first=source->bones[ticker->bone0+1].batch0;
     JgcBatch authored_ticker[8];memcpy(authored_ticker,source->batch+ticker_first,sizeof authored_ticker);
-    billboard_layers(source,0);
+    rokkaku_layers(source,0);
+    billboard_layers(source,0);neon_layers(source,0);neon_title_atlas(source,0);
     for(unsigned mode=0;mode<3;mode++)grind_signs_mark_depth(&h[mode].sign_models,NULL,binding);
     grind_signs_mark_depth(&paged.sign_models,NULL,paged_binding);
+    rokkaku_layers(source,1);rokkaku_layers(&paged.sign_models,1);
     billboard_layers(source,1);billboard_layers(&paged.sign_models,1);
+    neon_layers(source,1);neon_layers(&paged.sign_models,1);
+    neon_title_atlas(source,1);neon_title_atlas(&paged.sign_models,1);
     assert(source->tex[17].w==8 && source->tex[17].mip_layout==((MODEL_MIP_5650<<4)|3));
     assert(!memcmp(chars_texture_address(source,source->tex+17,source->tex[17].off_pix),
                    chars_texture_address(&paged.sign_models,paged.sign_models.tex+17,paged.sign_models.tex[17].off_pix),512));

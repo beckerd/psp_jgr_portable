@@ -577,11 +577,11 @@
       "path": "psp/src/char_grind_static.inc",
       "kind": "portable_implementation",
       "review": "Prepared world-geometry format, runtime bounds/material submission and desktop-only source transforms; no game payload.",
-      "sha256": "24d5bcb9d887461b8d4a332544da79f40076069d0c80e67da1275170ccaa26a0"
+      "sha256": "d1fb0bf9caccb7ed838dc238b25ca778f9bf03d92eace4d6418c5bd0dd0d4f18"
     },
     {
       "path": "psp/src/char_lod.inc",
-      "sha256": "c24090a07394b5d69a48c545b0a3c864310841e5611e8facc417b737ab5728d1",
+      "sha256": "98527e2ad424895de87b5a0ea39c70d0320b20aa0cbf57ef3ffc17e7e722bb4e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2261,13 +2261,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "8c4478748753a67671ad8ebeaa04c5b8fcc432b5eec16625905e64d8a9aa94c3",
+      "sha256": "3c8e89a568334ce732bdcc104fa14bb7740d78dc66323359d6367f3304004a82",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/grind_props.h",
-      "sha256": "026a77b9f434250f1fa334792bc8810b305c41cc2d3947c864d7233e6318329f",
+      "sha256": "f842524e1d459b2e1d580645b984cf72ecd6c342b38b826f59b85e77efa13277",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

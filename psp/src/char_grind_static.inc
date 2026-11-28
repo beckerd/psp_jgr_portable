@@ -260,16 +260,16 @@ static void grind_sign_prepare_ticker(Chars *c,unsigned model)
         if(c->geometry)c->geometry[first+i]=pages[src];
     }
 }
-/* The type-14 display animates six bright/dim graphics by moving each
-   entirely in front of or behind its opaque panel. The two authored
-   positions have identical X/Y. Encode the same visibility in scale so
-   the GE needn't distinguish fractions of a unit at skyline distances. */
-static void grind_sign_resolve_art(Chars *c,JgcBone *bone,JgcChan *channel,float visible_pos[3],int shared)
+/* These flat graphics switch by crossing an opaque panel on local Z.
+   At each integer sign tick, encode the source front/back decision in
+   scale. Their X/Y stays fixed, even at the skyline. */
+static void grind_sign_resolve_art(Chars *c,JgcBone *bone,JgcChan *channel,float visible_pos[3],int shared,
+                                   float backing,int positive_front)
 {
     float (*keys)[3]=(void *)chars_data(c,c->h->off_keys+channel->off_pos);
     if(!shared){
         for(unsigned k=0;k<channel->npos;k++){
-            if(keys[k][2]<.4295f){
+            if(positive_front ? keys[k][2]>backing:keys[k][2]<backing){
                 memcpy(visible_pos,keys[k],3*sizeof(float));
                 memcpy(keys[k],bone->scl,3*sizeof(float));
             }else memset(keys[k],0,3*sizeof(float));
@@ -347,7 +347,7 @@ static void grind_sign_prepare_billboard(Chars *c,unsigned first)
         int common=channels[0][i].off_pos==channels[1][i].off_pos;
         for(unsigned lod=0;lod<2;lod++){
             JgcBone *bone=c->bones+ch[lod].bone0+i;
-            if(art)grind_sign_resolve_art(c,bone,channels[lod]+i,visible_pos,lod && common);
+            if(art)grind_sign_resolve_art(c,bone,channels[lod]+i,visible_pos,lod && common,.4295f,0);
             if(wipe)grind_sign_resolve_wipe(c,bone,channels[lod]+i,i,lod && common);
             if(art || i==2 || i==9 || i==18)c->batch[bone->batch0].flags|=MATERIAL_CLOSE_DECAL;
         }
@@ -376,6 +376,98 @@ static void grind_sign_prepare_billboard(Chars *c,unsigned first)
         if(c->motion_radius)c->motion_radius[first+lod]+=12.f;
         sceKernelDcacheWritebackRange(channels[lod],24*sizeof(JgcChan));
         sceKernelDcacheWritebackRange(c->bones+ch[lod].bone0,24*sizeof(JgcBone));
+    }
+}
+
+/* The Rokkaku/Digital tower (type 23) selects whole pieces of artwork by
+   moving them a fraction of a unit through their panel. The PVR can order
+   them there. At street distances several sheets share one GE depth value.
+   Resolve the author's choices in the existing position-key storage. Keep
+   the original animated scale, including the blue wipe and moving bars. */
+static void grind_sign_prepare_rokkaku(Chars *c,unsigned first)
+{
+    static const unsigned char layers[]={5,6,7,13,14,15,16,17,18,19,20,21,24,25,29};
+    static const unsigned char foreground[]={5,6,7,12,13,14,15,16,17,18,19,22,23,26,27,28,29};
+    enum {FRAMES=240, LAYERS=sizeof layers};
+    const JgcChar *ch=c->chars+first;
+    JgcChan *channels[2];
+    unsigned visible[2][FRAMES]={0};
+    struct {unsigned offset;float pos[3];} converted[2*LAYERS];
+    unsigned count=0;
+    unsigned char *keys=chars_data(c,c->h->off_keys);
+    for(unsigned lod=0;lod<2;lod++){
+        const JgcMotion *motion=c->motions+ch[lod].motion0;
+        if(ch[lod].nbones!=30 || motion->nframes!=FRAMES)return;
+        JgcChan *chan=channels[lod]=(void *)chars_data(c,motion->chan0);
+        const JgcBone *bones=c->bones+ch[lod].bone0;
+        const JgcBatch *screen=c->batch+bones[4].batch0,*wipe=c->batch+bones[7].batch0;
+        if(screen->tex!=17 || screen->n_vert!=4 || wipe->tex!=17 || wipe->n_vert!=8 ||
+           chan[4].npos!=FRAMES || chan[12].npos!=FRAMES)return;
+        for(unsigned j=0;j<LAYERS;j++){
+            unsigned i=layers[j],ref=4,moving=i;
+            if(chan[i].npos!=FRAMES || chan[i].nscl!=FRAMES)return;
+            float front=0;
+            if(i>=13 && i<=19){ref=12;front=5.f*bones[12].scl[2];}
+            if(i==20 || i==21){ref=i;moving=i+4;}
+            if(i==24 || i==25)ref=i-4;
+            const float (*a)[3]=(const void *)(keys+chan[moving].off_pos);
+            const float (*b)[3]=(const void *)(keys+chan[ref].off_pos);
+            for(unsigned f=0;f<FRAMES;f++){
+                int ahead=a[f][2]>b[f][2]+front;
+                if((i==20 || i==21) ? !ahead:ahead)visible[lod][f]|=1u<<i;
+            }
+        }
+    }
+    for(unsigned lod=0;lod<2;lod++){
+        JgcBone *bones=c->bones+ch[lod].bone0;
+        for(unsigned j=0;j<LAYERS;j++){
+            unsigned i=layers[j];
+            JgcChan *chan=channels[lod]+i;
+            unsigned n=0;
+            while(n<count && converted[n].offset!=chan->off_pos)n++;
+            if(n==count){
+                /* Source packs can share a track across LODs and across
+                   the last three letters. Convert each key array once. */
+                float (*pos)[3]=(void *)(keys+chan->off_pos);
+                const float (*scale)[3]=(const void *)(keys+chan->off_scl);
+                converted[n].offset=chan->off_pos;count++;
+                memcpy(converted[n].pos,bones[i].pos,sizeof bones[i].pos);
+                for(unsigned f=0;f<FRAMES;f++){
+                    if(visible[lod][f]&(1u<<i)){
+                        memcpy(converted[n].pos,pos[f],sizeof pos[f]);
+                        memcpy(pos[f],scale[f],sizeof pos[f]);
+                    }else memset(pos[f],0,sizeof pos[f]);
+                }
+                sceKernelDcacheWritebackRange(pos,FRAMES*sizeof *pos);
+            }
+            memcpy(bones[i].pos,converted[n].pos,sizeof bones[i].pos);
+            bones[i].ev&=~1u;
+            chan->off_scl=chan->off_pos;chan->nscl=chan->npos;chan->off_pos=chan->npos=0;
+        }
+        for(unsigned j=0;j<sizeof foreground;j++){
+            unsigned i=foreground[j];
+            JgcBatch *b=c->batch+bones[i].batch0;
+            b->flags|=1|MATERIAL_CLOSE_DECAL;
+            /* The alternating frame and color wipe were opaque on PVR.
+               Replace the destination color, without leaving biased depth. */
+            if(i<=7)b->flags=(b->flags&~((7u<<5)|(7u<<8)))|(1u<<5);
+        }
+        if(lod){
+            /* The distant scanline screen occupies only tens of PSP pixels.
+               Keep the pattern below Nyquist; preserve the full fifty
+               authored repetitions at the near LOD. Both sheets share UVs. */
+            for(unsigned i=4;i<=7;i+=3){
+                JgcBatch *b=c->batch+bones[i].batch0;
+                unsigned char *v=chars_batch_vertices(c,b);
+                for(unsigned k=0;k<b->n_vert;k++){
+                    SkinVert *vertex=(void *)(v+k*c->vert_stride);
+                    vertex->v=1.f+(vertex->v-1.f)*.18f;
+                }
+                sceKernelDcacheWritebackRange(v,b->n_vert*c->vert_stride);
+            }
+        }
+        sceKernelDcacheWritebackRange(bones,30*sizeof *bones);
+        sceKernelDcacheWritebackRange(channels[lod],30*sizeof(JgcChan));
     }
 }
 
@@ -412,6 +504,71 @@ static void grind_sign_prepare_led_texture(Chars *c)
     t->w=8;t->off_pix=t->off_clut;t->mip_layout=(MODEL_MIP_5650<<4)|3;
     sceKernelDcacheWritebackRange(palette,512);
 }
+/* GRIND SQUARE has eight red tiles and a bright title layer. The two
+   neighbouring vertical displays switch palettes and illustrations the
+   same way. Their planes are just 0.01 to 0.13 units apart. Paint the
+   active layers in authored order over the depth-writing housing. */
+static void grind_sign_prepare_panels(Chars *c,unsigned first,const unsigned char *layers,unsigned count,
+                                      unsigned backing,unsigned overlay0,unsigned overlay_end)
+{
+    const JgcChar *ch=c->chars+first;
+    JgcChan *channels[2];
+    for(unsigned lod=0;lod<2;lod++)
+        channels[lod]=(void *)chars_data(c,c->motions[ch[lod].motion0].chan0);
+    for(unsigned k=0;k<count;k++){
+        unsigned i=layers[k];
+        int shared=channels[0][i].off_pos==channels[1][i].off_pos;
+        float front[3]={0};
+        for(unsigned lod=0;lod<2;lod++){
+            JgcBone *bones=c->bones+ch[lod].bone0;
+            grind_sign_resolve_art(c,bones+i,channels[lod]+i,front,lod && shared,bones[backing].pos[2],1);
+            c->batch[bones[i].batch0].flags|=1|MATERIAL_DECAL;
+        }
+    }
+    for(unsigned lod=0;lod<2;lod++){
+        JgcBone *bones=c->bones+ch[lod].bone0;
+        for(unsigned i=overlay0;i<overlay_end;i++)c->batch[bones[i].batch0].flags|=MATERIAL_DECAL;
+        sceKernelDcacheWritebackRange(channels[lod],ch[lod].nbones*sizeof *channels[lod]);
+        sceKernelDcacheWritebackRange(bones,ch[lod].nbones*sizeof *bones);
+    }
+}
+/* The GRIND SQUARE lettering occupies 307x175 texels but can be only
+   40 pixels wide in the far model. A 6:1 area filter fits in the atlas
+   region (8,202)..(60,232), outside every source triangle's UV footprint
+   including its bilinear border. Only far lettering samples this copy. */
+static void grind_sign_prepare_far_title(Chars *c,unsigned square,unsigned vertical)
+{
+    enum { src_x=201,src_y=332,dst_x=8,dst_y=202,width=53,height=31,step=6 };
+    JgcTex *t=c->tex+11;
+    if(t->w!=512 || t->h!=512 || t->mip_layout || t->off_pix-t->off_clut!=1024)return;
+    const unsigned char *palette=chars_texture_address(c,t,t->off_clut);
+    unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
+    unsigned wrap=char_model_wrap(c,11);
+    for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+        unsigned sum[4]={0};
+        for(unsigned dy=0;dy<step;dy++)for(unsigned dx=0;dx<step;dx++){
+            unsigned sx=src_x+x*step+dx,sy=src_y+y*step+dy;
+            if(sx>=512)sx=wrap&CHAR_CLAMP_U ? 511:sx-512;
+            if(sy>=512)sy=wrap&CHAR_CLAMP_V ? 511:sy-512;
+            const unsigned char *p=palette+4*pixels[lod_swizzled(sx,sy,512)];
+            for(unsigned k=0;k<3;k++)sum[k]+=p[k]*p[3];
+            sum[3]+=p[3];
+        }
+        pixels[lod_swizzled(dst_x+x,dst_y+y,512)]=lod_palette_index(palette,sum,step*step);
+    }
+    unsigned start=lod_swizzled(dst_x,dst_y,512),end=lod_swizzled(dst_x+width-1,dst_y+height-1,512);
+    sceKernelDcacheWritebackRange(pixels+start,end+1-start);
+    const unsigned owners[]={c->chars[square].bone0+27,c->chars[square].bone0+28,c->chars[vertical].bone0+18};
+    for(unsigned i=0;i<3;i++){
+        const JgcBatch *batch=c->batch+c->bones[owners[i]].batch0;
+        unsigned char *vertices=chars_batch_vertices(c,batch);
+        for(unsigned j=0;j<batch->n_vert;j++){
+            SkinVert *v=(void *)(vertices+j*c->vert_stride);
+            v->u=(dst_x+(v->u*512.f-src_x)/step)/512.f;
+            v->v=(dst_y+(v->v*512.f-src_y)/step)/512.f;
+        }
+    }
+}
 void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
 {
     /* Current source bindings hash only model bytes. Legacy cache bindings
@@ -429,6 +586,12 @@ void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
         grind_sign_prepare_ticker(c,compact ? 10:12);
         grind_sign_prepare_led_texture(c);
         grind_sign_prepare_billboard(c,compact ? 1:2);
+        static const unsigned char square[]={19,20,21,22,23,24,25,26,28};
+        static const unsigned char colors[]={1,2,3,4},pictures[]={11,14,15,17};
+        grind_sign_prepare_panels(c,compact ? 19:21,square,sizeof square,1,27,28);
+        grind_sign_prepare_panels(c,compact ? 27:29,colors,sizeof colors,12,0,0);
+        grind_sign_prepare_panels(c,compact ? 27:29,pictures,sizeof pictures,13,18,21);
+        grind_sign_prepare_far_title(c,compact ? 20:22,compact ? 28:30);
     }
     for(unsigned m=0;m<c->h->n_chars;m++){
         /* Compact JGC omits UV-only far rows 1, 9 and 36. Existing audited
@@ -444,7 +607,10 @@ void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
             }
         }
     }
-    if(!p){grind_sign_source_panels(c,compact ? 84:0);grind_sign_refresh_owners(c);return;}
+    if(!p){
+        if(source)grind_sign_prepare_rokkaku(c,compact ? 17:19);
+        grind_sign_source_panels(c,compact ? 84:0);grind_sign_refresh_owners(c);return;
+    }
     /* Atlas page numbers change between preparations. Only the published
        bank below has the audited page-zero foreground layers on models 7 and 14. */
     unsigned checksum=p->h->checksum;

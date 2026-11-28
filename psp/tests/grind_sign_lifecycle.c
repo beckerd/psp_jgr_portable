@@ -232,6 +232,14 @@ int main(int argc,char **argv)
     }
     assert(delays==waits);grind_props_reset(h);
     assert(!h->sign_count && !h->sign_active && h->sign_sector==-1 && !h->ticks && !h->hold_sign_active);
+    for(unsigned i=0;i<60;i++)grind_props_animate_viewer_signs(h,1.f/60.f);
+    assert(h->ticks==30);
+    grind_props_animate_viewer_signs(h,0.f);
+    assert(h->ticks==30 && h->lift[0].state.frame==0 && h->lift[1].state.frame==0);
+    grind_props_animate_viewer_signs(h,1.f/60.f);
+    grind_props_reset(h);
+    grind_props_animate_viewer_signs(h,1.f/60.f);
+    assert(!h->ticks);
     for(unsigned i=0;i<20;i++)assert(!memcmp(h->sign_clocks+i,&(GrindSignClock){0},sizeof(GrindSignClock)));
     grind_props_sector(h,&real,0);assert(h->sign_count);
     for(unsigned a=0;a<h->sign_count;a++)assert(h->signs[h->sign_list[a]].born==1);

@@ -1234,13 +1234,13 @@
     },
     {
       "path": "psp/src/char_grind_static.inc",
-      "bytes": 43819,
-      "sha256": "24d5bcb9d887461b8d4a332544da79f40076069d0c80e67da1275170ccaa26a0"
+      "bytes": 52598,
+      "sha256": "d1fb0bf9caccb7ed838dc238b25ca778f9bf03d92eace4d6418c5bd0dd0d4f18"
     },
     {
       "path": "psp/src/char_lod.inc",
-      "bytes": 7650,
-      "sha256": "c24090a07394b5d69a48c545b0a3c864310841e5611e8facc417b737ab5728d1"
+      "bytes": 7852,
+      "sha256": "98527e2ad424895de87b5a0ea39c70d0320b20aa0cbf57ef3ffc17e7e722bb4e"
     },
     {
       "path": "psp/src/char_material_bounds.h",
@@ -2074,13 +2074,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "bytes": 38987,
-      "sha256": "8c4478748753a67671ad8ebeaa04c5b8fcc432b5eec16625905e64d8a9aa94c3"
+      "bytes": 39998,
+      "sha256": "3c8e89a568334ce732bdcc104fa14bb7740d78dc66323359d6367f3304004a82"
     },
     {
       "path": "psp/src/grind_props.h",
-      "bytes": 1477,
-      "sha256": "026a77b9f434250f1fa334792bc8810b305c41cc2d3947c864d7233e6318329f"
+      "bytes": 1539,
+      "sha256": "f842524e1d459b2e1d580645b984cf72ecd6c342b38b826f59b85e77efa13277"
     },
     {
       "path": "psp/src/grind_signs_format.h",
@@ -2269,8 +2269,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 596124,
-      "sha256": "34707d52c2982a4dd79efcbf2f7cad203264151d4ddedfde674e988db4493959"
+      "bytes": 596199,
+      "sha256": "f8172184af6b72d17426b7024bb592f8107abd98fcbbb9179efcc22b0b7f40ea"
     },
     {
       "path": "psp/src/me.c",
@@ -6624,8 +6624,8 @@
     },
     {
       "path": "psp/tests/grind_sign_lifecycle.c",
-      "bytes": 14670,
-      "sha256": "ccd05b05dd14642717a4d12f84cc0eee21bf5cc50a849b3cc6c21720985d7cfb"
+      "bytes": 15050,
+      "sha256": "b9b91938602a3b874ef3b62324de00b151145edf94fbffd48a16cacc7b9799b0"
     },
     {
       "path": "psp/tests/grind_sign_lod_trials.c",
@@ -6644,8 +6644,8 @@
     },
     {
       "path": "psp/tests/grind_signs_prepared.c",
-      "bytes": 22369,
-      "sha256": "c9958d0c2e75942b89619c3e83335835036883fee7cdfd86f05b0083ac107c09"
+      "bytes": 28857,
+      "sha256": "8047f1c13237ccf18037a3b6b47966cca84d0ac9e53fb64e0c5e3b9d3225c2d0"
     },
     {
       "path": "psp/tests/grind_signs_static.c",
@@ -8145,7 +8145,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 538696,
-      "sha256": "35e226c2817467c1a1f5343cefd833122e6ce064a51631cf44792b6697192304"
+      "sha256": "52635f33dc1dfeeef69d2abc778d5b30e06468ef15b4d4f7ae4a672ac9e44c4d"
     },
     {
       "path": "tools/portable/source_data_mixed.json",

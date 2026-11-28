@@ -46,6 +46,21 @@ static void forget_lod(const Chars *c)
 }
 static unsigned lod_swizzled(unsigned x,unsigned y,unsigned width)
 {return ((y>>3)*(width>>4)+(x>>4))*128+(y&7)*16+(x&15);}
+/* Convert an area-filtered, alpha-weighted sum back to its source palette. */
+static unsigned lod_palette_index(const unsigned char *palette,const unsigned sum[4],unsigned samples)
+{
+    int colour[4];
+    for(unsigned k=0;k<3;k++)colour[k]=sum[3] ? (sum[k]+sum[3]/2)/sum[3]:0;
+    colour[3]=(sum[3]+samples/2)/samples;
+    unsigned best=~0u,index=0;
+    for(unsigned i=0;i<256;i++){
+        const unsigned char *p=palette+i*4;
+        int a=(int)p[3]-colour[3];unsigned error=4*a*a;
+        for(unsigned k=0;k<3;k++){int d=(int)p[k]-colour[k];error+=d*d;}
+        if(error<best){best=error;index=i;if(!error)break;}
+    }
+    return index;
+}
 static void prepare_lod_texture(Chars *c,unsigned texture)
 {
     const JgcTex *t=c->tex+texture;
@@ -75,17 +90,7 @@ static void prepare_lod_texture(Chars *c,unsigned texture)
         }
         /* Area filter in premultiplied alpha, then choose the closest entry
            from the unchanged palette. Transparent borders cannot darken RGB. */
-        int colour[4];
-        for(unsigned k=0;k<3;k++)colour[k]=sum[3] ? (sum[k]+sum[3]/2)/sum[3]:0;
-        colour[3]=(sum[3]+n/2)/n;
-        unsigned best=~0u,index=0;
-        for(unsigned i=0;i<256;i++) {
-            const unsigned char *p=palette+i*4;
-            int a=(int)p[3]-colour[3];unsigned error=4*a*a;
-            for(unsigned k=0;k<3;k++){int d=(int)p[k]-colour[k];error+=d*d;}
-            if(error<best){best=error;index=i;if(!error)break;}
-        }
-        dest[lod_swizzled(x,y,w)]=(unsigned char)index;
+        dest[lod_swizzled(x,y,w)]=(unsigned char)lod_palette_index(palette,sum,n);
     }
     memset(lod_pages+first,1,pages);
 #ifdef __PSP__
