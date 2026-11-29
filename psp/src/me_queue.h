@@ -33,6 +33,8 @@ unsigned me_queue_begin_visual(int (*chunk)(int),int argument);
 /* Same priority, for callers which already published every borrowed asset
    and isolated job buffer. Does not flush unrelated CPU cache lines. */
 unsigned me_queue_begin_visual_published(int (*chunk)(int),int argument);
+/* Poll and wait accept either three timing outputs or three null pointers
+   when the caller only needs the ticket's completion status. */
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum);
 /* Nonblocking retirement/cancellation for speculative foreground work.
    A cancel request does not surrender ownership: poll/wait must acknowledge

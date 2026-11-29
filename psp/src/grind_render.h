@@ -2,6 +2,13 @@
 #define JGR_GRIND_RENDER_H
 
 #include "char_material_bounds.h"
+#include "diagnostics.h"
+
+#if JGR_FPS_LOGGING || JGR_DIAGNOSTICS || JGR_TEST_GRIND_ME
+#define GRIND_RENDER_PROFILING 1
+#else
+#define GRIND_RENDER_PROFILING 0
+#endif
 
 enum {GRIND_SIGNS_ON_ME=1,GRIND_LIFTS_ON_ME=2,GRIND_LIGHTS_ON_ME=4};
 typedef struct GrindAdMips GrindAdMips;
@@ -21,9 +28,10 @@ void chars_grind_me_add(unsigned placement,const Chars *bank,unsigned model,cons
 void chars_grind_me_kick(unsigned target);
 int chars_grind_me_draw(unsigned placement,Chars *bank,unsigned model,unsigned pass,unsigned lift_frame);
 void chars_grind_me_forget_placement(unsigned placement);
-void chars_grind_me_cpu_draw(unsigned family);
 void chars_grind_me_cancel(void);
 void chars_grind_me_close(void);
+#if GRIND_RENDER_PROFILING
+void chars_grind_me_cpu_draw(unsigned family);
 enum {GRIND_RENDER_MEMORY,GRIND_RENDER_QUEUED,GRIND_RENDER_READY,GRIND_RENDER_LATE_PASSES,GRIND_RENDER_FAILED,
       GRIND_RENDER_USED_SIGNS,GRIND_RENDER_USED_LIFTS,GRIND_RENDER_CPU_SIGNS,GRIND_RENDER_CPU_LIFTS,
       GRIND_RENDER_CHUNKS,GRIND_RENDER_TICKS,GRIND_RENDER_DECLINED,GRIND_RENDER_REUSE_HITS,
@@ -33,5 +41,8 @@ enum {GRIND_RENDER_MEMORY,GRIND_RENDER_QUEUED,GRIND_RENDER_READY,GRIND_RENDER_LA
       GRIND_RENDER_QUEUED_SIGNS,GRIND_RENDER_QUEUED_LIFTS,GRIND_RENDER_QUEUED_LIGHTS,
       GRIND_RENDER_COMPARABLE_LIFT_DRAWS,GRIND_RENDER_REPEATED_LIFT_DRAWS,GRIND_RENDER_MAX_TICKS,GRIND_RENDER_COUNTERS};
 void chars_grind_me_profile(unsigned out[GRIND_RENDER_COUNTERS]);
+#else
+#define chars_grind_me_cpu_draw(family) ((void)0)
+#endif
 
 #endif

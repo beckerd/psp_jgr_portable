@@ -64,8 +64,8 @@ def symbols(text):
     return result
 
 
-def check_release_config(config, actual):
-    """Check both the recorded compiler flags and the resulting game ELF."""
+def check_release_config(config, actual, game_prx=b''):
+    """Check the compiler flags, linked collectors and packaged game entry."""
     definitions = {}
     for arg in shlex.split(config):
         if arg.startswith('-UJGR_'):
@@ -81,13 +81,18 @@ def check_release_config(config, actual):
                     JGR_PORTABLE_ASSETS='1', JGR_DEVICE_SETUP='0', JGR_BUNDLED_RUNTIME='1')
     if any(definitions.get(key) != value for key, value in required.items()):
         raise ValueError('Release requires diagnostics/FPS/capture off and the complete portable runtime')
-    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_VIEW_DIAGNOSTIC|_GRIND_FOCUS|_GRIND_HOTSPOTS|_GRIND_(?:LOD|VIEW)_TRIALS|_TEST_FIXTURES|_SHADOW_COST)$')
+    diagnostic = re.compile(r'(?:_PROBE|_TEST|_CAPTURE|_TIMING|_SUMMARY|_VIEW_DIAGNOSTIC|_TEST_FIXTURES|_SHADOW_COST'
+                            r'|_TEST_GRIND_ME|_GRIND_(?:FOCUS|HOTSPOTS|FRAME_COST|(?:TEXTURE_)?TOUR|(?:LOD|VIEW|ME|ME_CADENCE)_TRIALS))$')
     active = sorted(key for key, value in definitions.items() if diagnostic.search(key) and value != '0')
     prefixes = ('fps_profile_', 'savings_probe_', 'view_probe_', 'grind_work_', 'gang_cost_',
-                'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_')
-    linked = sorted(name for name in actual if name.startswith(prefixes) or name in ('grind_work', 'grind_me_work'))
+                'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_', 'grind_tour_', 'frame_cost_')
+    collectors = {'grind_work', 'grind_me_work', 'grind_render_stats', 'chars_grind_me_profile',
+                  'chars_grind_me_cpu_draw', 'grind_props_info'}
+    linked = sorted(name for name in actual if name.startswith(prefixes) or name in collectors)
     if active or linked:
         raise ValueError('Development instrumentation in release: flags=' + repr(active) + '; symbols=' + repr(linked))
+    if b'GRIND_TEST mission=' in game_prx:
+        raise ValueError('Release boots directly into the Grind Square test mission')
     return dict(passed=True, compiler_settings=definitions, development_instrumentation_symbols=[],
                 optional_select_overlay=True, crash_reporting=True)
 
@@ -264,7 +269,10 @@ def audit(build, nm, prxgen=None, release=False):
         raise ValueError('Missing portable source-data interfaces')
     elf = build / 'jgrview.elf'
     actual = symbols(subprocess.check_output([nm, '--defined-only', '--format=posix', str(elf)], text=True))
-    release_check = check_release_config((build / '.portable-config').read_text(), actual) if release else None
+    release_check = None
+    if release:
+        game_prx, _ = pbp_parts((build / 'EBOOT.PBP').read_bytes())
+        release_check = check_release_config((build / '.portable-config').read_text(), actual, game_prx)
     payload_bytes = check_storage(expected, actual)
     manifest = json.loads(Path(__file__).with_name('source_data_manifest.json').read_text())
     private = {Path(row['path']).name for row in manifest['files']

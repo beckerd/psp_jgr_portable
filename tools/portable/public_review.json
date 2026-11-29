@@ -1239,13 +1239,13 @@
     },
     {
       "path": "psp/src/char_grind_me.inc",
-      "bytes": 32820,
-      "sha256": "78877f6f674e03046a31b8a362fabdffeac9288d98760e49b84b12f6b5fe4068"
+      "bytes": 33168,
+      "sha256": "c19a334951deba6258f6cca32950241623065c7837e687a0ed36e580a597dc5b"
     },
     {
       "path": "psp/src/char_grind_static.inc",
-      "bytes": 51437,
-      "sha256": "2c154f3f105e0363445626f497be621b69d4a3a177d6a60e61815d3243c0e7d2"
+      "bytes": 51463,
+      "sha256": "b0b0a81a0c0f90cdf8dfaeca4b5f3af55b41c991f6182eb6d936d3fa0a4c06f7"
     },
     {
       "path": "psp/src/char_lod.inc",
@@ -1274,8 +1274,8 @@
     },
     {
       "path": "psp/src/char_material_instance.inc",
-      "bytes": 3461,
-      "sha256": "fa6ea27601b633c2aa83c8d492003339526f2148f48ad8d9c7e48e3d82886de5"
+      "bytes": 3822,
+      "sha256": "4d9753f8fcd636f615854fcebb0dd984cf214c44cb3172fee09409e8a557fa23"
     },
     {
       "path": "psp/src/char_material_merge.inc",
@@ -2144,18 +2144,18 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "bytes": 46909,
-      "sha256": "06169f4416c71a2aa17f276d1109474afe6aeef04dfbc83023f07d5f5e60e372"
+      "bytes": 47165,
+      "sha256": "d5fec4050efee1cf3cb7ffa63e69d1afc10597aac7acd7aad2f6f945d582f6de"
     },
     {
       "path": "psp/src/grind_props.h",
-      "bytes": 1875,
-      "sha256": "e0d910df238b04adfb648fb27bd5351a90986ec5617374b97943d9f927d7ed6f"
+      "bytes": 1935,
+      "sha256": "fb7980174d6efc3ec9d417ece2bd983bac67098bc30ee0e137292097226cd81d"
     },
     {
       "path": "psp/src/grind_render.h",
-      "bytes": 2364,
-      "sha256": "55c8e3b199ba5537f32b00acd73d14989ccff7f573c3ce57af121a7659a1e559"
+      "bytes": 2619,
+      "sha256": "e13028f8d6b932c86a4995b1962ef7288636129aa08474ac5596b205a5387088"
     },
     {
       "path": "psp/src/grind_render_job.h",
@@ -2384,8 +2384,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 605674,
-      "sha256": "ed81459316d0d8cdee8947b661c1f7e79ef22e26941791645ffd9b4688da9702"
+      "bytes": 605708,
+      "sha256": "86f4379ec08e792c1edeadd0dbf478f73e1f46849764356cf1c2b70e06ddf6d2"
     },
     {
       "path": "psp/src/me.c",
@@ -2409,13 +2409,13 @@
     },
     {
       "path": "psp/src/me_queue.h",
-      "bytes": 3542,
-      "sha256": "37b900cf789f3f91ba627b3e853c81a0d8b617113cbf7b28992855f1c7784c1b"
+      "bytes": 3682,
+      "sha256": "a311194b210ccb42c0787f08253f7e33f5f4c98ca6086f19410c4f2a624756cb"
     },
     {
       "path": "psp/src/me_queue.inc",
-      "bytes": 8153,
-      "sha256": "aed950b6c36d30889e4ff5557dc031b3d3fafa07c6d753d5071fa8a052a22516"
+      "bytes": 8207,
+      "sha256": "4b34401e124abe573c60fea41466c2641ffba9c5b8d6d251c1129f261fa4cfb4"
     },
     {
       "path": "psp/src/me_shared.h",
@@ -6924,8 +6924,8 @@
     },
     {
       "path": "psp/tests/pedestrian_queue.c",
-      "bytes": 17174,
-      "sha256": "61716bcb44be11df54d904e8a4fddc035b57a46bc90fba6d83357147b10f8a44"
+      "bytes": 17519,
+      "sha256": "f9d04b05d068ea36e3bd914797616911572577e5e4f4b9bc6adb50dc5bb21cae"
     },
     {
       "path": "psp/tests/pedestrian_render.c",
@@ -7674,8 +7674,8 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "bytes": 17554,
-      "sha256": "29aaae70d7d12c39cd1520ae6cc91d7ca8d1f71638258de3f00185bc6b7a20a0"
+      "bytes": 18052,
+      "sha256": "3fe9d066494857c7e8d5c7db1fe3b4653d094729f2b01aad224fb72ea1d55622"
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -8365,7 +8365,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 547903,
-      "sha256": "d4b8558a4a2e0d97b5780c683435225b4840bdc7328bb36486934dd43032713c"
+      "sha256": "e0b52256f978d4d2ca8db5b7c4c4e6f88612e01bf75929b3f9a1dae8ab00f64c"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8479,8 +8479,8 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "bytes": 13282,
-      "sha256": "26b61a30aa4bf63453c68c5486a80a371c90a55cfb9801b320e60af9b1066f53"
+      "bytes": 13873,
+      "sha256": "ce84612c36c8dd684ed386496ae3ea63794334823aa603a6ca4056cb9fe2e006"
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",

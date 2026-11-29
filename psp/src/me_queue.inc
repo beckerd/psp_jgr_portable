@@ -125,7 +125,7 @@ int me_idle_wait(unsigned ticket)
 }
 int me_queue_poll(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
 {
-    *chunks=*ticks=*maximum=0;
+    if(chunks)*chunks=*ticks=*maximum=0;
     if(!ticket || !background_queue)return 0;
     volatile JgrMeQueueEntry *e=background_queue->entry+(ticket&(JGR_ME_QUEUE_CAPACITY-1u));
     if(e->ticket!=ticket || e->state==JGR_ME_QUEUE_FREE)return 0;
@@ -133,7 +133,8 @@ int me_queue_poll(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *max
         if(shared->bg_state==JGR_ME_BG_CANCELLED || shared->stopped)background_cancel();
         else return -1;
     }
-    JGR_ME_SYNC();*chunks=e->chunks;*ticks=e->ticks;*maximum=e->maximum;
+    JGR_ME_SYNC();
+    if(chunks){*chunks=e->chunks;*ticks=e->ticks;*maximum=e->maximum;}
     int complete=e->state==JGR_ME_QUEUE_DONE;e->state=JGR_ME_QUEUE_FREE;return complete;
 }
 void me_queue_cancel(unsigned ticket)
@@ -144,7 +145,7 @@ void me_queue_cancel(unsigned ticket)
 }
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
 {
-    *chunks=*ticks=*maximum=0;
+    if(chunks)*chunks=*ticks=*maximum=0;
     if(!ticket || !background_queue)return 0;
     volatile JgrMeQueueEntry *e=background_queue->entry+(ticket&(JGR_ME_QUEUE_CAPACITY-1u));
     if(e->ticket!=ticket || e->state==JGR_ME_QUEUE_FREE)return 0;
@@ -158,7 +159,8 @@ int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *max
         }
         sceKernelDelayThread(50);
     }
-    JGR_ME_SYNC();*chunks=e->chunks;*ticks=e->ticks;*maximum=e->maximum;
+    JGR_ME_SYNC();
+    if(chunks){*chunks=e->chunks;*ticks=e->ticks;*maximum=e->maximum;}
     int complete=e->state==JGR_ME_QUEUE_DONE;
     e->state=JGR_ME_QUEUE_FREE;return complete;
 }

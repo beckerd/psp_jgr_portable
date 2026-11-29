@@ -8105,8 +8105,10 @@ render_bench_redraw:
                 unsigned effects[4];street_props_effect_info(L.street_props,effects);
                 runtime_log("STREET_PROP_EFFECTS frame=%d flying=%u retired=%u draws=%u probes=%u\n",
                     frames,effects[0],effects[1],effects[2],effects[3]);}
+#if GRIND_RENDER_PROFILING
             if(L.grind_props){unsigned info[6];grind_props_info(L.grind_props,info);
                 runtime_log("GRIND_PROPS frame=%d ticks=%u draws=%u lift0=%u/%u lift1=%u/%u\n",frames,info[0],info[1],info[2],info[3],info[4],info[5]);}
+#endif
             if(L.crane){unsigned info[5];benten_crane_info(L.crane,info);
                 runtime_log("BENTEN_CRANE frame=%d ticks=%u active=%u motion=%u surfaces=%u draws=%u\n",frames,info[0],info[1],info[2],info[3],info[4]);}
             if(L.traffic)runtime_log("CAR_PULL frame=%d tick=%u cars=%u held=%d handle=%u pos=%.6f,%.6f,%.6f yaw=%d speed=%.6f world_error=%d system_free=%u\n",

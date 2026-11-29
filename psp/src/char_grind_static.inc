@@ -24,8 +24,8 @@ int grind_lift_pose_visible(Chars *c,unsigned model,const float *root,const Char
     CharMaterialInstance *prepared=material_instance_prepare(c,model,root,pose,ch->nmotions?(int)ch->motion0:-1,0.f);
     chars_material_instance_scope(NULL,0);
     if(!prepared)return 1;
-    if(bounds->hierarchy!=prepared->work[0]) {
-        grind_lift_world_box(ch,boxes,prepared->matrices,&bounds->box);bounds->hierarchy=prepared->work[0];
+    if(bounds->hierarchy!=prepared->hierarchy_generation) {
+        grind_lift_world_box(ch,boxes,prepared->matrices,&bounds->box);bounds->hierarchy=prepared->hierarchy_generation;
     }
     return chars_bind_bound_visible(&bounds->box,world_planes,0);
 }

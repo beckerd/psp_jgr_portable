@@ -248,10 +248,11 @@ int main(void)
     ram[1]=(Buffer){.count=2,.input=11};unsigned visual=me_queue_begin_visual_published(worker,1);
     ram[0]=(Buffer){.count=2,.input=17};first=me_queue_begin(worker,0);
     assert(first && visual && me_shadow_poll(shadow)==-1);
+    assert(me_queue_poll(visual,NULL,NULL,NULL)==-1);
     ram[8]=(Buffer){.input=17};mailbox.func=1;mailbox.start=1;mailbox.done=0;
     assert(jgr_me_work_step(shared,&retained)==1 && ram[8].output==51 && ram[2].next==1);
     run_one();run_one();assert(me_queue_poll(first,&a,&b,&c)==1 && ram[0].output==34);
-    run_one();run_one();assert(me_queue_poll(visual,&a,&b,&c)==1 && ram[1].output==22);
+    run_one();run_one();assert(me_queue_poll(visual,NULL,NULL,NULL)==1 && ram[1].output==22);
     assert(me_idle_poll(idle)==-1 && me_shadow_poll(shadow)==-1);
     run_one();run_one();assert(me_idle_poll(idle)==1 && ram[2].output==15);
     assert(ram[3].next==1 && me_shadow_poll(shadow)==-1);
@@ -275,5 +276,9 @@ int main(void)
         fail_fence=0;assert(me_fence());assert(me_shadow_poll(shadow)==(cut==4));
         assert(delays==sleeps);resume();assert(!me_shadow_available());run_one();assert(me_shadow_available());
     }
+    /* A released visual job can also be retired without timing its teardown. */
+    ram[1]=(Buffer){.count=3,.input=4};visual=me_queue_begin_visual_published(worker,1);
+    assert(visual);me_queue_cancel(visual);
+    assert(me_queue_wait(visual,NULL,NULL,NULL)==0 && !ram[1].output);
     puts("ME queued ownership/publication/audio/cancellation checks passed");return 0;
 }

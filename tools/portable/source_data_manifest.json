@@ -577,7 +577,7 @@
       "path": "psp/src/char_grind_static.inc",
       "kind": "portable_implementation",
       "review": "Prepared world-geometry format, runtime bounds/material submission and desktop-only source transforms; no game payload.",
-      "sha256": "2c154f3f105e0363445626f497be621b69d4a3a177d6a60e61815d3243c0e7d2"
+      "sha256": "b0b0a81a0c0f90cdf8dfaeca4b5f3af55b41c991f6182eb6d936d3fa0a4c06f7"
     },
     {
       "path": "psp/src/char_lod.inc",
@@ -594,7 +594,7 @@
     {
       "path": "psp/src/char_material_instance.inc",
       "kind": "portable_implementation",
-      "sha256": "fa6ea27601b633c2aa83c8d492003339526f2148f48ad8d9c7e48e3d82886de5",
+      "sha256": "4d9753f8fcd636f615854fcebb0dd984cf214c44cb3172fee09409e8a557fa23",
       "review": "Bounded offline geometry reduction and exact owner-local rendering preparation reuse. Algorithms only; no embedded mesh, texture or animation payload."
     },
     {
@@ -2261,13 +2261,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "06169f4416c71a2aa17f276d1109474afe6aeef04dfbc83023f07d5f5e60e372",
+      "sha256": "d5fec4050efee1cf3cb7ffa63e69d1afc10597aac7acd7aad2f6f945d582f6de",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/grind_props.h",
-      "sha256": "e0d910df238b04adfb648fb27bd5351a90986ec5617374b97943d9f927d7ed6f",
+      "sha256": "fb7980174d6efc3ec9d417ece2bd983bac67098bc30ee0e137292097226cd81d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9212,7 +9212,7 @@
       "path": "psp/src/me_queue.inc",
       "kind": "portable_implementation",
       "review": "Media Engine queue scheduling and ownership protocol for optional rendering work. Contains code and protocol constants.",
-      "sha256": "aed950b6c36d30889e4ff5557dc031b3d3fafa07c6d753d5071fa8a052a22516"
+      "sha256": "4b34401e124abe573c60fea41466c2641ffba9c5b8d6d251c1129f261fa4cfb4"
     },
     {
       "path": "psp/src/me_work.h",
@@ -9290,7 +9290,7 @@
       "path": "psp/src/char_grind_me.inc",
       "kind": "portable_implementation",
       "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
-      "sha256": "78877f6f674e03046a31b8a362fabdffeac9288d98760e49b84b12f6b5fe4068"
+      "sha256": "c19a334951deba6258f6cca32950241623065c7837e687a0ed36e580a597dc5b"
     },
     {
       "path": "psp/src/char_material_codes.h",
@@ -9332,7 +9332,7 @@
       "path": "psp/src/grind_render.h",
       "kind": "portable_implementation",
       "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
-      "sha256": "55c8e3b199ba5537f32b00acd73d14989ccff7f573c3ce57af121a7659a1e559"
+      "sha256": "e13028f8d6b932c86a4995b1962ef7288636129aa08474ac5596b205a5387088"
     },
     {
       "path": "psp/src/grind_render_job.h",

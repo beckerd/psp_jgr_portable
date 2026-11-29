@@ -4,6 +4,7 @@
 #include "object_view.h"
 #include "zones.h"
 #include "grind_signs_format.h"
+#include "grind_render.h"
 typedef struct GrindProps GrindProps;
 /* A single view owns the selection used by prefetch and both material passes.
    The camera inputs stay live until the caller finishes drawing this view. */
@@ -35,5 +36,7 @@ void grind_props_me_close(GrindProps *);
 void grind_props_me_offer(const GrindPropsView *,const float camera[16]);
 void grind_props_prefetch(const GrindPropsView *);
 void grind_props_draw(const GrindPropsView *,int pass,int advance);
+#if GRIND_RENDER_PROFILING
 void grind_props_info(const GrindProps *,unsigned out[6]);
+#endif
 #endif

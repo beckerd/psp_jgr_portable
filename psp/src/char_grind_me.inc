@@ -5,21 +5,20 @@
 #ifndef JGR_TEST_GRIND_ME
 #define JGR_TEST_GRIND_ME 0
 #endif
-#if JGR_FPS_LOGGING || JGR_DIAGNOSTICS || JGR_TEST_GRIND_ME
+#if GRIND_RENDER_PROFILING
 #define GRIND_RECORD(...) do{__VA_ARGS__;}while(0)
-#else
-#define GRIND_RECORD(...) ((void)0)
-#endif
 static unsigned grind_render_stats[GRIND_RENDER_COUNTERS];
 void chars_grind_me_profile(unsigned out[GRIND_RENDER_COUNTERS])
 {memcpy(out,grind_render_stats,sizeof grind_render_stats);}
 
-
 void chars_grind_me_cpu_draw(unsigned family)
 {
-    (void)family;GRIND_RECORD(if(family<3)grind_render_stats[family==0 ? GRIND_RENDER_CPU_SIGNS:
-                                  family==1 ? GRIND_RENDER_CPU_LIFTS:GRIND_RENDER_CPU_LIGHTS]++);
+    if(family<3)grind_render_stats[family==0 ? GRIND_RENDER_CPU_SIGNS:
+                                  family==1 ? GRIND_RENDER_CPU_LIFTS:GRIND_RENDER_CPU_LIGHTS]++;
 }
+#else
+#define GRIND_RECORD(...) ((void)0)
+#endif
 
 #if defined(__PSP__) || JGR_TEST_GRIND_ME
 /* Each family has an immutable display bank and an independently owned work
@@ -43,11 +42,11 @@ static struct {
     const Chars *banks[2];const Stage *stage;
     signed char chosen[GRIND_RENDER_ENTRIES];
     unsigned last_ready[GRIND_RENDER_ENTRIES];
-#if JGR_FPS_LOGGING || JGR_DIAGNOSTICS || JGR_TEST_GRIND_ME
+#if GRIND_RENDER_PROFILING
     struct {unsigned view,source,model;} presented_lift[2];
-#endif
 #if JGR_GRIND_PIECE_REUSE
     unsigned reuse_hits,reuse_vertices;
+#endif
 #endif
 } grind_transport;
 static unsigned grind_aligned(unsigned bytes){return (bytes+63u)&~63u;}
@@ -126,8 +125,10 @@ int chars_grind_me_open(unsigned budget)
         if(cache)signs->cache=(void *)(base+bytes-cache);
     }
     for(unsigned f=0;f<GRIND_VISUAL_JOBS;f++)grind_transport.family[f].front=grind_transport.family[f].write=-1;
-    grind_job_publish(base,bytes);memset(grind_render_stats,0,sizeof grind_render_stats);
-    grind_render_stats[GRIND_RENDER_MEMORY]=bytes;return bytes;
+    grind_job_publish(base,bytes);
+    GRIND_RECORD(memset(grind_render_stats,0,sizeof grind_render_stats);
+                 grind_render_stats[GRIND_RENDER_MEMORY]=bytes);
+    return bytes;
 }
 static void grind_geometry_ready(GrindPacketSlot *slot)
 {
@@ -137,8 +138,8 @@ static void grind_geometry_ready(GrindPacketSlot *slot)
         if(!entry->ready){slot->declined++;continue;}
         if(slot->index[entry->placement]!=0xff)grind_transport.last_ready[entry->placement]=slot->epoch;
     }
-    grind_render_stats[GRIND_RENDER_DECLINED]+=slot->declined;
-#if JGR_GRIND_PIECE_REUSE
+    GRIND_RECORD(grind_render_stats[GRIND_RENDER_DECLINED]+=slot->declined);
+#if GRIND_RENDER_PROFILING && JGR_GRIND_PIECE_REUSE
     if(j->cache) {
         size_t start=offsetof(GrindPieceCache,hits)&~(size_t)63;
 #if JGR_TEST_GRIND_ME != 1
@@ -157,7 +158,7 @@ static void grind_completed(unsigned f,int i)
     GrindPacketPair *p=grind_transport.family+f;
     p->slots[i].ready=1;p->front=i;
     if(f!=GRIND_LIGHTS_JOB)grind_geometry_ready(p->slots+i);
-    grind_render_stats[GRIND_RENDER_READY]++;
+    GRIND_RECORD(grind_render_stats[GRIND_RENDER_READY]++);
 }
 #if JGR_TEST_GRIND_ME != 1
 static int grind_geometry_chunk(int arg)
@@ -176,30 +177,39 @@ static int grind_light_chunk(int arg)
     return grind_light_step(grind_transport.family[GRIND_LIGHTS_JOB].slots[arg].data);
 #endif
 }
+static int grind_ticket_status(unsigned ticket,int teardown,unsigned *chunks,unsigned *ticks,unsigned *maximum)
+{
+    int result=me_queue_poll(ticket,chunks,ticks,maximum);
+    if(teardown && result<0){
+        /* The enclosing level retirement already canceled these tickets
+           before its actor/GE fences. Wait only if the worker still holds
+           assets about to be deallocated. */
+        while((result=me_queue_wait(ticket,chunks,ticks,maximum))<0)sceKernelDelayThread(1000);
+    }
+    return result;
+}
 static void grind_retire(unsigned family,int teardown)
 {
     GrindPacketPair *pair=grind_transport.family+family;
     for(unsigned i=0;i<2;i++) {
         GrindPacketSlot *slot=pair->slots+i;
         if(!slot->ticket)continue;
-        unsigned chunks,ticks,max;int result;
-        result=me_queue_poll(slot->ticket,&chunks,&ticks,&max);
-        if(teardown && result<0){
-            /* The enclosing level retirement already canceled these tickets
-               before its actor/GE fences. Wait here only if a worker still
-               holds assets about to be deallocated. */
-            while((result=me_queue_wait(slot->ticket,&chunks,&ticks,&max))<0)sceKernelDelayThread(1000);
-        }
+#if GRIND_RENDER_PROFILING
+        unsigned chunks,ticks,max;
+        int result=grind_ticket_status(slot->ticket,teardown,&chunks,&ticks,&max);
+#else
+        int result=grind_ticket_status(slot->ticket,teardown,NULL,NULL,NULL);
+#endif
         if(result<0)continue;
         slot->ticket=0;
-        grind_render_stats[GRIND_RENDER_CHUNKS]+=chunks;grind_render_stats[GRIND_RENDER_TICKS]+=ticks;
-        if(max>grind_render_stats[GRIND_RENDER_MAX_TICKS])grind_render_stats[GRIND_RENDER_MAX_TICKS]=max;
+        GRIND_RECORD(grind_render_stats[GRIND_RENDER_CHUNKS]+=chunks;grind_render_stats[GRIND_RENDER_TICKS]+=ticks;
+                     if(max>grind_render_stats[GRIND_RENDER_MAX_TICKS])grind_render_stats[GRIND_RENDER_MAX_TICKS]=max);
         if(family!=GRIND_LIGHTS_JOB){
             GrindRenderJob *j=slot->data;grind_job_import(j,grind_aligned(sizeof *j));
             if(result==1)grind_job_import(j->draws,grind_aligned(j->draw_count*sizeof *j->draws));
 #if JGR_GRIND_PIECE_REUSE
             else if(j->cache){
-                grind_transport.reuse_hits=grind_transport.reuse_vertices=0;
+                GRIND_RECORD(grind_transport.reuse_hits=grind_transport.reuse_vertices=0);
                 memset(j->cache,0,GRIND_PIECE_CACHE_BYTES);grind_job_publish(j->cache,GRIND_PIECE_CACHE_BYTES);
             }
 #endif
@@ -210,7 +220,7 @@ static void grind_retire(unsigned family,int teardown)
                              grind_aligned(sizeof *j)-(offsetof(GrindLightJob,phase)&~(size_t)63));
         }
         if(result==1 && !teardown)grind_completed(family,(int)i);
-        else {slot->ready=0;if(!teardown)grind_render_stats[GRIND_RENDER_FAILED]++;}
+        else {slot->ready=0;GRIND_RECORD(if(!teardown)grind_render_stats[GRIND_RENDER_FAILED]++);}
     }
 }
 #else
@@ -371,10 +381,10 @@ static void grind_submit(unsigned family)
     arg=(int)(uintptr_t)s->data;
 #endif
     s->ticket=me_queue_begin_visual_published(family==GRIND_LIGHTS_JOB ? grind_light_chunk:grind_geometry_chunk,arg);
-    if(!s->ticket){grind_render_stats[GRIND_RENDER_FAILED]++;return;}
+    if(!s->ticket){GRIND_RECORD(grind_render_stats[GRIND_RENDER_FAILED]++);return;}
 #endif
-    grind_render_stats[GRIND_RENDER_QUEUED]++;
-    GRIND_RECORD(grind_render_stats[family==GRIND_LIFTS_JOB ? GRIND_RENDER_QUEUED_LIFTS:
+    GRIND_RECORD(grind_render_stats[GRIND_RENDER_QUEUED]++;
+                 grind_render_stats[family==GRIND_LIFTS_JOB ? GRIND_RENDER_QUEUED_LIFTS:
                                     family==GRIND_LIGHTS_JOB ? GRIND_RENDER_QUEUED_LIGHTS:GRIND_RENDER_QUEUED_SIGNS]++);
 }
 void chars_grind_me_kick(unsigned target)
@@ -480,7 +490,7 @@ int chars_grind_me_draw(unsigned placement,Chars *c,unsigned model,unsigned pass
     }
     GrindPacketSlot *s=pair->slots+selected;const GrindRenderJob *j=s->data;
     const GrindRenderEntry *e=j->entries+s->index[placement];
-#if JGR_FPS_LOGGING || JGR_DIAGNOSTICS || JGR_TEST_GRIND_ME
+#if GRIND_RENDER_PROFILING
     unsigned before=c->drawn_tris;
 #endif
     MaterialPassState state;int begun=0;
@@ -632,7 +642,7 @@ void chars_grind_me_close(void)
     }
     if(pinned)gfx_wait_idle();
     free(grind_transport.allocation);memset(&grind_transport,0,sizeof grind_transport);
-    grind_render_stats[GRIND_RENDER_MEMORY]=0;
+    GRIND_RECORD(grind_render_stats[GRIND_RENDER_MEMORY]=0);
 }
 static void forget_grind_me(const Chars *c)
 {if(grind_transport.allocation && (grind_transport.banks[0]==c || grind_transport.banks[1]==c))chars_grind_me_close();}

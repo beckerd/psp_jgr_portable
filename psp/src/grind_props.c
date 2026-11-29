@@ -12,7 +12,6 @@
 #include "gfx.h"
 #include "grind_signs_format.h"
 #include "grind_static.h"
-#include "grind_render.h"
 #include "grind_piece_cache.h"
 #include "prop_render_job.h"
 #include "grind_work.h"
@@ -49,7 +48,10 @@ typedef struct {
 } GrindLift;
 typedef struct {float root[16],u,v;CharMaterialInstance *render;unsigned born;uint16_t meshes,center_first;} GrindSign;
 struct GrindProps {
-    Chars models,sign_models;Stage lights;Collision *collision;GrindLift lift[2];unsigned clocks[GRIND_LIGHTS],ticks,draws;
+    Chars models,sign_models;Stage lights;Collision *collision;GrindLift lift[2];unsigned clocks[GRIND_LIGHTS],ticks;
+#if GRIND_RENDER_PROFILING
+    unsigned draws;
+#endif
     GrindSignType sign_types[GRIND_SIGN_TYPES];GrindSignPlacement sign_places[GRIND_SIGN_PLACEMENTS];
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
     /* The eight bind-pose UV placements have 65 hierarchy nodes in both bank layouts. */
@@ -352,7 +354,10 @@ void grind_props_reset(GrindProps *h)
         memset(&o->state,0,sizeof o->state);o->handle=o->valid=o->buffer=0;
         o->pose_frame=o->geometry_frame=~0u;o->settled=0;
     }
-    memset(h->clocks,0,sizeof h->clocks);h->ticks=h->draws=0;
+    memset(h->clocks,0,sizeof h->clocks);h->ticks=0;
+#if GRIND_RENDER_PROFILING
+    h->draws=0;
+#endif
     h->sign_clock=(CtrlFrameClock){0};
     memset(h->sign_clocks,0,sizeof h->sign_clocks);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
@@ -368,15 +373,24 @@ void grind_props_reset(GrindProps *h)
 #endif
 }
 void grind_props_free(GrindProps **owner)
-{if(owner && *owner){GrindProps *h=*owner;unsigned work[2][4]={{0}};
+{if(owner && *owner){GrindProps *h=*owner;
+#if GRIND_RENDER_PROFILING
+    unsigned work[2][4]={{0}};
+#endif
     chars_material_instance_scope(NULL,0);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS+2;i++){
-        unsigned lift=i>=GRIND_SIGN_PLACEMENTS;unsigned w[4];
+        unsigned lift=i>=GRIND_SIGN_PLACEMENTS;
         CharMaterialInstance *p=lift?h->lift[i-GRIND_SIGN_PLACEMENTS].render:h->signs[i].render;
-        chars_material_instance_work(p,w);for(unsigned k=0;k<4;k++)work[lift][k]+=w[k];chars_material_instance_free(p);
+#if GRIND_RENDER_PROFILING
+        unsigned w[4];chars_material_instance_work(p,w);
+        for(unsigned k=0;k<4;k++)work[lift][k]+=w[k];
+#endif
+        chars_material_instance_free(p);
     }
+#if GRIND_RENDER_PROFILING
     printf("GRIND_PREPARATION signs_build=%u signs_reuse=%u signs_visibility_reuse=%u signs_guard_reuse=%u lifts_build=%u lifts_reuse=%u lifts_visibility_reuse=%u lifts_guard_reuse=%u\n",
         work[0][0],work[0][1],work[0][2],work[0][3],work[1][0],work[1][1],work[1][2],work[1][3]);
+#endif
     grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_ad_mips_free(h->ad_mips);grind_static_free(h->sign_static);free(h->lift_bounds);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
 int grind_props_load(GrindProps **owner,Collision *collision)
 {
@@ -841,7 +855,9 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
 #if JGR_FPS_LOGGING
         fps_profile_geometry(lod ? FPS_GEOMETRY_LIFT_FAR:FPS_GEOMETRY_LIFT_NEAR,h->models.drawn_tris);
 #endif
+#if GRIND_RENDER_PROFILING
         if(h->models.drawn_tris)h->draws++;
+#endif
     }
     chars_material_instance_scope(NULL,0);chars_world_frustum(NULL);
     FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
@@ -909,8 +925,10 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
     fps_profile_grind_triangles(h->sign_models.drawn_tris-triangles_before);
 #endif
 }
+#if GRIND_RENDER_PROFILING
 void grind_props_info(const GrindProps *h,unsigned out[6])
 {memset(out,0,6*sizeof *out);if(!h)return;out[0]=h->ticks;out[1]=h->draws;for(unsigned i=0;i<2;i++){out[2+i*2]=h->lift[i].state.phase;out[3+i*2]=h->lift[i].state.frame;}}
+#endif
 
 unsigned grind_props_static_bytes(const GrindProps *h)
 {return h?grind_static_bytes(h->sign_static):0;}
