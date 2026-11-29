@@ -2228,7 +2228,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "2fe12a4c2fd2eafd98e792c594e563a830d04e2f39055498d915efe6c7de40b3",
+      "sha256": "0e10b32d9b04e1436b2aae5993653bd934ff2d9c362ff9a9b768484fbef7fed7",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 49615
     },
@@ -2328,7 +2328,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "6e30018a65eed1019ffa0e570cb8be7249ce1f2532c8e178ac07f96301f985ce",
+      "sha256": "5c4419658393e7a2d76e8f3cbe942102b27ad7ff80db2c70542c0f91dafb51ad",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
       "bytes": 329592
     },
@@ -2607,7 +2607,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "b139fe04eb85c7a9e3bb00eb42dcf299087f7c9ee73a9c42b210866bee6d4c85",
+      "sha256": "fbe46b180ca1732d6368e167f2b0e6614a3a9d1e2a3a0824b705c9d69a7da323",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 551262
     },

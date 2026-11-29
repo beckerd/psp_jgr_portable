@@ -3599,7 +3599,7 @@
     },
     {
       "path": "psp/src/player.h",
-      "sha256": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a",
+      "sha256": "78aaea8b14f840a2882cb86e9bb52fc01d10e7a5bd62938748907e9059a374f7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

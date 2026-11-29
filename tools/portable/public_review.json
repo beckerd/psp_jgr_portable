@@ -1664,8 +1664,8 @@
     },
     {
       "path": "psp/src/enemycombat.c",
-      "bytes": 45860,
-      "sha256": "7ab628ab2f7b0046e8cf94c8f81f1637536768afe28849be258cdef568042216"
+      "bytes": 45938,
+      "sha256": "3c33b1327d194651919432f5262f388a51b929f55ef228e985f001aedfc9f497"
     },
     {
       "path": "psp/src/enemycombat.h",
@@ -2719,13 +2719,13 @@
     },
     {
       "path": "psp/src/player.c",
-      "bytes": 164326,
-      "sha256": "27769bf4a8fff105d4afb60fda46341e59c6c6eb6d3158345074dbd80c892d6f"
+      "bytes": 164949,
+      "sha256": "b80eab72d83a252434e29f856f44339f7ed1e3ee707888c46c566922ac8b87ab"
     },
     {
       "path": "psp/src/player.h",
-      "bytes": 15498,
-      "sha256": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a"
+      "bytes": 15598,
+      "sha256": "78aaea8b14f840a2882cb86e9bb52fc01d10e7a5bd62938748907e9059a374f7"
     },
     {
       "path": "psp/src/player_audio.inc",
@@ -8050,7 +8050,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 49615,
-      "sha256": "2fe12a4c2fd2eafd98e792c594e563a830d04e2f39055498d915efe6c7de40b3"
+      "sha256": "0e10b32d9b04e1436b2aae5993653bd934ff2d9c362ff9a9b768484fbef7fed7"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8415,7 +8415,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 551262,
-      "sha256": "b139fe04eb85c7a9e3bb00eb42dcf299087f7c9ee73a9c42b210866bee6d4c85"
+      "sha256": "fbe46b180ca1732d6368e167f2b0e6614a3a9d1e2a3a0824b705c9d69a7da323"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -9004,8 +9004,8 @@
     },
     {
       "path": "psp/tests/player_idle.c",
-      "bytes": 4547,
-      "sha256": "4a69ec2adc0e6b9fa2c88170141f9f29e99c06fdc47f2b30548539752b3a3773"
+      "bytes": 6517,
+      "sha256": "7279459742b86a63b6b6006785859cc9129f3e04d657888fe614c347b8f7f43a"
     }
   ],
   "findings": [

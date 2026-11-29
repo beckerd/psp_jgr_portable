@@ -753,8 +753,10 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     w->gang.contact=actor_contact;
     w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.police_aim=police_aim;
     w->gang.grips=&p->police_grips;
-    w->gang.grip_eligible=p->health>0 && !p->reset_query && police_grip_allowed(p->grinding?3:p->state,p->air_trick);
-    w->gang.pursuit_blocked=!police_pursuit_allowed(p->grinding?3:p->state,p->air_trick);
+    w->gang.player_state=p->grinding?3:p->state;
+    if(p->police_getup_grace && p->damage_invincible)w->gang.player_state=9;
+    w->gang.grip_eligible=p->health>0 && !p->reset_query && police_grip_allowed(w->gang.player_state,p->air_trick);
+    w->gang.pursuit_blocked=!police_pursuit_allowed(w->gang.player_state,p->air_trick);
     w->gang.grip_anchors_valid=police_grip_count(&p->police_grips) && player_grab_points(p,w->gang.grip_anchors);
     w->gang.electric=electric_create;
     float points[2][3];
@@ -763,7 +765,7 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     w->gang.velocity[0]=p->x-p->px;w->gang.velocity[1]=p->y-p->py;w->gang.velocity[2]=p->z-p->pz;
     w->gang.vulnerable=player_bullet_vulnerable(p);
     w->gang.player_direction[0]=sinf(p->yaw);w->gang.player_direction[1]=0;w->gang.player_direction[2]=cosf(p->yaw);
-    w->gang.player_state=p->grinding?3:p->state;w->gang.player_speed=p->speed;
+    w->gang.player_speed=p->speed;
 }
 void enemycombat_tick(EnemyCombatWorld *w)
 {

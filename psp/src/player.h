@@ -77,7 +77,9 @@ typedef struct {
     float surface_motion[3],air_surface_motion[3]; /* source +82c / +838 */
     int slip_yaw,slip_mode;float slip_speed,slip_decay; /* +118..+124 */
     int queued_root_yaw; /* animation turn after the next movement query was queued */
-    PoliceGrips police_grips;int police_grab_damage_clock,police_knockdown;float police_recovery;
+    PoliceGrips police_grips;int police_grab_damage_clock;
+    uint8_t police_knockdown,police_getup_grace; /* +a4 reports state 9 to enemies during remaining immunity */
+    float police_recovery;
     CarPull car_pull;
     int (*car_pull_query)(void *,const float point[3],CarPullContact *);
     void *car_pull_context;

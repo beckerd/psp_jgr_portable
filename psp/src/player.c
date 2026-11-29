@@ -137,7 +137,7 @@ void player_reset_controls(Player *p)
     p->rnd=1; /* 01aeb0 reset branch, shared by mission/scene/reposition adapters */
     p->spray_active=0;p->spray_camera.active=0;p->spray_mode=p->spray_variant=0;
     p->small_spray_active=0;p->small_spray_frame=0;p->pose_overlays_blocked=0;
-    memset(&p->police_grips,0,sizeof p->police_grips);p->police_grab_damage_clock=p->police_knockdown=0;
+    memset(&p->police_grips,0,sizeof p->police_grips);p->police_grab_damage_clock=p->police_knockdown=p->police_getup_grace=0;
     p->spray_hint_ready=0;
     p->ground_ticks=0;
     p->stumble_ticks=0;
@@ -1889,7 +1889,10 @@ static void damage_clocks(Player *p)
     else p->vehicle_recovery=0;
     if(p->burn_ticks>0)p->burn_ticks--;
     if(p->damage_invincible>0) {
-        if(--p->damage_invincible==0 && police_grip_count(&p->police_grips))p->police_grab_damage_clock=60;
+        if(--p->damage_invincible==0){
+            p->police_getup_grace=0;
+            if(police_grip_count(&p->police_grips))p->police_grab_damage_clock=60;
+        }
     } else if(police_grip_count(&p->police_grips) && p->police_grab_damage_clock>0 && --p->police_grab_damage_clock==0) {
         /* 0198f8 -> 042bac: the character's +24 damage and 120 ticks of
            protection; this is not the bullet overlay reaction. */
@@ -2078,7 +2081,9 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
         dx+=bam_cos(a)*p->local_shift;dz-=bam_sin(a)*p->local_shift;p->local_shift=0.f;
     }
     if (p->state == 9) {
-        dx=sinf(p->yaw)*p->speed;dz=cosf(p->yaw)*p->speed;
+        /* The get-up handler (042e74) queues no crawl displacement. */
+        float travel_speed=p->police_knockdown==3 ? 0.f:p->speed;
+        dx=sinf(p->yaw)*travel_speed;dz=cosf(p->yaw)*travel_speed;
         if(p->police_knockdown==1){float prev=p->speed;p->speed+=p->kb;if(prev*p->speed<=0)p->speed=p->kb=0;}
         else if(!p->police_knockdown)p->speed*=.9f;
     }
@@ -2420,13 +2425,24 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
     if(p->state==9 && p->police_knockdown) {
         /* 042c24 -> 042cbc -> 042e74: fall, crawl/struggle, get up.
            CROSS edges reduce the source recovery counter faster. */
-        if(p->police_knockdown==1 && p->motion_done){p->police_knockdown=2;p->speed=0;set_motion(p,99);}
+        if(p->police_knockdown==1 && p->motion_done){
+            p->police_knockdown=2;p->damage_invincible=120;p->speed=0;set_motion(p,99);
+        }
         else if(p->police_knockdown==2) {
             p->police_recovery-=a_press ? T->grab_mash:T->grab_recover;
             if(mag>.5f){p->speed=.462962955f;p->yaw=wrap_pi(p->yaw+ground_turn(T,p->speed,0,p->surf,(short)(p->input_yaw[0]-dc_yaw(p->yaw)))/BAM);set_motion(p,100);}
             else {p->speed=0;set_motion(p,99);}
             if(p->police_recovery<=0){p->police_knockdown=3;set_motion(p,101);}
-        } else if(p->police_knockdown==3 && p->motion_done){p->police_knockdown=0;p->contact_protected=1;p->state=1;set_motion(p,MOT_IDLE);}
+        } else if(p->police_knockdown==3 && p->motion_done){
+            /* 042eac -> 06cd20 enters idle with locomotion unlocked.
+               The ground controller gets the stick on its next tick. */
+            p->police_knockdown=0;p->state=1;
+            p->police_getup_grace=p->damage_invincible>0;
+            p->contact_protected=p->turn_lock=0;
+            p->boost=p->boost_cool=p->brake_contact=0;
+            set_motion(p,MOT_IDLE);
+            block_controls=1;
+        }
         stick=0;a_press=0;
     }
     if (p->state == 9 && !p->police_knockdown && p->stun > 0) { if (--p->stun == 0) { p->state = 1; set_motion(p, MOT_IDLE); } stick = 0; a_press = 0; }

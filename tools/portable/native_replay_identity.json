@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "9f92f8def2bbf5d586fd55e46cb6f283477986d461c13bee43be3c9c2f893123",
+  "generator_sha256": "49f69a4921986faa6ac5b89311a1caf4fa9e5024a86efc9cfb32b01517d54af6",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
@@ -473,8 +473,8 @@
     "psp/src/pathplayer.h": "4cab87821068355a22109add5b0487f88e799cfe41bbd9449237590d28f4ea26",
     "psp/src/pathworld.c": "136887bb6ff480d1ae659a8c380134660d4b220293235ddfbcaf07dfa5395cc1",
     "psp/src/pathworld.h": "0d2d188c6e97091e84b282af971318e7486b06572ff8d1ad40a0a6358f364143",
-    "psp/src/player.c": "27769bf4a8fff105d4afb60fda46341e59c6c6eb6d3158345074dbd80c892d6f",
-    "psp/src/player.h": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a",
+    "psp/src/player.c": "b80eab72d83a252434e29f856f44339f7ed1e3ee707888c46c566922ac8b87ab",
+    "psp/src/player.h": "78aaea8b14f840a2882cb86e9bb52fc01d10e7a5bd62938748907e9059a374f7",
     "psp/src/player_body.h": "8e4bbef855333c7679f52f17a83be032a2a6e2f5796934ec4f492422d162a01f",
     "psp/src/player_body_cache.inc": "527245ab94fc594b4c0a78a34a7544dcaab150a6d5bb6093099a5b01dca6bc5a",
     "psp/src/player_follow.h": "f81f198faf7446f6e215a93b2de42ff14ea1f57dac09f8da316087fe52bb03c6",
@@ -771,7 +771,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "9f67867288da5a8e3e7622c7836af48463379e9325752851913cd6d8fd2aa86c",
+    "receipt_sha256": "054a7896b88e7d754a773837e04f537f64f8f4fea673e6c03b04b3ac96308ee2",
     "target": "psp"
   }
 }

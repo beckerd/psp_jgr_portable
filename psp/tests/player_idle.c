@@ -104,6 +104,52 @@ static void check_idle(const Collision *floor,const Chars *bank,int character,in
     }
 }
 
+static void check_police_recovery(const Collision *floor,const Chars *bank,int character,int model,int steer)
+{
+    Player p;
+    player_init(&p,0,0,0);
+    player_set_character(&p,character);
+    player_bind_animation(&p,bank,model);
+    tick(&p,floor,&neutral,0);
+    for(unsigned token=1;token<=3;token++){
+        assert(police_grip_claim(&p.police_grips,token)>=0);
+        assert(player_police_receive(&p)==(token==3));
+    }
+    /* Attached enemies release when the knockdown starts. */
+    police_grip_begin(&p.police_grips);
+    police_grip_end(&p.police_grips);
+    SceCtrlData forward=neutral;
+    forward.Ly=0;
+    int last_phase=0;
+    for(unsigned ticks=0;p.state==9;ticks++){
+        int phase=p.police_knockdown;
+        assert(ticks<600 && phase>=1 && phase<=3);
+        if(phase!=last_phase){assert(phase==last_phase+1);last_phase=phase;}
+        float before_x=p.x,before_z=p.z;
+        tick(&p,floor,steer ? &forward:&neutral,0);
+        if(phase==3)assert(p.x==before_x && p.z==before_z);
+    }
+    assert(last_phase==3 && p.state==1 && p.onground && p.logical_motion==0);
+    assert(p.police_getup_grace==(p.damage_invincible>0));
+    if(!steer){
+        for(int i=0;i<8;i++)tick(&p,floor,&neutral,0);
+        assert(p.speed==0.f && p.logical_motion==0);
+    }
+    tick(&p,floor,&forward,0);
+    assert(p.speed>0.f && p.logical_motion==6);
+    CharPose first[64];
+    memcpy(first,p.pose,sizeof first);
+    float x=p.x,z=p.z;
+    for(int i=0;i<12;i++)tick(&p,floor,&forward,0);
+    assert(p.state==1 && p.logical_motion==6 && (p.x!=x || p.z!=z));
+    assert(memcmp(p.pose,first,bank->chars[model].nbones*sizeof *first));
+    for(int i=p.damage_invincible;i>0;i--){
+        assert(p.police_getup_grace && p.damage_invincible==i);
+        tick(&p,floor,&forward,0);
+    }
+    assert(!p.police_getup_grace);
+}
+
 int main(void)
 {
     load_player_tables();
@@ -113,10 +159,13 @@ int main(void)
     const ColTri ground={.v={-512,0,-512, 0,0,512, 512,0,-512},.surf=0,.mask=1};
     assert(!col_set_world(&floor,&ground,1));
     const unsigned models[]={4,6,3,2,1,7,10,0,15,8,13,11,12,5,9,14};
-    for(int character=0;character<16;character++)
+    for(int character=0;character<16;character++){
         for(int low=0;low<=1;low++)
             check_idle(&floor,&bank,character,models[character],low);
+        for(int steer=0;steer<=1;steer++)
+            check_police_recovery(&floor,&bank,character,models[character],steer);
+    }
     col_free(&floor);
     free(bank.base);
-    puts("16 skaters passed idle timing, authored pose loops, low health, skating, grip and jump checks");
+    puts("16 skaters passed idle timing, authored pose loops, low health, skating, grip, get-up and jump checks");
 }
