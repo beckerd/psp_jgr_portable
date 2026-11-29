@@ -768,13 +768,13 @@
     },
     {
       "path": "psp/src/collide.c",
-      "sha256": "12cb93be6226b56cbc162155183137cf27fe00c7204157802240ec0fa545cd25",
+      "sha256": "5e26327af245eba4673fc72f54735588e585970eec7266575b49bc88ef235358",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/collide.h",
-      "sha256": "085abaa7c218d1a0d075a12f396672ec0c0f864d4180a2d3a9b99b6a01b255af",
+      "sha256": "84205d1fc53ffc4d2f106902a4ffec84147c3984b67536fcce2655aaa10e46ca",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,7 +3876,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "73968e536da3aa86577c63c6d25c926a6aeb41cbb6139311428c2edfd5f9d2ad",
+      "sha256": "9170b655e74d22adb9cb185590283a1cca35036a7130886e1cf3db1e1cf1a92d",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4104,13 +4104,13 @@
     },
     {
       "path": "psp/src/portable_mission_convert.c",
-      "sha256": "60243572833c548a42e4ba99238a40e9ba580e63695aa8b088c509805e17184c",
+      "sha256": "b6a3c12c00a992d09c1f7ed743838739ffaade15dc673294ecc132abbcb2d5d5",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_mission_convert.h",
-      "sha256": "3f8b9f9abd629e4c6a73675e3645fe17fd42120ba01b25f982ddd2e135338fe1",
+      "sha256": "33ca465e848779239f4ddbafbfbc4747668d8eac4f386f3e6f3e8c727cb8da42",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4842,13 +4842,13 @@
     },
     {
       "path": "psp/src/portable_world_collision.inc",
-      "sha256": "560120aaf46da544100713d6a2a685d5e98025ed2c9bba34b1a6c237b6ab97db",
+      "sha256": "229d419715722bfd848708ae6d9c2a19850b2fa478233c99f0ce0d871e664638",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
     {
       "path": "psp/src/portable_world_convert.c",
-      "sha256": "2ac41e7780f7483a283f40204f30058c978e019f7f4cc5715c262bd732b74da2",
+      "sha256": "71b593e37c2f3aed3793fd65dc764b3c5d06e1fca7b083271ea54a6e33bd3fb0",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4860,7 +4860,7 @@
     },
     {
       "path": "psp/src/portable_world_data.inc",
-      "sha256": "c6c889a85ea35b838bd2883a9e8a67707397b55908034ceed06179b765b9a3ff",
+      "sha256": "bd40f6f25c7077699fc7975109a2d09f1493192ace684f278984b174cd0a8d83",
       "kind": "portable_implementation",
       "review": "Source extraction coordinates plus retained reconstructed collision-category and owner-exclusion dispatch. Category/owner arrays express native selector logic, not original polygon or placement tables; geometry is read from user disc."
     },
@@ -8346,7 +8346,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "4c5bc5dadeb22e7b3d0e9d8e3b437089ce8e60c062fa812a82263947921d215f",
+      "sha256": "676e11336cecbb72d14b832536b6b47bd92e33980c281833265277b12e1dd238",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8562,7 +8562,7 @@
     },
     {
       "path": "psp/src/stage_placed_draw.h",
-      "sha256": "87521a128c34dac8087fb5a25de94f64ec32f3f8a1bee124ff0f5f93be0cc4d9",
+      "sha256": "ce0aad7ea1f6f2892a2c43c4d925a7c963b4cc9a1e4a8266958e4b28a80b17af",
       "kind": "portable_implementation",
       "review": "Shared sampler-aware drawing interface for placed objects and animated stage lights."
     },
@@ -9464,7 +9464,7 @@
       "path": "psp/src/set_object_render.h",
       "kind": "portable_implementation",
       "review": "Camera range, forward-facing and frustum checks for placed objects and independently visible Grind Square lights.",
-      "sha256": "acbbf8d220aaaa5c1dff4c0d4a5a08115daa8fe6a27ad1536ef38076c3d8d5ec"
+      "sha256": "ff5141c9d999f28539158655b6ddf48fe1072785861eb9bcdcab596082a4898c"
     },
     {
       "path": "psp/src/grind_city_address.h",
@@ -9525,6 +9525,24 @@
       "kind": "portable_implementation",
       "review": "Scoped runtime material and lighting selection for animated game characters.",
       "sha256": "469069fe5a87446641dc1a284b4c63f0b80d86d8c45c92703275f5725c4c5c16"
+    },
+    {
+      "path": "psp/src/parked_motion.c",
+      "sha256": "95a1fdef5e5ca3a05804aa14e3316ea239d2d1f394b0a5d4c332d33ddfb1889b",
+      "kind": "portable_implementation",
+      "review": "Parked object suspension and gameplay collision integration."
+    },
+    {
+      "path": "psp/src/parked_motion.h",
+      "sha256": "c133a2402a487bec5f9cfe192f92609787454b175dc4b126d26921c925130c6e",
+      "kind": "portable_implementation",
+      "review": "Parked object suspension and gameplay collision integration."
+    },
+    {
+      "path": "psp/src/parked_placement.h",
+      "sha256": "102e7fdd2e4c920e9c70b0435c1b195ad071219629767343635279a006b55dd2",
+      "kind": "portable_implementation",
+      "review": "Parked object suspension and gameplay collision integration."
     }
   ]
 }

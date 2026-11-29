@@ -353,6 +353,45 @@ static void missions(World *w)
 
 #include "portable_world_collision.inc"
 
+/* PMO1 keeps the intact-tree length so gameplay can skip the alternate
+ * collider in SOB1. Angles are sparse and keyed by SOB1 placement ordinal. */
+static int parked_motion(World *w)
+{
+    if(jgr_disc_source(w->disc,"decompile/extracted/1ST_READ.BIN",&w->exe))return -1;
+    write_bytes(w,"PMO1",4);
+    for(unsigned i=0;i<sizeof world_parked_spring/sizeof world_parked_spring[0];i++)
+        put(w,word(w,world_parked_spring[i]));
+    for(unsigned stage=1;stage<=6 && !w->error;stage++) {
+        unsigned char counts[36]={0};uint32_t flags=0;
+        for(unsigned s=0;s<sizeof world_set_colliders/sizeof world_set_colliders[0];s++) {
+            const uint32_t *tables=world_set_colliders[s];
+            if(tables[0]!=stage)continue;
+            char path[96];snprintf(path,sizeof path,"decompile/afs/STAGE%u/000_st%udat.bin",stage,stage);
+            if(jgr_disc_source(w->disc,path,&w->stage) || tables[2]>18)return -1;
+            for(unsigned type=0;type<tables[2] && !w->error;type++) {
+                ColBuild c={0};c.w=w;c.count_only=1;
+                set_collider_tree(&c,tables[1],type);
+                if(c.triangles>65535)return -1;
+                counts[type*2]=(unsigned char)c.triangles;
+                counts[type*2+1]=(unsigned char)(c.triangles>>8);
+                if(world_parked_flags[s] && word(w,world_parked_flags[s]+type*4))flags|=1u<<type;
+            }
+        }
+        put(w,flags);write_bytes(w,counts,sizeof counts);
+    }
+    unsigned angles=0;long mark=ftell(w->out);
+    if(w->error || mark<0)return -1;
+    put(w,0);
+    for(unsigned i=0;i<sizeof world_parked_sets/sizeof world_parked_sets[0];i++) {
+        JgrDiscFile mission;
+        if(jgr_disc_source(w->disc,world_parked_sets[i].source,&mission) ||
+           jgr_mission_parked_angles(w->disc,&mission,world_parked_sets[i].sectors,
+                                     world_parked_sets[i].bank,w->out,&angles))return -1;
+    }
+    col_patch_word(w,mark,angles);
+    return w->error ? -1:0;
+}
+
 static const WorldSpec *identify(const char *name,unsigned *kind)
 {
     static const char *formats[]={"zones%u.bin","worldaudio%u.bin","traffic%u_grips.bin","traffic%u.bin","peds%u.bin","stage%u.sob","stage%u.col"};
@@ -364,11 +403,12 @@ static const WorldSpec *identify(const char *name,unsigned *kind)
     return NULL;
 }
 int jgr_world_convert_known(const char *name)
-{unsigned kind;return name && (!strcmp(name,"policebenz.col") || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
+{unsigned kind;return name && (!strcmp(name,"parked_motion.bin") || !strcmp(name,"policebenz.col") || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
 int jgr_world_convert(JgrDisc *disc,const char *name,FILE *output)
 {
     if(!disc || !name || !output || !jgr_world_convert_known(name))return -1;
     World w={0};w.disc=disc;w.out=output;
+    if(!strcmp(name,"parked_motion.bin"))return parked_motion(&w);
     if(!strcmp(name,"policebenz.col")) {
         /* 0aed90 selects +ac through 1b644c. 093260 transforms this
          * separate solid tree once; neither visual LOD supplies collision. */

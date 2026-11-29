@@ -57,7 +57,7 @@ class WorldTests(unittest.TestCase):
 
     def test_metadata_is_current(self):
         self.assertEqual(emit(), (ROOT / 'psp/src/portable_world_data.inc').read_text())
-        self.assertEqual(len(recipes()), 40)
+        self.assertEqual(len(recipes()), 41)
         for name, (op, source, params) in recipes().items():
             self.assertNotIn('/', name)
             self.assertEqual(op, 50)
@@ -69,6 +69,53 @@ class WorldTests(unittest.TestCase):
             result = subprocess.run([str(self.exe), 'missing.gdi', name, 'strict'], capture_output=True)
             self.assertEqual(result.returncode, 3)
             self.assertEqual(result.stdout, b'')
+
+    @unittest.skipUnless(all(os.environ.get(k) for k in ('JGR_TEST_SOURCE_TREE','JGR_TEST_ASSETS')),
+                         'Original source tree and prepared banks required')
+    def test_parked_body_batch_ownership(self):
+        sys.path.insert(0,str(ROOT/'decompile/tools'))
+        from audit_setobjs import SPECS
+        from ninjalib import JgsBuilder, mtrans, walk_tree
+        from world_assets import ROCK_FLAGS
+        tree=Path(os.environ['JGR_TEST_SOURCE_TREE'])/'decompile'
+        assets=Path(os.environ['JGR_TEST_ASSETS'])
+        exe=(tree/'extracted/1ST_READ.BIN').read_bytes()
+        def word(address):
+            return struct.unpack_from('<I',exe,address-0x8c010000)[0]
+        base=0x8cb00000
+        for stage,flags in ROCK_FLAGS.items():
+            if not flags:
+                continue
+            path,_,types,near,far,_,_=SPECS[stage]
+            original=(tree/'afs'/path).read_bytes()
+            bank=(assets/f'stage{stage}_obj.jgs').read_bytes()
+            objects,batches,vertices,indices=struct.unpack_from('<4I',bank,28)
+            for lod,table in enumerate((near,far)):
+                for kind in range(types):
+                    if not word(flags+4*kind):
+                        continue
+                    root=word(table+4*kind)
+                    child=struct.unpack_from('<I',original,root-base+44)[0] if root else 0
+                    first,count=struct.unpack_from('<2I',bank,objects+(lod*types+kind)*32+16)
+                    owners=[]
+                    for node,matrix in walk_tree(original,root,base,mtrans(0,0,0),root_sib=False):
+                        if not node['model'] or node['ev']&8:
+                            continue
+                        mesh=JgsBuilder()
+                        mesh.add_model(original,node['model'],base,matrix,lambda slot:slot,light=False)
+                        for v,i,nv,ni,*_ in mesh.batches:
+                            batch=first+len(owners)
+                            bv,bi,bnv,bni=struct.unpack_from('<IIHH',bank,batches+16*batch)
+                            self.assertEqual((bnv,bni),(nv,ni))
+                            self.assertEqual(mesh.verts[v*24:(v+nv)*24],bank[vertices+bv*24:vertices+(bv+nv)*24])
+                            self.assertEqual(mesh.idx[i*2:(i+ni)*2],bank[indices+bi*2:indices+(bi+ni)*2])
+                            owners.append(node['addr']==child)
+                    self.assertEqual(len(owners),count,(stage,kind,lod))
+                    if owners:
+                        # 091f64 draws the first child's mesh on the moving
+                        # matrix. 09146c draws the root and siblings at rest.
+                        self.assertGreaterEqual(count,3)
+                        self.assertEqual(owners,[False]+[True]*(count-2)+[False],(stage,kind,lod))
 
     def synthetic_disc(self, folder, exe_writes=(), stage_writes=(), mission_link=None, missions=None):
         gdi, _ = fixture(folder)

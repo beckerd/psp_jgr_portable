@@ -514,7 +514,7 @@
     },
     {
       "path": "decompile/tools/jgs_setobj.py",
-      "sha256": "6b63c94e4dc7de5ef8fee17f6ff63f0457aadb5f61a90d92e04c156bb2a6e038",
+      "sha256": "081896060ea47355064fcd59725fb3301a297420680dcb5b07835df19561a71e",
       "review": "Extracts zone-based object placements to SOB1 banks."
     },
     {
@@ -1048,9 +1048,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "bd9f660d4dc1c389c6a5dca9d07459ff9eb47b0795490d8b32177a8876a12e74",
+      "sha256": "900b90e90fbad338e703e5fa48abaf330f1353fe892715fe213ed7eb44995d76",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 609522
+      "bytes": 612896
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1131,9 +1131,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "4c5bc5dadeb22e7b3d0e9d8e3b437089ce8e60c062fa812a82263947921d215f",
+      "sha256": "676e11336cecbb72d14b832536b6b47bd92e33980c281833265277b12e1dd238",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 147719
+      "bytes": 148372
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1863,9 +1863,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "46dd3587654100219f066efa749f8018b55cefca191096d8aba70ac2e14796c6",
+      "sha256": "e52b79faeea14f512b088cfed73d892fd743d8c2533e1243e90bd1b303a8e124",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 354927
+      "bytes": 355105
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2228,7 +2228,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "f56c2999c63b80a7df743da705f4ea6e102924a31793c237665e34f66a789953",
+      "sha256": "1cd3fde4428aa6cdce5e54c5bf3f71a60299a90e211e7fd260c4f50fdf3cb485",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 49614
     },
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "sha256": "a75610cff4870bf35c635dd9aa928616fd9588e5452dc2dd87693ade22b3ad9f",
+      "sha256": "262b80338087029386d4b666406a3949d1199b11a9926d28aa42a46e690510b5",
       "review": "Dependency graph and commands for source-input asset conversion."
     },
     {
@@ -2328,9 +2328,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "bd72cde5c493548582000efeedc352dd02895e4b8f5a9423cfb391c9776801f0",
+      "sha256": "3bc9c47220564e2b2f945baf4a1dc407c056279975325c8e6293ceecc581448a",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 330592
+      "bytes": 331399
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2607,9 +2607,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "59260fd386671cf1b48014d1e9deddcb1d261a8ee150a404e57f80d8ccc98e61",
+      "sha256": "afda5dd192ee2ce2efa4e26c7263c16845261d9eedea590e7214ef3acec5511a",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 551262
+      "bytes": 552039
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -3187,20 +3187,20 @@
     },
     {
       "path": "tools/portable/world_assets.py",
-      "sha256": "f4e2d720f16acb896929dba61d5d3dd0e49cd368e03c5973a57eb5af56ab37d9",
+      "sha256": "22d4185aa19669d76803450fe900d18146e114042035f89ce3ffbff2fb5fef63",
       "review": "Source-table conversion recipes for live city props and sectors."
     },
     {
       "path": "tools/portable/world_recipes.py",
-      "sha256": "67cf7d695672b93e40d13ee370383166c0a1cc2ba64725c9de0fafb119bfa507",
+      "sha256": "147823cb6611737ae37cc56a6b7ad716abbf40e20dd848494c74564b5d709d6c",
       "review": "Native world-conversion recipes with source coordinates and file identities.",
-      "bytes": 5842
+      "bytes": 6550
     },
     {
       "path": "tools/portable/world_test.py",
-      "sha256": "b2daca7f838022c1824836fb987094d531545958d102308621965c993c16c022",
+      "sha256": "0a38a958fd27e8b698f3a97434751c157285065073788b160bc62989bb7354cf",
       "review": "Tests native world serialization bounds and optional disc-backed parity.",
-      "bytes": 13965
+      "bytes": 16768
     },
     {
       "path": "psp/tests/test_enemy_vehicle_detail.py",
@@ -3211,6 +3211,21 @@
       "path": "psp/tests/test_enemy_waves.py",
       "sha256": "9481d705a9845e8530a898f9bc107c633687de46a419598210949093db74ae19",
       "review": "Host regression tests for reinforcement composition, authored placement and stationary formations."
+    },
+    {
+      "path": "psp/tests/test_performance_kernels.py",
+      "sha256": "13665fec18618c178c78a3d5897b32c735be1a0e53faa0a7f5f93407d2a9bddb",
+      "review": "Regression tests for disc-derived parked object behavior."
+    },
+    {
+      "path": "psp/tests/parked_motion.c",
+      "sha256": "53874f358ba55acfaaa1205a7987d5fe4d7f589f2973a13c44d7a6f108b5887b",
+      "review": "Regression tests for disc-derived parked object behavior."
+    },
+    {
+      "path": "psp/tests/performance_collision.c",
+      "sha256": "e50f91ce0c6be1e888b8b86df633bd7eda2b41979de76c1a7887635644e24f4a",
+      "review": "Regression tests for disc-derived parked object behavior."
     }
   ]
 }

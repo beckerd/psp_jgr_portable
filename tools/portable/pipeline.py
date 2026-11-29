@@ -180,6 +180,8 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
         add(name,[command(name+'_assets.py',*(['--baseline',str(tree/'decompile/generated_inputs'/('stage2.col' if name=='kogane_cover' else 'stage6.col'))] if name in ('grind_props','kogane_cover') else []))],after=(('collision_context_'+('2' if name=='kogane_cover' else '6'),) if name in ('grind_props','kogane_cover') else ())+tuple('stage_render_'+str(n) for n in LAYOUTS)+(('stage_collision_1',) if name in ('shibuya_door','shibuya_gate') else ())+(('stage_visibility_1',) if name=='shibuya_door' else ()))
     add('stage_collision_1',[command('shibuya_collision_assets.py')],outputs=('psp/stage1.col',))
     add('traffic',[command('path_assets.py')],after=tuple('stage_source_'+str(n) for n in LAYOUTS))
+    add('parked_motion',[[sys.executable,str(Path(__file__).with_name('world_assets.py')),'--tree',str(tree),
+                          '--parked-motion',str(tree/'psp/parked_motion.bin')]],outputs=('psp/parked_motion.bin',))
     for n in LAYOUTS:
         add('stage_world_'+str(n),[[sys.executable,str(Path(__file__).with_name('world_assets.py')),'--tree',str(tree),'--stage',str(n)]],after=('stage_source_'+str(n),),outputs=(f'psp/stage{n}_obj.jgs',f'psp/stage{n}.sob',f'psp/zones{n}.bin'))
         final='stage_props_'+str(n) if n!=6 else 'stage_render_'+str(n)

@@ -5,7 +5,7 @@ typedef struct {float low[3],high[3];unsigned first,count;} ColBounds;
 typedef struct {uint32_t address,kind,first,count;} ColOwner;
 typedef struct {ColBounds box;unsigned owner;} ColItemPatch;
 typedef struct {
-    World *w;unsigned triangles,legacy,skip_boxes;int surface_override;
+    World *w;unsigned triangles,legacy,skip_boxes,count_only;int surface_override;
     unsigned nodes,cip,owner_count,item_patch_count;int active_owner;
     ColOwner *owners;ColItemPatch *item_patches;
     ColBounds patch_bounds,owner_bounds;
@@ -67,6 +67,7 @@ static void col_tri(ColBuild *c,const double a[3],const double b[3],const double
 {
     unsigned char row[44];const double *vertices[3]={a,b,d};
     if(c->triangles==100000){c->w->error=1;return;}
+    if(c->count_only){c->triangles++;return;}
     for(unsigned i=0;i<3;i++)for(unsigned j=0;j<3;j++) {
         float value=(float)vertices[i][j];uint32_t bits;
         if(!isfinite(value)){c->w->error=1;return;}memcpy(&bits,&value,4);s32(row+(i*3+j)*4,bits);
@@ -82,6 +83,10 @@ static void col_patch(ColBuild *c,uint32_t vertices,uint32_t patch,const ColMatr
     unsigned char raw[36];World *w=c->w;read_at(w,patch,raw,36);
     uint32_t indices=u32(raw+24),flags=u32(raw+28);unsigned count=flags&65535,wind=!!(flags&0x40000000u);
     if(!count || !col_ok(w,indices))return;
+    if(c->count_only) {
+        if(count>100000-c->triangles)w->error=1;else c->triangles+=count;
+        return;
+    }
     col_begin_patch(c);
     double previous[2][3];unsigned char index[2];
     read_at(w,indices,index,2);col_point(c,vertices,(int16_t)u16(index),m,previous[0]);
@@ -128,6 +133,14 @@ static void col_patch_word(World *w,long at,uint32_t value)
     long end=ftell(w->out);if(end<0 || fseek(w->out,at,SEEK_SET)){w->error=1;return;}
     put(w,value);if(fseek(w->out,end,SEEK_SET))w->error=1;
 }
+static void set_collider_tree(ColBuild *c,uint32_t table,unsigned type)
+{
+    World *w=c->w;
+    uint32_t node=word(w,table+type*4);unsigned char half[2];
+    if(!col_ok(w,node))return;
+    read_at(w,node,half,2);
+    if(u16(half)==4 || u16(half)==6){c->nodes=0;col_walk(c,node,col_identity(),0,0);}
+}
 static void set_colliders(World *w,const WorldSpec *s)
 {
     const uint32_t *spec=NULL;for(unsigned i=0;i<5;i++)if(world_set_colliders[i][0]==s->stage)spec=world_set_colliders[i];
@@ -135,12 +148,8 @@ static void set_colliders(World *w,const WorldSpec *s)
     ColBuild c={0};c.w=w;c.surface_override=-1;write_bytes(w,"SOB1",4);put(w,types);
     for(unsigned i=0;i<types && !w->error;i++) {
         long offset=ftell(w->out);unsigned before=c.triangles;put(w,0);
-        for(unsigned group=0;group<2;group++)if(i<spec[2+group*2]) {
-            uint32_t node=word(w,spec[1+group*2]+i*4);unsigned char half[2];
-            if(!col_ok(w,node))continue;
-            read_at(w,node,half,2);
-            if(u16(half)==4 || u16(half)==6){c.nodes=0;col_walk(&c,node,col_identity(),0,0);}
-        }
+        for(unsigned group=0;group<2;group++)if(i<spec[2+group*2])
+            set_collider_tree(&c,spec[1+group*2],i);
         col_patch_word(w,offset,c.triangles-before);
     }
 }

@@ -36,7 +36,7 @@ def definitions():
 
 def recipes():
     return {name: (50, SOURCE, (0, 0, 0, 0)) for name in
-            ['missions.bin', 'bantam_train.bin', 'benten_train.bin', 'shibuya_doors.bin', 'policebenz.col'] + [f'{kind}{stage}{suffix}' for stage in STAGES for kind, suffix in
+            ['missions.bin', 'bantam_train.bin', 'benten_train.bin', 'shibuya_doors.bin', 'policebenz.col', 'parked_motion.bin'] + [f'{kind}{stage}{suffix}' for stage in STAGES for kind, suffix in
              [('zones', '.bin'), ('worldaudio', '.bin'), ('traffic', '_grips.bin'),
               ('traffic', '.bin'), ('peds', '.bin'), ('stage', '.sob'), ('stage', '.col')]]}
 
@@ -51,13 +51,23 @@ def emit():
                      ','.join(json.dumps('decompile/afs/E_SND_SE/' + x) for x in sounds[stage]) +
                      '},' + json.dumps(peds[stage]) + '},')
     lines.append('};')
-    colliders = runpy.run_path(str(ROOT / 'tools/portable/world_assets.py'))['COLLIDERS']
+    world = runpy.run_path(str(ROOT / 'tools/portable/world_assets.py'))
+    colliders = world['COLLIDERS']
     lines.append('static const uint32_t world_set_colliders[][5]={')
     for stage in STAGES:
         groups=colliders[stage]
         values=[stage,*[value for group in groups for value in group]]
         values += [0]*(5-len(values))
         lines.append('    {'+','.join(hex(x)+'u' for x in values)+'},')
+    lines.append('};')
+    lines.append('static const uint32_t world_parked_flags[]={'+','.join(hex(world['ROCK_FLAGS'][s])+'u' for s in STAGES)+'};')
+    lines.append('static const uint32_t world_parked_spring[]={'+','.join(hex(v)+'u' for v in world['SPRING'])+'};')
+    missions = json.loads((ROOT / 'tools/portable/mission_sets.json').read_text())['files']
+    lines.append('static const struct {unsigned bank,sectors;const char *source;} world_parked_sets[]={')
+    for bank in range(64):
+        row=missions[f'set{bank}_obj.bin']
+        if row['arguments']:
+            lines.append('    {%d,%d,%s},' % (bank,int(row['arguments'][1]),json.dumps(row['source'])))
     lines.append('};')
     for stage, family in ((3, 'benten'), (5, 'bantam')):
         addresses = runpy.run_path(str(ROOT / f'decompile/tools/{family}_train_assets.py'))['MOTIONS']

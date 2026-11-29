@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import tempfile
 
 ZONES={1:(0x8c174424,0x8c105e3c,63,0x8c175b20),2:(0x8c17b58c,0x8c107cc8,114,0x8c17e3c8),
        3:(0x8c176e18,0x8c1bc6c0,46,0x8c177cac),5:(0x8c1fbadc,0x8c204140,71,0x8c1fbd1c),
@@ -14,6 +15,59 @@ ZONES={1:(0x8c174424,0x8c105e3c,63,0x8c175b20),2:(0x8c17b58c,0x8c107cc8,114,0x8c
 COLLIDERS={1:((0x8c107ae8,18),(0x8c107b30,18)),2:((0x8c10a5a0,1),),
            3:((0x8c1bc91c,13),(0x8c1bc950,13)),5:((0x8c204440,17),(0x8c204484,17)),
            6:((0x8c20b98c,17),(0x8c20b9d0,17))}
+
+# Set-object constructors 030af8, 038ee8, 048938, 0f4ab0 and 0f5948.
+# Kogane passes a constant zero. The others test the indexed word for nonzero.
+ROCK_FLAGS={1:0x8c107c50,2:0,3:0x8c1bc9f0,5:0x8c204594,6:0x8c20bae0}
+SPRING=(0x8c0917c0,0x8c0917c8,0x8c091970,0x8c091624,0x8c091968)
+ROOT=Path(__file__).resolve().parents[2]
+
+
+def parked_motion(tree, output):
+    sys.path.insert(0,str(ROOT/'decompile/tools'))
+    from jgs_setobj import placements
+    exe=(tree/'decompile/extracted/1ST_READ.BIN').read_bytes()
+    def word(address):
+        return struct.unpack_from('<I',exe,address-0x8c010000)[0]
+    data=bytearray(struct.pack('<4s5I',b'PMO1',*map(word,SPRING)))
+    with tempfile.TemporaryDirectory() as tmp:
+        bank=Path(tmp)/'intact.sob'
+        for stage in range(1,7):
+            counts=[0]*18
+            flags=0
+            if stage in COLLIDERS:
+                table,types=COLLIDERS[stage][0]
+                # Count exactly the faces the existing SOB serializer emits
+                # for the first (intact) root. The alternate tree follows it.
+                subprocess.run([sys.executable,str(ROOT/'decompile/tools/jgs_collision.py'),
+                                f'afs/STAGE{stage}/000_st{stage}dat.bin',str(Path(tmp)/'scratch.col'),
+                                f'--setobj={bank}:{table:x},{types}'],cwd=tree/'decompile',check=True)
+                buf=bank.read_bytes()
+                if struct.unpack_from('<4sI',buf)!=(b'SOB1',types):
+                    raise ValueError('Invalid intact collision bank')
+                pos=8
+                for kind in range(types):
+                    count=struct.unpack_from('<I',buf,pos)[0]
+                    counts[kind]=count
+                    pos+=4+count*44
+                    if ROCK_FLAGS[stage] and word(ROCK_FLAGS[stage]+4*kind):
+                        flags|=1<<kind
+                if pos!=len(buf):
+                    raise ValueError('Invalid intact triangle table')
+            data.extend(struct.pack('<I18H',flags,*counts))
+    sources=json.loads((ROOT/'tools/portable/mission_sets.json').read_text())['files']
+    rotations=[]
+    for bank in range(64):
+        row=sources[f'set{bank}_obj.bin']
+        if not row['arguments']:  # legacy JMSb bank with empty SOB1
+            continue
+        sectors=int(row['arguments'][1])
+        for subset,records in enumerate(placements((tree/row['source']).read_bytes(),sectors)):
+            for ordinal,(_,_,_,_,_,pitch,_,roll) in enumerate(records):
+                if pitch or roll:
+                    rotations.append(struct.pack('<BBHii',bank,subset,ordinal,pitch,roll))
+    data.extend(struct.pack('<I',len(rotations)))
+    output.write_bytes(data+b''.join(rotations))
 
 
 def build(tree,stage):
@@ -49,7 +103,14 @@ def build(tree,stage):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tree',type=Path,required=True);parser.add_argument('--stage',type=int,choices=ZONES,required=True)
-    args=parser.parse_args();build(args.tree.resolve(),args.stage)
+    parser.add_argument('--tree',type=Path,required=True)
+    which=parser.add_mutually_exclusive_group(required=True)
+    which.add_argument('--stage',type=int,choices=ZONES)
+    which.add_argument('--parked-motion',type=Path,metavar='OUTPUT')
+    args=parser.parse_args()
+    if args.parked_motion:
+        parked_motion(args.tree.resolve(),args.parked_motion)
+    else:
+        build(args.tree.resolve(),args.stage)
 
 if __name__=='__main__':main()

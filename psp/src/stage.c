@@ -2389,10 +2389,18 @@ static void draw_prepared_light(Stage *s,const JgsBatch *bt,const GrindLightJob 
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
    rails or walls. A world-space sphere test alone cannot protect the GE. */
+enum { DRAW_MENU_OBJECT, DRAW_PLACED_OBJECT, DRAW_PARKED_BASE, DRAW_PARKED_BODY };
 static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass,StageObjectBatch *batch,int placed)
 {
     if (!s->base || idx < 0 || idx >= (int)s->h->n_obj) return;
     JgsObj *o=&s->obj[idx];if(!o->n_batch)return;
+    unsigned first=o->first_batch,end=first+o->n_batch,stride=1;
+    /* The intact 08a9 model exports its anchored root first, the moving
+       child body next and the anchored sibling last, at both detail levels. */
+    if(placed==DRAW_PARKED_BODY) {
+        if(o->n_batch<=2)return;
+        first++;end--;
+    } else if(placed==DRAW_PARKED_BASE && o->n_batch>2)stride=o->n_batch-1;
     if(placed && grind_light_owner==s && clip && stage_light_beyond_draw_depth(o,idx,clip))return;
     /* The upper mask retains zero-index material batches and both possible
        tex59 passes before Kogane's source override binds. If the optional
@@ -2440,7 +2448,7 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
             else { sceGuEnable(GU_ALPHA_TEST); sceGuAlphaFunc(GU_GREATER, 0x20, 0xff); sceGuEnable(GU_BLEND); sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0); }
             if(batch)batch->pass=pass;
         }
-        for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
+        for (unsigned b=first;b<end;b+=stride) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != pass) continue;
             /* Placed objects: per-batch view/guard masks like the city pass, so
@@ -2501,7 +2509,11 @@ void stage_object_batch_draw_uv(StageObjectBatch *batch,int idx,const float clip
 void stage_draw_placed_object(Stage *s,StageObjectBatch *batch,int idx,const float clip[16],
                               int scrolling_texture,float scroll_v)
 {
-    draw_object_shared(s,idx,clip,scrolling_texture,0.f,scroll_v,-1,batch,1);
+    draw_object_shared(s,idx,clip,scrolling_texture,0.f,scroll_v,-1,batch,DRAW_PLACED_OBJECT);
+}
+void stage_draw_parked_part(Stage *s,StageObjectBatch *batch,int idx,const float clip[16],int body)
+{
+    draw_object_shared(s,idx,clip,-1,0.f,0.f,-1,batch,body ? DRAW_PARKED_BODY:DRAW_PARKED_BASE);
 }
 void stage_object_batch_end(StageObjectBatch *batch)
 {

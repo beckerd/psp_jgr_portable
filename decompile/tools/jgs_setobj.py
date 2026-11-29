@@ -12,7 +12,7 @@ BASE = 0x8cde6000
 SECTORS = {1: 63, 2: 114, 3: 46, 5: 71, 6: 81}
 
 
-def convert(data, sectors):
+def placements(data, sectors):
     if not 1 <= sectors <= 128:
         raise ValueError('invalid sector count')
 
@@ -47,19 +47,24 @@ def convert(data, sectors):
                     if not record:
                         break
                     at = offset(record, 0x28)
-                    kind, x, y, z, _, yaw = struct.unpack_from('<IfffIi', data, at)
+                    kind, x, y, z, pitch, yaw, roll = struct.unpack_from('<I3f3i', data, at)
                     if kind > 0x40 or not all(math.isfinite(v) for v in (x, y, z)):
                         raise ValueError(f'invalid placement at {record:#x}')
-                    records.append((zone, kind, x, y, z, yaw * 2 * math.pi / 65536))
+                    records.append((zone, kind, x, y, z, pitch, yaw, roll))
                 else:
                     raise ValueError('unterminated sector object list')
         sets.append(records)
         address = word(address + 0x50)
+    return sets
+
+
+def convert(data, sectors):
+    sets = placements(data, sectors)
     out = bytearray(struct.pack('<4sI', b'SOB1', len(sets)))
     for records in sets:
         out.extend(struct.pack('<I', len(records)))
-        for record in records:
-            out.extend(struct.pack('<IIffff', *record))
+        for zone, kind, x, y, z, _, yaw, _ in records:
+            out.extend(struct.pack('<IIffff', zone, kind, x, y, z, yaw * 2 * math.pi / 65536))
     return bytes(out)
 
 

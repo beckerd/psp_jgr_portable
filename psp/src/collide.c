@@ -250,6 +250,19 @@ int col_surface_publish(Collision *c,int handle,const ColTri *current,const ColT
     if(!s || (handle&1023) || n!=s->n || !surface_valid(current,previous,n,low,high))return 0;
     s->current=current;s->previous=previous;memcpy(s->low,low,12);memcpy(s->high,high,12);reuse_forget_moving(c);return 1;
 }
+int col_surface_advance_rigid(Collision *c,int handle,const ColTri *current,int n,const ColSurfaceBounds *bounds)
+{
+    ColSurface *s=c ? surface_slot(c,handle):NULL;
+    if(!s || (handle&1023) || !current || n!=s->n)return 0;
+    if(bounds) {
+        if(current==s->current)return 0;
+        for(int k=0;k<3;k++)
+            if(!isfinite(bounds->low[k]) || !isfinite(bounds->high[k]) || bounds->low[k]>bounds->high[k])return 0;
+        memcpy(s->low,bounds->low,sizeof s->low);memcpy(s->high,bounds->high,sizeof s->high);
+    } else if(current!=s->current)return 0;
+    s->previous=s->current;s->current=current;reuse_forget_moving(c);
+    return 1;
+}
 int col_surface_remove(Collision *c,int handle)
 {
     ColSurface *s=c ? surface_slot(c,handle):NULL;if(!s || (handle&1023))return 0;

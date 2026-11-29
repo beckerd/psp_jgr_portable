@@ -132,6 +132,12 @@ void col_reset_extra(Collision *c);
    topology and remain alive until the next publish/removal/col_free. */
 int col_surface_add(Collision *c,const ColTri *current,const ColTri *previous,int n);
 int col_surface_publish(Collision *c,int handle,const ColTri *current,const ColTri *previous,int n);
+typedef struct {float low[3],high[3];} ColSurfaceBounds;
+/* An intact rigid mesh keeps the triangle order and attributes validated
+   by col_surface_add. Its producer checks every transformed point for
+   finiteness and supplies their bounds. The last published mesh becomes
+   the previous sample. Passing the current mesh and NULL ends its motion. */
+int col_surface_advance_rigid(Collision *c,int handle,const ColTri *current,int n,const ColSurfaceBounds *bounds);
 int col_surface_remove(Collision *c,int handle);
 /* 0 invalid/stale; 1 static; 2 registered surface. Output pointers are borrowed. */
 int col_contact(const Collision *c,int id,const ColTri **current,const ColTri **previous);

@@ -106,24 +106,42 @@ static void cans(Reader *r)
     }
     patch(r,4,rows);
 }
-static void objects(Reader *r,unsigned sectors)
+static void objects(Reader *r,unsigned sectors,unsigned bank,unsigned *angles)
 {
-    uint32_t sets[8];unsigned count=chain(r,sets);header(r,"SOB1",count);
+    uint32_t sets[8];unsigned count=chain(r,sets);
+    if(!angles)header(r,"SOB1",count);
     if(!count)return;
     if(!sectors || sectors>128){r->error=1;return;}
     for(unsigned s=0;s<count && !r->error;s++) {
-        long mark=placeholder(r);unsigned rows=0;uint32_t table=word(r,sets[s]+0x34);
+        long mark=angles ? 0:placeholder(r);unsigned rows=0;uint32_t table=word(r,sets[s]+0x34);
         if(table)for(unsigned zone=0;zone<sectors && !r->error;zone++) {
             uint32_t p=word(r,table+zone*4);if(!p)continue;
             for(unsigned n=0;!r->error;n++,p+=4) {
                 uint32_t record=word(r,p);if(!record)break;
                 if(n>=512 || !span(r,record,0x28) || word(r,record)>0x40 ||
                    !source_finite(r,record+4) || !source_finite(r,record+8) || !source_finite(r,record+12)) {r->error=1;break;}
-                put(r,zone);put(r,word(r,record));copy(r,record+4,12);angle(r,(int32_t)word(r,record+20));rows++;
+                if(angles) {
+                    uint32_t pitch=word(r,record+16),roll=word(r,record+24);
+                    if(pitch || roll) {
+                        if(rows>65535 || *angles==UINT32_MAX){r->error=1;break;}
+                        put(r,bank|(s<<8)|(rows<<16));put(r,pitch);put(r,roll);(*angles)++;
+                    }
+                } else {
+                    put(r,zone);put(r,word(r,record));copy(r,record+4,12);angle(r,(int32_t)word(r,record+20));
+                }
+                rows++;
             }
         }
-        patch(r,mark,rows);
+        if(!angles)patch(r,mark,rows);
     }
+}
+int jgr_mission_parked_angles(JgrDisc *disc,const JgrDiscFile *source,unsigned sectors,
+                              unsigned bank,FILE *output,unsigned *count)
+{
+    if(!disc || !source || !output || !count || bank>255 || source->size>MAX_BANK)return -1;
+    Reader r={disc,source,output,SET_BASE,0};
+    objects(&r,sectors,bank,count);
+    return r.error ? -1:0;
 }
 static void rivals(Reader *r)
 {
@@ -310,7 +328,7 @@ int jgr_mission_convert(JgrDisc *disc,const JgrDiscFile *source,unsigned kind,un
     case JGR_MISSION_CTRL:ctrl(&r);break;
     case JGR_MISSION_GRAPH:graph(&r);break;
     case JGR_MISSION_GROUPS:groups(&r);break;
-    case JGR_MISSION_OBJECTS:objects(&r,sectors);break;
+    case JGR_MISSION_OBJECTS:objects(&r,sectors,0,NULL);break;
     case JGR_MISSION_PEDS:peds(&r);break;
     case JGR_MISSION_POLICE:police(&r);break;
     case JGR_MISSION_RIVALS:rivals(&r);break;

@@ -5446,6 +5446,12 @@
       "sha256": "5c1b18169de80c9edfd81141ba92734e3f56921e0e939b5ae544ea6a8a1baef7"
     },
     {
+      "path": "parked_motion.bin",
+      "bytes": 1300,
+      "crc32": 324605486,
+      "sha256": "10617e02a0f23ae9c4ea1e0872e216816882bdf9068c7f950a42eeef4fce53a1"
+    },
+    {
       "path": "pausehud.jgc",
       "bytes": 111968,
       "sha256": "9577480827a36851a012a7661a474df2fe82bf493c98db5eba3e2cd6b1a7214b",

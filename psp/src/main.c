@@ -46,6 +46,9 @@
 #include "font.h"
 #include "stage_placed_draw.h"
 #include "set_object_render.h"
+#include "parked_motion.h"
+#include "parked_placement.h"
+#include "source_trs.h"
 #include "stage_sign_offsets.h"
 #include "vfpu_profile.h"
 #include "charanim.h"
@@ -602,6 +605,8 @@ typedef struct {
     HealthHud health_hud;TimerHud timer_hud;unsigned health_hud_tick,result_hud_tick;CanHudPlay can_hud;Chars can_hud_model,health_models;
     HudNotice notice;int hud_wide_owned,message_serial;
     unsigned char *sob; int sob_ntypes; const ColTri *sob_tri[32]; int sob_n[32]; unsigned char *sobj; int nsobj;
+    ParkedRules *parked_rules;
+    ParkedMotion *parked_motion;
     SetObjectBounds *grind_placed_bounds;
     Stage sobst; int sobst_ok; SetObjectPlacement sobrec[SET_OBJECT_CAPACITY]; int nsobrec;   /* set-object models (stageN_obj.jgs) and the placed records */   /* set-object colliders (stageN.sob) and the set's object records (setN_obj.bin) */   /* set +0x48 trial script cursor (player +0x610/+0x614/+0x618) */
     struct Rival { Player pl; RivalRouteHistory route_history; RivalContactHistory contact_history; int32_t travel_angles[3]; CharPose tag_pose[20]; PlayerFollow follow; CtrlPlay play; CtrlFrameClock clock; float cam_yaw, ex, ez; int table, seg, slot, chr, active, started, completion; float arrow_frame,arrow_acc; int tagged,spray_cans; unsigned source_event,graffiti; } rv[4]; int nrv;   /* event-0xc playback skaters */
@@ -996,7 +1001,7 @@ static void prepare_ped_proxies(Level *level,const float eye[3],
     const Stage *city=level->err ? NULL:&level->st;
     stage_ped_proxy_prepare(city,eye);
     if(city && draw_props && level->sobst_ok)for(int i=0;i<level->nsobrec;i++) {
-        if(!level->sobrec[i].resident)continue;
+        if(!level->sobrec[i].resident || level->sobrec[i].tilted)continue;
         int nt=(int)level->sobst.h->n_obj/2,model=level->sobrec[i].type;
         if(model<0 || model>=nt)continue;
         float x=level->sobrec[i].x,y=level->sobrec[i].y,z=level->sobrec[i].z;
@@ -1242,6 +1247,7 @@ static void level_unload(Level *L)
     audio_world_stop(L->water_sound);audio_world_stop(L->water_getup_sound);
     L->water_sound=L->water_getup_sound=0;
     L->pl.surface_contact=NULL;L->pl.surface_contact_context=NULL;
+    parked_motion_free(&L->parked_motion);free(L->parked_rules);
     shibuya_gates_free(&L->gates);city_openings_free(&L->openings);benten_train_free(&L->trains);benten_crane_free(&L->crane);grind_props_free(&L->grind_props);
     street_props_free(&L->street_props);
     traffic_free(L);enemycombat_free(&L->combat);
@@ -1494,7 +1500,11 @@ static int level_prepare_gameplay_resources(Level *L)
     return 1;
 }
 static void level_surface_contact(void *ctx,int triangle)
-{Level *L=ctx;shibuya_gates_contact(L->gates,triangle);city_openings_surface(L->openings,triangle);}
+{
+    Level *L=ctx;
+    if(L->parked_motion)parked_motion_contact(L->parked_motion,triangle);
+    shibuya_gates_contact(L->gates,triangle);city_openings_surface(L->openings,triangle);
+}
 static int level_final_tick(void *ctx)
 {
     npcs_update_finish();
@@ -1517,6 +1527,7 @@ static int traffic_tick(void *ctx)
     /* Ground queries borrow the current moving surfaces until this point. */
     {FPS_PLAYER_SCOPE(wait,FPS_PLAYER_NPC_WAIT);npcs_update_finish();}
     Level *L=ctx;float feet[3]={L->pl.x,L->pl.y,L->pl.z};
+    if(!L->pl.reset_query && parked_motion_awake(L->parked_motion))parked_motion_tick(L->parked_motion,feet);
     /* Consume the prior tick's prefetch after world/audio/prop preparation.
        Startup/state changes may submit a fresh request here. Scope cleanup
        fences borrowed banks if a prop returns an error before consumption. */
@@ -1640,7 +1651,8 @@ static void setobj_sector(Level *L)
             /* A pending pedestrian ground query borrows these colliders. */
             if(!changed){npcs_update_finish();changed=1;}
             p->resident=resident;
-            if(!L->hferr)col_parked_resident(&L->col,first,count,resident);
+            if(!L->hferr && !parked_motion_resident(L->parked_motion,i,resident))
+                col_parked_resident(&L->col,first,count,resident);
         }
         first+=count;
     }
@@ -1654,39 +1666,127 @@ static void level_grind_camera_sector(Level *L,int camera_sector)
     if(grind_props_sector(L->grind_props,&L->zones,camera_sector))setobj_sector(L);
 }
 
+static void setobj_pose(void *context,unsigned placement,const float *matrix)
+{
+    Level *L=context;
+    set_object_pose(L->sobrec+placement,matrix);
+}
+static void setobj_draw(Level *L,unsigned i,int model,StageObjectBatch *batch,const float *clip,const float *base)
+{
+    const SetObjectPlacement *p=L->sobrec+i;
+    float local[16],body[16];
+    if(base) {
+        ScePspFMatrix4 anchored __attribute__((aligned(16)));
+        set_object_gu_matrix(&anchored,base);sceGumLoadMatrix(&anchored);
+        if(clip)m_mul(local,clip,base);
+        stage_draw_parked_part(&L->sobst,batch,model,clip ? local:NULL,0);
+    }
+    sceGumLoadMatrix(&p->model);
+    if(clip){set_object_model(p,body);m_mul(local,clip,body);}
+    if(base)stage_draw_parked_part(&L->sobst,batch,model,clip ? local:NULL,1);
+    else stage_draw_placed_object(&L->sobst,batch,model,clip ? local:NULL,-1,0.f);
+}
+static int setobj_load_shapes(Level *L)
+{
+    if(L->sob || L->id==4)return 0;
+    char path[64];int bytes=0;
+    snprintf(path,sizeof path,"stage%d.sob",L->id);
+    L->sob=read_file(path,&bytes);
+    if(!L->sob || bytes<8 || memcmp(L->sob,"SOB1",4))return -1;
+    unsigned types;memcpy(&types,L->sob+4,4);
+    if(types>sizeof L->sob_n/sizeof *L->sob_n || L->id<1 || L->id>6)return -1;
+    L->sob_ntypes=(int)types;
+    int rules_bytes=0;
+    L->parked_rules=(ParkedRules *)read_file("parked_motion.bin",&rules_bytes);
+    if(!parked_rules_valid(L->parked_rules,rules_bytes))return -1;
+    const ParkedStageRules *rules=L->parked_rules->stages+L->id-1;
+    unsigned at=8;
+    for(unsigned t=0;t<types;t++) {
+        unsigned count;
+        if((unsigned)bytes-at<4)return -1;
+        memcpy(&count,L->sob+at,4);at+=4;
+        if(count>((unsigned)bytes-at)/sizeof(ColTri))return -1;
+        L->sob_tri[t]=(const ColTri *)(L->sob+at);
+        L->sob_n[t]=(int)count;at+=count*sizeof(ColTri);
+        if(t<18 && (rules->enabled&(1u<<t))) {
+            /* Task 08a9 starts with its intact collision tree. A damaged
+               replacement in the same SOB bank must not overlap it. */
+            if(rules->intact[t]>count)return -1;
+            L->sob_n[t]=rules->intact[t];
+        }
+    }
+    return at==(unsigned)bytes ? 0:-1;
+}
+typedef struct {uint32_t sector,type;float pos[3],yaw;} SetPlacementRow;
+_Static_assert(sizeof(SetPlacementRow)==24,"SOB1 placement size");
+
+static int setobj_subset(Level *L,unsigned bank,unsigned subset,const SetPlacementRow *rows,unsigned n)
+{
+    if(n>SET_OBJECT_CAPACITY)return -1;
+    L->nsobrec=(int)n;
+    for(unsigned i=0;i<n;i++) {
+        const SetPlacementRow *r=rows+i;const float *pos=r->pos;
+        SetObjectPlacement *p=L->sobrec+i;
+        set_object_prepare(p,r->type,pos[0],pos[1],pos[2],r->yaw);p->sector=r->sector;
+        if(r->type>=(unsigned)L->sob_ntypes || !L->sob_n[r->type])continue;
+        int count=L->sob_n[r->type],first=L->col.ntri;
+        const ColTri *local=L->sob_tri[r->type];
+        int enabled=r->type<18 && (L->parked_rules->stages[L->id-1].enabled&(1u<<r->type));
+        int32_t base[3]={0};
+        int error;
+        if(enabled) {
+            base[1]=(int32_t)lroundf(r->yaw*(65536.f/6.283185307179586f));
+            const ParkedPlacementAngles *angle=parked_angles_find(L->parked_rules,bank,subset,i);
+            if(angle){base[0]=angle->pitch;base[2]=angle->roll;}
+            float matrix[16];const float unit[3]={1.f,1.f,1.f};
+            source_trs(pos,base,unit,matrix);set_object_pose(p,matrix);
+            error=parked_motion_append(&L->col,local,count,matrix);
+        } else error=set_collision_append(&L->col,local,count,pos[0],pos[1],pos[2],r->yaw);
+        if(error)return error;
+        if(enabled) {
+            if(!L->parked_motion)
+                L->parked_motion=parked_motion_create(&L->col,n,L->parked_rules->tuning,setobj_pose,L);
+            if(!parked_motion_place(L->parked_motion,i,first,local,count,pos,base))return -2;
+        }
+        L->nsobj++;
+    }
+    return 0;
+}
 /* JMSc +0x34 rows select the rendered model and type-6 collider together.
    Reserve the entire subset once so sector transitions keep stable contact
    IDs and avoid rebuilding the city's collision grid on the skating path. */
 static void setobj_place(Level *L, const Mission *m, int set_idx)
 {
     npcs_update_finish();
-    if (!L->hferr) city_collision_reset(&L->col,L->id);
-    if (!L->sob) { char p[64]; int len = 0; snprintf(p, sizeof p, "stage%d.sob", L->id); L->sob = read_file(p, &len);
-        if (L->sob && len >= 8 && !memcmp(L->sob, "SOB1", 4)) { unsigned char *q = L->sob + 8; int nt = *(int *)(L->sob + 4); if (nt > 32) nt = 32; L->sob_ntypes = nt;
-            for (int t = 0; t < nt && q + 4 <= L->sob + len; t++) { int n = *(int *)q; q += 4; L->sob_tri[t] = (const ColTri *)q; L->sob_n[t] = n; q += n * sizeof(ColTri); } }
-        else { free(L->sob); L->sob = 0; } }
+    parked_motion_free(&L->parked_motion);
+    if(!L->hferr)city_collision_reset(&L->col,L->id);
     free(L->grind_placed_bounds);L->grind_placed_bounds=NULL;
-    L->nsobrec=L->nsobj=0; /* A missing replacement set retires the old objects. */
-    if (L->sobj) { free(L->sobj); L->sobj = 0; }
-    { char p[64]; int len = 0; snprintf(p, sizeof p, "set%u_obj.bin", m->set); L->sobj = read_file(p, &len);
-      if (!L->sobj || len < 8 || memcmp(L->sobj, "SOB1", 4)) { free(L->sobj); L->sobj = 0; return; } }
-    int nsets = *(int *)(L->sobj + 4); unsigned char *q = L->sobj + 8; L->nsobj = 0;
-    for (int si = 0; si < nsets; si++) {
-        int n = *(int *)q; q += 4;
-        if (si != (set_idx < nsets ? set_idx : 0)) { q += n * 24; continue; }
-        for (int i = 0; i < n; i++, q += 24) {
-            unsigned ty = *(unsigned *)(q + 4); float x, y, z, yaw; memcpy(&x, q + 8, 4); memcpy(&y, q + 12, 4); memcpy(&z, q + 16, 4); memcpy(&yaw, q + 20, 4);
-            if (L->hferr || !L->sob || (int)ty >= L->sob_ntypes || L->sob_n[ty] <= 0) continue;
-            int err=set_collision_append(&L->col,L->sob_tri[ty],L->sob_n[ty],x,y,z,yaw);
-            if(err){L->hferr=err;printf("SET collision append failed: %d\n",err);}
-            else L->nsobj++;
+    L->nsobrec=L->nsobj=0;
+    free(L->sobj);L->sobj=NULL;
+    if(L->hferr)return;
+    char path[64];int bytes=0;
+    snprintf(path,sizeof path,"set%u_obj.bin",m->set);
+    L->sobj=read_file(path,&bytes);
+    if(!L->sobj)return;
+    if(bytes<8 || memcmp(L->sobj,"SOB1",4)){L->hferr=-1;return;}
+    unsigned sets,at=8;memcpy(&sets,L->sobj+4,4);
+    if(sets>((unsigned)bytes-at)/4){L->hferr=-1;return;}
+    unsigned subset=(unsigned)set_idx<sets ? (unsigned)set_idx:0;
+    for(unsigned si=0;si<sets;si++) {
+        unsigned n;
+        if((unsigned)bytes-at<4){L->hferr=-1;return;}
+        memcpy(&n,L->sobj+at,4);at+=4;
+        if(n>((unsigned)bytes-at)/sizeof(SetPlacementRow)){L->hferr=-1;return;}
+        if(si==subset) {
+            if(n) {
+                L->hferr=setobj_load_shapes(L);
+                if(!L->hferr)L->hferr=setobj_subset(L,m->set,subset,(const SetPlacementRow *)(L->sobj+at),n);
+            }
+            break;
         }
-        /* keep the records for drawing (all types, even without a collider) */
-        q -= n * 24; L->nsobrec = 0;
-        for (int i = 0; i < n && L->nsobrec < SET_OBJECT_CAPACITY; i++, q += 24) { unsigned ty = *(unsigned *)(q + 4); float x, y, z, yaw; memcpy(&x, q + 8, 4); memcpy(&y, q + 12, 4); memcpy(&z, q + 16, 4); memcpy(&yaw, q + 20, 4);
-            SetObjectPlacement *p=L->sobrec+L->nsobrec++;
-            set_object_prepare(p,ty,x,y,z,yaw);p->sector=*(unsigned *)q; }
+        at+=n*sizeof(SetPlacementRow);
     }
+    if(L->hferr)return;
     /* This operation is synchronous; no contact consumer runs between
        appends. Batch the grid work without changing placement order. */
     if(L->nsobj){int err=city_collision_rebuild(&L->col,L->id);if(err){L->hferr=err;printf("SET collision grid failed: %d\n",err);}}
@@ -2907,8 +3007,9 @@ static void level_load(Level *L, int id, const Mission *m)
        exist yet; mission_begin still installs the selected set normally. */
     if(m && id!=4 && !L->hferr) {
         setobj_place(L,m,0);
-        int sets=L->sobj ? *(int *)(L->sobj+4):0;
+        int sets=!L->hferr && L->sobj ? *(int *)(L->sobj+4):0;
         for(int set=1;set<sets && !L->hferr;set++)setobj_place(L,m,set);
+        parked_motion_free(&L->parked_motion);
         if(!L->hferr)city_collision_reset(&L->col,id);
         L->nsobj=L->nsobrec=0;
         runtime_log("COL_RESERVE bank=%u sets=%d error=%d grid_bytes=%u heap=%d\n",
@@ -4192,7 +4293,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                             int oi=L.sobrec[i].type,nt=L.sobst.h->n_obj/2;if(oi<0 || oi>=nt)continue;
                             float x=L.sobrec[i].x-camera.pos[0],y=L.sobrec[i].y-camera.pos[1],z=L.sobrec[i].z-camera.pos[2];
                             if(x*x+y*y+z*z>=90000)oi+=nt;
-                            sceGumMatrixMode(GU_MODEL);sceGumLoadMatrix(&L.sobrec[i].model);stage_draw_placed_object(&L.sobst,NULL,oi,NULL,-1,0.f);
+                            sceGumMatrixMode(GU_MODEL);setobj_draw(&L,i,oi,NULL,NULL,NULL);
                         }
                         endingplay_draw_player(&ending,&chars);
                         draw_skate_effects(&ending.player);
@@ -7124,12 +7225,12 @@ render_bench_redraw:
                preserves the Dreamcast vehicle/prop LOD transition. */
             { float dx = L.sobrec[i].x - eye[0], dy = L.sobrec[i].y - eye[1], dz = L.sobrec[i].z - eye[2]; if (dx*dx + dy*dy + dz*dz >= savings_probe_lod2(90000.f)) oi += nt; }
             if(!L.sobst.obj[oi].n_batch)continue;
-            if (!set_object_visible(&L.sobst,oi,L.sobrec+i,planes)) continue;
-            if(occlusion && stage_actor_occluded(&L.st,L.grind_placed_bounds[i].center,L.grind_placed_bounds[i].extent))continue;
+            const float *base=L.sobrec[i].tilted ? parked_motion_base_matrix(L.parked_motion,i):NULL;
+            if (!base && !set_object_visible(&L.sobst,oi,L.sobrec+i,planes)) continue;
+            if(occlusion && !base && stage_actor_occluded(&L.st,L.grind_placed_bounds[i].center,L.grind_placed_bounds[i].extent))continue;
             if (autopilot == 5 && !lookat_live && frames >= 700) break;   /* self-test: second screenshot without the objects */
-            sceGumMatrixMode(GU_MODEL);sceGumPushMatrix();sceGumLoadMatrix(&L.sobrec[i].model);
-            float model[16],local_clip[16];set_object_model(L.sobrec+i,model);m_mul(local_clip,clip,model);
-            stage_draw_placed_object(&L.sobst,&prop_batch,oi,local_clip,-1,0.f); sceGumPopMatrix();
+            sceGumMatrixMode(GU_MODEL);sceGumPushMatrix();
+            setobj_draw(&L,i,oi,&prop_batch,clip,base);sceGumPopMatrix();
           }
           stage_object_batch_end(&prop_batch);
         }

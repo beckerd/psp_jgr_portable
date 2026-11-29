@@ -40,6 +40,9 @@ class PerformanceKernelTests(unittest.TestCase):
     def test_collision_reuse_and_register_ownership(self):
         self.run_fixture('performance_collision')
 
+    def test_parked_vehicle_motion_and_collision(self):
+        self.run_fixture('parked_motion', ['psp/src/collide.c'])
+
     def test_camera_obstruction_and_nearest_cache_isolation(self):
         self.run_fixture('collision_any')
 

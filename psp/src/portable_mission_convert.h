@@ -9,4 +9,7 @@ enum { JGR_MISSION_CTRL=10,JGR_MISSION_GRAPH,JGR_MISSION_GROUPS,
    before publishing. sectors is used only by OBJECTS (1..128). */
 int jgr_mission_convert(JgrDisc *disc,const JgrDiscFile *source,
                         unsigned kind,unsigned sectors,FILE *output);
+/* Append the non-level placement angles in exactly the same order as SOB1. */
+int jgr_mission_parked_angles(JgrDisc *disc,const JgrDiscFile *source,unsigned sectors,
+                              unsigned bank,FILE *output,unsigned *count);
 #endif
