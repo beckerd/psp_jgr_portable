@@ -10,6 +10,10 @@ int  story_notification_take(void); /* FUN_8c04e50c task 0x22: newest character/
 /* 2c2db8: mission-local acquisition count, never a count of save flags. */
 void story_mission_souls_reset(void);
 int story_mission_souls(void);
+/* 0da6e0/0da698: the raw graffiti ID indexes the save. A field pickup is
+   hidden for this attempt and made permanent when the result retires. */
+int story_soul_available(int id);
+int story_soul_collect(int id);
 void story_graffiti_acquired(int id,int unlock); /* 04e50c / 04e568 */
 void story_entries(unsigned char avail[24]);    /* FUN_8c022a8c: 0 = selectable, 2 = hidden */
 int  story_entry_stage(int entry, int *chapter, int *special);   /* FUN_8c022e94 selection switch: entry -> (stage, chapter, screen+0x94 special) */

@@ -37,6 +37,7 @@ int graffiti_load_cans(Graffiti *g,const char *path)
 {
     FILE *f=fopen(path,"rb");if(!f)return -1;
     unsigned h[3];Can *c=NULL;int error=-2;
+    GraffitiSoul *souls=NULL;unsigned nsouls=0;
     if(fread(h,1,12,f)!=12 || memcmp(h,"CAN3",4) || h[1]>32768 || h[2]>64 || (!h[2] && h[1]))goto done;
     c=calloc(h[1] ? h[1]:1,sizeof *c);if(!c){error=-3;goto done;}
     for(unsigned i=0;i<h[1];i++) {
@@ -46,11 +47,32 @@ int graffiti_load_cans(Graffiti *g,const char *path)
         if(c[i].set>=h[2] || c[i].area>=5 || c[i].kind>3 ||
            !isfinite(c[i].x) || !isfinite(c[i].y) || !isfinite(c[i].z))goto done;
     }
-    if(fgetc(f)!=EOF)goto done;
+    char magic[4];
+    size_t n=fread(magic,1,sizeof magic,f);
+    if(n) {
+        if(n!=4 || memcmp(magic,"SL01",4) || fread(&nsouls,4,1,f)!=1 ||
+           !nsouls || nsouls>32768 || !h[2])goto done;
+        souls=calloc(nsouls,sizeof *souls);
+        if(!souls){error=-3;goto done;}
+        for(unsigned i=0;i<nsouls;i++) {
+            uint32_t row[8];
+            if(fread(row,sizeof row,1,f)!=1 || row[0]>=h[2] || row[1]>=5 ||
+               row[6]>=102 || row[7]>=3)goto done;
+            GraffitiSoul *s=souls+i;
+            s->set=row[0];s->area=row[1];s->id=row[6];
+            /* 0db038: all three collision descriptors have the same radius
+               and all three use the same model, motion and texture list. */
+            memcpy(s->position,row+3,sizeof s->position);
+            for(int k=0;k<3;k++)if(!isfinite(s->position[k]))goto done;
+        }
+        if(fgetc(f)!=EOF)goto done;
+    }
+    if(ferror(f))goto done;
     graffiti_can_drops_free(g);free(g->cans);g->cans=c;c=NULL;g->ncans=h[1];g->can_sets=h[2];
+    free(g->souls);g->souls=souls;souls=NULL;g->nsouls=nsouls;
     g->can_set=g->can_areas=0;g->can_acc=0;error=0;
 done:
-    free(c);fclose(f);return error;
+    free(souls);free(c);fclose(f);return error;
 }
 int graffiti_cans_select(Graffiti *g,unsigned set,unsigned areas)
 {
@@ -66,6 +88,11 @@ int graffiti_cans_select(Graffiti *g,unsigned set,unsigned areas)
             c->contact=0;c->respawn=0;c->frame=0;c->scale=c->kind>=2 ? 1.f:0.f;
         }
         c->active=!!active;
+    }
+    for(unsigned i=0;i<g->nsouls;i++) {
+        GraffitiSoul *s=g->souls+i;
+        int active=s->set==set && (areas&(1u<<s->area)) && !s->taken;
+        if(active!=s->active){s->active=active;s->frame=0;s->contact=0;}
     }
     CanDrop **link=&g->can_drops;
     while(*link) {

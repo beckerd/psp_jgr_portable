@@ -137,8 +137,8 @@ binary checks, and building `Prepare @VERSION@.html`.
 
 ## Known limitations and troubleshooting
 
-- The Graffiti Maker editor and collectible Graffiti Souls are not
-  implemented. The gallery can select available built-in graffiti.
+- Collect Graffiti Souls and clear the mission to unlock their designs in the
+  garage gallery. The Graffiti Maker editor is unavailable.
 - Performance varies by level and scene. Testing does not yet cover every
   PSP model and firmware combination.
 - If preparation lists a missing track, check its filename against the GDI,

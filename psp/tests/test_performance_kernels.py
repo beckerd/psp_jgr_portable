@@ -43,6 +43,9 @@ class PerformanceKernelTests(unittest.TestCase):
     def test_parked_vehicle_motion_and_collision(self):
         self.run_fixture('parked_motion', ['psp/src/collide.c'])
 
+    def test_graffiti_soul_contact_and_animation(self):
+        self.run_fixture('graffiti_souls', ['psp/src/graffiti_souls.c', 'psp/src/canplay.c', 'psp/src/story.c'])
+
     def test_camera_obstruction_and_nearest_cache_isolation(self):
         self.run_fixture('collision_any')
 

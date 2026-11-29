@@ -24,6 +24,11 @@ typedef struct { float x, y, z; unsigned id; int tagged; float yaw; int tex; int
 typedef struct { float x, y, z; unsigned kind; int taken; float frame, scale;
     unsigned set,area,source,respawn;int active,contact;
 } Can;
+typedef struct {
+    float position[3];
+    unsigned char set,area,id,active,taken,contact;
+    unsigned short frame;
+} GraffitiSoul;
 typedef struct CanDrop { struct CanDrop *next; Can can; ItemFlight flight; } CanDrop;
 typedef struct Graffiti { Spot *spots; int n, tagged; Stage tags; int have_tags; int near; float progress; int presses; Can *cans; int ncans, cancount; int score;
     /* stick-sequence minigame for medium/large tags (FUN_8c03b0fc / FUN_8c03b91c) */
@@ -38,6 +43,8 @@ typedef struct Graffiti { Spot *spots; int n, tagged; Stage tags; int have_tags;
     void (*actor)(void *,struct Graffiti *,Spot *,int,int);void *actor_context;
     unsigned can_sets,can_set,can_areas;int can_capacity;float can_acc;
     CanDrop *can_drops;unsigned ncan_drops,can_area,health_pickups[2];
+    GraffitiSoul *souls;
+    unsigned nsouls;
 } Graffiti;
 enum { SPRAY_ACT_ENTER,SPRAY_ACT_SETUP,SPRAY_ACT_IDLE,SPRAY_ACT_CUE,
        SPRAY_ACT_MISS,SPRAY_ACT_TICK,SPRAY_ACT_EXIT,SPRAY_ACT_PRE,SPRAY_ACT_INTERRUPT,SPRAY_ACT_SMALL,SPRAY_ACT_DAMAGE,SPRAY_ACT_SOUND,
@@ -46,7 +53,7 @@ enum {SPRAY_SOUND_SMALL,SPRAY_SOUND_EMPTY,SPRAY_SOUND_CUE,SPRAY_SOUND_FINAL,
       SPRAY_SOUND_SYSTEM=16}; /* + original SYS_SE program, never a PLAY RNG draw */
 enum { GRAFFITI_DEFER=1, GRAFFITI_TAG=2, GRAFFITI_FINISH=4, GRAFFITI_RIVAL_FINISH=8 };
 int  graffiti_load(Graffiti *g, const char *spots_path, const char *tags_path);
-int  graffiti_load_cans(Graffiti *g, const char *path);   /* CAN3 paint + health */
+int  graffiti_load_cans(Graffiti *g, const char *path);   /* CAN3 paint/health and optional SL01 souls */
 int  graffiti_cans_select(Graffiti *g,unsigned set,unsigned areas);
 void graffiti_cans_reset(Graffiti *g,int capacity,int initially_full);
 int graffiti_can_drop(Graffiti *,const float *origin,const float *target,unsigned source_kind);

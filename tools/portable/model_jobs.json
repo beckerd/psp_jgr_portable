@@ -2522,7 +2522,8 @@
     "healthpickups.jgc": {
       "specs": [
         "HealthSmall:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e251c:8c8ed6e8:lighting=1:texbinding=3,0,264,f0,0,0",
-        "HealthLarge:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e200c:8c8ed620:lighting=1:texbinding=3,0,264,d8,0,0"
+        "HealthLarge:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e200c:8c8ed620:lighting=1:texbinding=3,0,264,d8,0,0",
+        "GraffitiSoul:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e71fc:8c8ed7b0:lighting=1:texbinding=3,0,264,258,0,0:cull=none"
       ],
       "options": {
         "nolight": 1,

@@ -136,6 +136,35 @@ class ModelRecipes(unittest.TestCase):
                     self.assertEqual(len(set(sheets)),3)
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
+    def test_soul_uses_original_spinning_sprite_and_health_atlas(self):
+        job = model_recipes.recipes()['healthpickups.jgc']
+        plan, output = self.work/'pickup.recipe', self.work/'pickup.jgc'
+        plan.write_bytes(job['block'])
+        subprocess.run([self.driver, 'convert', plan, os.environ['JGR_TEST_GDI'],
+                        self.work, output], check=True)
+        bank = output.read_bytes()
+        header = struct.unpack_from('<4s16I', bank)
+        self.assertEqual((header[1], header[6]), (3, 1))
+        bone, bones, motion, motions = struct.unpack_from('<4I', bank, header[8]+2*48)
+        self.assertEqual((bones, motions), (1, 1))
+        first, batches = struct.unpack_from('<2I', bank, header[9]+bone*48+40)
+        self.assertEqual(batches, 1)
+        vertex, _, verts, indices, texture, flags = struct.unpack_from('<2I4H', bank, header[10]+first*16)
+        self.assertEqual((verts, indices, texture), (4, 6, 0))
+        # The original Soul's PVR header uses the translucent list, both
+        # face orientations, and source alpha / inverse source alpha.
+        self.assertEqual((flags & 3, (flags >> 5) & 7, (flags >> 8) & 7), (3, 4, 5))
+        coords = {tuple(round(value*255) for value in struct.unpack_from('<2f', bank, header[11]+40*i))
+                  for i in range(vertex, vertex+verts)}
+        self.assertEqual(coords, {(60,110), (60,255), (167,110), (167,255)})
+        frames, channel = struct.unpack_from('<2I', bank, header[14]+motion*8)
+        keys, offset = struct.unpack_from('<2I', bank, channel+8)
+        self.assertEqual((frames, keys), (29, 29))
+        rotation = {struct.unpack_from('<3h', bank, header[15]+offset+6*i) for i in range(keys)}
+        self.assertEqual(len(rotation), 29)
+        self.assertTrue(all(x==0 and z==0 for x, _, z in rotation))
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_bantam_far_window_preserves_existing_models(self):
         job = model_recipes.recipes()['bantam_openings.jgc']
         self.assertEqual(len(job['specs']), 3)

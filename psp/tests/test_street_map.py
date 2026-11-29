@@ -58,6 +58,50 @@ static signed char scenes[15];
         self.story[0x356] = 1
         self.assertEqual(self.available(), list(range(2, 9)))
 
+    def test_soul_contact_and_abandoned_attempt(self):
+        id = 12
+        before = bytes(self.story)
+        self.assertEqual(self.lib.story_soul_available(id), 1)
+        self.assertEqual(self.lib.story_soul_collect(id), 1)
+        self.assertEqual(self.lib.story_soul_available(id), 0)
+        self.assertEqual(self.lib.story_soul_collect(id), 0)
+        self.assertEqual(self.lib.story_notification_take(), id + 1)
+        self.assertEqual(self.lib.story_notification_take(), -1)
+        self.assertEqual(self.lib.story_mission_souls(), 1)
+        retired = C.c_int()
+        self.assertEqual(self.lib.story_phase_retire(C.byref(retired), 1, 2, 1, 0, 0, 0, 1), 0)
+        self.assertEqual(bytes(self.story), before)
+        self.lib.story_mission_souls_reset()
+        self.assertEqual(self.lib.story_mission_souls(), 0)
+        self.assertEqual(self.lib.story_soul_available(id), 1)
+
+    def test_souls_unlock_on_story_and_jet_clear_and_survive_reload(self):
+        path = str(Path(self.build.name) / 'soul.sav').encode()
+        for mid, kind in [(1, 0), (32, 8)]:
+            with self.subTest(mid=mid):
+                self.lib.story_reset()
+                for invalid in [-1, 102, 0x7fffffff]:
+                    self.assertEqual(self.lib.story_soul_collect(invalid), 0)
+                self.assertEqual(self.lib.story_soul_collect(0), 0)  # Beat's default graffiti
+                for id in [12, 55, 85]:
+                    self.assertEqual(self.lib.story_soul_collect(id), 1)
+                self.assertEqual(self.lib.story_mission_souls(), 3)
+                self.assertEqual(self.lib.story_notification_take(), 86)
+                retired = C.c_int()
+                self.assertEqual(self.lib.story_phase_retire(C.byref(retired), 0, 1, mid, 0, 0, kind, 1), 0)
+                self.assertEqual(self.story[0x37a + 12], 0)
+                self.assertEqual(self.lib.story_phase_retire(C.byref(retired), 1, 1, mid, 0, 0, kind, 1), 1)
+                self.assertEqual(self.lib.story_mission_souls(), 0)
+                self.assertEqual(self.lib.story_notification_take(), -1)
+                self.assertEqual(self.lib.story_soul_collect(13), 1)
+                self.assertEqual(self.lib.story_save(path), 0)
+                self.assertEqual(self.lib.story_load(path), 0)
+                for id in [12, 55, 85]:
+                    self.assertEqual(self.story[0x37a + id], 1)
+                    self.assertEqual(self.lib.story_soul_collect(id), 0)
+                self.assertEqual(self.lib.story_soul_available(13), 1)
+                self.assertEqual(self.lib.story_mission_souls(), 0)
+
     def test_all_grind_missions_route_to_their_own_chapter(self):
         expected = [(4, 0, -1, b'S5M01'), (5, 0, -1, b'S6M01'),
                     (4, 1, -1, b'S5M02'), (4, 2, -1, b'S5M03'),

@@ -74,4 +74,4 @@ corrupt:
     sceIoClose(fd);free_spots(g);return -2;
 }
 
-void graffiti_free(Graffiti *g) { graffiti_can_drops_free(g); free_spots(g); if (g->cans) free(g->cans); if (g->have_tags) stage_free(&g->tags); memset(g, 0, sizeof *g); }
+void graffiti_free(Graffiti *g) { graffiti_can_drops_free(g); free_spots(g); free(g->cans); free(g->souls); if (g->have_tags) stage_free(&g->tags); memset(g, 0, sizeof *g); }

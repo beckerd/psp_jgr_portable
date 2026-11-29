@@ -496,11 +496,12 @@ def additional_recipes(tree):
         texname='afs/PLAYER/017_player_effect_txr.bin'
         texture=(dec/texname).read_bytes()
         rows=[]
-        for name,slot in (('HealthSmall',40),('HealthLarge',18)):
+        for name,slot in (('HealthSmall',40),('HealthLarge',18),('GraffitiSoul',19)):
             root,motion=eu(0x8c182fe8+slot*4),eu(0x8c18308c+slot*4)
             tl=u(texture,u(texture,12)+slot*4)
+            cull=':cull=none' if slot==19 else ''
             rows.append(f'{name}:afs/PLAYER/016_player_effect_dat.bin:{texname}:0,0,0,0:'
-                        f'rawat:8c8e1000:{root:x}:{motion:x}:lighting=1:texbinding=3,0,{u(texture,4):x},{tl:x},0,0')
+                        f'rawat:8c8e1000:{root:x}:{motion:x}:lighting=1:texbinding=3,0,{u(texture,4):x},{tl:x},0,0{cull}')
         jobs['healthpickups.jgc']=recipe(rows,{'nolight':1,'source-material':1,'source-environment':1})
         # Original garage texlist initializers store their GBIX pointers immediately after count.
         garage=module('garage_cast')

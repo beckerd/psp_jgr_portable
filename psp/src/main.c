@@ -603,6 +603,7 @@ typedef struct {
     PracticeHud practice_hud;
     float render_forward[3];
     HealthHud health_hud;TimerHud timer_hud;unsigned health_hud_tick,result_hud_tick;CanHudPlay can_hud;Chars can_hud_model,health_models;
+    unsigned soul_motion_frames;
     HudNotice notice;int hud_wide_owned,message_serial;
     unsigned char *sob; int sob_ntypes; const ColTri *sob_tri[32]; int sob_n[32]; unsigned char *sobj; int nsobj;
     ParkedRules *parked_rules;
@@ -1065,6 +1066,15 @@ static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float
         else if(health->h)chars_draw_pickup(health,1,matrix,0,1);
     }
     chars_pickups_end();
+    if(!health->h)return;
+    for(unsigned i=0;i<g->nsouls;i++) {
+        const GraffitiSoul *s=g->souls+i;
+        const float *p=s->position;
+        if(s->active && object_pickup_visible(objects,p[0],p[1],p[2])) {
+            float xf[16];m_ident(xf);xf[3]=p[0];xf[7]=p[1];xf[11]=p[2];
+            chars_draw_effect(health,2,xf,s->frame,1.f);
+        }
+    }
 }
 /* Rival paint mist: node 15 of the rival's own draw this frame, and whether
    the rival was drawn at all (a rival off screen sprays off screen). */
@@ -2680,6 +2690,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     if(!L->gferr) {
         char path[96];snprintf(path,sizeof path,"set%u_cans.bin",m->set);
         int err=graffiti_load_cans(&L->gf,path);
+        unsigned soul_count=err ? 0:graffiti_souls_begin(&L->gf,set_idx);
         int area=L->zerr ? 0:zone_area(&L->zones,L->cur_zone);
         if(err || graffiti_cans_select(&L->gf,set_idx,(unsigned)area<5 ? 1u<<area:0)) {
             L->campaign_error=9;runtime_log("CAMPAIGN missing can bank/set bank=%u set=%d error=%d\n",m->set,set_idx,err);return;
@@ -2690,11 +2701,17 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
         graffiti_cans_reset(&L->gf,PLAYER_TUNING[chr].can_capacity,L->play.active && L->play.s->chr==16);
         unsigned health_count=0;
         for(int i=0;i<L->gf.ncans;i++)health_count+=L->gf.cans[i].set==(unsigned)set_idx && L->gf.cans[i].kind>=2;
-        if(health_count && !L->health_models.h && chars_load(&L->health_models,"healthpickups.jgc")) {
-            L->campaign_error=9;runtime_log("CAMPAIGN health mesh unavailable\n");return;
+        if((health_count || soul_count) && !L->health_models.h && chars_load(&L->health_models,"healthpickups.jgc")) {
+            L->campaign_error=9;runtime_log("CAMPAIGN pickup mesh unavailable\n");return;
         }
-        if(!health_count)chars_free(&L->health_models);
-        runtime_log("PICKUP_BANK set=%d paint_health_rows=%d health_rows=%u health_mesh=%d\n",set_idx,L->gf.ncans,health_count,L->health_models.h!=NULL);
+        L->soul_motion_frames=0;
+        if(soul_count) {
+            if(L->health_models.h->n_chars>=3 && L->health_models.chars[2].nmotions)
+                L->soul_motion_frames=L->health_models.motions[L->health_models.chars[2].motion0].nframes;
+            if(!L->soul_motion_frames){L->campaign_error=9;runtime_log("CAMPAIGN soul animation unavailable\n");return;}
+        }
+        if(!health_count && !soul_count)chars_free(&L->health_models);
+        runtime_log("PICKUP_BANK set=%d paint_health_rows=%d health_rows=%u health_mesh=%d souls=%u\n",set_idx,L->gf.ncans,health_count,L->health_models.h!=NULL,soul_count);
     }
     health_hud_init(&L->health_hud,L->pl.health_max);L->health_hud_tick=L->pl.logic_tick;
     hud_notice_init(&L->notice);L->message_serial=0;
@@ -6554,6 +6571,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 }
                 mission_position(&L.ms,pl->x,pl->y,pl->z);
                 if(!L.demo_on && !L.ms.phase) {
+                    if(L.soul_motion_frames && !title_mode)graffiti_souls_tick(&L.gf,pl,L.soul_motion_frames);
                     if(stage_exit_tick(&L.stage_exit,L.ms.position) && mission_request_exit(&L.ms))
                         runtime_log("LEVEL_EXIT stage boundary=%d crossing=%x\n",L.stage_exit.last_quad,L.stage_exit.last_cross);
 #if JGR_VIEW_DIAGNOSTIC

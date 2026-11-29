@@ -466,13 +466,13 @@
     },
     {
       "path": "psp/src/canplay.c",
-      "sha256": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
+      "sha256": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/canplay.h",
-      "sha256": "7790751617a6a6965fa1a37bc95944f57911f543b5553253588290d458570028",
+      "sha256": "ef13de5de359f5b1549f929ca33c72c5961fd93142ea5cb023806083ddbc349e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2179,13 +2179,13 @@
     },
     {
       "path": "psp/src/graffiti.c",
-      "sha256": "26fe08eb2c144bf6c1c1bcf3ceffae4956efd619c68c1cb1d5e279d60187b90f",
+      "sha256": "d12359108558fa49e1a586b5593ac03bb933a02a54bfccf4f0562e2884c78a0b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti.h",
-      "sha256": "6c9c6ac4e6e2afbf836bb3a5f074190536ad2d579434da3368cb540923bc39b6",
+      "sha256": "dc1ee35bf7f6d30d1fa3c1e6040d4528102ae757e4efab02fb943e87e5978467",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,7 +3876,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "9170b655e74d22adb9cb185590283a1cca35036a7130886e1cf3db1e1cf1a92d",
+      "sha256": "5b90c5d5af4213963b465a551a615e57431d3c365131df60da0536fa33cae81d",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4104,7 +4104,7 @@
     },
     {
       "path": "psp/src/portable_mission_convert.c",
-      "sha256": "b6a3c12c00a992d09c1f7ed743838739ffaade15dc673294ecc132abbcb2d5d5",
+      "sha256": "2137e3d5be0b5e6c9b4678e895c1a45e3f35c9265c55b164723a77992e7c4cc5",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4321,7 +4321,7 @@
     {
       "path": "psp/src/portable_native_world.c",
       "kind": "portable_implementation",
-      "sha256": "b407db4f7e2e38365ed1d695a346162736dd0e11a71c395acb0755ec5402c0a0",
+      "sha256": "44a7e0bba6b68d6ddae96d960be375064e01fe57636a1202150a2c3c1b6f7d5e",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -8794,7 +8794,7 @@
     },
     {
       "path": "psp/src/story.h",
-      "sha256": "f56cc026630a4d9693f202f140cf8c50b8b7c38eb73d05d0bf24a3d5fa540fe8",
+      "sha256": "5fb739cab3bcafef54c80a71e892cbf77134673b8c3101f133bdca82f8b3e302",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9543,6 +9543,12 @@
       "sha256": "102e7fdd2e4c920e9c70b0435c1b195ad071219629767343635279a006b55dd2",
       "kind": "portable_implementation",
       "review": "Parked object suspension and gameplay collision integration."
+    },
+    {
+      "path": "psp/src/graffiti_souls.c",
+      "sha256": "daf4d2229383bef8f006c2ad85ddb74bf0512de5d675d372f0a13079de873fe0",
+      "kind": "portable_implementation",
+      "review": "Graffiti Soul world pickup behavior."
     }
   ]
 }

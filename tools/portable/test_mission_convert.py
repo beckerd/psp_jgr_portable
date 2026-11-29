@@ -105,6 +105,24 @@ int jgr_disc_find(JgrDisc *disc,const char *name,JgrDiscFile *out){(void)disc;(v
         struct.pack_into('<I', bank, 0xac, 5)
         self.assertLess(self.convert(bank, 'cans')[0], 0)
 
+    def test_soul_placements_preserve_identity_variant_and_area(self):
+        base = 0x8cde6000
+        bank = bytearray(256)
+        bank[:4] = b'JMSc'
+        struct.pack_into('<I', bank, 0x40, base+0x60)
+        for area in (0, 4, 5):
+            struct.pack_into('<I', bank, 0x60+area*4, base+0x80)
+        struct.pack_into('<I', bank, 0x80, base+0xa0)
+        struct.pack_into('<3fIII', bank, 0xa0, -22.5, 15., 7.5, 2, 78, 1)
+        expected = struct.pack('<4sII4sI', b'CAN3', 0, 1, b'SL01', 2)
+        for area in (0, 4):
+            expected += struct.pack('<III3fII', 0, area, base+0xa0, -22.5, 15., 7.5, 78, 2)
+        self.assertEqual(self.convert(bank, 'cans'), (0, expected))
+        for index, value in ((0xa0, 0x7fc00001), (0xac, 3), (0xb0, 102)):
+            invalid = bytearray(bank)
+            struct.pack_into('<I', invalid, index, value)
+            self.assertLess(self.convert(invalid, 'cans')[0], 0)
+
     def test_invalid_sector_count_and_source_bound_rejected(self):
         bank = b'JMSc' + bytes(124)
         self.assertLess(self.convert(bank, 'obj', 129)[0], 0)

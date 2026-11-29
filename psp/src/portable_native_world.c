@@ -50,7 +50,7 @@ void jgr_native_graffiti_free(Graffiti *g)
      * matching destructor independent of the runtime stage renderer. */
     if(!g)return;graffiti_can_drops_free(g);
     if(g->spots){for(int i=0;i<g->n;i++)free(g->spots[i].source);free(g->spots);}
-    free(g->cans);memset(g,0,sizeof *g);
+    free(g->cans);free(g->souls);memset(g,0,sizeof *g);
 }
 int jgr_native_player_model(const JgrNativeConfig *c,unsigned character,unsigned *model)
 {

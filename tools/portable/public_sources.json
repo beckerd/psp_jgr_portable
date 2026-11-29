@@ -407,7 +407,7 @@
     },
     {
       "path": "decompile/tools/health_pickup_assets.py",
-      "sha256": "a1368b8700976584a93266ba920d4f5798500ecf644d6d5be5abb813685b1c31",
+      "sha256": "c37ec579a5bc4cc23cbfcae2fd1ec8873470f16775497b9c1320356fc613a319",
       "review": "Extracts health-pickup meshes and motions."
     },
     {
@@ -448,7 +448,7 @@
     },
     {
       "path": "decompile/tools/jgs_cans.py",
-      "sha256": "998ddc366d5f0c53351561d9996cd0a17c5b23882d89e85e11f94558535b2111",
+      "sha256": "5e1ad0974ebc2e8a51b92019c38ebe267cc83ff6863cb3a5bc2ecffe70488d02",
       "review": "Converts mission-set paint and health pickup lists to CAN3 banks."
     },
     {
@@ -1048,9 +1048,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "900b90e90fbad338e703e5fa48abaf330f1353fe892715fe213ed7eb44995d76",
+      "sha256": "d72b26b7a3ca47495833bd183d7ca475e244d12b8204b279fcc3b6373e47375f",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 612896
+      "bytes": 613908
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1577,9 +1577,9 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "sha256": "80db1418f46601f72025d91791bb52cd430539ae78fed6a5e29b5970677c187a",
+      "sha256": "e9000f3a3a911674308f3eb014ef30cdba729bbab8d4420613ccacfe46bf7a88",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
-      "bytes": 12450
+      "bytes": 13434
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -1735,7 +1735,7 @@
     },
     {
       "path": "psp/tests/test_street_map.py",
-      "sha256": "03de396846ee69fd406c10ba548b0a5a01907a2835438d612e62a21ee635ade7",
+      "sha256": "bdd07c5bb03d883129ebf979ebb3bdddff420c6b2410f3fd2034cb837085279c",
       "review": "Synthetic save-state, mission routing and malformed map-format regressions; no original asset payload."
     },
     {
@@ -1853,7 +1853,7 @@
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "1bd65e9f0dd7b9b99464d7d01683eed2360a9e09244d2aed04f5437836f5ba01",
+      "sha256": "4698b65d59d72b04f151cd75235d4f88a8ea0c9f1c86e41a13e52726183ee611",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1863,7 +1863,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "e52b79faeea14f512b088cfed73d892fd743d8c2533e1243e90bd1b303a8e124",
+      "sha256": "c21447309ef1dc50e111a547487a7ac1456916f795c4d272edc1322529fd96cd",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
       "bytes": 355105
     },
@@ -2201,9 +2201,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "3a7e936c4922ba7ddcd3d097f6064de1188fdf160714e5a2f12f6d29ea6bd1e1",
+      "sha256": "1b08629fce723ba69f497dd7bd05667087bb384674210e351f1898421f5da3b0",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 685301
+      "bytes": 685488
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2212,9 +2212,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "e2c6b2cc55163ec59a40ee26927934a4f6afc6b4d63389b5808f1b0d1e3d6150",
+      "sha256": "ea47fe344846d6a5a9912d1d3373704357eb35fb7fddb6cc7b338f3a63ae89b5",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 44162
+      "bytes": 44238
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2228,7 +2228,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "1cd3fde4428aa6cdce5e54c5bf3f71a60299a90e211e7fd260c4f50fdf3cb485",
+      "sha256": "3cd2438092cde954c6704d453bcd147d8799449604bbf0e7a6f338025b077921",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 49614
     },
@@ -2328,9 +2328,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "3bc9c47220564e2b2f945baf4a1dc407c056279975325c8e6293ceecc581448a",
+      "sha256": "f15b96465f57868eb02c11f1c06af7b61bd2ac4a0fe9ecf43bf7b9bc0454fb2a",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 331399
+      "bytes": 331721
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2562,7 +2562,7 @@
     },
     {
       "path": "tools/portable/semantic.py",
-      "sha256": "39fa49ce4410c7aff6b66b376af4ed0e018ec5b57a0005f659452c354b3a4d18",
+      "sha256": "6a29d38586003a514f6add5965f26129aa7b2382dd91459a81e351c000e56239",
       "review": "Computes canonical identities for asset records with address-only differences."
     },
     {
@@ -2607,9 +2607,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "afda5dd192ee2ce2efa4e26c7263c16845261d9eedea590e7214ef3acec5511a",
+      "sha256": "26ef54d3fb653e34dc5c71aa4507238a43ca0e95b33ac1db86355cc6ddcc6c89",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 552039
+      "bytes": 552274
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2888,7 +2888,7 @@
     },
     {
       "path": "tools/portable/test_mission_convert.py",
-      "sha256": "1a8c765e9ea33ea57ff4f7f85e8e1e1846eee07f882be2cb4af11bbec4038a37",
+      "sha256": "984283893b3e8463c93a728c7432ae997847e3cc32d93563a445894a35ad9f5b",
       "review": "Tests native mission serialization and optional complete disc-backed catalog parity."
     },
     {
@@ -2913,9 +2913,9 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "32e401f40df0f579843e54f568712eadf6e7db7c946bddec6aca52177fd91f39",
+      "sha256": "b245ac9b8e0882cd3a03d1b476cb18e9f89532ada79fec574fa7988adbb61aa9",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 17187
+      "bytes": 19104
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -3214,7 +3214,7 @@
     },
     {
       "path": "psp/tests/test_performance_kernels.py",
-      "sha256": "13665fec18618c178c78a3d5897b32c735be1a0e53faa0a7f5f93407d2a9bddb",
+      "sha256": "4afb7e0fc506ed3eb593c01351fbff0994fc2361e4d2a5c9cd7bb004537acbb8",
       "review": "Regression tests for disc-derived parked object behavior."
     },
     {
@@ -3226,6 +3226,11 @@
       "path": "psp/tests/performance_collision.c",
       "sha256": "e50f91ce0c6be1e888b8b86df633bd7eda2b41979de76c1a7887635644e24f4a",
       "review": "Regression tests for disc-derived parked object behavior."
+    },
+    {
+      "path": "psp/tests/graffiti_souls.c",
+      "sha256": "7e3d7100f54b50fa6dd2ef0ea7187c7b9d5597f4345ef888922fd1474e68bc04",
+      "review": "Regression tests for mission collectibles."
     }
   ]
 }

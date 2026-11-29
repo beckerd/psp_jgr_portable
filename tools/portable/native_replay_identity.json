@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "53b44387",
+  "baseline_manifest_crc32": "032dd7a8",
   "files": [
     {
       "bytes": 1434296,
@@ -410,11 +410,11 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "c39dfae25702a058c1d95b4405dbbb3c65969b3b9fb68e49fa14a2782ad8b0b7",
+  "generator_sha256": "bcd59db30f094ec3bfa59cef147f321ac00a4ff15af991f1cd40745126b3211d",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
-    "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
-    "psp/src/canplay.h": "7790751617a6a6965fa1a37bc95944f57911f543b5553253588290d458570028",
+    "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
+    "psp/src/canplay.h": "ef13de5de359f5b1549f929ca33c72c5961fd93142ea5cb023806083ddbc349e",
     "psp/src/car_pull.h": "0d75d69ae71b55bbffba6181981655cff167075b009deb32e2d202ce4137a7fa",
     "psp/src/charanim.h": "9ae366aec691df49c8c98df5678df60b23a0d1f77b63819752c77723873ad3df",
     "psp/src/charpose.c": "2a7d89011788a12c40e62780288009e0217daa3c04006e8ad3170e28a659cc66",
@@ -443,8 +443,8 @@
     "psp/src/font_source.h": "1d237bfe919ca62911969a58fb457195fab124a3317e0bb715750d9d874c74d3",
     "psp/src/game_controls.h": "c578312376393783544b5ea1096e6138c5ea301d781dec8a92ece0c6cb3b3c63",
     "psp/src/gfx.h": "e94b8d5dbdee6eef2aa35477469d15030ae2842ba15f978adef72a58170fbe33",
-    "psp/src/graffiti.c": "26fe08eb2c144bf6c1c1bcf3ceffae4956efd619c68c1cb1d5e279d60187b90f",
-    "psp/src/graffiti.h": "6c9c6ac4e6e2afbf836bb3a5f074190536ad2d579434da3368cb540923bc39b6",
+    "psp/src/graffiti.c": "d12359108558fa49e1a586b5593ac03bb933a02a54bfccf4f0562e2884c78a0b",
+    "psp/src/graffiti.h": "dc1ee35bf7f6d30d1fa3c1e6040d4528102ae757e4efab02fb943e87e5978467",
     "psp/src/graffiti_game.c": "227e128d84e6b1fedecdba7265e8958b33bacbd5f62ae038f740c9c3e0044172",
     "psp/src/grind_city_address.h": "4b894c5b26613cafd65ca8351f2fc545217b8e7378a54b3c0ca582a78be994e0",
     "psp/src/grind_light_centers.h": "780443a0e11cd4d6af95329d4e86ccb86c3bbf7f9ea144c017249af0c6d613db",
@@ -519,7 +519,7 @@
     "psp/src/portable_misc_shadows.inc": "a35caccd3617620e73566d923f91da8cfea915c1ed5840bf2a0847c2f812213f",
     "psp/src/portable_mission_cast.c": "b31d3c9f5f3e4608bc050528fcecf1fef5b11f712881cbf278330bbae5130d8b",
     "psp/src/portable_mission_cast.h": "8b97ac76912b5bfbc9a7b24beedac0f953d9dc4a32de133e9860d811c951b719",
-    "psp/src/portable_mission_convert.c": "b6a3c12c00a992d09c1f7ed743838739ffaade15dc673294ecc132abbcb2d5d5",
+    "psp/src/portable_mission_convert.c": "2137e3d5be0b5e6c9b4678e895c1a45e3f35c9265c55b164723a77992e7c4cc5",
     "psp/src/portable_mission_convert.h": "33ca465e848779239f4ddbafbfbc4747668d8eac4f386f3e6f3e8c727cb8da42",
     "psp/src/portable_models.c": "55437cb10af809c0240f5de657c7a0ea65edd8d1ed48d0a58c67eefbe8524075",
     "psp/src/portable_models.h": "d3903dd6043fb03983fbe4f5d8ea7d6e0a1419431b24f5d6a4b6778b5cb041d1",
@@ -555,7 +555,7 @@
     "psp/src/portable_native_tables.h": "19682decc41e8d043988fc183ebef2442b9f0649b2caf9424d8bf15aa1d44144",
     "psp/src/portable_native_title.c": "bef3b2a43b1eed4e3295c2cacf1812f723c3b6789b0a7bb12df1eda8b1c51117",
     "psp/src/portable_native_title.h": "da64eb6584b332905d13fefe9d90771aeb45c26b4b1cd4766e4852edad92b867",
-    "psp/src/portable_native_world.c": "b407db4f7e2e38365ed1d695a346162736dd0e11a71c395acb0755ec5402c0a0",
+    "psp/src/portable_native_world.c": "44a7e0bba6b68d6ddae96d960be375064e01fe57636a1202150a2c3c1b6f7d5e",
     "psp/src/portable_native_world.h": "0b23d95cd45073d793ae9cf2f39ea2b77a16a0b1bbfc4fb4c913578484e214a1",
     "psp/src/portable_people_convert.c": "68c0f638d244f8fdeb3f46f78f5dbe7c405e28f7d657d3d23f65ba5ede5ab09e",
     "psp/src/portable_people_convert.h": "2945a89bd885ac6a49bb8469888e67eb3889d2da75470a2aa6b28d5340662ccb",
@@ -771,7 +771,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "a28f286ea8e19d890e8f771c96f152e5876501753f4aed250fe3af1d2ca3adb2",
+    "receipt_sha256": "745c79f6fcb022f46b432a0758e9c54820530f8b4470cd0cbc111ea3478645c6",
     "target": "psp"
   }
 }

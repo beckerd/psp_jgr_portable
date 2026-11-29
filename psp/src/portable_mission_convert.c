@@ -88,23 +88,45 @@ static void infer_base(Reader *r)
     }
     for(unsigned i=0;i<128;i++){score+=difference[i];if(score>=best){best=score;r->base=0x8cd80000u+i*4096;}}
 }
+static void pickup_area_rows(Reader *r,unsigned subset,unsigned area,uint32_t list,
+                             unsigned field,unsigned *rows,long *soul_count_at)
+{
+    const int soul=field==2;
+    if(!list)return;
+    for(unsigned n=0;!r->error;n++,list+=4) {
+        if((list&3) || !ok(r,list)){r->error=1;return;}
+        uint32_t record=word(r,list);if(!record)return;
+        if((record&3) || !span(r,record,16+field*4) || n>=4096){r->error=1;return;}
+        uint32_t kind=word(r,record+12),id=0;
+        if(soul) {
+            id=word(r,record+16);
+            if(kind>2 || id>=102 || !source_finite(r,record) ||
+               !source_finite(r,record+4) || !source_finite(r,record+8)){r->error=1;return;}
+            if(!*rows){bytes(r,"SL01",4);*soul_count_at=placeholder(r);}
+        } else if(kind>1){r->error=1;return;}
+        put(r,subset);put(r,area);put(r,record);copy(r,record,12);
+        if(soul){put(r,id);put(r,kind);}
+        else put(r,kind+field*2);
+        (*rows)++;
+    }
+}
 static void cans(Reader *r)
 {
-    uint32_t sets[8];unsigned count=chain(r,sets),rows=0;header(r,"CAN3",0);put(r,count);
-    for(unsigned s=0;s<count && !r->error;s++)for(unsigned field=0;field<2;field++) {
-        uint32_t table=word(r,sets[s]+0x38+field*4);if(!table)continue;
-        for(unsigned area=0;area<5 && !r->error;area++) {
-            uint32_t p=word(r,table+area*4);if(!p)continue;
-            for(unsigned n=0;!r->error;n++,p+=4) {
-                if((p&3) || !ok(r,p)){r->error=1;break;}
-                uint32_t record=word(r,p);if(!record)break;
-                if((record&3) || !span(r,record,field ? 20:16) || n>=4096){r->error=1;break;}
-                uint32_t kind=word(r,record+12);if(kind>1){r->error=1;break;}
-                put(r,s);put(r,area);put(r,record);copy(r,record,12);put(r,kind+field*2);rows++;
-            }
+    uint32_t sets[8];unsigned count=chain(r,sets),can_rows=0,soul_rows=0;
+    long soul_count_at=0;header(r,"CAN3",0);put(r,count);
+    /* Preserve CAN3's original per-subset paint/health order. Append SL01 only
+       for banks with collectible souls, visiting the five spawnable areas. */
+    for(unsigned pass=0;pass<2;pass++)for(unsigned s=0;s<count && !r->error;s++) {
+        for(unsigned field=pass ? 2:0;field<(pass ? 3u:2u);field++) {
+            uint32_t table=word(r,sets[s]+0x38+field*4);if(!table)continue;
+            if((table&3) || !span(r,table,5*4)){r->error=1;return;}
+            for(unsigned area=0;area<5 && !r->error;area++)
+                pickup_area_rows(r,s,area,word(r,table+area*4),field,
+                                 pass ? &soul_rows:&can_rows,&soul_count_at);
         }
     }
-    patch(r,4,rows);
+    patch(r,4,can_rows);
+    if(soul_rows)patch(r,soul_count_at,soul_rows);
 }
 static void objects(Reader *r,unsigned sectors,unsigned bank,unsigned *angles)
 {

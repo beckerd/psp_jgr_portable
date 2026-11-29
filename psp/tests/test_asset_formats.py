@@ -51,6 +51,7 @@ void sceKernelDcacheWritebackAll(void){}
 static void stage_prepared_forget(void){}
 static void stage_capture_forget(void){}
 static void stage_frustum_forget(void){}
+static void stage_chain_forget(void){}
 '''
         code += section('canplay.c', 'void graffiti_can_drops_free', 'int graffiti_can_drop')
         code += section('canplay.c', 'int graffiti_load_cans', 'int graffiti_cans_select')
@@ -61,11 +62,12 @@ static void stage_frustum_forget(void){}
         code += section('npc.c', 'static int person_model', '/* people*.jgc')
         code += section('npc.c', 'int npcs_load(', '/* Rival / police squads')
         code += section('stage_instances.inc', 'static void stage_instance_point', 'static int stage_bind_instances')
+        code += section('stage_grind_address.inc', '#include "grind_city_address.h"', 'typedef struct {')
         code += section('stage_visibility.inc', '#ifndef STAGE_ACTIVE_OCCLUDERS', 'static float visibility_dot')
         code += '''
 int check_cans(const char *path){
     Graffiti g={0};int error=graffiti_load_cans(&g,path);
-    free(g.cans);return error;
+    free(g.cans);free(g.souls);return error;
 }
 int check_spots(const char *path){
     Graffiti g;int error=graffiti_load(&g,path,NULL);free_spots(&g);return error;
@@ -126,6 +128,20 @@ int check_visibility(const char *path){
                     # checking its rejection independently of the kind limit.
                     body = data[4:-4] + bytes(4) if magic == b'CAN2' else data[4:]
                     self.assertLess(self.check(name, magic + body), 0, magic)
+
+    def test_optional_soul_section(self):
+        bank = struct.pack('<4sII', b'CAN3', 0, 1)
+        header = struct.pack('<4sI', b'SL01', 1)
+        row = struct.pack('<III3fII', 0, 4, 0x8cde60d0, 25., -32., 1.5, 78, 2)
+        self.assertEqual(self.check('cans', bank + header + row), 0)
+        for extra in (b'S', header[:-1], header + row[:-1], header + row + bytes(1),
+                      struct.pack('<4sI', b'SL01', 0), b'BAD!' + header[4:] + row):
+            self.assertLess(self.check('cans', bank + extra), 0)
+        for at, value in ((0, 1), (4, 5), (12, 0x7fc00000), (24, 102), (28, 3)):
+            with self.subTest(at=at, value=value):
+                bad = bytearray(row)
+                struct.pack_into('<I', bad, at, value)
+                self.assertLess(self.check('cans', bank + header + bad), 0)
 
     def test_font_keeps_original_glyph_texels(self):
         for name,cw,cols in (('font',12,42),('wide_font',24,21)):

@@ -11,10 +11,35 @@ static unsigned char chapter_seen[3];
 int story_chapter_card_take(void){return chapter_card_take(chapter_seen,story);}
 static int notification_id = -1;
 static int mission_souls;
-void story_mission_souls_reset(void){mission_souls=0;}
+static unsigned char pending_souls[102]; /* 2fc944: pickups made during this attempt */
+void story_mission_souls_reset(void)
+{
+    mission_souls=0;
+    memset(pending_souls,0,sizeof pending_souls);
+}
 int story_mission_souls(void){return mission_souls;}
+static void graffiti_notice(int number)
+{
+    notification_id=number;
+    mission_souls++;
+}
 void story_graffiti_acquired(int i,int unlock)
-{if(i>=0 && i<0x66){if(unlock)story[0x37a+i]=1;notification_id=i;mission_souls++;}}
+{
+    if((unsigned)i>=sizeof pending_souls)return;
+    if(unlock)story[0x37a+i]=1;
+    graffiti_notice(i);
+}
+int story_soul_available(int id)
+{
+    return (unsigned)id<sizeof pending_souls && !story[0x37a+id] && !pending_souls[id];
+}
+int story_soul_collect(int id)
+{
+    if(!story_soul_available(id))return 0;
+    pending_souls[id]=1;
+    graffiti_notice(id+1); /* 0da698 calls 04e568 with the one-based display number. */
+    return 1;
+}
 static void graffiti_unlock(int i) {story_graffiti_acquired(i,1);} /* 04e50c */
 int story_notification_take(void) { int i = notification_id; notification_id = -1; return i; }
 static int rank_value(int rank, int step) { if (rank < 0) rank = 0; if (rank > 5) rank = 5; return rank * step; }
@@ -96,6 +121,10 @@ void story_mission_cleared(int mid, int chr, int stage, int kind, int rank)   /*
     default: break;
     }
 progress:
+    /* 0372f8 -> 0da660: all successful results, including Jet missions,
+       promote the attempt's field pickups into the existing graffiti flags. */
+    for(unsigned i=0;i<sizeof pending_souls;i++)
+        if(pending_souls[i])story[0x37a+i]=1;
     story_graffiti_progress(mid, stage, kind, rank);
     story_mission_souls_reset(); /* 0379fe: rewards must not leak into the next result */
 }
@@ -265,5 +294,6 @@ int story_load(const char *path)
     }
     memcpy(story,loaded,sizeof story);
     chapter_seen_load(chapter_seen,story);
+    story_mission_souls_reset();
     notification_id=-1;return 0;
 }
