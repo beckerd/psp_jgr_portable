@@ -30,6 +30,7 @@ typedef struct {
     unsigned scaled_light_normals; /* Original normal-light kernel retains model scale. */
     unsigned global_light_rgb; /* Normal intensity polygons use stage RGB, not material RGB. */
     unsigned lit_texture_first, lit_texture_count; /* Mapped textures whose normal kernel ignores strip bit 0. */
+    unsigned record_address; /* Collect original per-batch sampler and UV formats during setup. */
     unsigned grind_window_grid; /* Bake original window addressing into city UVs. */
     double shadow_lift;
     double far_mesh_error; /* setup-only endpoint error; zero preserves source geometry */
@@ -40,6 +41,8 @@ typedef struct {
     const unsigned char *index_bytes;  /* LE u16, excludes alignment pad. */
     const double *positions; /* packed xyz doubles for exact object bounds. */
     const unsigned char *lighting_bytes; /* optional LE normal/material records. */
+    uint16_t source_wraps;
+    unsigned char uv_divisors,equivalent_mode;
 } JgrModelBatch;
 typedef int (*JgrModelEmit)(const JgrModelBatch *, void *);
 typedef int (*JgrModelVisit)(const JgrModelNode *, const double matrix[16],

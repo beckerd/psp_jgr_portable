@@ -998,8 +998,23 @@ static int audio_finish_reverb(short *out,unsigned count,const AudioOsbMix *mix,
     return 1;
 }
 #endif
+#if JGR_GRIND_FRAME_COST
+/* Published once by the callback. Sampling kernel run time never takes scene_lock. */
+static volatile int frame_cost_mixer_thread;
+int frame_cost_audio_clock(unsigned *us)
+{
+    int thread=frame_cost_mixer_thread;
+    SceKernelThreadRunStatus status={.size=sizeof status};
+    if(thread<=0 || sceKernelReferThreadRunStatus(thread,&status)<0)return 0;
+    *us=status.runClocks.low;
+    return 1;
+}
+#endif
 static void audio_cb(void *buf, unsigned int length, void *userdata)
 {
+#if JGR_GRIND_FRAME_COST
+    if(!frame_cost_mixer_thread)frame_cost_mixer_thread=sceKernelGetThreadId();
+#endif
     short *out = (short *)buf;
     unsigned int i;
     float dry[AUDIO_MIX_BLOCK_FRAMES][2];int sends[AUDIO_MIX_BLOCK_FRAMES];

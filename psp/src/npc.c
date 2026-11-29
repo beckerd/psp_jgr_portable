@@ -191,6 +191,14 @@ static void parked_police_matrix(Ped *p,const float rotation[3])
     int32_t angles[3];for(int i=0;i<3;i++)angles[i]=(int32_t)lrintf(rotation[i]*(65536.f/6.283185307179586f));
     angles[1]+=32768;
     source_trs((float[3]){p->x,p->y,p->z},angles,(float[3]){1,1,1},p->parked.matrix);
+    if(p->type==29) {
+#if JGR_PORTABLE_ASSETS
+#include "source_data_mixed_npc_c__local_0.inc"
+#else
+#include "generated/source_data/npc_c__local_0.inc"
+#endif
+        source_point(p->parked.matrix,local,p->parked.center);
+    }
 }
 int npcs_load_vehicle_models(Npcs *s,Collision *world)
 {
@@ -225,6 +233,26 @@ int npcs_vehicle_collision_error(const Npcs *s)
 static void parked_police_rejected(Npcs *s,Ped *p)
 {
     if(!p->seen){p->seen=1;if(s->vehicle_collision)s->vehicle_collision->dirty=1;}
+}
+
+/* 0933ac changes the persistent reveal/collision latch only on a rejection
+   by 06dd7c/0c9d50. Test the native cone even on the spawn frame, before the
+   first NPC tick. The PSP geometry frustum only matters when submitting. */
+static int parked_benz_model(Npcs *s,Ped *p,const float view[16])
+{
+    if(!p->active || !view || !s->police_vehicles.h || !(s->vehicle_cone_inverse_cos>0.f))return -1;
+    const float *c=p->parked.center;
+    float depth=-(view[8]*c[0]+view[9]*c[1]+view[10]*c[2]+view[11]);
+    int visible=depth>=-33.f && depth<=600.f;
+    if(visible) {
+        float x=view[0]*c[0]+view[1]*c[1]+view[2]*c[2]+view[3];
+        float y=view[4]*c[0]+view[5]*c[1]+view[6]*c[2]+view[7];
+        visible=(sqrtf(x*x+y*y)-depth*s->vehicle_cone_tan)*s->vehicle_cone_inverse_cos<=33.f;
+    }
+    p->visible=visible;
+    if(!visible)parked_police_rejected(s,p);
+    if(!visible || !p->seen || depth>=600.f)return -1;
+    return depth<100.f ? 2:3;
 }
 
 static float ground_y(const Collision *col, float x, float y, float z)
@@ -620,6 +648,8 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
     if(!s || !view)return;
     pedestrian_ticks_end(1);
     NpcVisibility v=npc_visibility_params(fov,player_fsca_sin);
+    s->vehicle_cone_tan=v.cone_tan;
+    s->vehicle_cone_inverse_cos=v.cone_inverse_cos;
     npc_visibility_aspect(&v,aspect);
     pedestrian_begin_view(s,view,v);
     for(int i=0;i<s->count;i++) {
@@ -843,30 +873,20 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
         if(parked_police(p)) {
             if(prepare)continue;
             Chars *bank=&s->police_vehicles;
-            int model=p->type==29 ? 2:(p->pose==1 ? 0:1);
-            p->visible=p->active && p->near && bank->h && chars_actor_visible(bank,model,p->parked.matrix);
-            if(p->type==29 && view){
-                /* 0aed90 / 1c9b78: original 100-unit detailed model,
-                   600-unit draw limit, transformed sphere center. */
-                
-#if JGR_PORTABLE_ASSETS
-#include "source_data_mixed_npc_c__local_0.inc"
-#else
-
-#include "generated/source_data/npc_c__local_0.inc"
-
-#endif
-float center[3];
-                source_point(p->parked.matrix,local,center);
-                float depth=-(view[8]*center[0]+view[9]*center[1]+view[10]*center[2]+view[11]);
-                if(depth>=600.f)p->visible=0;
-                if(depth>=100.f)model=3;
-            } else if(view) {
-                /* 0936ac: stationary beacon vehicles stop at 500 (0c9d50). */
-                float depth=-(view[8]*p->parked.matrix[3]+view[9]*p->parked.matrix[7]+view[10]*p->parked.matrix[11]+view[11]);
-                if(depth>500.f)p->visible=0;
+            int model;
+            if(p->type==29) {
+                model=parked_benz_model(s,p,view);
+                if(model<0 || !chars_actor_visible(bank,model,p->parked.matrix))continue;
+            } else {
+                model=p->pose==1 ? 0:1;
+                p->visible=p->active && p->near && bank->h && chars_actor_visible(bank,model,p->parked.matrix);
+                if(view) {
+                    /* 0936ac: stationary beacon vehicles stop at 500 (0c9d50). */
+                    float depth=-(view[8]*p->parked.matrix[3]+view[9]*p->parked.matrix[7]+view[10]*p->parked.matrix[11]+view[11]);
+                    if(depth>500.f)p->visible=0;
+                }
+                if(p->active && !p->visible)parked_police_rejected(s,p);
             }
-            if(p->active && !p->visible)parked_police_rejected(s,p);
             /* This bank contains only the stationary clips selected by
                0929bc and the matching source car/van/beacon texture lists. */
             if(p->visible && p->seen){

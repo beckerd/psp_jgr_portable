@@ -42,7 +42,7 @@ static int stage_chain_eligible(const Stage *s,const StageDrawEntry *e)
 {
     if(e->mask || (e->flags&STAGE_DRAW_INSTANCE) || e->index>=command_count)return 0;
     const JgsBatch *b=s->batch+e->index;
-    if(stage_window_batch(s,b) || (!(b->flags&JGS_B_NOTEX) && b->tex>32767))return 0;
+    if(stage_ranged_material(s,b) || (!(b->flags&JGS_B_NOTEX) && b->tex>32767))return 0;
     return b->n_idx && !stage_water_texture(s,b->tex) && !stage_mip_slot(s,b->tex);
 }
 static int stage_chain_build(Stage *s,StageChainCache *cache)
@@ -61,15 +61,19 @@ static int stage_chain_build(Stage *s,StageChainCache *cache)
             const StageDrawEntry *e=cache->snapshot+i;const JgsBatch *b=s->batch+e->index;
             const unsigned *packet=command_packets[e->index];
             int target=stage_sampler_key(s,b);
+            const unsigned *material=packet;
+#if JGR_GRIND_TEXTURE_TOUR
+            if(e->flags&STAGE_TOUR_FLAT){target=-2;material=tour_flat_prefix;}
+#endif
             unsigned prefix=target==texture ? 0:stage_sampler_only(s,texture,target) ? 1:STAGE_COMMAND_PREFIX_WORDS;
             unsigned words=prefix+STAGE_COMMAND_WORDS-STAGE_COMMAND_PREFIX_WORDS-1;
             if(cache->used+words+1>sizeof cache->words/sizeof *cache->words)return 0;
             if(prefix==1)cache->words[cache->used++]=stage_sampler_word((unsigned)target/STAGE_SAMPLER_STRIDE);
             else if(prefix) {
-                memcpy(cache->words+cache->used,packet,prefix*4);cache->used+=prefix;
+                memcpy(cache->words+cache->used,material,prefix*4);cache->used+=prefix;
                 if(target>=0) {
-                    r->binds++;r->palette_bytes+=stage_palette_count(s,b->tex)*32;
-                    if(texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[b->tex])r->hits++;
+                    r->binds++;r->palette_bytes+=stage_material_palette_count(s,target)*32;
+                    if(stage_material_in_vram(s,target))r->hits++;
                     else r->misses++;
                 }
             }
@@ -121,8 +125,7 @@ static unsigned stage_chain_draw(Stage *s,const StageChainCache *cache,unsigned 
     unsigned omitted=skip && r->first_texture>=0;
     unsigned hits=r->hits,misses=r->misses;
     if(omitted) {
-        unsigned texture_index=stage_sampler_texture(s,(unsigned)r->first_texture);
-        if(texture_owner==s && texture_index<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[texture_index])hits--;
+        if(stage_material_in_vram(s,r->first_texture))hits--;
         else misses--;
     }
     {CITY_SCOPE(s,CITY_SUBMISSION);
@@ -135,7 +138,7 @@ static unsigned stage_chain_draw(Stage *s,const StageChainCache *cache,unsigned 
     s->texswitch+=r->binds-omitted;texture_hits+=hits;texture_misses+=misses;
     if(palette_owner==s) {
         palette_work[0]+=r->binds-omitted;
-        palette_work[1]+=r->palette_bytes-(omitted ? stage_palette_count(s,stage_sampler_texture(s,(unsigned)r->first_texture))*32:0);
+        palette_work[1]+=r->palette_bytes-(omitted ? stage_material_palette_count(s,r->first_texture)*32:0);
     }
     profile.fast_triangles+=r->triangles;profile.draw_calls+=r->count;
     profile.cached_calls+=r->count;profile.material_calls+=r->count;

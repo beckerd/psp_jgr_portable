@@ -204,6 +204,11 @@ int stage_visibility_load(Stage *s,const char *path)
        (unsigned)size>STAGE_VISIBILITY_BYTES-h->objects*sizeof(float) ||
        sizeof *h+h->objects*sizeof(StageBox)+h->occluders*sizeof(StageOccluder)+h->grid_w*h->grid_h*128+h->groups*sizeof(StageVisibilityGroup)+h->objects*2!=(unsigned)size)goto done;
     unsigned key=stage_geometry_fingerprint(s);
+    /* JVO certifies the city before render-only UV edits. Match the
+       complete adjusted geometry before using its original fingerprint,
+       so a changed position, index or other vertex byte still fails. */
+    if(s->grind_address && key==s->grind_address->adjusted_geometry_key)
+        key=s->grind_address->source_geometry_key;
     if(key!=h->key){result=-3;goto done;}
     const StageBox *box=(const void *)(h+1);
     for(unsigned i=0;i<h->objects;i++)for(unsigned k=0;k<3;k++)

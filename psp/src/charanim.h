@@ -39,6 +39,7 @@ typedef struct Chars {
     unsigned long long resident_mask;
     CharBatchGeometry *geometry;CharGeometryPage *geometry_pages;
     unsigned char **texture_parts,*texture_metadata;
+    struct GrindSourcePage *grind_mips;
     const unsigned char *borrowed_texture; /* owned by the longer-lived companion bank */
     void *indexed_prepare; /* optional bounded Final source-reference maps */
 } Chars;
@@ -83,6 +84,7 @@ int  chars_load_sharing(Chars *c,const char *path,const Chars *texture_owner,uns
 int  chars_load_roster(Chars *,const char *path,unsigned long long mask);
 int  chars_share_motions(Chars *variant,const Chars *owner,int model);
 void chars_free(Chars *c);
+void chars_grind_source_pages(Chars *c,int enabled);
 void chars_update(Chars *c, float dt);
 /* Read/reset submission counters: GE batches/vertices, CPU batches/vertices. */
 void chars_skin_profile(unsigned out[4]);

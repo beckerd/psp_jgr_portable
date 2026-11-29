@@ -20,13 +20,19 @@ typedef struct {
 int grind_props_load(GrindProps **,Collision *);
 void grind_props_free(GrindProps **);
 void grind_props_reset(GrindProps *);
-void grind_props_sector(GrindProps *,const Zones *,int);
-void grind_props_animate_viewer_signs(GrindProps *,float dt);
+int grind_props_sector(GrindProps *,const Zones *,int);
+void grind_props_bind_sector_masks(GrindProps *,const unsigned *);
+const unsigned char *grind_props_residents(const GrindProps *);
+void grind_props_animate_signs(GrindProps *,float dt);
 void grind_props_skater_lighting(const GrindProps *);
 int grind_props_tick(GrindProps *,const Player *);
 void grind_props_contacts(GrindProps *,const Player *);
 void grind_props_prepare_view(GrindPropsView *,GrindProps *,const float eye[3],const float planes[6][4],
                               const float clip[16],const ObjectView *medium,const ObjectView *large);
+void grind_props_me_open(GrindProps *,unsigned budget);
+void grind_props_me_cancel(GrindProps *);
+void grind_props_me_close(GrindProps *);
+void grind_props_me_offer(const GrindPropsView *,const float camera[16]);
 void grind_props_prefetch(const GrindPropsView *);
 void grind_props_draw(const GrindPropsView *,int pass,int advance);
 void grind_props_info(const GrindProps *,unsigned out[6]);

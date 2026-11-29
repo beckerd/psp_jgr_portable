@@ -12,6 +12,7 @@ static int stage_draw_list_append(unsigned pass,unsigned index,unsigned mask,uns
 static inline __attribute__((always_inline)) int stage_draw_list_batch(const Stage *s,unsigned i,unsigned b,unsigned mask,int refined,unsigned passes,unsigned *seen)
 {
     const JgsObj *o=s->obj+i;
+    if(stage_tour_hidden(s,o,s->batch+b))return 1;
     if(b>=stage_prepared.batch_capacity && stage_distance_batch(s,i,b))return 1;
     int tight=s->batch_bounds && o->n_batch>1 && s->batch_bounds[b].r<o->r*.8f;
     int bm=(int)mask;
@@ -29,6 +30,7 @@ static inline __attribute__((always_inline)) int stage_draw_list_batch(const Sta
     unsigned pass=(unsigned)stage_batch_alpha(s,s->batch+b),bit=1u<<pass;
     if(!(passes&bit))return 1;
     unsigned flags=(*seen&bit ? 0:STAGE_DRAW_OBJECT)|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0);
+    flags|=stage_tour_material(s,o,s->batch+b,(int)pass);
     if(!stage_draw_list_append(pass,b,(unsigned)bm,flags))return 0;
     *seen|=bit;
     return 1;
@@ -46,6 +48,7 @@ static void stage_prepare_draw_lists(const Stage *s)
         unsigned i=stage_prepared.visible_objects[at];const JgsObj *o=s->obj+i;
         unsigned mask=(unsigned)stage_prepared.masks[i];
         if(o->flags&JGS_O_INSTANCE) {
+            if(stage_tour_hidden(s,o,NULL))continue;
             /* Even an empty instance pass ends a decal run in the original
                traversal. Keep that barrier and its model/state adapter. */
             for(unsigned pass=0;pass<2;pass++)
@@ -90,7 +93,7 @@ static void stage_finish_preparation(const Stage *s)
         stage_prepared.masks[i]=(signed char)mask;
         unsigned cleared=(unsigned)old&~mask,seen=0;const JgsObj *o=s->obj+i;
         unsigned passes=s->object_passes ? (s->object_passes[i]>>2)&3u:3u;
-        if(draw_ok && (o->flags&JGS_O_INSTANCE))
+        if(draw_ok && (o->flags&JGS_O_INSTANCE) && !stage_tour_hidden(s,o,NULL))
             for(unsigned pass=0;pass<2;pass++)
                 if(!stage_draw_list_append(pass,i,mask,STAGE_DRAW_INSTANCE|((o->flags&JGS_O_FAR) ? STAGE_DRAW_FAR:0))){draw_ok=0;break;}
         for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++) {
@@ -146,6 +149,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         if(!(entry->flags&STAGE_DRAW_INSTANCE) &&
            !savings_probe_far_texture(!!(entry->flags&STAGE_DRAW_FAR),
                s->batch[entry->index].flags&JGS_B_NOTEX ? -1:s->batch[entry->index].tex))continue;
+        STAGE_TOUR_SELECT(entry->flags);
         STAGE_GEOMETRY_SCOPE(s,entry->flags&STAGE_DRAW_FAR);
         unsigned joined=stage_far_batch_draw(s,at,pass,cullmode,planes,&texture,&two,&depth_bias);
         if(joined){at+=joined-1;continue;}
@@ -164,7 +168,7 @@ static void draw_pass(Stage *s,const float visible[6][4],const float planes[6][4
         int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
         if(draw_cached_material(s,b,entry->mask,batch_cull,&texture,&two,planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
-        if((b->flags&JGS_B_NOTEX) || stage_flat) {if(texture!=-2){sceGuDisable(GU_TEXTURE_2D);texture=-2;}}
+        if((b->flags&JGS_B_NOTEX) || stage_flat || stage_tour_flat) {if(texture!=-2){sceGuDisable(GU_TEXTURE_2D);texture=-2;}}
         else {if(texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,stage_sampler_key(s,b),&texture);}
         int target=(b->flags&JGS_B_2SIDED) || batch_cull==0;
         if(target!=two){if(target)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);two=target;}

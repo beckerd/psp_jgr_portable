@@ -11,11 +11,49 @@ static uint32_t source_members(const GrindProps *h,const Zones *z,int sector)
     for(unsigned i=0;i<31;i++)if(zone_neighbour(z,sector,h->sign_places[i].sector))mask|=1u<<i;
     return mask;
 }
+/* Replay the two distinct lists in 0f5798, using the old explicit list
+   for retirement and the new sector-plus-neighbours for creation. */
+static uint32_t source_transition(const GrindProps *h,const Zones *z,int old,int next,uint32_t active)
+{
+    for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
+        int which=h->sign_places[i].sector;
+        int now=zone_neighbour(z,next,which);
+        if(now && (old<0 || !zone_neighbour(z,old,which)))active|=1u<<i;
+        if(!now && old>=0)for(int j=0;j<z->nnb[old];j++)
+            if(z->nb[old][j]==which)active&=~(1u<<i);
+    }
+    return active;
+}
 static void check_list(const GrindProps *h,uint32_t expected)
 {
+    if(h->sign_active!=expected)fprintf(stderr,"Grind sector %d signs %08x expected %08x\n",h->sign_sector,h->sign_active,expected);
     assert(h->sign_active==expected);unsigned count=0;
     for(unsigned i=0;i<31;i++)if(expected&(1u<<i))assert(count<h->sign_count && h->sign_list[count++]==i);
     assert(count==h->sign_count);
+}
+/* Native S6M01 task snapshots during a moving camera crossing. The skater
+   also crosses independently with a stationary eye on the repeated legs. */
+static void check_camera_crossings(GrindProps *h,const Zones *z,const char *file)
+{
+    FILE *f=fopen(file,"rb");assert(f);uint32_t header[3];
+    assert(fread(header,sizeof *header,3,f)==3 && header[1]==1 && header[2]==33);
+    uint32_t placements[33][6];assert(fread(placements,sizeof *placements,33,f)==33);fclose(f);
+    const struct {int zone;uint32_t signs;uint64_t placed;} stops[]={
+        {10,0x6deb17bf,0xfcffffff},{10,0x6deb17bf,0xfcffffff},
+        {55,0x7fffffff,0x1ffffffffull},{55,0x7fffffff,0x1ffffffffull},
+        {10,0x6deb17bf,0xfcffffff},{55,0x7fffffff,0x1ffffffffull},
+        {57,0x7fff1f7d,0x1ffffffffull},{58,0x7dff6f5d,0x1ffffffffull},{58,0x7dff6f5d,0x1ffffffffull},
+        {57,0x7fff1f7d,0x1ffffffffull},{55,0x7fffffff,0x1ffffffffull},{10,0x6deb17bf,0xfcffffff}
+    };
+    h->sign_sector=-1;
+    for(unsigned n=0;n<sizeof stops/sizeof *stops;n++){
+        int old=h->sign_sector;
+        assert(grind_props_sector(h,z,stops[n].zone)==(old!=stops[n].zone));
+        check_list(h,stops[n].signs);
+        uint64_t placed=0;const unsigned char *resident=grind_props_residents(h);
+        for(unsigned i=0;i<33;i++)if(resident[placements[i][0]])placed|=1ull<<i;
+        assert(placed==stops[n].placed);
+    }
 }
 static void check_draw(GrindProps *h,unsigned mode,unsigned tick)
 {
@@ -30,7 +68,7 @@ static void check_camera_selection(GrindProps *h,const Zones *zones)
 {
     unsigned near=0,far=0,scrolling=0,rejected=0;
     for(int sector=0;sector<zones->nzones;sector++){
-        grind_props_sector(h,zones,sector);
+        h->sign_sector=-1;grind_props_sector(h,zones,sector);
         for(unsigned a=0;a<h->sign_count;a++){
             const float *focus=h->sign_places[h->sign_list[a]].pos;
             ObjectView medium={.valid=1,.cx=focus[0],.cz=focus[2],.radius2=400.f*400.f};
@@ -131,18 +169,25 @@ static void check_uv_depth(GrindProps *h,const char *model_file)
 }
 int main(int argc,char **argv)
 {
-    assert(argc==4);GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
+    assert(argc==6);GrindProps *h=calloc(1,sizeof *h);assert(h);load(&h->sign_models,argv[1]);
     Zones real={0};assert(!zones_load(&real,argv[3]) && real.nzones==81);
     char dir[4096];snprintf(dir,sizeof dir,"%s",argv[2]);char *slash=strrchr(dir,'/');assert(slash);*slash=0;
     assert(!chdir(dir) && !grind_signs_load(h));grind_signs_restore_light_rgb(h);
     for(unsigned i=0;i<13;i++){grind_lights[i].source_flags=8;grind_lights[i].period=17;}
+    unsigned masks[GRIND_SIGN_SECTORS][4];FILE *city=fopen(argv[5],"rb");assert(city);
+    assert(!fseek(city,32,SEEK_SET) && fread(masks,sizeof *masks,GRIND_SIGN_SECTORS,city)==GRIND_SIGN_SECTORS);fclose(city);
+    grind_props_bind_sector_masks(h,&masks[0][0]);
+    check_camera_crossings(h,&real,argv[4]);
+    grind_props_bind_sector_masks(h,NULL);
     check_uv_depth(h,argv[1]);
     grind_signs_simple_displays(h);
-    h->sign_sector=-1;h->ticks=100;unsigned transitions=0;
+    h->sign_sector=-1;h->ticks=100;unsigned transitions=0;int previous=-1;uint32_t expected=0;
     for(int from=0;from<81;from++)for(int to=0;to<81;to++){
-        grind_props_sector(h,&real,from);uint32_t old=h->sign_active;unsigned born[31];
+        expected=source_transition(h,&real,previous,from,expected);
+        grind_props_sector(h,&real,from);check_list(h,expected);uint32_t old=h->sign_active;unsigned born[31];
         for(unsigned i=0;i<31;i++)born[i]=h->signs[i].born;
-        h->ticks+=5;grind_props_sector(h,&real,to);check_list(h,source_members(h,&real,to));
+        expected=source_transition(h,&real,from,to,expected);previous=to;
+        h->ticks+=5;grind_props_sector(h,&real,to);check_list(h,expected);
         for(unsigned i=0;i<31;i++)if(h->sign_active&(1u<<i)){
             if(old&(1u<<i))assert(h->signs[i].born==born[i]);
             else{
@@ -156,12 +201,12 @@ int main(int argc,char **argv)
         uint32_t mask=h->sign_active;grind_props_sector(h,&real,-1);grind_props_sector(h,&real,81);grind_props_sector(h,NULL,0);
         assert(h->sign_active==mask && h->sign_sector==to);transitions++;
     }
-    grind_props_sector(h,&real,41);assert(h->sign_count==18);
-    grind_props_sector(h,&real,64);assert(h->sign_count==28);
+    h->sign_sector=-1;grind_props_sector(h,&real,41);check_list(h,source_members(h,&real,41));assert(h->sign_count==18);
+    h->sign_sector=-1;grind_props_sector(h,&real,64);assert(h->sign_count==28);
     check_camera_selection(h,&real);
     /* Small independent source lists exercise repeated UV type 17, current
        sector admission without self in its neighbour list, and no tasks. */
-    Zones z={.nzones=81};int both[]={5,20};z.nb[0]=both;z.nnb[0]=2;
+    Zones z={.nzones=81};int both[]={5,20};z.nb[0]=both;z.nnb[0]=2;int self[]={5};z.nb[5]=self;z.nnb[5]=1;
     h->sign_sector=-1;grind_props_sector(h,&z,0);assert(h->sign_count==2);
     for(unsigned i=0;i<2;i++)grind_placements[i].pos[0]=1e8f;
     online=0;unsigned tick=h->ticks;
@@ -232,13 +277,17 @@ int main(int argc,char **argv)
     }
     assert(delays==waits);grind_props_reset(h);
     assert(!h->sign_count && !h->sign_active && h->sign_sector==-1 && !h->ticks && !h->hold_sign_active);
-    for(unsigned i=0;i<60;i++)grind_props_animate_viewer_signs(h,1.f/60.f);
+    for(unsigned i=0;i<60;i++)grind_props_animate_signs(h,1.f/60.f);
     assert(h->ticks==30);
-    grind_props_animate_viewer_signs(h,0.f);
+    grind_props_animate_signs(h,0.f);
     assert(h->ticks==30 && h->lift[0].state.frame==0 && h->lift[1].state.frame==0);
-    grind_props_animate_viewer_signs(h,1.f/60.f);
+    /* Scene 97 advances authored billboard poses through the narration.
+       This clock has no rider and never drives the two lift state machines. */
+    for(unsigned i=0;i<471;i++)grind_props_animate_signs(h,1.f/30.f);
+    assert(h->ticks==501 && !h->lift[0].state.frame && !h->lift[1].state.frame);
+    grind_props_animate_signs(h,1.f/60.f);
     grind_props_reset(h);
-    grind_props_animate_viewer_signs(h,1.f/60.f);
+    grind_props_animate_signs(h,1.f/60.f);
     assert(!h->ticks);
     for(unsigned i=0;i<20;i++)assert(!memcmp(h->sign_clocks+i,&(GrindSignClock){0},sizeof(GrindSignClock)));
     grind_props_sector(h,&real,0);assert(h->sign_count);

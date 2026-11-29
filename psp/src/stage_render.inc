@@ -145,6 +145,9 @@ int stage_render_load(Stage *s,const char *path)
 {
     stage_prepared_forget();
     gfx_wait_idle();
+#if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
+    int recache=command_owner==s;
+#endif
     if(source_render.owner)stage_render_forget(source_render.owner);
     if(!s || !s->base)return -2;
     SceUID fd=sceIoOpen(path,PSP_O_RDONLY,0777);if(fd<0)return -1;
@@ -232,9 +235,10 @@ int stage_render_load(Stage *s,const char *path)
     source_render.radius[2]=header.stage==3 ? 600.f:header.stage>=5 ? 200.f:header.stage==2 ? 300.f:120.f;
     if(header.stage==2 && header.near_objects==1051)
         printf("WATER_SURFACE load=%d bytes=66624\n",stage_water_load(s,path));
+    if(stage_mips.owner==s)stage_mips.grind_bank=header.stage==6;
     stage_sampler_prepare(s,header.stage,header.key);
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
-    if(command_owner==s)cache_commands(s);
+    if(recache)cache_commands(s);
 #endif
     data=NULL;result=0;
 done:
@@ -267,6 +271,9 @@ void stage_apply_shelter_uvs(Stage *s)
     }
     if(changed)sceKernelDcacheWritebackAll();
 }
+
+const unsigned *stage_render_sector_masks(const Stage *s,unsigned sectors)
+{return source_render.owner==s && source_render.h && source_render.h->sectors==sectors ? source_render.neighbours:NULL;}
 
 void stage_render_sector(Stage *s,int sector)
 {

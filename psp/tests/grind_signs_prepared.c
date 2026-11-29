@@ -1,6 +1,8 @@
 #include <assert.h>
 #include <stdint.h>
+#include <time.h>
 #include <malloc.h>
+#include "me_queue.h"
 #define JGR_TEST_PROP_ME 1
 #define JGR_TEST_TRIANGLE_STREAM 1
 static unsigned delays,invalidates,publishes,sequence,allocations;
@@ -9,7 +11,7 @@ static size_t allocation_limit;
 static void *test_memalign(size_t alignment,size_t bytes)
 {allocations++;return allocation_fails || (allocation_limit && bytes>allocation_limit) ? NULL:memalign(alignment,bytes);}
 #define memalign test_memalign
-static struct {unsigned ticket;int (*fn)(int);int arg,done,cancel;} jobs[2];
+static struct {unsigned ticket;int (*fn)(int);int arg,done,cancel;} jobs[JGR_ME_QUEUE_CAPACITY];
 static void step_queue(void);
 static void sceKernelDelayThread(unsigned us){(void)us;delays++;step_queue();}
 static void sceKernelDcacheInvalidateRange(void *p,unsigned bytes){assert(p && bytes);invalidates++;}
@@ -21,6 +23,10 @@ static void sceKernelDcacheWritebackInvalidateRange(void *p,unsigned bytes)
 #undef main
 #include "grind_props.c"
 GrindPlacement grind_placements[2];
+/* These sign fixtures record placed strip submissions through a stage stub.
+   The native stage consumer is covered against the light bank separately. */
+void stage_grind_lights_scope(const GrindLightJob *job){(void)job;}
+int stage_grind_lights_depth(const Stage *stage){(void)stage;return 0;}
 #include <unistd.h>
 /* GSP2/3 stripped environment materials during preparation. Reproduce
    that bank only in the desktop cache builder and its compatibility tests. */
@@ -101,25 +107,25 @@ int me_available(void){return online;}
 unsigned me_queue_begin_visual_published(int (*fn)(int),int arg)
 {
     if(!online || queue_full)return 0;
-    for(unsigned i=0;i<2;i++)if(!jobs[i].ticket){jobs[i].ticket=++sequence;jobs[i].fn=fn;
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)if(!jobs[i].ticket){jobs[i].ticket=++sequence;jobs[i].fn=fn;
         jobs[i].arg=arg;jobs[i].done=jobs[i].cancel=0;return sequence;}
     return 0;
 }
 int me_queue_poll(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
 {
     *chunks=*ticks=*maximum=0;
-    for(unsigned i=0;i<2;i++)if(jobs[i].ticket==ticket) {
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)if(jobs[i].ticket==ticket) {
         if(!jobs[i].done)return -1;
         int result=!jobs[i].cancel;jobs[i].ticket=0;return result;
     }
     return 0;
 }
 void me_queue_cancel(unsigned ticket)
-{for(unsigned i=0;i<2;i++)if(jobs[i].ticket==ticket)jobs[i].cancel=1;}
+{for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)if(jobs[i].ticket==ticket)jobs[i].cancel=1;}
 int me_queue_wait(unsigned ticket,unsigned *chunks,unsigned *ticks,unsigned *maximum)
 {int result;while((result=me_queue_poll(ticket,chunks,ticks,maximum))<0)sceKernelDelayThread(1000);return result;}
 static void step_queue(void)
-{for(unsigned i=0;i<2;i++)if(jobs[i].ticket && !jobs[i].done)jobs[i].done=jobs[i].cancel || jobs[i].fn(jobs[i].arg);}
+{for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)if(jobs[i].ticket && !jobs[i].done)jobs[i].done=jobs[i].cancel || jobs[i].fn(jobs[i].arg);}
 #ifndef JGR_GRIND_FIXTURE_NO_MAIN
 /* Compare the GRIND SQUARE and vertical neon panels against their source
    depth switches, including both LODs and both geometry storage layouts. */
@@ -204,7 +210,8 @@ static void neon_title_atlas(Chars *c,int verify)
 #endif
 static void drain(void)
 {
-    unsigned rounds=0;while((jobs[0].ticket && !jobs[0].done) || (jobs[1].ticket && !jobs[1].done)) {
+    unsigned rounds=0;
+    for(unsigned i=0;i<JGR_ME_QUEUE_CAPACITY;i++)while(jobs[i].ticket && !jobs[i].done){
         step_queue();assert(++rounds<1000);
     }
 }
@@ -272,9 +279,73 @@ static unsigned check_authored_mip_bindings(Chars *c)
         assert(!char_texture_span(c->h,&t,t.off_pix+bytes-1,&actual));
         bind_tex_image(c,(int)indexed);
         assert(gu.texmode==GU_PSM_T8 && !gu.maxmips && gu.minfilter==GU_LINEAR && test_clut_loads==before+palette+1);
+        /* Enter on an already-bound mip layout and exercise the image-only
+           path used by cached sign and lift geometry. Later model/HUD draws
+           regain ordinary automatic selection even before another bind. */
+        bind_tex(c,(int)i);
+        chars_grind_mip_scope(1,NULL);
+        bind_tex_image(c,(int)i);
+        assert(gu.levelmode==GU_TEXTURE_AUTO && gu.levelbias==GRIND_MIP_BIAS);
+        assert(gu.maxmips==(int)levels && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+        chars_grind_mip_scope(0,NULL);
+        assert(!gu.levelbias);
+        bind_tex_image(c,(int)i);
+        assert(!gu.levelbias);
         count++;
     }
     return count;
+}
+static void check_ad_mips(Chars *c,unsigned binding,Chars *paged,unsigned paged_binding)
+{
+    static const unsigned char art[]={4,5,7,8,9,10,11,13,18,19,20,23,25,27,32,34,36,37,38,39,42,45};
+    assert(!grind_ad_mips_create(c,0));
+    clock_t start=clock();
+    GrindAdMips *m=grind_ad_mips_create(c,binding);
+    clock_t elapsed=clock()-start;
+    GrindAdMips *other=grind_ad_mips_create(paged,paged_binding);
+    assert(m && other);
+    chars_grind_mip_scope(1,m);
+    unsigned bytes=0,count=0;
+    for(unsigned i=0;i<c->h->n_tex;i++){
+        int selected=count<sizeof art && i==art[count];
+        assert(!!m->pages[i].pixels==selected && !!other->pages[i].pixels==selected);
+        if(!selected)continue;
+        const JgcTex *t=c->tex+i;
+        unsigned levels=(i==11 || i==37 || i==38) ? 2:3;
+        assert(!t->mip_layout && m->pages[i].levels==levels && other->pages[i].levels==levels);
+        bind_tex(c,(int)i);
+        assert(gu.levelmode==GU_TEXTURE_AUTO && gu.levelbias==GRIND_MIP_BIAS);
+        assert(gu.texmode==GU_PSM_T8 && gu.maxmips==(int)levels && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+        assert(gu_clut_mode[0]==GU_PSM_8888 && gu_clut==chars_texture_address(c,t,t->off_clut));
+        assert(gu.miptexture[0]==chars_texture_address(c,t,t->off_pix));
+        unsigned offset=0;
+        for(unsigned l=1;l<=levels;l++){
+            int w=t->w>>l;
+            assert(gu.mipstride[l]==(int)model_mip_image_stride(w,MODEL_MIP_INDEXED) && gu.mipwidth[l]==w && gu.mipheight[l]==w);
+            assert(gu.miptexture[l]==m->pages[i].pixels+offset);
+            assert(!memcmp(gu.miptexture[l],other->pages[i].pixels+offset,model_mip_image_bytes(w,MODEL_MIP_INDEXED)));
+            offset+=model_mip_image_bytes(w,MODEL_MIP_INDEXED);
+        }
+        bytes+=offset;count++;
+        /* Same slot/dimensions on a different bank must still bind level zero. */
+        bind_tex_image(paged,(int)i);assert(!gu.maxmips);
+        bind_tex_image(c,(int)i);assert(gu.maxmips==(int)levels && gu.levelbias==GRIND_MIP_BIAS);
+    }
+    assert(count==sizeof art && bytes==910336u);
+    chars_grind_mip_scope(0,NULL);
+    bind_tex_image(c,11);assert(!gu.levelbias && !gu.maxmips);
+    grind_ad_mips_free(m);grind_ad_mips_free(other);
+    /* Under fragmented RAM large pages can retain their single-image
+       sampler while smaller ads still acquire complete usable chains. */
+    allocation_limit=6000;
+    m=grind_ad_mips_create(c,binding);
+    allocation_limit=0;assert(m && !m->pages[11].pixels && m->pages[23].pixels);
+    chars_grind_mip_scope(1,m);
+    bind_tex(c,23);assert(gu.maxmips==3);
+    bind_tex_image(c,11);assert(!gu.maxmips && gu.minfilter==GU_LINEAR);
+    chars_grind_mip_scope(0,NULL);grind_ad_mips_free(m);
+    printf("Ad mip bindings verified for %u original pages, %u bytes, %.1f ms host preparation\n",
+           count,bytes,1000.*elapsed/CLOCKS_PER_SEC);
 }
 /* Capture the source Z ordering before preparation. Check both materials
    in each alternating pair, each marquee letter, and the animated wipe. */
@@ -353,12 +424,61 @@ static void billboard_layers(Chars *c,int verify)
         }
     }
 }
+/* The optional setup companion uses the same contents on host and PSP. */
+static void check_grind_source_pages(const char *assets)
+{
+    const char *install=getenv("JGR_TEST_GRIND_MIP_INSTALL");
+    if(!install)return;
+    char original[4096],path[4096];
+    assert(getcwd(original,sizeof original) && !chdir(install));
+    const char *banks[]={"chars_compact.jgc","cans.jgc","healthpickups.jgc","policevehicles.jgc","chars_roster.bin"};
+    const unsigned expected[]={9,1,1,4,2};
+    unsigned total=0;
+    for(unsigned j=0;j<sizeof banks/sizeof *banks;j++){
+        assert(snprintf(path,sizeof path,"%s/%s",assets,banks[j])<(int)sizeof path);
+        Chars c={0};
+        chars_set_texture_stage(6);
+        if(j==4)assert(!chars_load_roster(&c,path,(1ULL<<4)|(1ULL<<30)));
+        else assert(!chars_load_sections(&c,path));
+        chars_grind_source_pages(&c,1);assert(c.grind_mips);
+        unsigned count=0;
+        for(unsigned slot=0;slot<c.h->n_tex;slot++){
+            const GrindSourcePage *page=c.grind_mips+slot;
+            bind_tex(&c,(int)slot);
+            if(!page->pixels){assert(!gu.maxmips);continue;}
+            assert(gu.maxmips==page->levels && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+            assert(gu.levelbias==GRIND_MIP_BIAS-(page->sharp ? 1.f:0.f));
+            const JgcTex *t=c.tex+slot;
+            assert(gu.miptexture[0]==chars_texture_address(&c,t,t->off_pix));
+            unsigned offset=0;
+            for(unsigned l=1;l<=page->levels;l++){
+                unsigned width=t->w>>l;
+                assert(gu.miptexture[l]==page->pixels+offset && gu.mipwidth[l]==(int)width &&
+                       gu.mipstride[l]==(int)model_mip_image_stride(width,MODEL_MIP_INDEXED));
+                offset+=model_mip_image_bytes(width,MODEL_MIP_INDEXED);
+            }
+            count++;
+        }
+        assert(count==expected[j]);total+=count;
+        chars_set_texture_stage(0);chars_grind_source_pages(&c,0);
+        for(unsigned slot=0;slot<c.h->n_tex;slot++){bind_tex(&c,(int)slot);assert(!gu.maxmips);}
+        chars_free(&c);
+    }
+    assert(!chdir(original));
+    printf("Grind source mips: %u complete texture binds in the full cast, mission roster, pickups and police cars\n",total);
+}
 int main(int argc,char **argv)
 {
     if(argc==1){puts("Grind signs: original assets not supplied");return 0;}assert(argc==4);
     GrindProps *h=calloc(3,sizeof *h);assert(h);
     char directory[4096];snprintf(directory,sizeof directory,"%s",argv[2]);char *slash=strrchr(directory,'/');assert(slash);*slash=0;
-    for(unsigned mode=0;mode<3;mode++)load(&h[mode].sign_models,argv[1]);
+    check_grind_source_pages(directory);
+    for(unsigned mode=0;mode<3;mode++){
+        load(&h[mode].sign_models,argv[1]);
+        /* The shipped loader also prepares these before filtering the
+           wrapped edges of the far title into its reserved atlas region. */
+        prepare_char_samplers(&h[mode].sign_models);
+    }
     assert(!chdir(directory));for(unsigned mode=0;mode<3;mode++){assert(!grind_signs_load(h+mode));fixture_all_signs(h+mode);}
     for(unsigned mode=0;mode<3;mode++)grind_signs_restore_light_rgb(h+mode);
     unsigned binding=grind_static_source_hash(&h->sign_models,2166136261u);
@@ -398,6 +518,11 @@ int main(int argc,char **argv)
     neon_layers(source,1);neon_layers(&paged.sign_models,1);
     neon_title_atlas(source,1);neon_title_atlas(&paged.sign_models,1);
     assert(source->tex[17].w==8 && source->tex[17].mip_layout==((MODEL_MIP_5650<<4)|3));
+    check_ad_mips(source,binding,&paged.sign_models,paged_binding);
+    chars_grind_mip_scope(1,NULL);
+    bind_tex(source,17);
+    assert(gu.levelbias==GRIND_MIP_BIAS && gu.maxmips==3);
+    chars_grind_mip_scope(0,NULL);
     assert(!memcmp(chars_texture_address(source,source->tex+17,source->tex[17].off_pix),
                    chars_texture_address(&paged.sign_models,paged.sign_models.tex+17,paged.sign_models.tex[17].off_pix),512));
     static const unsigned char ticker_texture[]={34,34,34,34,10,10,35,35};
@@ -521,7 +646,7 @@ int main(int argc,char **argv)
     chars_scene_lighting(NULL,NULL);forget_prop_me(cached_bank);forget_material_cache(cached_bank);
     for(unsigned mode=0;mode<3;mode++){
         Chars *c=&h[mode].sign_models;forget_packets(c);forget_preparation(c);owner_storage_bytes-=c->batch_owner_bytes;
-        free(c->batch_owner_offsets);free(c->base);free(h[mode].sign_keys);
+        free(c->batch_owner_offsets);free(c->texture_metadata);free(c->base);free(h[mode].sign_keys);
     }
     free(h);return 0;
 }

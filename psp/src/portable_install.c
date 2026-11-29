@@ -207,6 +207,23 @@ static int info(const char *p,struct stat *st)
     return lstat(p,st);
 #endif
 }
+/* Existing plans seal the base banks. This optional companion uses their
+   verified palettes and is published only after its complete conversion. */
+static void prepare_grind_source_mips(Installer *s)
+{
+    char assets[PATH_MAXIMUM],temp[PATH_MAXIMUM],target[PATH_MAXIMUM];
+    if(path(s,assets,"data/assets","") || path(s,temp,"data/cache/","grind-source-mips.tmp") ||
+       path(s,target,"data/cache/","grind-source-mips.bin"))return;
+    if(remove(temp) && errno!=ENOENT)return;
+    FILE *f=fopen(temp,"wb");
+    if(!f)return;
+    int failed=jgr_grind_source_mips(s->disc,assets,f);
+    if(fclose(f))failed=1;
+    if(!failed && rename(temp,target) && errno==EEXIST){
+        if(!remove(target))rename(temp,target);
+    }
+    remove(temp);
+}
 static int directory(const char *p)
 {struct stat st;if(mkdir(p,0777)==0)return 0;return errno==EEXIST && info(p,&st)==0 && S_ISDIR(st.st_mode)?0:-1;}
 static int parents(Installer *s,const char *prefix,const char *name)
@@ -1484,7 +1501,10 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         (void)portable_startup_cache_prepare(s.root);
         /* Optional original startup artwork is derived only while setup
          * already owns the user's disc. Normal game boot never opens it. */
-        if(s.disc)(void)portable_startup_warning_prepare(s.disc,s.root);
+        if(s.disc){
+            (void)portable_startup_warning_prepare(s.disc,s.root);
+            prepare_grind_source_mips(&s);
+        }
     }
     if(path(&s,temporary,"data/assets/",".assets-manifest.tmp"))status=fail(&s,JGR_INSTALL_IO,"Manifest temporary path is too long");
     else status=publish(&s,temporary);

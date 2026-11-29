@@ -14,6 +14,8 @@
 #include "savings_probe.h"
 #include "view_probe.h"
 #include "grind_work.h"
+#include "grind_frame_cost.h"
+#include "grind_tour.h"
 #include "hang.h"
 #include "fps_counter.h" /* 30-Hz presentation pacing; HUD is opt-in in main. */
 #include "fps_profile.h"
@@ -57,7 +59,7 @@
  * combined budget stays fixed; WORLD_LIST_BYTES is the remaining capacity. */
 /* Charge both the shared Final preparation workspace and its bounded,
    bank-owned index maps here so total renderer memory stays fixed. */
-#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_CHAIN_BYTES-STAGE_CITY_PLAN_BYTES-STAGE_MATERIAL_ORDER_BYTES-STAGE_PALETTE_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_FRUSTUM_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SHADOW_COST_BYTES-SHADOW_ACTOR_BATCH_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u)-GEOMETRY_PROBE_BYTES-GE_SCHEDULE_PROBE_BYTES-SAVINGS_PROBE_BYTES-GRIND_WORK_BYTES-VIEW_PROBE_BYTES)
+#define WORLD_LIST_BYTES (2u*1024u*1024u-CHAR_GE_PACKET_BYTES-CHAR_GE_PACKET_EXTRA_BYTES-CHAR_GE_GROUP_METADATA_BYTES-CHAR_CPU_WORK_BYTES-CHAR_DRAW_PLAN_BYTES-CHAR_PREPARATION_BYTES-CHAR_TRAFFIC_LOCAL_BYTES-CHAR_MATERIAL_CACHE_BYTES-CHAR_ARROW_BYTES-CHAR_LOD_BYTES-CHAR_PED_SHARED_BYTES-CHAR_FINAL_INDEXED_WORK_BYTES-CHAR_FINAL_INDEXED_MAP_BYTES-CHAR_FINAL_CLIP_BYTES-CHAR_FINAL_CEL_PACKET_BYTES-STAGE_COMMAND_BYTES-STAGE_CHAIN_BYTES-STAGE_CITY_PLAN_BYTES-STAGE_MATERIAL_ORDER_BYTES-STAGE_PALETTE_BYTES-STAGE_VISIBILITY_BYTES-STAGE_PREPARED_BYTES-STAGE_PREP_WORK_BYTES-STAGE_FRUSTUM_BYTES-STAGE_PED_PROXY_BYTES-PED_ME_WORK_BYTES-FPS_PROFILE_BYTES-SHADOW_COST_BYTES-SHADOW_ACTOR_BATCH_BYTES-SKY_ME_WORK_BYTES-TRAFFIC_ME_WORK_BYTES-SET_OBJECT_WORK_BYTES-ACTOR_ME_WORK_BYTES-GFO_DRAW_WORK_BYTES-(JGR_RENDER_ISOLATION ? ISO_BUDGET_BYTES:0u)-(JGR_GPU_REPLAY ? GPU_REPLAY_BYTES:0u)-GEOMETRY_PROBE_BYTES-GE_SCHEDULE_PROBE_BYTES-SAVINGS_PROBE_BYTES-GRIND_WORK_BYTES-GRIND_FRAME_COST_BYTES-GRIND_TOUR_BYTES-VIEW_PROBE_BYTES)
 /* City command packets occupy the tail during gameplay. The garage has
    no city draws, so it can reuse that tail for its larger resident list.
    This replaces stage.c's separate static array: total RAM is unchanged. */
@@ -327,6 +329,9 @@ void gfx_wait_idle(void)
     }
 #endif
     chars_frame_end();
+#if JGR_GRIND_FRAME_COST
+    unsigned resources_done=sceKernelGetSystemTimeLow(),display_us=0,refreshes=0;
+#endif
     if(pending_vsync) {
         hang_mark(HANG_VBLANK);
         /* If rendering finishes inside the due VBlank, it is already safe
@@ -336,6 +341,10 @@ void gfx_wait_idle(void)
         while(!frame_pacer_due(present_vblank,now,present_started)) {
             sceDisplayWaitVblankStart();now=sceDisplayGetVcount();
         }
+#if JGR_GRIND_FRAME_COST
+        display_us=sceKernelGetSystemTimeLow()-resources_done;
+        if(present_started)refreshes=now-present_vblank;
+#endif
         if(motion_pending.mission) {
             FpsMotionPacing *p=present_started ?
                 fps_motion_interval(motion_pacing,motion_presented,motion_pending,now-present_vblank):NULL;
@@ -374,6 +383,9 @@ void gfx_wait_idle(void)
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING || JGR_FPS_SUMMARY
     unsigned end=sceKernelGetSystemTimeLow();
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
+#if JGR_GRIND_FRAME_COST
+    frame_cost_pacing(refreshes,resources_done-done,display_us);
+#endif
     fps_profile_present(end,done-waiting,end-done);
 #else
     fps_profile_present(end,0,0);

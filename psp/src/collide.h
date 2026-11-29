@@ -139,6 +139,8 @@ int col_contact(const Collision *c,int id,const ColTri **current,const ColTri **
 void col_contact_vertices(const ColTri *t,float out[9]);
 /* nearest hit along p0->p1 (t in [0,1]); returns 1 if hit. maskbits: 0 = any */
 int  col_probe(const Collision *c, const float *p0, const float *p1, unsigned mask, ColHit *hit);
+/* Same nearest hit and logical ID for nearby enemy ground queries. */
+int col_probe_gang_floor(const Collision *c,const float *a,const float *b,unsigned mask,ColHit *hit);
 /* Same exact collision predicate, returning on the first hit. For callers
    that need only obstruction, never a contact point, normal or distance. */
 int col_probe_any(const Collision *c,const float *p0,const float *p1,unsigned mask);

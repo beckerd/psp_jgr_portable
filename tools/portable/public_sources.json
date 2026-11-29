@@ -975,9 +975,9 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "0d1ac780fa5527e5b6c8173e2baaea32913dca3ab29c5b30ce525d3b6c23fa33",
+      "sha256": "39a146f1e74b64d6f01c7d6dd7b46ae64a6a55cdfa09fe44c9ceb2b2eddeb621",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 9187
+      "bytes": 10310
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -986,7 +986,7 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "4bf83963e2437b773ff94154c5cd2733bbc0913e34f96c91c18dbfd06bed8e03",
+      "sha256": "47314e472b0da4ffe5bd62f236b0e62628178233ec2a11d51edb8f609c93818a",
       "review": "Runtime audio mixing and streaming code. Diagnostic builds measure music peaks and count nonzero frames."
     },
     {
@@ -1021,9 +1021,9 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "53b537dfeb5e72cacae527fdd1bf31e3ad6e91cc151ab489f161b4f63c265c2b",
+      "sha256": "2e82c71fc5dd378b127c9d40fc923878530d93d7ff36e6a580890cb02d36ad79",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration.",
-      "bytes": 24186
+      "bytes": 24643
     },
     {
       "path": "psp/src/gfx.h",
@@ -1042,9 +1042,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "f8172184af6b72d17426b7024bb592f8107abd98fcbbb9179efcc22b0b7f40ea",
+      "sha256": "ed81459316d0d8cdee8947b661c1f7e79ef22e26941791645ffd9b4688da9702",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 596199
+      "bytes": 605674
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1125,9 +1125,9 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "bf4a195bdd4503df162bd53b2ecb209a9c8277be7a3deb85dd5a8d539a77a51a",
+      "sha256": "184aea5a7e80f1543f9f4496284117ae35ebc84c1d0342ea5c871af44b8c2c5c",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 135859
+      "bytes": 144537
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1208,8 +1208,8 @@
     },
     {
       "path": "psp/tests/char_storage_pages.c",
-      "bytes": 2852,
-      "sha256": "b87a50156f17b52a11d2e6ee47d2a2ec1413929745d1c3f6178a6a54150a45e7",
+      "bytes": 2866,
+      "sha256": "6b5b3ba9f37b3d659d8582dd00d9a6b85f05dce4a3345949106d69b1cc962049",
       "review": "Synthetic model-bank allocation test generated from counters and byte patterns. Exercises batch boundaries and selected model rows under fragmented memory."
     },
     {
@@ -1345,8 +1345,8 @@
     },
     {
       "path": "psp/tests/pedestrian_render.c",
-      "bytes": 11856,
-      "sha256": "e8565688295f72fe2b7b2b98c67816cacdf07b63824769c8bc8b3cab093adacc",
+      "bytes": 12417,
+      "sha256": "953baea393d8070bd4631097a22ff65545ac1cdd212e083df02773cc1a324642",
       "review": "Host regression comparing pedestrian transforms, textures and graphics commands."
     },
     {
@@ -1513,8 +1513,8 @@
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 6940,
-      "sha256": "96d7090bb70b7ccaa36b18b0fab01b70027962740faeb1da38fe6d3bcb4f047e",
+      "bytes": 8948,
+      "sha256": "aba530879f6e993b03e333a3191d8a046b830f4cd434950229065ff9ae7a57c9",
       "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
     },
     {
@@ -1619,8 +1619,8 @@
     },
     {
       "path": "psp/tests/test_grind_view_trials.py",
-      "sha256": "d7fae5b526d99d24a97b12e71edc589a256e26d466d8119fdaa7580eb1f0a283",
-      "bytes": 5093,
+      "sha256": "f985bc58006a938eb54c2fd98df6680768ae03f74ed94aea1598b12c9d60ca4f",
+      "bytes": 17823,
       "review": "Checks the Grind Square diagnostic switches and paired camera trials."
     },
     {
@@ -1692,9 +1692,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "c67cc9e74e6473aa305e49a7c45167f32702a76c616fce40adbef6a0736ed81e",
+      "sha256": "96e2d381a6a750e8249cf2a8fd1c6a675ea6b76c8c1058090ec1dd6ce7d1cb8a",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 30410
+      "bytes": 33830
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -1831,8 +1831,8 @@
     {
       "path": "tools/analyze_savings_probe.py",
       "review": "Diagnostic component removal and validation; algorithms and metadata only, no game payload.",
-      "bytes": 17343,
-      "sha256": "bc986bd7ea37c913fc257fee00bb9d65bbc29e49785d8f161f841d8a2264c3fa"
+      "bytes": 32802,
+      "sha256": "a4b4ad6e4989f8baa415c2f5722c6d475081f8f25e08b8321cfa29fe13b06c40"
     },
     {
       "path": "tools/portable/README.md",
@@ -2217,9 +2217,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "d72612b9dc7f550025980dd905fff3ff31fa64a86c73ac4a969c02b46376796c",
+      "sha256": "81148c37ce6383cbf67b2e22121d1992bb22b7c5be715fbcb66d5003d3bd67eb",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 48120
+      "bytes": 48747
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2312,9 +2312,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "93213f3474f91072c11f56371c23303d7b054502d74bde164f41afdc4a0033fb",
+      "sha256": "8e58cd38586de3776d10b590945e2135f6e66473f28439ad8aac0913b9ca64aa",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 319917
+      "bytes": 327104
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2591,9 +2591,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "52635f33dc1dfeeef69d2abc778d5b30e06468ef15b4d4f7ae4a672ac9e44c4d",
+      "sha256": "d4b8558a4a2e0d97b5780c683435225b4840bdc7328bb36486934dd43032713c",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 538696
+      "bytes": 547903
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2793,7 +2793,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "c40253a0146ee382a0f1786a48722b7d7e38401d682d63b8f74b51a9dc434ebb",
+      "sha256": "e5e7ba4cf7db3227bc4111ddb341b593c17788aea4270d8352681bc857d96531",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2964,8 +2964,8 @@
     {
       "path": "tools/portable/test_police_benz.py",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "bytes": 6151,
-      "sha256": "420a646b9a855fddbf16dea4d9dd3804907d93edd7fe93b5c4ef6649f3deb373"
+      "bytes": 6664,
+      "sha256": "6be6001d2f96355f4b4631b9017d2be163cfe7e160e992af84dd4112ca8ab6f8"
     },
     {
       "path": "tools/portable/test_portable_crc32.py",
@@ -3054,9 +3054,9 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "5f3b2fb559f8a0c5de1269054ef16c87955fb03ff8549446b6e13b4f0fffb369",
+      "sha256": "7d55cfbe3d3eda08dac6d132d63b832d078b86957269d739cfb2de8f70900284",
       "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
-      "bytes": 11135
+      "bytes": 12430
     },
     {
       "path": "tools/portable/test_stage_derived.py",

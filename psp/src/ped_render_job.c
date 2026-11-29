@@ -1,4 +1,5 @@
 /* ME call graphs: scalar math, immutable assets, private job/output only. */
+#define JGR_SCALAR_CLIP_MATH 1
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -7,6 +8,8 @@
 #include "float_bits.h"
 #include "actor_render_job.inc"
 #include "prop_render_job.inc"
+#include "grind_render_job.inc"
+#include "grind_light_job.inc"
 static void command(PedMeJob *j,PedMeEntry *e,unsigned op,unsigned arg)
 {e->commands[j->words++]=(op<<24)|(arg&0xffffffu);}
 static void address(PedMeJob *j,PedMeEntry *e,unsigned op,const void *p)
@@ -63,9 +66,9 @@ int ped_render_step(PedMeJob *j)
         j->texture_on=j->cull_on=j->front_face=j->last_texture=-1;
         float co=cosf(e->yaw),si=sinf(e->yaw);
         float root[16]={co,0,si,e->x,0,1,0,e->y,-si,0,co,e->z,0,0,0,1};memcpy(j->root,root,64);
-        if(j->lod_enabled && j->have_view && isfinite(j->focal) && j->focal>0) {
+        if(j->texture_px_per_unit>0.f && j->have_view && isfinite(j->focal) && j->focal>0) {
             float depth=-(j->view[8]*e->x+j->view[9]*(e->y+10.f)+j->view[10]*e->z+j->view[11]);
-            if(isfinite(depth) && depth>0){float scale=j->focal*(272.f/480.f)/depth;e->lod=scale<2.f?2:scale<3.f?1:0;}
+            if(isfinite(depth) && depth>0){float scale=j->focal*(272.f/480.f)/depth;e->lod=scale<2.f ? 2:scale<j->texture_px_per_unit ? 1:0;}
         }
         int motion=e->motion;float frame=e->frame;
         if(e->street) {

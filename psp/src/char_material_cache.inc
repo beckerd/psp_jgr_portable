@@ -215,20 +215,6 @@ static int material_cached_pass(const Chars *c,const JgcChar *ch,DrawPlan *plan,
     }
     return found;
 }
-static void material_bound_codes(const float min[3],const float max[3],const float planes[6][4],unsigned *cross,unsigned *outside)
-{
-    *cross=*outside=0;if(!planes)return;
-    for(unsigned p=0;p<6;p++) {
-        const float *q=planes[p];float low=q[3],high=q[3],magnitude=fabsf(q[3]);
-        for(unsigned k=0;k<3;k++) {
-            float a=q[k]*min[k],b=q[k]*max[k];
-            low+=q[k]<0 ? b:a;high+=q[k]<0 ? a:b;magnitude+=fabsf(a)+fabsf(b);
-        }
-        if(!isfinite(low) || !isfinite(high) || !isfinite(magnitude)){*cross=63;*outside=0;return;}
-        float pad=.05f+magnitude*2e-5f;
-        if(low<=pad)*cross|=1u<<p;
-        if(high < -pad)*outside|=1u<<p;
-    }
-}
+#include "char_material_codes.h"
 static void material_cached_codes(const MaterialCacheEntry *entry,const float planes[6][4],unsigned *cross,unsigned *outside)
 {material_bound_codes(entry->low,entry->high,planes,cross,outside);}

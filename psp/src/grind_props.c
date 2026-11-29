@@ -12,6 +12,8 @@
 #include "gfx.h"
 #include "grind_signs_format.h"
 #include "grind_static.h"
+#include "grind_render.h"
+#include "grind_piece_cache.h"
 #include "prop_render_job.h"
 #include "grind_work.h"
 #include "fps_profile.h"
@@ -23,14 +25,16 @@
 #endif
 #ifdef __PSP__
 #include <pspkernel.h>
+#include <pspiofilemgr.h>
 #endif
 #include <pspgu.h>
 #include <pspgum.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 typedef struct {float pos[3];int32_t ang[3];float scale[3];} GrindPlacement;
 typedef struct {float vertices[9];unsigned bone,surface,mask,flags;} GrindTriangle;
-typedef struct {unsigned first,count,texture,period,times[8];float position[3];unsigned source_flags;} GrindLight;
+#include "grind_light_job.h"
 #if JGR_PORTABLE_ASSETS
 #include "source_data_ptr_grind_props_data.inc"
 #else
@@ -50,10 +54,17 @@ struct GrindProps {
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
     /* The eight bind-pose UV placements have 65 hierarchy nodes in both bank layouts. */
     float uv_centers[65][3];
-    CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted;
+    CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted,me_bytes,me_targets;
+    int me_hardware;
+#if JGR_GRIND_PIECE_REUSE
+    GrindPieceCache *piece_cache;
+#endif
     CharMaterialBounds *sign_bounds,*lift_bounds;GrindStatic *sign_static;
+    GrindAdMips *ad_mips;
     uint32_t sign_active;unsigned char sign_list[GRIND_SIGN_PLACEMENTS],sign_count;int sign_sector;
-    CtrlFrameClock viewer_sign_clock;
+    unsigned char resident[GRIND_SIGN_SECTORS];
+    const unsigned *sector_masks;
+    CtrlFrameClock sign_clock;
 #if JGR_GRIND_PROBE
     unsigned held_sign_ticks,hold_sign_active;
     CharPose held_lift_pose[2][6];unsigned held_lift_frame[2],held_lift_valid;
@@ -254,23 +265,50 @@ done:fclose(f);return result;
 }
 static void grind_sign_retire(GrindProps *h,unsigned i)
 {
+    if(h->me_bytes)chars_grind_me_forget_placement(i);
     grind_static_retire(h->sign_static,&h->sign_models,i);
     chars_material_prefetch_retire(&h->sign_models,h->signs+i);
 }
-void grind_props_sector(GrindProps *h,const Zones *zones,int sector)
+const unsigned char *grind_props_residents(const GrindProps *h)
 {
-    /* 0f5798 / 0c2cf8: current sector plus authored neighbours. An invalid
-       volume result retains the last sector, just as 0c24a8 does. No bounds,
-       matrices, allocation or worker waits on this transition-only path. */
-    if(!h || !zones || sector<0 || sector>=zones->nzones || sector>=GRIND_SIGN_SECTORS || sector==h->sign_sector)return;
-    unsigned char admitted[GRIND_SIGN_SECTORS]={0};admitted[sector]=1;
-    for(int n=0;n<zones->nnb[sector];n++) {
-        unsigned z=zones->nb[sector][n];if(z<GRIND_SIGN_SECTORS)admitted[z]=1;
+    return h && h->sign_sector>=0 ? h->resident:NULL;
+}
+void grind_props_bind_sector_masks(GrindProps *h,const unsigned *masks)
+{if(h)h->sector_masks=masks;}
+static void grind_set_neighbours(GrindProps *h,const Zones *zones,int sector,int create)
+{
+    if(h->sector_masks){
+        /* JRS retains every original neighbour. The ZON1 converter capped
+           lists at 65, cutting 15 entries off 35 of Grind Square's lists. */
+        const unsigned *mask=h->sector_masks+sector*4;
+        unsigned char self=h->resident[sector];
+        for(unsigned z=0;z<GRIND_SIGN_SECTORS;z++)
+            if(mask[z/32]&(1u<<(z%32)))h->resident[z]=create;
+        if(create)return;
+        /* JRS includes the implicit self bit. Retirement uses only explicit
+           neighbours. Sector 49 actually lists itself in its ZON1 row. */
+        for(int n=0;n<zones->nnb[sector];n++)if(zones->nb[sector][n]==sector)return;
+        h->resident[sector]=self;
+    }else{
+        if(create)h->resident[sector]=1;
+        for(int n=0;n<zones->nnb[sector];n++){
+            unsigned z=zones->nb[sector][n];if(z<GRIND_SIGN_SECTORS)h->resident[z]=create;
+        }
     }
+}
+int grind_props_sector(GrindProps *h,const Zones *zones,int sector)
+{
+    if(!h || !zones || sector<0 || sector>=zones->nzones || sector>=GRIND_SIGN_SECTORS || sector==h->sign_sector)return 0;
+    /* 0f5798 adds the new sector and its neighbours, but only walks the old
+       explicit neighbour list for retirement. The old sector's own tasks
+       can survive until a later transition explicitly retires that sector. */
+    if(h->sign_sector<0)memset(h->resident,0,sizeof h->resident);
+    else grind_set_neighbours(h,zones,h->sign_sector,0);
+    grind_set_neighbours(h,zones,sector,1);
     uint32_t active=0;h->sign_count=0;
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++) {
         uint32_t bit=1u<<i;
-        if(admitted[h->sign_places[i].sector]) {
+        if(h->resident[h->sign_places[i].sector]) {
             active|=bit;h->sign_list[h->sign_count++]=i;
             /* 0fc5a4 initializes frame zero; 0fc6b8's first update only
                enters state 1. Common members retain their own motion age. */
@@ -280,11 +318,34 @@ void grind_props_sector(GrindProps *h,const Zones *zones,int sector)
     /* Stable authored order preserves transparent submission and the order
        of per-placement advances of each shared UV track. Neither retiring
        nor creating a sign resets those descriptors (0ff434 / 0ff5fc). */
-    h->sign_active=active;h->sign_sector=sector;
+    h->sign_active=active;h->sign_sector=sector;return 1;
+}
+void grind_props_me_open(GrindProps *h,unsigned budget)
+{
+    if(!h || h->me_bytes)return;
+    h->me_bytes=chars_grind_me_open(budget);
+#if JGR_GRIND_PIECE_REUSE
+    if(!h->piece_cache && budget-h->me_bytes>=GRIND_PIECE_CACHE_BYTES)
+        h->piece_cache=grind_piece_cache_create();
+#endif
+}
+void grind_props_me_cancel(GrindProps *h)
+{
+    if(h && h->me_bytes)chars_grind_me_cancel();
+}
+void grind_props_me_close(GrindProps *h)
+{
+    if(!h)return;
+    if(h->me_bytes)chars_grind_me_close();
+    h->me_bytes=h->me_targets=0;
+#if JGR_GRIND_PIECE_REUSE
+    chars_grind_piece_scope(NULL,0);free(h->piece_cache);h->piece_cache=NULL;
+#endif
 }
 void grind_props_reset(GrindProps *h)
 {
     if(!h)return;
+    grind_props_me_close(h);
     for(unsigned i=0;i<2;i++){
         GrindLift *o=h->lift+i;if(o->handle)col_surface_remove(h->collision,o->handle);
         for(unsigned k=0;k<4;k++){if(o->sound[k])audio_world_stop(o->sound[k]);o->sound[k]=0;}
@@ -292,7 +353,7 @@ void grind_props_reset(GrindProps *h)
         o->pose_frame=o->geometry_frame=~0u;o->settled=0;
     }
     memset(h->clocks,0,sizeof h->clocks);h->ticks=h->draws=0;
-    h->viewer_sign_clock=(CtrlFrameClock){0};
+    h->sign_clock=(CtrlFrameClock){0};
     memset(h->sign_clocks,0,sizeof h->sign_clocks);
     for(unsigned i=0;i<GRIND_SIGN_PLACEMENTS;i++){
         if(h->sign_active&(1u<<i))grind_sign_retire(h,i);
@@ -316,10 +377,15 @@ void grind_props_free(GrindProps **owner)
     }
     printf("GRIND_PREPARATION signs_build=%u signs_reuse=%u signs_visibility_reuse=%u signs_guard_reuse=%u lifts_build=%u lifts_reuse=%u lifts_visibility_reuse=%u lifts_guard_reuse=%u\n",
         work[0][0],work[0][1],work[0][2],work[0][3],work[1][0],work[1][1],work[1][2],work[1][3]);
-    grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_static_free(h->sign_static);free(h->lift_bounds);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
+    grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_ad_mips_free(h->ad_mips);grind_static_free(h->sign_static);free(h->lift_bounds);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
 int grind_props_load(GrindProps **owner,Collision *collision)
 {
     grind_props_free(owner);GrindProps *h=calloc(1,sizeof *h);if(!h)return -2;h->collision=collision;
+#if JGR_TEST_GRIND_ME
+    h->me_hardware=1;
+#elif defined(__PSP__)
+    h->me_hardware=sceIoDevctl("kemulator:",3,NULL,0,NULL,0)<0;
+#endif
     int error=chars_load_sections(&h->sign_models,"grind_signs.jgc");
     if(!error)error=chars_load_sharing(&h->models,"grind_lifts.jgc",&h->sign_models,1);
     if(!error && (h->models.h->n_chars!=2 || h->models.chars[0].nbones!=6 || h->models.chars[1].nbones!=6 || h->models.motions[0].nframes!=226))error=-3;
@@ -343,6 +409,7 @@ int grind_props_load(GrindProps **owner,Collision *collision)
         h->signs[i].render=chars_material_instance_create(a>b?a:b);
     }
     for(unsigned i=0;i<2;i++)h->lift[i].render=chars_material_instance_create(6);
+    h->ad_mips=grind_ad_mips_create(&h->sign_models,binding);
     printf("GRIND_SIGNS prepared_light_vertices=%u merged_batches=%u remaining_batches=%u\n",lit,merged,h->sign_models.h->n_batches);
     unsigned mesh[6];int restored=stage_restore_light_mesh(&h->lights,mesh);
     printf("LIGHT_MESH restored=%d triangles=%u/%u objects=%u\n",restored,mesh[0],mesh[1],mesh[4]);
@@ -398,11 +465,11 @@ static void grind_lift_pose(GrindProps *h,GrindLift *o)
     for(unsigned b=0;b<6;b++)chars_sample_prepared(&sample,b,o->pose+b);
     o->pose_frame=o->state.frame;
 }
-/* The free camera skips player physics, which normally advances the model
-   animation clock. UV-scrolling signs have their own per-placement clocks. */
-void grind_props_animate_viewer_signs(GrindProps *h,float dt)
+/* EVENT cameras and the free viewer skip player physics. The original sign
+   tasks still advance at 30 Hz; UV-scrolling signs have separate clocks. */
+void grind_props_animate_signs(GrindProps *h,float dt)
 {
-    if(h)h->ticks+=ctrl_frame_steps(&h->viewer_sign_clock,dt);
+    if(h)h->ticks+=ctrl_frame_steps(&h->sign_clock,dt);
 }
 int grind_props_tick(GrindProps *h,const Player *p)
 {
@@ -513,7 +580,7 @@ static unsigned grind_sign_frame(const GrindSign *s,unsigned ticks,unsigned fram
 }
 void grind_props_early_prefetch(GrindProps *h,const float eye[3],const float planes[6][4])
 {
-    if(!h || !h->sign_static)return;
+    if(!h || !h->sign_static || h->me_hardware)return;
     GRIND_SCOPE(queue_scope,GRIND_SIGN_QUEUE);
     grind_static_poll(&h->sign_models);
     if(savings_probe_hide(SAVINGS_NO_GRIND_SIGNS) || savings_probe_hide(SAVINGS_SIGN_CPU))return;
@@ -536,10 +603,25 @@ void grind_props_early_prefetch(GrindProps *h,const float eye[3],const float pla
     if(!h->sign_worker_attempted){h->sign_worker_attempted=1;chars_material_prefetch_open(&h->sign_models);}
     for(unsigned i=0;i<2;i++)if(cost[i])grind_static_prefetch(h->sign_static,&h->sign_models,best[i],models[i],h->signs[best[i]].root,frames[i],&h->sign_normal);
 }
+static unsigned grind_visual_targets(const GrindProps *h,int hide_draws,int hide_signs)
+{
+    if(!h->me_hardware && !h->me_bytes)return 0;
+    unsigned mode=savings_probe_mode();
+    unsigned targets=GRIND_SIGNS_ON_ME|GRIND_LIFTS_ON_ME|GRIND_LIGHTS_ON_ME;
+    if(mode==SAVINGS_GRIND_ME_CPU)targets=0;
+    if(mode==SAVINGS_GRIND_ME_SIGNS_ONLY)targets=GRIND_SIGNS_ON_ME;
+    if(mode==SAVINGS_GRIND_ME_LIFTS_ONLY)targets=GRIND_LIFTS_ON_ME;
+    if(mode==SAVINGS_GRIND_ME_LIGHTS_ONLY)targets=GRIND_LIGHTS_ON_ME;
+    if(hide_draws)targets=0;
+    if(hide_signs || mode==SAVINGS_SIGN_CPU)targets&=~GRIND_SIGNS_ON_ME;
+    if(mode==SAVINGS_NO_GRIND_LIFTS || mode==SAVINGS_HOLD_LIFTS)targets&=~GRIND_LIFTS_ON_ME;
+    if(mode==SAVINGS_NO_GRIND_LIGHTS)targets&=~GRIND_LIGHTS_ON_ME;
+    return targets;
+}
 static void grind_lifts_prepare_view(GrindPropsView *view,const float eye[3])
 {
     GrindProps *h=view->props;
-    view->lifts[0].pose=view->lifts[1].pose=NULL;
+    view->lifts[0].model=view->lifts[1].model=UINT_MAX;
     if(!h->models.h || view->hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIFTS))return;
 #if JGR_GRIND_PROBE
     if(!savings_probe_hide(SAVINGS_HOLD_LIFTS))h->held_lift_valid=0;
@@ -551,6 +633,12 @@ static void grind_lifts_prepare_view(GrindPropsView *view,const float eye[3])
         if(!object_circle_visible(view->medium,p[0],p[1],p[2]))continue;
         unsigned lod=((dx*dx+dy*dy)+dz*dz)>=250000.f;
         if(!chars_actor_visible(&h->models,(int)lod,h->lift[i].root))continue;
+        if(h->me_targets&GRIND_LIFTS_ON_ME){
+            const GrindLift *lift=h->lift+i;
+            view->lifts[i].model=lod;view->lifts[i].frame=lift->state.frame;
+            view->lifts[i].pose=lift->pose_frame==lift->state.frame ? lift->pose:NULL;
+            continue;
+        }
         grind_lift_pose(h,h->lift+i);
         const CharPose *pose=h->lift[i].pose;unsigned pose_frame=h->lift[i].pose_frame;
 #if JGR_GRIND_PROBE
@@ -587,12 +675,13 @@ void grind_props_prepare_view(GrindPropsView *view,GrindProps *h,const float eye
         view->guard_valid=valid;
     }
     view->hide_draws=view_mode_hides(view_probe_mode(),VIEW_NO_SPECIAL_SCENERY);
+    view->hide_signs=view->hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS);
+    h->me_targets=grind_visual_targets(h,view->hide_draws,view->hide_signs);
     FPS_PROP_PHASE(FPS_PROP_GRIND_LIFTS);
     grind_lifts_prepare_view(view,eye);
     FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
     unsigned ticks=grind_sign_ticks(h);
     uint32_t hidden=grind_probe_hidden_signs();
-    view->hide_signs=view->hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_SIGNS);
     for(unsigned a=0;a<h->sign_count;a++) {
         unsigned i=h->sign_list[a];
         const GrindSignPlacement *p=h->sign_places+i;
@@ -618,10 +707,45 @@ void grind_props_prepare_view(GrindPropsView *view,GrindProps *h,const float eye
         view->signs[slot].placement=i;view->signs[slot].model=model;view->signs[slot].frame=frame;
     }
 }
+void grind_props_me_offer(const GrindPropsView *v,const float camera[16])
+{
+    GrindProps *h=v->props;
+    if(!h)return;
+    if(!h->me_bytes)return;
+    unsigned targets=chars_grind_me_begin(camera,v->planes,v->guard_valid ? v->guard:NULL,
+                                          &h->sign_normal,&h->sign_cel,h->me_targets,savings_probe_grind_me_every_frame(),v->clip);
+    if(!targets)return;
+    /* Submit in consumption order. UV clocks stay on the game thread and
+       the draw consumer binds each placement's current offset. */
+    if(targets&GRIND_LIFTS_ON_ME)for(unsigned i=0;i<2;i++){
+        if(v->lifts[i].model==UINT_MAX)continue;
+        unsigned model=v->lifts[i].model;
+        const JgcChar *ch=h->models.chars+model;
+        chars_grind_me_add(GRIND_SIGN_PLACEMENTS+i,&h->models,model,h->lift[i].root,
+                           ch->nmotions ? (int)ch->motion0:-1,v->lifts[i].frame,v->lifts[i].pose,
+                           0,h->lift_bounds,v->guard_valid,NULL);
+    }
+    /* A ready cabin can start while the main thread snapshots the signs. */
+    if(targets&GRIND_LIFTS_ON_ME)chars_grind_me_kick(GRIND_LIFTS_ON_ME);
+    if(targets&GRIND_SIGNS_ON_ME)for(unsigned a=0;a<v->sign_count;a++){
+        unsigned i=v->signs[a].placement,model=v->signs[a].model;
+        if(model==UINT8_MAX)continue;
+        GrindSign *s=h->signs+i;
+        const GrindSignType *type=h->sign_types+h->sign_places[i].type;
+        const JgcChar *ch=h->sign_models.chars+model;
+        int motion=!type->keys && ch->nmotions ? (int)ch->motion0:-1;
+        chars_grind_me_add(i,&h->sign_models,model,s->root,motion,v->signs[a].frame,NULL,
+                           v->signs[a].hidden_meshes,h->sign_bounds,0,
+                           (type->type==17 || type->type==32) ? s:NULL);
+    }
+    if(targets&GRIND_SIGNS_ON_ME)chars_grind_me_kick(GRIND_SIGNS_ON_ME);
+    if(targets&GRIND_LIGHTS_ON_ME)
+        stage_grind_lights_offer(&h->lights,v->clip,v->medium,grind_lights,h->clocks,GRIND_LIGHTS);
+}
 void grind_props_prefetch(const GrindPropsView *view)
 {
     GrindProps *h=view->props;
-    if(!h || view->hide_signs)return;
+    if(!h || view->hide_signs || (h->me_targets&GRIND_SIGNS_ON_ME))return;
     FPS_PROP_PHASE(FPS_PROP_GRIND_SIGNS);
     FPS_RENDER_DETAIL(sign_detail,FPS_RENDER_HOUSE_OTHER);
     if(h->sign_static)return;
@@ -667,32 +791,53 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
         unsigned before=h->lights.drawn_tris;
 #endif
         int hide=hide_draws || savings_probe_hide(SAVINGS_NO_GRIND_LIGHTS);
+        int me_lights=(h->me_targets&GRIND_LIGHTS_ON_ME)!=0;
+        const GrindLightJob *light_job=me_lights && h->me_bytes ? stage_grind_lights_view(&h->lights):NULL;
+        int submit=!hide && (!me_lights || light_job);
         StageObjectBatch light_batch;
-        if(!hide){sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();stage_object_batch_begin(&light_batch,&h->lights);}
+        if(submit){
+            stage_grind_lights_scope(light_job);
+            sceGumMatrixMode(GU_MODEL);sceGumLoadIdentity();stage_object_batch_begin(&light_batch,&h->lights);
+        }
         for(unsigned i=0;i<GRIND_LIGHTS;i++){
-            const GrindLight *l=grind_lights+i;unsigned clock=h->clocks[i],offset=0;
-            /* 0ff5fc returns before 0c45d8 (including its UV clock) when
-               outside 0c3498. Flags 8 bypasses this for types 0..9. */
+            const GrindLight *l=grind_lights+i;unsigned clock=h->clocks[i];
+            /* The original circle controls the simulation clock even on
+               a cold frame. A retained visual never feeds back into it. */
             if(!(l->source_flags&8) && !object_circle_visible(medium,l->position[0],l->position[1],l->position[2]))continue;
-            for(unsigned k=0;k<7;k++)if(clock>=l->times[k])offset+=30;
-            if(clock>=l->times[7])offset=0;
-            if(!hide)for(unsigned j=0;j<l->count;j++)stage_draw_placed_object(&h->lights,&light_batch,l->first+j,clip,l->texture,offset/256.f);
+            if(submit && (!light_job || light_job->admit[i])){
+                unsigned offset=0;
+                if(light_job)offset=light_job->offset[i];
+                else{
+                    chars_grind_me_cpu_draw(2);
+                    for(unsigned k=0;k<7;k++)if(clock>=l->times[k])offset+=30;
+                    if(clock>=l->times[7])offset=0;
+                }
+                for(unsigned j=0;j<l->count;j++)
+                    stage_draw_placed_object(&h->lights,&light_batch,l->first+j,clip,l->texture,offset/256.f);
+            }
             if(advance)h->clocks[i]=(clock+1)%l->period;
         }
-        if(!hide)stage_object_batch_end(&light_batch);
+        if(submit){stage_object_batch_end(&light_batch);stage_grind_lights_scope(NULL);}
 #if JGR_FPS_LOGGING
         fps_profile_geometry(FPS_GEOMETRY_LIGHTS,h->lights.drawn_tris-before);
 #endif
     }
     FPS_PROP_PHASE(FPS_PROP_GRIND_LIFTS);
+    chars_grind_mip_scope(1,h->ad_mips);
     chars_world_frustum(planes);
     for(unsigned i=0;i<2;i++){
+        if(view->lifts[i].model==UINT_MAX)continue;
         const CharPose *pose=view->lifts[i].pose;
-        if(!pose)continue;
         unsigned lod=view->lifts[i].model,pose_frame=view->lifts[i].frame;
-        chars_material_instance_scope(h->lift[i].render,pose_frame);
-        h->models.drawn_tris=0;grind_lift_draw_cached(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,
-                                                     &h->sign_normal,pass,clip_guard?clip_guard:planes);
+        h->models.drawn_tris=0;
+        if(h->me_targets&GRIND_LIFTS_ON_ME){
+            chars_grind_me_draw(GRIND_SIGN_PLACEMENTS+i,&h->models,lod,pass,pose_frame);
+        }else{
+            chars_grind_me_cpu_draw(1);
+            chars_material_instance_scope(h->lift[i].render,pose_frame);
+            grind_lift_draw_cached(&h->models,lod,h->lift[i].root,pose,pose_frame,h->lift[i].render,
+                                   &h->sign_normal,pass,clip_guard?clip_guard:planes);
+        }
 #if JGR_FPS_LOGGING
         fps_profile_geometry(lod ? FPS_GEOMETRY_LIFT_FAR:FPS_GEOMETRY_LIFT_NEAR,h->models.drawn_tris);
 #endif
@@ -708,6 +853,7 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
             unsigned i=view->signs[a].placement;
             grind_sign_snapshot_uv(h,i,h->sign_types+h->sign_places[i].type,advance);
         }
+        chars_grind_mip_scope(0,NULL);
         return;
     }
     chars_scene_lighting(&h->sign_normal,&h->sign_cel);
@@ -724,12 +870,21 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
         GrindSign *s=h->signs+i;
         if(!pass && t->keys)grind_sign_snapshot_uv(h,i,t,advance);
         if(model==UINT8_MAX)continue;
+        if(t->keys)chars_material_uv_offset((int)t->uv_texture,s->u,s->v);
+        if(h->me_targets&GRIND_SIGNS_ON_ME){
+            chars_grind_me_draw(i,&h->sign_models,model,pass,0);
+            if(t->keys)chars_material_uv_offset(-1,0,0);
+            continue;
+        }
+#if JGR_GRIND_PIECE_REUSE
+        chars_grind_piece_scope(h->piece_cache,i);
+#endif
+        chars_grind_me_cpu_draw(0);
         chars_material_instance_scope(s->render,0);
         int cached=!h->sign_static && (t->type==17 || t->type==32);
         chars_material_cache_scope(cached ? s:NULL,1);
         if(cached)chars_material_prefetch(&h->sign_models,model,s->root,-1,0,0);
         if(t->keys){
-            chars_material_uv_offset((int)t->uv_texture,s->u,s->v);
             uint16_t hidden=view->signs[a].hidden_meshes;
             if(hidden || !grind_static_draw(h->sign_static,&h->sign_models,i,model,s->root,0,pass,planes))
                 chars_draw_material_bind_meshes_clipped(&h->sign_models,model,s->root,pass,planes,hidden);
@@ -740,12 +895,16 @@ void grind_props_draw(const GrindPropsView *view,int pass,int advance)
                 chars_draw_material_pass_clipped(&h->sign_models,model,s->root,0,(float)frame,pass,planes);
         }
     }
+#if JGR_GRIND_PIECE_REUSE
+    chars_grind_piece_scope(NULL,0);
+#endif
     grind_static_scope(h->sign_static,0);
     grind_static_guard(NULL);
     chars_material_instance_scope(NULL,0);
     chars_material_cache_scope(NULL,0);chars_material_fast_scope(0);
     chars_material_bounds_scope(NULL,NULL);
     chars_world_frustum(NULL);chars_scene_lighting(NULL,NULL);
+    chars_grind_mip_scope(0,NULL);
 #if JGR_FPS_LOGGING
     fps_profile_grind_triangles(h->sign_models.drawn_tris-triangles_before);
 #endif

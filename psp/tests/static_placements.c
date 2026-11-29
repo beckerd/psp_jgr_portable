@@ -46,6 +46,21 @@ int main(void)
         assert(!memcmp(&old,&stage_ped_proxies,sizeof old));cones+=old.buses;
         assert(sdk_math_calls==before);
     }
+    JgsVert mesh[6]={{.x=-1,.y=7,.z=3},{.x=1,.y=5,.z=4},{.x=0,.y=6,.z=7},
+                     {.x=4,.y=-5,.z=-8},{.x=10,.y=2,.z=-8},{.x=3,.y=2,.z=4}};
+    JgsBatch batches[2]={{.n_vert=3},{.vert_off=3,.n_vert=3}};
+    JgsObj objects[2]={{.n_batch=1},{.first_batch=1,.n_batch=1}};
+    JgsHeader both={.n_obj=2};Stage models={.h=&both,.obj=objects,.batch=batches,.vert=mesh};
+    for(unsigned turn=0;turn<12;turn++){
+        set_object_prepare(&p,0,270.f,48.f,-991.f,.53f*turn);
+        SetObjectBounds box;set_object_bounds(&box,&models,&p);
+        for(unsigned i=0;i<6;i++){
+            float v[]={p.x+p.co*mesh[i].x+p.si*mesh[i].z,p.y+mesh[i].y,p.z-p.si*mesh[i].x+p.co*mesh[i].z};
+            for(unsigned k=0;k<3;k++)assert(fabsf(v[k]-box.center[k])<box.extent[k]);
+        }
+    }
+    SetObjectBounds invalid;objects[1].flags=JGS_O_INSTANCE;
+    set_object_bounds(&invalid,&models,&p);assert(invalid.extent[0]<0);
     assert(visible && hidden && cones);
     printf("static placement replacements=4096 visible=%u hidden=%u proxy_cones=%u draw_sdk_math_calls=0 storage=%u\n",visible,hidden,cones,SET_OBJECT_WORK_BYTES);
     puts("static placement transform/proxy checks passed");return 0;

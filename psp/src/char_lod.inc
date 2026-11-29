@@ -15,11 +15,13 @@ static unsigned char lod_pages[LOD_TEXTURE_PAGES];
 static LodTexture lod_textures[LOD_TEXTURE_SLOTS];
 static CharLodProfile lod_profile;
 static int lod_enabled=1,lod_level;
+static unsigned model_texture_stage;
 #ifdef __PSP__
 typedef char lod_memory_budget[(sizeof lod_pixels+sizeof lod_pages+sizeof lod_textures+
     sizeof lod_profile+8<=CHAR_LOD_BYTES) ? 1:-1];
 #endif
 void chars_lod_mode(int enabled){lod_enabled=!!enabled;}
+void chars_set_texture_stage(unsigned stage){model_texture_stage=stage;}
 void chars_lod_totals(CharLodProfile *out){*out=lod_profile;}
 void chars_lod_profile(CharLodProfile *out)
 {
@@ -145,12 +147,11 @@ static int lod_at_point(float x,float y,float z,const float view[16],float focal
     if(lod_enabled && view && isfinite(focal) && focal>0.f) {
         /* Lens-aware camera depth, not player distance. main's projection
            uses a 480-high source viewport; PSP renders 272 pixels. The body
-           point is the actor's transformed local centre. Small NPCs switch
-           textures below 3 px/unit and omit outline hulls below 2 px/unit. */
+           point is the actor's transformed local centre. */
         float depth=-(view[8]*x+view[9]*y+view[10]*z+view[11]);
         if(isfinite(depth) && depth>0.f) {
             float scale=focal*((float)SCR_H/480.f)/depth;
-            return scale<2.f ? 2:scale<3.f ? 1:0;
+            return scale<2.f ? 2:scale<NPC_TEXTURE_PX_PER_UNIT ? 1:0;
         }
     }
     return 0;

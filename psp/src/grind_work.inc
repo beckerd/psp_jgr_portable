@@ -7,7 +7,13 @@ static struct {GrindWork current,pending;unsigned before[GRIND_COUNTERS],frame,c
     GrindWorkWindow current_window,recent[16],slow[4];} grind_work;
 typedef char GrindWorkBudget[(sizeof grind_work+64<=GRIND_WORK_BYTES)?1:-1];
 void grind_work_add(unsigned kind,unsigned us)
-{if(kind<GRIND_TIMES)grind_work.current.us[kind]+=us;}
+{
+    if(kind>=GRIND_TIMES)return;
+    grind_work.current.us[kind]+=us;
+#if JGR_GRIND_FRAME_COST
+    interval_cost.work[kind]+=us;
+#endif
+}
 static unsigned gang_cost_family(GangCost *g,unsigned key)
 {
     for(unsigned i=0;i<7;i++)if(!g->family[i].calls || g->family[i].key==key){g->family[i].key=key;return i;}
@@ -23,7 +29,13 @@ GangCostScope gang_cost_enter(unsigned phase,unsigned kind,unsigned mode,unsigne
         g->family[s.family].calls++;g->family[s.family].members+=members;
     }else if(!grind_work.gang_active)return s;
     s.active=1;
-    if(!grind_work.gang_depth[phase]++){g->calls[phase]++;s.start=sceKernelGetSystemTimeLow();}
+    if(!grind_work.gang_depth[phase]++){
+        g->calls[phase]++;
+#if JGR_GRIND_FRAME_COST
+        interval_cost.calls[phase]++;
+#endif
+        s.start=sceKernelGetSystemTimeLow();
+    }
     return s;
 }
 void gang_cost_leave(GangCostScope *s)
@@ -32,6 +44,9 @@ void gang_cost_leave(GangCostScope *s)
     if(!--grind_work.gang_depth[s->phase]) {
         unsigned us=sceKernelGetSystemTimeLow()-s->start;
         grind_work.current.gang.us[s->phase]+=us;
+#if JGR_GRIND_FRAME_COST
+        interval_cost.gang[s->phase]+=us;
+#endif
         if(s->root)grind_work.current.gang.family[s->family].us+=us;
     }
     if(s->root)grind_work.gang_active=0;
@@ -47,7 +62,14 @@ static void gang_cost_merge(GangCost *a,const GangCost *b)
     }
 }
 static void grind_work_begin(void)
-{memset(&grind_work.current,0,sizeof grind_work.current);grind_work.current.gang.frames=!(grind_work.cadence++&7u);grind_static_me_totals(grind_work.before);}
+{
+    memset(&grind_work.current,0,sizeof grind_work.current);
+    grind_work.current.gang.frames=!(grind_work.cadence++&7u);
+#if JGR_GRIND_FRAME_COST
+    interval_cost.gang_samples+=grind_work.current.gang.frames;
+#endif
+    grind_static_me_totals(grind_work.before);
+}
 static void grind_work_submit(unsigned frame)
 {
     grind_work.pending=grind_work.current;grind_work.frame=frame;
@@ -65,10 +87,15 @@ static void grind_work_seal(void)
     }
     memset(w,0,sizeof *w);
 }
-static void grind_work_present(const FpsProfileFrame *f,unsigned elapsed,unsigned ge,int probe)
+static void grind_work_present(const FpsProfileFrame *f,unsigned elapsed,unsigned ge,unsigned vblank,int probe)
 {
     if(f->stage!=6 || probe || !elapsed){grind_work_seal();return;}
     GrindWork data;if(!grind_work_pending(f->scene.frame,&data))return;
+#if JGR_GRIND_FRAME_COST
+    frame_cost_present(f,elapsed,ge,vblank);
+#else
+    (void)vblank;
+#endif
     GrindWorkWindow *w=&grind_work.current_window;
     if(!w->frames)w->first=f->scene.frame;
     w->last=f->scene.frame;w->zone=f->scene.zone;w->frames++;w->elapsed+=elapsed;w->ge+=ge;
@@ -92,5 +119,5 @@ int grind_work_window(unsigned serial,GrindWorkWindow *out)
 #define grind_work_begin() ((void)0)
 #define grind_work_submit(frame) ((void)0)
 #define grind_work_seal() ((void)0)
-#define grind_work_present(f,elapsed,ge,probe) ((void)0)
+#define grind_work_present(f,elapsed,ge,vblank,probe) ((void)0)
 #endif

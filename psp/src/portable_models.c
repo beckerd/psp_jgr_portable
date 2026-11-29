@@ -1,6 +1,7 @@
 /* Native setup-time model parsing and deterministic mesh assembly. */
 #include "portable_models.h"
 #include "portable_grind_window.h"
+#include "grind_city_address.h"
 #include "model_texture_mips.h"
 #include "portable_mesh_lod.h"
 #include "portable_crc32.h"
@@ -33,7 +34,7 @@ typedef struct {
     JgrDisc *disc;const JgrDiscFile *file;uint32_t base,window_start;
     unsigned window_size;unsigned char window[4096];
 } Reader;
-typedef struct {unsigned texture,flags,corners;} Group;
+typedef struct {unsigned texture,flags,corners;uint16_t source_wraps;unsigned char uv_divisors,equivalent_u,equivalent_v;} Group;
 typedef struct {unsigned index;int u,v;unsigned divisor;} Corner;
 typedef struct {
     double u,v,p[3],n[3];uint32_t color,diffuse;
@@ -41,7 +42,7 @@ typedef struct {
 } MeshVertex;
 typedef struct {
     JgrModelCache *cache;const JgrModelOptions *options;
-    Group *groups;unsigned group_count,selected;
+    Group *groups;unsigned group_count,selected,wall_clamp_triangles;
     MeshVertex *vertices;unsigned nv,vcap;
     uint32_t *indices;unsigned ni,icap;
     uint32_t *hash;unsigned hash_mask,hash_capacity;int collect,position_identity;
@@ -243,7 +244,25 @@ static int index_append(Assembly *a,uint32_t value)
     if(a->ni>=MAX_REFERENCES)return -1;
     if(a->ni==a->icap){unsigned n=a->icap?a->icap*2:256;uint32_t *p=realloc(a->indices,n*sizeof *p);if(!p)return -1;a->indices=p;a->icap=n;}a->indices[a->ni++]=value;return 0;
 }
-static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse,const Corner corners[3])
+/* Valid alternative samplers for an entire triangle axis, including bilinear
+ * edges on the smallest levels. Mirror and clamp agree throughout [0,1].
+ * All three agree on [1/4,3/4] at every resolution (at 1x1 all are equal).
+ * Repeat and mirror also agree at interior points of any even-numbered tile. */
+static unsigned equivalent_axis(unsigned mode,int a,int b,int c,int fixed)
+{
+    enum { REPEAT=1,CLAMP=2,MIRROR=4 };
+    int lo=a,hi=a;if(b<lo)lo=b;if(c<lo)lo=c;if(b>hi)hi=b;if(c>hi)hi=c;
+    if(lo>=fixed/4 && hi<=fixed-fixed/4)return REPEAT|CLAMP|MIRROR;
+    unsigned allowed=mode;
+    if(mode!=REPEAT && lo>=0 && hi<=fixed)allowed|=CLAMP|MIRROR;
+    if(mode!=CLAMP){
+        int period=2*fixed,within=lo%period;if(within<0)within+=period;
+        if(within>=fixed/4 && within+hi-lo<=fixed-fixed/4)allowed|=REPEAT|MIRROR;
+    }
+    return allowed;
+}
+
+static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse,const Corner corners[3],unsigned sampler)
 {
     const JgrModelOptions *o=a->options;unsigned target=65535;
     unsigned lod_points[3]={0};int lod_valid=a->lod && !a->lod->disabled;
@@ -272,10 +291,34 @@ static int triangle(Assembly *a,unsigned texture,unsigned flags,uint32_t diffuse
         else {if(!o->texture_count)return -1;target=o->texture_base+(texture<o->texture_count?texture:o->texture_count-1);}if(target>=65535)return -1;}
     unsigned bflags=((flags&8)?1:0)|(((flags&16)||o->two_sided)?2:0)|(texture==65535?4:0)|((flags&1)?8:0)|(flags>>8);
     if(o->source_lighting)bflags|=o->source_lighting<<12;
-    if(a->collect){for(unsigned i=0;i<a->group_count;i++)if(a->groups[i].texture==target && a->groups[i].flags==bflags){if(a->groups[i].corners<MAX_VERTICES)a->groups[i].corners+=3;return 0;}
-        if(a->group_count>=MAX_GROUPS)return -1;
-        Group *group=a->groups+a->group_count++;group->texture=target;group->flags=bflags;group->corners=3;return 0;}
+    if(a->collect){
+        unsigned i=0;
+        while(i<a->group_count && (a->groups[i].texture!=target || a->groups[i].flags!=bflags))i++;
+        if(i==a->group_count){
+            if(i==MAX_GROUPS)return -1;
+            a->groups[i]=(Group){.texture=target,.flags=bflags,.equivalent_u=7,.equivalent_v=7};a->group_count++;
+        }
+        Group *group=a->groups+i;
+        if(group->corners<MAX_VERTICES)group->corners+=3;
+        if(o->record_address && texture!=65535){
+            group->source_wraps|=(uint16_t)(1u<<sampler);
+            unsigned div=corners[0].divisor;
+            group->uv_divisors|=div==255 ? 1:div==1023 ? 2:4;
+            if(div==255 || div==1023){
+                unsigned um=(sampler&2) ? 2:(sampler&8) ? 4:1,vm=(sampler&1) ? 2:(sampler&4) ? 4:1;
+                group->equivalent_u&=equivalent_axis(um,corners[0].u,corners[1].u,corners[2].u,(int)div+1);
+                group->equivalent_v&=equivalent_axis(vm,corners[0].v,corners[1].v,corners[2].v,(int)div+1);
+            }else group->equivalent_u=group->equivalent_v=0;
+        }
+        return 0;
+    }
     Group group=a->groups[a->selected];if(group.texture!=target || group.flags!=bflags)return 0;
+    /* The square's tiled wall sheet shares a packed mesh across two original
+       materials. Its reversed city index stream starts with the clamp-U faces. */
+    if(o->record_address && target==71 && group.source_wraps==5 && a->wall_clamp_triangles!=UINT_MAX){
+        if(sampler==2)a->wall_clamp_triangles++;
+        else if(a->wall_clamp_triangles)a->wall_clamp_triangles=UINT_MAX;
+    }
     /* Keep the authored strip flags in the batch. Only its baked lighting
      * follows the selected original textured-normal kernel. */
     if(target>=o->lit_texture_first && target-o->lit_texture_first<o->lit_texture_count)flags&=~1u;
@@ -368,7 +411,7 @@ static int parse_strips(Reader *r,uint32_t at,Assembly *a)
                         current.divisor=4*fixed;current.v*=4;
                     }else return -1;
                 }
-                if(k>=2){Corner tri[3]={previous[0],previous[1],current};if(((k-2)&1)^(signed_n<0)){Corner swap=tri[0];tri[0]=tri[1];tri[1]=swap;}if(triangle(a,(has_uv||environment)?texture:65535,draw_flags,diffuse,tri))return -1;}
+                if(k>=2){Corner tri[3]={previous[0],previous[1],current};if(((k-2)&1)^(signed_n<0)){Corner swap=tri[0];tri[0]=tri[1];tri[1]=swap;}if(triangle(a,(has_uv||environment)?texture:65535,draw_flags,diffuse,tri,sampler))return -1;}
                 previous[0]=previous[1];previous[1]=current;
             }
             unsigned skip=(n>2?n-2:0)*user_flags*2;if(skip>end-p)return -1;p+=skip;
@@ -465,7 +508,19 @@ static int emit_group(Assembly *a,JgrModelEmit emit,void *user)
                 }
                 remap[index]=nv++;
             }w16(ib+2*i,remap[index]);}
-        JgrModelBatch b={a->groups[a->selected].texture,a->groups[a->selected].flags,nv,count,stride,vb,ib,positions,lighting};if(emit(&b,user))goto done;
+        JgrModelBatch b={a->groups[a->selected].texture,a->groups[a->selected].flags,nv,count,stride,vb,ib,positions,lighting,
+                         a->groups[a->selected].source_wraps,a->groups[a->selected].uv_divisors,0};
+        const Group *group=a->groups+a->selected;
+        if((b.source_wraps&(b.source_wraps-1)) && group->equivalent_u && group->equivalent_v){
+            unsigned u=group->equivalent_u,v=group->equivalent_v;
+            b.equivalent_mode=(unsigned char)(0x80 | ((u&1) ? 0:(u&2) ? 2:8) | ((v&1) ? 0:(v&2) ? 1:4));
+        }
+        if(!b.equivalent_mode && b.texture==71 && b.source_wraps==5 &&
+           a->wall_clamp_triangles>0 && a->wall_clamp_triangles<GRIND_CITY_CLAMP_RUN &&
+           a->options->reverse_triangles && a->options->max_edge<=0 && !a->lod &&
+           count==group->corners && a->wall_clamp_triangles<count/3)
+            b.equivalent_mode=(unsigned char)(GRIND_CITY_CLAMP_RUN|a->wall_clamp_triangles);
+        if(emit(&b,user))goto done;
     }result=0;
 done:free(vb);free(ib);free(remap);free(positions);free(lighting);return result;
 }
@@ -502,7 +557,7 @@ int jgr_model_mesh(JgrModelCache *cache,JgrDisc *disc,const JgrDiscFile *file,ui
         while(hash_size<vertices*2)hash_size*=2;
         if(assembly_hash_reserve(&a,hash_size))goto done;
         a.hash_mask=hash_size-1;
-        a.nv=a.ni=0;memset(a.hash,0,hash_size*sizeof *a.hash);if(parse_strips(&reader,pl,&a))goto done;
+        a.nv=a.ni=a.wall_clamp_triangles=0;memset(a.hash,0,hash_size*sizeof *a.hash);if(parse_strips(&reader,pl,&a))goto done;
         if(a.ni<3 || a.nv>65535)continue;
         /* City subdivision used a LIFO face stack. Keep that submission
          * order (including translucent faces) while emitting authored faces

@@ -37,7 +37,7 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "a16c25452eecad6b93a58175d2370ff3fc8e64d2b20a3e1bc70b3cd00513e5b4",
+      "sha256": "47314e472b0da4ffe5bd62f236b0e62628178233ec2a11d51edb8f609c93818a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -577,17 +577,17 @@
       "path": "psp/src/char_grind_static.inc",
       "kind": "portable_implementation",
       "review": "Prepared world-geometry format, runtime bounds/material submission and desktop-only source transforms; no game payload.",
-      "sha256": "d1fb0bf9caccb7ed838dc238b25ca778f9bf03d92eace4d6418c5bd0dd0d4f18"
+      "sha256": "2c154f3f105e0363445626f497be621b69d4a3a177d6a60e61815d3243c0e7d2"
     },
     {
       "path": "psp/src/char_lod.inc",
-      "sha256": "98527e2ad424895de87b5a0ea39c70d0320b20aa0cbf57ef3ffc17e7e722bb4e",
+      "sha256": "d65b303a01aaeb5ebcc687e0b406aff60396af08abb969c061de117599f80589",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/char_material_cache.inc",
-      "sha256": "553e34b36be8e971d9ef4e4cd0cedff522f9daf0b8532c8822bcaacf05d20edc",
+      "sha256": "9975495f86f7d14df2cb0e774832162bc28628e4c789bed8eefbc27997857ebf",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -599,7 +599,7 @@
     },
     {
       "path": "psp/src/char_ped_me.inc",
-      "sha256": "91d75694e90cbe787411cc52757c63082bb0cdde422cf5dc5a1a04bce01efef6",
+      "sha256": "19fa901886f89ca39df65138360da6294990b63be03c9eee057fc0e64d40f1a7",
       "kind": "portable_implementation",
       "review": "Runtime pedestrian draw submission and Media Engine result ownership."
     },
@@ -671,13 +671,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "8d94ec870bc6a185bc0ddc3aca63ddeaa4ca47a43475d07bed5dbb2064897ca2",
+      "sha256": "5f9a4b49993736021c76d1b044cd4d27028af7e9548b181d8df6c5b079748ebc",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "4e3bf6f305f7ac44e20e7fe9aa97e928fa58027696a6b38379e9b64269aeb440",
+      "sha256": "498f400e562a061863b233a9cdeb1b3f5a6557af196ef01e6683f6438503fb93",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -768,13 +768,13 @@
     },
     {
       "path": "psp/src/collide.c",
-      "sha256": "f158842a23e32d955e3a9be902e830a414946398efc9a0cda07d3901e1b8be0d",
+      "sha256": "12cb93be6226b56cbc162155183137cf27fe00c7204157802240ec0fa545cd25",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/collide.h",
-      "sha256": "75964b1d36fbb9be838411f0f10d6c78781c71e18ac34639bf4b4fb7b396a9f9",
+      "sha256": "085abaa7c218d1a0d075a12f396672ec0c0f864d4180a2d3a9b99b6a01b255af",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -904,7 +904,7 @@
     },
     {
       "path": "psp/src/diagnostics.h",
-      "sha256": "fc9b983d546b81e2928f6a21eedb415566904e45c4ea1a570089684e5080a52c",
+      "sha256": "a367dad4ab9d3ab117380d8ee9593d06db680119537f6aa20a698c461d002523",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1624,7 +1624,7 @@
       "path": "psp/src/fps_profile.c",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "4e70ac8925e42000a182df6665a87a15ae7f2ecb4d6e4692ab69643baef4b156"
+      "sha256": "555979ec22c3a91b02edf46629f9e710dd328435867d775db8d728d386afa2c3"
     },
     {
       "path": "psp/src/game_controls.h",
@@ -2167,7 +2167,7 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "8461a43790395ee8d6bd11f0571b5fa802add74bf7299d29b26572549f463a18",
+      "sha256": "2e82c71fc5dd378b127c9d40fc923878530d93d7ff36e6a580890cb02d36ad79",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2261,13 +2261,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "3c8e89a568334ce732bdcc104fa14bb7740d78dc66323359d6367f3304004a82",
+      "sha256": "06169f4416c71a2aa17f276d1109474afe6aeef04dfbc83023f07d5f5e60e372",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/grind_props.h",
-      "sha256": "f842524e1d459b2e1d580645b984cf72ecd6c342b38b826f59b85e77efa13277",
+      "sha256": "e0d910df238b04adfb648fb27bd5351a90986ec5617374b97943d9f927d7ed6f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2317,7 +2317,7 @@
       "path": "psp/src/grind_work.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "e445ac938bda1fc720289d9dea58c2868202cb38cf83723aff20ca95a9c5760e"
+      "sha256": "479409c7680c3082153f98d1d031fac014137e20745758cb1f80f6bef5de6dc3"
     },
     {
       "path": "psp/src/group_data.h",
@@ -3137,7 +3137,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "c735522b421bb20374beb7dd051366201c6417d7d4a94cd15d7e85bf86cea9f6",
+      "sha256": "3a6fbe142b65f8ee5ef9412221976feafec7f26571e32b63c166fb39e04c4e8b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3519,13 +3519,13 @@
     },
     {
       "path": "psp/src/ped_render_job.c",
-      "sha256": "cb09015d4b28464b951864e717f52a5cde584f3d82e341d2d65667feef823f70",
+      "sha256": "bb9a2daed288c8c99a9eaa7bf97f2675f0b0d48003c3d0ff12cef9fceaea3f49",
       "kind": "portable_implementation",
       "review": "Media Engine pedestrian transforms and graphics command generation."
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "sha256": "2ef194b784ce0dca1b31af56c0984e31a5793fba188a77cafe6ce669f8e182fe",
+      "sha256": "9cc13d41d769974d2fb87027230c7732a478cc3b180d3be6cb1f44241653d2ff",
       "kind": "portable_implementation",
       "review": "Runtime data structures for pedestrian draw jobs."
     },
@@ -3978,13 +3978,13 @@
     },
     {
       "path": "psp/src/portable_grind_convert.c",
-      "sha256": "a125d48f0c711be83c9861396c2b8139675f6bd9a59f0c0546afc5b865b70a4c",
+      "sha256": "f7e79b90bd890a0182f7605a700c6964e50ed39ffa91310347a501785ad8ef29",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_grind_convert.h",
-      "sha256": "84c27326fe0a297549b09a2985a5d53004157cdc3741576ffd2e0bad869ed141",
+      "sha256": "b49d7384ba597347f92d0d9ee43dc935d94a7b1513e88f113341e235ed604ce0",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4038,7 +4038,7 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "4c58b7e0442f9a5a2f564d97ccce352fcb2f35cb6d94a22e5b4567a76a7d8ece",
+      "sha256": "db66b4f93bfadc9b1fef48e7357806c0ffb107c8480cb1f68120a73eae2f3f92",
       "kind": "portable_implementation",
       "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4116,13 +4116,13 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "sha256": "fe27cafc9942e5d0556f5b07bd40ec946eebf8d28f73779e9cd837bd003b55cc",
+      "sha256": "55437cb10af809c0240f5de657c7a0ea65edd8d1ed48d0a58c67eefbe8524075",
       "kind": "portable_implementation",
       "review": "Bounded mesh/model/animation conversion using source-address/layout metadata and immutable-source key memoization. Reads geometry, keys, textures and matrices from user inputs. Edge ranking uses emitted float32 coordinates for cross-platform tessellation. All 351 JGC model outputs remain byte-identical; city output changes require separate catalog validation."
     },
     {
       "path": "psp/src/portable_models.h",
-      "sha256": "1a6e1dd07498d3c5526fc297555e70292efc215e6de62eef2ef90fb4bd84b8b0",
+      "sha256": "d3903dd6043fb03983fbe4f5d8ea7d6e0a1419431b24f5d6a4b6778b5cb041d1",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4614,7 +4614,7 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "sha256": "e36171209d5d697d602487dac6df2aae91c26c73197a16b3ed125bb4ffb0cf8f",
+      "sha256": "69632a61f623d6a62df88a41b98ed324fbf417a47911e29566d614f9cb588644",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files. Audited Kogane and Benten wire/pole families now apply source-record scale and Z/Y/X rotation, including distant draws. Geometry remains generated from the user disc; no coordinates or meshes are embedded."
     },
@@ -5266,13 +5266,13 @@
       "path": "psp/src/savings_probe.c",
       "kind": "portable_implementation",
       "review": "Focused paired hardware diagnostic adds original far-city submission reference, replacing the sign CPU reference trial without increasing test duration. No game payload.",
-      "sha256": "8976fa2e3cb81b7b350d484b67b7a82fad8fa71a2608257e0702ac8b738058c6"
+      "sha256": "94011710061c0e1c5cb47e0f7ff9ba1017d453a349ef8ab4cec50c5907ed516d"
     },
     {
       "path": "psp/src/savings_probe.h",
       "kind": "portable_implementation",
       "review": "Diagnostic-only far-city original-submission policy, retaining all previous enum values and normal simulation. No game payload.",
-      "sha256": "dc283cbc90a76f396bd7121191071fea85c769e474a47bc49140ffc33a0b08f0"
+      "sha256": "31b52204351a40b7e1fe2826b066ec99a443a2fc262ccf550eb4c8eaaa18b50a"
     },
     {
       "path": "psp/src/scene.c",
@@ -8322,13 +8322,13 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "bf4a195bdd4503df162bd53b2ecb209a9c8277be7a3deb85dd5a8d539a77a51a",
+      "sha256": "184aea5a7e80f1543f9f4496284117ae35ebc84c1d0342ea5c871af44b8c2c5c",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
     {
       "path": "psp/src/stage.h",
-      "sha256": "db2d28d9572ad437b1d9bc3342b53d52027d369d562d0a5f549db595b1af47a2",
+      "sha256": "9d9ba0f1b1b558b9588d3354991188869bf45716a381e3079903a2b08894dde5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8382,7 +8382,7 @@
     },
     {
       "path": "psp/src/stage_city_sampler.inc",
-      "sha256": "fe20672b872f068313a74d932e12047b581fd48179091a1fb2e9b00c14ff9404",
+      "sha256": "4490c2b806dba1b9bd2b0f9c711f258456fa710af2d071eb25e1e47947ade3c2",
       "kind": "portable_implementation",
       "review": "Builds a compact city sampler table at load time from UV bounds and verified bank identities. Contains no mesh or image payload."
     },
@@ -8396,7 +8396,7 @@
       "path": "psp/src/stage_command_chain.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "51a54bfc3605e7b94531bde11c61122f42aa472bd301e696efd6bce5a0513046"
+      "sha256": "c3debda53741c37b03f31c3556643626310b9ccb2ef8d83fc69bff4d54801d9f"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
@@ -8414,7 +8414,7 @@
       "path": "psp/src/stage_draw_list.inc",
       "kind": "portable_implementation",
       "review": "Joins compatible guard-safe Grind Square far-city opaque draws after current visibility admission; retains original clipping, ordering and fallback paths. No game payload.",
-      "sha256": "9cdbfc72dd2afdca3a0ccd5a558daafb6e3f0d22f8946fb0fb92253c24c3eb70"
+      "sha256": "cfb4ae0f6ec851f1ebfc1d543ceed4b8514f0d46e9247624b358a80b88375241"
     },
     {
       "path": "psp/src/stage_draw_planes.h",
@@ -8449,7 +8449,7 @@
     {
       "path": "psp/src/stage_far_batch.inc",
       "kind": "portable_implementation",
-      "sha256": "fede831102c215f00fa7a9012ae20f7329d2d1d6c53f5d172462cbe7ad501759",
+      "sha256": "7ccf4c262b44d45a94c0ef21d5021fc7a67eb22b9decc8a0ea8df842c9e37a5c",
       "review": "Consecutive same-material far-city indexed batching for Grind Square, with unchanged vertices and primitive order; bounded retained indices, fence-safe cache pressure and diagnostic reference fallback. No game payload."
     },
     {
@@ -8484,13 +8484,13 @@
     },
     {
       "path": "psp/src/stage_mips.inc",
-      "sha256": "835017aad65ad869cc062c67dbf7d5e2446344effea126b0ba34e91d5dd29a50",
+      "sha256": "d8d459847d2cc1df29c22ee24d37c87734a68dc867b6695e37e5863ed4654bc8",
       "kind": "portable_implementation",
-      "review": "Loads authored city mip levels. Generates five filtered levels for the Benten Cross Ball marquee from the palette and pixels in the prepared bank."
+      "review": "Loads authored city mip levels, binds stage-specific mip sampling and optional texture data, and prepares the Benten marquee chain from its bank."
     },
     {
       "path": "psp/src/stage_order.inc",
-      "sha256": "3a4eb267e0e6ac02be14c6bdedee2f589fe40c37bbced2040a85d19b7e544e34",
+      "sha256": "d5ddc02bf1b01d10a9549bd0f3295a22a32d4b8f51f09c38a1aa0417c9463f33",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8498,7 +8498,7 @@
       "path": "psp/src/stage_palette.inc",
       "kind": "portable_implementation",
       "review": "Lossless palette/index storage and PSP texture block layout; all image colours and mip pixels are read from user-prepared data.",
-      "sha256": "bae5c20af48b985b9d05a8aef571b750ce1c10edac4b6d3c83a7205fefdf8b3a"
+      "sha256": "50d1346d23d1f8a30ebdf5ce07472b8cb9873b3aff84c53667f8a27443088bfa"
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -8538,7 +8538,7 @@
     },
     {
       "path": "psp/src/stage_placed_draw.h",
-      "sha256": "31992fde942ed5cc9894ddd0b382e72bbcd4385dca918adf3fb45c5310ebe940",
+      "sha256": "87521a128c34dac8087fb5a25de94f64ec32f3f8a1bee124ff0f5f93be0cc4d9",
       "kind": "portable_implementation",
       "review": "Shared sampler-aware drawing interface for placed objects and animated stage lights."
     },
@@ -8646,7 +8646,7 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "sha256": "d96be0148d2cd874881fe9c7953dab0f1447654e5066d47f02ee3529fe077716",
+      "sha256": "7ee4a53bc5a77a4ea5e6e89852453a6bc6d0c46f200bf002e0ee49355c5c0773",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9285,6 +9285,174 @@
       "kind": "portable_implementation",
       "review": "Frame intervals for shadow refresh, worker timeout and maximum display age.",
       "sha256": "92bc65cc62750120a86a11833525afa87b1d4e8a0b046cff253571e18e50db6f"
+    },
+    {
+      "path": "psp/src/char_grind_me.inc",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "78877f6f674e03046a31b8a362fabdffeac9288d98760e49b84b12f6b5fe4068"
+    },
+    {
+      "path": "psp/src/char_material_codes.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "ddd1bc23b6c6bce994c6942ebe294534caf1f4788fbc30711e48395dc40752c8"
+    },
+    {
+      "path": "psp/src/grind_lift_bounds.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "ff98dc707003b9916f3ba344b4cc876c384b99fede0246def95b55c5903ef620"
+    },
+    {
+      "path": "psp/src/grind_light_depth.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "2850a1a6f4361b5a0b9227b58e54c54f7802ce8d5a5d64514ac6ac33ccd8c86d"
+    },
+    {
+      "path": "psp/src/grind_light_job.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "d90a9513737673822ed1e22e622aef2ae99f4236708c0ec414fe157ff998bfba"
+    },
+    {
+      "path": "psp/src/grind_light_job.inc",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "8147cdb428e017ad259f2fff64b8e96cd3e3637ca5493f6a0d22634e98841f8b"
+    },
+    {
+      "path": "psp/src/grind_piece_cache.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "d0b665fc28bb0438654ad41257c7f05357e62d70264942657aa235e8fbbb45e0"
+    },
+    {
+      "path": "psp/src/grind_render.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "55c8e3b199ba5537f32b00acd73d14989ccff7f573c3ce57af121a7659a1e559"
+    },
+    {
+      "path": "psp/src/grind_render_job.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "03f69c9618c9799084ee7813026be40493c34f3d8bea2ae923a90d1c354332c3"
+    },
+    {
+      "path": "psp/src/grind_render_job.inc",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "45434bc52b276d15916c7a216ee01d0621251890e6d442be9280a39bce1276d7"
+    },
+    {
+      "path": "psp/src/stage_clip_planes.h",
+      "kind": "portable_implementation",
+      "review": "Runtime rendering, scalar geometry preparation, visibility and bounded transport for Grind Square. Contains no extracted artwork or animation data.",
+      "sha256": "6dcaf668c1f9d27d9a7f8dcd1b80ba0ee2477f91ce514179b91a7db58b66b0bb"
+    },
+    {
+      "path": "psp/src/collision_gang_floor.h",
+      "kind": "portable_implementation",
+      "review": "Conservative bounds and source-order candidate reuse for gang terrain probes.",
+      "sha256": "1b5e6f01253f28f2bd9a905f96de7f9fff8a1510c09a5b4eaadfb9e5feae8238"
+    },
+    {
+      "path": "psp/src/grind_frame_cost.h",
+      "kind": "portable_implementation",
+      "review": "Frame-cost timing and reporting for Grind Square performance diagnostics.",
+      "sha256": "3cf4b18fa0415abb558bf1b7b754486f10c549de0444936bf5ff7470b6261c61"
+    },
+    {
+      "path": "psp/src/grind_frame_cost.inc",
+      "kind": "portable_implementation",
+      "review": "Frame-cost timing and reporting for Grind Square performance diagnostics.",
+      "sha256": "a3f7876de9625da5cdafbb7cf3180aa48e5f08bd3970746486e628cf41dc8da4"
+    },
+    {
+      "path": "psp/src/char_bind_bound.inc",
+      "kind": "portable_implementation",
+      "review": "Derives a conservative view bound for a model in its bind pose from its mesh and joint transforms at runtime.",
+      "sha256": "58fd30a7f1a33df06b1fda757333b6f379b23b67f185aaff0c8a0bf9b528cf3f"
+    },
+    {
+      "path": "psp/src/grind_tour.c",
+      "kind": "portable_implementation",
+      "review": "Fixed-view Grind Square benchmark using coordinates measured on a PSP, with labelled camera reconstructions and per-block timing totals.",
+      "sha256": "bb7ad340995b33c2999f3b76381737fbb4d75ac34f93717b83b8f64b7b8a3283"
+    },
+    {
+      "path": "psp/src/grind_tour.h",
+      "kind": "portable_implementation",
+      "review": "Fixed-view Grind Square benchmark using coordinates measured on a PSP, with labelled camera reconstructions and per-block timing totals.",
+      "sha256": "7af33d36e57c8d41c3a54e59bd5333ceaa3072500c6bf615ace279f7a4e9c960"
+    },
+    {
+      "path": "psp/src/grind_tour_filter.h",
+      "kind": "portable_implementation",
+      "review": "Modes for diagnostic filtering of admitted far city materials.",
+      "sha256": "5d5b55d15e1e6320d6af8362bed40c0a5783a3260a9439559a31fbc7ad34174e"
+    },
+    {
+      "path": "psp/src/grind_texture_lod.h",
+      "kind": "portable_implementation",
+      "review": "Maps the reference mip distance to the PSP screen height and specifies projected detail for small actors.",
+      "sha256": "94149cf1820b2950f6998426f890219d6f6d2094f5af8132a556bc82927943ab"
+    },
+    {
+      "path": "psp/src/indexed_art_mips.h",
+      "kind": "portable_implementation",
+      "review": "Palette-aware filtering and nearest-color lookup for smaller indexed artwork. Used during stage load and optional authored-level conversion.",
+      "sha256": "d6e6acab5a25d93aa65d72395904e8433e9efa68af53fa1c93ed06edbbb9d7cf"
+    },
+    {
+      "path": "psp/src/stage_grind_ad_mips.inc",
+      "kind": "portable_implementation",
+      "review": "Creates additional indexed mip images for verified Grind Square materials from their existing base palette. Authored stage mipmaps have priority.",
+      "sha256": "ad07d023b8367cb9dbdf533aeded67f9c65c881be7aad232e0e4309b436b1984"
+    },
+    {
+      "path": "psp/src/grind_ad_mips.inc",
+      "kind": "portable_implementation",
+      "review": "Prepares generated sign levels and loads validated lower actor texture levels from a disc-derived cache.",
+      "sha256": "03018b7e22ec0cee9fab70d87eb9585eee173074f4e24364954f2f66ee1f6488"
+    },
+    {
+      "path": "psp/src/grind_light_centers.h",
+      "kind": "portable_implementation",
+      "review": "Cache header, integrity check and geometry identity for lamp centers derived by the converter from the supplied disc.",
+      "sha256": "780443a0e11cd4d6af95329d4e86ccb86c3bbf7f9ea144c017249af0c6d613db"
+    },
+    {
+      "path": "psp/src/grind_source_mips.h",
+      "kind": "portable_implementation",
+      "review": "Validates optional texture-level records by base-palette and pixel hashes, dimensions and lower-level checksum before runtime binding.",
+      "sha256": "a2b11e7868efc66683474d0e8eab2f558c32aff88b37120c3621f5ff4d07032a"
+    },
+    {
+      "path": "psp/src/portable_grind_mips.inc",
+      "kind": "portable_implementation",
+      "review": "Reads original VQ lower images from the supplied disc, maps them into the verified installed palette and writes a checksummed cache. Contains source selectors and file-format rules.",
+      "sha256": "bce2d6bddad00f34d95e50b1c9358797b7cbe080d435703c3ac335ebced89d44"
+    },
+    {
+      "path": "psp/src/set_object_render.h",
+      "kind": "portable_implementation",
+      "review": "Camera range, forward-facing and frustum checks for placed objects and independently visible Grind Square lights.",
+      "sha256": "acbbf8d220aaaa5c1dff4c0d4a5a08115daa8fe6a27ad1536ef38076c3d8d5ec"
+    },
+    {
+      "path": "psp/src/grind_city_address.h",
+      "kind": "portable_implementation",
+      "review": "Layout and integrity checks for the optional, original-disc-derived per-city-batch sampler records.",
+      "sha256": "4b894c5b26613cafd65ca8351f2fc545217b8e7378a54b3c0ca582a78be994e0"
+    },
+    {
+      "path": "psp/src/stage_grind_address.inc",
+      "kind": "portable_implementation",
+      "review": "Applies disc-derived per-batch wrapping, normalizes texture coordinates, and folds single-tile mirror coordinates when loading the level.",
+      "sha256": "f686e51b117a542f6794b709637e817b85ae407b11859a563c9f3f59dc949111"
     }
   ]
 }

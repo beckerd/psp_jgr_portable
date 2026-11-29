@@ -1,4 +1,5 @@
 #include "fps_profile.h"
+#include "grind_frame_cost.h"
 #include <string.h>
 #include "ge_schedule_probe.h"
 #include "savings_probe.h"
@@ -23,6 +24,9 @@ typedef struct {
     unsigned traffic_wait_us,traffic_jobs,traffic_fallbacks,traffic_detail_fallbacks,traffic_late,traffic_prefetched,traffic_invalidated;
     FpsProfileScene scene;
 } FpsProfileFrame;
+#if JGR_GRIND_FRAME_COST
+#include "grind_frame_cost.inc"
+#endif
 #include "grind_work.inc"
 static struct {
     FpsProfileTotal total[FPS_PROFILE_STAGES];
@@ -90,6 +94,10 @@ int fps_profile_city_sample_slow(unsigned index,FpsCitySample *out)
     *out=city_samples.slow[index];return 1;
 }
 #endif
+#if JGR_GRIND_FRAME_COST
+void frame_cost_shadow_end(unsigned phase,unsigned start)
+{interval_cost.shadow[phase]+=sceKernelGetSystemTimeLow()-start;}
+#endif
 static void seal(void)
 {
     if(!profile.current.total.frames)return;
@@ -107,7 +115,7 @@ static void seal(void)
 }
 void fps_profile_break(void)
 {
-    grind_work_seal();seal();profile.previous_stage=0;
+    frame_cost_break();grind_work_seal();seal();profile.previous_stage=0;
     profile.frame=profile.pending=(FpsProfileFrame){0};
     profile.phase_active=0;
     profile.player_epoch++;
@@ -131,6 +139,9 @@ int fps_profile_player_detail_active(unsigned detail)
 static void player_account(uint32_t now)
 {
     profile.frame.player_us[profile.player_phase]+=now-profile.player_time;
+#if JGR_GRIND_FRAME_COST
+    interval_cost.player[profile.player_phase]+=now-profile.player_time;
+#endif
     if(fps_profile_player_detail_active(profile.player_detail))
         profile.frame.player_detail_us[profile.player_detail]+=now-profile.player_time;
     profile.player_time=now;
@@ -139,6 +150,10 @@ static void phase_account(uint32_t now)
 {
     unsigned elapsed=now-profile.phase_time;
     profile.frame.cpu_us[profile.phase]+=elapsed;
+#if JGR_GRIND_FRAME_COST
+    interval_cost.cpu[profile.phase]+=elapsed;
+    if(profile.phase==FPS_CPU_DRAW+GFX_PROPS)interval_cost.props[profile.prop_phase]+=elapsed;
+#endif
     if(profile.phase==FPS_CPU_DRAW+GFX_PROPS)
         profile.frame.prop_us[profile.prop_phase]+=elapsed;
     if(fps_profile_render_detail_active(profile.render_detail))
@@ -306,7 +321,19 @@ void fps_profile_present(uint32_t now,unsigned ge,unsigned vblank)
 {
     const FpsProfileFrame *f=&profile.pending;
     unsigned elapsed=now-profile.previous_time;
-    grind_work_present(f,f->stage==profile.previous_stage ? elapsed:0,ge,savings_probe_owns_frame(f->scene.frame));
+#if JGR_GRIND_FRAME_COST
+    /* Resource growth can force an early fence inside a logic phase. Split the
+       open timer at that fence and resume it after presentation. */
+    if(profile.phase_active){
+        unsigned before_fence=now-ge-vblank;
+        if(fps_profile_player_active()){player_account(before_fence);profile.player_time=now;}
+        phase_account(before_fence);profile.phase_time=now;
+    }
+#endif
+    grind_work_present(f,f->stage==profile.previous_stage ? elapsed:0,ge,vblank,savings_probe_owns_frame(f->scene.frame));
+#if JGR_GRIND_FRAME_COST
+    frame_cost_boundary();
+#endif
     if(f->stage && f->stage==profile.previous_stage && elapsed) {
 #if JGR_SAVINGS_PROBE
         if(savings_probe_owns_frame(f->scene.frame)) {

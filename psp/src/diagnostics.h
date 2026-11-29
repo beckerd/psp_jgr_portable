@@ -46,6 +46,12 @@
 #ifndef JGR_SAVINGS_PROBE
 #define JGR_SAVINGS_PROBE 0
 #endif
+#ifndef JGR_GRIND_FRAME_COST
+#define JGR_GRIND_FRAME_COST 0
+#endif
+#if JGR_GRIND_FRAME_COST && (!JGR_FPS_LOGGING || !JGR_GRIND_FOCUS || JGR_SAVINGS_PROBE)
+#error "Grind frame costs require normal gameplay with FPS and gang scopes"
+#endif
 #ifndef JGR_GRIND_PROBE
 #define JGR_GRIND_PROBE 0
 #endif

@@ -22,6 +22,7 @@ void col_predicate_profile(unsigned out[2])
 #include "portable_native_body.h"
 #endif
 #include "collision_reuse.h"
+static void foot_regions_forget(const Collision *world);
 #ifndef COL_BODY_CACHE_SIZE
 #define COL_BODY_CACHE_SIZE 256
 #endif
@@ -42,7 +43,7 @@ typedef struct {
 } ColGeometry;
 static ColGeometry geometry_cache[COL_GEOMETRY_CACHE_SIZE];
 static void geometry_forget(const Collision *c)
-{reuse_forget(c);for(unsigned i=0;i<COL_GEOMETRY_CACHE_SIZE;i++)if(geometry_cache[i].world==c)geometry_cache[i].world=NULL;}
+{foot_regions_forget(c);reuse_forget(c);for(unsigned i=0;i<COL_GEOMETRY_CACHE_SIZE;i++)if(geometry_cache[i].world==c)geometry_cache[i].world=NULL;}
 static ColGeometry *geometry_entry(const Collision *c,const ColTri *t)
 {
     unsigned slot=(((uintptr_t)t>>2)^((uintptr_t)c>>4))&(COL_GEOMETRY_CACHE_SIZE-1);
@@ -51,7 +52,7 @@ static ColGeometry *geometry_entry(const Collision *c,const ColTri *t)
     return g;
 }
 #else
-static void geometry_forget(const Collision *c){reuse_forget(c);}
+static void geometry_forget(const Collision *c){foot_regions_forget(c);reuse_forget(c);}
 #endif
 static ColProfile collision_profile;
 static int candidate_overflow_enabled=1;
@@ -309,6 +310,7 @@ static int read_exact(SceUID fd, void *dst, int size)
 }
 
 #include "collision_source.h"
+#include "collision_gang_floor.h"
 static int build_grid(Collision *c)
 {
     world_grid_disable(c);
@@ -482,7 +484,7 @@ void col_parked_resident(Collision *c,int first,int count,int resident)
        immutable world, including when the latter has a logical-ID map. */
     ColTri *tri=c->tri+(c->alias ? c->nbase_geom+(first-c->nbase):first);
     for(int i=0;i<count;i++)tri[i].src=resident ? 4:COL_PARKED_ABSENT;
-    reuse_forget(c);
+    foot_regions_forget(c);reuse_forget(c);
 }
 int col_add(Collision *c,const ColTri *t,int n)
 {int err=col_append(c,t,n);return err ? err:col_rebuild(c);}
@@ -852,7 +854,7 @@ int col_set_world_indexed_stable(Collision *c,const ColWorldIndexedPart *parts,u
 void col_free(Collision *c) { source_free(c->source);items_free(c->items);geometry_forget(c);world_grid_release(c);world_indexed_release(c);if (c->cellidx) free(c->cellidx); if (c->cellstart) free(c->cellstart); if (c->base) free(c->base); if (c->tri) free(c->tri);free(c->alias);free(c->surfaces);memset(c, 0, sizeof *c); }
 
 static int probe_filtered(const Collision *c, const float *p0, const float *p1, unsigned mask,
-                          ColAccept accept, const void *context, ColHit *hit,int any_hit)
+                          ColAccept accept, const void *context, ColHit *hit,int any_hit,int gang_floor)
 {
     SourceProbe query;
     if (!c || (!hit && !any_hit) || !source_probe_setup(&query,p0,p1)) return 0;
@@ -878,12 +880,13 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
        tolerance. It also avoids software FIPR/FMAs on every grid candidate. */
     float low[3],high[3];
     for(int k=0;k<3;k++){low[k]=floorf(fminf(p0[k],p1[k]));high[k]=ceilf(fmaxf(p0[k],p1[k]));}
-    float xa = p0[0] < p1[0] ? p0[0] : p1[0], xb = p0[0] < p1[0] ? p1[0] : p0[0];
-    float za = p0[2] < p1[2] ? p0[2] : p1[2], zb = p0[2] < p1[2] ? p1[2] : p0[2];
+    ColWalk walk;const ColFootRegion *region=gang_floor ? foot_region(c,mask,low,high,&walk):NULL;
     int cx0=0,cx1=-1,cz0=0,cz1=-1;
-    if(c->tri && (world_grid_active(c) || (c->cellstart && c->cellidx)) && c->gw>0 && c->gh>0 && c->cell>0.f) {
+    if(!region && c->tri && (world_grid_active(c) || (c->cellstart && c->cellidx)) && c->gw>0 && c->gh>0 && c->cell>0.f) {
         /* Clamp before conversion: finite but distant queries must not
            overflow float-to-int, nor suppress a separate moving surface. */
+        float xa=fminf(p0[0],p1[0]),xb=fmaxf(p0[0],p1[0]);
+        float za=fminf(p0[2],p1[2]),zb=fmaxf(p0[2],p1[2]);
         int x0=collision_grid_cell(xa,c->x0,c->cell,c->gw),x1=collision_grid_cell(xb,c->x0,c->cell,c->gw);
         int z0=collision_grid_cell(za,c->z0,c->cell,c->gh),z1=collision_grid_cell(zb,c->z0,c->cell,c->gh);
         if(x1>=0 && z1>=0 && x0<c->gw && z0<c->gh) {
@@ -906,14 +909,30 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
     const ColTri *probe_keys[64]={0};
     SourceProbeHit probe_hits[64];unsigned char probe_found[64];
 #endif
-    ColWalk walk;source_walk_begin(&walk,c,low,high,query.center,p0,p1,mask?mask:65535,cx0,cx1,cz0,cz1);
-    if(c->source)walk.subpatches=c->source->subpatches;
-    walk.sub_low=low;walk.sub_high=high;
-    release_report_query_candidates(walk.candidate_active ? RELEASE_QUERY_CACHED_SOURCE:
-        c->source && !walk.source_done ? RELEASE_QUERY_STREAMING_SOURCE:RELEASE_QUERY_GRID_ONLY,
-        walk.candidate_count);
+    if(!region){
+        source_walk_begin(&walk,c,low,high,query.center,p0,p1,mask?mask:65535,cx0,cx1,cz0,cz1);
+        if(c->source)walk.subpatches=c->source->subpatches;
+        walk.sub_low=low;walk.sub_high=high;
+        release_report_query_candidates(walk.candidate_active ? RELEASE_QUERY_CACHED_SOURCE:
+            c->source && !walk.source_done ? RELEASE_QUERY_STREAMING_SOURCE:RELEASE_QUERY_GRID_ONLY,
+            walk.candidate_count);
+    }else{
+        walk.item_profile=NULL;
+        release_report_query_candidates(RELEASE_QUERY_CACHED_SOURCE,region->count);
+    }
+    unsigned cursor=0;const ColEntry *last_entry=NULL;int visible=1;
     int i;
-    while((i=source_walk_next(&walk))>=0) {
+    for(;;) {
+            if(region){
+                if(cursor==region->count)break;
+                const ColFootCandidate *candidate=region->candidates+cursor++;
+                if(candidate->entry && candidate->entry!=last_entry){
+                    last_entry=candidate->entry;
+                    visible=foot_source_visible(c->source,last_entry,&query,low,high);
+                }
+                if(candidate->entry && !visible)continue;
+                i=candidate->id;
+            }else if((i=source_walk_next(&walk))<0)break;
             const ColTri *t = static_triangle(c,i);
             if (mask && !(t->mask & mask)) continue;
 #ifndef JGR_NO_QUERY_CACHE
@@ -922,12 +941,7 @@ static int probe_filtered(const Collision *c, const float *p0, const float *p1, 
                 collision_profile.ray_reject_reuse++;continue;
             }
 #endif
-            int outside=0;
-            for(int axis=0;axis<3;axis++) {
-                if(t->v[axis]<low[axis] && t->v[axis+3]<low[axis] && t->v[axis+6]<low[axis]){outside=1;break;}
-                if(t->v[axis]>high[axis] && t->v[axis+3]>high[axis] && t->v[axis+6]>high[axis]){outside=1;break;}
-            }
-            if(outside) {
+            if(triangle_outside_ray_box(t,low,high)) {
 #ifndef JGR_NO_QUERY_CACHE
                 if(physical<reject_count)rejected.bits[physical>>5]|=1u<<(physical&31);
 #endif
@@ -1002,12 +1016,12 @@ moving_surfaces:
     return 1;
 }
 static int probe_query(const Collision *c,const float *p0,const float *p1,unsigned mask,
-                       ColAccept accept,const void *context,ColHit *hit,int any_hit)
+                       ColAccept accept,const void *context,ColHit *hit,int any_hit,int gang_floor)
 {
     unsigned report=release_report_query_begin(RELEASE_QUERY_RAY,c,mask,1);
     unsigned start=collision_clock();
     CollisionMathState math;collision_math_begin(&math);
-    int result=probe_filtered(c,p0,p1,mask,accept,context,hit,any_hit);
+    int result=probe_filtered(c,p0,p1,mask,accept,context,hit,any_hit,gang_floor);
     collision_math_end(&math);
     collision_profile.ray_us+=collision_clock()-start;collision_profile.ray_queries++;
     release_report_query_end(report,result);
@@ -1015,13 +1029,15 @@ static int probe_query(const Collision *c,const float *p0,const float *p1,unsign
 }
 int col_probe_filtered(const Collision *c,const float *p0,const float *p1,unsigned mask,
                        ColAccept accept,const void *context,ColHit *hit)
-{return probe_query(c,p0,p1,mask,accept,context,hit,0);}
+{return probe_query(c,p0,p1,mask,accept,context,hit,0,0);}
 int col_probe(const Collision *c, const float *p0, const float *p1, unsigned mask, ColHit *hit)
 {
     return col_probe_filtered(c, p0, p1, mask, 0, 0, hit);
 }
+int col_probe_gang_floor(const Collision *c,const float *a,const float *b,unsigned mask,ColHit *hit)
+{return probe_query(c,a,b,mask,NULL,NULL,hit,0,1);}
 int col_probe_any(const Collision *c,const float *p0,const float *p1,unsigned mask)
-{return probe_query(c,p0,p1,mask,NULL,NULL,NULL,1);}
+{return probe_query(c,p0,p1,mask,NULL,NULL,NULL,1,0);}
 typedef struct {
     const Collision *world;float start[3],delta[3];ColRenderOcclusionStats stats;
 } ColRenderRay;

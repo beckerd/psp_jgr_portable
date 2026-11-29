@@ -192,14 +192,97 @@ static void complete_chain_sampler(void)
     }
     stage_mip_forget(&stage);
 }
+/* City ads and the independent parked taxi coexist in a live mission. Load
+   each bank through the real entry point, then sample in alternating order. */
+static void grind_advertisements(const char *city,const char *traffic)
+{
+    static const unsigned char expected[130]={
+        [10]=1,[12]=1,[13]=1,[16]=2,[19]=2,[35]=1,[36]=1,[45]=1,
+        [55]=1,[64]=2,[68]=1,[69]=3,[84]=2,[94]=2,
+        [0]=2,[11]=2,[17]=1,[21]=1,[22]=1,[23]=1,[30]=1,[32]=1,[39]=2,
+        [41]=2,[44]=2,[47]=2,[51]=1,[57]=1,[99]=2,[101]=2
+    };
+    unsigned base_bytes;
+    unsigned char *raw=file_bytes(city,&base_bytes);
+    const JgsHeader *header=(const void *)raw;
+    unsigned key=stage_mip_hash(raw,header->off_vert);
+    if(key!=0xb5fff677u && key!=0xbcc41b89u){free(raw);return;}
+    for(int pinned=0;pinned<=1;pinned++){
+        Stage s={0},t={0};
+        void *vram=pinned ? memalign(64,704512):NULL;
+        assert(!stage_load_city_vram(&s,city,vram,pinned ? 704512:0));
+        assert(!stage_load(&t,traffic));
+        assert(stage_mips.owner==&s && stage_mips.ad_lower && grind_taxi_mips.owner==&t);
+        unsigned count=stage_mips.count,bytes=stage_mips.bytes,total=0,targets=0;
+        stage_prepare_grind_ads(&s);stage_prepare_grind_ads(&t);
+        assert(count==stage_mips.count && bytes==stage_mips.bytes);
+        stage_palette_prepare(&s);stage_texture_state();
+        for(unsigned tex=0;tex<s.h->n_tex;tex++){
+            const JgsTex *tx=s.tex+tex;
+            unsigned slot=stage_mip_slot(&s,tex),levels=tex<130 ? expected[tex]:0;
+            if(!levels){
+                if(s.texture_layout && s.texture_layout[tex].levels)assert(slot && slot<=132);
+                else assert(!slot);
+                continue;
+            }
+            assert(slot>132);targets++;
+            bind_tex(&s,tex);
+            int t4=s.texture_layout && s.texture_layout[tex].packed4==1;
+            assert(gu.maxmips==(int)levels && gu.texmode==(t4 ? GU_PSM_T4:GU_PSM_T8));
+            assert(gu.levelbias==GRIND_MIP_BIAS && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+            compare_image(raw+tx->off_pix,raw+tx->off_clut,gu.texture,gu_clut,tx->w,tx->h,t4);
+            const unsigned char *lower=stage_mips.lower[slot-1],*previous=gu.texture;
+            IndexedArtPalette map;indexed_art_palette(&map,gu_clut,gu_clut_blocks*8);
+            for(unsigned level=1;level<=levels;level++){
+                unsigned size=tx->w>>level,n=stage_texture_image_bytes(size,size,t4);
+                unsigned stride=stage_texture_stride(size,t4),prev_stride=stage_texture_stride(size*2,t4);
+                assert(gu.miptexture[level]==lower && gu.mipwidth[level]==size &&
+                       gu.mipheight[level]==size && gu.mipstride[level]==stride);
+                unsigned char *src=linear(previous,size*2,size*2,t4),*dst=linear(lower,size,size,t4);
+                for(unsigned y=0;y<size;y++)for(unsigned x=0;x<size;x++){
+                    const unsigned char *row=src+2*y*prev_stride+2*x;
+                    unsigned value=dst[y*stride+x];
+                    assert(value<gu_clut_blocks*8);
+                    assert(!memcmp(gu_clut+4*value,gu_clut+4*indexed_art_average(
+                        &map,row[0],row[1],row[prev_stride],row[prev_stride+1]),4));
+                }
+                free(src);free(dst);previous=lower;lower+=n;total+=n;
+            }
+        }
+        /* Only the standalone printed roof panel gets a mip. Adjacent car
+           body materials restore the normal base-only filter in the same draw. */
+        stage_palette_prepare(&t);
+        bind_tex(&t,5);
+        assert(gu.maxmips==3 && gu.texmode==GU_PSM_T8 && gu.miptexture[1]==grind_taxi_mips.lower);
+        assert(gu.mipwidth[3]==16 && gu.levelbias==-1.25f);
+        assert(gu.texture==texture_address(&t,t.tex+5,t.tex[5].off_pix));
+        for(unsigned k=0;k<5376;k++)assert(grind_taxi_mips.lower[k]<gu_clut_blocks*8);
+        bind_tex(&t,4);assert(!gu.maxmips && gu.minfilter==GU_LINEAR);
+        StageObjectBatch scope;
+        stage_object_batch_begin(&scope,&t);stage_draw_placed_object(&t,&scope,8,NULL,-1,0.f);
+        stage_object_batch_end(&scope);assert(!grind_taxi_mips.biased && gu.levelbias==0.f);
+        stage_draw_placed_object(&t,NULL,8,NULL,-1,0.f);
+        assert(!grind_taxi_mips.biased && gu.levelbias==0.f);
+        bind_tex(&s,69);assert(gu.maxmips==3 && gu.miptexture[1]!=grind_taxi_mips.lower);
+        stage_set_mipmaps(0);bind_tex(&t,5);assert(!gu.maxmips);
+        bind_tex(&s,69);assert(!gu.maxmips);stage_set_mipmaps(1);
+        assert(targets==30 && total==(s.texture_layout ? 129280u:134400u));
+        printf("Grind advertisements city=%u lower_bytes=%u taxi_lower_bytes=5376 pinned=%d\n",targets,total,pinned);
+        if(pinned){stage_free(&s);bind_tex(&t,5);assert(gu.maxmips==3);stage_free(&t);}
+        else {stage_free(&t);bind_tex(&s,69);assert(gu.maxmips==3);stage_free(&s);}
+        assert(!stage_mips.owner && !grind_taxi_mips.owner);
+        free(vram);
+    }
+    free(raw);
+}
 int main(int argc,char **argv)
 {
-    assert(argc==6);malformed_and_wide_directory();malformed_prepared_directory();complete_chain_sampler();
+    assert(argc==7);malformed_and_wide_directory();malformed_prepared_directory();complete_chain_sampler();
     unsigned char standard[2][STAGE_TEXTURE_CACHE_SLOTS]={0};
-    for(unsigned pass=0;pass<5;pass++)for(int arg=1;arg<argc;arg++) {
-        /* Normal and tutorial at hardware capacity, plus a constrained tutorial.
-           The second city also checks that only known Shibuya gets the profile. */
-        if(pass>=2 && arg>2)continue;
+    for(unsigned pass=0;pass<5;pass++)for(int arg=1;arg<=5;arg++) {
+        /* At the hardware budget, check Grind Square's window and compare
+           the normal and tutorial selections for Shibuya and a control city. */
+        if(pass>=2 && arg>2 && !(pass==2 && arg==5))continue;
         int tutorial=pass>=3;
         unsigned size,msize;unsigned char *raw=file_bytes(argv[arg],&size);JgsHeader *h=(void *)raw;
         char path[1024];strcpy(path,argv[arg]);strcpy(strrchr(path,'.'),".jgm");unsigned char *m=file_bytes(path,&msize);unsigned *mh=(void *)m;
@@ -209,11 +292,11 @@ int main(int argc,char **argv)
         int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
         assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,tutorial},argv[arg]));sceIoClose(fd);
         assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
-        assert(stage_mips.grind_window_bank==(mh[1]==0xb5fff677u || mh[1]==0xbcc41b89u));
+        assert(stage_mips.grind_bank==(mh[1]==0xb5fff677u || mh[1]==0xbcc41b89u));
         stage_texture_state();
         stage_palette_prepare(&s);unsigned resident=0,packed=0;
         assert(texture_bytes<=capacity);
-        if(pass==2 || pass==3) {
+        if((pass==2 || pass==3) && arg<=2) {
             assert(h->n_tex<=STAGE_TEXTURE_CACHE_SLOTS);
             for(unsigned t=0;t<h->n_tex;t++) {
                 int pinned=texture_pixels[t]!=NULL;
@@ -237,8 +320,17 @@ int main(int argc,char **argv)
             }else compare_image(raw+t->off_pix,raw+t->off_clut,texture_address(&s,t,t->off_pix),clut,t->w,t->h,p->packed4);
             bind_tex(&s,(int)i);assert(gu.texmode==(p->packed4==2 ? GU_PSM_8888:p->packed4==1 ? GU_PSM_T4:GU_PSM_T8));assert(gu.maxmips==(slot ? p->levels:0));
             assert(gu.texture==texture_address(&s,t,t->off_pix));assert(gu.texstride==(int)texture_stride(&s,i));
+            if(mh[1]==0xbcc41b89u && capacity==704512 && (i==36 || i==39)) {
+                /* Verify the GE's actual palette and image addresses for the
+                   Grind Square residency swap at the hardware budget. */
+                int palette_in_vram=(uintptr_t)gu_clut-(uintptr_t)vram<capacity;
+                int image_in_vram=(uintptr_t)gu.texture-(uintptr_t)vram<capacity;
+                assert(palette_in_vram==(i==39) && image_in_vram==(i==39));
+                if(i==39)assert(gu.texmode==GU_PSM_T8 && gu.maxmips==0 && gu.minfilter==GU_LINEAR);
+            }
             if(slot) {
-                assert(gu.levelbias==(stage_mips.grind_window_bank && i==52 ? -.8125f:0.f));
+                float expected_bias=stage_mips.grind_bank ? -.8125f:0.f;
+                assert(gu.levelbias==expected_bias);
                 const StageMipRecord *r=(const void *)(m+mh[5]+32*(slot-1));assert(r->texture==i);
                 unsigned offset=p->palette_bytes+stage_texture_image_bytes(t->w,t->h,p->packed4);
                 for(unsigned l=1;l<=p->levels;l++) {
@@ -258,5 +350,6 @@ int main(int argc,char **argv)
         forget_textures(&s);release_stage_data(&s);assert(!stage_mips.owner && !s.texture_layout);free(vram);free(m);free(raw);
     }
     benten_awning(argv[3]);
+    grind_advertisements(argv[5],argv[6]);
     puts("authored city mip checks passed");return 0;
 }

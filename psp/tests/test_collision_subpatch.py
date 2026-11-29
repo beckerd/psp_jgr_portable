@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CollisionSubpatchTests(unittest.TestCase):
-    def run_fixture(self, extra_flags=()):
+    def run_fixture(self, extra_flags=(), fixture='collision_subpatch'):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:
             self.skipTest('Set JGR_TEST_ASSETS to prepared city collision banks')
@@ -22,7 +22,7 @@ class CollisionSubpatchTests(unittest.TestCase):
                    '-DJGR_DIAGNOSTICS=0', '-Ipsp/src', '-Ipsp/tests/render_stubs', '-Ipsp/tests/stubs',
                    '-include', 'psp/tests/host_hud_tables.h',
                    '-DSOURCE_DATA_POINTER_ADDRESS(p)=((uintptr_t)(p)&0x3fffffffu)', *extra_flags,
-                   'psp/tests/collision_subpatch.c',
+                   f'psp/tests/{fixture}.c',
                    '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections',
                    '-lm', '-o', str(exe)]
             subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True, text=True)
@@ -37,6 +37,9 @@ class CollisionSubpatchTests(unittest.TestCase):
 
     def test_compiled_out_fallback(self):
         self.run_fixture(('-DJGR_NO_SOURCE_SUBPATCH=1',))
+
+    def test_moving_gang_floor_queries(self):
+        self.run_fixture(fixture='gang_floor')
 
 
 if __name__ == '__main__':

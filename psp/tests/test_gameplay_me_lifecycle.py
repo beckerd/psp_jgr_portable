@@ -9,8 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'psp/src/main.c').read_text()
 
 
-def function(name):
-    start = re.search(r'static void ' + name + r'\([^;{}]*\)\n\{', SOURCE).start()
+def block(start):
     brace = SOURCE.index('{', start)
     depth = 1
     end = brace + 1
@@ -18,6 +17,9 @@ def function(name):
         depth += (SOURCE[end] == '{') - (SOURCE[end] == '}')
         end += 1
     return SOURCE[start:end]
+
+def function(name):
+    return block(re.search(r'static void ' + name + r'\([^;{}]*\)\n\{', SOURCE).start())
 
 
 class GameplayMeLifecycleTests(unittest.TestCase):
@@ -28,10 +30,13 @@ class GameplayMeLifecycleTests(unittest.TestCase):
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "heap_budget.h"
 #define JGR_LEVEL_SHADOWS 1
 typedef struct {const char *name;} Record;
+typedef struct {unsigned bytes;} GrindProps;
 typedef struct {
-    int me_visual_enabled, me_visual_prepared, campaign_error, result_scene;
+    int me_visual_enabled, me_visual_prepared, me_scene_grind_attempted, campaign_error, result_scene;
+    GrindProps *grind_props;
     struct {int phase;} ms;
     int scene,shadows;
     const Record *mrec;
@@ -40,6 +45,9 @@ static int loading_active, required_ready, allocation_fails;
 static unsigned heap, attempts, budget, logs, poses, closed, pose_closed;
 static unsigned resident_bytes;
 static unsigned shadow_reserves,shadow_trims;
+static unsigned uncommitted,grind_attempts,grind_cancels,grind_budget;
+static int valid_budget=1;
+static int grind_allocation_fails;
 static void shadow_frame_reserve(int *owner)
 {
     assert(required_ready && !*owner && heap>=169664);
@@ -48,6 +56,19 @@ static void shadow_frame_reserve(int *owner)
 static void shadow_frame_trim(int *owner){*owner=0;shadow_trims++;}
 static int sceneplay_resident(const int *s){return *s;}
 static struct Heap {int fordblks;} mallinfo(void){return (struct Heap){(int)heap};}
+HeapBudget heap_budget_read(unsigned available)
+{return (HeapBudget){.valid=valid_budget,.uncommitted=uncommitted,.available=available+uncommitted};}
+static void grind_props_me_open(GrindProps *g,unsigned bytes)
+{
+    if(!g || g->bytes)return;
+    grind_attempts++;grind_budget=bytes;
+    assert(bytes<=272u*1024u && bytes<=heap+uncommitted);
+    if(grind_allocation_fails || !bytes)return;
+    g->bytes=bytes;
+    if(bytes>heap){uncommitted-=bytes-heap;heap=0;}else heap-=bytes;
+}
+static void grind_props_me_cancel(GrindProps *g){if(g->bytes)grind_cancels++;}
+static void grind_props_me_close(GrindProps *g){if(g){heap+=g->bytes;g->bytes=0;}}
 static void chars_pose_async_open(void)
 {assert(required_ready);assert(heap>=24528);heap-=24528;poses++;}
 static unsigned chars_me_pipeline_open(unsigned bytes)
@@ -111,17 +132,68 @@ int main(void)
     level_prepare_visual_pipeline(&level);assert(shadow_reserves==1);
     level_retire_visual_pipeline(&level);
     assert(!level.shadows && shadow_trims==4);
+
+    /* Hardware run 004 starts showing the Grind intro with 145,848 free
+       in malloc and a further 4,685,824 bytes in its reserved PSP heap. */
+    const Record square={"S6M01"};
+    GrindProps grind={0};
+    level=(Level){.me_visual_enabled=1,.scene=1,.mrec=&square,.grind_props=&grind};
+    heap=145848;uncommitted=4685824;required_ready=0;loading_active=1;
+    level_prepare_scene_scenery(&level);
+    assert(!grind_attempts);
+    loading_active=0;
+    for(int i=0;i<471;i++){
+        level_prepare_scene_scenery(&level);
+        level_prepare_visual_pipeline(&level);
+    }
+    assert(grind_attempts==1 && grind.bytes==272u*1024u);
+    assert(!level.me_visual_prepared && attempts==4);
+
+    /* Gameplay owns its required banks before opening the crowd worker.
+       A scene arena survives this handoff without a second allocation. */
+    level.scene=0;required_ready=1;heap=764648;
+    level_prepare_scene_scenery(&level);
+    level_prepare_visual_pipeline(&level);
+    assert(grind_attempts==1 && grind.bytes && attempts==5);
+    level_retire_visual_pipeline(&level);
+    assert(!grind.bytes && grind_cancels==1);
+
+    /* A declined scene allocation gets a fresh chance when gameplay
+       starts. The scene render loop must never spin on malloc failure. */
+    level.scene=1;required_ready=0;grind_allocation_fails=1;
+    for(int i=0;i<80;i++)level_prepare_scene_scenery(&level);
+    assert(grind_attempts==2 && !grind.bytes);
+    level.scene=0;required_ready=1;grind_allocation_fails=0;heap=764648;
+    level_prepare_visual_pipeline(&level);
+    assert(grind_attempts==3 && grind.bytes && attempts==6);
+    level_retire_visual_pipeline(&level);
+    assert(!grind.bytes && grind_cancels==2);
+
+    /* On systems without an observed heap reservation, respect the
+       smaller confirmed budget and keep the normal 128 KiB reserve. */
+    valid_budget=0;level.scene=1;required_ready=0;heap=120u*1024u;
+    level_prepare_scene_scenery(&level);
+    assert(!grind.bytes && !grind_budget);
+    level_retire_visual_pipeline(&level);
+    heap=350u*1024u;level_prepare_scene_scenery(&level);
+    assert(grind.bytes==222u*1024u && heap==128u*1024u);
     puts("gameplay ME lifecycle checks passed");
 }
 '''
+        self.run_probe(stub + function('level_open_grind_scenery') + '\n' +
+                       function('level_prepare_scene_scenery') + '\n' +
+                       function('level_retire_visual_pipeline') + '\n' +
+                       function('level_prepare_visual_pipeline') + fixture)
+
+    def run_probe(self, body):
         with tempfile.TemporaryDirectory(prefix='jgr-gameplay-me-') as tmp:
             source = Path(tmp) / 'probe.c'
             exe = Path(tmp) / 'probe'
-            source.write_text(stub + function('level_retire_visual_pipeline') + '\n' +
-                              function('level_prepare_visual_pipeline') + fixture)
+            source.write_text(body)
             built = subprocess.run(['cc', '-std=c99', '-O1', '-g', '-Wall', '-Wextra',
                                     '-Werror', '-fsanitize=address,undefined',
-                                    '-fno-sanitize-recover=all', str(source), '-o', str(exe)],
+                                    '-fno-sanitize-recover=all', '-I', str(ROOT/'psp/src'),
+                                    str(source), '-o', str(exe)],
                                    capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             ran = subprocess.run([str(exe)], capture_output=True, text=True, timeout=20)
@@ -142,9 +214,71 @@ int main(void)
         self.assertLess(traffic, visual)
         self.assertLess(visual, player)
         self.assertEqual(SOURCE.count('level_prepare_visual_pipeline(&L);'), 1)
-        for name in ('level_unload', 'mission_begin', 'level_retire_gameplay_resources'):
-            body = function(name).split('{', 1)[1].lstrip()
-            self.assertTrue(body.startswith('level_retire_visual_pipeline('), name)
+        view = SOURCE.index('grind_props_prepare_view(&grind_view')
+        scenery = SOURCE.index('level_prepare_scene_scenery(&L);')
+        submit = SOURCE.index('grind_props_me_offer(&grind_view')
+        self.assertLess(scenery, view)
+        self.assertLess(view, submit)
+        for name, replacement in [('level_unload','chars_grind_source_pages('),
+                                  ('mission_begin','gameplay_audio_preload_finish('),
+                                  ('level_retire_gameplay_resources','audio_free_player(')]:
+            body = function(name)
+            self.assertLess(body.index('level_retire_visual_pipeline('), body.index(replacement), name)
+
+    def test_sign_clock_ownership_at_scene_handoff(self):
+        scene = SOURCE.index('scene_frozen=sceneplay_tick(')
+        play = SOURCE.index('if(!scene_frozen && !L.campaign_error) {', scene)
+        self.assertIn('if(scene_frozen && !freeze)grind_props_animate_signs(L.grind_props,dt);',
+                      SOURCE[scene:play])
+        gameplay = block(play)
+        self.assertIn('player_update(pl, &L.col, &ppad', gameplay)
+        self.assertNotIn('grind_props_animate_signs(', gameplay)
+        self.assertIn('grind_props_tick(L->grind_props,&L->pl)', block(SOURCE.index('static int traffic_tick(void *ctx)\n{')))
+
+    def test_staged_intro_keeps_residents_while_city_camera_changes(self):
+        stub = r'''
+#include <assert.h>
+#include <stdio.h>
+typedef struct {struct {int id,phase;} vm; int resident;} Scene;
+typedef struct {Scene scene; int *grind_props; int zones;} Level;
+static int callbacks, placed;
+static int sceneplay_resident(const Scene *s){return s->resident;}
+static int grind_props_sector(int *previous,const int *zones,int sector)
+{
+    (void)zones;callbacks++;
+    if(*previous==sector)return 0;
+    *previous=sector;return 1;
+}
+static void setobj_sector(Level *l){(void)l;placed++;}
+'''
+        fixture = r'''
+int main(void)
+{
+    /* These are the four successive skyline sectors visited in scene 97.
+       The mission seeds its stage props in sector 10 before narration. */
+    const int skyline[]={7,12,9,10};
+    int resident_sector=10;
+    Level level={.grind_props=&resident_sector,.scene={.vm={.id=97,.phase=0x11},.resident=1}};
+    for(unsigned i=0;i<sizeof skyline/sizeof *skyline;i++){
+        level_grind_camera_sector(&level,skyline[i]);
+        assert(resident_sector==10 && !callbacks && !placed);
+    }
+    level.scene.resident=0;
+    level_grind_camera_sector(&level,55);
+    assert(resident_sector==55 && callbacks==1 && placed==1);
+    level_grind_camera_sector(&level,55);
+    assert(callbacks==2 && placed==1);
+    level.scene.resident=1;level.scene.vm.id=98;
+    level_grind_camera_sector(&level,7);
+    assert(resident_sector==7 && callbacks==3 && placed==2);
+    puts("intro resident checks passed");
+}
+'''
+        self.run_probe(stub + function('level_grind_camera_sector') + fixture)
+        camera = SOURCE.index('camera_sector=zone_of(&L.zones')
+        tasks = SOURCE.index('level_grind_camera_sector(&L,camera_sector);', camera)
+        city = SOURCE.index('stage_render_sector(&L.st,camera_sector);', camera)
+        self.assertLess(tasks, city)
 
 
 if __name__ == '__main__':

@@ -12,11 +12,11 @@ static void ordered_draw(Stage *s,StageOrder *order,const JgsBatch *b,unsigned m
     const float planes[6][4],const float guard[6][4],int cullmode)
 {
     {CITY_SCOPE(s,CITY_MATERIAL);
-    if((b->flags&JGS_B_NOTEX) || stage_flat) {
+    if((b->flags&JGS_B_NOTEX) || stage_flat || stage_tour_flat) {
         if(order->tex!=-2){sceGuDisable(GU_TEXTURE_2D);order->tex=-2;}
     } else {
         if(order->tex==-2)sceGuEnable(GU_TEXTURE_2D);
-        if(b->tex!=order->tex){bind_tex(s,b->tex);order->tex=b->tex;}
+        stage_bind_material(s,stage_sampler_key(s,b),&order->tex);
     }
     int two=(b->flags&JGS_B_2SIDED) || cullmode==0;
     if(two!=order->two){if(two)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);order->two=two;}
@@ -57,7 +57,7 @@ static void flush_order(Stage *s,StageOrder *q,const float planes[6][4],const fl
 {
     while(q->count) {
         unsigned pick=0;
-        if(q->entry[0].batch->tex!=q->tex)for(unsigned i=1;i<q->count;i++)if(q->entry[i].batch->tex==q->tex) {
+        if(stage_sampler_key(s,q->entry[0].batch)!=q->tex)for(unsigned i=1;i<q->count;i++)if(stage_sampler_key(s,q->entry[i].batch)==q->tex) {
             unsigned j=0;for(;j<i;j++)if(!stage_rect_disjoint(order_rect(q,i),order_rect(q,j)))break;
             if(j==i){pick=i;profile.sorted_batches++;break;}
         }

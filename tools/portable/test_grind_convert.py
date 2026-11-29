@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -26,5 +27,18 @@ int run(const char*gdi,const char*cache,const char*output){JgrDisc*d=0;char erro
   path=self.work/'grind_lights.jgs';self.assertEqual(self.lib.run(os.fsencode(os.environ['JGR_TEST_GDI']),os.fsencode(self.work),os.fsencode(path)),0)
   data=path.read_bytes();catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text());expected=next(r for r in catalog['files'] if r['path']==path.name)
   self.assertEqual(len(data),expected['bytes']);self.assertEqual(hashlib.sha256(data).hexdigest(),expected['sha256']);self.assertFalse(list(self.work.glob('jgs-setup-*.tmp')))
+  centers=(self.work/'grind_light_centers.bin').read_bytes()
+  self.assertEqual(len(centers),580)
+  magic,bank,count,checksum=struct.unpack_from('<4sIII',centers)
+  self.assertEqual((magic,bank,count),(b'GLC1',0x4894d2f2,47))
+  h=2166136261
+  for b in centers[16:]:h=((h^b)*16777619)&0xffffffff
+  self.assertEqual(h,checksum)
+  objects=struct.unpack_from('<I',data,28)[0];displacements=[]
+  for i,center in enumerate(struct.iter_unpack('<3f',centers[16:])):
+   x,y,z,r=struct.unpack_from('<4f',data,objects+i*32)
+   distance=sum((a-b)**2 for a,b in zip(center,(x,y,z)))**.5
+   self.assertLessEqual(distance,r+.001);displacements.append(distance)
+  self.assertGreater(max(displacements),64)
   if os.environ.get('JGR_GRIND_REPORT'):Path(os.environ['JGR_GRIND_REPORT']).write_text(json.dumps(dict(kind='native-disc-grind-light-parity',files=[expected]),indent=2)+'\n')
 if __name__=='__main__':unittest.main()

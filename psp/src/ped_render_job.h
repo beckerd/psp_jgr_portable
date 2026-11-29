@@ -35,7 +35,9 @@ typedef struct {
     float root[16],planes[6][4],view[16],focal;
     CharSampleCursor cursor;CharPedOcclusionQuery occlusion;void *occlusion_context;
     unsigned count,next,phase,bone,run,point,vertex,group,words;
-    int have_planes,have_view,lod_enabled,nohull,nocull,hullcw;
+    int have_planes,have_view;
+    float texture_px_per_unit; /* Zero disables both detail tiers. */
+    int nohull,nocull,hullcw;
     int texture_on,cull_on,front_face,last_texture;
     unsigned texture_binds,source_texels,lod_texels,texture_fallbacks;
     PedMeEntry entry[PED_ME_MAX_ACTORS];

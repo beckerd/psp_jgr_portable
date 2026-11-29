@@ -25,9 +25,15 @@ static void stage_palette_prepare(const Stage *s)
            can be switched without loading a new bank. */
         unsigned slot=stage_mips.owner==s ? stage_mips.slot[i]:0;
         if(slot && !(slot==STAGE_MIP_SLOTS && stage_mips.awning)) {
-            unsigned pixels=(unsigned)t->w*t->h;
-            maximum=palette_max_index(stage_mips.lower[slot-1],pixels/4+pixels/16,maximum);
+            unsigned bytes=0;
+            for(unsigned level=1;level<=stage_mips.levels[slot-1];level++)
+                bytes+=stage_texture_image_bytes(t->w>>level,t->h>>level,0);
+            maximum=palette_max_index(stage_mips.lower[slot-1],bytes,maximum);
         }
+        if(grind_taxi_mips.owner==s && i>=2 && i<=3 && grind_taxi_mips.vans[i-2].pixels)
+            maximum=8u*grind_taxi_mips.vans[i-2].clut_blocks-1;
+        if(grind_taxi_mips.owner==s && i==grind_taxi_ad.texture && grind_taxi_mips.lower)
+            maximum=palette_max_index(grind_taxi_mips.lower,stage_ad_bytes(s,&grind_taxi_ad),maximum);
         palette_blocks[i]=(unsigned char)(maximum/8+1);
     }
     palette_owner=s;

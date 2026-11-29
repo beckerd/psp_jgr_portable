@@ -125,3 +125,5 @@ int jgr_grind_signs(JgrDisc *d,FILE *out)
  result=0;
 done:free(keys);return result;
 }
+
+#include "portable_grind_mips.inc"

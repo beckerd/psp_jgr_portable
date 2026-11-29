@@ -64,12 +64,12 @@ int main(void){
         fps_profile_submit();GrindWork w;assert(grind_work_pending(i,&w) && w.us[GRIND_AI]==13 && w.work[0]==2 && w.work[5]==100);
         fps_profile_frame_begin(0);grind_work_add(GRIND_AI,999);counters[0]+=99;
         assert(grind_work_pending(i,&w) && w.us[GRIND_AI]==13 && w.work[0]==2);
-        assert(!grind_work_pending(i+1,&w));grind_work_present(&profile.pending,50000,2000,0);
+        assert(!grind_work_pending(i+1,&w));grind_work_present(&profile.pending,50000,2000,0,0);
     }
     assert(grind_work_window_count()==1);GrindWorkWindow w;assert(grind_work_window(1,&w));
     assert(w.frames==60 && w.first==1 && w.last==60 && w.detail.us[GRIND_AI]==780 && w.detail.work[0]==120 && w.camera==30000);
-    grind_work_present(&profile.pending,50000,2000,1);assert(grind_work_window_count()==1 && !grind_work.current_window.frames);
-    grind_work_present(&profile.pending,50000,2000,0);fps_profile_break();assert(grind_work_window_count()==2);
+    grind_work_present(&profile.pending,50000,2000,0,1);assert(grind_work_window_count()==1 && !grind_work.current_window.frames);
+    grind_work_present(&profile.pending,50000,2000,0,0);fps_profile_break();assert(grind_work_window_count()==2);
 }
 ''', [('pspkernel.h', '#pragma once\nstatic unsigned now;static unsigned sceKernelGetSystemTimeLow(void){return ++now;}')])
 

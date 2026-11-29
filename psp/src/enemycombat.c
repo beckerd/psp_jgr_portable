@@ -269,7 +269,7 @@ static void police_terrain(void *context,const float *before,const float *pendin
     GANG_COST_SCOPE(cost,GANG_COST_FLOOR);
     EnemyCombatWorld *w=context;memset(out,0,sizeof *out);if(!w->collision)return;
     float a[3]={before[0],before[1]+3.f,before[2]},b[3]={pending[0],pending[1]-((flags&2)?0.f:1.f),pending[2]};
-    ColHit hit;if(!col_probe(w->collision,a,b,99,&hit))return;
+    ColHit hit;if(!col_probe_gang_floor(w->collision,a,b,99,&hit))return;
     out->hit=1;out->wall=rival_wall_type(hit.surf);memcpy(out->point,hit.p,12);memcpy(out->normal,hit.n,12);
     if(!out->wall){out->floor=1;out->height=hit.p[1];}
     else if(col_probe_filtered(w->collision,a,b,99,rival_floor_accept,NULL,&hit)){
@@ -298,7 +298,7 @@ static int police_floor(void *context,const float *before,const float *after,uns
     float a[3]={before[0],before[1]+3.f,before[2]};
     float b[3]={after[0],after[1]-((flags&2)?0.f:1.f),after[2]};
     if(flags&0x2000000){memcpy(a,after,12);a[1]+=2.f;}
-    ColHit hit;if(!col_probe(w->collision,a,b,99,&hit))return 0;
+    ColHit hit;if(!col_probe_gang_floor(w->collision,a,b,99,&hit))return 0;
     if(hit.n[1]<=0)return 0;
     *height=hit.p[1];return 1;
 }

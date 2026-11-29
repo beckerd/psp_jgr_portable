@@ -13,6 +13,8 @@
 #include <stdlib.h>
 #include "charanim_scope.h"
 #include "model_texture_mips.h"
+#include "grind_texture_lod.h"
+#include "grind_render.h"
 #include "fps_render_detail.h"
 #include "asset_progress.h"
 #ifdef JGR_CHAR_ALLOC_LIMIT
@@ -247,6 +249,8 @@ static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
 static void forget_material_cache(const Chars *c);
 static void forget_prop_me(const Chars *c);
+static void forget_grind_me(const Chars *c);
+static void grind_me_frame_fenced(void);
 static void material_cache_frame_end(void);
 static void forget_ped_shared(const Chars *c);
 static void forget_traffic_locals(const Chars *c);
@@ -256,7 +260,7 @@ static void load_ped_native(Chars *c,const char *path);
 static void forget_packets(const Chars *c)
 {
     if(me_visual.active)visual_fence();
-    forget_prop_me(c);
+    forget_grind_me(c);forget_prop_me(c);
     actor_me_drain();
     forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
@@ -317,6 +321,7 @@ static int ped_me_record(Chars *,int,float,float,float,float,int,float,float,con
 static unsigned char_clut_blocks(const Chars *,unsigned);
 static unsigned image_clut_blocks(const unsigned char *,unsigned);
 #include "char_lod.inc"
+#include "grind_ad_mips.inc"
 void chars_cpu_profile(unsigned out[5])
 {
     out[0]=pose_us;out[1]=packet_us;out[2]=cpu_skin_us;out[3]=bounds_us;out[4]=posed_bones;
@@ -343,6 +348,7 @@ void chars_forget_list_packets(void)
 void chars_frame_begin(void)
 {
     if(!++render_frame_serial)++render_frame_serial;
+    grind_me_frame_fenced();
     chars_final_ge_normal_frame_begin();
     final_cel_packet_frame_begin();
     chars_final_floor_clip(NULL,NULL);
@@ -606,6 +612,10 @@ storage_ready:
     if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
     prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
+    const char *name=strrchr(path,'/');name=name ? name+1:path;
+    if(model_texture_stage==6 && (!strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
+       !strcmp(name,"cans.jgc")))
+        chars_grind_source_pages(c,1);
     load_ped_native(c,path);sceKernelDcacheWritebackAll();return 0;
 failed:
     sceIoClose(fd);chars_free(c);return result;
@@ -841,6 +851,16 @@ void chars_spray_hud_lighting(int enabled)
 void chars_environment_view(const float *view){memcpy(environment_view,view,sizeof environment_view);}
 
 #include "char_material_cache.inc"
+#include "grind_piece_cache.h"
+#if JGR_GRIND_PIECE_REUSE
+typedef char GrindPieceDrawVertSize[sizeof(DrawVert)==GRIND_PIECE_VERTEX_BYTES ? 1:-1];
+static GrindPieceCache *grind_piece_cache;
+static unsigned grind_piece_placement;
+void chars_grind_piece_scope(GrindPieceCache *cache,unsigned placement)
+{
+    grind_piece_cache=cache;grind_piece_placement=placement;
+}
+#endif
 #include "char_prop_me.inc"
 #include "char_prop_work.inc"
 #include "char_final_vertex.inc"
@@ -952,6 +972,22 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
         cel_values=NULL;
         return cached_skin_vertices;
     }
+#if JGR_GRIND_PIECE_REUSE
+    int piece_owner=-1;
+    const CharLight *piece_light=NULL;
+    if(grind_piece_cache && scene_light[0] && !recovery_active && !event_actor_material &&
+       !hud_normal_light && hud_reciprocal_scale==1.f && hud_depth_shift==0.f){
+        piece_owner=grind_piece_owner(c,ch,b);
+        if(piece_owner>=0){
+            if(!(b->flags&8) && ((b->flags>>12)&3))piece_light=scene_light[0];
+            if(grind_piece_read(grind_piece_cache,grind_piece_placement,b,mats[piece_owner],
+                                piece_light,cached_skin_vertices)){
+                cel_values=NULL;
+                return cached_skin_vertices;
+            }
+        }
+    }
+#endif
     unsigned started=render_clock();
     cpu_skin_batches++;cpu_skin_vertices+=b->n_vert;
     const unsigned char *vertices=chars_batch_vertices(c,b);
@@ -1089,6 +1125,10 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
         final_indexed_profile.prepared_vertices+=b->n_vert-indexed_reused;
     }
     if(final_cache)final_vertex_store(final_cache,c,ch,b,mats,dst);
+#if JGR_GRIND_PIECE_REUSE
+    if(piece_owner>=0)
+        grind_piece_store(grind_piece_cache,grind_piece_placement,b,mats[piece_owner],piece_light,dst);
+#endif
     if(cache && material_cache_store(cache,c,b,dst)) {
         DrawVert *resident=material_cache_resident(cache,0);
         if(resident){cpu_skin_us+=render_clock()-started;return resident;}
@@ -1889,35 +1929,62 @@ static unsigned scrolling_wrap(const Chars *c,unsigned tex,float u,float v)
 /* Image-only changes share sampler state inside one uninterrupted model
    draw. A full bind always re-establishes it after another renderer ran. */
 static unsigned char_bound_layout;
-static void char_texture_layout(const JgcTex *t,int full)
+static float model_mip_bias;
+void chars_grind_mip_scope(int enabled,const GrindAdMips *ads)
 {
-    unsigned layout=t->mip_layout;
+    active_ad_mips=enabled ? ads:NULL;
+    model_mip_bias=enabled ? GRIND_MIP_BIAS:0.f;
+    /* Image-only binds may reuse the same layout across a scope change. */
+    char_bound_layout=~0u;
+    if(!enabled)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+}
+enum { CHAR_AD_RGBA_MIPS=0x100, CHAR_SOURCE_RGBA_MIPS=0x200, CHAR_SOURCE_SHARP=0x400 };
+static void char_texture_layout(unsigned layout,int full)
+{
     if(!full && char_bound_layout==layout)return;
     if(layout) {
         static const int formats[]={0,GU_PSM_5551,GU_PSM_5650,GU_PSM_4444};
-        int format=formats[(layout&~MODEL_MIP_INDEXED)>>4];
-        if(layout&MODEL_MIP_INDEXED)sceGuClutMode(format,0,0xff,0);
-        sceGuTexMode(layout&MODEL_MIP_INDEXED ? GU_PSM_T8:format,layout&15,0,1);
-        sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+        int rgba_palette=layout&(CHAR_AD_RGBA_MIPS|CHAR_SOURCE_RGBA_MIPS);
+        int indexed=rgba_palette || (layout&MODEL_MIP_INDEXED);
+        int format=rgba_palette ? GU_PSM_8888:formats[(layout&~MODEL_MIP_INDEXED)>>4];
+        float bias=model_mip_bias;
+        if(layout&CHAR_SOURCE_RGBA_MIPS)bias=GRIND_MIP_BIAS-(layout&CHAR_SOURCE_SHARP ? 1.f:0.f);
+        if(indexed)sceGuClutMode(format,0,0xff,0);
+        sceGuTexMode(indexed ? GU_PSM_T8:format,layout&15,0,1);
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,bias);
         sceGuTexFilter(GU_LINEAR_MIPMAP_NEAREST,GU_LINEAR);
     }else{
         sceGuClutMode(GU_PSM_8888,0,0xff,0);
         sceGuTexMode(GU_PSM_T8,0,0,1);
+        if(char_bound_layout&CHAR_SOURCE_RGBA_MIPS)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
         sceGuTexFilter(GU_LINEAR,GU_LINEAR);
     }
     char_bound_layout=layout;
 }
+static void char_bind_image(Chars *c,unsigned t,int full)
+{
+    if(active_ad_mips && active_ad_mips->bank==c && active_ad_mips->pages[t].pixels){
+        const GrindAdPage *p=active_ad_mips->pages+t;
+        char_texture_layout(CHAR_AD_RGBA_MIPS|p->levels,full);
+        grind_ad_bind(c,t,p);
+    }else if(c->grind_mips && c->grind_mips[t].pixels){
+        const GrindSourcePage *p=c->grind_mips+t;
+        char_texture_layout(CHAR_SOURCE_RGBA_MIPS|(p->sharp ? CHAR_SOURCE_SHARP:0)|p->levels,full);
+        grind_ad_bind(c,t,p);
+    }else{
+        char_texture_layout(c->tex[t].mip_layout,full);
+        lod_bind_image(c,t);
+    }
+}
 static void bind_tex_image_sampler(Chars *c,int t,unsigned wrap)
 {
-    char_texture_layout(c->tex+t,0);
-    lod_bind_image(c,(unsigned)t);char_set_wrap(wrap);
+    char_bind_image(c,(unsigned)t,0);char_set_wrap(wrap);
 }
 static void bind_tex_image(Chars *c,int t)
 {bind_tex_image_sampler(c,t,char_model_wrap(c,(unsigned)t));}
 static void bind_tex_sampler(Chars *c,int t,unsigned wrap)
 {
-    char_texture_layout(c->tex+t,1);
-    lod_bind_image(c,(unsigned)t);
+    char_bind_image(c,(unsigned)t,1);
     sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);char_set_wrap(wrap);
 }
 static void bind_tex(Chars *c,int t)
@@ -2358,41 +2425,16 @@ unsigned chars_prepare_movie_light(Chars *c,unsigned ci,const CharPose *poses,co
    rejects the entire convex batch; otherwise preserve every triangle. */
 #include "char_material_bounds.h"
 #include "char_material_bounds.inc"
+#include "char_material_codes.h"
 static void material_guard_codes(const Chars *c,const JgcChar *ch,float mats[][16],const float planes[6][4],unsigned char *cross,unsigned char *outside)
 {
     for(unsigned i=0;i<ch->nbones;i++) {
-        cross[i]=63;outside[i]=0;
 #ifdef JGR_MATERIAL_CLIP_REFERENCE
-        if(planes==material_planes)continue;
+        if(planes==material_planes){cross[i]=63;outside[i]=0;continue;}
 #endif
-        if(!c->render_radius)continue;
-        float radius=c->render_radius[ch->bone0+i];if(radius<0)continue;
-        const float *m=mats[i];cross[i]=0;
-        const CharMaterialBounds *box=material_bounds_bank==c && material_bounds ? material_bounds+ch->bone0+i:NULL;
-        float center[3]={m[3],m[7],m[11]};
-        float rounding[3]={0};
-        if(box) {
-            if(box->extent[0]<0){cross[i]=63;continue;}
-            for(unsigned a=0;a<3;a++) {
-                center[a]=m[a*4]*box->center[0]+m[a*4+1]*box->center[1]+m[a*4+2]*box->center[2]+m[a*4+3];
-                rounding[a]=fabsf(m[a*4]*box->center[0])+fabsf(m[a*4+1]*box->center[1])+fabsf(m[a*4+2]*box->center[2])+fabsf(m[a*4+3]);
-            }
-        }
-        for(unsigned p=0;p<6;p++) {
-            const float *q=planes[p];
-            float d=q[0]*center[0]+q[1]*center[1]+q[2]*center[2]+q[3],extent=0;
-            if(box) {
-                for(unsigned axis=0;axis<3;axis++)extent+=fabsf(q[0]*m[axis]+q[1]*m[4+axis]+q[2]*m[8+axis])*box->extent[axis];
-                float magnitude=fabsf(q[0])*rounding[0]+fabsf(q[1])*rounding[1]+fabsf(q[2])*rounding[2]+fabsf(q[3]);
-                extent+=.05f+(magnitude+extent)*1e-5f;
-            } else {
-                for(unsigned axis=0;axis<3;axis++)extent+=fabsf(q[0]*m[axis]+q[1]*m[4+axis]+q[2]*m[8+axis]);
-                extent=radius*extent+.05f+(fabsf(d)+fabsf(q[3])+radius*extent)*1e-5f;
-            }
-            if(!isfinite(d) || !isfinite(extent)){cross[i]=63;outside[i]=0;break;}
-            if(d<=extent)cross[i]|=1u<<p;
-            if(d < -extent)outside[i]|=1u<<p;
-        }
+        unsigned owner=ch->bone0+i;
+        const CharMaterialBounds *box=material_bounds_bank==c && material_bounds ? material_bounds+owner:NULL;
+        material_owner_guard_codes(mats[i],c->render_radius ? c->render_radius[owner]:-1.f,box,planes,cross+i,outside+i);
     }
 }
 #include "char_material_instance.inc"
@@ -2424,6 +2466,89 @@ static void material_decal_depth(unsigned flags,unsigned *current)
         *current=priority;
     }
 }
+/* The ordinary renderer and the ME packet consumer use exactly the same
+   texture, blend, depth receiver and draw-order state. The ME produces data;
+   this thread owns the live GU context. */
+typedef struct {
+    int blend,depth,texture,cull,front_set,external_bound,source_tex;
+    unsigned decal_priority;
+} MaterialPassState;
+static void material_pass_begin(MaterialPassState *state,const float *model)
+{
+    static const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    *state=(MaterialPassState){.blend=-2,.depth=-1,.texture=-1,.cull=-1,.source_tex=-1};
+    gu_model(model ? model:identity);cur_tex=-1;
+    if(background_planes && !citysky_depth_masked())sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
+    sceGuDisable(GU_ALPHA_TEST);
+}
+static int material_batch_state(MaterialPassState *state,Chars *c,const JgcBatch *b,
+                                const unsigned short *texture_map,int transparent,int clipped)
+{
+    garage_list_batch(b->n_vert,b->n_idx,clipped);
+    if (transparent) {
+        material_decal_depth(b->flags,&state->decal_priority);
+        static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
+            GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
+        unsigned src=(b->flags&16) ? (b->flags>>5)&7 : 4;
+        unsigned dst=(b->flags&16) ? (b->flags>>8)&7 : 5;
+        int key=(int)((src<<3)|dst);
+        if(state->blend!=key) {
+            sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factors[src],factors[dst],src==1 ? 0xffffff : 0,dst==1 ? 0xffffff : 0);
+            state->blend=key;
+        }
+    }
+    else if(state->blend!=-1){fade_blend();state->blend=-1;}
+    int depth=transparent || background_planes ? GU_TRUE:GU_FALSE;
+    if(state->depth!=depth){sceGuDepthMask(depth);state->depth=depth;if(shadow_receiver)shadow_receiver(!depth);}
+    if (b->flags&4) {
+        if(state->texture!=0){sceGuDisable(GU_TEXTURE_2D);state->texture=0;}
+        cur_tex=-1;
+    }
+    else if(external_pixels) {
+        if(state->texture!=1){sceGuEnable(GU_TEXTURE_2D);state->texture=1;}
+        if(!state->external_bound) {
+            sceGuTexMode(GU_PSM_4444,0,0,0);
+            sceGuTexImage(0,external_width,external_height,external_width,external_pixels);
+            sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);
+            sceGuTexWrap(GU_CLAMP,GU_CLAMP);state->external_bound=1;
+        }
+        cur_tex=-1;
+    } else {
+        unsigned t=texture_map ? texture_map[b->tex]:b->tex;
+        if(t>=c->h->n_tex)return 0;
+        if(state->texture!=1){sceGuEnable(GU_TEXTURE_2D);state->texture=1;}
+        if(cur_tex!=(int)t || (texture_map && state->source_tex!=(int)b->tex)){
+            unsigned wrap=(int)t==material_uv_texture ? scrolling_wrap(c,b->tex,material_uv_u,material_uv_v):char_model_wrap(c,b->tex);
+            if(cur_tex!=(int)t){
+                bind_tex_sampler(c,t,wrap);cur_tex=t;
+                if(material_uv_texture>=0)sceGuTexOffset((int)t==material_uv_texture?material_uv_u:0.f,(int)t==material_uv_texture?material_uv_v:0.f);
+            }else char_set_wrap(wrap);
+            state->source_tex=b->tex;
+        }
+    }
+    int cull=!(b->flags&2);
+    if(state->cull!=cull) {
+        if(cull)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
+        state->cull=cull;
+    }
+    if(cull && !state->front_set) {
+        sceGuFrontFace(GU_CCW);state->front_set=1;
+        /* JGC flag 8 comes from Ninja strip bit 0 (ignore light),
+           not an instruction to reverse the face. Original mode-2
+           dispatch tables 2ab3f0/2ac3f0 use the same triangle
+           emitter with bit 0 set or clear. Only strip bit 0x10
+           selects their two-sided emitters. The generic material
+           pass must not apply the character hull debug heuristic. */
+    }
+    return 1;
+}
+static void material_pass_end(const MaterialPassState *state)
+{
+    if(material_uv_texture>=0)sceGuTexOffset(0.f,0.f);
+    if(state->decal_priority)sceGuDepthOffset(0);
+    sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();
+}
+#include "char_grind_me.inc"
 void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map,int only_pass)
 {
     if ((unsigned)ci>=c->h->n_chars || alpha<=0.f || only_pass < -1 || only_pass > 1) return;
@@ -2474,13 +2599,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     if(!cached && clip_planes && (material_selective || floor_clip))material_instance_codes(instance,c,ch,mats,floor_clip ? final_floor_guard:clip_planes,cross,outside);
     if(batch_planes)material_guard_codes(c,ch,mats,batch_planes,visible_cross,visible_outside);
     }
-    float identity[16];m_ident(identity);gu_model(identity);cur_tex=-1;
-    if(background_planes && !citysky_depth_masked())sceGuDisable(GU_DEPTH_TEST);else sceGuEnable(GU_DEPTH_TEST);
-    sceGuDisable(GU_ALPHA_TEST);
-    /* State is owned only by this synchronous material traversal. The
-       skin/clip emitters change matrices and lighting, not these fields. */
-    int blend_state=-2,depth_state=-1,texture_state=-1,cull_state=-1,front_set=0,external_bound=0;
-    int source_tex=-1;unsigned decal_priority=0;
+    MaterialPassState state;material_pass_begin(&state,NULL);
     /* PVR submits opaque geometry before its translucent list, regardless
        of hierarchy order. This applies to rooms as well as HUD masks:
        garage walls must not overwrite the already-drawn chain-link alpha. */
@@ -2513,62 +2632,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
             }
             }
             {FPS_RENDER_DETAIL(material_detail,FPS_RENDER_HOUSE_MATERIAL);
-            garage_list_batch(b->n_vert,b->n_idx,material_planes!=NULL);
-            if (transparent) {
-                material_decal_depth(b->flags,&decal_priority);
-                static const int factors[8]={GU_FIX,GU_FIX,GU_OTHER_COLOR,GU_ONE_MINUS_OTHER_COLOR,
-                    GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,GU_DST_ALPHA,GU_ONE_MINUS_DST_ALPHA};
-                unsigned src=(b->flags&16) ? (b->flags>>5)&7 : 4;
-                unsigned dst=(b->flags&16) ? (b->flags>>8)&7 : 5;
-                int key=(int)((src<<3)|dst);
-                if(blend_state!=key) {
-                    sceGuEnable(GU_BLEND);sceGuBlendFunc(GU_ADD,factors[src],factors[dst],src==1 ? 0xffffff : 0,dst==1 ? 0xffffff : 0);
-                    blend_state=key;
-                }
-            }
-            else if(blend_state!=-1){fade_blend();blend_state=-1;}
-            int depth=transparent || background_planes ? GU_TRUE:GU_FALSE;
-            if(depth_state!=depth){sceGuDepthMask(depth);depth_state=depth;if(shadow_receiver)shadow_receiver(!depth);}
-            if (b->flags&4) {
-                if(texture_state!=0){sceGuDisable(GU_TEXTURE_2D);texture_state=0;}
-                cur_tex=-1;
-            }
-            else if(external_pixels) {
-                if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
-                if(!external_bound) {
-                    sceGuTexMode(GU_PSM_4444,0,0,0);
-                    sceGuTexImage(0,external_width,external_height,external_width,external_pixels);
-                    sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);sceGuTexFilter(GU_LINEAR,GU_LINEAR);
-                    sceGuTexWrap(GU_CLAMP,GU_CLAMP);external_bound=1;
-                }
-                cur_tex=-1;
-            } else {
-                unsigned t=texture_map ? texture_map[b->tex]:b->tex;
-                if(t>=c->h->n_tex)continue;
-                if(texture_state!=1){sceGuEnable(GU_TEXTURE_2D);texture_state=1;}
-                if(cur_tex!=(int)t || (texture_map && source_tex!=(int)b->tex)){
-                    unsigned wrap=(int)t==material_uv_texture ? scrolling_wrap(c,b->tex,material_uv_u,material_uv_v):char_model_wrap(c,b->tex);
-                    if(cur_tex!=(int)t){
-                        bind_tex_sampler(c,t,wrap);cur_tex=t;
-                        if(material_uv_texture>=0)sceGuTexOffset((int)t==material_uv_texture?material_uv_u:0.f,(int)t==material_uv_texture?material_uv_v:0.f);
-                    }else char_set_wrap(wrap);
-                    source_tex=b->tex;
-                }
-            }
-            int cull=!(b->flags&2);
-            if(cull_state!=cull) {
-                if(cull)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
-                cull_state=cull;
-            }
-            if(cull && !front_set) {
-                sceGuFrontFace(GU_CCW);front_set=1;
-                /* JGC flag 8 comes from Ninja strip bit 0 (ignore light),
-                   not an instruction to reverse the face. Original mode-2
-                   dispatch tables 2ab3f0/2ac3f0 use the same triangle
-                   emitter with bit 0 set or clear. Only strip bit 0x10
-                   selects their two-sided emitters. The generic material
-                   pass must not apply the character hull debug heuristic. */
-            }
+            if(!material_batch_state(&state,c,b,texture_map,transparent,material_planes!=NULL))continue;
             }
             int sorted=transparent && material_sort_forward;
 #if JGR_ACTOR_TIMING_FORCE
@@ -2604,9 +2668,7 @@ void chars_draw_material_pass(Chars *c,int ci,const float *xf,const CharPose *po
     material_planes=saved_clip_planes;
     material_cache_readonly=saved_readonly;
     material_clip_mask=63;
-    if(material_uv_texture>=0)sceGuTexOffset(0.f,0.f);
-    if(decal_priority)sceGuDepthOffset(0);
-    sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);state_end();
+    material_pass_end(&state);
 }
 void chars_draw_material(Chars *c,int ci,const float *xf,const CharPose *poses,int motion,float frame,float alpha,const unsigned short *texture_map)
 { chars_draw_material_pass(c,ci,xf,poses,motion,frame,alpha,texture_map,-1); }
@@ -2754,6 +2816,7 @@ void chars_draw_vehicle(Chars *c,int ci,const float *xf,int motion,float frame)
 
 void chars_free(Chars *c)
 {gfx_wait_idle();
+    chars_grind_free_source_pages(c);
     title_forget(c);
     if(final_floor_bank==c)chars_final_floor_clip(NULL,NULL);
     if(static_cache_bank==c)static_cache_release();

@@ -21,7 +21,7 @@ typedef struct {
     int type, route, flags, nwp, cur, dir, ch, pmodel, knock_motion;
     union {
         float wp[MAX_WP][3];
-        struct {float reserved[6],matrix[16];} parked; /* no extra per-actor storage */
+        struct {float reserved[6],matrix[16],center[3];} parked; /* no extra per-actor storage */
     };
     float frame, knocked,spawn_yaw;
     int active, near, list;
@@ -46,6 +46,7 @@ typedef struct {
 typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; int hits; float hit_dx, hit_dz; float px, pz; int police_attack;
     Chars police_vehicles; /* stationary car/van/Benz and source textures; loaded only when used */
     NpcVehicleCollision *vehicle_collision;
+    float vehicle_cone_tan,vehicle_cone_inverse_cos; /* current source camera, before widescreen adaptation */
     void (*sound_event)(void *,Ped *,int);void *sound_context;
     float audio_accumulator;
     NpcSquad *squads;int nsquads,on_graph;

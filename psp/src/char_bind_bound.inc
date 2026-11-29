@@ -66,20 +66,17 @@ void chars_bind_bound_prepare(const Chars *c,int ci,const float root[16],CharBin
 done:
     if(matrices!=single)free(matrices);
 }
+#include "grind_lift_bounds.h"
 int chars_bind_bound_visible(const CharBindBound *b,const float planes[6][4],unsigned pass)
 {
     if(!prop_bounds_enabled)return 1;
     prop_bounds_work[0]++;
     if(!b || !b->valid || !planes || pass>1){prop_bounds_work[2]++;return 1;}
     for(unsigned p=0;p<6;p++) {
-        const float *q=planes[p];float d=q[3],magnitude=fabsf(q[3]);
-        for(unsigned axis=0;axis<3;axis++) {
-            float v=q[axis]*(q[axis]<0 ? b->low[axis]:b->high[axis]);
-            d+=v;magnitude+=fabsf(v);
-        }
+        int outside=material_bound_plane_outside(b,planes[p]);
         prop_bounds_work[3]++;
-        if(!isfinite(d) || !isfinite(magnitude))return 1;
-        if(d<-(.05f+magnitude*2e-5f)) {
+        if(outside<0)return 1;
+        if(outside) {
             prop_bounds_work[1]++;prop_bounds_work[4]+=b->vertices[pass];prop_bounds_work[5]+=b->triangles[pass];
             return 0;
         }

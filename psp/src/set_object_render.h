@@ -30,6 +30,39 @@ static inline void set_object_model(const SetObjectPlacement *p,float model[16])
     model[0]=model[10]=p->co;model[2]=p->si;model[8]=-p->si;
     model[3]=p->x;model[7]=p->y;model[11]=p->z;
 }
+typedef struct {float center[3],extent[3];} SetObjectBounds;
+/* One conservative world box per static placement. Include both detail models
+   and their ground shadow geometry. A simulated or instanced model requires
+   different bounds; failure leaves the placement eligible for drawing. */
+static inline void set_object_bounds(SetObjectBounds *out,const Stage *s,const SetObjectPlacement *p)
+{
+    *out=(SetObjectBounds){.extent={-1.f,0.f,0.f}};
+    unsigned types=s->h->n_obj/2;
+    if((s->h->n_obj&1) || (unsigned)p->type>=types)return;
+    float lo[3]={INFINITY,INFINITY,INFINITY},hi[3]={-INFINITY,-INFINITY,-INFINITY};
+    float model[16];memcpy(model,&p->model,sizeof model);
+    for(unsigned lod=0;lod<2;lod++){
+        unsigned id=(unsigned)p->type+lod*types;const JgsObj *o=s->obj+id;
+        if(stage_object_instance(s,id) || (o->flags&JGS_O_INSTANCE))return;
+        for(unsigned b=o->first_batch;b<o->first_batch+o->n_batch;b++){
+            const JgsBatch *batch=s->batch+b;const JgsVert *vertices=stage_batch_vertices(s,batch);
+            for(unsigned i=0;i<batch->n_vert;i++){
+                const JgsVert *v=vertices+i;
+                for(unsigned k=0;k<3;k++){
+                    float world=model[k]*v->x+model[k+4]*v->y+model[k+8]*v->z+model[k+12];
+                    if(!isfinite(world))return;
+                    if(world<lo[k])lo[k]=world;
+                    if(world>hi[k])hi[k]=world;
+                }
+            }
+        }
+    }
+    if(lo[0]>hi[0])return;
+    for(unsigned k=0;k<3;k++){
+        out->center[k]=(hi[k]+lo[k])*.5f;
+        out->extent[k]=(hi[k]-lo[k])*.5f+.1f;
+    }
+}
 static inline int set_object_visible(const Stage *s,int oi,const SetObjectPlacement *p,const float planes[6][4])
 {
     const JgsObj *o=s->obj+oi;

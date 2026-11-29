@@ -15,6 +15,11 @@
 #include <unistd.h>
 #if JGR_GRIND_VIEW_TRIALS
 #include "grind_trial_sky.h"
+#if JGR_GRIND_ME_TRIALS
+#include "grind_render.h"
+#include "grind_piece_cache.h"
+#include "stage_clip_planes.h"
+#endif
 #endif
 
 static const char *const names[SAVINGS_MODES]={
@@ -32,10 +37,21 @@ static const char *const names[SAVINGS_MODES]={
     "hide_far_backing130_132","hide_far_blue_windows34","hide_far_purple_windows25","hide_far_brick70",
     "hide_far_doors90","hide_far_shopfront64",
     "sign_authored_LOD_50pct","city_authored_LOD_50pct","sign_city_authored_LOD_50pct","city_mip_bias_plus_one",
-    "sky_after_opaque_city","freeze_sign_pose_and_UV","hide_sign_placements_21_22_29"
+    "sky_after_opaque_city","freeze_sign_pose_and_UV","hide_sign_placements_21_22_29",
+    "ordinary_signs_lifts_lights","ME_signs_only","ME_lifts_only","ME_lights_only","ME_every_frame"
 };
 #if JGR_GRIND_VIEW_TRIALS
 static const struct {unsigned mode;const char *label,*kind;} view_trials[SAVINGS_TEST_MODES]={
+#if JGR_GRIND_ME_CADENCE_TRIALS
+    {SAVINGS_NORMAL,"Lift 1 sign 3 light 4","baseline"},
+    {SAVINGS_GRIND_ME_EVERY_FRAME,"Mixed vs every frame","reference"}
+#elif JGR_GRIND_ME_TRIALS
+    {SAVINGS_NORMAL,"All three on ME","baseline"},
+    {SAVINGS_GRIND_ME_CPU,"Original renderer","reference"},
+    {SAVINGS_GRIND_ME_SIGNS_ONLY,"ME signs only","comparison"},
+    {SAVINGS_GRIND_ME_LIFTS_ONLY,"ME lifts only","comparison"},
+    {SAVINGS_GRIND_ME_LIGHTS_ONLY,"ME lights only","comparison"}
+#else
     {SAVINGS_NORMAL,"Normal","baseline"},
     {SAVINGS_GRIND_LATE_SKY,"Sky after buildings","candidate"},
     {SAVINGS_CITY_LOD50,"Earlier building LOD","candidate"},
@@ -46,6 +62,7 @@ static const struct {unsigned mode;const char *label,*kind;} view_trials[SAVINGS
     {SAVINGS_WORLD75,"75% world viewport","isolation"},
     {SAVINGS_NO_SKY,"Hide sky","ceiling"},
     {SAVINGS_CITY_NO_FAR,"Hide far city","ceiling"}
+#endif
 };
 #elif JGR_GRIND_LOD_TRIALS
 static const unsigned test_modes[SAVINGS_TEST_MODES]={
@@ -84,6 +101,9 @@ typedef struct {
     unsigned observer,observer_max;
 #if JGR_GRIND_VIEW_TRIALS
     unsigned late_sky_frames;
+#if JGR_GRIND_ME_TRIALS
+    unsigned grind_render[GRIND_RENDER_COUNTERS];
+#endif
 #endif
     float eye_drift2,clip_drift;
     FpsProfileScene scene;
@@ -104,6 +124,9 @@ static struct {
     float phase_clip[SAVINGS_WARMUP+SAVINGS_SAMPLES][16];
     float pan_span;
     unsigned sky_before;
+#if JGR_GRIND_ME_TRIALS
+    unsigned grind_before[GRIND_RENDER_COUNTERS];
+#endif
 #endif
     int io_error;
 } probe;
@@ -195,6 +218,9 @@ void savings_probe_scene(unsigned frame,unsigned stage,int eligible,const float 
     memcpy(probe.clip,clip,sizeof probe.clip);probe.frame=frame;
 #if JGR_GRIND_VIEW_TRIALS
     probe.sky_before=stage_late_sky_frames();
+#if JGR_GRIND_ME_TRIALS
+    chars_grind_me_profile(probe.grind_before);
+#endif
 #endif
     probe.pending_block=probe.at;probe.pending_valid=1;
 }
@@ -241,6 +267,14 @@ void savings_probe_sample(const FpsProfileTotal *f,const FpsProfileScene *scene)
     if(!b->frames){b->first=scene->frame;b->scene=*scene;}
 #if JGR_GRIND_VIEW_TRIALS
     b->late_sky_frames+=stage_late_sky_frames()!=probe.sky_before;
+#if JGR_GRIND_ME_TRIALS
+    unsigned counters[GRIND_RENDER_COUNTERS];
+    chars_grind_me_profile(counters);
+    for(unsigned i=1;i<GRIND_RENDER_MAX_TICKS;i++)
+        b->grind_render[i]+=counters[i]-probe.grind_before[i];
+    b->grind_render[GRIND_RENDER_MEMORY]=counters[GRIND_RENDER_MEMORY];
+    b->grind_render[GRIND_RENDER_MAX_TICKS]=counters[GRIND_RENDER_MAX_TICKS];
+#endif
 #endif
     b->last=scene->frame;
     b->elapsed+=f->elapsed_us;b->ge+=f->ge_us;b->vblank+=f->vblank_us;
@@ -323,13 +357,19 @@ int savings_probe_save(void)
     FILE *out=ok ? fopen(temporary,"wb"):NULL;
     if(!out){ok=0;if(!probe.io_error)probe.io_error=errno;}
     if(out) {
-        fprintf(out,"JGR_SAVINGS version=%u build=%s stage=%u profile=%s\n",JGR_GRIND_VIEW_TRIALS?5:JGR_GRIND_LOD_TRIALS?4:JGR_GRIND_FOCUS?3:JGR_GRIND_PROBE?2:1,crash_build_id(),probe.stage,JGR_GRIND_VIEW_TRIALS?"grind_view_trials":JGR_GRIND_LOD_TRIALS?"grind_lod_trials":JGR_GRIND_HOTSPOTS?"grind_hotspots":JGR_GRIND_FOCUS?"grind_focus":JGR_GRIND_PROBE?"grind_components":"kogane");
+        fprintf(out,"JGR_SAVINGS version=%u build=%s stage=%u profile=%s\n",JGR_GRIND_VIEW_TRIALS?5:JGR_GRIND_LOD_TRIALS?4:JGR_GRIND_FOCUS?3:JGR_GRIND_PROBE?2:1,crash_build_id(),probe.stage,JGR_GRIND_ME_CADENCE_TRIALS?"grind_me_mixed_cadence":JGR_GRIND_ME_TRIALS?"grind_me_trials":JGR_GRIND_VIEW_TRIALS?"grind_view_trials":JGR_GRIND_LOD_TRIALS?"grind_lod_trials":JGR_GRIND_HOTSPOTS?"grind_hotspots":JGR_GRIND_FOCUS?"grind_focus":JGR_GRIND_PROBE?"grind_components":"kogane");
         fprintf(out,"METHOD blocks=%u warmup=%u samples=%u live_simulation=1 ME_scheduler_unchanged=1 reverse_repeat=1 bracketed_baseline=1 io_after_test=1\n",SAVINGS_BLOCKS,SAVINGS_WARMUP,SAVINGS_SAMPLES);
         fprintf(out,"LIMITS fixed_camera_live_actors=%u visual_removal_is_upper_bound=1 ranges_are_forward_whole_bounds=1 lod_uses_existing_pairs=1 empty_far_models_may_disappear=%u no_building_LOD_generated=1 city_draw_test_retains_preparation=1 no_world_arrows_keeps_attached_arrows=1 effect_test_keeps_arrows_pickups_attached_paint=1 cpu_wall_includes_preemption_and_ME_waits=1 presentation_can_overlap_next_logic=1 no_additive_savings_assumption=1\n",!JGR_GRIND_VIEW_TRIALS,JGR_GRIND_LOD_TRIALS?0u:1u);
         if(JGR_GRIND_PROBE)fputs("GRIND_RULES sign_hide_keeps_UV_clocks=1 held_geometry_keeps_simulation_and_UV=1 lift_hide_keeps_collision=1 traffic_hide_keeps_logic=1 city_hide_keeps_occlusion=1 actor_hide_includes_actor_shadows=1 sky_hide_keeps_preparation=1 detailed_city_timers=0\n",out);
         if(JGR_GRIND_FOCUS && !JGR_GRIND_LOD_TRIALS)fputs("FOCUS_RULES viewport_shrinks_without_upscale=1 HUD_native=1 framebuffer_8888_unchanged=1 city_filter_keeps_occlusion=1 held_lift_keeps_collision=1 ME_current_pose_only=1 ME_no_render_wait=1 normal_movement_work_logged=1\n",out);
         if(JGR_GRIND_HOTSPOTS)fputs("HOTSPOT_RULES sign_groups_skip_prefetch_and_draw=1 sign_groups_keep_sector_lifecycle_and_UV=1 far_groups_keep_near_geometry=1 far_groups_keep_visibility_prep=1 normal_play_gang_sample_period=8 group_removal_is_upper_bound=1\n",out);
-#if JGR_GRIND_VIEW_TRIALS
+#if JGR_GRIND_ME_TRIALS
+        fprintf(out,"ME_TRIAL_RULES pan_phase_per_block=1 anchor_eye=1 phase_matrix_check=1 pan_clip_span=%.9g unchanged_visibility=1 reuse=%u renderer_counters=bytes,queued,ready,late_passes,failed,used_sign_passes,used_lift_passes,cpu_sign_passes,cpu_lift_passes,chunks,ticks,declined_placements,reuse_hits,reuse_vertices,used_light_groups,cpu_light_groups,held_sign_passes,held_lift_passes,held_light_groups,cold_sign_passes,cold_lift_passes,cold_light_views,queued_sign_jobs,queued_lift_jobs,queued_light_jobs,comparable_lift_draws,repeated_lift_draws,lifetime_max_chunk_ticks\n",probe.pan_span,(unsigned)JGR_GRIND_PIECE_REUSE);
+#if JGR_GRIND_ME_CADENCE_TRIALS
+        fprintf(out,"ME_CADENCE lift_frames=1 sign_frames=3 light_frames=4 reference_frames=1 retained_xy_scale=%.6g\n",
+                (double)JGR_GRIND_RETAINED_VIEW_SCALE);
+#endif
+#elif JGR_GRIND_VIEW_TRIALS
         fprintf(out,"VIEW_TRIAL_RULES pan_phase_per_block=1 anchor_eye=1 phase_matrix_check=1 pan_clip_span=%.9g actual_late_sky_count=1 candidate_requires_renderable_far=1 sign_distance_scale=0.5 city_distance_scale=0.5 viewport_quarters=3 viewport_upscale=0 freeze_sign_pose_and_UV=1 group_placements=21,22,29\n",probe.pan_span);
 #else
         if(JGR_GRIND_LOD_TRIALS)fputs("LOD_TRIAL_RULES world_resolution_quarters=4 HUD_native=1 default_gameplay_unchanged=1 candidate_requires_renderable_far=1 sign_distance_scale=0.5 city_distance_scale=0.5 squared_threshold_scale=0.25 sign_only_keeps_city_LOD=1 city_only_keeps_sign_LOD=1 generic_scenery_LOD_unchanged=1 combined_measured_separately=1 mip_bias_offset=1 mip_bias_preserves_geometry=1 mip_bias_restored=1 removal_modes_are_ceilings=1 visual_review_required=1 moving_playtest_required=1\n",out);
@@ -348,7 +388,9 @@ int savings_probe_save(void)
 #else
             const char *kind=i==0?"baseline":JGR_GRIND_LOD_TRIALS?(i<=4?"candidate":"ceiling"):JGR_GRIND_FOCUS?"diagnostic":JGR_GRIND_PROBE?"ceiling":i<=SAVINGS_COMBINED?"candidate":"ceiling";
 #endif
-            fprintf(out,"MODE id=%u name=%s kind=%s\n",i,names[mode_from_index(i)],kind);
+            const char *name=names[mode_from_index(i)];
+            if(JGR_GRIND_ME_TRIALS && !i)name=JGR_GRIND_ME_CADENCE_TRIALS?"ME_lift1_sign3_light4":"ME_signs_lifts_lights";
+            fprintf(out,"MODE id=%u name=%s kind=%s\n",i,name,kind);
         }
         for(unsigned i=0;i<SAVINGS_BLOCKS;i++) {
             const SavingsBlock *b=probe.blocks+i;if(!b->frames)continue;
@@ -361,6 +403,9 @@ int savings_probe_save(void)
             fputs(" cpu_samples_us=",out);values(out,b->cpu_samples,b->frames);
 #if JGR_GRIND_VIEW_TRIALS
             fprintf(out," late_sky_frames=%u",b->late_sky_frames);
+#if JGR_GRIND_ME_TRIALS
+            fputs(" grind_render=",out);values(out,b->grind_render,GRIND_RENDER_COUNTERS);
+#endif
 #endif
 #if JGR_GRIND_FOCUS
             fputs(" focus_us=",out);values(out,b->focus.us,GRIND_TIMES);

@@ -2,6 +2,8 @@
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
 #include "savings_probe.h"
+#include "grind_tour_filter.h"
+#include "grind_texture_lod.h"
 #if JGR_GRIND_VIEW_TRIALS
 #include "grind_trial_sky.h"
 #endif
@@ -17,6 +19,8 @@
 #include <stdint.h>
 #include <float.h>
 #include "stage_placed_draw.h"
+#include "grind_light_job.h"
+#include "grind_light_centers.h"
 #include "object_view.h"
 #include "asset_progress.h"
 #include "hang.h"
@@ -82,6 +86,9 @@ static unsigned command_packets[STAGE_COMMAND_BYTES/(STAGE_COMMAND_WORDS*4u)][ST
 static const Stage *command_owner;
 static unsigned command_count;
 static int command_material_valid=1;
+#if JGR_GRIND_TEXTURE_TOUR
+static unsigned tour_flat_prefix[STAGE_COMMAND_PREFIX_WORDS];
+#endif
 static unsigned *stage_command_writable(unsigned index)
 {
 #ifdef __PSP__
@@ -101,6 +108,16 @@ static void cache_commands(Stage *s)
        lines before writing ANY prefix/geometry words through that alias,
        or a later dirty-line eviction can overwrite real hardware commands. */
     sceKernelDcacheWritebackInvalidateRange(command_packets,sizeof command_packets);
+#if JGR_GRIND_TEXTURE_TOUR
+    if(command_count){
+        /* The chain builder reuses this ordinary SDK-encoded flat material
+           prefix. Slot zero is idle and gets its real commands below. */
+        const JgsBatch flat={.flags=JGS_B_NOTEX};
+        unsigned *scratch=stage_command_writable(0);
+        cache_material(s,&flat,scratch);
+        memcpy(tour_flat_prefix,scratch,sizeof tour_flat_prefix);
+    }
+#endif
     for(unsigned i=0;i<command_count;i++) {
         unsigned *packet=stage_command_writable(i);
         const JgsBatch *b=s->batch+i;unsigned *p=packet+STAGE_COMMAND_PREFIX_WORDS;
@@ -145,7 +162,15 @@ static const unsigned char *texture_pixels[STAGE_TEXTURE_CACHE_SLOTS];
 static unsigned texture_count,texture_bytes,texture_hits,texture_misses;
 #include "stage_mips.inc"
 #include "stage_palette.inc"
+#include "stage_grind_address.inc"
 #include "stage_city_sampler.inc"
+static unsigned stage_material_palette_count(const Stage *s,int key)
+{return stage_palette_count(s,stage_sampler_texture(s,(unsigned)key));}
+static int stage_material_in_vram(const Stage *s,int key)
+{
+    unsigned slot=stage_sampler_texture(s,(unsigned)key);
+    return texture_owner==s && slot<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[slot];
+}
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
 static void cache_material(Stage *s,const JgsBatch *b,unsigned *packet)
 {
@@ -189,6 +214,40 @@ static void stage_visibility_forget(const Stage *s);
 static void stage_render_forget(const Stage *s);
 static void stage_sign_offsets_forget(const Stage *s);
 static const Stage *grind_light_owner;
+static GrindLightCenters grind_light_centers;
+static void stage_load_light_centers(const Stage *s)
+{
+    grind_light_centers.count=0;
+    FILE *f=fopen("data/cache/" GRIND_LIGHT_CENTER_FILE,"rb");if(!f)return;
+    int valid=fread(&grind_light_centers,sizeof grind_light_centers,1,f)==1 && fgetc(f)==EOF && !ferror(f);
+    fclose(f);
+    valid=valid && !memcmp(grind_light_centers.magic,"GLC1",4) &&
+        grind_light_centers.geometry_id==GRIND_LIGHT_GEOMETRY_ID &&
+        grind_light_centers.count==s->h->n_obj &&
+        grind_light_centers.checksum==grind_light_centers_checksum(&grind_light_centers);
+    for(unsigned i=0;valid && i<s->h->n_obj;i++){
+        const float *c=grind_light_centers.centers[i];const JgsObj *o=s->obj+i;
+        float dx=c[0]-o->cx,dy=c[1]-o->cy,dz=c[2]-o->cz,r=o->r+.1f;
+        valid=dx*dx+dy*dy+dz*dz<=r*r;
+    }
+    if(!valid)grind_light_centers.count=0;
+}
+static int stage_light_beyond_draw_depth(const JgsObj *o,unsigned idx,const float clip[16])
+{
+    /* Retail compares the transformed model-sphere center to 500 along the
+       current view. Its center can differ substantially from the packed mesh
+       mean. If an older installation lacks the optional centers, only reject
+       when the entire bounding sphere lies beyond that plane. */
+    const float *w=clip+12;
+    if(idx<grind_light_centers.count){
+        const float *c=grind_light_centers.centers[idx];
+        return w[0]*c[0]+w[1]*c[1]+w[2]*c[2]+w[3]>500.f;
+    }
+    return w[0]*o->cx+w[1]*o->cy+w[2]*o->cz+w[3]-o->r>500.1f;
+}
+static const GrindLightJob *grind_light_job;
+void stage_grind_lights_scope(const GrindLightJob *job){grind_light_job=job;}
+int stage_grind_lights_depth(const Stage *s){return s && grind_light_owner==s;}
 static void forget_textures(const Stage *s)
 {
     if(grind_light_owner==s)grind_light_owner=NULL;
@@ -244,6 +303,11 @@ static void select_texture_pins(Stage *s,void *memory,unsigned capacity,int gum_
     }
     const unsigned *usage=texture_usage_weights(s);
     if(usage)memcpy(weight,usage,count*sizeof *weight);
+    if(usage==stage_texture_weight_6_glass) {
+        /* Eight Grind Square rooftop triangles sample this brick window over
+           a large screen area. Give it first choice of the existing VRAM. */
+        weight[39]=UINT32_MAX;
+    }
     if(gum_tutorial && usage==stage_texture_weight_1) {
         /* Projected pixel areas for the five most heavily sampled RAM textures
            across the six Gum records. Keep the stage-wide weights for all
@@ -330,6 +394,8 @@ static int stage_distance_surface(const Stage *,const float [][3],unsigned);
 #include "stage_city_hunt.inc"
 #include "stage_instances.inc"
 #include "stage_visibility.inc"
+static int stage_ranged_material(const Stage *s,const JgsBatch *b)
+{return stage_window_batch(s,b) || stage_grind_wall_split(s,b);}
 #include "stage_render.inc"
 #include "stage_distance.inc"
 #include "stage_frustum.inc"
@@ -354,6 +420,70 @@ void stage_set_scenery_mode(int enabled)
 {
     mesh_clipping=!!enabled;
 }
+
+#if JGR_GRIND_TOUR
+static unsigned grind_tour_filter;
+void grind_tour_set_filter(unsigned mode)
+{
+#if JGR_GRIND_TEXTURE_TOUR
+    if(mode>GRIND_TOUR_FLAT_FAR_ALPHA &&
+       (mode<GRIND_TOUR_FLAT_FAR_TEXTURE_BASE || mode>=GRIND_TOUR_FLAT_FAR_TEXTURE_BASE+STAGE_SAMPLER_STRIDE))
+        mode=GRIND_TOUR_NORMAL;
+#else
+    if(mode>GRIND_TOUR_NO_FAR)mode=GRIND_TOUR_NORMAL;
+#endif
+    if(grind_tour_filter==mode)return;
+    grind_tour_filter=mode;
+    stage_capture_forget();stage_prepared_forget();stage_chain_forget();
+}
+/* Filter the admitted city geometry before command chains or merged batches
+   can consume it. Source selection and occlusion stay identical across trials. */
+static inline int stage_tour_hidden(const Stage *s,const JgsObj *o,const JgsBatch *b)
+{
+    if(!grind_tour_filter || !(o->flags&JGS_O_FAR) ||
+       source_render.owner!=s || !source_render.h || source_render.h->stage!=6)return 0;
+    if(grind_tour_filter==GRIND_TOUR_NO_FAR)return 1;
+    if(!b || (b->flags&JGS_B_NOTEX))return 0;
+    if(grind_tour_filter==GRIND_TOUR_NO_GLASS)return b->tex>=21 && b->tex<=23;
+    return grind_tour_filter==GRIND_TOUR_NO_WINDOWS && (b->tex==34 || b->tex==39);
+}
+#else
+#define stage_tour_hidden(s,o,b) 0
+#endif
+
+/* Flag the owning placement during admission. A texture can also be used
+   by a prop or a near building at the same camera. Preserve source keys for
+   ordering and joining; the override applies only to the final binding. */
+#if JGR_GRIND_TEXTURE_TOUR
+#define STAGE_TOUR_FLAT 8u
+static unsigned stage_tour_flat;
+static unsigned stage_tour_material(const Stage *s,const JgsObj *o,const JgsBatch *b,int pass)
+{
+    unsigned mode=grind_tour_filter;
+    if(mode<GRIND_TOUR_FLAT_BUILDINGS || source_render.owner!=s || !source_render.h ||
+       source_render.h->stage!=6 || !o->pad || o->pad>source_render.h->records || (b->flags&JGS_B_NOTEX))return 0;
+    /* The S6M01 building-depth bank has the authored building trees in two
+       contiguous runs. stage_render_load verifies every entry against the
+       400-unit building records, which also identify buildings in older banks. */
+    if(source_render.building_depth) {
+        unsigned i=(unsigned)(o-s->obj),near=source_render.h->near_objects;
+        const StageBuildingDepth *depth=source_render.building_depth;
+        if(i>=depth->near_count && (i<near || i-near>=depth->far_count))return 0;
+    } else if(source_render.record[o->pad-1].lod2!=400.f*400.f)return 0;
+    if(mode==GRIND_TOUR_FLAT_BUILDINGS)return STAGE_TOUR_FLAT;
+    if(!(o->flags&JGS_O_FAR))return 0;
+    if(mode==GRIND_TOUR_FLAT_FAR_BUILDINGS ||
+       mode==(pass ? GRIND_TOUR_FLAT_FAR_ALPHA:GRIND_TOUR_FLAT_FAR_OPAQUE) ||
+       mode==GRIND_TOUR_FLAT_FAR_TEXTURE_BASE+(unsigned)b->tex)return STAGE_TOUR_FLAT;
+    return 0;
+}
+#define STAGE_TOUR_SELECT(flags) (stage_tour_flat=(flags)&STAGE_TOUR_FLAT)
+#else
+#define STAGE_TOUR_FLAT 0u
+#define stage_tour_flat 0
+#define stage_tour_material(s,o,b,pass) 0u
+#define STAGE_TOUR_SELECT(flags) ((void)0)
+#endif
 
 /* Most city strips use ordinary alpha. A handful of lights in the original
    combine source alpha with either the full destination or its alpha. The
@@ -494,6 +624,7 @@ next_bound:;
 
 static void release_stage_data(Stage *s)
 {
+    stage_free_grind_address(s);
     if(s->texture_parts){for(unsigned i=0;i<s->h->n_tex;i++) {
         uintptr_t p=(uintptr_t)s->texture_parts[i],v=(uintptr_t)s->texture_vram;
         if(!s->texture_vram || p<v || p-v>=s->texture_vram_bytes)free(s->texture_parts[i]);
@@ -754,11 +885,13 @@ loaded:
        Pedestrian blockers use the unchanged vehicle bodies. Build all
        optional render bounds from the final, adjusted vertices afterward. */
     stage_prepare_benten_awning(s);
+    stage_prepare_grind_ads(s);
+    stage_prepare_grind_address(s);
     stage_ped_proxy_bind(s);
     int shadows=stage_offset_parked_shadows(s,path);
     if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
     if(s->h->n_obj==47 && s->h->n_batch==47 && s->h->n_tex==2 &&
-       stage_geometry_fingerprint(s)==0x4894d2f2u)grind_light_owner=s;
+       stage_geometry_fingerprint(s)==GRIND_LIGHT_GEOMETRY_ID){grind_light_owner=s;stage_load_light_centers(s);}
     stage_prepare_object_passes(s);prepare_batch_bounds(s);
     prepare_clip_groups(s);
     sceKernelDcacheWritebackAll();
@@ -818,7 +951,7 @@ int stage_wall_view(const Stage *s,unsigned object,unsigned batch,StageWallView 
     int far=!!(s->obj[object].flags&JGS_O_FAR);
     unsigned mode=view_probe_mode();
     const JgsBatch *material=s->batch+batch;
-    if(mask<0 || !savings_probe_city_draw(far,0) ||
+    if(mask<0 || stage_tour_hidden(s,s->obj+object,material) || !savings_probe_city_draw(far,0) ||
        !savings_probe_far_texture(far,material->flags&JGS_B_NOTEX ? -1:material->tex) ||
        view_mode_hides(mode,VIEW_NO_CITY) || view_mode_hides(mode,VIEW_NO_CITY_OPAQUE))return 0;
     *out=(StageWallView){stage_prepared.planes,stage_prepared.guard,(unsigned)mask,stage_prepared.cullmode};
@@ -978,21 +1111,7 @@ static void mesh_group_masks(const Stage *s,const float guard[6][4],const float 
    Clip in world space so UV/color interpolation and GE perspective remain
    intact. Whole inside objects and contiguous inside triangles retain the
    original indexed path; only unsafe triangles need transient vertices. */
-static void clip_planes(const float c[16],float view[6][4],float guard[6][4])
-{
-    for(int p=0;p<6;p++) {
-        /* Side guard planes at 6x the view (the GE accepts about 8.5x): fewer
-           batches cross them, so fewer triangles take the CPU clipping path. */
-        float vn=0,gn=0,scale=p<4 ? (1.f/6.f):1.f,sign=(p&1) ? -1.f:1.f;
-        for(int j=0;j<4;j++) {
-            view[p][j]=c[12+j]+sign*c[(p/2)*4+j];
-            guard[p][j]=c[12+j]+sign*scale*c[(p/2)*4+j];
-            if(j<3){vn+=view[p][j]*view[p][j];gn+=guard[p][j]*guard[p][j];}
-        }
-        vn=sqrtf(vn);gn=sqrtf(gn);
-        for(int j=0;j<4;j++){view[p][j]/=vn;guard[p][j]/=gn;}
-    }
-}
+#include "stage_clip_planes.h"
 #include "stage_point_cache.inc"
 typedef struct { unsigned short index[256];unsigned char code[256],known[256],uncertain[256];StagePointReuse reuse; } ClipCache;
 static unsigned vertex_code(ClipCache *cache,unsigned index,const JgsVert *vertices,
@@ -1548,13 +1667,13 @@ static void stage_window_depth_state(const JgsBatch *batch,int bias)
 static void draw_batch_geometry(Stage *s,const JgsBatch *b,const float planes[6][4],
     const float guard[6][4],unsigned mask,int plan_checked)
 {
-    unsigned run=stage_window_batch(s,b);
-    if(!run || source_render.owner!=s || !source_render.view_valid){
+    unsigned run=stage_window_batch(s,b),split=stage_grind_wall_split(s,b);
+    if(!split && (!run || source_render.owner!=s || !source_render.view_valid)){
         draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);return;
     }
-    int bias=stage_window_sign(run);
-    unsigned count=3u*(unsigned)abs(stage_window_run[run++]);
-    while(count<b->n_idx && stage_window_sign(run)==bias)
+    int bias=split ? 0:stage_window_sign(run);
+    unsigned count=split ? split:3u*(unsigned)abs(stage_window_run[run++]);
+    while(!split && count<b->n_idx && stage_window_sign(run)==bias)
         count+=3u*(unsigned)abs(stage_window_run[run++]);
     if(count==b->n_idx){
         if(bias)stage_window_depth_state(b,bias);
@@ -1578,7 +1697,10 @@ static void draw_batch_geometry(Stage *s,const JgsBatch *b,const float planes[6]
         unsigned start=first>part->first ? first:part->first;
         unsigned end=last<part->first+part->count ? last:part->first+part->count;
         if(start<end){
-            if(bias!=applied){stage_window_depth_state(b,bias);applied=bias;}
+            if(split){
+                int clamp=first==0;
+                if(applied!=clamp){sceGuTexWrap(clamp ? GU_CLAMP:GU_REPEAT,GU_REPEAT);applied=clamp;}
+            }else if(bias!=applied){stage_window_depth_state(b,bias);applied=bias;}
             if(mask && (visible.live_spans&(1u<<span)))
                 draw_batch_clipped(s,b,planes,guard,mask,start,end);
             else {profile.fast_triangles+=(end-start)/3;draw_indexed(s,v,ix+start,end-start);}
@@ -1586,14 +1708,18 @@ static void draw_batch_geometry(Stage *s,const JgsBatch *b,const float planes[6]
         if(part->first+part->count<=last)span++;
         if(last<=part->first+part->count){
             first=last;
-            if(first<b->n_idx){
+            if(split)last=b->n_idx;
+            else if(first<b->n_idx){
                 bias=stage_window_sign(run);
                 do {last+=3u*(unsigned)abs(stage_window_run[run++]);}
                 while(last<b->n_idx && stage_window_sign(run)==bias);
             }
         }
     }
-    if(applied)stage_window_depth_state(b,0);
+    if(applied){
+        if(split)sceGuTexWrap(GU_REPEAT,GU_REPEAT);
+        else stage_window_depth_state(b,0);
+    }
 }
 static void draw_batch(Stage *s,const JgsBatch *batch,const float planes[6][4],const float guard[6][4],unsigned mask)
 {
@@ -1618,7 +1744,7 @@ static void stage_texture_sampler(int wrap_u,int wrap_v)
     sceGuTexWrap(wrap_u,wrap_v);
     if(stage_mips.owner) {
         sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
-        stage_mips.grind_window_selected=0;
+        stage_mips.grind_bias_set=0;
     }
 }
 static void stage_texture_state(void){stage_texture_sampler(GU_REPEAT,GU_REPEAT);}
@@ -1641,7 +1767,7 @@ static void bind_tex(Stage *s, int key)
     if(cached)texture_hits++;else texture_misses++;
     if(blocks)sceGuClutLoad(blocks,clut);
     stage_palette_record_blocks(s,blocks);
-    sceGuTexImage(0, tx->w, tx->h, texture_stride(s,(unsigned)t), cached ? cached:texture_address(s,tx,tx->off_pix));
+    sceGuTexImage(0,tx->w,tx->h,texture_stride(s,(unsigned)t),cached ? cached:texture_address(s,tx,tx->off_pix));
     s->texswitch++;
 }
 
@@ -1658,7 +1784,7 @@ static void stage_bind_material(Stage *s,int key,int *current)
 extern int stage_flat;
 static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode,int *tex,int *two,const float planes[6][4])
 {
-    if(stage_window_batch(s,b))return 0;
+    if(stage_ranged_material(s,b))return 0;
     if(ge_schedule_city_direct())mask=0;
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
     unsigned index=(unsigned)(b-s->batch);
@@ -1676,7 +1802,7 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
     if(fallback || planned==2 || (planned ? screen.indices!=b->n_idx:stage_screen_runs(s,b,planes,&screen))) {
         if(!fallback && !screen.indices)return 1;
         {CITY_SCOPE(s,CITY_MATERIAL);
-        int target=stage_sampler_key(s,b);
+        int target=stage_tour_flat ? -2:stage_sampler_key(s,b);
         if(*tex!=target) {
             if(target==-2)sceGuDisable(GU_TEXTURE_2D);
             else {if(*tex==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,target,tex);}
@@ -1703,12 +1829,18 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
        submission operation. Splitting this tiny path doubled timer reads
        without separating the GPU work encoded by the resident packet. */
     CITY_SCOPE(s,CITY_SUBMISSION);
-    int target=stage_sampler_key(s,b);
+    int target=stage_tour_flat ? -2:stage_sampler_key(s,b);
     unsigned offset=STAGE_COMMAND_PREFIX_WORDS;
     if(*tex!=target || *two!=1) {
         /* A mip material cannot fit the fixed prefix. Bind it
            normally, then reuse the unchanged cached geometry packet. */
-        if(*two==1 && stage_sampler_only(s,*tex,target)) {
+        if(stage_tour_flat) {
+            /* The original prefix enables texturing. Use its normal geometry
+               suffix after selecting the same culling and the flat material. */
+            if(*two!=1)sceGuDisable(GU_CULL_FACE);
+            if(*tex!=-2)sceGuDisable(GU_TEXTURE_2D);
+            *tex=-2;*two=1;
+        } else if(*two==1 && stage_sampler_only(s,*tex,target)) {
             stage_sampler_apply((unsigned)target);*tex=target;
         } else if(target>=0 && stage_mip_slot(s,b->tex)) {
             sceGuDisable(GU_CULL_FACE);sceGuEnable(GU_TEXTURE_2D);
@@ -1716,8 +1848,8 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
         } else {
             offset=0;
             if(target!=-2) {
-                stage_palette_record(s,b->tex);
-                if(texture_owner==s && b->tex<STAGE_TEXTURE_CACHE_SLOTS && texture_pixels[b->tex])texture_hits++;else texture_misses++;
+                stage_palette_record_blocks(s,stage_material_palette_count(s,target));
+                if(stage_material_in_vram(s,target))texture_hits++;else texture_misses++;
                 s->texswitch++;
             }
             *tex=target;*two=1;
@@ -1918,10 +2050,12 @@ static void stage_draw_prepared_object(Stage *s,unsigned object,const StagePropP
     unsigned before=s->drawn_batches;
     for(unsigned bi=o->first_batch;bi<o->first_batch+o->n_batch;bi++) {
         const JgsBatch *b=s->batch+bi;if(stage_batch_alpha(s,b)!=pass || !b->n_idx)continue;
+        if(!standalone && stage_tour_hidden(s,o,b))continue;
         if(pass)stage_blend_dst(stage_city_blend_dst(s,b),&blend_dst);
+        STAGE_TOUR_SELECT(standalone ? 0u:stage_tour_material(s,o,b,pass));
         if(draw_cached_material(s,b,prepared->mask,cullmode,&cur_tex,&two,prepared->planes))continue;
         {CITY_SCOPE(s,CITY_MATERIAL);
-        if((b->flags&JGS_B_NOTEX) || stage_flat){if(cur_tex!=-2){sceGuDisable(GU_TEXTURE_2D);cur_tex=-2;}}
+        if((b->flags&JGS_B_NOTEX) || stage_flat || stage_tour_flat){if(cur_tex!=-2){sceGuDisable(GU_TEXTURE_2D);cur_tex=-2;}}
         else {if(cur_tex==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,stage_sampler_key(s,b),&cur_tex);}
         int target=(b->flags&JGS_B_2SIDED) || cullmode==0;
         if(two!=target){if(target)sceGuDisable(GU_CULL_FACE);else sceGuEnable(GU_CULL_FACE);two=target;}
@@ -1989,6 +2123,11 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
     StageOrder order={.tex=-1,.two=-1,.clip=clip};unsigned depth_bias=0;int blend_dst=GU_ONE_MINUS_SRC_ALPHA;
     int refined=!cullmode && stage_visibility_boxes(s)!=NULL;
     int grouping=texture_grouping_enabled && !alpha_pass && !stage_flat && s->batch_bounds;
+#if JGR_GRIND_TEXTURE_TOUR
+    /* The experimental disjoint-material queue has no placement ownership.
+       Keep the production's source order in both arms of this test. */
+    grouping=0;
+#endif
     if(grouping) {
         order.radius_x=sqrtf(clip[0]*clip[0]+clip[1]*clip[1]+clip[2]*clip[2]);
         order.radius_y=sqrtf(clip[4]*clip[4]+clip[5]*clip[5]+clip[6]*clip[6]);
@@ -2016,7 +2155,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
-        if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
+        if(stage_tour_hidden(s,o,NULL) || !savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
         if(o->flags&JGS_O_INSTANCE) {
             flush_order(s,&order,planes,guard,cullmode);stage_decal_end(depth_bias);depth_bias=0;stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
             stage_draw_shared_object(s,i,clip,mask,alpha_pass,cullmode,&order.tex,&order.two);continue;
@@ -2028,7 +2167,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
-            if(!savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
+            if(stage_tour_hidden(s,o,bt) || !savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
             if((i>=STAGE_VISIBILITY_CACHE || b>=stage_prepared.batch_capacity) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<stage_prepared.batch_capacity && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
@@ -2044,7 +2183,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             }
             if (!counted) { s->drawn_obj++; counted = 1; }
             if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
-            if(grouping && !batch_mask && !(bt->flags&JGS_B_NOTEX) && !stage_window_batch(s,bt)) {
+            if(grouping && !batch_mask && !(bt->flags&JGS_B_NOTEX) && !stage_ranged_material(s,bt)) {
                 const StageBatchBound *bound=s->batch_bounds+b;StageOrderEntry entry={.batch=bt,.bound=bound,.mask=0};
                 if(isfinite(bound->cx) && isfinite(bound->cz) && fabsf(bound->cx)<1e8f && fabsf(bound->cz)<1e8f) {
                     int x=(int)floorf(bound->cx/512.f),z=(int)floorf(bound->cz/512.f);
@@ -2053,6 +2192,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
                 }
             }
             int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
+            STAGE_TOUR_SELECT(stage_tour_material(s,o,bt,alpha_pass));
             if(!grouping && draw_cached_material(s,bt,batch_mask,batch_cull,&order.tex,&order.two,planes))continue;
             flush_order(s,&order,planes,guard,cullmode);
             ordered_draw(s,&order,bt,(unsigned)batch_mask,planes,guard,batch_cull);
@@ -2089,7 +2229,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             if(i<STAGE_VISIBILITY_CACHE)visibility[i]=(signed char)mask;
         }
         if (mask<0) continue;
-        if(!savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
+        if(stage_tour_hidden(s,o,NULL) || !savings_probe_city_draw(!!(o->flags&JGS_O_FAR),alpha_pass))continue;
         STAGE_GEOMETRY_SCOPE(s,o->flags&JGS_O_FAR);
         if(o->flags&JGS_O_INSTANCE) {
             stage_decal_end(depth_bias);depth_bias=0;stage_blend_dst(GU_ONE_MINUS_SRC_ALPHA,&blend_dst);
@@ -2102,7 +2242,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
         for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) {
             JgsBatch *bt = &s->batch[b];
             if (stage_batch_alpha(s,bt) != alpha_pass) continue;
-            if(!savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
+            if(stage_tour_hidden(s,o,bt) || !savings_probe_far_texture(!!(o->flags&JGS_O_FAR),bt->flags&JGS_B_NOTEX ? -1:bt->tex))continue;
             if((i>=STAGE_VISIBILITY_CACHE || b>=stage_prepared.batch_capacity) && stage_distance_batch(s,i,b))continue;
             if(i<STAGE_VISIBILITY_CACHE && b<stage_prepared.batch_capacity && batch_visibility[b]<0){profile.rejected_batches++;continue;}
             int batch_mask=mask;
@@ -2119,9 +2259,10 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
             if (!counted) { s->drawn_obj++; counted = 1; }
             if(alpha_pass){stage_decal_apply(s,bt,&depth_bias);stage_blend_dst(stage_city_blend_dst(s,bt),&blend_dst);}
             int batch_cull=depth_bias==STAGE_ROOF_DEPTH_BIAS ? 2:cullmode;
+            STAGE_TOUR_SELECT(stage_tour_material(s,o,bt,alpha_pass));
             if(draw_cached_material(s,bt,batch_mask,batch_cull,&cur_tex,&cur_2s,planes))continue;
             {CITY_SCOPE(s,CITY_MATERIAL);
-            if ((bt->flags & JGS_B_NOTEX) || stage_flat) { if (cur_tex != -2) { sceGuDisable(GU_TEXTURE_2D); cur_tex = -2; } }
+            if ((bt->flags & JGS_B_NOTEX) || stage_flat || stage_tour_flat) { if (cur_tex != -2) { sceGuDisable(GU_TEXTURE_2D); cur_tex = -2; } }
             else { if (cur_tex == -2) sceGuEnable(GU_TEXTURE_2D); stage_bind_material(s,stage_sampler_key(s,bt),&cur_tex); }
             int two = (bt->flags & JGS_B_2SIDED) || batch_cull == 0;
             if (two != cur_2s) {
@@ -2142,18 +2283,7 @@ static void draw_pass_scan(Stage *s,const float visible[6][4],const float planes
 #include "stage_draw_list.inc"
 #include "stage_material_order.inc"
 
-/* Foreground portions of Grind Square's scrolling trim and its end fittings.
-   Intervals are triangle numbers in the fingerprinted bank. Other faces of
-   the same fixtures remain at their original depth, including the free sides
-   of the long angled strips. Fittings cover real geometry and still write Z. */
-typedef struct {unsigned char first,end;} GrindLightSpan;
-typedef struct {unsigned char bias; GrindLightSpan spans[2];} GrindLightDepth;
-static const GrindLightDepth grind_light_depth[47]={
-    [1]={1,{{0,2}}}, [6]={2,{{0,6}}}, [8]={2,{{4,6}}},
-    [23]={2,{{0,6}}}, [28]={1,{{0,4}}}, [38]={1,{{1,2}}},
-    [43]={2,{{2,6}}}, [44]={3,{{0,8}}},
-    [45]={1,{{24,32}}}, [46]={2,{{2,6},{8,9}}},
-};
+#include "grind_light_depth.h"
 static void draw_light_indices(Stage *s,const JgsBatch *bt,const float planes[6][4],
                                const float guard[6][4],unsigned mask,unsigned first,unsigned end)
 {
@@ -2181,6 +2311,27 @@ static void draw_grind_light(Stage *s,const JgsBatch *bt,const GrindLightDepth *
     draw_light_indices(s,bt,planes,guard,mask,start,bt->n_idx);
 }
 
+static void draw_prepared_light(Stage *s,const JgsBatch *bt,const GrindLightJob *job,unsigned batch)
+{
+    GPU_REPLAY_MATERIAL(REPLAY_MATERIAL_STAGE,s->base,batch,bt->tex,bt->flags);
+    GPU_TEXTURE_SCOPE(s,bt);
+    unsigned first=job->batches[batch].first_run,end=first+job->batches[batch].run_count;
+    unsigned bias=0;
+    for(unsigned i=first;i<end;i++){
+        const GrindLightRun *run=job->runs+i;
+        if(bias!=run->bias){bias=run->bias;sceGuDepthOffset(bias);}
+        if(run->expanded){
+            ge_submit_gum(GU_TRIANGLES,VFMT&~GU_INDEX_16BIT,run->count,NULL,job->vertices+run->first);
+            s->drawn_tris+=run->count/3;s->drawn_batches++;profile.draw_calls++;
+            profile.clipped_vertices+=run->count;
+        }else{
+            draw_indexed(s,stage_batch_vertices(s,bt),stage_batch_indices(s,bt)+run->first,run->count);
+            profile.fast_triangles+=run->count/3;
+        }
+    }
+    if(bias)sceGuDepthOffset(0);
+}
+
 /* Menu banks retain the direct path. Placed world props need the same
    near/guard clipping as city geometry when the camera reaches their bed,
    rails or walls. A world-space sphere test alone cannot protect the GE. */
@@ -2188,13 +2339,18 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
 {
     if (!s->base || idx < 0 || idx >= (int)s->h->n_obj) return;
     JgsObj *o=&s->obj[idx];if(!o->n_batch)return;
+    if(placed && grind_light_owner==s && clip && stage_light_beyond_draw_depth(o,idx,clip))return;
     /* The upper mask retains zero-index material batches and both possible
        tex59 passes before Kogane's source override binds. If the optional
        load-time cache is unavailable, retain the original two-pass scan. */
     unsigned passes=s->object_passes ? (s->object_passes[idx]>>2)&3u:3u;
     float local_planes[6][4],local_guard[6][4];
     float (*planes)[4]=batch?batch->planes:local_planes,(*guard)[4]=batch?batch->guard:local_guard;int mask=0;
-    if(clip){
+    const GrindLightJob *lights=placed ? grind_light_job:NULL;
+    if(lights){
+        if(lights->stage!=s || (unsigned)idx>=sizeof lights->ready/sizeof lights->ready[0] ||
+           !lights->ready[idx] || lights->object_mask[idx]<0)return;
+    }else if(clip){
         if(!batch || !batch->clip_valid || memcmp(batch->clip,clip,sizeof batch->clip)) {
             clip_planes(clip,planes,guard);
             if(batch){memcpy(batch->clip,clip,sizeof batch->clip);batch->clip_valid=1;}
@@ -2236,7 +2392,9 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
             /* Placed objects: per-batch view/guard masks like the city pass, so
                only the batches that cross a guard plane are clipped. */
             int batch_mask=mask;
-            if(clip && mask && s->batch_bounds && o->n_batch>1) {
+            if(lights){
+                if(lights->batch_mask[b]<0)continue;
+            }else if(clip && mask && s->batch_bounds && o->n_batch>1) {
                 if(batch_clip_mask(planes,s->batch_bounds+b)<0){profile.rejected_batches++;continue;}
                 batch_mask=batch_clip_mask(guard,s->batch_bounds+b);if(batch_mask<0){profile.rejected_batches++;continue;}
             }
@@ -2255,7 +2413,8 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
             int add_light=placed && pass && bt->flags==(JGS_B_ALPHA|JGS_B_2SIDED|JGS_B_NOTEX) &&
                           bt->n_vert==40 && bt->n_idx==108;
             if(pass)stage_blend_dst(add_light ? GU_FIX:stage_city_blend_dst(s,bt),&blend_dst);
-            if(placed && grind_light_owner==s && grind_light_depth[b].bias)
+            if(lights)draw_prepared_light(s,bt,lights,b);
+            else if(placed && grind_light_owner==s && grind_light_depth[b].bias)
                 draw_grind_light(s,bt,grind_light_depth+b,planes,guard,(unsigned)batch_mask);
             else if(clip)draw_batch(s,bt,planes,guard,(unsigned)batch_mask);
             else ge_submit_gum(GU_TRIANGLES, VFMT, bt->n_idx, stage_batch_indices(s,bt), stage_batch_vertices(s,bt));
@@ -2270,6 +2429,7 @@ static void draw_object_shared(Stage *s,int idx,const float *clip,int uvtex,floa
         sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
     }
     if(uvtex>=0)sceGuTexOffset(0.f,0.f);
+    stage_end_taxi_sampler(s);
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND); sceGuDisable(GU_TEXTURE_2D); sceGuEnable(GU_CULL_FACE);
 }
 static void draw_object(Stage *s,int idx,const float *clip,int uvtex,float u,float v,int selected_pass)
@@ -2294,6 +2454,7 @@ void stage_object_batch_end(StageObjectBatch *batch)
     if(!batch)return;
     if(batch->uv)sceGuTexOffset(0.f,0.f);
     if(batch->started) {
+        stage_end_taxi_sampler(batch->stage);
         /* Match the direct path's final defaults even if no alpha material
            was present. Preserve per-object alpha order inside the scope. */
         if(batch->pass!=1) {
@@ -2442,6 +2603,25 @@ void stage_prepare_draw(Stage *s,const float visible[6][4],const float clip[16],
 
 #include "stage_city_submission.inc"
 #include "stage_replay.inc"
+/* Placed scenery draws after the city. Only rely on its blockers when
+   the complete ordinary opaque pass was submitted from this camera. */
+int stage_placed_occluders(const Stage *s,const float clip[16])
+{
+    if(!stage_actor_occluders(s) || !clip || stage_prepared.pending || !s->drawn_tris ||
+       memcmp(clip,stage_prepared.clip,sizeof stage_prepared.clip) ||
+       view_probe_mode()!=VIEW_NORMAL || savings_probe_mode()!=SAVINGS_NORMAL)return 0;
+#if JGR_GRIND_TOUR
+    if(grind_tour_filter==GRIND_TOUR_NO_GLASS || grind_tour_filter==GRIND_TOUR_NO_WINDOWS ||
+       grind_tour_filter==GRIND_TOUR_NO_FAR)return 0;
+#endif
+#if JGR_WORKLOAD_PROBE
+    if(ge_schedule_workload()==WORKLOAD_NO_CITY)return 0;
+#endif
+#if JGR_CITY_SUBMISSION
+    if(city_submission.owner==s && city_submission.mode==ISO_CITY_BYPASS)return 0;
+#endif
+    return 1;
+}
 #if JGR_GRIND_VIEW_TRIALS
 static unsigned late_sky_frames;
 unsigned stage_late_sky_frames(void){return late_sky_frames;}
@@ -2527,14 +2707,14 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     stage_geometry_report(s);
 #endif
     stage_city_hunt_draw_end();
+    STAGE_TOUR_SELECT(0);
     sceGuDisable(GU_ALPHA_TEST); sceGuDisable(GU_BLEND);
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
-    /* Replayed city lists can also end on a window material. Restore the
-       sampler before characters or screen effects take it over. */
-    if(stage_mips.owner==s && stage_mips.grind_window_bank) {
+    /* Replayed lists can also leave the city sampler active. */
+    if(stage_mips.owner==s && stage_mips.grind_bank) {
         sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
-        stage_mips.grind_window_selected=0;
+        stage_mips.grind_bias_set=0;
     }
 #if JGR_GRIND_LOD_TRIALS
     if(mip_bias)sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);

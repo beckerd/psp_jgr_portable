@@ -92,13 +92,50 @@ static void check_window_depth(Stage *s,const char *path)
     }
     stage_prepared_forget();
 }
+
+static void check_far_facade_bindings(Stage *s)
+{
+    /* Paired near and far batches from the original 132-texture bank.
+       Switch both ways without clearing the sampler cache. */
+    const struct {unsigned slot,near_batch,far_batch;} pairs[]={
+        {11,29,1053},{11,32,1055},{11,36,1060},
+        {39,121,1125},{39,146,1147},{39,171,1169}
+    };
+    int current=-1;
+    const unsigned records[]={4,4,5,14,15,16};
+    const unsigned distances[]={99,100,101,399,400,401,400,399,101,100,99};
+    const float forward[]={1,0,0};
+    stage_set_source_rendering(0,1,0);
+    for(unsigned i=0;i<sizeof pairs/sizeof *pairs;i++) {
+        const StageRenderRecord *r=source_render.record+records[i];
+        for(unsigned j=0;j<sizeof distances/sizeof *distances;j++) {
+            /* These five source heights preserve the exact float delta at
+               both boundaries, including the inclusive 100/400 samples. */
+            float eye[]={r->position[0],r->position[1]-distances[j],r->position[2]};
+            assert(r->position[1]-eye[1]==distances[j]);
+            stage_render_view(s,eye,forward,1.f,NULL);
+            stage_render_prepare(s);
+            int far_mesh=distances[j]>=400;
+            assert(source_render.choice[records[i]]==(far_mesh ? 2:1));
+            const JgsBatch *batch=s->batch+(far_mesh ? pairs[i].far_batch:pairs[i].near_batch);
+            stage_bind_material(s,stage_sampler_key(s,batch),&current);
+            assert(gu.texwidth==128 && gu.texheight==128);
+            assert(gu.texture==s->base+s->tex[pairs[i].slot].off_pix);
+        }
+    }
+    stage_set_source_rendering(1,1,1);
+    float invalid[3]={0};
+    stage_render_view(s,invalid,invalid,1.f,NULL);
+    puts("six facade bindings keep their original base image across both camera thresholds");
+}
+
 static unsigned check_bank(const char *path,unsigned expected)
 {
     Stage s={0};load(&s,path);
     char side[1024];assert(strlen(path)<sizeof side);
     strcpy(side,path);strcpy(strrchr(side,'.'),".jrs");assert(!stage_render_load(&s,side));
     int glass=source_render.h->key==0xbcc41b89u;
-    if(glass){expected=0xdf6ed5c9u;check_window_images(&s);check_window_depth(&s,path);}
+    if(glass){expected=0xdf6ed5c9u;check_window_images(&s);check_window_depth(&s,path);check_far_facade_bindings(&s);}
     else if(!expected)expected=source_render.h->key==0xb2f38b65u ? 0x9eb80864u:0x24cfc474u;
     unsigned hash=2166136261u;
     for(unsigned i=0;i<s.h->n_batch;i++) {
@@ -113,6 +150,7 @@ static unsigned check_bank(const char *path,unsigned expected)
         int key=stage_sampler_key(&s,b),current=-1;
         stage_bind_material(&s,key,&current);
         assert(current==key && stage_sampler_texture(&s,(unsigned)key)==b->tex);
+        assert(gu.texwidth==s.tex[b->tex].w && gu.texheight==s.tex[b->tex].h);
         assert(gu.wrap_u==((mode&2)?GU_CLAMP:GU_REPEAT));
         assert(gu.wrap_v==((mode&1)?GU_CLAMP:GU_REPEAT));
         unsigned uploads=s.texswitch;
@@ -123,6 +161,10 @@ static unsigned check_bank(const char *path,unsigned expected)
     printf("city sampler stage %u: %u batches, signature %08x (expected %08x)\n",
            source_render.h->stage,s.h->n_batch,hash,expected);fflush(stdout);
     assert(hash==expected);
+    if(glass){
+        assert(!stage_render_load(&s,side));
+        check_far_facade_bindings(&s);
+    }
     stage_visibility_forget(&s);stage_render_forget(&s);assert(!stage_sampler_owner);
     free(s.object_passes);free(s.batch_bounds);free(s.base);return hash;
 }

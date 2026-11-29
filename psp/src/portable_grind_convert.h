@@ -4,4 +4,5 @@
 #include <stdio.h>
 int jgr_grind_lights(JgrDisc *,const char *temporary_directory,FILE *);
 int jgr_grind_signs(JgrDisc *,FILE *);
+int jgr_grind_source_mips(JgrDisc *,const char *assets,FILE *);
 #endif

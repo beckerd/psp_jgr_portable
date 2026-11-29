@@ -21,6 +21,10 @@ static unsigned stage_sampler_mode(const Stage *s,const JgsBatch *b)
 {
     if(stage_sampler_owner!=s)return 0;
     unsigned index=(unsigned)(b-s->batch);
+    if(s->grind_address && s->grind_address->mode[index]!=GRIND_KEEP_SAMPLER){
+        unsigned mode=s->grind_address->mode[index];
+        return mode&GRIND_CITY_CLAMP_RUN ? 0:mode;
+    }
     return (stage_sampler_modes[index/4]>>(2*(index%4)))&3;
 }
 static int stage_sampler_key(const Stage *s,const JgsBatch *b)

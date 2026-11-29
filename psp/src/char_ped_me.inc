@@ -194,7 +194,7 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
     if(!ped_me_count) {
         ped_me_job.have_planes=world_planes!=NULL;if(world_planes)memcpy(ped_me_job.planes,world_planes,sizeof ped_me_job.planes);
         ped_me_job.have_view=view!=NULL;if(view)memcpy(ped_me_job.view,view,64);
-        ped_me_job.focal=focal;ped_me_job.lod_enabled=lod_enabled;
+        ped_me_job.focal=focal;ped_me_job.texture_px_per_unit=lod_enabled ? NPC_TEXTURE_PX_PER_UNIT:0.f;
         ped_me_job.nohull=getenv_nohull;ped_me_job.nocull=getenv_nocull;ped_me_job.hullcw=getenv_hullcw;
         ped_me_job.occlusion=ped_occlusion_query;ped_me_job.occlusion_context=ped_occlusion_context;
     }

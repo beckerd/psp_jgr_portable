@@ -1,6 +1,7 @@
 #include <assert.h>
 #include "../src/collide.c"
 #include "npc.h"
+#include "npc_visibility.h"
 #include "group_data.h"
 #include "source_trs.h"
 static unsigned transforms;
@@ -61,10 +62,40 @@ int main(int argc,char **argv)
     }
     npcs_set_list(&npcs,1001,1); /* spawning must clear stale visibility */
     assert(!actors[0].seen && !npcs.vehicle_collision->cars[0].handle);
-    parked_police_rejected(&npcs,actors);npcs_vehicle_collision_sync(&npcs);
-    assert(npcs.vehicle_collision->cars[0].handle && !npcs.vehicle_collision->cars[1].handle);
-    actors[0].visible=actors[0].near=0;npcs_vehicle_collision_sync(&npcs);
-    assert(npcs.vehicle_collision->cars[0].handle); /* offscreen remains solid */
+    /* Spawn after the NPC tick. Neither missing input nor the uninitialized
+       player-proximity flag is a camera rejection. The source cone controls
+       the reveal and hence the solid independently of a PSP viewport edge. */
+    JgcHeader vehicle_header={0};
+    NpcVisibility cone=npc_visibility_params(0x3555,player_fsca_sin);
+    npcs.vehicle_cone_tan=cone.cone_tan;npcs.vehicle_cone_inverse_cos=cone.cone_inverse_cos;
+    parked_police_matrix(actors,(float[3]){0,0,0});
+    assert(fabsf(actors[0].parked.center[1]-5.6096f)<.001f && fabsf(actors[0].parked.center[2]-13.9448f)<.001f);
+    float view[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    view[3]=-actors[0].parked.center[0];view[7]=-actors[0].parked.center[1];
+    view[11]=-actors[0].parked.center[2]-50.f;
+    assert(parked_benz_model(&npcs,actors,view)<0 && !actors[0].seen);
+    npcs.police_vehicles.h=&vehicle_header;
+    assert(parked_benz_model(&npcs,actors,NULL)<0 && !actors[0].seen);
+    for(int frame=0;frame<90;frame++) {
+        actors[0].near=frame!=0;
+        assert(parked_benz_model(&npcs,actors,view)<0 && actors[0].visible && !actors[0].seen);
+        npcs_vehicle_collision_sync(&npcs);
+        assert(!npcs.vehicle_collision->cars[0].handle);
+    }
+    float edge=50.f*cone.cone_tan+33.f/cone.cone_inverse_cos;
+    view[3]=edge-1.f;assert(parked_benz_model(&npcs,actors,view)<0 && !actors[0].seen);
+    view[3]=edge+1.f;assert(parked_benz_model(&npcs,actors,view)<0 && !actors[0].visible && actors[0].seen);
+    npcs_vehicle_collision_sync(&npcs);
+    int visible_handle=npcs.vehicle_collision->cars[0].handle;
+    assert(visible_handle && !npcs.vehicle_collision->cars[1].handle);
+    view[3]=0;actors[0].near=0;
+    assert(parked_benz_model(&npcs,actors,view)==2 && actors[0].visible);
+    view[11]=-actors[0].parked.center[2]-100.f;
+    assert(parked_benz_model(&npcs,actors,view)==3);
+    view[11]=-actors[0].parked.center[2]-600.f;
+    assert(parked_benz_model(&npcs,actors,view)<0 && actors[0].visible);
+    view[11]-=1.f;assert(parked_benz_model(&npcs,actors,view)<0 && !actors[0].visible);
+    npcs_vehicle_collision_sync(&npcs);assert(npcs.vehicle_collision->cars[0].handle==visible_handle);
     npcs_set_list(&npcs,1001,0);assert(!npcs.vehicle_collision->cars[0].handle);
     npcs_set_list(&npcs,1001,1);assert(!npcs.vehicle_collision->cars[0].handle);
     parked_police_rejected(&npcs,actors);npcs_vehicle_collision_sync(&npcs);

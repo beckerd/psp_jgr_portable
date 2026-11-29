@@ -28,6 +28,17 @@ class RenderBatchingTests(unittest.TestCase):
             loop = main[start:end]
             reference = (ROOT / 'psp/tests/pickup_reference.inc').read_text()
             (tmp / 'pickup_loop.inc').write_text('#include "fps_render_detail.h"\n' + loop + reference)
+            if name == 'stage_grind_tour_poses':
+                tour = (ROOT / 'psp/src/grind_tour.c').read_text()
+                player = (ROOT / 'psp/src/player.c').read_text()
+                pieces = [
+                    tour[tour.index('static const GrindTourView views[]'):tour.index('static const unsigned modes[]')].replace('views[]','tour_poses[]'),
+                    player[player.index('static float bam_sin('):player.index('/* Shared PSP ROM access')],
+                    player[player.index('float player_camera_focal('):player.index('static int dc_yaw(',player.index('float player_camera_focal('))],
+                    main[main.index('static void m_identity('):main.index('static void m_lookat(')],
+                    main[main.index('static void frustum_planes('):main.index('static void dump_shot(')],
+                ]
+                (tmp / 'tour_poses.inc').write_text('\n'.join(pieces))
             if name == 'stage_distance':
                 # Test-only switch: compare the old per-batch walk with
                 # inherited current-frame containment on identical views.
@@ -187,7 +198,7 @@ class RenderBatchingTests(unittest.TestCase):
 '''
                 self.assertEqual(reference.count(gate), 1)
                 (tmp / 'material_reference.inc').write_text(reference.replace(gate, ''))
-            if name in ('grind_signs_bounds','grind_instances','grind_components','grind_signs_static','grind_sign_lifecycle','grind_sign_cost','grind_sign_lod_trials'):
+            if name in ('grind_signs_bounds','grind_instances','grind_components','grind_me_transport','grind_signs_static','grind_sign_lifecycle','grind_sign_cost','grind_sign_lod_trials'):
                 source = (ROOT / 'psp/src/charanim.c').read_text()
                 needle = 'static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette,unsigned limit,unsigned *next,unsigned *hint,GePacket *capture)\n{'
                 self.assertEqual(source.count(needle), 1)
@@ -235,7 +246,16 @@ static void *native_test_calloc(size_t count,size_t bytes)
     def test_authored_city_mips_lossless_storage_and_sampler(self):
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared JGM2 cities')
-        self.fixture('stage_texture_mips', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
+        self.fixture('stage_texture_mips', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)]+['stage6_obj.jgs'])
+
+    def test_grind_single_tile_folds_and_spanning_repeat(self):
+        self.fixture('stage_texture_reflection', [])
+
+    def test_grind_address_keeps_original_visibility_and_sign_corrections(self):
+        assets = os.environ.get('JGR_TEST_ASSETS')
+        if not assets or not (Path(assets).parent/'cache/grind-city-address.bin').is_file():
+            self.skipTest('Set JGR_TEST_ASSETS to a prepared game with Grind Square texture addressing')
+        self.fixture('stage_texture_reflection', [str(Path(assets).absolute().parents[1])])
 
     def test_material_state_reuse_matches_previous_renderer(self):
         self.fixture('material_state', ['shibuya_gates.jgc', 'shibuya_doors.jgc',
@@ -305,14 +325,43 @@ static void *native_test_calloc(size_t count,size_t bytes)
             self.skipTest('Set prepared assets, saved cameras and audit output')
         self.fixture('stage_grind_cost',['stage6.jgs',view,'zones6.bin',output],['psp/src/zones.c'])
 
+    def test_grind_tour_filters_city_submissions(self):
+        self.fixture('stage_grind_tour', [], defines=['-DJGR_GRIND_TOUR=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
+
+    def test_grind_textures_keep_building_geometry_and_other_samplers(self):
+        self.fixture('stage_grind_texture_tour', [], defines=[
+            '-DJGR_GRIND_TOUR=1', '-DJGR_GRIND_TEXTURE_TOUR=1',
+            '-DJGR_FPS_LOGGING=1', '-DJGR_DIAGNOSTICS=0'])
+
+    def test_grind_tour_real_city_submission_counts(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared Grind Square assets')
+        self.fixture('stage_grind_tour_poses', ['stage6.jgs','zones6.bin'],
+                     sources=['psp/src/zones.c'],
+                     defines=['-DJGR_GRIND_TOUR=1','-DJGR_GRIND_TEXTURE_TOUR=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0',
+                              '-include', 'psp/src/runtime_optimizations.h'])
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS'), 'Grind Square placement banks and sector data required')
     def test_grind_sign_sector_lifecycle(self):
-        self.fixture('grind_sign_lifecycle', ['grind_signs.jgc', 'grind_signs.bin', 'zones6.bin'],
+        self.fixture('grind_sign_lifecycle', ['grind_signs.jgc', 'grind_signs.bin', 'zones6.bin', 'set56_obj.bin', 'stage6.jrs'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c','psp/src/zones.c'],
                      ['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
 
     def test_grind_sign_tight_bounds_preserve_clipped_geometry(self):
         self.fixture('grind_signs_bounds', ['grind_signs.jgc', 'grind_signs.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_grind_worker_matches_current_camera_and_animation(self):
+        self.fixture('grind_render_worker', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc'],
+                     ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
+
+    def test_grind_piece_world_vertices_match_transform_and_light(self):
+        self.fixture('grind_piece_cache', [], defines=['-DJGR_GRIND_PIECE_REUSE=1'])
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS'), 'Grind light meshes and tasks required')
+    def test_grind_light_worker_geometry_material_animation_and_depth(self):
+        self.fixture('grind_light_worker', ['grind_lights.jgs', 'source_data_ptr_grind_props_data.jsd'],
+                     ['psp/src/ped_render_job.c'], ['-include', 'psp/src/runtime_optimizations.h'])
 
     def test_grind_instance_reuse_preserves_animation_and_camera_changes(self):
         self.fixture('grind_instances', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc',

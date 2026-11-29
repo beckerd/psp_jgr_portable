@@ -1,20 +1,28 @@
 /* Exercise authored LOD changes on the shipping city, including its JVO,
    retained draw lists, material batching and exact return to stock output. */
-static void count_mip_triangle(void);
-#define JGR_TEST_DRAW_OBSERVER(primitive,format,count,indices,vertices) count_mip_triangle()
+static void observe_triangle(void);
+#define JGR_TEST_DRAW_OBSERVER(primitive,format,count,indices,vertices) observe_triangle()
 #define STAGE_FAR_BATCH_MAIN unused_far_batch_main
 #include "stage_far_batch.c"
 static unsigned mip_triangles;
-static void count_mip_triangle(void)
+static void observe_triangle(void)
 {
-    if(gu.enabled[GU_TEXTURE_2D] && gu.maxmips>0) {
+    if(!gu.enabled[GU_TEXTURE_2D])return;
+    record_bytes(&gu.wrap_u,sizeof gu.wrap_u);record_bytes(&gu.wrap_v,sizeof gu.wrap_v);
+    if(gu.maxmips>0) {
 #if !JGR_GRIND_VIEW_TRIALS
-        assert(gu.levelmode==GU_TEXTURE_AUTO && gu.levelbias==(selected_mode==SAVINGS_CITY_MIP_BIAS ? 1.f:0.f));
+        float expected=(stage_mips.grind_bank ? GRIND_MIP_BIAS:0.f)+(selected_mode==SAVINGS_CITY_MIP_BIAS ? 1.f:0.f);
+        assert(gu.levelmode==GU_TEXTURE_AUTO && gu.levelbias==expected);
 #endif
         mip_triangles++;
     }
 }
 typedef struct {uint64_t hash;unsigned calls,triangles,near,far;} LodDraw;
+/* The clip-plan and joined-index caches can warm over several draws in a held
+   view. Their packet boundaries may change while the ordered triangles,
+   material state and source LOD choices stay identical. */
+static int lod_same_output(LodDraw a,LodDraw b)
+{return a.hash==b.hash && a.triangles==b.triangles && a.near==b.near && a.far==b.far;}
 static LodDraw lod_draw(Stage *s,unsigned mode,const float planes[6][4],const float clip[16])
 {
     selected_mode=mode;stage_frame_begin();record_reset();actual_draw_calls=0;mip_triangles=0;
@@ -72,14 +80,14 @@ int main(int argc,char **argv)
 #if !JGR_GRIND_VIEW_TRIALS
         for(unsigned repeat=0;repeat<2;repeat++) {
             LodDraw texture=lod_draw(&s,SAVINGS_CITY_MIP_BIAS,planes,clip);
-            assert(texture.calls==baseline.calls && texture.triangles==baseline.triangles);
+            assert(texture.triangles==baseline.triangles);
             assert(mip_triangles==baseline_mip_triangles && texture.near==baseline.near && texture.far==baseline.far);
             assert(!memcmp(choices,source_render.choice,source_render.h->records));
         }
 #endif
         printf("CITY_MIP_VIEW zone=%u mip_triangles=%u total_triangles=%u\n",sector,mip_triangles,baseline.triangles);
         LodDraw normal=lod_draw(&s,SAVINGS_NORMAL,planes,clip);
-        assert(normal.hash==baseline.hash && normal.calls==baseline.calls);
+        assert(lod_same_output(normal,baseline));
         unsigned masks[4];memcpy(masks,source_render.sector_mask,sizeof masks);
         for(unsigned m=0;m<3;m++) {
             LodDraw trial=lod_draw(&s,modes[m],planes,clip);unsigned changed=0;
@@ -94,17 +102,17 @@ int main(int argc,char **argv)
                 }
             }
             if(m==0){
-                if(changed || trial.hash!=baseline.hash || trial.calls!=baseline.calls)
+                if(changed || !lod_same_output(trial,baseline))
                     fprintf(stderr,"unchanged city zone=%u changed=%u calls=%u/%u triangles=%u/%u hashes=%llu/%llu\n",sector,changed,baseline.calls,trial.calls,baseline.triangles,trial.triangles,(unsigned long long)baseline.hash,(unsigned long long)trial.hash);
-                assert(!changed && trial.hash==baseline.hash && trial.calls==baseline.calls);
+                assert(!changed && lod_same_output(trial,baseline));
             }
             else changed_views+=changed!=0;
             LodDraw retained=lod_draw(&s,modes[m],planes,clip);
-            assert(retained.hash==trial.hash && retained.calls==trial.calls && stage_prepared.reused);
+            assert(lod_same_output(retained,trial) && stage_prepared.reused);
             stage_prepare_reuse_mode(0);LodDraw fresh=lod_draw(&s,modes[m],planes,clip);stage_prepare_reuse_mode(1);
-            assert(fresh.hash==trial.hash && fresh.calls==trial.calls);
+            assert(lod_same_output(fresh,trial));
             LodDraw restored=lod_draw(&s,SAVINGS_NORMAL,planes,clip);
-            assert(restored.hash==baseline.hash && restored.calls==baseline.calls && restored.triangles==baseline.triangles);
+            assert(lod_same_output(restored,baseline));
             assert(!memcmp(choices,source_render.choice,source_render.h->records));
             printf("CITY_LOD_VIEW zone=%u mode=%u changed_records=%u draws=%u->%u triangles=%u->%u near=%u->%u far=%u->%u\n",
                 sector,modes[m],changed,baseline.calls,trial.calls,baseline.triangles,trial.triangles,baseline.near,trial.near,baseline.far,trial.far);

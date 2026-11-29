@@ -7,6 +7,8 @@
 #undef remove
 #undef rename
 #include "portable_stage.h"
+#include "grind_light_centers.h"
+#include "grind_city_address.h"
 #include "portable_models.h"
 #include "portable_scratch.h"
 #include "portable_convert.h"
@@ -145,6 +147,8 @@ typedef struct {
  Origin *origins;unsigned origin_capacity;uint32_t root;unsigned origin_kind;
  unsigned final_city,key_batch,roof_keys;Tunnel *tunnel;
  unsigned building_centers[2];
+ GrindLightCenters *light_centers;
+ GrindCityAddress *city_address;
  unsigned grid_alias;
 
 } Stage;
@@ -298,6 +302,8 @@ static int emit(const JgrModelBatch *b,void *opaque)
    s->used[texture]=1;
   }
  }
+ if(s->city_address && s->batches<GRIND_CITY_ADDRESS_BATCHES && texture<=s->ntex)
+  s->city_address->rows[s->batches]=(GrindCityBatchAddress){b->source_wraps,b->uv_divisors,b->equivalent_mode};
  row[12]=texture;row[13]=texture>>8;row[14]=flags;row[15]=flags>>8;
  if(fwrite(row,1,16,s->sections[1])!=16 || fwrite(b->vertex_bytes,24,b->vertices,s->sections[2])!=b->vertices || fwrite(b->index_bytes,2,b->indices,s->sections[3])!=b->indices)return -1;
  if(s->final_city&&s->stage==2&&fwrite(b->vertex_bytes,24,b->vertices,s->sections[6])!=b->vertices){stage_failed(s->stage,JGR_STAGE_FAILURE_KEY_WRITE,6,NULL,s->sections[6]);return -1;}
@@ -316,6 +322,25 @@ static int legacy_key_emit(const JgrModelBatch *b,void *opaque)
  result=0;
  done:if(result)stage_failed(s->stage,JGR_STAGE_FAILURE_KEY_UPDATE,6,s->sections[6],s->sections[6]);free(vertices);return result;
 }
+static int stage_model_center(Stage *s,uint32_t model,const double matrix[16],unsigned char point[12])
+{
+ const unsigned char *model_data;
+ if(valid_data(s,model,24))model_data=s->data+(model-SB);
+ else if(valid_code(s,model,24))model_data=s->code+(model-EB);
+ else return -1;
+ double local[3];
+ for(unsigned k=0;k<3;k++){
+  uint32_t bits=word(model_data+8+4*k);float value;memcpy(&value,&bits,4);
+  if(!isfinite(value))return -1;
+  local[k]=value;
+ }
+ for(unsigned k=0;k<3;k++){
+  const double *m=matrix+k*4;double v=m[0]*local[0]+m[1]*local[1]+m[2]*local[2]+m[3];
+  if(!isfinite((float)v))return -1;
+  real(point+4*k,v);
+ }
+ return 0;
+}
 static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordinal,int parent,void *opaque)
 {
  (void)ordinal;(void)parent;Stage *s=opaque;if(!node->model || node->eval&8)return 0;
@@ -329,6 +354,7 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
   else if(place==0x8cc6d7ecu || place==0x8cc6e2c0u)s->grid_alias=2;
  }
  o.grind_window_grid=s->grid_alias;
+ o.record_address=s->city_address!=NULL;
  /* Preserve authored vertex colours. The fixed
   * Grind Square city light is evaluated once in world space by the model
   * converter, including each placement and node's rotation/scale. */
@@ -354,23 +380,17 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
  }
 
  if(!s->npoints)return 0;
+ if(s->light_centers && s->objects<GRIND_LIGHT_CENTER_COUNT){
+  unsigned char *dst=(unsigned char *)s->light_centers->centers[s->objects];
+  if(!stage_model_center(s,node->model,matrix,dst))s->light_centers->count++;
+ }
  if(s->final_city && s->stage==6 && s->record && s->owners[s->record-1].place.category==0){
   /* 0c9e64 tests the model's own sphere center. The render object's mean
    * vertex position below serves a different purpose and can be far away. */
   unsigned far=!!s->object_flags;
   if(s->objects!=(far?s->near_objects:0)+s->building_centers[far])return -1;
-  if(!valid_data(s,node->model,24))return -1;
-  double local[3];
-  for(unsigned k=0;k<3;k++){
-   uint32_t bits=word(s->data+(node->model-SB)+8+4*k);float v;memcpy(&v,&bits,4);if(!isfinite(v))return -1;
-   local[k]=v;
-  }
   unsigned char point[12];
-  for(unsigned k=0;k<3;k++){
-   const double *m=matrix+k*4;double v=m[0]*local[0]+m[1]*local[1]+m[2]*local[2]+m[3];
-   if(!isfinite((float)v))return -1;
-   real(point+4*k,v);
-  }
+  if(stage_model_center(s,node->model,matrix,point))return -1;
   if(fwrite(point,1,sizeof point,s->sections[6])!=sizeof point)return -1;
   s->building_centers[far]++;
  }
@@ -733,7 +753,25 @@ static int tunnel_output(Tunnel *tunnel)
  return 0;
 }
 
-static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE *out,int city,FILE *ownership,JgrStageProp *props,unsigned prop_count,FILE *keys,Tunnel *tunnel)
+/* Optional derivative beside the installation's other caches. Older
+   applications and the manifest still see an identical .jgs. */
+static void save_stage_companion(const char *directory,const char *name,const void *data,unsigned bytes)
+{
+ char path[1024],temp[1024];struct stat st;
+ int n=snprintf(path,sizeof path,"%s/%s",directory,name);
+ if(n<0 || (size_t)n>=sizeof path)return;
+ n=snprintf(temp,sizeof temp,"%s.tmp",path);if(n<0 || (size_t)n>=sizeof temp)return;
+#ifdef __PSP__
+ int exists=stat(temp,&st);
+#else
+ int exists=lstat(temp,&st);
+#endif
+ if((!exists&&!S_ISREG(st.st_mode)) || (exists&&errno!=ENOENT))return;
+ FILE *f=fopen(temp,"wb");if(!f)return;
+ int ok=fwrite(data,bytes,1,f)==1;
+ if(fclose(f) || !ok || rename(temp,path))remove(temp);
+}
+static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE *out,int city,FILE *ownership,JgrStageProp *props,unsigned prop_count,FILE *keys,Tunnel *tunnel,GrindCityAddress *address)
 {
  static const uint32_t specs[7][4]={{0},{18,0x8c107860,0x8c1078a8,0x8c1078f0},{8,0x8cc91d70,0x8cc93010,0x8c1ad900},{13,0x8c1bc7e4,0x8c1bc818,0x8c1c7428},{0},{17,0x8c2042a8,0x8c2042ec,0x8c20a7c8},{17,0x8c20b7f4,0x8c20b838,0x8c219ee0}};
  JgrScratchPool *scratch=NULL;JgrDiscView source_view={0};
@@ -751,6 +789,8 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  }
  memset(s.remap,255,(MAX_TEX+1)*2);
  if(jgr_disc_read(disc,&s.exe,0,s.code,s.exe.size)||jgr_disc_read(disc,&s.source,0,s.data,s.source.size)||textures(&s))goto done;
+ if(city==4 && stage==6)s.light_centers=calloc(1,sizeof *s.light_centers);
+ s.city_address=address;
  if(fixed_city_light(&s))goto done;
  if(jgr_disc_view_begin(disc,&source_view,&s.source,s.data,s.source.size))goto done;
  if(tunnel){
@@ -806,6 +846,12 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  if(s.final_city&&city_lod(&s))goto done;
  (void)jgr_disc_view_end(&source_view);free(s.data);s.data=NULL;
  result=finish(&s,out);if(result)stage_failed(stage,JGR_STAGE_FAILURE_FINISH,0,NULL,out);
+ if(!result && s.light_centers && s.objects==GRIND_LIGHT_CENTER_COUNT && s.light_centers->count==s.objects){
+  memcpy(s.light_centers->magic,"GLC1",4);s.light_centers->geometry_id=GRIND_LIGHT_GEOMETRY_ID;
+  s.light_centers->checksum=grind_light_centers_checksum(s.light_centers);
+  save_stage_companion(directory,GRIND_LIGHT_CENTER_FILE,s.light_centers,sizeof *s.light_centers);
+ }
+ if(!result && address)address->batches=s.batches;
  if(!result&&(city==3||city==4))for(unsigned i=0;i<prop_count;i++){
   int list=list_id(&s,props[i].texlist,0);props[i].texture0=0xffff;
   if(list>=0&&s.lists[list].count){unsigned t=s.lists[list].map[0];if(t<=s.ntex)props[i].texture0=s.remap[t];}
@@ -821,7 +867,7 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  done:{int failure_errno=errno;(void)jgr_disc_view_end(&source_view);jgr_stage_stats_phase(JGR_STAGE_PHASE_ASSEMBLY);for(unsigned i=0;i<7;i++)if(s.sections[i]&&!(i==6&&s.sections[i]==keys)){if(fclose(s.sections[i])&&!result){result=-1;failure_errno=errno;stage_failed(stage,JGR_STAGE_FAILURE_SECTION_CLOSE,i,NULL,NULL);}snprintf(path,sizeof path,"%s/jgs-setup-%u.tmp",directory,i);remove(path);}
  if(scratch&&jgr_scratch_end()&&!result){result=-1;failure_errno=errno;stage_failed(stage,JGR_STAGE_FAILURE_SCRATCH_END,0,NULL,NULL);}
  for(unsigned i=0;i<s.npacks;i++)free(s.packs[i].offset);
- jgr_model_cache_free(s.model);free(s.code);free(s.data);free(s.packs);free(s.lists);free(s.nodes);free(s.used);free(s.remap);free(s.tex);free(s.points);free(s.node_flags);free(s.owners);free(s.origins);
+ free(s.light_centers);jgr_model_cache_free(s.model);free(s.code);free(s.data);free(s.packs);free(s.lists);free(s.nodes);free(s.used);free(s.remap);free(s.tex);free(s.points);free(s.node_flags);free(s.owners);free(s.origins);
 #if JGR_STAGE_STATS
  stage_stats.builds++;stage_stats.objects+=s.objects;stage_stats.batches+=s.batches;stage_stats.vertices+=s.vertices;stage_stats.triangles+=s.indices/3;stage_stats.textures+=s.textures;
 #endif
@@ -829,23 +875,24 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
 }
 
 int jgr_stage_objects(JgrDisc *d,unsigned stage,const char *cache,FILE *out)
-{return convert_stage(d,stage,cache,out,0,NULL,NULL,0,NULL,NULL);}
+{return convert_stage(d,stage,cache,out,0,NULL,NULL,0,NULL,NULL,NULL);}
 int jgr_stage_base(JgrDisc *d,unsigned stage,const char *cache,FILE *out)
-{return convert_stage(d,stage,cache,out,1,NULL,NULL,0,NULL,NULL);}
+{return convert_stage(d,stage,cache,out,1,NULL,NULL,0,NULL,NULL,NULL);}
 
 int jgr_stage_render(JgrDisc *d,unsigned stage,const char *cache,FILE *out,FILE *owners)
-{return convert_stage(d,stage,cache,out,2,owners,NULL,0,NULL,NULL);}
+{return convert_stage(d,stage,cache,out,2,owners,NULL,0,NULL,NULL,NULL);}
 
 int jgr_stage_prop_bank(JgrDisc *d,unsigned stage,const char *cache,JgrStageProp *props,unsigned count,FILE *out)
-{return convert_stage(d,stage,cache,out,3,NULL,props,count,NULL,NULL);}
+{return convert_stage(d,stage,cache,out,3,NULL,props,count,NULL,NULL,NULL);}
 
 int jgr_stage_light_bank(JgrDisc *d,unsigned stage,const char *cache,JgrStageProp *props,unsigned count,FILE *out)
-{return convert_stage(d,stage,cache,out,4,NULL,props,count,NULL,NULL);}
+{return convert_stage(d,stage,cache,out,4,NULL,props,count,NULL,NULL,NULL);}
 
 /* Fully regenerate shared city geometry and sector ownership. The caller adds
  * the original rigid-prop instance layer before publishing the final assets. */
 int jgr_stage_city_geometry(JgrDisc *d,unsigned stage,const char *cache,FILE *out,FILE *owners)
 {
+ GrindCityAddress *address=NULL;
  FILE *raw=NULL,*keys=NULL;char raw_path[1024],key_path[1024];int result=-1;
  Tunnel tunnel={0};int capture=city_capture.function&&city_capture.disc==d&&(stage==1||stage==2);
  const void *key_view=NULL;size_t key_size=0;
@@ -864,7 +911,8 @@ int jgr_stage_city_geometry(JgrDisc *d,unsigned stage,const char *cache,FILE *ou
  JgrStageStatsScope stats_scope;jgr_stage_stats_begin(&stats_scope,stage,JGR_STAGE_JOB_PACK);
  raw=jgr_scratch_open(scratch,raw_path);if(stage==2)keys=jgr_scratch_open(scratch,key_path);if(!raw||(stage==2&&!keys))goto done;
  tunnel.geometry=raw;tunnel.optional=1;
- if(convert_stage(d,stage,cache,raw,2,owners,NULL,0,keys,capture&&stage==2?&tunnel:NULL))goto done;
+ if(stage==6)address=calloc(1,sizeof *address);
+ if(convert_stage(d,stage,cache,raw,2,owners,NULL,0,keys,capture&&stage==2?&tunnel:NULL,address))goto done;
  if(fflush(raw)){stage_failed(stage,JGR_STAGE_FAILURE_RAW_FLUSH,0,NULL,raw);goto done;}
  if(keys&&fflush(keys)){stage_failed(stage,JGR_STAGE_FAILURE_KEY_FLUSH,6,NULL,keys);goto done;}
  jgr_stage_stats_phase(JGR_STAGE_PHASE_POSTPROCESS);
@@ -872,9 +920,19 @@ int jgr_stage_city_geometry(JgrDisc *d,unsigned stage,const char *cache,FILE *ou
  if(jgr_stage_pack_view(raw,keys,out,stage==2,key_view,key_size)){stage_failed(stage,JGR_STAGE_FAILURE_PACK,0,raw,out);goto done;}
  if(fflush(out)){stage_failed(stage,JGR_STAGE_FAILURE_OUTPUT_FLUSH,0,NULL,out);goto done;}
  if(jgr_stage_ownership_hash(out,owners)){stage_failed(stage,JGR_STAGE_FAILURE_OWNERSHIP_HASH,0,out,owners);goto done;}
+ if(address && address->batches==GRIND_CITY_ADDRESS_BATCHES){
+  /* jgr_stage_ownership_hash just wrote the final packed JGS key at offset 28. */
+  unsigned char bytes[4];
+  if(!fseek(owners,28,SEEK_SET) && fread(bytes,1,4,owners)==4 && word(bytes)==GRIND_CITY_ADDRESS_KEY){
+   memcpy(address->magic,"SCW1",4);address->geometry_key=word(bytes);
+   address->checksum=grind_city_address_checksum(address);
+   save_stage_companion(cache,GRIND_CITY_ADDRESS_FILE,address,sizeof *address);
+  }
+  clearerr(owners);
+ }
  if(capture&&stage==2&&tunnel.valid){tunnel.geometry=out;if(tunnel_output(&tunnel)){tunnel.valid=0;clearerr(out);}}
  result=0;
- done:{int failure_errno=errno;if(key_view)jgr_scratch_unview(scratch,keys);if(raw){if(fclose(raw)&&!result){result=-1;failure_errno=errno;}remove(raw_path);}if(keys){if(fclose(keys)&&!result){result=-1;failure_errno=errno;}remove(key_path);}if(jgr_scratch_end()&&!result){result=-1;failure_errno=errno;}
+ done:{int failure_errno=errno;free(address);if(key_view)jgr_scratch_unview(scratch,keys);if(raw){if(fclose(raw)&&!result){result=-1;failure_errno=errno;}remove(raw_path);}if(keys){if(fclose(keys)&&!result){result=-1;failure_errno=errno;}remove(key_path);}if(jgr_scratch_end()&&!result){result=-1;failure_errno=errno;}
  /* Release geometry scratch before optional proxy extraction needs memory. */
  if(!result&&capture&&(stage==1||tunnel.valid)){
   long saved=ftell(out);int had_error=ferror(out);
@@ -902,7 +960,7 @@ int jgr_stage_tunnel_materials(JgrDisc *disc,const char *cache,FILE *geometry,FI
  }
  JgrScratchPool *scratch=jgr_scratch_begin();if(!scratch)return -1;
  raw=jgr_scratch_open(scratch,path[0]);owners=jgr_scratch_open(scratch,path[1]);
- if(raw&&owners)result=convert_stage(disc,2,cache,raw,2,owners,NULL,0,NULL,&tunnel);
+ if(raw&&owners)result=convert_stage(disc,2,cache,raw,2,owners,NULL,0,NULL,&tunnel,NULL);
  int failure_errno=errno;
  if(raw){if(fclose(raw)&&!result){result=-1;failure_errno=errno;}remove(path[0]);}if(owners){if(fclose(owners)&&!result){result=-1;failure_errno=errno;}remove(path[1]);}if(jgr_scratch_end()&&!result){result=-1;failure_errno=errno;}if(result)errno=failure_errno;return result;
 }

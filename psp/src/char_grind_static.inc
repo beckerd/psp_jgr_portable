@@ -13,30 +13,7 @@ void grind_static_me_totals(unsigned out[8]){memset(out,0,8*sizeof *out);}
 /* Enclose the transformed owner boxes of the actual six-bone lift. Key the
    result to the same hierarchy generation as the material renderer. A held
    cabin reuses this box even as the camera turns. */
-static void grind_lift_world_box(const JgcChar *ch,const CharMaterialBounds *boxes,const CharMaterialInstance *p,
-                                 CharBindBound *out)
-{
-    CharBindBound bound={.low={INFINITY,INFINITY,INFINITY},.high={-INFINITY,-INFINITY,-INFINITY}};
-    out->valid=0;
-    for(unsigned i=0;i<ch->nbones;i++) {
-        const CharMaterialBounds *local=boxes+ch->bone0+i;
-        if(local->extent[0]<0)continue;
-        for(unsigned axis=0;axis<3;axis++) {
-            const float *r=p->matrices[i]+4*axis;
-            float center=r[3],extent=0.f,magnitude=fabsf(r[3]);
-            for(unsigned k=0;k<3;k++){
-                float v=r[k]*local->center[k];
-                center+=v;extent+=fabsf(r[k])*local->extent[k];magnitude+=fabsf(v);
-            }
-            extent+=.05f+(magnitude+extent)*2e-5f;
-            float low=center-extent,high=center+extent;
-            if(!isfinite(low) || !isfinite(high))return;
-            if(low<bound.low[axis])bound.low[axis]=low;
-            if(high>bound.high[axis])bound.high[axis]=high;
-        }
-    }
-    bound.valid=bound.low[0]<=bound.high[0];*out=bound;
-}
+#include "grind_lift_bounds.h"
 int grind_lift_pose_visible(Chars *c,unsigned model,const float *root,const CharPose *pose,unsigned revision,
                             CharMaterialInstance *instance,const CharMaterialBounds *boxes,GrindLiftBounds *bounds)
 {
@@ -48,7 +25,7 @@ int grind_lift_pose_visible(Chars *c,unsigned model,const float *root,const Char
     chars_material_instance_scope(NULL,0);
     if(!prepared)return 1;
     if(bounds->hierarchy!=prepared->work[0]) {
-        grind_lift_world_box(ch,boxes,prepared,&bounds->box);bounds->hierarchy=prepared->work[0];
+        grind_lift_world_box(ch,boxes,prepared->matrices,&bounds->box);bounds->hierarchy=prepared->work[0];
     }
     return chars_bind_bound_visible(&bounds->box,world_planes,0);
 }
@@ -576,8 +553,7 @@ void grind_signs_mark_depth(Chars *c,GrindStatic *p,unsigned binding)
     /* Each JGC texture layout has contiguous and paged fingerprints. */
     int compact_source=binding==0x12674337u || binding==0xa2914cebu;
     int compact=compact_source || binding==0xb0356a13u || binding==0x8b340c0fu;
-    int source=compact_source || binding==0x8822c78fu || binding==0x541a52efu ||
-               binding==0x2faf0428u || binding==0xa676e048u;
+    int source=grind_sign_source_binding(binding);
     if(!compact && !source && binding!=0x2277854fu && binding!=0xb5fbe70fu){
         if(!p && c->geometry)grind_sign_refresh_owners(c);
         return;
@@ -916,7 +892,7 @@ int grind_static_draw(GrindStatic *p,Chars *c,unsigned placement,unsigned model,
             if(rebound) {
                 if(b->tex&0x8000) {
                     const JgcTex *t=p->textures+(b->tex&0x7fff);
-                    char_texture_layout(t,!grind_static_state.bound);
+                    char_texture_layout(t->mip_layout,!grind_static_state.bound);
                     if(!grind_static_state.bound)sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
                     char_set_wrap(0); /* atlas regions already contain the original filter footprint */
                     sceGuClutLoad(32,(char *)p->image+t->off_clut);

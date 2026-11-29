@@ -13,6 +13,18 @@
 #ifndef JGR_GRIND_VIEW_TRIALS
 #define JGR_GRIND_VIEW_TRIALS 0
 #endif
+#ifndef JGR_GRIND_ME_TRIALS
+#define JGR_GRIND_ME_TRIALS 0
+#endif
+#ifndef JGR_GRIND_ME_CADENCE_TRIALS
+#define JGR_GRIND_ME_CADENCE_TRIALS 0
+#endif
+#if JGR_GRIND_ME_CADENCE_TRIALS && !JGR_GRIND_ME_TRIALS
+#error "GRIND_ME_CADENCE_TRIALS requires GRIND_ME_TRIALS"
+#endif
+#if JGR_GRIND_ME_TRIALS && !JGR_GRIND_VIEW_TRIALS
+#error "GRIND_ME_TRIALS requires GRIND_VIEW_TRIALS"
+#endif
 #if JGR_GRIND_VIEW_TRIALS && !JGR_GRIND_LOD_TRIALS
 #error "GRIND_VIEW_TRIALS requires GRIND_LOD_TRIALS"
 #endif
@@ -38,9 +50,11 @@ enum {
     SAVINGS_FAR_BACKING,SAVINGS_FAR_WINDOW34,SAVINGS_FAR_WINDOW25,SAVINGS_FAR_WALL70,
     SAVINGS_FAR_DOOR90,SAVINGS_FAR_SHOPS64,
     SAVINGS_SIGN_LOD50,SAVINGS_CITY_LOD50,SAVINGS_SIGN_CITY_LOD50,SAVINGS_CITY_MIP_BIAS,
-    SAVINGS_GRIND_LATE_SKY,SAVINGS_FREEZE_GRIND_SIGNS,SAVINGS_NO_OCCLUDED_SIGN_GROUP,SAVINGS_MODES
+    SAVINGS_GRIND_LATE_SKY,SAVINGS_FREEZE_GRIND_SIGNS,SAVINGS_NO_OCCLUDED_SIGN_GROUP,
+    SAVINGS_GRIND_ME_CPU,SAVINGS_GRIND_ME_SIGNS_ONLY,SAVINGS_GRIND_ME_LIFTS_ONLY,SAVINGS_GRIND_ME_LIGHTS_ONLY,
+    SAVINGS_GRIND_ME_EVERY_FRAME,SAVINGS_MODES
 };
-#define SAVINGS_VIEW_CANDIDATES 9u
+#define SAVINGS_VIEW_CANDIDATES (JGR_GRIND_ME_CADENCE_TRIALS ? 1u:JGR_GRIND_ME_TRIALS ? 4u:9u)
 #define SAVINGS_TEST_MODES (JGR_GRIND_VIEW_TRIALS ? 1u+SAVINGS_VIEW_CANDIDATES:JGR_GRIND_LOD_TRIALS ? 7u:JGR_GRIND_PROBE ? 15u:17u)
 #define SAVINGS_PROBE_BYTES (JGR_SAVINGS_PROBE ? 49152u:0u)
 #define SAVINGS_WARMUP 12u
@@ -69,8 +83,19 @@ int savings_probe_lod_result(unsigned mode,float *normal_fps,float *trial_fps);
 #else
 static inline unsigned savings_probe_mode(void){return SAVINGS_NORMAL;}
 static inline int savings_probe_active(void){return 0;}
+static inline int savings_probe_owns_frame(unsigned frame){(void)frame;return 0;}
 static inline int savings_probe_lod_result(unsigned m,float *n,float *t){(void)m;(void)n;(void)t;return 0;}
 #endif
+static inline int savings_probe_grind_me_every_frame(void)
+{
+#if JGR_GRIND_ME_CADENCE_TRIALS
+    return savings_probe_mode()==SAVINGS_GRIND_ME_EVERY_FRAME;
+#elif JGR_GRIND_ME_TRIALS
+    return 1u; /* Preserve the original hardware renderer comparison. */
+#else
+    return 0;
+#endif
+}
 static inline int savings_probe_hide(unsigned mode)
 {unsigned active=savings_probe_mode();return active==mode || (active==SAVINGS_NO_CITY_SIGNS && (mode==SAVINGS_NO_CITY_DRAW || mode==SAVINGS_NO_GRIND_SIGNS));}
 static inline unsigned savings_probe_world_quarters(void)

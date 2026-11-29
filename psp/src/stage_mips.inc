@@ -1,4 +1,5 @@
 #include "ge_mip_image.h"
+#include "grind_source_mips.h"
 /* Authored city mips. JGM2 packs base and lower images losslessly into one
    allocation per texture, pinned in VRAM when useful and otherwise in RAM.
    JGM3 stores prepared chains, including alpha and swizzled sub-tile levels.
@@ -27,12 +28,15 @@ typedef struct {
 static struct {
     const Stage *owner;
     unsigned count,bytes;
-    unsigned grind_window_bank,grind_window_selected;
+    unsigned grind_bank,grind_bias_set;
     unsigned short slot[STAGE_TEXTURE_CACHE_SLOTS];
     unsigned char levels[STAGE_MIP_SLOTS];
     const unsigned char *lower[STAGE_MIP_SLOTS]; /* contiguous swizzled levels */
+    unsigned char *ad_lower;
     StageAwningMips *awning;
 } stage_mips;
+/* Parked traffic is a separate Stage and can coexist with the city bank. */
+static struct {const Stage *owner;unsigned char *lower;int biased;GrindSourcePage vans[2];} grind_taxi_mips;
 static int stage_mipmaps_enabled=1;
 void stage_set_mipmaps(int enabled){stage_mipmaps_enabled=!!enabled;}
 void stage_mip_profile(unsigned out[2]){out[0]=stage_mips.count;out[1]=stage_mips.bytes;}
@@ -42,8 +46,12 @@ static unsigned stage_mip_hash(const unsigned char *data,unsigned bytes)
 static void stage_mip_forget(const Stage *s)
 {
     if(stage_mips.owner==s) {
-        free(stage_mips.awning);
+        free(stage_mips.awning);free(stage_mips.ad_lower);
         memset(&stage_mips,0,sizeof stage_mips);
+    }
+    if(grind_taxi_mips.owner==s){
+        for(unsigned i=0;i<2;i++)free(grind_taxi_mips.vans[i].pixels);
+        free(grind_taxi_mips.lower);memset(&grind_taxi_mips,0,sizeof grind_taxi_mips);
     }
 }
 static unsigned stage_mip_slot(const Stage *s,unsigned texture)
@@ -112,11 +120,11 @@ static void stage_mip_open(StageMipPlan *plan,Stage *s,const char *jgs_path,
     plan->compact=(unsigned)compact;plan->prepared=(unsigned)prepared;s->texture_layout=layout;
     if(!compact)plan->memory=(unsigned char *)memory+(capacity&~15u)-plan->bytes;
     if(stage_mips.owner) {
-        if(stage_mips.awning)gfx_wait_idle();
+        if(stage_mips.awning || stage_mips.ad_lower)gfx_wait_idle();
         stage_mip_forget(stage_mips.owner);
     }
     stage_mips.owner=s;
-    stage_mips.grind_window_bank=prepared &&
+    stage_mips.grind_bank=prepared &&
         ((h[1]==0xb5fff677u && h[2]==130) || (h[1]==0xbcc41b89u && h[2]==132)) &&
         layout[52].base_key==0x95f684c9u && layout[52].levels;
     return;
@@ -203,40 +211,51 @@ static void stage_prepare_benten_awning(Stage *s)
     stage_mips.bytes+=sizeof m->lower;
 }
 
+#include "stage_grind_ad_mips.inc"
+
 static void stage_mip_state(Stage *s,unsigned texture,const unsigned char **clut,unsigned *blocks)
 {
-    if(stage_mips.owner!=s)return;
+    int taxi=grind_taxi_mips.owner==s;
+    if(stage_mips.owner!=s && !taxi)return;
     unsigned slot=stage_mip_slot(s,texture);
     if(stage_water_texture(s,texture))slot=0;
     int packed4=s->texture_layout ? s->texture_layout[texture].packed4:0;
     if(stage_water_texture(s,texture))packed4=0;
     unsigned levels=slot ? stage_mips.levels[slot-1]:0;
-    if(slot && stage_mips.grind_window_bank) {
-        unsigned window=texture==52;
-        if(window!=stage_mips.grind_window_selected) {
-            /* GE screen derivatives see 272 scanlines where the Dreamcast
-               sees 480. At the same camera the coarser mip drops the thin
-               frame bars. log2(272/480) rounded to a GE 1/16 step. */
-            sceGuTexLevelMode(GU_TEXTURE_AUTO,savings_probe_city_mip_bias(window ? -.8125f:0.f));
-            stage_mips.grind_window_selected=window;
-        }
+    const GrindSourcePage *van=taxi && texture>=2 && texture<=3 ? grind_taxi_mips.vans+(texture-2):NULL;
+    if(taxi && stage_mipmaps_enabled && ((van && van->pixels) || (texture==grind_taxi_ad.texture && grind_taxi_mips.lower))){
+        levels=van ? van->levels:grind_taxi_ad.levels;
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,van ? GRIND_MIP_BIAS:GRIND_TAXI_ROOF_BIAS);
+        grind_taxi_mips.biased=1;stage_mips.grind_bias_set=0;
+    }
+    if(slot && stage_mips.grind_bank && !stage_mips.grind_bias_set) {
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,savings_probe_city_mip_bias(GRIND_MIP_BIAS));
+        stage_mips.grind_bias_set=1;
     }
     sceGuTexMode(packed4==2 ? GU_PSM_8888:packed4==1 ? GU_PSM_T4:GU_PSM_T8,levels,0,1);
-    int filter=slot ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR;
+    int filter=levels ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR;
     if(slot==STAGE_MIP_SLOTS && stage_mips.awning) {
         filter=GU_LINEAR_MIPMAP_LINEAR;
         *clut=stage_mips.awning->clut[0];
         *blocks=sizeof stage_mips.awning->clut/32;
     }
     sceGuTexFilter(filter,GU_LINEAR);
-    if(slot) {
+    if(levels) {
         const JgsTex *t=s->tex+texture;
-        const unsigned char *pixels=stage_mips.lower[slot-1];
+        const unsigned char *pixels=van ? van->pixels:taxi ? grind_taxi_mips.lower:stage_mips.lower[slot-1];
         for(unsigned level=1;level<=levels;level++) {
             unsigned w=t->w>>level,h=t->h>>level;
             /* bind_tex sets the base image and flushes after all lower levels. */
             ge_mip_image(level,w,h,stage_texture_stride(w,packed4),pixels);
             pixels+=stage_texture_image_bytes(w,h,packed4);
         }
+    }
+}
+
+static void stage_end_taxi_sampler(const Stage *s)
+{
+    if(grind_taxi_mips.owner==s && grind_taxi_mips.biased){
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
+        grind_taxi_mips.biased=0;
     }
 }

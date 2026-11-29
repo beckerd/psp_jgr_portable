@@ -22,8 +22,21 @@ release:
 # separate so a hardware capture build never replaces the release EBOOT.
 VIEW_BUILD = ../build/$@
 GRIND_TRIAL_FLAGS := -DJGR_SAVINGS_PROBE=1 -DJGR_GRIND_PROBE=1 -DJGR_GRIND_FOCUS=1 -DJGR_GRIND_LOD_TRIALS=1 -DJGR_GRIND_VIEW_TRIALS=1
-.PHONY: view-diagnostic grind-view-diagnostic
-view-diagnostic grind-view-diagnostic:
+GRIND_ME_TARGETS := grind-me-diagnostic grind-me-cadence-diagnostic
+GRIND_TRIAL_TARGETS := grind-texture-diagnostic grind-route-diagnostic grind-frame-cost-diagnostic grind-view-diagnostic $(GRIND_ME_TARGETS)
+grind-texture-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind Building Textures
+grind-texture-diagnostic: GRIND_TRIAL_FLAGS := -DJGR_GRIND_FOCUS=1 -DJGR_GRIND_FRAME_COST=1 -DJGR_GRIND_TOUR=1 -DJGR_GRIND_TEXTURE_TOUR=1
+grind-route-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind Square Route
+grind-route-diagnostic: GRIND_TRIAL_FLAGS := -DJGR_GRIND_FOCUS=1 -DJGR_GRIND_FRAME_COST=1 -DJGR_GRIND_TOUR=1
+grind-frame-cost-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind Frame Cost
+grind-frame-cost-diagnostic: GRIND_TRIAL_FLAGS := -DJGR_GRIND_FOCUS=1 -DJGR_GRIND_FRAME_COST=1
+grind-view-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind Square Diagnostics
+grind-me-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind ME Test
+grind-me-cadence-diagnostic: GRIND_TRIAL_TITLE := JGR - Grind ME Cadence
+$(GRIND_ME_TARGETS): GRIND_TRIAL_FLAGS += -DJGR_GRIND_ME_TRIALS=1
+grind-me-cadence-diagnostic: GRIND_TRIAL_FLAGS += -DJGR_GRIND_ME_CADENCE_TRIALS=1
+.PHONY: view-diagnostic $(GRIND_TRIAL_TARGETS)
+view-diagnostic $(GRIND_TRIAL_TARGETS):
 	mkdir -p "$(VIEW_BUILD)/psp" "$(VIEW_BUILD)/decompile/tools"
 	rsync -a --delete --exclude='*.o' --exclude='*.d' --exclude='*.su' --exclude='*.elf' --exclude='*.prx' --exclude='generated/' --exclude='crash_build.inc' --exclude='portable_asset_identity.h' src tools "$(VIEW_BUILD)/psp/"
 	cp -p Makefile crash_handler_license.txt "$(VIEW_BUILD)/psp/"
@@ -32,8 +45,8 @@ view-diagnostic grind-view-diagnostic:
 	ln -sfn ../../icon "$(VIEW_BUILD)/icon"
 	ln -sfn ../../LICENSE "$(VIEW_BUILD)/LICENSE"
 	ln -sfn ../../THIRD_PARTY_NOTICES.md "$(VIEW_BUILD)/THIRD_PARTY_NOTICES.md"
-	$(if $(filter grind-view-diagnostic,$@),cd "$(VIEW_BUILD)" && patch -s -f -p1 < tools/portable/patches/grind-square-test.patch)
-	$(MAKE) -C "$(VIEW_BUILD)/psp" all DIAGNOSTICS=0 VIEW_CAPTURE=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 $(if $(filter grind-view-diagnostic,$@),FPS_LOGGING=1 VIEW_DIAGNOSTIC=0 JGR_EXTRA_CFLAGS="$(GRIND_TRIAL_FLAGS)" PSP_EBOOT_TITLE="JGR - Grind Square Diagnostics",FPS_LOGGING=0 VIEW_DIAGNOSTIC=1 JGR_EXTRA_CFLAGS=)
+	$(if $(filter $(GRIND_TRIAL_TARGETS),$@),cd "$(VIEW_BUILD)" && patch -s -f -p1 < tools/portable/patches/grind-square-test.patch)
+	$(MAKE) -C "$(VIEW_BUILD)/psp" all DIAGNOSTICS=0 VIEW_CAPTURE=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 $(if $(filter $(GRIND_TRIAL_TARGETS),$@),FPS_LOGGING=1 VIEW_DIAGNOSTIC=0 JGR_EXTRA_CFLAGS="$(GRIND_TRIAL_FLAGS)" PSP_EBOOT_TITLE="$(GRIND_TRIAL_TITLE)",FPS_LOGGING=0 VIEW_DIAGNOSTIC=1 JGR_EXTRA_CFLAGS=)
 # Incomplete installer plans are permitted only for local converter development.
 INSTALLER_DEVELOPMENT ?= 0
 REPLAY_PROFILE ?= native-v1

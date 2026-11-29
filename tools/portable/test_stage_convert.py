@@ -58,6 +58,26 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
     report.append({'asset':name,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'exact':True})
   if os.environ.get('JGR_STAGE_REPORT'):
    Path(os.environ['JGR_STAGE_REPORT']).write_text(json.dumps({'source':'native original-disc reads','files':report},indent=2)+'\n')
+ def test_grind_city_sampler_cache(self):
+  source=os.environ.get('JGR_TEST_GDI')
+  if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')
+  import struct
+  geometry=self.work/'address-stage6.jgs';owners=self.work/'address-stage6.jrs'
+  self.assertEqual(self.lib.city(os.fsencode(source),6,os.fsencode(self.work),os.fsencode(geometry),os.fsencode(owners)),0)
+  cache=(self.work/'grind-city-address.bin').read_bytes()
+  magic,key,count,checksum=struct.unpack_from('<4sIII',cache)
+  self.assertEqual((magic,key,count),(b'SCW1',struct.unpack_from('<I',owners.read_bytes(),28)[0],1795))
+  value=2166136261
+  for b in cache[16:]:value=(value^b)*16777619&0xffffffff
+  self.assertEqual(checksum,value)
+  rows=list(struct.iter_unpack('<HBB',cache[16:]))
+  self.assertEqual(len(rows),count)
+  self.assertEqual(sum(bool(mask and not mask&(mask-1)) for mask,_,_ in rows),1597)
+  self.assertEqual(sum(bool(mask&(mask-1)) for mask,_,_ in rows),140)
+  self.assertEqual(sum(bool(equiv&128) for _,_,equiv in rows),23)
+  runs={i:rule&63 for i,(mask,_,rule) in enumerate(rows) if mask==5 and rule&0xc0==0x40}
+  self.assertEqual(runs,{465:2,928:2,929:2,1727:4,1728:2})
+  self.assertEqual(hashlib.sha256(cache).hexdigest(),'4395967d6e86d7ae6ee985ea0699e5d9645bd255d6c214a15c0dd76101333797')
  def test_original_water_animation(self):
   source=os.environ.get('JGR_TEST_GDI')
   if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')

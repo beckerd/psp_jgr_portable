@@ -37,6 +37,7 @@ typedef struct {
     int batch_bounds_borrowed; /* resident command arena owns city bounds */
     unsigned char **texture_parts; /* optional immutable palette+pixels per texture */
     StageTextureLayout *texture_layout; /* optional lossless JGM2 storage, owned */
+    struct StageGrindAddress *grind_address; /* per-batch wrap modes and adjusted texture coordinates */
     StageBatchGeometry *geometry; /* optional batch addresses in smaller resident pages */
     StageGeometryPage *geometry_pages;
     StageBatchBound *batch_bounds; /* optional load-time sub-object bounds */
@@ -182,6 +183,7 @@ void stage_replay_totals(unsigned out[8]);
 #define STAGE_PED_PROXY_MAX 16u
 int stage_render_load(Stage *s,const char *path);
 /* Camera sector is sticky: -1 from a missed transition volume retains it. */
+const unsigned *stage_render_sector_masks(const Stage *s,unsigned sectors);
 void stage_render_sector(Stage *s,int sector);
 void stage_render_background(Stage *s,int visible);
 void stage_render_mission(Stage *s,int sector,int area);
@@ -269,6 +271,7 @@ void stage_prepare_draw(Stage *s,const float planes[6][4],const float clip[16],i
    unsupported views fail open. These queries do not change actor simulation. */
 int stage_actor_occluded(const Stage *s,const float center[3],const float extent[3]);
 unsigned stage_actor_occluders(const Stage *s);
+int stage_placed_occluders(const Stage *s,const float clip[16]);
 /* Approximate torso-only occlusion. Prepare after stage_prepare_draw; add
    only placed objects selected by the actual draw's range/frustum/LOD tests.
    Bus bodies are deliberately solid/inset, including their window regions.

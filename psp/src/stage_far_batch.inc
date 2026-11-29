@@ -17,8 +17,10 @@ static int stage_far_batch_eligible(const Stage *s,const StageDrawEntry *e,int t
 {
     if(e->mask || (e->flags&STAGE_DRAW_FAR)!=far || (e->flags&STAGE_DRAW_INSTANCE))return 0;
     const JgsBatch *b=s->batch+e->index;
+    if(s->geometry && (s->geometry[e->index].vertices!=s->vert+b->vert_off ||
+                       s->geometry[e->index].indices!=s->idx+b->idx_off))return 0;
     /* Window runs can use different depth offsets on opposite faces of a building. */
-    if(stage_window_batch(s,b))return 0;
+    if(stage_ranged_material(s,b))return 0;
     int key=stage_sampler_key(s,b);
     if(!savings_probe_far_texture(!!far,b->flags&JGS_B_NOTEX ? -2:b->tex))return 0;
     return key==texture && b->n_idx && b->n_idx%3==0 &&
@@ -35,7 +37,8 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
 #else
     if(!far_batch_enabled || (!ordered_batch_enabled && pass) || cullmode || stage_flat || city_chain_enabled ||
        savings_probe_mode()==SAVINGS_CITY_UNBATCHED ||
-       ge_schedule_city_direct() || fragment_owner!=s || s->geometry || s->native_mesh_indices || !s->vert || !s->idx ||
+       ge_schedule_city_direct() || fragment_owner!=s || !s->vert || !s->idx ||
+       (s->geometry && !(s->grind_address && s->grind_address->contiguous)) || s->native_mesh_indices ||
        s->h->n_vert>65536u || source_render.owner!=s || !source_render.h || source_render.h->stage!=6 ||
        !city_plan_active(s,planes))return 0;
     const StageDrawEntry *first=stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-at:at);
@@ -46,7 +49,8 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
     unsigned short batches[32];unsigned count=0,indices=0,objects=0;
     for(unsigned i=at;i<stage_prepared.draw_count[pass] && count<32;i++) {
         const StageDrawEntry *e=stage_prepared.draw+(pass ? STAGE_DRAW_ENTRIES-1-i:i);
-        if(!stage_far_batch_eligible(s,e,key,far,bias,pass))break;
+        if(((e->flags^first->flags)&STAGE_TOUR_FLAT) ||
+           !stage_far_batch_eligible(s,e,key,far,bias,pass))break;
         unsigned n=s->batch[e->index].n_idx;
         if(indices+n>8190)break;
         batches[count++]=e->index;indices+=n;objects+=!!(e->flags&STAGE_DRAW_OBJECT);
@@ -87,6 +91,7 @@ static unsigned stage_far_batch_draw(Stage *s,unsigned at,int pass,int cullmode,
         profile.joined_index_bytes+=bytes;
     }
     {CITY_SCOPE(s,CITY_MATERIAL);
+    if(stage_tour_flat)key=-2;
     if(*texture!=key) {
         if(key==-2)sceGuDisable(GU_TEXTURE_2D);
         else {if(*texture==-2)sceGuEnable(GU_TEXTURE_2D);stage_bind_material(s,key,texture);}

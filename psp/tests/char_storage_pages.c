@@ -44,7 +44,7 @@ int main(void)
     FILE *f=tmpfile();assert(f && fwrite(data,1,h.off_pix,f)==h.off_pix && !fflush(f));
     for(unsigned mask=0;mask<3;mask++){
         Chars c={0};rejected=0;
-        assert(!read_char_pages(&c,fileno(f),&h,h.off_pix,mask) && rejected);
+        assert(!read_char_pages(&c,fileno(f),&h,h.off_pix,mask,NULL,0) && rejected);
         for(unsigned i=0;i<batches;i++){
             int enabled=!mask || (mask&(1u<<(i/(batches/2))));
             if(!enabled){assert(!c.batch[i].n_idx && !c.geometry[i].vertices);continue;}
@@ -55,7 +55,7 @@ int main(void)
     }
     /* A single over-budget batch still reports an ordinary allocation error. */
     limit=2048;Chars c={0};
-    assert(read_char_pages(&c,fileno(f),&h,h.off_pix,0)==-2);
+    assert(read_char_pages(&c,fileno(f),&h,h.off_pix,0,NULL,0)==-2);
     release_char_pages(&c);free(c.base);fclose(f);free(data);
     puts("Fragmented pause bank storage checks passed");
 }

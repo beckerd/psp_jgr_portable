@@ -82,6 +82,7 @@ static void run(Chars *c,int model,float frame,int motion,float opacity,float de
     chars_draw_pedestrian(c,model,1,2,3,.73f,motion,frame,opacity,view,240.f);
     chars_ped_me_kick();
     if(me && ped_me_count) {
+        assert(ped_me_job.entry[0].lod==(unsigned)lod_at_point(1,12,3,view,240.f));
         check_commands(ped_me_job.entry);
         /* A reset can happen in any phase. Redo immutable requests and
            compare the final vertices/commands with the untouched batch. */
@@ -133,6 +134,16 @@ static void synthetic(void)
         assert(calls==((occlude || (variant&16))?0:(getenv_nohull || (variant&32))?1:2));
     }
     test_planes=NULL;occlude=getenv_nohull=getenv_nocull=getenv_hullcw=0;
+    /* Both CPU and ME use the normal projected-size texture boundaries. */
+    const struct {unsigned stage;float depth;unsigned lod;} tiers[]={
+        {6,15.f,0},{6,47.f,0},{6,49.f,1},{1,49.f,1}
+    };
+    for(unsigned i=0;i<sizeof tiers/sizeof tiers[0];i++){
+        chars_set_texture_stage(tiers[i].stage);
+        run(&c,0,.5f,0,1.f,tiers[i].depth,0);
+        run(&c,0,.5f,0,1.f,tiers[i].depth,1);
+        assert(calls==2 && ped_me_job.entry[0].lod==tiers[i].lod);
+    }
     unsigned populations[]={0,7,PED_ME_MAX_ACTORS,PED_ME_MAX_ACTORS+9};
     for(unsigned population=0;population<4;population++) {
     unsigned count=populations[population],wanted=0;
