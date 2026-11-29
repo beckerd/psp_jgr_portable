@@ -21,7 +21,7 @@ void level_shadow_draw_import(const ShadowFramePackets *);
 void level_shadow_draw_replay(const ShadowPacketView *,const float source_view[16],
                               const float actor_delta[SHADOW_FRAME_ACTORS][3],unsigned caster_mask);
 void level_shadow_draw_begin(const float view[16],const float projection[16]);
-void level_shadow_draw_cpu_projection(const float projection[16]);
+float level_shadow_draw_cpu_projection(const float projection[16]);
 /* Consecutive unclipped pieces may share one indexed packet. Clipped or
    capacity-limited pieces retain the ordinary capture path and ordering. */
 void level_shadow_draw_actor_begin(void);

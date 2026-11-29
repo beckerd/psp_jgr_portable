@@ -128,7 +128,25 @@ class LevelShadows(unittest.TestCase):
             '-Ipsp/tests/stubs','psp/tests/shadow_shared_city.c','psp/src/charpose.c','psp/src/shadow_frame_packet.c',
             'psp/src/shadow_city_job.c','-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections',
             '-lm','-o',str(exe)],cwd=ROOT,check=True)
-        subprocess.run([exe,Path(assets)/'shadows1.bin',Path(assets)/'playershadows.bin'],check=True)
+        # Exercise the actual preparation and strict gameplay loader, including old packs.
+        city=self.work/'prepared'/'shadows1.bin'
+        city.write_bytes((Path(assets)/city.name).read_bytes())
+        build=self.work/'city-bake'
+        subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-DJGR_SHADOW_CITY_BAKE_CLI','-x','c',
+                        'psp/src/portable_shadow_city_bake.h','-lm','-o',build],cwd=ROOT,check=True)
+        companion=city.with_name('cityshadowlod1.bin')
+        subprocess.run([build,city,companion],check=True)
+        subprocess.run([exe,city,self.prepared_player],check=True)
+        encoded=companion.read_bytes()
+        offsets=struct.unpack_from('<III',encoded,20)
+        for pos,value in [(16,0),(20,len(encoded)),(20,offsets[0]+1),(offsets[0]+4,257)]:
+            bad=bytearray(encoded)
+            struct.pack_into('<I',bad,pos,value)
+            companion.write_bytes(bad)
+            subprocess.run([exe,'--reject',city,self.prepared_player],check=True)
+        companion.unlink()
+        subprocess.run([exe,'--reject',city,self.prepared_player],check=True)
+
 
     def test_raster_and_hierarchies(self):
         self.assertIn('checks passed',self.run_probe(self.work/'city',self.work/'player'))
@@ -353,9 +371,13 @@ class LevelShadows(unittest.TestCase):
         try:
             disc_banks=self.work/'disc_banks'
             disc_banks.mkdir()
-            for name in ['playershadows.bin','playershadowproxy.bin']+[f'shadows{i}.bin' for i in range(1,7)]:
+            names=['playershadows.bin','playershadowproxy.bin']+[f'shadows{i}.bin' for i in range(1,7)]
+            for name in names+[f'cityshadowlod{i}.bin' for i in (1,2,5)]:
                 self.assertEqual(Misc.lib.convert(os.fsencode(gdi),name.encode(),os.fsencode(disc_banks/name)),0)
-            for stage in range(1,7):self.run_probe(disc_banks/f'shadows{stage}.bin',disc_banks/'playershadows.bin',stage,1)
+            for stage in range(1,7):
+                inputs=(disc_banks/f'shadows{stage}.bin',disc_banks/'playershadows.bin',stage)
+                self.run_probe(*inputs,1)
+                self.run_probe('--prepared-city',*inputs)
             geometry=self.proxy_bytes(disc_banks/'shadows6.bin',disc_banks/'playershadows.bin',6)
             self.assertEqual(hashlib.sha256(geometry).hexdigest(),AUTHORED_PROXY_SHA256)
         finally:Misc.tearDownClass()

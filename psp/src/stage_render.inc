@@ -115,6 +115,7 @@ void stage_set_source_rendering(int sectors,int lod,int ranges)
  source_sectors=sectors;source_lod=lod;source_ranges=ranges;}
 static void stage_render_forget(const Stage *s)
 {
+    stage_shibuya_window_forget(s);
     if(stage_sampler_owner==s)stage_sampler_owner=NULL;
     if(source_objects.owner==s)source_objects.ready=0;
     stage_capture_forget();
@@ -236,6 +237,7 @@ int stage_render_load(Stage *s,const char *path)
     if(header.stage==2 && header.near_objects==1051)
         printf("WATER_SURFACE load=%d bytes=66624\n",stage_water_load(s,path));
     if(stage_mips.owner==s)stage_mips.grind_bank=header.stage==6;
+    stage_prepare_shibuya_window(s,header.key);
     stage_sampler_prepare(s,header.stage,header.key);
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
     if(recache)cache_commands(s);
@@ -283,6 +285,13 @@ void stage_render_sector(Stage *s,int sector)
     if(source_render.h->stage==2 && source_render.water_bound && previous>=0)
         source_render.water_mask=kogane_water_sector(source_render.water_mask,sector);
     if(source_render.h->stage==1) { /* 02fd20: order matters on transition. */
+        if(stage_mips.owner==s && stage_mips.shibuya){
+            unsigned area=shibuya_texture_area(stage_mips.shibuya->area,previous,sector);
+            if(area!=stage_mips.shibuya->area){
+                stage_mips.shibuya->area=area;
+                stage_chain_forget();
+            }
+        }
         if(sector==3)source_render.wedge_offset=2000.f;
         if(previous==3 || previous==38 || previous==40 || previous==42)source_render.wedge_offset=350.f;
         if(sector==38 || sector==40 || sector==42)source_render.wedge_offset=600.f;

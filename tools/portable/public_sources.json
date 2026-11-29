@@ -975,9 +975,9 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "39a146f1e74b64d6f01c7d6dd7b46ae64a6a55cdfa09fe44c9ceb2b2eddeb621",
+      "sha256": "8e6660e368846d32db257e48612dc447328acd9d442b354e32f5ec21a0e337b8",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 10310
+      "bytes": 10558
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1042,9 +1042,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "86f4379ec08e792c1edeadd0dbf478f73e1f46849764356cf1c2b70e06ddf6d2",
+      "sha256": "d0828b60015fb2eeebda6ddd257915b1cca7ab975b98b8c4d5e7dfb4856575f4",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 605708
+      "bytes": 608132
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1083,9 +1083,9 @@
     },
     {
       "path": "psp/src/shadow_city_mesh.inc",
-      "bytes": 8263,
-      "review": "Generates topology-checked Shibuya mesh simplifications and adjusts the rear faces of two Kogane fence shadow volumes from the identified installed geometry.",
-      "sha256": "f0285fa943b34ff5c06f60edd5ce91019d66f3d46057729b9722ab45df011c45"
+      "bytes": 3193,
+      "review": "Loads and validates the three prepared per-model city shadow tiers and applies the No. 540 fence correction before rendering.",
+      "sha256": "b409cc377ac6dd0ec07b89848c3bdafb0ba12dd38eb30f69b2c54b4b1dda0bf6"
     },
     {
       "path": "psp/src/shadow_receiver_depth.h",
@@ -1125,14 +1125,14 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "184aea5a7e80f1543f9f4496284117ae35ebc84c1d0342ea5c871af44b8c2c5c",
+      "sha256": "4c5bc5dadeb22e7b3d0e9d8e3b437089ce8e60c062fa812a82263947921d215f",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 144537
+      "bytes": 147719
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
-      "sha256": "ee20f8c6c521422641d59da9282af42d6726340b5fe6b75893cc12370c5d32d5",
-      "review": "Once-per-load parked-vehicle shadow correction for four verified city banks; excludes mascot props, preserves original object bounds and exact Shibuya behavior."
+      "sha256": "e4d92e5eea9ea9757535319514ff6414a2ef8dacc3bd70548898636934962f51",
+      "review": "Lifts verified parked-vehicle ground shadows and shares the matching two-triangle near and distant Shibuya bus footprint."
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
@@ -1285,9 +1285,9 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "afdebfbd5b34f21a50a2026ddbe99521605413c661b6cd038b7e221d70c942f3",
+      "sha256": "7e99ece6301e305146d5b180821886767135a6726d730d6c26b5c1c507ea655c",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 50553
+      "bytes": 51323
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -1329,7 +1329,7 @@
     },
     {
       "path": "psp/tests/parked_shadows.c",
-      "sha256": "7baa3dd3fcf523e1bdc4305ca6adf4dbf87b78d1328d2faae051d6efcf111d0f",
+      "sha256": "eb57dbfadfede614caa214cafccdcf87e688055c18f2c24a7d08c4924775e405",
       "review": "Host verification against a user-supplied vehicle bank: exact shadow-only byte changes, near/far coverage, paged storage, repeat calls and atomic validation."
     },
     {
@@ -1357,7 +1357,7 @@
     },
     {
       "path": "psp/tests/player_burn_render.c",
-      "sha256": "ab70fdbf6fb4fda7d231be68ce49153a09e505b1c977f1d1f44ad534c87af058",
+      "sha256": "0e0323d39b28732b5c395ec13751f9d49cd3ab9c3a47ba5eb45a759d5cc759df",
       "review": "Synthetic headers and recording renderer verify player fire frames, billboard placement, clipping API, absent streams, and stable paused draws."
     },
     {
@@ -1432,7 +1432,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "adc2804808920a95f8e52e35b6648072a68e38a8a2a835607dbc0ab99f3365c0",
+      "sha256": "d7f41df2ba399e57dc921214b74edf076a95dcba02b0840fa34f3ee0713de804",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1464,6 +1464,11 @@
       "path": "psp/tests/shadow_capture_reference.inc",
       "sha256": "41b4c96b16cd836f65cb2fb671e4dc48fc3a02b463fc4a27bf40a70c94ed9ff9",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
+    },
+    {
+      "path": "psp/tests/shadow_city_boundary.inc",
+      "sha256": "320c436b7b877068d215270f26c006adfeaa1659f89088033549d1c56c1282e2",
+      "review": "Checks that the derived shadow mesh preserves oriented faces and edge incidence around the irregular region of the installed mesh."
     },
     {
       "path": "psp/tests/shadow_clip.c",
@@ -1525,8 +1530,8 @@
     },
     {
       "path": "psp/tests/stage_shelter_uv.c",
-      "bytes": 4303,
-      "sha256": "e21667fb5ce5c505c9bc9992cf96be630256b7ee7fbf30dd7f6200bd014d89f2",
+      "bytes": 5629,
+      "sha256": "b53d5c77f893a03dbac0f09016d0c7183e1cb9ca18258d5c20ecd16a7a91907c",
       "review": "Host regression verifies the shelter roof on locally prepared geometry and its mipmaps. Contains no texture or model data."
     },
     {
@@ -1625,9 +1630,9 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "845d7f84e3195ef6ff794fbbdc0c35e9ef51a2d03d045e3993f160021f3893ef",
+      "sha256": "9294f0ea3da29c1368002caaf8ee92adb0de94d75056367fad8cfddb0b09c72c",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 25216
+      "bytes": 26411
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1770,7 +1775,7 @@
     },
     {
       "path": "psp/tests/title_smoothing.c",
-      "sha256": "20132c1cab5714d708acd78171f8c81ef8fd8f00042b945496b4f60259b3103b",
+      "sha256": "39b5ded383d2198ae2bdc723d87f628fc845adfa8ed1573fc59a8793f7254dbd",
       "review": "Synthetic host raster and memory-boundary checks for title supersampling, including background identity, diagonal coverage, tile seams and framebuffer swaps."
     },
     {
@@ -1836,9 +1841,9 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "f57a10a64c3985558fcefc00e0008e67a1fc4e2e77d00df38e2ce67182f3273c",
+      "sha256": "5fb4bf0322a95eeecc88651485e0d389641995b639f6636acf98922b1070fb3e",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 34809
+      "bytes": 35032
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -1852,9 +1857,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "d68b521b2e18a5de26022b88cdb1b5ae0253ae40f1c27b9195eb9c152f7e2857",
+      "sha256": "94e2a1238ae7f5b755771df3d90445197937b995d9c4618edc6ea017783e34a8",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 351385
+      "bytes": 352465
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2142,9 +2147,9 @@
     },
     {
       "path": "tools/portable/install_plan.py",
-      "sha256": "fd833d80ac1c050b9f16ce7c91162caafd34f11d94e7a75c0724340f76353774",
+      "sha256": "fd7693c9c72b62bca338090d0ae34e3d72e031121e6e3b83b2c3aef159fbd0fe",
       "review": "Generates on-device conversion instructions, output identities, and coverage reports.",
-      "bytes": 12345
+      "bytes": 12471
     },
     {
       "path": "tools/portable/install_probe.c",
@@ -2168,9 +2173,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "0b44fcd26853368839b611e09e5ad4f0f7b7e917baa01ed9c5411ce0c8c04d3e",
+      "sha256": "cabe5481d4220946c7396c03934090cb99ec7d445b4257ba9247561bceeafe05",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 22852
+      "bytes": 23363
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -2179,7 +2184,7 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "sha256": "ca645b62ce792ee3c0018a749ce22ee759e95e94dd463374e9f55b4bc0a01db6",
+      "sha256": "eb9ed733d6f5af9daa4c2a6c4bf52039bb84f4915e4f1252e25efd94f612c3c6",
       "review": "Source-format recipes for miscellaneous native asset converters."
     },
     {
@@ -2190,9 +2195,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "8f0a1af913579466bfb7b69e19de022143e3b587bdfa2f1cfc74c844cefee10a",
+      "sha256": "0556b178cc9eb441d221540a7330102d9fc027bd866547511a237727a60b921b",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 675816
+      "bytes": 676133
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2201,9 +2206,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "83170d6748b7c075c1845bfcb732d40efcde1b990c14427bd57e55f079145195",
+      "sha256": "85d779ce1efc60f2b10d3cb7339829e6c60e4a307a51362cc5a4efb981fb2c75",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 42549
+      "bytes": 42995
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2217,9 +2222,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "81148c37ce6383cbf67b2e22121d1992bb22b7c5be715fbcb66d5003d3bd67eb",
+      "sha256": "f8def6e904c63b9bef57debdef44d3dbdb038d2395d1e69772f8dfcb86ab953a",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 48747
+      "bytes": 49405
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2273,13 +2278,18 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "ee3efe61f97b65df5f757c006f5764f1219c65d4d4ab785807bb4a414216096b",
+      "sha256": "2e790b7e62ccf628d7571b72d6e96d6f2b656fcd67d509ecc417eb70937f56b2",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
       "path": "tools/portable/patches/flycast-fast-forward.patch",
       "sha256": "4b0aa04e1bd43d560a3713505885d9f0a38277474924a10ef18152dc574aa2d9",
       "review": "Flycast changes supporting accelerated scripted reference capture."
+    },
+    {
+      "path": "tools/portable/patches/grind-square-test.patch",
+      "sha256": "41b71df7719053c8f05e9c79c3b9350e0737a81a4501060e907af1de97bff5f1",
+      "review": "Build-only direct mission entry for the Love Attack and Grind Square test EBOOTs. Campaign progress stays in memory."
     },
     {
       "path": "tools/portable/pipeline.py",
@@ -2312,9 +2322,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "5f5fe55425581aca92bd9b83fa5c7538b6eb5a675f0962cc70d3a79d41715592",
+      "sha256": "0b78c15fa0f1a5744197a82e5652a61fdbaf8e9c5403ba1c556a7f34f4738413",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 327104
+      "bytes": 328634
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2591,9 +2601,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "e0b52256f978d4d2ca8db5b7c4c4e6f88612e01bf75929b3f9a1dae8ab00f64c",
+      "sha256": "1580789aba29efd041e879dfebee0a05939e6ab597474aad9715c473a77e05a4",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 547903
+      "bytes": 550119
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2793,7 +2803,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "e5e7ba4cf7db3227bc4111ddb341b593c17788aea4270d8352681bc857d96531",
+      "sha256": "6048ada563d355833ec12a7f1588ed3989d236e9385c2403053327f2b7e2ddab",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2897,9 +2907,9 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "b2cecb095fa233f7b7ba93fe7b01c50e6d5db2a8f87c0b5e895ab19ce4adcd78",
+      "sha256": "6aa0b3c1cc3f528a6aebd3a9044863dbc73a0cd7f7099d944a41e90ea60ef7dc",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 14548
+      "bytes": 15743
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2953,7 +2963,7 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "sha256": "1f8a4c396a91265e894cee0f99ac2b935fde9c8794a4d960fedbd87bc8e53a49",
+      "sha256": "1f09af271e7f1589a7d854ad5d6da6dd996c56761dda8e57b45bb541ecc90e29",
       "review": "Tests manifest identity and starter EBOOT packaging boundaries with synthetic modules and recipes."
     },
     {
@@ -3060,7 +3070,7 @@
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "sha256": "041cbbfa2cd3974e7b47325ed5ca5f371ffb973741f9bc446a259b81ca380d4e",
+      "sha256": "01d5e1e72ce9a3212276c59229aea17cb8337fc127566a0971ae6b5775e09b31",
       "review": "Tests derived stage sidecars, with optional converted JGS fixtures."
     },
     {

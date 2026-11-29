@@ -42,6 +42,15 @@ static inline float npc_visibility_opacity(const NpcVisibility *v,int mode,float
     if(fade>=1.f)return 0.f;
     return 1.f-sqrtf(fade);
 }
+/* 019cfc passes the PLAY origin, a radius of 25 and a fixed depth of
+   1,000 to 0c9d50. Compare the cone's squared radius before posing the mesh. */
+static inline float chase_rival_opacity(float x,float y,float depth,float cone_tan,float cone_padding)
+{
+    if(depth < -25.f || depth >= 1000.f)return 0.f;
+    float reach=depth*cone_tan+cone_padding;
+    if(reach<0.f || x*x+y*y>reach*reach)return 0.f;
+    return depth<=750.f ? 1.f:(1000.f-depth)/250.f;
+}
 /* 06dd7c actor gate on the camera depth of the source bound centre: 0 hidden
    beyond far, 1 detailed model below near, 2 low model up to fade, 3 low
    model with (fade-depth)/(far-fade) written to the additive material alpha,

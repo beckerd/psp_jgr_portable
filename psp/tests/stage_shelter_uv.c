@@ -12,32 +12,52 @@ static unsigned texel(const unsigned char *image,unsigned width,unsigned x,unsig
     return image[((y/8)*(width/16)+x/16)*128+(y%8)*16+x%16];
 }
 
+static unsigned atlas_color(const unsigned char *image,const unsigned *palette,unsigned width,unsigned x,unsigned y)
+{
+    if(palette)return palette[texel(image,width,x,y)];
+    unsigned at=(y/8)*width*32+(x/4)*128+(y%8)*16+(x%4)*4,color;
+    memcpy(&color,image+at,4);return color;
+}
+
 static void check_atlas(const Stage *s,const char *path)
 {
     FILE *f=fopen(path,"rb");assert(f);
-    unsigned header[8];assert(fread(header,sizeof header,1,f)==1 && !memcmp(header,"JGM2",4));
+    unsigned header[8];assert(fread(header,sizeof header,1,f)==1);
+    int prepared=!memcmp(header,"JGM4",4);assert(prepared || !memcmp(header,"JGM2",4));
     assert(!fseek(f,header[5],SEEK_SET));
     StageMipRecord r;
     for(unsigned i=0;;i++) {
         assert(i<header[3] && fread(&r,sizeof r,1,f)==1);
         if(r.texture==195)break;
     }
-    assert(r.w==128 && r.h==128 && r.levels==2);
+    assert(r.w==128 && r.h==128 && r.levels==(prepared ? 7:2));
     const JgsTex *t=s->tex+r.texture;const unsigned *palette=(const void *)(s->base+t->off_clut);
-    unsigned char lower[64*64];
-    for(unsigned level=0;level<=r.levels;level++) {
+    unsigned char lower[64*64*4];
+    unsigned colors[256],offset=0,format=0;
+    if(prepared){
+        StageTextureLayout layout;
+        assert(!fseek(f,32+8*195,SEEK_SET) && fread(&layout,sizeof layout,1,f)==1);
+        format=layout.packed4;assert((format==0 || format==2) && layout.palette_bytes<=sizeof colors);
+        offset=header[6]+r.offset[0];
+        assert(!fseek(f,offset,SEEK_SET) && fread(colors,1,layout.palette_bytes,f)==layout.palette_bytes);
+        offset+=layout.palette_bytes+stage_texture_image_bytes(128,128,format);
+    }
+    /* The historical bleed affected the 128, 64 and 32 pixel levels. */
+    for(unsigned level=0;level<=2;level++) {
         const unsigned char *image=s->base+t->off_pix;unsigned w=r.w>>level;
         if(level) {
-            assert(!fseek(f,header[6]+r.offset[level-1],SEEK_SET));
-            assert(fread(lower,w*w,1,f)==1);image=lower;
+            assert(!fseek(f,prepared ? offset:header[6]+r.offset[level-1],SEEK_SET));
+            unsigned bytes=stage_texture_image_bytes(w,w,format);
+            if(prepared){offset+=bytes;palette=format==2 ? NULL:colors;}
+            assert(fread(lower,bytes,1,f)==1);image=lower;
         }
         /* At every U the texels under the entire translated footprint equal
            the original clamped row. The opposite edge really differs. */
         unsigned last=(unsigned)ceilf((28.f/255.f+1.f/32.f)*w-.5f),different=0;
         for(unsigned x=0;x<w;x++) {
-            unsigned top=palette[texel(image,w,x,0)];
-            different+=top!=palette[texel(image,w,x,w-1)];
-            for(unsigned y=1;y<=last;y++)assert(top==palette[texel(image,w,x,y)]);
+            unsigned top=atlas_color(image,palette,w,x,0);
+            different+=top!=atlas_color(image,palette,w,x,w-1);
+            for(unsigned y=1;y<=last;y++)assert(top==atlas_color(image,palette,w,x,y));
         }
         assert(different && (1.f/255.f+1.f/32.f)*w>=.5f);
     }
@@ -48,6 +68,9 @@ int main(int argc,char **argv)
 {
     assert(argc==5);Stage s={0};load(&s,argv[1]);assert(!stage_render_load(&s,argv[2]));
     assert(!stage_visibility_load(&s,argv[3]));check_atlas(&s,argv[4]);
+    char love[1024];assert(strlen(argv[4])+8<sizeof love);strcpy(love,argv[4]);
+    char *slash=strrchr(love,'/');strcpy(slash ? slash+1:love,"love_city.jgm");
+    if(!access(love,R_OK))check_atlas(&s,love);
     size_t bytes=s.h->n_vert*sizeof(JgsVert);
     JgsVert *expected=malloc(bytes),*original=malloc(bytes);assert(expected && original);
     memcpy(original,s.vert,bytes);memcpy(expected,original,bytes);

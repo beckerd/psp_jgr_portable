@@ -42,6 +42,39 @@ static void verify(const Stage *s,const unsigned char *original)
     }
     assert(models==16 && moved==66);
 }
+static void verify_bus_quad(Stage *s)
+{
+    unsigned near=s->obj[0].first_batch,far=s->obj[18].first_batch;
+    JgsBatch old=s->batch[near],quad=s->batch[far];
+    const JgsVert *v=stage_batch_vertices(s,s->batch+near);
+    const JgsVert *q=stage_batch_vertices(s,s->batch+far);
+    const unsigned short strip[]={0,1,2,2,1,3,2,3,4,4,3,5};
+    const unsigned short quad_ix[]={0,1,2,2,1,3};
+    assert(old.n_vert==6 && old.n_idx==12 && quad.n_vert==4 && quad.n_idx==6);
+    assert(old.flags==quad.flags && (quad.flags&JGS_B_NOTEX) && old.tex==quad.tex);
+    assert(!memcmp(stage_batch_indices(s,s->batch+near),strip,sizeof strip));
+    assert(!memcmp(stage_batch_indices(s,s->batch+far),quad_ix,sizeof quad_ix));
+    const unsigned corners[]={5,4,1,0};
+    for(unsigned i=0;i<4;i++)assert(!memcmp(q+i,v+corners[i],sizeof *v));
+    for(unsigned i=0;i<2;i++) {
+        assert(v[i].x==v[i+2].x && v[i+2].x==v[i+4].x);
+        assert(v[i].z>v[i+2].z && v[i+2].z>v[i+4].z);
+    }
+    for(unsigned i=1;i<6;i++){
+        assert(v[i].y==v[0].y && v[i].color==v[0].color);
+        assert(v[i].u==v[0].u && v[i].v==v[0].v);
+    }
+    StageBatchGeometry before={0};
+    if(s->geometry)before=s->geometry[near];
+    stage_bind_shibuya_bus_shadow(s);
+    assert(!memcmp(s->batch+near,&quad,sizeof quad));
+    assert(stage_batch_vertices(s,s->batch+near)==stage_batch_vertices(s,s->batch+far));
+    assert(stage_batch_indices(s,s->batch+near)==stage_batch_indices(s,s->batch+far));
+    /* Our fixture allocates per batch. The game owns geometry by page. */
+    if(s->geometry)s->geometry[near]=before;
+    s->batch[near]=old;
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==2);FILE *f=fopen(argv[1],"rb");assert(f);
@@ -76,6 +109,7 @@ int main(int argc,char **argv)
         assert(stage_offset_parked_shadows(&s,"data/assets/stage1_obj.jgs")==16);
         verify(&s,original);
         assert(stage_offset_parked_shadows(&s,"stage1_obj.jgs")==16);verify(&s,original);
+        verify_bus_quad(&s);
         if(paged) {
             assert(!memcmp(data,original,bytes));
             for(unsigned b=0;b<s.h->n_batch;b++){free(s.geometry[b].vertices);free(s.geometry[b].indices);}

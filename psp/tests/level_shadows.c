@@ -788,7 +788,7 @@ static void receiver_depth_guards(void)
 static void check_deferred_city(const LevelShadow *runtime,const char *city,const char *players,unsigned stage)
 {
     LevelShadow authored;
-    assert(!level_shadow_load_for_wall_bake(&authored,city,players,stage));
+    assert(!level_shadow_load_reference(&authored,city,players,stage,0));
     assert(!authored.city_prepared && authored.city->size==runtime->city->size);
     FILE *file=fopen(city,"rb");assert(file);
     for(unsigned i=0;i<authored.city->size;i++)assert(fgetc(file)==authored.city_image[i]);
@@ -826,9 +826,25 @@ static void receiver_mask_distances(void)
 
 int main(int argc,char **argv)
 {
+    if(argc==5 && !strcmp(argv[1],"--prepared-city")) {
+        LevelShadow bank={0};
+        unsigned stage=atoi(argv[4]);
+        assert(!level_shadow_load_for_wall_bake(&bank,argv[2],argv[3],stage));
+        assert(!!bank.city_lods==!!bank.city->models);
+        level_shadow_finish_city(&bank);
+        for(unsigned i=0;i<bank.city->placements;i++) {
+            const ShadowCityPlacement *p=bank.placements+i;
+            float view[16];memcpy(view,identity4,sizeof view);
+            float eye[3]={p->matrix[3],p->matrix[7]+20.f,p->matrix[11]+120.f};
+            for(unsigned k=0;k<3;k++)view[k*4+3]=-eye[k];
+            check_city_steps(&bank,view,NULL,eye,i);
+        }
+        level_shadow_free(&bank);
+        return 0;
+    }
     if(argc==5 && (!strcmp(argv[1],"--proxy-bytes") || !strcmp(argv[1],"--city-bytes"))) {
         LevelShadow s;
-        if(level_shadow_load(&s,argv[2],argv[3],atoi(argv[4])))return 1;
+        if(level_shadow_load_reference(&s,argv[2],argv[3],atoi(argv[4]),1))return 1;
         const LevelShadowProxy *p=s.proxy;
         if(!strcmp(argv[1],"--city-bytes")) {
             check_deferred_city(&s,argv[2],argv[3],atoi(argv[4]));
@@ -845,7 +861,7 @@ int main(int argc,char **argv)
         level_shadow_free(&s);
         return ferror(stdout)!=0;
     }
-    if(argc==5) {LevelShadow s;int r=level_shadow_load(&s,argv[1],argv[2],atoi(argv[3]));assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
+    if(argc==5) {LevelShadow s;int r=level_shadow_load_reference(&s,argv[1],argv[2],atoi(argv[3]),1);assert((r==0)==atoi(argv[4]));if(!r)geometry_equivalence(&s);level_shadow_free(&s);return 0;}
     assert(argc==3);raster();wall_receiver_replay();stationary_city_passes();moving_city_passes();moving_side_planes();replay_restore();projected_packet_rejection();independent_replay_views();receiver_scissoring();receiver_depth_guards();receiver_cadence();receiver_mask_distances();topology_equivalence();normal_space_equivalence();capture_equivalence();batch_equivalence();
 #if JGR_FPS_SUMMARY && !JGR_SHADOW_COST
     /* Two samples in 64 rendered frames, six clock reads per sample.
@@ -864,7 +880,7 @@ int main(int argc,char **argv)
 #else
     assert(!shadow_test_clock_reads); /* Release defaults issue no timing calls. */
 #endif
-    LevelShadow s;assert(!level_shadow_load(&s,argv[1],argv[2],1));
+    LevelShadow s;assert(!level_shadow_load_reference(&s,argv[1],argv[2],1,1));
     check_city_steps(&s,identity4,NULL,(const float[3]){0,0,0},0);
     assert(level_shadow_city(&s,identity4,NULL,NULL,NULL,captured,NULL)==1&&meshes==1&&signed_volume>0);
     JgcHeader header={0};header.n_chars=16;JgcChar chars[16]={{0}};JgcBone bones[16]={{0}};Chars bank={0};

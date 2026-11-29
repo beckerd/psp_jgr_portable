@@ -2565,6 +2565,16 @@
         "source-environment": "1"
       }
     },
+    "love_chase.jgc": {
+      "specs": [
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:0,0,0,0:rawat:0:1d27c:0:palette=1:texbinding=3,0,24,3,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped"
+      }
+    },
     "movie00.jgc": {
       "specs": [
         "Movie_8c84baa8:afs/DEMO01/000_demo01dat.bin:afs/DEMO01/001_demo01txr.bin:0,0,0,0:rawat:8c800000:8c8018e0:0:lighting=1:texbinding=2,8c800000,8c800bdc,0,8c800000,1",

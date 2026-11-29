@@ -22,7 +22,8 @@ static void sceGuDrawBufferList(int format,void *address,int width)
 {assert(format==GU_PSM_8888 && width==512);target=(unsigned)(uintptr_t)address;assert(!(target&8191));}
 static void sceGuTexSync(void){}
 static void sceGuTexFlush(void){}
-static void sceGuTexScale(float u,float v){assert(u==1 && v==1);}
+#define sceGuTexScale title_tex_scale
+static void title_tex_scale(float u,float v){assert(u==1 && v==1);}
 static void sceGuOffset(int x,int y){offset[0]=x;offset[1]=y;}
 static void sceGuViewport(int x,int y,int w,int h)
 {assert(x==2048 && y==2048);viewport[0]=w;viewport[1]=h;}

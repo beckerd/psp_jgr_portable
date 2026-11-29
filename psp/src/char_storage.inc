@@ -114,8 +114,8 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,u
 {
     /* JGC2 skaters use PLT1 lighting bound to the complete vertex bank.
        Preserve their existing contiguous/section path and failure behavior;
-       the movie casts needing this fallback carry JGC3 local normals. */
-    if(!mask && !memcmp(h->magic,"JGC2",4))return -2;
+       explicit texture-sharing draws do not require the PLT1 vertex layout. */
+    if(!mask && !texture_owner && !memcmp(h->magic,"JGC2",4))return -2;
     c->base=memalign(64,(h->off_verts+63)&~63u);if(!c->base)return -2;
     if(char_read_at(fd,c->base,0,h->off_verts))return -3;
     c->h=(JgcHeader *)c->base;c->batch=(JgcBatch *)(c->base+h->off_batches);
@@ -185,6 +185,9 @@ static int read_char_pages(Chars *c,SceUID fd,const JgcHeader *h,unsigned size,u
         bytes=t->off_pix-t->off_clut+pixels;
         if(texture_owner && i==share_slot){
             c->borrowed_texture=char_matching_texture(fd,t,bytes,texture_owner,i);
+            /* Mission rosters remap texture indices when assembling their cast. */
+            for(unsigned j=0;!c->borrowed_texture && texture_owner->h && j<texture_owner->h->n_tex;j++)
+                if(j!=i)c->borrowed_texture=char_matching_texture(fd,t,bytes,texture_owner,j);
             if(c->borrowed_texture){c->texture_parts[i]=(unsigned char *)c->borrowed_texture;continue;}
         }
         c->resident_bytes+=bytes;

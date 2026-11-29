@@ -10,16 +10,43 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __PSP__
+#include <pspiofilemgr.h>
+#endif
 
 static unsigned char *shadow_read(const char *path,unsigned *size)
 {
+    *size=0;
+#ifdef __PSP__
+    /* PSP newlib divides a large fread into many small Memory Stick reads.
+       Keep the bounded allocation and read directly from the resolved file. */
+    SceUID fd=sceIoOpen(path,PSP_O_RDONLY,0);
+    if(fd<0)return NULL;
+    unsigned char *p=NULL;
+    SceOff length=sceIoLseek(fd,0,PSP_SEEK_END);
+    if(length>=32 && length<=SHADOW_ASSET_MAX_BYTES && sceIoLseek(fd,0,PSP_SEEK_SET)==0) {
+        unsigned n=(unsigned)length,at=0;
+        p=malloc(n+1);
+        while(p && at<n) {
+            int got=sceIoRead(fd,p+at,n+1-at);
+            if(got<=0 || (unsigned)got>n-at){free(p);p=NULL;break;}
+            at+=(unsigned)got;
+        }
+    }
+    if(sceIoClose(fd)<0){free(p);return NULL;}
+    if(p)*size=(unsigned)length;
+    return p;
+#else
     FILE *f=fopen(path,"rb");if(!f)return NULL;
     if(fseek(f,0,SEEK_END)){fclose(f);return NULL;}
-    long n=ftell(f);rewind(f);
-    if(n<32 || (unsigned long)n>SHADOW_ASSET_MAX_BYTES){fclose(f);return NULL;}
+    long n=ftell(f);
+    if(n<32 || (unsigned long)n>SHADOW_ASSET_MAX_BYTES || fseek(f,0,SEEK_SET)){fclose(f);return NULL;}
     unsigned char *p=malloc(n);
     if(p && fread(p,1,n,f)!=(unsigned)n){free(p);p=NULL;}
-    fclose(f);*size=(unsigned)n;return p;
+    fclose(f);
+    if(p)*size=(unsigned)n;
+    return p;
+#endif
 }
 static int finite_values(const float *v,unsigned n)
 {for(unsigned i=0;i<n;i++)if(!isfinite(v[i]) || fabsf(v[i])>1e7f)return 0;return 1;}
@@ -224,7 +251,6 @@ static void prepare_city_placements(LevelShadow *s)
     if(!count)return;
     s->city_prepared=calloc(count,sizeof *s->city_prepared);
     if(!s->city_prepared)return;
-    int reduce=city_mesh_bank_supported(s);
     unsigned slots=0;
     for(unsigned i=0;i<count;i++) {
         const ShadowCityPlacement *p=s->placements+i;
@@ -236,26 +262,24 @@ static void prepare_city_placements(LevelShadow *s)
         if(slots==SHADOW_CITY_ROTATIONS || s->city_prepared[i].rotation_slot || m->nv>SHADOW_CITY_ROTATED_VERTICES)continue;
         /* Instances with exactly the same model and rotation share the
            camera-space linear terms. Keep each instance's own translation. */
-        unsigned slot=0,placements=1;
+        unsigned slot=0;
         for(unsigned j=i+1;j<count;j++) {
             const ShadowCityPlacement *other=s->placements+j;
             if(other->model!=p->model || memcmp(p->matrix,other->matrix,12) ||
                memcmp(p->matrix+4,other->matrix+4,12) || memcmp(p->matrix+8,other->matrix+8,12))continue;
-            placements++;if(!slot)slot=++slots;
+            if(!slot)slot=++slots;
             s->city_prepared[j].rotation_slot=slot;
         }
         s->city_prepared[i].rotation_slot=slot;
-        if(reduce && slot && placements>=16) {
-            const float (*vertices)[3]=(const void *)(s->city_image+m->vertices);
-            const uint16_t *indices=(const void *)(s->city_image+m->indices);
-            s->city_mesh[slot-1]=city_reduced_mesh(vertices,m->nv,indices,m->ni);
-        }
     }
 }
 void level_shadow_free(LevelShadow *s)
-{for(unsigned i=0;i<SHADOW_CITY_ROTATIONS;i++)free(s->city_mesh[i]);
- free(s->proxy);free(s->city_prepared);free(s->city_image);free(s->player_image);free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);}
-int level_shadow_load_for_wall_bake(LevelShadow *s,const char *city,const char *players,unsigned stage)
+{
+    free((void *)s->city_lods);
+    free(s->proxy);free(s->city_prepared);free(s->city_image);free(s->player_image);
+    free(s->topology);free(s->triangles);free(s->normals);memset(s,0,sizeof *s);
+}
+static int shadow_read_source_banks(LevelShadow *s,const char *city,const char *players,unsigned stage)
 {
     memset(s,0,sizeof *s);unsigned size;
     s->city_image=shadow_read(city,&size);if(!s->city_image)goto invalid;
@@ -370,11 +394,20 @@ int level_shadow_load_for_wall_bake(LevelShadow *s,const char *city,const char *
     return 0;
 invalid:level_shadow_free(s);return -1;
 }
+int level_shadow_load_for_wall_bake(LevelShadow *s,const char *city,const char *players,unsigned stage)
+{
+    if(shadow_read_source_banks(s,city,players,stage))return -1;
+    if(!s->city->models)return 0;
+    if(!shadow_city_load_lods(s,city))return 0;
+    level_shadow_free(s);
+    return -1;
+}
 void level_shadow_finish_city(LevelShadow *s)
 {
-    if(!s || !s->city || s->city_prepared)return;
+    if(!s || !s->city || s->city_finished)return;
     kogane_fence_shadows(s);
     prepare_city_placements(s);
+    s->city_finished=1;
 }
 int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsigned stage)
 {
@@ -382,11 +415,20 @@ int level_shadow_load(LevelShadow *s,const char *city,const char *players,unsign
     if(!result)level_shadow_finish_city(s);
     return result;
 }
+#ifndef __PSP__
+/* Host reference comparisons also exercise the unreduced source stream. */
+int level_shadow_load_reference(LevelShadow *s,const char *city,const char *players,unsigned stage,int finish)
+{
+    int result=shadow_read_source_banks(s,city,players,stage);
+    if(!result && finish)level_shadow_finish_city(s);
+    return result;
+}
+#endif
 static void shadow_point(float out[3],const float *m,const float in[3])
 {for(unsigned k=0;k<3;k++)out[k]=m[k*4]*in[0]+m[k*4+1]*in[1]+m[k*4+2]*in[2]+m[k*4+3];}
 /* Only the synchronous renderer uses the main CPU's VFPU. Keep x, y and
    z in separate lanes and preserve the scalar multiply/add order. */
-static void shadow_city_points(float (*out)[3],const float matrix[16],const float (*points)[3],unsigned n)
+static void shadow_city_points(float (*out)[3],const float matrix[16],const float (*points)[3],const uint8_t *map,unsigned n)
 {
 #if defined(__PSP__) && !defined(JGR_SCALAR_RENDER_MATH)
     RenderMathState saved;
@@ -399,11 +441,11 @@ static void shadow_city_points(float (*out)[3],const float matrix[16],const floa
             "vscl.t C200, R000, S100\nvscl.t C210, R001, S101\nvadd.t C200, C200, C210\n"
             "vscl.t C210, R002, S102\nvadd.t C200, C200, C210\nvadd.t C200, C200, R003\n"
             "sv.s S200, 0 + %0\nsv.s S201, 4 + %0\nsv.s S202, 8 + %0\n"
-            : "=m"(out[i]) : "m"(points[i]) : "memory");
+            : "=m"(out[i]) : "m"(points[map ? map[i]:i]) : "memory");
     }
     render_math_end(&saved);
 #else
-    for(unsigned i=0;i<n;i++)shadow_point(out[i],matrix,points[i]);
+    for(unsigned i=0;i<n;i++)shadow_point(out[i],matrix,points[map ? map[i]:i]);
 #endif
 }
 static void shadow_plane_lengths(float lengths[6],const float planes[6][4])
@@ -421,7 +463,7 @@ static int shadow_sphere(const float c[3],float radius,const float planes[6][4],
         if(d < -radius*lengths[i]-.05f)return 0;
     }return 1;
 }
-unsigned level_shadow_city(const LevelShadow *s,const float view[16],const float planes[6][4],
+unsigned level_shadow_city_render(const LevelShadow *s,const float view[16],const float planes[6][4],float far_depth,
     LevelShadowVisible visible,void *visibility,LevelShadowSubmit submit,void *context)
 {
     SHADOW_COST_SCOPE(cost,SC_CITY_CULL);
@@ -429,6 +471,8 @@ unsigned level_shadow_city(const LevelShadow *s,const float view[16],const float
     /* Converter bounds the largest original model. Scratch is reused, never
        kept by the callback or allocated per placement. */
     float transformed[SHADOW_CITY_MAX_VERTICES][3],lengths[6];unsigned drawn=0;
+    float z_bounds[SHADOW_CITY_ROTATIONS][2]={{0}};
+    unsigned valid_bounds=0;
     shadow_plane_lengths(lengths,planes);
     for(unsigned i=0;i<s->city->placements;i++) {
         shadow_cost_add(SC_CITY_TESTS,1);
@@ -439,14 +483,38 @@ unsigned level_shadow_city(const LevelShadow *s,const float view[16],const float
         if(s->city_prepared)center=s->city_prepared[i].center;
         else {shadow_point(fallback_center,p->matrix,m->center);center=fallback_center;}
         if(!shadow_sphere(center,m->radius,planes,lengths)){shadow_cost_add(SC_CITY_REJECTS,1);continue;}
+        const ShadowCityMesh *mesh=NULL;
         {SHADOW_COST_SCOPE(transform_cost,SC_CITY_TRANSFORM);
         float matrix[16] __attribute__((aligned(16)));
         chars_affine_multiply_distinct(matrix,view,p->matrix);
         const float (*v)[3]=(const void *)(s->city_image+m->vertices);
-        shadow_city_points(transformed,matrix,v,m->nv);
-        shadow_cost_add(SC_CITY_VERTICES,m->nv);}
-        submit(context,transformed,m->nv,(const void *)(s->city_image+m->indices),m->ni);drawn++;
+        unsigned rotation=s->city_prepared ? s->city_prepared[i].rotation_slot:0;
+        if(s->city_lods) {
+            float depth=shadow_city_center_depth(view,center);
+            float nearest=depth-m->radius,farthest=depth+m->radius;
+            if(rotation && far_depth>0.f && shadow_city_has_tiers(s->city_lods,p->model)) {
+                unsigned slot=rotation-1;
+                if(!(valid_bounds&(1u<<slot))) {
+                    shadow_city_linear_depth(matrix+8,v,m->nv,z_bounds[slot]);
+                    valid_bounds|=1u<<slot;
+                }
+                nearest=-(z_bounds[slot][1]+matrix[11]);
+                farthest=-(z_bounds[slot][0]+matrix[11]);
+            }
+            mesh=shadow_city_view_mesh(s->city_lods,p->model,depth,m->radius,far_depth,nearest,farthest);
+        }
+        const uint8_t *map=mesh ? (const void *)(mesh->indices+mesh->ni):NULL;
+        shadow_city_points(transformed,matrix,v,map,mesh?mesh->nv:m->nv);
+        shadow_cost_add(SC_CITY_VERTICES,mesh?mesh->nv:m->nv);}
+        if(mesh)submit(context,transformed,mesh->nv,mesh->indices,mesh->ni);
+        else submit(context,transformed,m->nv,(const void *)(s->city_image+m->indices),m->ni);
+        drawn++;
     }return drawn;
+}
+unsigned level_shadow_city(const LevelShadow *s,const float view[16],const float planes[6][4],
+    LevelShadowVisible visible,void *visibility,LevelShadowSubmit submit,void *context)
+{
+    return level_shadow_city_render(s,view,planes,0.f,visible,visibility,submit,context);
 }
 static void shadow_bind(const ShadowPlayerNode *b,CharPose *p)
 {p->ev=b->eval;p->keyed=0;memcpy(p->pos,b->position,12);memcpy(p->ang,b->angle,12);memcpy(p->scl,b->scale,12);}

@@ -219,7 +219,7 @@ int main(void)
         submit = SOURCE.index('grind_props_me_offer(&grind_view')
         self.assertLess(scenery, view)
         self.assertLess(view, submit)
-        for name, replacement in [('level_unload','chars_grind_source_pages('),
+        for name, replacement in [('level_unload','chars_source_pages('),
                                   ('mission_begin','gameplay_audio_preload_finish('),
                                   ('level_retire_gameplay_resources','audio_free_player(')]:
             body = function(name)

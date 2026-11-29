@@ -33,27 +33,35 @@
      audio_set_mono(story[0x35c]!=0);
      {int error=audio_load_menu();if(logfd>=0){char b[64];int n=snprintf(b,sizeof b,"MENU_AUDIO load_error=%d\n",error);runtime_log_write(logfd,b,n);}}
      int sentry=0,sframe=0,street_city=0; /* Tokyo-to or Grind City. */
-@@ -3354,6 +3352,25 @@
+@@ -3354,6 +3352,33 @@
          (boot_time[5]-boot_time[4])*.001f,(boot_time[6]-boot_time[5])*.001f,
          (boot_time[7]-boot_time[6])*.001f,(boot_time[7]-boot_time[0])*.001f,JGR_TEST_FIXTURES);
      runtime_log("BOOT ready stack_free=%d\n",sceKernelCheckThreadStack());
++#ifdef JGR_LOVE_ATTACK_TEST
++    const char *test_mission="S1M03", *test_log="LOVE_ATTACK_TEST";
++    const int test_stage=1, test_chapter=2;
++#else
++    const char *test_mission="S6M01", *test_log="GRIND_TEST";
++    const int test_stage=6, test_chapter=0;
++#endif
++    mcur=-1;
 +    for(int i=0;i<nmis;i++){
-+        if(mis_head[i] && !strcmp(missions[i].name,"S6M01")){
++        if(mis_head[i] && !strcmp(missions[i].name,test_mission)){
 +            mcur=i;
 +            break;
 +        }
 +    }
-+    if(mcur<0 || missions[mcur].st>=7 || STAGE_OF_INDEX[missions[mcur].st]!=6){
-+        runtime_log("GRIND_TEST S6M01 unavailable\n");runtime_log_flush();return 1;
++    if(mcur<0 || missions[mcur].st>=7 || STAGE_OF_INDEX[missions[mcur].st]!=test_stage){
++        runtime_log("%s %s unavailable\n",test_log,test_mission);runtime_log_flush();return 1;
 +    }
 +    campaign_writable=0;new_story=0;title_mode=0;
-+    pchar=MODEL_OF_CHAR[0];bgm_stage_idx=missions[mcur].st;bgm_slot=0;
-+    level_load(&L,6,&missions[mcur]);
++    pchar=MODEL_OF_CHAR[0];bgm_stage_idx=missions[mcur].st;bgm_slot=test_chapter;
++    level_load(&L,test_stage,&missions[mcur]);
 +    audio_set_music(!L.err && !L.campaign_error);
 +    memcpy(eye,L.cam_eye,sizeof L.cam_eye);
 +    state=1;t_prev=sceKernelGetSystemTimeLow();
-+    runtime_log("GRIND_TEST mission=%.15s stage=%d character=%d level_error=%d campaign_error=%d saves=%d\n",
-+        missions[mcur].name,L.id,CHAR_ID_OF_MODEL[pchar],L.err,L.campaign_error,campaign_writable);
++    runtime_log("%s mission=%.15s stage=%d character=%d level_error=%d campaign_error=%d saves=%d\n",
++        test_log,missions[mcur].name,L.id,CHAR_ID_OF_MODEL[pchar],L.err,L.campaign_error,campaign_writable);
 +    runtime_log_flush();
 +
      while (running) {

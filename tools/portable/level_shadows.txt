@@ -66,7 +66,7 @@ around eligible geometry; unrelated later effects do not set new markers.
 If no eligible actor geometry requests a marker, the second city-volume
 draw and resolve are skipped. The normal GU state is still restored.
 
-In the first Shibuya mission (S1M01) and the Gum tutorial mission (S1M11),
+In the first Shibuya mission (S1M01), Love Attack (S1M03), and Gum's tutorial (S1M11),
 opaque actors at native resolution supply their current world-space bounds
 or an envelope covering their animation. The actor pass scissors to their
 combined screen rectangle and tests individual bounds when available.
@@ -89,12 +89,20 @@ also lets it drop zero terms from its six clipping-plane tests. Both paths
 retain float32 arithmetic. When the main CPU prepares the city synchronously,
 its VFPU transforms three vertex coordinates together.
 
-The Shibuya loader also derives smaller versions of three repeated city
-meshes from the installed bank. Two closed meshes contract coplanar edges
-while preserving the orientation of the remaining faces. The third welds
-identical vertices. These meshes cover 91 placements. The worker uses the
-original faces for the contracted meshes near the camera or either depth
-clipping plane. Each derived allocation is optional.
+Both asset preparers generate cityshadowlod1.bin, cityshadowlod2.bin and
+cityshadowlod5.bin from the stage's installed modifier volumes. Every model
+has near, middle and distant index lists. Identical tiers share storage. The
+preparer welds identical positions and contracts edges while keeping winding,
+connected components and irregular boundaries. Close meshes use a tighter
+surface tolerance. The three previously tested Shibuya shapes retain their
+tested triangle counts. The No. 540 fence uses its corrected cap coordinates
+when preparing the tiers.
+
+Gameplay requires the prepared bank before starting a populated stage. The
+CPU and Media Engine select from the same three meshes. The close tier also
+covers cameras cutting the far plane. The original positions supply the
+shared vertex pool, and the original faces supply wall receiver sections.
+Mesh reduction runs during installation or desktop preparation.
 
 When the camera is stationary, the renderer classifies one retained city
 shadow range per frame. Faces with a known winding go only to the matching

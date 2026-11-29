@@ -393,12 +393,13 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
         for(unsigned k=0;k<4;k++){uint32_t bits=word(row+592+4*k);float value;memcpy(&value,&bits,4);if(!isfinite(value))goto done;}
         uint32_t p[20];for(unsigned k=0;k<20;k++)p[k]=word(row+PARAM_AT+4*k);
         if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~2047u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
-        if(p[12]>3 || p[17]>4 || p[19]>MAX_TEXTURES || (i && p[19]))goto done;
+        if(p[12]>3 || p[17]>5 || p[19]>MAX_TEXTURES || (i && p[19]))goto done;
         if(!p[12])for(unsigned k=13;k<18;k++)if(p[k])goto done;
         if(p[12] && (p[7]!=UINT32_MAX || !p[0]))goto done;
         if(p[12]){
             if(p[17]<2 && !p[14] && (p[15] || !p[17]))goto done;
             if(p[17]==2 && (p[14] || !p[15] || p[15]>UINT32_MAX-8))goto done;
+            if(p[17]==5 && (p[12]!=3 || p[13] || p[16] || !p[14] || !p[15] || p[15]>256))goto done;
             if(p[17]==4 && (p[12]!=1 || p[13]!=0x8c010000 || (p[14]!=1 && p[14]!=2 && p[14]!=3) || p[16]))goto done;
             if(p[17]==3 && (!p[14] || !(p[15]&65535u) || (p[15]&65535u)>256 || (p[15]>>16)>=(p[15]&65535u)))goto done;
         }
@@ -462,7 +463,8 @@ done:free(values);free(hash);return result;
 static int texture_image(JgrDisc *disc,const JgrDiscFile *source,const JgrDiscFile *texture,const uint32_t p[20],JgrDiscFile *image)
 {if(p[12]==1)return jgr_disc_find(disc,"1ST_READ.BIN",image);if(p[12]==2){*image=*source;return 0;}if(p[12]==3){*image=*texture;return 0;}return -1;}
 /* modes 0/1 resolve a loader table; mode 2 reads an inline NJS_TEXLIST;
- * mode 3 reads a bounded original pointer array with an optional rotation. */
+ * mode 3 reads a bounded original pointer array with an optional rotation.
+ * Mode 5 reads an array of single-sheet PLAY skin lists. */
 static int texture_mapping(JgrDisc *disc,const JgrDiscFile *source,const TextureBank *bank,const uint32_t p[20],uint16_t map[512],unsigned *count)
 {
     JgrDiscFile image;unsigned char row[8],data[4];unsigned entries=0,rotation=0;uint32_t array=0;
@@ -471,7 +473,8 @@ static int texture_mapping(JgrDisc *disc,const JgrDiscFile *source,const Texture
     if(p[17]==2){
         if(source_read(disc,&image,p[13],p[15],row,8))return -1;
         entries=word(row+4);array=p[15]+8;
-    }else if(p[17]==3){entries=p[15]&65535u;rotation=p[15]>>16;array=p[14];}
+    }else if(p[17]==5){entries=p[15];array=p[14];}
+    else if(p[17]==3){entries=p[15]&65535u;rotation=p[15]>>16;array=p[14];}
     else for(unsigned i=0;i<1024;i++){
         if(p[14]>UINT32_MAX-i*8 || source_read(disc,&image,p[13],p[14]+i*8,row,8))return -1;
         uint32_t list=word(row);if(!list)break;
@@ -485,6 +488,12 @@ static int texture_mapping(JgrDisc *disc,const JgrDiscFile *source,const Texture
     for(unsigned j=0;j<entries;j++){
         unsigned item=(j+rotation)%entries;
         if(array>UINT32_MAX-item*4 || source_read(disc,&image,p[13],array+item*4,data,4))return -1;
+        /* PLAY alternate skins are an array of one-image PTEX lists. */
+        if(p[17]==5){
+            uint32_t list=word(data);
+            if(list>UINT32_MAX-8 || source_read(disc,&image,p[13],list,row,8) || word(row+4)!=1 ||
+               source_read(disc,&image,p[13],list+8,data,4))return -1;
+        }
         uint32_t address=word(data);if(address<p[16])return -1;address-=p[16];unsigned lo=0,hi=bank->count;
         while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(bank->offsets[mid]<address)lo=mid+1;else hi=mid;}
         if(lo>=bank->count || bank->offsets[lo]!=address)return -1;

@@ -50,6 +50,12 @@ int shadow_city_job_step(ShadowCityJob *job,const LevelShadow *s,const ShadowCit
         }
         const float (*v)[3]=(const void *)(s->city_image+m->vertices);
         unsigned slot=prepared && job->rotations ? prepared->rotation_slot:0;
+        float depth=0.f;
+        if(s->city_lods) {
+            float center[3];
+            if(!prepared)transform(center,p->matrix,m->center);
+            depth=shadow_city_center_depth(view,prepared ? prepared->center:center);
+        }
         if(slot) {
             float (*linear)[3]=job->rotations->vertices[slot-1];
             unsigned bit=1u<<(slot-1);
@@ -59,6 +65,18 @@ int shadow_city_job_step(ShadowCityJob *job,const LevelShadow *s,const ShadowCit
                     const float *row=matrix+k*4;
                     linear[j][k]=row[0]*v[j][0]+row[1]*v[j][1]+row[2]*v[j][2];
                 }
+                job->rotations->min_z[slot-1]=job->rotations->max_z[slot-1]=0.f;
+                if(shadow_city_has_tiers(s->city_lods,p->model)) {
+                    /* Camera-space depths before translation are shared across instances. */
+                    float min_z=linear[0][2],max_z=min_z;
+                    for(unsigned j=1;j<m->nv;j++) {
+                        float z=linear[j][2];
+                        if(z<min_z)min_z=z;
+                        if(z>max_z)max_z=z;
+                    }
+                    job->rotations->min_z[slot-1]=min_z;
+                    job->rotations->max_z[slot-1]=max_z;
+                }
                 job->rotations->valid|=bit;
             }
             float translation[3];
@@ -66,14 +84,8 @@ int shadow_city_job_step(ShadowCityJob *job,const LevelShadow *s,const ShadowCit
                 const float *row=view+k*4;
                 translation[k]=(((0.f+row[0]*position[0])+row[1]*position[1])+row[2]*position[2])+row[3];
             }
-            const ShadowCityMesh *mesh=s->city_mesh[slot-1];
-            if(mesh && !mesh->weld_only) {
-                const float *c=prepared->center;
-                float depth=-(view[8]*c[0]+view[9]*c[1]+view[10]*c[2]+view[11]);
-                /* Keep original triangulation close to the eye and across
-                   depth clipping planes. Depth-fail volumes can emit far caps. */
-                if(!(depth>m->radius+128.f && depth+m->radius+64.f<job->far_depth))mesh=NULL;
-            }
+            const ShadowCityMesh *mesh=shadow_city_view_mesh(s->city_lods,p->model,depth,m->radius,job->far_depth,
+                -(job->rotations->max_z[slot-1]+translation[2]),-(job->rotations->min_z[slot-1]+translation[2]));
             job->mesh=mesh;
             if(mesh) {
                 const uint8_t *source=(const void *)(mesh->indices+mesh->ni);
@@ -85,7 +97,18 @@ int shadow_city_job_step(ShadowCityJob *job,const LevelShadow *s,const ShadowCit
             }
         } else {
             float matrix[16];chars_affine_multiply_distinct(matrix,view,p->matrix);
-            for(unsigned j=0;j<m->nv;j++)transform(job->vertices[j],matrix,v[j]);
+            float nearest=depth-m->radius,farthest=depth+m->radius;
+            /* A caller without a rotation cache still chooses the same mesh. */
+            if(prepared && prepared->rotation_slot && job->far_depth>0.f && shadow_city_has_tiers(s->city_lods,p->model)) {
+                float bounds[2];
+                shadow_city_linear_depth(matrix+8,v,m->nv,bounds);
+                nearest=-(bounds[1]+matrix[11]);farthest=-(bounds[0]+matrix[11]);
+            }
+            job->mesh=shadow_city_view_mesh(s->city_lods,p->model,depth,m->radius,job->far_depth,nearest,farthest);
+            const ShadowCityMesh *mesh=job->mesh;
+            const uint8_t *map=mesh ? (const void *)(mesh->indices+mesh->ni):NULL;
+            unsigned nv=mesh ? mesh->nv:m->nv;
+            for(unsigned j=0;j<nv;j++)transform(job->vertices[j],matrix,v[map ? map[j]:j]);
         }
     }
     const ShadowCityMesh *mesh=job->mesh;

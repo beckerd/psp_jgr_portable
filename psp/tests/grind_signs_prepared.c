@@ -440,10 +440,10 @@ static void check_grind_source_pages(const char *assets)
         chars_set_texture_stage(6);
         if(j==4)assert(!chars_load_roster(&c,path,(1ULL<<4)|(1ULL<<30)));
         else assert(!chars_load_sections(&c,path));
-        chars_grind_source_pages(&c,1);assert(c.grind_mips);
+        chars_source_pages(&c,1);assert(c.source_mips);
         unsigned count=0;
         for(unsigned slot=0;slot<c.h->n_tex;slot++){
-            const GrindSourcePage *page=c.grind_mips+slot;
+            const GrindSourcePage *page=c.source_mips+slot;
             bind_tex(&c,(int)slot);
             if(!page->pixels){assert(!gu.maxmips);continue;}
             assert(gu.maxmips==page->levels && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
@@ -460,15 +460,48 @@ static void check_grind_source_pages(const char *assets)
             count++;
         }
         assert(count==expected[j]);total+=count;
-        chars_set_texture_stage(0);chars_grind_source_pages(&c,0);
+        chars_set_texture_stage(0);chars_source_pages(&c,0);
         for(unsigned slot=0;slot<c.h->n_tex;slot++){bind_tex(&c,(int)slot);assert(!gu.maxmips);}
         chars_free(&c);
     }
     assert(!chdir(original));
     printf("Grind source mips: %u complete texture binds in the full cast, mission roster, pickups and police cars\n",total);
 }
+static void check_love_model_mip_range(void)
+{
+    JgcTex texture={.w=256,.h=256,.off_pix=1024};
+    GrindSourcePage page={.levels=8,.clut_blocks=2};
+    page.pixels=malloc(source_mip_bytes(256,page.levels));
+    Chars bank={.tex=&texture,.source_mips=&page,.base=calloc(1,1024+256*256)};
+    assert(page.pixels && bank.base);
+    unsigned char *images[9]={bank.base+texture.off_pix},*next=page.pixels;
+    for(unsigned level=1;level<=8;level++){
+        unsigned bytes=model_mip_image_bytes(256>>level,MODEL_MIP_INDEXED);
+        images[level]=next;memset(next,level,bytes);next+=bytes;
+    }
+    float root[16],view[16];m_ident(root);m_ident(view);
+    chars_set_love_mips(1);
+    for(unsigned pass=0;pass<3;pass++){
+        unsigned first=pass==1;
+        root[11]=first ? -200.f:-1.f;
+        int previous=chars_npc_detail_begin(root,view,400.f);
+        if(!pass)bind_tex(&bank,0);
+        else bind_tex_image(&bank,0);
+        assert(gu.maxmips==7 && gu.texmode==GU_PSM_T8 && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);
+        for(unsigned slot=0;slot<8;slot++){
+            unsigned level=first+slot,width=256>>level;
+            assert(gu.mipwidth[slot]==(int)width && gu.mipheight[slot]==(int)width);
+            assert(gu.mipstride[slot]==(int)model_mip_image_stride(width,MODEL_MIP_INDEXED));
+            assert(gu.miptexture[slot]==images[level] && *(const unsigned char *)gu.miptexture[slot]==level);
+        }
+        chars_npc_detail_end(previous);
+    }
+    chars_set_love_mips(0);free(page.pixels);free(bank.base);
+    puts("Love Attack close/far/close model mip checks passed");
+}
 int main(int argc,char **argv)
 {
+    check_love_model_mip_range();
     if(argc==1){puts("Grind signs: original assets not supplied");return 0;}assert(argc==4);
     GrindProps *h=calloc(3,sizeof *h);assert(h);
     char directory[4096];snprintf(directory,sizeof directory,"%s",argv[2]);char *slash=strrchr(directory,'/');assert(slash);*slash=0;

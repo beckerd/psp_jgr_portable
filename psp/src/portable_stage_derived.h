@@ -5,6 +5,7 @@
 /* Setup-only sidecars. JGS/JRS are newly generated seekable asset streams;
  * authored lower mip pixels are read from the user's verified disc. */
 int jgr_stage_mips(JgrDisc *,FILE *jgs,unsigned stage,FILE *output);
+int jgr_love_city_mips(JgrDisc *,FILE *stage1_jgs,FILE *output);
 /* Optional bounded metadata cache, valid only for one immutable disc session.
  * The installer attaches/detaches the callback with stage_texture_capture.
  * No pixels or source payload survive the callback; misses use full matching. */

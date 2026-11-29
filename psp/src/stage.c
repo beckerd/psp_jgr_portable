@@ -162,6 +162,7 @@ static const unsigned char *texture_pixels[STAGE_TEXTURE_CACHE_SLOTS];
 static unsigned texture_count,texture_bytes,texture_hits,texture_misses;
 #include "stage_mips.inc"
 #include "stage_palette.inc"
+#include "stage_shibuya_window.inc"
 #include "stage_grind_address.inc"
 #include "stage_city_sampler.inc"
 static unsigned stage_material_palette_count(const Stage *s,int key)
@@ -286,7 +287,7 @@ static const unsigned *texture_usage_weights(const Stage *s)
 #endif
     return NULL; /* Unknown/rebuilt banks retain whole-stage selection. */
 }
-typedef struct {void *memory;unsigned capacity;int gum_tutorial;} StageTextureBudget;
+typedef struct {void *memory;unsigned capacity;StageTextureSet set;} StageTextureBudget;
 
 static void select_texture_pins(Stage *s,void *memory,unsigned capacity,int gum_tutorial)
 {
@@ -394,9 +395,21 @@ static int stage_distance_surface(const Stage *,const float [][3],unsigned);
 #include "stage_city_hunt.inc"
 #include "stage_instances.inc"
 #include "stage_visibility.inc"
-static int stage_ranged_material(const Stage *s,const JgsBatch *b)
-{return stage_window_batch(s,b) || stage_grind_wall_split(s,b);}
 #include "stage_render.inc"
+static int stage_shibuya_prop_cull(const Stage *s,const JgsBatch *b)
+{
+    if(b->tex!=115 || stage_mips.owner!=s || !stage_mips.shibuya ||
+       source_render.owner!=s || !source_render.h ||
+       source_render.h->key!=0xcc6c6791u)return 0;
+    /* Shibuya IT49/50/51. Their opaque base uses CNK 0x00/0x02 in both
+       meshes. The 0x13/0x1b decoration batches on the same props keep
+       both windings, as do unrelated batches sharing this atlas. */
+    unsigned i=(unsigned)(b-s->batch);
+    return (i>=1841 && i<=1884) || (i>=4349 && i<=4392);
+}
+static int stage_ranged_material(const Stage *s,const JgsBatch *b)
+{return stage_window_batch(s,b) || stage_grind_wall_split(s,b) ||
+    stage_shibuya_prop_cull(s,b) || stage_shibuya_window_batch(s,b);}
 #include "stage_distance.inc"
 #include "stage_frustum.inc"
 #include "stage_ped_proxy.inc"
@@ -672,8 +685,8 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
     if(pin_memory) {
         s->obj=(JgsObj *)(s->base+h->off_obj);s->batch=(JgsBatch *)(s->base+h->off_batch);
         for(unsigned i=0;i<h->n_obj;i++)if(s->obj[i].first_batch>h->n_batch || s->obj[i].n_batch>h->n_batch-s->obj[i].first_batch)return -4;
-        stage_mip_open(&mip_plan,s,path,pin_memory,pin_capacity);
-        select_texture_pins(s,pin_memory,(pin_capacity&~15u)-(mip_plan.compact ? 0:mip_plan.bytes),budget.gum_tutorial);
+        stage_mip_open(&mip_plan,s,path,pin_memory,pin_capacity,budget.set==STAGE_TEXTURE_LOVE);
+        select_texture_pins(s,pin_memory,(pin_capacity&~15u)-(mip_plan.compact ? 0:mip_plan.bytes),budget.set==STAGE_TEXTURE_GUM);
         s->texture_vram=pin_memory;s->texture_vram_bytes=mip_plan.bytes ? pin_capacity:texture_bytes;
     }
     for(unsigned i=0;i<h->n_tex;i++) {
@@ -889,6 +902,7 @@ loaded:
     stage_prepare_grind_address(s);
     stage_ped_proxy_bind(s);
     int shadows=stage_offset_parked_shadows(s,path);
+    if(shadows && stage_ped_proxy_kind(s)==2)stage_bind_shibuya_bus_shadow(s);
     if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
     if(s->h->n_obj==47 && s->h->n_batch==47 && s->h->n_tex==2 &&
        stage_geometry_fingerprint(s)==GRIND_LIGHT_GEOMETRY_ID){grind_light_owner=s;stage_load_light_centers(s);}
@@ -902,12 +916,12 @@ failed:
 
 int stage_load(Stage *s,const char *path){return stage_load_internal(s,path,0,(StageTextureBudget){0});}
 int stage_load_city(Stage *s,const char *path){return stage_load_internal(s,path,1,(StageTextureBudget){0});}
-int stage_load_mission_city_vram(Stage *s,const char *path,void *memory,unsigned capacity,int gum_tutorial)
+int stage_load_mission_city_vram(Stage *s,const char *path,void *memory,unsigned capacity,StageTextureSet set)
 {
     if(memory && ((uintptr_t)memory&15))return -4;
     if(texture_owner && texture_owner!=s && texture_owner->texture_vram)return -5;
     gfx_wait_idle();
-    return stage_load_internal(s,path,1,(StageTextureBudget){memory,capacity,gum_tutorial});
+    return stage_load_internal(s,path,1,(StageTextureBudget){memory,capacity,set});
 }
 int stage_load_city_vram(Stage *s,const char *path,void *memory,unsigned capacity)
 {return stage_load_mission_city_vram(s,path,memory,capacity,0);}
@@ -1667,6 +1681,22 @@ static void stage_window_depth_state(const JgsBatch *batch,int bias)
 static void draw_batch_geometry(Stage *s,const JgsBatch *b,const float planes[6][4],
     const float guard[6][4],unsigned mask,int plan_checked)
 {
+    if(stage_shibuya_window_batch(s,b)){
+        /* Source UVs are signed 8.8. The common city converter divided by
+           255, so compensate while halving U for the doubled period. */
+        sceGuTexScale(255.f/512.f,255.f/256.f);
+        draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);
+        sceGuTexScale(1.f,1.f);
+        return;
+    }
+    if(!stage_prepared.cullmode && stage_shibuya_prop_cull(s,b)){
+        /* The original retains counter-clockwise faces in screen space.
+           Let the GE apply this after clipping for the live camera. */
+        sceGuFrontFace(GU_CCW);sceGuEnable(GU_CULL_FACE);
+        draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);
+        sceGuDisable(GU_CULL_FACE);sceGuFrontFace(GU_CW);
+        return;
+    }
     unsigned run=stage_window_batch(s,b),split=stage_grind_wall_split(s,b);
     if(!split && (!run || source_render.owner!=s || !source_render.view_valid)){
         draw_batch_default_geometry(s,b,planes,guard,mask,plan_checked);return;
@@ -1753,6 +1783,30 @@ static void bind_tex(Stage *s, int key)
     int t=(int)stage_sampler_texture(s,(unsigned)key);
     if(stage_sampler_owner==s)stage_sampler_apply((unsigned)key);
     CITY_SCOPE(s,CITY_MATERIAL);
+    if(shibuya_window.owner==s && key==SHIBUYA_WINDOW_BINDING){
+        stage_bind_shibuya_window(s);return;
+    }
+    unsigned area_page=stage_area_override(s,(unsigned)t);
+    if(area_page==SHIBUYA_USE_CITY_158)t=158;
+    else if(area_page){
+        const StageShibuyaPages *region=stage_mips.shibuya;
+        const StageTextureLayout *layout=&region->page[area_page-1].layout;
+        const unsigned char *palette=region->image[area_page-1];
+        const unsigned char *base=palette+layout->palette_bytes;
+        unsigned format=layout->packed4,levels=stage_mipmaps_enabled ? layout->levels:0;
+        sceGuTexMode(format==2 ? GU_PSM_8888:format==1 ? GU_PSM_T4:GU_PSM_T8,levels,0,1);
+        sceGuTexFilter(levels ? GU_LINEAR_MIPMAP_NEAREST:GU_LINEAR,GU_LINEAR);
+        if(layout->palette_bytes)sceGuClutLoad(layout->palette_bytes/32,palette);
+        stage_palette_record_blocks(s,layout->palette_bytes/32);
+        const unsigned char *lower=base+stage_texture_image_bytes(SHIBUYA_PAGE_WIDTH,SHIBUYA_PAGE_WIDTH,format);
+        for(unsigned l=1;l<=levels;l++){
+            unsigned width=SHIBUYA_PAGE_WIDTH>>l;
+            ge_mip_image(l,width,width,stage_texture_stride(width,format),lower);
+            lower+=stage_texture_image_bytes(width,width,format);
+        }
+        sceGuTexImage(0,SHIBUYA_PAGE_WIDTH,SHIBUYA_PAGE_WIDTH,stage_texture_stride(SHIBUYA_PAGE_WIDTH,format),base);
+        texture_misses++;s->texswitch++;return;
+    }
     JgsTex *tx = &s->tex[t];
     const unsigned char *cached=texture_owner==s && (unsigned)t<STAGE_TEXTURE_CACHE_SLOTS ? texture_pixels[t]:NULL;
     const unsigned char *clut=cached ? cached-texture_palette_bytes(s,(unsigned)t):texture_address(s,tx,tx->off_clut);
@@ -1842,7 +1896,7 @@ static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode
             *tex=-2;*two=1;
         } else if(*two==1 && stage_sampler_only(s,*tex,target)) {
             stage_sampler_apply((unsigned)target);*tex=target;
-        } else if(target>=0 && stage_mip_slot(s,b->tex)) {
+        } else if(target>=0 && stage_live_texture_bind(s,b->tex)) {
             sceGuDisable(GU_CULL_FACE);sceGuEnable(GU_TEXTURE_2D);
             bind_tex(s,target);*tex=target;*two=1;
         } else {
@@ -2666,6 +2720,8 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     const float (*planes)[4]=stage_prepared.planes,(*guard)[4]=stage_prepared.guard;
     fragment_index_bytes=0;
     stage_texture_state();
+    if(stage_mips.owner==s && stage_mips.shibuya)
+        sceGuTexLevelMode(GU_TEXTURE_AUTO,savings_probe_city_mip_bias(GRIND_MIP_BIAS));
 #if JGR_GRIND_LOD_TRIALS
     /* Set the sampler outside the replayable draw list so a cache hit
        and a newly submitted list use the same mip selection. */
@@ -2712,7 +2768,7 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuEnable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
     /* Replayed lists can also leave the city sampler active. */
-    if(stage_mips.owner==s && stage_mips.grind_bank) {
+    if(stage_mips.owner==s && (stage_mips.grind_bank || stage_mips.shibuya)) {
         sceGuTexLevelMode(GU_TEXTURE_AUTO,0.f);
         stage_mips.grind_bias_set=0;
     }

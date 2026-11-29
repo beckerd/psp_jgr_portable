@@ -230,6 +230,12 @@ Then run `audit_build.py --build psp --release --out /path/to/audit.json` (suppl
 artifact checks, this rejects active capture flags and linked performance
 collectors, including Grind/gang timing and the Triangle benchmark.
 
+### Love Attack test build
+
+Run `gmake -C psp -j8 love-attack-test` to build
+`build/love-attack-test/psp/EBOOT.PBP`. **JGR - Love Attack Test** starts
+as Beat at the opening of S1M03 and keeps campaign progress in memory.
+
 ### Grind Square test build
 
 In a separate checkout, run `git apply tools/portable/patches/grind-square-test.patch`

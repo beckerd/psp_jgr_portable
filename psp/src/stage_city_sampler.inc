@@ -29,10 +29,14 @@ static unsigned stage_sampler_mode(const Stage *s,const JgsBatch *b)
 }
 static int stage_sampler_key(const Stage *s,const JgsBatch *b)
 {
+    if(stage_shibuya_window_batch(s,b))return SHIBUYA_WINDOW_BINDING;
     return b->flags&JGS_B_NOTEX ? -2:(int)(b->tex+stage_sampler_mode(s,b)*STAGE_SAMPLER_STRIDE);
 }
 static unsigned stage_sampler_texture(const Stage *s,unsigned key)
-{return stage_sampler_owner==s ? key%STAGE_SAMPLER_STRIDE:key;}
+{
+    if(key==SHIBUYA_WINDOW_BINDING && shibuya_window.owner==s)return SHIBUYA_WINDOW;
+    return stage_sampler_owner==s ? key%STAGE_SAMPLER_STRIDE:key;
+}
 static int stage_sampler_only(const Stage *s,int current,int next)
 {
     return stage_sampler_owner==s && current>=0 && next>=0 &&
@@ -73,6 +77,10 @@ static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
         for(unsigned j=0;j<b->n_vert && mode;j++) {
             if(verts[j].u < -u || verts[j].u-1.f > u)mode&=~2u;
             if(verts[j].v < -v || verts[j].v-1.f > v)mode&=~1u;
+        }
+        if(stage==1 && shibuya_window.owner==s && b->tex==SHIBUYA_WINDOW){
+            /* BLD 160 clamps V. BLD 134 repeats both axes. */
+            mode=(i==1144 || i==3688) ? 1:0;
         }
         if(stage==6 && key==0xbcc41b89u){
             /* The mirrored image already contains both halves of the U

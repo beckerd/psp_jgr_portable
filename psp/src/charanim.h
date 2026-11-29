@@ -39,7 +39,7 @@ typedef struct Chars {
     unsigned long long resident_mask;
     CharBatchGeometry *geometry;CharGeometryPage *geometry_pages;
     unsigned char **texture_parts,*texture_metadata;
-    struct GrindSourcePage *grind_mips;
+    struct GrindSourcePage *source_mips;
     const unsigned char *borrowed_texture; /* owned by the longer-lived companion bank */
     void *indexed_prepare; /* optional bounded Final source-reference maps */
 } Chars;
@@ -84,7 +84,8 @@ int  chars_load_sharing(Chars *c,const char *path,const Chars *texture_owner,uns
 int  chars_load_roster(Chars *,const char *path,unsigned long long mask);
 int  chars_share_motions(Chars *variant,const Chars *owner,int model);
 void chars_free(Chars *c);
-void chars_grind_source_pages(Chars *c,int enabled);
+void chars_set_love_mips(int enabled);
+void chars_source_pages(Chars *c,int enabled);
 void chars_update(Chars *c, float dt);
 /* Read/reset submission counters: GE batches/vertices, CPU batches/vertices. */
 void chars_skin_profile(unsigned out[4]);
@@ -92,6 +93,7 @@ void chars_skin_profile(unsigned out[4]);
    Preserves triangle corner order, pose, animation and material state. */
 void chars_player_mesh_mode(int enabled);
 void chars_player_mesh_scope(int active);
+void chars_player_mesh_skin(int slot); /* One-sheet PLAY variants. -1 restores batch textures. */
 /* Optional output for one skater draw, in world coordinates. */
 void chars_player_mesh_capture_bounds(float box[2][3]);
 void chars_player_mesh_totals(unsigned out[4]); /* draws, source indices, GE indices, builds */

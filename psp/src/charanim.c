@@ -613,9 +613,10 @@ storage_ready:
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
     prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
     const char *name=strrchr(path,'/');name=name ? name+1:path;
-    if(model_texture_stage==6 && (!strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
-       !strcmp(name,"cans.jgc")))
-        chars_grind_source_pages(c,1);
+    if((love_model_mips && love_model_uses_source_pages(name)) ||
+       (model_texture_stage==6 && (!strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
+        !strcmp(name,"cans.jgc"))))
+        chars_source_pages(c,1);
     load_ped_native(c,path);sceKernelDcacheWritebackAll();return 0;
 failed:
     sceIoClose(fd);chars_free(c);return result;
@@ -1966,11 +1967,15 @@ static void char_bind_image(Chars *c,unsigned t,int full)
     if(active_ad_mips && active_ad_mips->bank==c && active_ad_mips->pages[t].pixels){
         const GrindAdPage *p=active_ad_mips->pages+t;
         char_texture_layout(CHAR_AD_RGBA_MIPS|p->levels,full);
-        grind_ad_bind(c,t,p);
-    }else if(c->grind_mips && c->grind_mips[t].pixels){
-        const GrindSourcePage *p=c->grind_mips+t;
-        char_texture_layout(CHAR_SOURCE_RGBA_MIPS|(p->sharp ? CHAR_SOURCE_SHARP:0)|p->levels,full);
-        grind_ad_bind(c,t,p);
+        grind_ad_bind(c,t,p,0);
+    }else if(c->source_mips && c->source_mips[t].pixels){
+        const GrindSourcePage *p=c->source_mips+t;
+        unsigned levels=p->levels>7 ? 7:p->levels;
+        /* With a reduced NPC detail tier already selected, use the original
+           128..1 chain. The GE derives LOD from the bound base dimensions. */
+        unsigned first=p->levels>7 && lod_level>0;
+        char_texture_layout(CHAR_SOURCE_RGBA_MIPS|(p->sharp ? CHAR_SOURCE_SHARP:0)|levels,full);
+        grind_ad_bind(c,t,p,first);
     }else{
         char_texture_layout(c->tex[t].mip_layout,full);
         lod_bind_image(c,t);
@@ -2021,6 +2026,8 @@ static void state_end(void)
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 }
 static int cur_tex = -1,cur_tex_lod=-1;
+static int player_mesh_skin=-1;
+void chars_player_mesh_skin(int slot){player_mesh_skin=slot;}
 /* One GU state setup for a run of draws from the same bank (the pedestrian
    loop): state_begin once, the fade blend per actor, state_end when the run
    ends. Any other draw inside the run closes the scope first. */
@@ -2320,8 +2327,9 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                         texture_on=textured;material_applied++;
                     } else material_reused++;
                     if(textured && (B->tex!=cur_tex || cur_tex_lod!=lod_level)) {
-                        if(!texture_setup){bind_tex(c,B->tex);texture_setup=1;}
-                        else bind_tex_image(c,B->tex);
+                        int texture=player_mesh_skin>=0 ? player_mesh_skin:B->tex;
+                        if(!texture_setup){bind_tex(c,texture);texture_setup=1;}
+                        else bind_tex_image(c,texture);
                         cur_tex=B->tex;cur_tex_lod=lod_level;
                     }
                     if(culled!=cull_on) {
@@ -2816,7 +2824,7 @@ void chars_draw_vehicle(Chars *c,int ci,const float *xf,int motion,float frame)
 
 void chars_free(Chars *c)
 {gfx_wait_idle();
-    chars_grind_free_source_pages(c);
+    chars_free_source_pages(c);
     title_forget(c);
     if(final_floor_bank==c)chars_final_floor_clip(NULL,NULL);
     if(static_cache_bank==c)static_cache_release();

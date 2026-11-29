@@ -45,3 +45,13 @@ static int stage_offset_parked_shadows(Stage *s,const char *path)
     }
     return (int)count;
 }
+
+/* The certified Shibuya prop bank already contains the same bus footprint
+   as a quad in the far model. Bind it after both decals have been lifted.
+   Geometry pages own their storage independently of these batch references. */
+static void stage_bind_shibuya_bus_shadow(Stage *s)
+{
+    unsigned near=s->obj[0].first_batch,far=s->obj[18].first_batch;
+    s->batch[near]=s->batch[far];
+    if(s->geometry)s->geometry[near]=s->geometry[far];
+}

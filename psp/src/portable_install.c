@@ -452,7 +452,7 @@ static int validate(Installer *s,const JgrInstallPrefix *previous_check,unsigned
         if(r.bytes>0x7fffffffu || !safe(r.name,0) || !safe(r.source,r.op==0) || strcmp(previous,r.name)>=0 ||
            !strcmp(r.name,"assets-manifest.txt") || strstr(r.name,".setup-tmp") || !strcmp(r.name,".assets-manifest.tmp") || !strncmp(r.name,"data/",5) || !strncmp(r.name,"jgr_",4) ||
            !strncmp(r.name,"shot",4) || !strcmp(r.name,"level.txt") ||
-           (r.op>3 && (r.op<10 || r.op>18) && r.op!=20 && r.op!=30 && r.op!=50 && r.op!=60 && r.op!=61 && r.op!=62 && r.op!=63 && r.op!=64 && r.op!=70 && r.op!=71 && (r.op<80 || r.op>82) && (r.op<84 || r.op>94) && (r.op<40 || r.op>48)))return -1;
+           (r.op>3 && (r.op<10 || r.op>18) && r.op!=20 && r.op!=30 && r.op!=50 && r.op!=60 && r.op!=61 && r.op!=62 && r.op!=63 && r.op!=64 && r.op!=70 && r.op!=71 && (r.op<80 || r.op>82) && (r.op<84 || r.op>96) && (r.op<40 || r.op>48)))return -1;
         if((r.op<=1 && (r.arg[0]||r.arg[1]||r.arg[2]||r.arg[3])) ||
            (!r.op && *r.source) || (r.op && !*r.source))return -1;
         if(r.op==93 && (r.arg[0]>2 || r.arg[1] || r.arg[2] || r.arg[3] || !strcmp(r.name,r.source)))return -1;
@@ -468,6 +468,8 @@ static int validate(Installer *s,const JgrInstallPrefix *previous_check,unsigned
         if(r.op>=88 && r.op<=90 && (r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
         if(r.op==89 && (strcmp(r.name,"chars_roster.bin") || strcmp(r.source,"chars_compact.jgc")))return -1;
         if(r.op==88 && (strcmp(r.name,"grind_lights.jgs") || strcmp(r.source,"decompile/extracted/1ST_READ.BIN")))return -1;
+        if(r.op==96 && (strcmp(r.name,"love_city.jgm") || strcmp(r.source,"stage1.jgs") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
+        if(r.op==95 && (strcmp(r.name,"love_prop_mips.bin") || strcmp(r.source,"chars_compact.jgc") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
         if(r.op==94 && (strcmp(r.name,"grind_signs.bin") || strcmp(r.source,"decompile/extracted/1ST_READ.BIN") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
         if(r.op==90 && (strcmp(r.name,"spray_bubble.jsd") || strcmp(r.source,"decompile/afs/PLAYER/016_player_effect_dat.bin")))return -1;
         if(r.op==20 && (!jgr_convert_table_known(r.name) || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
@@ -563,8 +565,9 @@ static unsigned conversion_phase(const Recipe *r)
 {
     if(r->op==91)return 3;
     if(r->op==20 && !strcmp(r->name,"source_data_ptr_mission_cast.jsd"))return 4;
+    if(r->op==95)return 2; /* Includes phase-one compact model derivatives. */
     if(r->op==20 && jgr_convert_table_deferred(r->name))return 2;
-    return r->op==61 || r->op==62 || r->op==89 || r->op==92 || r->op==93;
+    return r->op==96 || r->op==61 || r->op==62 || r->op==89 || r->op==92 || r->op==93;
 }
 
 enum { CONVERSION_PHASES=5 };
@@ -1044,6 +1047,11 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
     }
     if(r->op==92){FILE *source=dependency(s,r->source);if(!source)return -1;int bad=jgr_people_native(s->disc,r->arg[0],source,out);if(fclose(source))bad=-1;return bad;}
     if(r->op==88){char directory[PATH_MAXIMUM];if(path(s,directory,"data/cache",""))return -1;return jgr_grind_lights(s->disc,directory,out);}
+    if(r->op==95){
+        char directory[PATH_MAXIMUM];
+        if(path(s,directory,"data/assets",""))return -1;
+        return jgr_love_source_mips(s->disc,directory,out);
+    }
     if(r->op==94)return jgr_grind_signs(s->disc,out);
     if(r->op==89){
         char directory[PATH_MAXIMUM];if(path(s,directory,"data/cache",""))return -1;
@@ -1064,10 +1072,11 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
         return jgr_convert_table_cached(s->disc,r->name,directory,table_dependency,s,out);
     }
     if(r->op==50)return jgr_world_convert(s->disc,r->name,out);
-    if(r->op==61 || r->op==62) {
+    if(r->op==61 || r->op==62 || r->op==96) {
         FILE *jgs=dependency(s,r->source),*jrs=NULL;int status=-1;
         if(!jgs)return -1;
-        if(r->op==61)status=jgr_stage_mips(s->disc,jgs,r->arg[0],out);
+        if(r->op==96)status=jgr_love_city_mips(s->disc,jgs,out);
+        else if(r->op==61)status=jgr_stage_mips(s->disc,jgs,r->arg[0],out);
         else {
             char name[32];snprintf(name,sizeof name,"stage%u.jrs",r->arg[0]);jrs=dependency(s,name);
             if(jrs)status=jgr_stage_visibility(jgs,jrs,r->arg[0],out);

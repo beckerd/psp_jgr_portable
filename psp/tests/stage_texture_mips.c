@@ -52,7 +52,7 @@ static void malformed_and_wide_directory(void)
         if(variant==5)layout[299].palette_bytes=33;
         FILE *f=fopen(side,"wb");assert(f);unsigned size=bytes-(variant==6);
         assert(fwrite(blob,1,size,f)==size && !fclose(f));StageMipPlan plan;
-        stage_mip_open(&plan,&s,path,vram,32768);
+        stage_mip_open(&plan,&s,path,vram,32768,0);
         if(!variant) {
             assert(plan.compact && plan.count==N && s.texture_layout);
             stage_mips.slot[299]=300;assert(stage_mip_slot(&s,299)==300);
@@ -69,7 +69,7 @@ static void malformed_and_wide_directory(void)
     FILE *f=fopen(side,"wb");assert(f);
     assert(fwrite(h,32,1,f)==1 && fwrite(&legacy,sizeof legacy,1,f)==1 &&
            fwrite(lower,sizeof lower,1,f)==1 && !fclose(f));
-    StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768);
+    StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768,0);
     assert(plan.fd>=0 && !plan.compact && !s.texture_layout);
     stage_mip_load_texture(&plan,0,base,sizeof base);
     const unsigned char *clut=NULL;unsigned blocks=0;
@@ -161,7 +161,7 @@ static void malformed_prepared_directory(void)
             memset(blob+SIZE,0,extra);
         }
         FILE *f=fopen(side,"wb");assert(f);
-        assert(fwrite(blob,1,size,f)==size && !fclose(f));StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768);
+        assert(fwrite(blob,1,size,f)==size && !fclose(f));StageMipPlan plan;stage_mip_open(&plan,&s,path,vram,32768,0);
         if(!variant || variant==12)assert(plan.prepared && plan.compact && plan.count==1 && s.texture_layout);
         else assert(plan.fd<0 && !plan.record && !s.texture_layout && !stage_mips.owner);
         stage_mip_close(&plan);stage_mip_forget(&s);free(s.texture_layout);s.texture_layout=NULL;
@@ -275,25 +275,78 @@ static void grind_advertisements(const char *city,const char *traffic)
     }
     free(raw);
 }
+static void shibuya_area_bindings(Stage *s)
+{
+    StageShibuyaPages *pages=stage_mips.shibuya;
+    assert(pages && stage_mips.count==140);
+    stage_prepare_shibuya_window(s,0xcc6c6791u);
+    assert(shibuya_window.owner==s && shibuya_window.format==0);
+    stage_bind_shibuya_window(s);
+    assert(gu.maxmips==6 && gu.texwidth==128 && gu.texheight==64);
+    const unsigned char *original=texture_address(s,s->tex+105,s->tex[105].off_pix);
+    for(unsigned level=0;level<=6;level++){
+        unsigned w=64u>>level,source_stride=stage_texture_stride(w,0);
+        assert(gu.mipwidth[level]==2*w && gu.mipheight[level]==w);
+        const unsigned char *copy=gu.miptexture[level];
+        for(unsigned y=0;y<w;y++)for(unsigned x=0;x<2*w;x++){
+            unsigned sx=x<w ? x:2*w-1-x;
+            unsigned at=(y/8)*source_stride*8+(sx/16)*128+(y%8)*16+sx%16;
+            unsigned to=(y/8)*gu.mipstride[level]*8+(x/16)*128+(y%8)*16+x%16;
+            assert(copy[to]==original[at]);
+        }
+        original=level ? original+stage_texture_image_bytes(w,w,0):stage_mips.lower[stage_mips.slot[105]-1];
+    }
+    stage_shibuya_window_forget(s);
+    static const unsigned slots[]={205,225,241};
+    static const unsigned expected[3][3]={{0,0,7},{7,7,7},{7,0,0}};
+    for(unsigned area=1;area<=3;area++){
+        pages->area=area;
+        for(unsigned i=0;i<3;i++){
+            unsigned tex=slots[i],override=stage_area_override(s,tex);
+            bind_tex(s,(int)tex);
+            assert(gu.maxmips==(int)expected[area-1][i]);
+            if(override && override!=SHIBUYA_USE_CITY_158){
+                const ShibuyaCityPage *page=pages->page+override-1;
+                assert(gu.texture==pages->image[override-1]+page->layout.palette_bytes);
+            }else{
+                if(override==SHIBUYA_USE_CITY_158)tex=158;
+                assert(gu.texture==texture_address(s,s->tex+tex,s->tex[tex].off_pix));
+            }
+            stage_set_mipmaps(0);bind_tex(s,(int)slots[i]);
+            assert(!gu.maxmips && gu.minfilter==GU_LINEAR);
+            stage_set_mipmaps(1);
+        }
+    }
+    assert(shibuya_texture_area(1,58,57)==3 && shibuya_texture_area(3,57,58)==1);
+    assert(shibuya_texture_area(3,53,52)==2 && shibuya_texture_area(2,52,53)==3);
+    assert(shibuya_texture_area(3,52,51)==3 && shibuya_texture_area(1,-1,26)==2);
+    pages->area=0; /* Inspect each physical base-bank page below. */
+}
 int main(int argc,char **argv)
 {
     assert(argc==7);malformed_and_wide_directory();malformed_prepared_directory();complete_chain_sampler();
     unsigned char standard[2][STAGE_TEXTURE_CACHE_SLOTS]={0};
-    for(unsigned pass=0;pass<5;pass++)for(int arg=1;arg<=5;arg++) {
+    for(unsigned pass=0;pass<6;pass++)for(int arg=1;arg<=5;arg++) {
         /* At the hardware budget, check Grind Square's window and compare
            the normal and tutorial selections for Shibuya and a control city. */
+        if(pass==5 && arg!=1)continue;
         if(pass>=2 && arg>2 && !(pass==2 && arg==5))continue;
-        int tutorial=pass>=3;
+        int love=pass==5,tutorial=pass==3 || pass==4;
         unsigned size,msize;unsigned char *raw=file_bytes(argv[arg],&size);JgsHeader *h=(void *)raw;
-        char path[1024];strcpy(path,argv[arg]);strcpy(strrchr(path,'.'),".jgm");unsigned char *m=file_bytes(path,&msize);unsigned *mh=(void *)m;
-        int prepared=!memcmp(m,"JGM3",4);assert(prepared || !memcmp(m,"JGM2",4));Stage s={0};s.base=malloc(h->off_vert);assert(s.base);memcpy(s.base,raw,h->off_vert);
+        char path[1024];strcpy(path,argv[arg]);strcpy(strrchr(path,'.'),".jgm");if(love){
+            char *name=strrchr(path,'/');strcpy(name ? name+1:path,"love_city.jgm");
+            if(access(path,R_OK))continue;
+        }
+        unsigned char *m=file_bytes(path,&msize);unsigned *mh=(void *)m;
+        int regional=!memcmp(m,"JGM4",4);int prepared=regional || !memcmp(m,"JGM3",4);assert(prepared || !memcmp(m,"JGM2",4));Stage s={0};s.base=malloc(h->off_vert);assert(s.base);memcpy(s.base,raw,h->off_vert);
         s.h=(void *)s.base;s.tex=(void *)(s.base+h->off_tex);
-        unsigned capacity=(unsigned[]){32768,1261568,704512,704512,32768}[pass];void *vram=memalign(64,capacity);assert(vram);
+        unsigned capacity=(unsigned[]){32768,1261568,704512,704512,32768,704512}[pass];void *vram=memalign(64,capacity);assert(vram);
         int fd=sceIoOpen(argv[arg],PSP_O_RDONLY,0);assert(fd>=0);
-        assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,tutorial},argv[arg]));sceIoClose(fd);
+        assert(!read_stage_texture_parts(&s,fd,s.h,size,(StageTextureBudget){vram,capacity,love ? STAGE_TEXTURE_LOVE:tutorial ? STAGE_TEXTURE_GUM:STAGE_TEXTURE_NORMAL},argv[arg]));sceIoClose(fd);
         assert(s.texture_layout && stage_mips.owner==&s && stage_mips.count==mh[3]);
         assert(stage_mips.grind_bank==(mh[1]==0xb5fff677u || mh[1]==0xbcc41b89u));
         stage_texture_state();
+        if(regional)shibuya_area_bindings(&s);
         stage_palette_prepare(&s);unsigned resident=0,packed=0;
         assert(texture_bytes<=capacity);
         if((pass==2 || pass==3) && arg<=2) {

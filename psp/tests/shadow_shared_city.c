@@ -3,7 +3,13 @@
 #define main shadow_player_screen_main
 #include "shadow_player_screen.c"
 #undef main
-#define sceKernelDcacheWritebackRange(a,b) ((void)(a),(void)(b))
+static const ShadowCityLodHeader *watched_bank;
+static unsigned published;
+static void record_shadow_writeback(const void *address,unsigned bytes)
+{
+    if(watched_bank && address==watched_bank){assert(bytes==watched_bank->size);published++;}
+}
+#define sceKernelDcacheWritebackRange(a,b) record_shadow_writeback((a),(b))
 #define sceKernelDcacheInvalidateRange(a,b) ((void)(a),(void)(b))
 #define sceKernelDcacheWritebackInvalidateRange(a,b) ((void)(a),(void)(b))
 #include "../src/shadow_frame.c"
@@ -164,42 +170,139 @@ static void check(const LevelShadow *s,float eye[3],const float center[3],Shadow
     }
     views++;
 }
-/* Confirm the optional far meshes still come from the installed geometry,
-   including the repeated original face in the weld-only mesh. */
+enum { CITY_MESH_INDICES=6*SHADOW_CITY_ROTATED_VERTICES };
+#include "shadow_city_boundary.inc"
+
+static void city_check_variant(const LevelShadow *bank,unsigned model,const ShadowCityMesh *mesh,unsigned faces)
+{
+    const ShadowCityModel *source=bank->models+model;
+    assert(mesh && mesh->ni==faces*3 && mesh->nv<source->nv);
+    const uint8_t *positions=(const void *)(mesh->indices+mesh->ni);
+    const float (*v)[3]=(const void *)(bank->city_image+source->vertices);
+    const uint16_t *ix=(const void *)(bank->city_image+source->indices);
+    for(unsigned j=0;j<mesh->ni;j++)assert(mesh->indices[j]<mesh->nv && positions[mesh->indices[j]]<source->nv);
+    if(model==2) {
+        assert(!(mesh->flags&SHADOW_CITY_MESH_CLOSED));
+        city_check_open_variant(v,source->nv,ix,source->ni,mesh);
+    } else assert(mesh->flags&SHADOW_CITY_MESH_CLOSED);
+}
+
+static const ShadowCityMesh *test_mesh(const LevelShadow *bank,unsigned offset)
+{return (const void *)((const char *)bank->city_lods+offset);}
+
 static void city_mesh_variants(LevelShadow *bank)
 {
-    const unsigned vertices[]={53,51,78},triangles[]={102,98,130};
-    unsigned seen=0;
-    assert(city_mesh_bank_supported(bank));
-    bank->city_image[sizeof(ShadowCityHeader)]^=1;
-    assert(!city_mesh_bank_supported(bank));
-    bank->city_image[sizeof(ShadowCityHeader)]^=1;
-    for(unsigned i=0;i<bank->city->placements;i++) {
-        unsigned slot=bank->city_prepared[i].rotation_slot;
-        if(!slot || !bank->city_mesh[slot-1])continue;
-        unsigned model=bank->placements[i].model;
-        const ShadowCityModel *original=bank->models+model;
-        const ShadowCityMesh *mesh=bank->city_mesh[slot-1];
-        assert(model<3 && mesh->nv==vertices[model] && mesh->ni==3*triangles[model]);
-        if(seen&(1u<<model))continue;
-        const uint8_t *pos=(const void *)(mesh->indices+mesh->ni);
-        const float (*v)[3]=(const void *)(bank->city_image+original->vertices);
-        const uint16_t *ix=(const void *)(bank->city_image+original->indices);
-        assert((mesh->weld_only!=0)==(model==2));
-        for(unsigned j=0;j<mesh->ni;j++) {
-            assert(mesh->indices[j]<mesh->nv && pos[mesh->indices[j]]<original->nv);
-            if(mesh->weld_only)assert(!memcmp(v[ix[j]],v[pos[mesh->indices[j]]],sizeof *v));
-        }
-        if(!mesh->weld_only)assert(city_surface_closed(mesh->indices,mesh->ni,mesh->nv));
-        seen|=1u<<model;
+    const ShadowCityLodModel *row=(const void *)(bank->city_lods+1);
+    for(unsigned i=0;i<3;i++){
+        city_check_variant(bank,i,test_mesh(bank,row[i].distant_mesh),i==2?56:8);
+        city_check_variant(bank,i,test_mesh(bank,row[i].middle_mesh),i==2?64:20);
+        city_check_variant(bank,i,test_mesh(bank,row[i].near_mesh),i==2?86:28);
     }
-    assert(seen==7);
+    watched_bank=bank->city_lods;
+    shadow_frame_publish_assets(bank);
+    assert(published==1);
+    watched_bank=NULL;
 }
+
+/* The synchronous camera repair and the ME must select the same prepared stream. */
+typedef struct {
+    const uint16_t *indices;
+    const uint8_t *source;
+    const float (*vertices)[3];
+    float transform[16];
+    unsigned nv,ni,seen;
+} CityCaptureExpected;
+
+static void check_city_variant_stream(void *context,const float (*vertices)[3],unsigned nv,
+                                      const uint16_t *indices,unsigned ni)
+{
+    CityCaptureExpected *expected=context;
+    if(nv!=expected->nv || !ni || expected->seen+ni>expected->ni)
+        fprintf(stderr,"city stream depth=%g vertices=%u expected=%u indices=%u/%u\n",
+                -expected->transform[11],nv,expected->nv,ni,expected->ni);
+    assert(nv==expected->nv && ni>0 && expected->seen+ni<=expected->ni);
+    assert(indices==expected->indices+expected->seen);
+    for(unsigned j=0;j<nv;j++) {
+        float point[3];
+        shadow_point(point,expected->transform,expected->vertices[expected->source?expected->source[j]:j]);
+        for(unsigned k=0;k<3;k++)assert(fabsf(vertices[j][k]-point[k])<.001f);
+    }
+    expected->seen+=ni;
+}
+
+static void check_city_capture(const LevelShadow *one,const float view[16],float far_depth,
+                               const ShadowCityMesh *expected_mesh)
+{
+    const ShadowCityPlacement *p=one->placements;
+    const ShadowCityModel *m=one->models+p->model;
+    CityCaptureExpected test={.vertices=(const void *)(one->city_image+m->vertices)};
+    chars_affine_multiply_distinct(test.transform,view,p->matrix);
+    test.nv=expected_mesh->nv;test.ni=expected_mesh->ni;test.indices=expected_mesh->indices;
+    test.source=(const uint8_t *)(expected_mesh->indices+expected_mesh->ni);
+    test.seen=0;
+    assert(level_shadow_city_render(one,view,NULL,far_depth,NULL,NULL,check_city_variant_stream,&test)==1);
+    assert(test.seen==test.ni);
+    test.seen=0;
+    ShadowCityRotations rotations={0};
+    ShadowCityJob job={.rotations=&rotations,.far_depth=far_depth};
+    while(!shadow_city_job_step(&job,one,NULL,view,NULL,check_city_variant_stream,&test)){}
+    assert(test.seen==test.ni);
+}
+
+static void current_camera_city_variants(const LevelShadow *bank)
+{
+    float projection[16];m_perspective(projection,1.1f,480.f/272.f,8.f,6000.f);
+    ShadowClip expected_clip;shadow_clip_frame_setup(&expected_clip,projection);
+    float far_depth=level_shadow_draw_cpu_projection(projection);
+    assert(far_depth==-expected_clip.far_center[2]);
+    unsigned i=0;
+    while(i<bank->city->placements && (!bank->city_prepared[i].rotation_slot || bank->placements[i].model))i++;
+    assert(i<bank->city->placements);
+    LevelShadow one=*bank;
+    ShadowCityHeader header=*bank->city;
+    header.placements=1;one.city=&header;one.placements+=i;one.city_prepared+=i;
+    const ShadowCityModel *m=one.models+one.placements->model;
+    const ShadowCityLodModel *row=(const void *)(bank->city_lods+1);
+    const ShadowCityMesh *close=test_mesh(bank,row->near_mesh),*middle=test_mesh(bank,row->middle_mesh);
+    const ShadowCityMesh *distant=test_mesh(bank,row->distant_mesh);
+    const float (*v)[3]=(const void *)(one.city_image+m->vertices);
+    float zmin=INFINITY,zmax=-INFINITY;
+    for(unsigned j=0;j<m->nv;j++) {
+        float point[3];shadow_point(point,one.placements->matrix,v[j]);
+        zmin=fminf(zmin,point[2]);zmax=fmaxf(zmax,point[2]);
+    }
+    float center=one.city_prepared->center[2],view[16];m_identity(view);
+    view[11]=-center-m->radius-256.f;
+    check_city_capture(&one,view,far_depth,distant);
+    view[11]=-center-m->radius;
+    assert(-(zmax+view[11])>192.f);
+    check_city_capture(&one,view,far_depth,middle);
+    check_city_capture(&one,view,-(zmin+view[11])+63.f,close);
+    view[11]=-zmax-SHADOW_CITY_MIDDLE_MIN_DEPTH-1;
+    check_city_capture(&one,view,far_depth,middle);
+    /* World-then-view and cached rotation-then-translation can round the
+       measured bound on opposite sides of a single float at this boundary. */
+    assert(shadow_city_view_mesh(bank->city_lods,0,32,100,far_depth,16,132)==close);
+    assert(shadow_city_view_mesh(bank->city_lods,0,32,100,far_depth,17,132)==middle);
+    view[11]=-zmax-SHADOW_CITY_MIDDLE_MIN_DEPTH+1;
+    check_city_capture(&one,view,far_depth,close);
+    view[11]=-zmax+8.f;
+    check_city_capture(&one,view,far_depth,close);
+    check_city_capture(&one,view,0.f,close);
+
+}
+
+
 int main(int argc,char **argv)
 {
+    if(argc==4 && !strcmp(argv[1],"--reject")) {
+        LevelShadow rejected={0};
+        assert(level_shadow_load_for_wall_bake(&rejected,argv[2],argv[3],1)<0);
+        assert(!rejected.city_image && !rejected.player_image && !rejected.city_lods);
+        return 0;
+    }
     partitioned_city();nested_city_tails();skater_replay_windings();
-    assert(argc==3 || argc==5);LevelShadow s={0};assert(!level_shadow_load(&s,argv[1],argv[2],1));
-    city_mesh_variants(&s);
+    assert(argc==3 || argc==5);LevelShadow s={0};assert(!level_shadow_load_reference(&s,argv[1],argv[2],1,1));
     assert(s.shared_city_first==51 && s.shared_city_second==81);
     unsigned first=s.placements[51].sector,second=s.placements[81].sector;assert(first==23 && second==26);
     const ShadowCityPlacement *p=s.placements+51;const ShadowCityModel *m=s.models+p->model;
@@ -241,5 +344,12 @@ int main(int argc,char **argv)
         assert(winding_views==optimized);
     }
     assert(savings);printf("shared city raw stencil and shading matched in %u world/receiver comparisons\n",compared);
+    level_shadow_free(&s);
+    assert(!level_shadow_load_for_wall_bake(&s,argv[1],argv[2],1));
+    level_shadow_finish_city(&s);
+    city_mesh_variants(&s);
+    current_camera_city_variants(&s);
+    level_shadow_free(&s);
+    assert(!s.city_lods);
     level_shadow_free(&s);
 }

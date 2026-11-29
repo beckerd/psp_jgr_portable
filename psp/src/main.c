@@ -421,8 +421,8 @@ static void draw_player(Chars *chars,int model,const Player *p,int human,const G
         unsigned phase=(unsigned)((float)((uint32_t)p->logic_tick<<16)/15.f);
         chars_damage_flash(.5f*fabsf(player_fsca_sin(phase)));
     } else if(human)chars_recovery_flash(player_recovery_flash(p));
-    if (p->pose_valid && p->pose_bank==chars && p->pose_model==model) {
-        if(p->spray_variant && p->spray_bank) {
+    if (p->pose_valid && ((p->pose_bank==chars && p->pose_model==model) || (chars->motion_owner && chars->motion_owner==p->pose_bank))) {
+        if(!chars->motion_owner && p->spray_variant && p->spray_bank) {
             chars_draw_one_pose((Chars *)p->spray_bank,0,root,p->pose,p->overlay_motion,p->overlay_frame,p->overlay_blend);
         } else {
             chars_draw_one_pose(chars,model,root,p->pose,p->overlay_motion,p->overlay_frame,p->overlay_blend);
@@ -590,7 +590,7 @@ typedef struct {
     ShibuyaGates *gates;CityOpenings *openings;
     StreetProps *street_props;
     PathCampaign *traffic;unsigned char *traffic_data,*traffic_grip_data;Chars traffic_models;int traffic_models_attempted;
-    Chars rival_wait[3];unsigned rival_wait_attempted;
+    Chars rival_wait[3],love_chase;unsigned rival_wait_attempted;
     BentenTrain *trains;BentenCrane *crane;GrindProps *grind_props;
     CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; unsigned rival_pending_pressed; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
     Trial trial; int done_ticks, play_tick, campaign_error, story_retired,result_scene,recorded,record_place; unsigned ctl_bank; float camtick;
@@ -1194,11 +1194,14 @@ static void level_prepare_visual_pipeline(Level *L)
 static void level_unload(Level *L)
 {
     chars_set_texture_stage(0);
+    chars_set_love_mips(0);
 #if JGR_GRIND_TOUR
     grind_tour_stop("stage_exit");tour_entry.saved=0;
 #endif
     level_retire_visual_pipeline(L);
-    chars_grind_source_pages(&chars,0);chars_grind_source_pages(&cans,0);
+    chars_source_pages(&chars,0);chars_source_pages(&cans,0);
+    chars_source_pages(&paintfx,0);
+    if(L->love_chase.h)chars_free(&L->love_chase);
     for(unsigned i=0;i<3;i++)chars_free(L->rival_wait+i);
     L->rival_wait_attempted=0;
     npcs_update_finish(); /* retire borrowed geometry and sound owners first */
@@ -1284,10 +1287,10 @@ static int level_shadow_cpu_visible(void *context,const ShadowCityPlacement *p)
 static void level_shadows_cpu(Level *level,const ShadowFrameScene *scene,const float view[16],
                               const float projection[16],const float planes[6][4])
 {
-    level_shadow_draw_cpu_projection(projection);
+    float far_depth=level_shadow_draw_cpu_projection(projection);
     if(scene->city.sectors) {
         ShadowCpuVisibility city={&scene->city,shadow_city_range(&scene->city),level->shadows.placements};
-        level_shadow_city(&level->shadows,view,planes,level_shadow_cpu_visible,&city,level_shadow_draw_capture,NULL);
+        level_shadow_city_render(&level->shadows,view,planes,far_depth,level_shadow_cpu_visible,&city,level_shadow_draw_capture,NULL);
     }
     if(!scene->actor_mask)return;
     /* These temporary inputs fit in the current GU list. All skaters
@@ -1305,7 +1308,7 @@ static void level_shadows_cpu(Level *level,const ShadowFrameScene *scene,const f
 }
 static int shibuya_shadow_packets(const Mission *mission)
 {
-    return mission && (!strcmp(mission->name,"S1M01") || !strcmp(mission->name,"S1M11"));
+    return mission && (!strcmp(mission->name,"S1M01") || !strcmp(mission->name,"S1M03") || !strcmp(mission->name,"S1M11"));
 }
 static void level_shadows_offer(Level *level,const float view[16],const float projection[16],const float planes[6][4],int actors,unsigned frame,int gameplay)
 {
@@ -1689,6 +1692,8 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
     /* This operation is synchronous; no contact consumer runs between
        appends. Batch the grid work without changing placement order. */
     if(L->nsobj){int err=city_collision_rebuild(&L->col,L->id);if(err){L->hferr=err;printf("SET collision grid failed: %d\n",err);}}
+    if(L->id==1 && L->sobst_ok && L->nsobrec && m && !strcmp(m->name,"S1M03"))
+        stage_prepare_love_vehicles(&L->sobst);
     if(L->id==6 && L->sobst_ok && L->nsobrec){
         L->grind_placed_bounds=malloc(L->nsobrec*sizeof *L->grind_placed_bounds);
         if(L->grind_placed_bounds)for(int i=0;i<L->nsobrec;i++)
@@ -2394,6 +2399,17 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
         L->campaign_error=2;runtime_log("CAMPAIGN unavailable set/stream bank=%u set=%d kind=%u\n",m->set,set_idx,m->kind);return;
     }
     const GangRoute *gang_route=gang_route_find(m->name,(unsigned)set_idx);
+    int love_chase=gang_route && gang_route->character==11;
+    if(!love_chase && L->love_chase.h)chars_free(&L->love_chase);
+    if(love_chase && !L->love_chase.h){
+        int error=chars_load_sharing(&L->love_chase,"love_chase.jgc",&chars,0);
+        if(!error && L->love_chase.h->n_tex!=3)error=-4;
+        if(!error)error=chars_share_motions(&L->love_chase,&chars,MODEL_OF_CHAR[gang_route->character]);
+        if(error){
+            chars_free(&L->love_chase);L->campaign_error=12;
+            runtime_log("GANG chase mesh unavailable name=%s error=%d\n",m->name,error);return;
+        }
+    }
     if(gang_route)for(int i=0;i<3;i++) {
         unsigned character=gang_route->character;
         char path[96];snprintf(path,sizeof path,"%s_rival%d.bin",gang_route->prefix,i);
@@ -2858,6 +2874,8 @@ static void level_load(Level *L, int id, const Mission *m)
     loading_phase="collision";
     level_unload(L); memset(L, 0, sizeof *L); L->saved_pchar = -1; L->id = id; L->loaded = 1;
     chars_set_texture_stage(id);
+    int love_attack=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M03");
+    chars_set_love_mips(love_attack);
     L->me_visual_enabled=!title_stage_load && !ending_stage_load && id!=4;
     gfx_title_smoothing(title_stage_load);
     hang_progress.stage=(unsigned)id;
@@ -2887,7 +2905,8 @@ static void level_load(Level *L, int id, const Mission *m)
     /* Staff playback owns its recorded skater, not the ordinary mission's
        pedestrian/enemy tasks. Do not pin their unused banks on the PSP. */
     loading_phase="people";
-    if(id==6){chars_grind_source_pages(&chars,1);chars_grind_source_pages(&cans,1);}
+    if(id==6 || love_attack){chars_source_pages(&chars,1);chars_source_pages(&cans,1);}
+    if(love_attack)chars_source_pages(&paintfx,1);
     if(!ending_stage_load) { char pp[96]; int bank_stage = id == 6 ? 5 : id; snprintf(pp, sizeof pp, "people%d_compact.jgc", bank_stage); people_err = chars_load(&people, pp);  }
     { char zp[64]; snprintf(zp, sizeof zp, "zones%d.bin", id); L->zerr = zones_load(&L->zones, zp);  L->cur_zone = -1; }
     loading_phase="stage";
@@ -2895,7 +2914,8 @@ static void level_load(Level *L, int id, const Mission *m)
     unsigned city_vram_bytes;void *city_vram=gfx_stage_texture_memory(&city_vram_bytes);
     int gum_tutorial=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M11");
     L->err = stage_load_mission_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),
-                                            city_vram,city_vram_bytes,gum_tutorial);
+                                            city_vram,city_vram_bytes,love_attack ? STAGE_TEXTURE_LOVE:
+                                            gum_tutorial ? STAGE_TEXTURE_GUM:STAGE_TEXTURE_NORMAL);
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      jgr_loading_poll();
@@ -7144,7 +7164,32 @@ render_bench_redraw:
         if(!scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_ENEMIES))enemycombat_draw(&L.combat,view,planes);
         gfx_profile_section(GFX_ACTORS);
         chars_world_frustum(planes);
-        if (!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS)) for (int i = 0; i < L.nrv; i++) if (L.rv[i].active) draw_player(&chars,MODEL_OF_CHAR[L.rv[i].chr],&L.rv[i].pl,0,L.grind_props);
+        if(!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS) && L.nrv) {
+            NpcVisibility cone={0};
+            float padding=0.f;
+            if(L.love_chase.h){
+                cone=npc_visibility_params(view_fov,player_fsca_sin);
+                padding=25.f/cone.cone_inverse_cos;
+            }
+            for(int i=0;i<L.nrv;i++){
+                struct Rival *r=L.rv+i;if(!r->active)continue;
+                int model=MODEL_OF_CHAR[r->chr];
+                if(!L.love_chase.h || r->chr!=11 || (unsigned)r->table>=3){
+                    draw_player(&chars,model,&r->pl,0,L.grind_props);continue;
+                }
+                const Player *p=&r->pl;
+                float x=view[0]*p->x+view[1]*p->y+view[2]*p->z+view[3];
+                float y=view[4]*p->x+view[5]*p->y+view[6]*p->z+view[7];
+                float z=-(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11]);
+                float opacity=chase_rival_opacity(x,y,z,cone.cone_tan,padding);
+                if(opacity<=0.f)continue;
+                if(opacity<1.f)chars_fade_begin(opacity);
+                chars_player_mesh_skin(r->table);
+                draw_player(&L.love_chase,0,p,0,L.grind_props);
+                chars_player_mesh_skin(-1);
+                if(opacity<1.f)chars_fade_end();
+            }
+        }
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0;

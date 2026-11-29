@@ -21,10 +21,11 @@ HARNESS=r'''
 int main(int argc,char **argv) {
     if(argc!=5)return 2;unsigned stage=(unsigned)strtoul(argv[3],NULL,10);
     JgrDisc *disc=NULL;char error[192];
-    if(!strcmp(argv[4],"mips") && jgr_disc_open(&disc,argv[1],error,sizeof error)){fprintf(stderr,"%s\n",error);return 3;}
+    if((!strcmp(argv[4],"mips") || !strcmp(argv[4],"love-mips")) && jgr_disc_open(&disc,argv[1],error,sizeof error)){fprintf(stderr,"%s\n",error);return 3;}
     FILE *jgs=fopen(argv[2],"rb");if(!jgs){jgr_disc_close(disc);return 4;}
     int result;
     if(!strcmp(argv[4],"mips"))result=jgr_stage_mips(disc,jgs,stage,stdout);
+    else if(!strcmp(argv[4],"love-mips"))result=jgr_love_city_mips(disc,jgs,stdout);
     else {char path[2048];snprintf(path,sizeof path,"%s",argv[2]);size_t n=strlen(path);if(n<4)return 6;memcpy(path+n-3,"jrs",4);FILE *jrs=fopen(path,"rb");if(!jrs)return 7;result=jgr_stage_visibility(jgs,jrs,stage,stdout);fclose(jrs);}
     fclose(jgs);jgr_disc_close(disc);return result ? 5:fflush(stdout)!=0;
 }
@@ -113,11 +114,12 @@ class DerivedTests(unittest.TestCase):
     def test_authored_mips_match_catalog_from_reference_jgs(self):
         assets=Path(os.environ['JGR_TEST_ASSETS'])
         catalog={r['path']:r for r in json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files']}
-        for stage in (1,2,3,5,6):
-            with self.subTest(stage=stage):
-                result=subprocess.run([str(self.exe),os.environ['JGR_TEST_GDI'],str(assets/f'stage{stage}.jgs'),str(stage),'mips'],capture_output=True)
+        jobs=[(n,'mips',f'stage{n}.jgm') for n in (1,2,3,5,6)]
+        for stage,kind,name in [*jobs,(1,'love-mips','love_city.jgm')]:
+            with self.subTest(asset=name):
+                result=subprocess.run([str(self.exe),os.environ['JGR_TEST_GDI'],str(assets/f'stage{stage}.jgs'),str(stage),kind],capture_output=True)
                 self.assertEqual(result.returncode,0,result.stderr.decode())
-                expected=catalog[f'stage{stage}.jgm']
+                expected=catalog[name]
                 self.assertEqual(len(result.stdout),expected['bytes'])
                 self.assertEqual(hashlib.sha256(result.stdout).hexdigest(),expected['sha256'])
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI') and os.environ.get('JGR_TEST_ASSETS'),'Original disc and reviewed JGS fixtures not configured')

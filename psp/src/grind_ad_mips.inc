@@ -75,39 +75,60 @@ void grind_ad_mips_free(GrindAdMips *m)
     free(m);
 }
 
-static void grind_ad_bind(const Chars *c,unsigned slot,const GrindAdPage *p)
+static void grind_ad_bind(const Chars *c,unsigned slot,const GrindAdPage *p,unsigned first)
 {
     const JgcTex *t=c->tex+slot;
-    unsigned w=t->w;
-    sceGuClutLoad(p->clut_blocks,chars_texture_address(c,t,t->off_clut));
-    ge_mip_image(0,w,w,w,chars_texture_address(c,t,t->off_pix));
+    unsigned w=t->w>>first;
+    unsigned last=p->levels-first;
+    if(last>7)last=7;
     const unsigned char *pixels=p->pixels;
-    for(unsigned l=1;l<=p->levels;l++){
+    sceGuClutLoad(p->clut_blocks,chars_texture_address(c,t,t->off_clut));
+    if(first){
+        ge_mip_image(0,w,w,w,pixels);
+        pixels+=model_mip_image_bytes(w,MODEL_MIP_INDEXED);
+    }else ge_mip_image(0,w,w,w,chars_texture_address(c,t,t->off_pix));
+    for(unsigned l=1;l<=last;l++){
         w/=2;
         unsigned stride=model_mip_image_stride(w,MODEL_MIP_INDEXED);
-        if(l==p->levels)sceGuTexImage(l,w,w,stride,pixels);
+        if(l==last)sceGuTexImage(l,w,w,stride,pixels);
         else ge_mip_image(l,w,w,stride,pixels);
         pixels+=model_mip_image_bytes(w,MODEL_MIP_INDEXED);
     }
 }
 
-static void chars_grind_free_source_pages(Chars *c)
+static void chars_free_source_pages(Chars *c)
 {
-    if(!c->grind_mips)return;
-    for(unsigned i=0;i<c->h->n_tex;i++)free(c->grind_mips[i].pixels);
-    free(c->grind_mips);c->grind_mips=NULL;
+    if(!c->source_mips)return;
+    for(unsigned i=0;i<c->h->n_tex;i++)free(c->source_mips[i].pixels);
+    free(c->source_mips);c->source_mips=NULL;
 }
 
-void chars_grind_source_pages(Chars *c,int enabled)
+static int love_model_mips;
+void chars_set_love_mips(int enabled){love_model_mips=enabled;}
+
+static int love_model_uses_source_pages(const char *name)
+{
+    /* The mission never activates the registered pedestrian lists. Their
+       verified pages are in the asset but need no space during this chase. */
+    return !strcmp(name,"shibuya_doors.jgc") || !strcmp(name,"shibuya_gates.jgc") ||
+           !strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
+           !strcmp(name,"canhud.jgc") || !strcmp(name,"cans.jgc") || !strcmp(name,"paintspray.jgc") ||
+           !strncmp(name,"spraymesh",9) || !strncmp(name,"spraychar",9) ||
+           !strncmp(name,"recruitmouth",12) || !strcmp(name,"eventplay18_mouth.jgc");
+}
+
+void chars_source_pages(Chars *c,int enabled)
 {
     if(!c->h || !c->h->n_tex)return;
     if(!enabled){
-        if(c->grind_mips){gfx_wait_idle();chars_grind_free_source_pages(c);}
+        if(c->source_mips){gfx_wait_idle();chars_free_source_pages(c);}
         return;
     }
-    if(c->grind_mips)return;
-    GrindSourceHeader h;
-    FILE *f=grind_source_open(&h);
+    if(c->source_mips)return;
+    GrindSourceRecord records[LOVE_SOURCE_MIP_COUNT];
+    unsigned n=love_model_mips ? LOVE_SOURCE_MIP_COUNT:GRIND_SOURCE_MIP_COUNT;
+    FILE *f=source_mip_open(love_model_mips ? LOVE_SOURCE_MIP_FILE:GRIND_SOURCE_MIP_FILE,
+                            love_model_mips ? "LSM1":"GSM1",records,n);
     if(!f)return;
     GrindSourcePage *pages=calloc(c->h->n_tex,sizeof *pages);
     unsigned count=0;
@@ -115,10 +136,12 @@ void chars_grind_source_pages(Chars *c,int enabled)
         const JgcTex *t=c->tex+i;
         if((c->texture_parts && !c->texture_parts[i]) || t->mip_layout || t->w!=t->h ||
            (t->w!=64 && t->w!=128 && t->w!=256) || t->off_pix-t->off_clut!=1024)continue;
-        count+=grind_source_read(f,&h,pages+i,t->w,chars_texture_address(c,t,t->off_clut),
-                                 chars_texture_address(c,t,t->off_pix));
+        const unsigned char *pixels=chars_texture_address(c,t,t->off_pix);
+        unsigned key=grind_mip_hash(2166136261u,chars_texture_address(c,t,t->off_clut),1024);
+        key=grind_mip_hash(key,pixels,t->w*t->h);
+        count+=source_mip_read_key(f,records,n,pages+i,t->w,key,pixels);
     }
     fclose(f);
-    if(count)c->grind_mips=pages;
+    if(count)c->source_mips=pages;
     else free(pages);
 }

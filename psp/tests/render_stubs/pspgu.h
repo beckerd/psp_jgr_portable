@@ -110,6 +110,8 @@ static inline void sceGuTexFilter(int a,int b) {gu.minfilter=a;gu.magfilter=b;}
 static inline void sceGuTexLevelMode(int a,float b) {gu.levelmode=a;gu.levelbias=b;}
 static inline void sceGuTexWrap(int u,int v) {gu.wrap_u=u;gu.wrap_v=v;}
 static float gu_uv_offset[2];
+static float gu_uv_scale[2]={1.f,1.f};
+static inline void sceGuTexScale(float u,float v){gu_uv_scale[0]=u;gu_uv_scale[1]=v;}
 static inline void sceGuTexOffset(float u,float v){gu_uv_offset[0]=u;gu_uv_offset[1]=v;}
 static int gu_scissor[4];
 static inline void sceGuScissor(int a,int b,int c,int d)

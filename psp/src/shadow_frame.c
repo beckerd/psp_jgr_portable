@@ -69,9 +69,7 @@ static void capture(void *context,const float (*v)[3],unsigned nv,const uint16_t
     if(w->phase==1 && !w->continuation) {
         const LevelShadow *s=&f->in.assets;
         unsigned model=s->placements[w->source_group].model;
-        unsigned rotation=s->city_prepared ? s->city_prepared[w->source_group].rotation_slot:0;
-        const ShadowCityMesh *verified=rotation ? s->city_mesh[rotation-1]:NULL;
-        w->packet.closed_city=verified && verified->closed;
+        w->packet.closed_city=w->city.mesh && (w->city.mesh->flags&SHADOW_CITY_MESH_CLOSED);
         w->packet.dense_city_indices=w->city.mesh ? w->city.mesh->ni :
             (s->dense_city_models[model/32]&(1u<<(model%32))) ?
             s->models[model].ni:0;
@@ -276,10 +274,7 @@ void shadow_frame_publish_assets(const LevelShadow *s)
        and level pointers are never retained. Publish once on level load. */
     sceKernelDcacheWritebackRange(s->city_image,s->city->size);
     if(s->city_prepared)sceKernelDcacheWritebackRange(s->city_prepared,s->city->placements*sizeof *s->city_prepared);
-    for(unsigned i=0;i<SHADOW_CITY_ROTATIONS;i++)if(s->city_mesh[i]) {
-        const ShadowCityMesh *m=s->city_mesh[i];
-        sceKernelDcacheWritebackRange((void *)m,sizeof *m+m->ni*sizeof *m->indices+m->nv);
-    }
+    if(s->city_lods)sceKernelDcacheWritebackRange((void *)s->city_lods,s->city_lods->size);
     sceKernelDcacheWritebackRange(s->player_image,s->player->size);
     if(s->proxy)sceKernelDcacheWritebackRange(s->proxy,s->proxy->bytes);
     else if(s->topology) {

@@ -1444,6 +1444,24 @@
       "sha256": "dd92764ad29c66c937b2ce3d6bd08393fecddf3a2280090e0f1e00ac9b2dfb7b"
     },
     {
+      "path": "cityshadowlod1.bin",
+      "bytes": 23232,
+      "sha256": "55b3641385b2366705992cd759b00bcfb5eba3eec84eecd0298dfa295aa9986d",
+      "crc32": 2758968989
+    },
+    {
+      "path": "cityshadowlod2.bin",
+      "bytes": 41244,
+      "sha256": "a98affbdc7f2e315701ac1e36607d808e1fbc31772a01fe93dfb6a7af034f566",
+      "crc32": 2724448743
+    },
+    {
+      "path": "cityshadowlod5.bin",
+      "bytes": 7508,
+      "sha256": "d5d84f2e7e77d182071b06a5237fa40a7577d6f6e738459aa2b4150f7ec47c7d",
+      "crc32": 1670593417
+    },
+    {
       "path": "cordon.jgc",
       "bytes": 3312,
       "sha256": "34235eb61ecda9d062ba4000cd7b252084b94a2187f9c3287b2e05e6320f2558",
@@ -3512,6 +3530,24 @@
       "bytes": 121712,
       "sha256": "b1e2a53f2467407e158cbcab7c0ab67ef312701532c2cb5529b39006da48f7b5",
       "crc32": 551716524
+    },
+    {
+      "path": "love_chase.jgc",
+      "bytes": 222080,
+      "sha256": "de817aa1d4668140c20840485c5f1f06f588e07d13f3ecf9930554fde7a18715",
+      "crc32": 3590602140
+    },
+    {
+      "path": "love_city.jgm",
+      "bytes": 2729688,
+      "sha256": "c9a547e5a22c3943d525e4a38bb3d1526dd106dbe72c985c22793a106c305194",
+      "crc32": 1425951312
+    },
+    {
+      "path": "love_prop_mips.bin",
+      "bytes": 532432,
+      "sha256": "449d6de7fcfd5e39e4257f2b524ed63942e26dc1d4f803f2eab7b587397c06fa",
+      "crc32": 1193370215
     },
     {
       "path": "love_rival0.bin",

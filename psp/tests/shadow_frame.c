@@ -81,7 +81,7 @@ static void pin_for_ge(void)
 static void start(LevelShadow *s,const char *city,const char *players)
 {
     assert(!ticket && !frame && !owner);
-    assert(!level_shadow_load(s,city,players,1));
+    assert(!level_shadow_load_reference(s,city,players,1,1));
     assert(s->dense_city_models[0]&1u);
     shadow_frame_publish_assets(s);
     scene=(ShadowFrameScene){.city={.sectors=1},.scene=-1,.actor_mask=1};
@@ -625,7 +625,7 @@ int main(int argc,char **argv)
     jgr_me_work_step(shared,&retained);
     assert(me_shadow_available());
     LevelShadow s;
-    assert(!level_shadow_load(&s,argv[3],argv[2],1));
+    assert(!level_shadow_load_reference(&s,argv[3],argv[2],1,1));
     assert(!s.dense_city_models[0]);level_shadow_free(&s);
     start(&s,argv[1],argv[2]);city_turn(&s,1);
     start(&s,argv[1],argv[2]);city_turn(&s,2);

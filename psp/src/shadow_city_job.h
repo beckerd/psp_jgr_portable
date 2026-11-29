@@ -5,6 +5,7 @@
 
 typedef struct {
     float vertices[SHADOW_CITY_ROTATIONS][SHADOW_CITY_ROTATED_VERTICES][3];
+    float min_z[SHADOW_CITY_ROTATIONS],max_z[SHADOW_CITY_ROTATIONS];
     unsigned valid;
 } ShadowCityRotations;
 typedef struct {

@@ -250,12 +250,14 @@ void stage_city_submit_sample(CitySubmissionSample *out); /* before props alter 
 
 int  stage_load(Stage *s, const char *path);
 int stage_load_city_vram(Stage *s,const char *path,void *memory,unsigned capacity);
-int stage_load_mission_city_vram(Stage *s,const char *path,void *memory,unsigned capacity,int gum_tutorial);
+typedef enum {STAGE_TEXTURE_NORMAL,STAGE_TEXTURE_GUM,STAGE_TEXTURE_LOVE} StageTextureSet;
+int stage_load_mission_city_vram(Stage *s,const char *path,void *memory,unsigned capacity,StageTextureSet set);
 int stage_load_city(Stage *s,const char *path); /* separate texture ownership */
 unsigned stage_release_pinned_texture_copies(Stage *s); /* VRAM owns until stage_free */
 void stage_free(Stage *s);
 /* Caller supplies aligned unused VRAM after a GE fence; load-time only. */
 void stage_cache_textures(Stage *s,void *memory,unsigned capacity);
+void stage_prepare_love_vehicles(Stage *s);
 void stage_set_mipmaps(int enabled); /* optional authored world mips, default on */
 void stage_mip_profile(unsigned out[2]); /* loaded count / resident mip bytes (VRAM + RAM) */
 void stage_texture_profile(unsigned out[4]); /* resident count/bytes, binds in VRAM/RAM */

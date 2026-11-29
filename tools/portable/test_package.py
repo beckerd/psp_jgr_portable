@@ -42,6 +42,27 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((image / 'data/assets/synthetic.bin').read_bytes(), self.payload)
         self.assertFalse((image / 'synthetic.bin').exists())
 
+    def test_existing_city_bank_gains_prepared_shadow_tiers(self):
+        points = struct.pack('<12f', 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+        faces = struct.pack('<12H', 0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3)
+        size = 80 + len(points) + len(faces)
+        bank = (struct.pack('<4s7I4f', b'JSH1', 5, 1, 1, 0, 48, 80, size, 0, -1, 0, 500) +
+                struct.pack('<4I4f', 80, 4, 128, 12, .5, .5, .5, 1) + points + faces)
+        fingerprint = 2166136261
+        for byte in bank:
+            fingerprint = ((fingerprint ^ byte) * 16777619) & 0xffffffff
+        # A closed tetrahedron cannot lose another face. All three tiers share
+        # the same compact mesh, including its original winding.
+        record = struct.pack('<3I', 12, 4, 1) + faces + bytes(range(4))
+        companion = (struct.pack('<4s4I', b'CSL1', 5, 1, 32 + len(record), fingerprint) +
+                     struct.pack('<3I', 32, 32, 32) + record)
+        (self.source / 'shadows5.bin').write_bytes(bank)
+        for name, data in [('shadows5.bin', bank), ('cityshadowlod5.bin', companion)]:
+            self.catalog['files'].append(dict(path=name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+        out = self.root / 'assets'
+        package.stage_assets(self.source, self.catalog, out)
+        self.assertEqual((out / 'cityshadowlod5.bin').read_bytes(), companion)
+
     def test_identity_and_recipe_agree_without_asset_files(self):
         from install_plan import make_plan, HEADER
         self.catalog['files'][0]['crc32'] = zlib.crc32(self.payload) & 0xffffffff

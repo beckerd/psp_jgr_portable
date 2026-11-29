@@ -5,7 +5,6 @@ static const char *HUD_NOTICE_TEXT[2],*TRICK_NAMES[7][30];
 static char HUD_DIGITS[11][3],TRICK_SUFFIX[16];
 static int TRICK_POINTS[20],TRICK_BONUS[16];
 static unsigned char TRICK_GRIND_IDS[16][2][6],TRICK_AIR_IDS[16][2][4];
-static inline void sceGuTexScale(float u,float v){}
 #define JGR_TEST_GUM_MODEL 1
 #include "../src/enemycombat_draw.c"
 #include <assert.h>

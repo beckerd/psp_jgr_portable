@@ -103,12 +103,14 @@ def identity_from_catalog(catalog, path, replay_profile='original', native_ident
     return {'files': len(rows), 'replay_profile': replay_profile, 'manifest_crc32': '%08x' % (zlib.crc32(manifest) & 0xffffffff)}
 
 
-def bake_player_shadow_proxy(source, output):
-    baker_source = Path(__file__).resolve().parents[2] / 'psp/src/portable_shadow_proxy_bake.c'
+def bake_shadow_asset(source, output, city):
+    sources = Path(__file__).resolve().parents[2] / 'psp/src'
+    implementation = ('portable_shadow_city_bake.h' if city else 'portable_shadow_proxy_bake.c')
+    cli = 'JGR_SHADOW_CITY_BAKE_CLI' if city else 'JGR_SHADOW_PROXY_BAKE_CLI'
     with tempfile.TemporaryDirectory(prefix='jgr-shadow-baker-') as work:
         baker = Path(work) / 'bake'
-        subprocess.run(['cc', '-std=gnu99', '-O2', '-ffp-contract=off', '-DJGR_SHADOW_PROXY_BAKE_CLI',
-                        str(baker_source), '-lm', '-o', str(baker)], check=True)
+        subprocess.run(['cc', '-std=gnu99', '-O2', '-ffp-contract=off', '-D' + cli,
+                        '-x', 'c', str(sources / implementation), '-lm', '-o', str(baker)], check=True)
         subprocess.run([str(baker), str(source), str(output)], check=True)
 
 
@@ -133,11 +135,12 @@ def stage_assets(source, catalog, destination, identity=None, reference=False):
             if not reference and not src.resolve().is_relative_to(source.resolve()):
                 raise ValueError('Asset escapes generated root: ' + name)
             dst.parent.mkdir(parents=True, exist_ok=True)
-            if name == 'playershadowproxy.bin' and not src.exists():
-                bank = source / 'playershadows.bin'
+            city = re.fullmatch(r'cityshadowlod([125])\.bin', name)
+            if (name == 'playershadowproxy.bin' or city) and not src.exists():
+                bank = source / (f'shadows{city[1]}.bin' if city else 'playershadows.bin')
                 if not reference and not bank.resolve().is_relative_to(source.resolve()):
-                    raise ValueError('Player shadow bank escapes generated root')
-                bake_player_shadow_proxy(bank, dst)
+                    raise ValueError('Shadow bank escapes generated root')
+                bake_shadow_asset(bank, dst, bool(city))
                 size, sha, crc = checksums(dst)
             else:
                 size, sha, crc = checksums(src)

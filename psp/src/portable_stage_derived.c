@@ -13,6 +13,7 @@
 #include <limits.h>
 #include "stage_texture_usage.inc"
 #include "stage_texture_pack.h"
+#include "shibuya_city_textures.h"
 #include "stage_authored_geometry.h"
 #define DERIVED_MAX_TEXTURES 4096u
 #define DERIVED_MAX_OBJECTS 8191u
@@ -290,7 +291,7 @@ static int mip_source(JgrDisc *disc,const JgrDiscFile *file,uint32_t gbix,Derive
     MipSource s;int status=mip_header(disc,file,gbix,&s);if(status<=0)return status;
     unsigned char *raw=NULL,*image=NULL,*encoded=NULL;int result=-1;MIP_COUNT(sources);
     unsigned full=jgs->nt && textures[0].full;
-    for(unsigned target=full ? 32:64;target<=256 && target<=s.width;target*=2) {
+    for(unsigned target=full ? (jgs->key==SHIBUYA_CITY_METADATA ? 16:32):64;target<=256 && target<=s.width;target*=2) {
         unsigned needed=0;for(unsigned i=0;i<jgs->nt;i++)if(textures[i].eligible && textures[i].width==target)needed=1;
         if(!needed)continue;
         unsigned identity_target=target;
@@ -359,9 +360,12 @@ static int mip_materialize(JgrDisc *disc,const MipPack *packs,const MipAliases *
     }result=0;
  done:free(palette);return result;
 }
-int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
+#include "portable_shibuya_city_textures.inc"
+
+static int write_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output,int love)
 {
     Derived d;MipTexture *textures=NULL;MipPack *packs=NULL;MipAliases aliases={0};unsigned npacks=0;int result=-1,lazy=1;
+    ShibuyaCityPage pages[SHIBUYA_EXTRA_PAGES]={0};unsigned char *page_data[SHIBUYA_EXTRA_PAGES]={0};
     if(!disc || !output || (stage!=1 && stage!=2 && stage!=3 && stage!=5 && stage!=6) || der_open(&d,source))return -1;
     const unsigned *weights=NULL;for(unsigned i=0;i<sizeof stage_texture_usage/sizeof stage_texture_usage[0];i++)if(stage_texture_usage[i].key==d.key && stage_texture_usage[i].count==d.nt)weights=stage_texture_usage[i].weight;
     if(!weights)return -1;
@@ -370,8 +374,9 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
     for(unsigned i=0;i<d.nt;i++) {
         unsigned char row[16];if(der_read(&d,d.ot+i*16,row,16))goto done;MipTexture *t=textures+i;
         t->width=der_half(row);t->height=der_half(row+2);t->flags=der_half(row+4);t->clut=der_word(row+8);t->pixels=der_word(row+12);t->weight=weights[i];
-        t->full=stage==6;
-        if((!t->full && (t->flags&1)) || t->width<(t->full ? 32:64) || t->height<32 || t->width!=t->height || t->width>256 || !t->weight || (stage==2 && i==60))continue;
+        t->full=love || stage==6;
+        unsigned minimum=love ? 16:t->full ? 32:64;
+        if((!t->full && (t->flags&1)) || t->width<minimum || t->width!=t->height || t->width>256 || (!t->weight && !love) || (stage==2 && i==60))continue;
         t->cost=(t->width*t->height/4)+(t->width*t->height/16);
         if(t->full){StageTextureLayout plan={1024,0,(unsigned char)mip_full_levels(t->width),0};t->cost=stage_texture_storage(&plan,t->width,t->height);}
         t->rank_cost=t->cost;t->eligible=1;t->fnv=2166136261u;
@@ -394,13 +399,14 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
         ids[at]=i;count++;
     }
     unsigned selected[MIP_RECORDS],nr=0,pixels=0;
+    unsigned budget=love ? SHIBUYA_JGM_BYTES:MIP_BUDGET;
     for(unsigned i=0;i<count && nr<MIP_RECORDS;i++) {
-        MipTexture *t=textures+ids[i];if(!t->full && t->cost>MIP_BUDGET-pixels)continue;
+        MipTexture *t=textures+ids[i];if(!t->full && t->cost>budget-pixels)continue;
         if(lazy) {
             if(mip_materialize(disc,packs,&aliases,&d,t))goto done;
             if(!t->matched || t->ambiguous || !t->quality){free(t->lower);t->lower=NULL;continue;}
         }
-        if(t->cost>MIP_BUDGET-pixels)continue;
+        if(t->cost>budget-pixels){if(love)goto done;continue;}
         selected[nr++]=ids[i];pixels+=t->cost;t->selected=1;
     }
     unsigned record_offset=32+d.nt*8;
@@ -409,7 +415,16 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
         if(t->selected || mip_generated_lower(&d,t) || nr>=MIP_RECORDS || t->cost>MIP_BUDGET-pixels)goto done;
         selected[nr++]=i;pixels+=t->cost;t->selected=1;
     }
-    if(d.nt>MIP_RECORDS || der_write(output,stage==6 ? "JGM3":"JGM2",4) || der_put(output,d.key) || der_put(output,d.nt) || der_put(output,nr) || der_put(output,pixels) || der_put(output,record_offset) || der_put(output,record_offset+nr*32) || der_put(output,record_offset+nr*32+pixels))goto done;
+    unsigned file_size=record_offset+nr*32+pixels;
+    if(love){
+        if(d.key!=SHIBUYA_CITY_METADATA || d.nt!=253)goto done;
+        file_size+=sizeof pages;
+        for(unsigned i=0;i<SHIBUYA_EXTRA_PAGES;i++){
+            if(mip_shibuya_page(disc,i,pages+i,page_data+i))goto done;
+            file_size+=pages[i].bytes;
+        }
+    }
+    if(d.nt>MIP_RECORDS || der_write(output,love ? "JGM4":stage==6 ? "JGM3":"JGM2",4) || der_put(output,d.key) || der_put(output,d.nt) || der_put(output,nr) || der_put(output,pixels) || der_put(output,record_offset) || der_put(output,record_offset+nr*32) || der_put(output,file_size))goto done;
     for(unsigned i=0;i<d.nt;i++) {
         MipTexture *t=textures+i;unsigned bytes=1024+t->width*t->height;
         unsigned char *base=malloc(bytes),row[8]={0};if(!base)goto done;
@@ -431,8 +446,20 @@ int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
         offset+=t->cost;
     }
     for(unsigned i=0;i<nr;i++)if(der_write(output,textures[selected[i]].lower,textures[selected[i]].cost))goto done;
+    if(love){
+        if(der_write(output,pages,sizeof pages))goto done;
+        for(unsigned i=0;i<SHIBUYA_EXTRA_PAGES;i++)if(der_write(output,page_data[i],pages[i].bytes))goto done;
+    }
     result=0;
- done:if(textures)for(unsigned i=0;i<d.nt;i++)free(textures[i].lower);free(textures);free(packs);free(aliases.rows);jgr_indexed_cache_end();return result;
+ done:for(unsigned i=0;i<SHIBUYA_EXTRA_PAGES;i++)free(page_data[i]);
+    if(textures)for(unsigned i=0;i<d.nt;i++)free(textures[i].lower);
+    free(textures);free(packs);free(aliases.rows);jgr_indexed_cache_end();return result;
 }
+
+int jgr_stage_mips(JgrDisc *disc,FILE *source,unsigned stage,FILE *output)
+{return write_stage_mips(disc,source,stage,output,0);}
+
+int jgr_love_city_mips(JgrDisc *disc,FILE *source,FILE *output)
+{return write_stage_mips(disc,source,1,output,1);}
 
 #include "portable_stage_visibility.inc"

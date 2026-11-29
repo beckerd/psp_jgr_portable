@@ -178,7 +178,7 @@ def recipe(specs, options=None):
             if len(fields) != 6:
                 raise ValueError('Texture binding needs image kind, base, loader table, list, texture base, offset mode')
             binding = [int(fields[0]), *[int(v, 16) for v in fields[1:5]], int(fields[5])]
-            if binding[0] not in (1, 2, 3) or binding[5] not in (0, 1, 2, 3, 4) or selector != 0xffffffff:
+            if binding[0] not in (1, 2, 3) or binding[5] not in (0, 1, 2, 3, 4, 5) or selector != 0xffffffff:
                 raise ValueError('Invalid original texture binding reader')
         caps_at = tail_start+len(tails) if overrides and not rows else 0
         caps_count = len(overrides) if caps_at else 0
@@ -481,6 +481,12 @@ def additional_recipes(tree):
             name,dat,tex,placement=original.split(':')[:4]
             data,texture=(dec/dat).read_bytes(),(dec/tex).read_bytes()
             head,thead=u(data,8),u(texture,8)
+            if index==11:
+                # PLAY+0x14 is the alternate model. PTEX+0x18 begins the three
+                # chase skin lists selected by the original controller slots.
+                row=(f'{name}:{dat}:{tex}:0,0,0,0:rawat:0:{u(data,head+0x14):x}:0:'
+                     f'palette=1:texbinding=3,0,{thead+0x18:x},3,0,5')
+                jobs['love_chase.jgc']=recipe([row],{'motions':0,'texmax':256,'keep-textures':'mapped'})
             table=u(data,4);motions_at=0
             while u(data,table):
                 if u(data,table)==3:motions_at=u(data,table+4)

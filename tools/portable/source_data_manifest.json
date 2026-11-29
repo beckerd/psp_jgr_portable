@@ -641,7 +641,7 @@
     },
     {
       "path": "psp/src/char_storage.inc",
-      "sha256": "3437f83460cfe30a2d4bcc484dbbc1a2adacbc38b263e28113f87e4c6c26cbae",
+      "sha256": "f2e57bb87b7411ad3dc14b3a2d62885a4b3cc6fc1b69ce4e046f4f472f80bb60",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -671,13 +671,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "5f9a4b49993736021c76d1b044cd4d27028af7e9548b181d8df6c5b079748ebc",
+      "sha256": "8235d01d34dd34cefea2eaff040bd4f8eec9acccd82b4d47aa7a829b3cb90eb8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "498f400e562a061863b233a9cdeb1b3f5a6557af196ef01e6683f6438503fb93",
+      "sha256": "5483ad511570ca05a8a995e5509ecd3f54c8c66c375a824b5274fc6d0cb9b1f0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2621,13 +2621,13 @@
       "path": "psp/src/level_shadow.c",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "58f61c36a8ffc657bf686332bca83f7a251b6cb37da869353df09cb5dfa2ea6d"
+      "sha256": "84f83822031a1d29740ae798259c77783d3c7fb044d3c45f6af4d26c8301428d"
     },
     {
       "path": "psp/src/level_shadow.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "5b463a005481ff8af30644be3c7ca296f05dfd17a5b9f6d97510c1bbb60aeed1"
+      "sha256": "20b576b95100224619fd44a839f985e9cf38d85878f28665bace570be00414cc"
     },
     {
       "path": "psp/src/level_shadow_draw.c",
@@ -2667,7 +2667,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "2411c632aa7c7859d58488bafcf2d131159bca910c2bda637ed151c89efe16b8",
+      "sha256": "d0828b60015fb2eeebda6ddd257915b1cca7ab975b98b8c4d5e7dfb4856575f4",
       "kind": "mixed_implementation",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
       "fragments": [
@@ -3179,7 +3179,7 @@
     },
     {
       "path": "psp/src/npc_visibility.h",
-      "sha256": "bb124c82658bc6d6f52b831d94b1cc4739b98dbfa6aab66436973f2e7127cb9c",
+      "sha256": "8ae50babe5b20f236542f90545c37d83ddfe616384a20a482fccbfa1045d9b63",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,7 +3876,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "089267d9a69513a046d8c4c5da436cedfc98edad0be9a7b45836e79c27304291",
+      "sha256": "d11432d431a3a7794a93e525f8157f7ee1161ee8ff0abaf9e7edcdf72e4dd8c7",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -3984,7 +3984,7 @@
     },
     {
       "path": "psp/src/portable_grind_convert.h",
-      "sha256": "b49d7384ba597347f92d0d9ee43dc935d94a7b1513e88f113341e235ed604ce0",
+      "sha256": "c42794a949c4c8e691014bfa808fba26877874b9c1b7e94f5c2d0e3dd887f0a0",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4038,7 +4038,7 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "db66b4f93bfadc9b1fef48e7357806c0ffb107c8480cb1f68120a73eae2f3f92",
+      "sha256": "e6c4305caecfd702701a6e04a480b2c470ff1a238764dbd9f63fe4a9efb81b94",
       "kind": "portable_implementation",
       "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4062,7 +4062,7 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "sha256": "c6529cd838a61eedd0e12bf443cebf88fcd93e5d51b082551c2c12f094080e02",
+      "sha256": "0f88d5175e41eafb5ac2b315aeed3ddd937094b8e12b3778d8875caf5d13c8ba",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4088,7 +4088,7 @@
       "path": "psp/src/portable_misc_shadows.inc",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "d072090259963bb902d8277a75e093bc935688bae3dc06d19e5258a7042009e1"
+      "sha256": "a35caccd3617620e73566d923f91da8cfea915c1ed5840bf2a0847c2f812213f"
     },
     {
       "path": "psp/src/portable_mission_cast.c",
@@ -4140,7 +4140,7 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "447e55a0398d136029d311829531ae7176d6c89bea4e1d94c0e40a806411755b",
+      "sha256": "e8f48a37c0fd75aa509e91c1c25a1fffde2cc9df8c8fd3f14cd01ddeb5984014",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4595,6 +4595,18 @@
       "review": "Setup-only ME transport interface, cache/fence contract and scalar helper retirement receipt."
     },
     {
+      "path": "psp/src/portable_shadow_city_bake.h",
+      "kind": "portable_implementation",
+      "review": "Bounded asset-preparation writer for shared static shadow levels of detail, indexed using positions from the user-disc model.",
+      "sha256": "de9baba19edb90ef10f6073ebb1be58efcbacdbdeeb875a51ac449214c593210"
+    },
+    {
+      "path": "psp/src/portable_shadow_city_reduce.h",
+      "kind": "portable_implementation",
+      "review": "Asset-preparation mesh reduction with topology, winding, boundary, surface displacement and fence constraints.",
+      "sha256": "589295d4805d5ee22db93743ac44e200265081c1f05a5197d93065efdbd888ae"
+    },
+    {
       "path": "psp/src/portable_shadow_data.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
@@ -4626,13 +4638,13 @@
     },
     {
       "path": "psp/src/portable_stage_derived.c",
-      "sha256": "ab77a0e0b003029ff00cea6de47dc370a55f58d96e3df8f23b6a1881b54fc69f",
+      "sha256": "de52016fb19225441bbc7fc298105a084247e62265ea35e19b7e82ea7a0cf5f4",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
     {
       "path": "psp/src/portable_stage_derived.h",
-      "sha256": "5dc90ceff80d67500d5269b7ff32ff24027291a035c5f9127f7c7388ca496fc8",
+      "sha256": "b470044304a117a57a4c57843562bb1bf9303830330d9d764aa79703afd44106",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -5445,6 +5457,18 @@
       "sha256": "8f148ec491cd5237024cf6553d6e757cab321dba9bc32814974f6a711ae872fd",
       "kind": "portable_implementation",
       "review": "Project-authored plain-data converter ABI including host-owned completion and ME retirement receipt outputs; no game payload."
+    },
+    {
+      "path": "psp/src/shadow_city_fence.h",
+      "kind": "portable_implementation",
+      "review": "Offset arithmetic for the two fence caps in No. 540. Shared by the converter and renderer for consistent vertex positions.",
+      "sha256": "80ed751b5a2603b9c7613cb585e2e87b5a407191eaeaeb0435f443a61e5eeb03"
+    },
+    {
+      "path": "psp/src/shadow_city_lod_disk.h",
+      "kind": "portable_implementation",
+      "review": "Little-endian layout and source fingerprint for prepared static shadow mesh tiers.",
+      "sha256": "1dadf0e9f812180727ad9f909ff6b9b745e8710b632552df6f7212107bc50273"
     },
     {
       "path": "psp/src/shadow_clip.h",
@@ -8322,13 +8346,13 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "184aea5a7e80f1543f9f4496284117ae35ebc84c1d0342ea5c871af44b8c2c5c",
+      "sha256": "4c5bc5dadeb22e7b3d0e9d8e3b437089ce8e60c062fa812a82263947921d215f",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
     {
       "path": "psp/src/stage.h",
-      "sha256": "9d9ba0f1b1b558b9588d3354991188869bf45716a381e3079903a2b08894dde5",
+      "sha256": "c105195e82b898b4f40fcb347dc2c49485d8d5038eeda2202742ba72758e7b12",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8382,7 +8406,7 @@
     },
     {
       "path": "psp/src/stage_city_sampler.inc",
-      "sha256": "4490c2b806dba1b9bd2b0f9c711f258456fa710af2d071eb25e1e47947ade3c2",
+      "sha256": "bb0386e9703b0648be8cf7d16bc25b47ec99c1b9720d3078bf7eb9469df104df",
       "kind": "portable_implementation",
       "review": "Builds a compact city sampler table at load time from UV bounds and verified bank identities. Contains no mesh or image payload."
     },
@@ -8396,7 +8420,7 @@
       "path": "psp/src/stage_command_chain.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "c3debda53741c37b03f31c3556643626310b9ccb2ef8d83fc69bff4d54801d9f"
+      "sha256": "c677f1f56b3d459803576e2285317a38c72636832331674251fbd269bb3d5686"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
@@ -8484,7 +8508,7 @@
     },
     {
       "path": "psp/src/stage_mips.inc",
-      "sha256": "d8d459847d2cc1df29c22ee24d37c87734a68dc867b6695e37e5863ed4654bc8",
+      "sha256": "c7497ca3b9703a94149465c18ae7e20234e8c9fba67c28328dea3a1ed9fa91c9",
       "kind": "portable_implementation",
       "review": "Loads authored city mip levels, binds stage-specific mip sampling and optional texture data, and prepares the Benten marquee chain from its bank."
     },
@@ -8503,8 +8527,8 @@
     {
       "path": "psp/src/stage_parked_shadows.inc",
       "kind": "portable_implementation",
-      "review": "Once-per-load parked-vehicle shadow correction for four verified city banks; excludes mascot props, preserves original object bounds and exact Shibuya behavior.",
-      "sha256": "ee20f8c6c521422641d59da9282af42d6726340b5fe6b75893cc12370c5d32d5"
+      "review": "Lifts verified parked-vehicle ground shadows and shares the matching two-triangle near and distant Shibuya bus footprint.",
+      "sha256": "e4d92e5eea9ea9757535319514ff6414a2ef8dacc3bd70548898636934962f51"
     },
     {
       "path": "psp/src/stage_partial_draw.inc",
@@ -9230,7 +9254,7 @@
       "path": "psp/src/shadow_city_job.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "be0cdf51d0aeb69a3abfba029e244486c88c70a708b02c5988f1f10111bc86f7"
+      "sha256": "9473646591e8006461cac6fee318c231b868dfde99995061f6431c7dd2c299ae"
     },
     {
       "path": "psp/src/shadow_city_job.h",
@@ -9248,7 +9272,7 @@
       "path": "psp/src/shadow_frame.c",
       "kind": "portable_implementation",
       "review": "Media Engine preparation of dynamic shadow geometry, visibility and render packets from loaded stage and character assets.",
-      "sha256": "35067b3497e5bf9df3ab2983ca2227aa2941eceb09bfa07797f4228d470e10d4"
+      "sha256": "8af9b9ba23c685ff5f7b8ae32fa512eaed5e91711407ca11d535f5ae37e15fee"
     },
     {
       "path": "psp/src/shadow_frame.h",
@@ -9410,13 +9434,13 @@
       "path": "psp/src/stage_grind_ad_mips.inc",
       "kind": "portable_implementation",
       "review": "Creates additional indexed mip images for verified Grind Square materials from their existing base palette. Authored stage mipmaps have priority.",
-      "sha256": "ad07d023b8367cb9dbdf533aeded67f9c65c881be7aad232e0e4309b436b1984"
+      "sha256": "d1f6b371840e1075d1bbf37c7619685aa161214471baa6a61090b94e5777b433"
     },
     {
       "path": "psp/src/grind_ad_mips.inc",
       "kind": "portable_implementation",
       "review": "Prepares generated sign levels and loads validated lower actor texture levels from a disc-derived cache.",
-      "sha256": "03018b7e22ec0cee9fab70d87eb9585eee173074f4e24364954f2f66ee1f6488"
+      "sha256": "0e51731e340700edfe461de1b4ccec3dfbefe523bf91dc64c45267a0267c6d21"
     },
     {
       "path": "psp/src/grind_light_centers.h",
@@ -9428,13 +9452,13 @@
       "path": "psp/src/grind_source_mips.h",
       "kind": "portable_implementation",
       "review": "Validates optional texture-level records by base-palette and pixel hashes, dimensions and lower-level checksum before runtime binding.",
-      "sha256": "a2b11e7868efc66683474d0e8eab2f558c32aff88b37120c3621f5ff4d07032a"
+      "sha256": "4ba8f45798d9206452eaf3e3cbabb53b33208949e3ba82b936fd796d1332f620"
     },
     {
       "path": "psp/src/portable_grind_mips.inc",
       "kind": "portable_implementation",
       "review": "Reads original VQ lower images from the supplied disc, maps them into the verified installed palette and writes a checksummed cache. Contains source selectors and file-format rules.",
-      "sha256": "bce2d6bddad00f34d95e50b1c9358797b7cbe080d435703c3ac335ebced89d44"
+      "sha256": "88a3a1c008af73fb3671bf22beea4dbcc7b6315d8d946986139a4ae48d8cf14d"
     },
     {
       "path": "psp/src/set_object_render.h",
@@ -9453,6 +9477,24 @@
       "kind": "portable_implementation",
       "review": "Applies disc-derived per-batch wrapping, normalizes texture coordinates, and folds single-tile mirror coordinates when loading the level.",
       "sha256": "f686e51b117a542f6794b709637e817b85ae407b11859a563c9f3f59dc949111"
+    },
+    {
+      "path": "psp/src/portable_shibuya_city_textures.inc",
+      "sha256": "7c12db65af7a39075ca5d6bb8fc4cef09c1ab36c935dc89cb8abc8dff833e774",
+      "kind": "portable_implementation",
+      "review": "Disc-backed conversion of the area-specific Shibuya texture pages. Includes source format selectors and offsets."
+    },
+    {
+      "path": "psp/src/shibuya_city_textures.h",
+      "sha256": "192041138b453ec60ea99081eb55067e8d65f43b9495e1a617b2a59fe59baca3",
+      "kind": "portable_implementation",
+      "review": "Love Attack city mip directory, source area transitions and material bindings."
+    },
+    {
+      "path": "psp/src/stage_shibuya_window.inc",
+      "sha256": "3b740d38dfd5bb4f14f37ae9e0584e73bf3faa60a9d32c11945bec07d6540ae0",
+      "kind": "portable_implementation",
+      "review": "GE texture addressing and sampler for the mirrored Shibuya window batches. Generates the mirrored tiles from installed textures."
     }
   ]
 }

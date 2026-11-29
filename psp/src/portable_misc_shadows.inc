@@ -3,6 +3,7 @@
    the original sector/placement records and their independent TRS. */
 #include "portable_shadow_data.h"
 #include "portable_shadow_proxy_bake.h"
+#include "portable_shadow_city_bake.h"
 static int shadow_player_source(Misc *m,JgrDisc *d,unsigned slot)
 {
  JgrDiscFile archive;memset(m,0,sizeof *m);m->disc=d;
@@ -74,7 +75,7 @@ static int city_shadow_mesh(const JgrModelNode *node,const double matrix[16],uns
  }
  return 0;
 }
-static int city_shadows(JgrDisc *d,unsigned stage,FILE *out)
+static int city_shadows(JgrDisc *d,unsigned stage,FILE *out,int bake_lods)
 {
  unsigned sectors=0,models=0,table=0,roots=0;
  if(stage==1){sectors=63;models=34;table=0x8c106288;roots=0x8c1076bc;}
@@ -91,12 +92,13 @@ static int city_shadows(JgrDisc *d,unsigned stage,FILE *out)
  JgrDiscFile exe;if(jgr_disc_find(d,"1ST_READ.BIN",&exe))return -1;
  for(unsigned k=0;k<3;k++)if(jgr_disc_read(d,&exe,light[stage-1][k]-0x8c010000,&header.light[k],4))return -1;
  if(jgr_disc_read(d,&exe,0x8c0206d0-0x8c010000,&header.extrusion,4))return -1;
- if(!models){header.size=48;return fwrite(&header,1,48,out)==48?0:-1;}
+ if(!models){header.size=48;return !bake_lods&&fwrite(&header,1,48,out)==48?0:-1;}
  Misc source;char name[96];snprintf(name,sizeof name,"decompile/afs/STAGE%u/000_st%udat.bin",stage,stage);
  if(open_misc(&source,d,name,0x8cb00000))return -1;
  ShadowCityPlacement *placements=calloc(SHADOW_CITY_MAX_PLACEMENTS,sizeof *placements);
  ShadowCityModel *meshes=calloc(models,sizeof *meshes);
  CityShadowBuild c={&source,NULL,NULL,0,0};c.vertices=malloc(4096*12);c.indices=malloc(24576*2);
+ unsigned char *bank=NULL;
  int result=-1;if(!placements||!meshes||!c.vertices||!c.indices)goto done;
  for(unsigned sector=0;sector<sectors;sector++) {
   unsigned at=mw(&source,table+sector*4);if(!at)continue;
@@ -112,8 +114,9 @@ static int city_shadows(JgrDisc *d,unsigned stage,FILE *out)
    for(unsigned k=0;k<12;k++)p->matrix[k]=(float)matrix[k];
   }if(walked==4096)goto done;
  }
- if(fwrite(&header,1,48,out)!=48||fwrite(meshes,32,models,out)!=models||
-    fwrite(placements,56,header.placements,out)!=header.placements)goto done;
+ unsigned used=header.off_placements+sizeof *placements*header.placements;
+ unsigned capacity=used;
+ bank=malloc(capacity);if(!bank)goto done;
  for(unsigned model=0;model<models;model++) {
   double identity[16];jgr_model_identity(identity);c.nv=c.ni=0;
   unsigned root=mw(&source,roots+model*4);
@@ -132,14 +135,24 @@ static int city_shadows(JgrDisc *d,unsigned stage,FILE *out)
   ShadowCityModel *m=meshes+model;float low[3],high[3];memcpy(low,c.vertices[0],12);memcpy(high,low,12);
   for(unsigned i=1;i<c.nv;i++)for(unsigned k=0;k<3;k++){low[k]=fminf(low[k],c.vertices[i][k]);high[k]=fmaxf(high[k],c.vertices[i][k]);}
   double r2=0;for(unsigned k=0;k<3;k++){m->center[k]=(low[k]+high[k])*.5f;double e=(high[k]-low[k])*.5;r2+=e*e;}
-  m->radius=(float)sqrt(r2)+.01f;m->vertices=(uint32_t)ftell(out);m->nv=c.nv;
-  if(fwrite(c.vertices,12,c.nv,out)!=c.nv)goto done;
-  m->indices=(uint32_t)ftell(out);m->ni=c.ni;
-  if(fwrite(c.indices,2,c.ni,out)!=c.ni)goto done;
-  if(c.ni&1){uint16_t zero=0;if(fwrite(&zero,2,1,out)!=1)goto done;}
+  m->radius=(float)sqrt(r2)+.01f;m->vertices=used;m->nv=c.nv;
+  m->indices=used+12*c.nv;m->ni=c.ni;
+  unsigned next=(m->indices+2*c.ni+3)&~3u;
+  if(next>SHADOW_ASSET_MAX_BYTES)goto done;
+  if(next>capacity) {
+   unsigned grown=capacity*2;
+   if(grown<next)grown=next;
+   if(grown>SHADOW_ASSET_MAX_BYTES)grown=SHADOW_ASSET_MAX_BYTES;
+   unsigned char *p=realloc(bank,grown);if(!p)goto done;
+   bank=p;capacity=grown;
+  }
+  memcpy(bank+m->vertices,c.vertices,c.nv*12);memcpy(bank+m->indices,c.indices,c.ni*2);
+  memset(bank+m->indices+2*c.ni,0,next-(m->indices+2*c.ni));
+  used=next;
  }
- header.size=(uint32_t)ftell(out);if(header.size>SHADOW_ASSET_MAX_BYTES||fseek(out,0,SEEK_SET)||
-    fwrite(&header,1,48,out)!=48||fwrite(meshes,32,models,out)!=models||fseek(out,0,SEEK_END))goto done;
- result=0;
-done:free(placements);free(meshes);free(c.vertices);free(c.indices);return result;
+ header.size=used;
+ memcpy(bank,&header,sizeof header);memcpy(bank+header.off_models,meshes,models*sizeof *meshes);
+ memcpy(bank+header.off_placements,placements,header.placements*sizeof *placements);
+ result=bake_lods?jgr_shadow_city_bake(bank,used,out):(fwrite(bank,1,used,out)==used?0:-1);
+done:free(bank);free(placements);free(meshes);free(c.vertices);free(c.indices);return result;
 }

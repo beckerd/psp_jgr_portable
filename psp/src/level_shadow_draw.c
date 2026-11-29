@@ -122,8 +122,11 @@ void level_shadow_draw_begin(const float view[16],const float projection[16])
     shadow_clip_setup(&clip,projection);
 }
 void level_shadow_draw_resume(void){prepare_started=shadow_clock();}
-void level_shadow_draw_cpu_projection(const float projection[16])
-{shadow_clip_frame_setup(&clip,projection);}
+float level_shadow_draw_cpu_projection(const float projection[16])
+{
+    shadow_clip_frame_setup(&clip,projection);
+    return -clip.far_center[2];
+}
 /* These vertices were clipped in their capture camera. The GE applies
    current_view * inverse(capture_view) before projecting them again. */
 static void replay_camera(float base[16],const float source_view[16])

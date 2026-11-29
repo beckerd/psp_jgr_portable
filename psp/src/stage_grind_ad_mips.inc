@@ -86,10 +86,12 @@ static unsigned stage_build_ad_mips(Stage *s,const StageAdPage *page,IndexedArtP
     return bytes;
 }
 
-static void stage_prepare_grind_vans(Stage *s)
+static void stage_prepare_van_pages(Stage *s,int love)
 {
-    GrindSourceHeader h;
-    FILE *f=grind_source_open(&h);
+    GrindSourceRecord records[LOVE_SOURCE_MIP_COUNT];
+    unsigned n=love ? LOVE_SOURCE_MIP_COUNT:GRIND_SOURCE_MIP_COUNT;
+    FILE *f=source_mip_open(love ? LOVE_SOURCE_MIP_FILE:GRIND_SOURCE_MIP_FILE,
+                            love ? "LSM1":"GSM1",records,n);
     if(!f)return;
     for(unsigned i=2;i<=3;i++){
         const JgsTex *t=s->tex+i;
@@ -100,12 +102,21 @@ static void stage_prepare_grind_vans(Stage *s)
             const StageTextureLayout *layout=s->texture_layout+i;
             if(layout->packed4 || layout->levels)continue;
             /* The prepared bank verified this hash before trimming its palette. */
-            grind_source_read_key(f,&h,p,128,layout->base_key,pixels);
+            source_mip_read_key(f,records,n,p,128,layout->base_key,pixels);
             if(p->clut_blocks*32u>layout->palette_bytes){free(p->pixels);memset(p,0,sizeof *p);}
-        }else grind_source_read(f,&h,p,128,texture_address(s,t,t->off_clut),pixels);
+        }else{
+            unsigned key=grind_mip_hash(2166136261u,texture_address(s,t,t->off_clut),1024);
+            key=grind_mip_hash(key,pixels,128*128);
+            source_mip_read_key(f,records,n,p,128,key,pixels);
+        }
         if(p->pixels)grind_taxi_mips.owner=s;
     }
     fclose(f);
+}
+
+void stage_prepare_love_vehicles(Stage *s)
+{
+    if(s->h && s->h->n_tex>3 && !grind_taxi_mips.owner)stage_prepare_van_pages(s,1);
 }
 
 static void stage_prepare_grind_ads(Stage *s)
@@ -116,7 +127,7 @@ static void stage_prepare_grind_ads(Stage *s)
     int taxi=h->n_tex==8 && h->n_obj==34 && h->n_batch==47;
     if(taxi){
         if(grind_taxi_mips.owner || stage_mip_hash(s->base,h->off_vert)!=0x636a6155u)return;
-        stage_prepare_grind_vans(s);
+        stage_prepare_van_pages(s,0);
         count=1;pages=&grind_taxi_ad;
     }else{
         if((h->n_tex!=130 && h->n_tex!=132) || (stage_mips.owner && stage_mips.owner!=s) || stage_mips.ad_lower)return;

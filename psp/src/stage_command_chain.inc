@@ -43,7 +43,7 @@ static int stage_chain_eligible(const Stage *s,const StageDrawEntry *e)
     if(e->mask || (e->flags&STAGE_DRAW_INSTANCE) || e->index>=command_count)return 0;
     const JgsBatch *b=s->batch+e->index;
     if(stage_ranged_material(s,b) || (!(b->flags&JGS_B_NOTEX) && b->tex>32767))return 0;
-    return b->n_idx && !stage_water_texture(s,b->tex) && !stage_mip_slot(s,b->tex);
+    return b->n_idx && !stage_water_texture(s,b->tex) && !stage_live_texture_bind(s,b->tex);
 }
 static int stage_chain_build(Stage *s,StageChainCache *cache)
 {
