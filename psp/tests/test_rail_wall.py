@@ -26,6 +26,9 @@ class RailWallTests(unittest.TestCase):
     def test_fully_tagged_rival_finishes_grind(self):
         self.run_city_fixture('tagged_grind')
 
+    def test_gameplay_idle_dances(self):
+        self.run_city_fixture('player_idle')
+
     def run_city_fixture(self, name):
         assets = os.environ.get('JGR_TEST_ASSETS')
         if not assets:

@@ -30,12 +30,17 @@ class SignOffsets(unittest.TestCase):
             self.assertEqual(out.read_bytes(), (ROOT / "psp/src/stage_sign_offset_data.inc").read_bytes())
             reports = json.loads(report.read_text())
             self.assertEqual([r["stage"] for r in reports], list(STAGES))
-            self.assertEqual([len(r["panels"]) for r in reports], [263, 88, 1067, 130, 40])
+            self.assertEqual([len(r["panels"]) for r in reports], [263, 88, 1073, 130, 40])
             self.assertEqual(len({r["key"] for r in reports}), 5)
             for r in reports:
                 for p in r["panels"]:
                     self.assertTrue(p["sphere_bounds_preserved"]["visibility_group"])
-                    self.assertLessEqual(p["ahead_coverage"], .001)
+                    if (r["stage"] == 3 and 353 <= p["object"] <= 358 and
+                            p["texture"] == 244 and p["triangles"] == [6, 7]):
+                        # Two dark panes cover part of the upper lit row.
+                        self.assertAlmostEqual(p["ahead_coverage"], .484, delta=.001)
+                    else:
+                        self.assertLessEqual(p["ahead_coverage"], .001)
                     self.assertEqual(len(p["triangles"]), 2)
                     self.assertEqual(len(p["vertices"]), 4)
                     if p["name"] == "yellow caution traffic sign":
@@ -99,7 +104,13 @@ class SignOffsets(unittest.TestCase):
             # must be included, alongside the original sign selections.
             for texture in (104, 105, 106, 107, 148, 241, 244):
                 self.assertTrue(any(p['texture'] == texture for p in benten['panels']))
-            self.assertEqual(sum('moving_parallel_backing' in p for p in benten['panels']), 30)
+            self.assertEqual(sum('moving_parallel_backing' in p for p in benten['panels']), 42)
+            for obj in range(353, 359):
+                layers = {(p['texture'], p['triangles'][0]): p['distance']
+                          for p in benten['panels'] if p['object'] == obj and 'distance' in p}
+                self.assertEqual(set(layers), {(244, 2), (244, 4), (244, 6), (107, 0), (107, 2)})
+                self.assertEqual([layers[244, start] for start in (2, 4, 6)], [2.] * 3)
+                self.assertEqual([layers[107, start] for start in (0, 2)], [4.] * 2)
             self.assertEqual(sum(p['reasons'] == ['offset would narrow clearance to stationary front trim']
                                  for p in benten['rejected']), 23)
 

@@ -1,3 +1,4 @@
+#include "charanim_scope.h"
 #include "diagnostics.h"
 #include "ge_submit.h"
 #include "endingplay.h"
@@ -229,7 +230,11 @@ EndingRequest endingplay_step(EndingPlay *e,const Collision *col,Chars *chars,co
         if(chars_load(&e->sky,"staffsky.jgc") || e->sky.h->n_chars!=2 || e->sky.h->n_tex!=1)e->error=23;
         char path[48];snprintf(path,sizeof path,"spraymesh%02d.jgc",e->model);
         if(chars_load(&e->spray_actor,path) || chars_share_motions(&e->spray_actor,chars,e->model) || player_load_spray_cameras())e->error=24;
-        else e->spray_loaded=1;
+        else {
+            snprintf(path,sizeof path,"spraychar%02d.bin",e->model);
+            if(chars_load_lighting(&e->spray_actor,path))e->error=24;
+            else e->spray_loaded=1;
+        }
         if(!e->error) {
             char metadata[48];snprintf(path,sizeof path,"staffroute%02d.bin",e->character);
             snprintf(metadata,sizeof metadata,"staffroute%02d_meta.bin",e->character);
@@ -369,8 +374,10 @@ void endingplay_draw_player(EndingPlay *e,Chars *chars)
     int model=e->model;
     if(e->player.spray_variant && e->spray_loaded){chars=&e->spray_actor;model=0;}
     float root[16];player_root_matrix(&e->player,root);
+    CharSkaterScope shading=chars_skater_begin(&e->player);
     if(e->player.pose_valid)chars_draw_one_pose(chars,model,root,e->player.pose,e->player.overlay_motion,e->player.overlay_frame,e->player.overlay_blend);
     else chars_draw_one_xf(chars,model,root,e->player.motion,e->player.frame);
+    chars_skater_end(shading);
 }
 typedef struct {float u,v;unsigned color;float x,y,z;} CardVertex;
 static void card_quad(const Tex2d *t,const float xy[8],const unsigned short uv[8],float dx,float dy,unsigned color)

@@ -58,12 +58,15 @@ static float wall_surface_offset(const GfoTemplate *t)
         /* The theater fronts move 1.75 units in total. This tag spans
            two of them and needs extra clearance at oblique angles. */
         if(t->chain==2 && medium && t->index==8)return 2.75f;
+        /* The lowest lit window moves 2 units. Its paint needs another
+           quarter unit of clearance at the shallower camera angles. */
+        if(t->chain==4 && medium && t->index==4)return 2.25f;
         return STAGE_SIGN_OFFSET*((t->chain==1 && small && (t->index==1 || t->index==2 || t->index==6)) || /* shop nameplates */
             (t->chain==3 && small && t->index==0) || /* shop advertisements */
             (t->chain==1 && ((medium && (t->index==7 || t->index==8)) ||
                             (small && t->index==12))) || /* window/storefront panels */
             (t->chain==3 && small && t->index==4) || /* door panel */
-            (t->chain==4 && medium && (t->index==4 || t->index==5))); /* windows */
+            (t->chain==4 && medium && t->index==5)); /* windows */
     default:return 0;
     }
 }

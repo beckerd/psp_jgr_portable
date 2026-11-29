@@ -1,4 +1,4 @@
-"""Character-only offline shading, including mixed character/vehicle banks."""
+"""Offline shading policy for skaters, other actors and world geometry."""
 import struct
 import unittest
 from model_recipes import HEADER, ROW, recipes
@@ -24,26 +24,42 @@ class ModelLighting(unittest.TestCase):
                 with self.subTest(asset=name):
                     self.assertFalse(row[8] & 1)
 
-    def test_characters_keep_their_bake_in_mixed_banks(self):
+    def test_only_non_skater_characters_keep_their_bake_in_mixed_banks(self):
         for name in ('chars.jgc', 'chars_compact.jgc', 'playerlight.bin'):
             rows = modes(self.jobs[name])
+            unlit = {*range(16), 22, 23, 24, 25, 26, 29, 35, 36, 37, 42, 43, 44, 65, 66, 67}
             for i in range(len(rows)):
                 with self.subTest(asset=name, model=i):
-                    # Pure vehicles share the cast bank with people.
-                    self.assertEqual(bool(rows[i][8] & 1), i not in (26, 29, 35, 36, 37))
+                    self.assertEqual(bool(rows[i][8] & 1), i not in unlit)
         burning = modes(self.jobs['burning.jgc'])
         self.assertTrue(all(row[8] & 1 for row in burning[:2]))
         self.assertTrue(all(not row[8] & 1 for row in burning[2:]))
         for city in (1, 2, 3, 5):
             self.assertTrue(all(row[8] & 1 for row in modes(self.jobs[f'people{city}.jgc'])))
 
-    def test_authored_runtime_lighting_and_character_palettes_remain(self):
+    def test_authored_runtime_lighting_remains(self):
         for i in range(35):
             rows = modes(self.jobs[f'movie{i:02d}.jgc'])
             self.assertTrue(all(row[9] in (1, 2) for row in rows))
-        for i in range(16):
-            row = modes(self.jobs[f'spraychar{i:02d}.jgc'])[0]
-            self.assertEqual(row[8] & 65, 65)
+
+    def test_skater_variants_have_source_colors_and_live_light_inputs(self):
+        sidecars = {'playerlight.bin', *(f'spraychar{i:02d}.bin' for i in range(16))}
+        for name in sidecars:
+            self.assertTrue(HEADER.unpack_from(self.jobs[name]['block'])[5] & 1024, name)
+        inline = {'love_chase.jgc', *(f'rival_wait{i}.jgc' for i in range(1, 4)),
+                  *(f'recruitmouth{i:02d}.jgc' for i in range(16))}
+        for name in inline:
+            for mode in modes(self.jobs[name]):
+                self.assertEqual(mode[8] & 9, 8, name)  # Source normals, no fixed light
+                self.assertEqual(mode[9], 2, name)
+        for name in ('chars.jgc', 'chars_compact.jgc', *sidecars, *inline,
+                     *(f'spray{kind}{i:02d}.jgc' for kind in ('char','mesh') for i in range(16))):
+            job = self.jobs[name]
+            self.assertFalse(HEADER.unpack_from(job['block'])[5] & (2048 | 4096 | 8192), name)
+            for mode in modes(job):
+                self.assertFalse(mode[8] & (64 | 128 | 256), name)
+                if name.startswith('spray'):
+                    self.assertFalse(mode[8] & 1, name)
 
 
 if __name__ == '__main__':

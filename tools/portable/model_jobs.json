@@ -110,32 +110,32 @@
     },
     "chars.jgc": {
       "specs": [
-        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176:palette=1",
-        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176:palette=1",
-        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176:palette=1",
-        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176:palette=1",
-        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176:palette=1",
-        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176:palette=1",
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176:palette=1:shadow=35",
-        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176:palette=1",
-        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176:palette=1",
-        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176:palette=1",
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176:palette=1:shadow=45",
-        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176:palette=1",
-        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176:palette=1",
-        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176:palette=1",
+        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176",
+        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176",
+        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176",
+        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176",
+        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176",
+        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176",
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176",
+        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176",
+        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176",
+        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176",
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176",
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176",
+        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176",
+        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176",
         "Police:afs/ENEMY/001_keikandat.bin:afs/ENEMY/000_keikantxr.bin:330,0,712,180:rawat:8ca00000:8ca02d18:8ca09fb4,8ca0a10c,8ca0a264,8ca0a370,8ca0ae48,8ca0b96c,8ca0cdb4,8ca0d5cc,8ca0d9f4,8ca0e1c0,8ca0e7b8,8ca0edb0,8ca0f3a8,8ca0fb74,8ca10340,8ca109d4,8ca11068,8ca11660,8ca11e2c,8ca125f8,8ca12c8c,8ca13320,8ca13430,8ca13540,8ca13ee0,8ca141e8,8ca148c8,8ca14fa8,8ca15948,8ca15db8,8ca16278,8ca16bc8,8ca170d4,8ca17ac0,8ca187b8,8ca19020,8ca19b94,8ca1a0f0,8ca1a64c,8ca1afec,8ca1b5e4:mot=999",
         "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:346,0,712,180:rawat:8ca00000:8ca0317c:8ca0fad4,8ca0fc6c,8ca0fd88,8ca10ac4,8ca1185c,8ca13134,8ca13b0c,8ca140f4,8ca14acc,8ca15208,8ca159a0,8ca16078,8ca162e8,8ca16cc0,8ca16fd8,8ca176b0,8ca17908,8ca17a34,8ca17b60,8ca1835c,8ca18b58,8ca19714,8ca19a38,8ca1a5f4,8ca1ab4c,8ca1b108,8ca1c3e0,8ca1c9f8,8ca1d610,8ca1e5e8,8ca1f024,8ca1fe20,8ca2049c,8ca20b18,8ca216d4,8ca21e10:mot=999",
         "Dog:afs/ENEMY/005_inudat.bin:afs/ENEMY/004_inutxr.bin:362,0,712,180:rawat:8ca00000:8ca0211c:8ca04310,8ca04440,8ca04eac,8ca0566c,8ca05b74,8ca05f68,8ca067ac,8ca06dc8,8ca07474,8ca07f70,8ca087b4,8ca08ff8,8ca0983c:mot=999",
         "Pedestrian1:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:378,0,712,180:rawat:8cad0000:8cad11f4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian2:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:394,0,712,180:rawat:8cad0000:8cad23b4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian3:afs/ENEMY/049_people2dat.bin:afs/ENEMY/048_people2txr.bin:410,0,712,180:rawat:8cad0000:8cad11f4:8cae44bc,8cae4ee8,8cae5ae8,8cae65fc,8cae6be4,8cae7130,8cae7c44,8cae86bc,8cae904c,8cae9940,8caea31c,8caeacf8,8caeb944,8caec5e0,8caed22c,8caedca4,8caee6d0,8caef234,8caefde4,8caf06d8,8caf1104,8caf1c68,8caf2634,8caf2c68,8caf329c,8caf38d0,8caf41c4,8caf4ab8,8caf53ac,8caf5b2c,8caf6160,8caf6794,8caf6dc8",
-        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176:palette=1",
-        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176:palette=1",
+        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176",
+        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176",
         "PatCar:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca08c78:8ca105e0,8ca10d70,8ca11c68,8ca12cc8,8ca13d28,8ca14ab8,8ca15848,8ca1635c,8ca16e70,8ca17a98,8ca186c0,8ca18868,8ca189e0,8ca19224,8ca19a68,8ca1a394:mot=999:material=1:texcap=128:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3",
         "Para:afs/ENEMY/013_paradat.bin:afs/ENEMY/012_paratxr.bin:506,0,712,180:rawat:8ca00000:8ca03898:8ca0a850,8ca0aee4,8ca0b048,8ca0b154,8ca0bc2c,8ca0c7a0,8ca0d2c4,8ca0e70c,8ca0ef24,8ca0f51c,8ca0fb14,8ca101a8,8ca107ec,8ca10cf8,8ca10dcc,8ca11460,8ca11534,8ca1191c,8ca11d04,8ca126a4,8ca128c8,8ca12f5c,8ca13948,8ca14640,8ca14ea8,8ca15a1c,8ca15f78,8ca164d4,8ca16e74,8ca1746c:mot=999",
         "Rocket:afs/ENEMY/015_rocketdat.bin:afs/ENEMY/014_rockettxr.bin:522,0,712,180:rawat:8ca00000:8ca04ad0:8ca0e544,8ca0e744,8ca0f574,8ca0fc08,8ca0fd6c,8ca10314,8ca1069c,8ca10d30,8ca11154,8ca1133c,8ca11808,8ca11a5c,8ca11f1c,8ca12e00,8ca13494,8ca13e34,8ca14820,8ca14b28,8ca15120,8ca154ac,8ca15f84:mot=999",
@@ -186,32 +186,32 @@
     },
     "chars_compact.jgc": {
       "specs": [
-        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176:palette=1",
-        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176:palette=1",
-        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176:palette=1",
-        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176:palette=1",
-        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176:palette=1",
-        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176:palette=1",
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176:palette=1:shadow=35",
-        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176:palette=1",
-        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176:palette=1",
-        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176:palette=1",
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176:palette=1:shadow=45",
-        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176:palette=1",
-        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176:palette=1",
-        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176:palette=1",
+        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176",
+        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176",
+        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176",
+        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176",
+        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176",
+        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176",
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176",
+        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176",
+        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176",
+        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176",
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176",
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176",
+        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176",
+        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176",
         "Police:afs/ENEMY/001_keikandat.bin:afs/ENEMY/000_keikantxr.bin:330,0,712,180:rawat:8ca00000:8ca02d18:8ca09fb4,8ca0a10c,8ca0a264,8ca0a370,8ca0ae48,8ca0b96c,8ca0cdb4,8ca0d5cc,8ca0d9f4,8ca0e1c0,8ca0e7b8,8ca0edb0,8ca0f3a8,8ca0fb74,8ca10340,8ca109d4,8ca11068,8ca11660,8ca11e2c,8ca125f8,8ca12c8c,8ca13320,8ca13430,8ca13540,8ca13ee0,8ca141e8,8ca148c8,8ca14fa8,8ca15948,8ca15db8,8ca16278,8ca16bc8,8ca170d4,8ca17ac0,8ca187b8,8ca19020,8ca19b94,8ca1a0f0,8ca1a64c,8ca1afec,8ca1b5e4:mot=999",
         "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:346,0,712,180:rawat:8ca00000:8ca0317c:8ca0fad4,8ca0fc6c,8ca0fd88,8ca10ac4,8ca1185c,8ca13134,8ca13b0c,8ca140f4,8ca14acc,8ca15208,8ca159a0,8ca16078,8ca162e8,8ca16cc0,8ca16fd8,8ca176b0,8ca17908,8ca17a34,8ca17b60,8ca1835c,8ca18b58,8ca19714,8ca19a38,8ca1a5f4,8ca1ab4c,8ca1b108,8ca1c3e0,8ca1c9f8,8ca1d610,8ca1e5e8,8ca1f024,8ca1fe20,8ca2049c,8ca20b18,8ca216d4,8ca21e10:mot=999",
         "Dog:afs/ENEMY/005_inudat.bin:afs/ENEMY/004_inutxr.bin:362,0,712,180:rawat:8ca00000:8ca0211c:8ca04310,8ca04440,8ca04eac,8ca0566c,8ca05b74,8ca05f68,8ca067ac,8ca06dc8,8ca07474,8ca07f70,8ca087b4,8ca08ff8,8ca0983c:mot=999",
         "Pedestrian1:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:378,0,712,180:rawat:8cad0000:8cad11f4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian2:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:394,0,712,180:rawat:8cad0000:8cad23b4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian3:afs/ENEMY/049_people2dat.bin:afs/ENEMY/048_people2txr.bin:410,0,712,180:rawat:8cad0000:8cad11f4:8cae44bc,8cae4ee8,8cae5ae8,8cae65fc,8cae6be4,8cae7130,8cae7c44,8cae86bc,8cae904c,8cae9940,8caea31c,8caeacf8,8caeb944,8caec5e0,8caed22c,8caedca4,8caee6d0,8caef234,8caefde4,8caf06d8,8caf1104,8caf1c68,8caf2634,8caf2c68,8caf329c,8caf38d0,8caf41c4,8caf4ab8,8caf53ac,8caf5b2c,8caf6160,8caf6794,8caf6dc8",
-        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176:palette=1",
-        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176:palette=1",
+        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176",
+        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176",
         "PatCar:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca08c78:8ca105e0,8ca10d70,8ca11c68,8ca12cc8,8ca13d28,8ca14ab8,8ca15848,8ca1635c,8ca16e70,8ca17a98,8ca186c0,8ca18868,8ca189e0,8ca19224,8ca19a68,8ca1a394:mot=999:material=1:texcap=128:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3",
         "Para:afs/ENEMY/013_paradat.bin:afs/ENEMY/012_paratxr.bin:506,0,712,180:rawat:8ca00000:8ca03898:8ca0a850,8ca0aee4,8ca0b048,8ca0b154,8ca0bc2c,8ca0c7a0,8ca0d2c4,8ca0e70c,8ca0ef24,8ca0f51c,8ca0fb14,8ca101a8,8ca107ec,8ca10cf8,8ca10dcc,8ca11460,8ca11534,8ca1191c,8ca11d04,8ca126a4,8ca128c8,8ca12f5c,8ca13948,8ca14640,8ca14ea8,8ca15a1c,8ca15f78,8ca164d4,8ca16e74,8ca1746c:mot=999",
         "Rocket:afs/ENEMY/015_rocketdat.bin:afs/ENEMY/014_rockettxr.bin:522,0,712,180:rawat:8ca00000:8ca04ad0:8ca0e544,8ca0e744,8ca0f574,8ca0fc08,8ca0fd6c,8ca10314,8ca1069c,8ca10d30,8ca11154,8ca1133c,8ca11808,8ca11a5c,8ca11f1c,8ca12e00,8ca13494,8ca13e34,8ca14820,8ca14b28,8ca15120,8ca154ac,8ca15f84:mot=999",
@@ -2567,12 +2567,14 @@
     },
     "love_chase.jgc": {
       "specs": [
-        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:0,0,0,0:rawat:0:1d27c:0:palette=1:texbinding=3,0,24,3,0,5"
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:0,0,0,0:rawat:0:1d27c:0:lighting=2:texbinding=3,0,24,3,0,5"
       ],
       "options": {
         "motions": 0,
         "texmax": 256,
-        "keep-textures": "mapped"
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "movie00.jgc": {
@@ -4890,32 +4892,32 @@
     },
     "playerlight.bin": {
       "specs": [
-        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176:palette=1",
-        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176:palette=1",
-        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176:palette=1",
-        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176:palette=1",
-        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176:palette=1",
-        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176:palette=1",
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176:palette=1:shadow=35",
-        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176:palette=1",
-        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176:palette=1",
-        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176:palette=1",
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176:palette=1:shadow=45",
-        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176:palette=1",
-        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176:palette=1",
-        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176:palette=1",
+        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:mot=176",
+        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:mot=176",
+        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:mot=176",
+        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:mot=176",
+        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:mot=176",
+        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:mot=176",
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:mot=176",
+        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:mot=176",
+        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:mot=176",
+        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:mot=176",
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:mot=176",
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:mot=176",
+        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:mot=176",
+        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:mot=176",
         "Police:afs/ENEMY/001_keikandat.bin:afs/ENEMY/000_keikantxr.bin:330,0,712,180:rawat:8ca00000:8ca02d18:8ca09fb4,8ca0a10c,8ca0a264,8ca0a370,8ca0ae48,8ca0b96c,8ca0cdb4,8ca0d5cc,8ca0d9f4,8ca0e1c0,8ca0e7b8,8ca0edb0,8ca0f3a8,8ca0fb74,8ca10340,8ca109d4,8ca11068,8ca11660,8ca11e2c,8ca125f8,8ca12c8c,8ca13320,8ca13430,8ca13540,8ca13ee0,8ca141e8,8ca148c8,8ca14fa8,8ca15948,8ca15db8,8ca16278,8ca16bc8,8ca170d4,8ca17ac0,8ca187b8,8ca19020,8ca19b94,8ca1a0f0,8ca1a64c,8ca1afec,8ca1b5e4:mot=999",
         "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:346,0,712,180:rawat:8ca00000:8ca0317c:8ca0fad4,8ca0fc6c,8ca0fd88,8ca10ac4,8ca1185c,8ca13134,8ca13b0c,8ca140f4,8ca14acc,8ca15208,8ca159a0,8ca16078,8ca162e8,8ca16cc0,8ca16fd8,8ca176b0,8ca17908,8ca17a34,8ca17b60,8ca1835c,8ca18b58,8ca19714,8ca19a38,8ca1a5f4,8ca1ab4c,8ca1b108,8ca1c3e0,8ca1c9f8,8ca1d610,8ca1e5e8,8ca1f024,8ca1fe20,8ca2049c,8ca20b18,8ca216d4,8ca21e10:mot=999",
         "Dog:afs/ENEMY/005_inudat.bin:afs/ENEMY/004_inutxr.bin:362,0,712,180:rawat:8ca00000:8ca0211c:8ca04310,8ca04440,8ca04eac,8ca0566c,8ca05b74,8ca05f68,8ca067ac,8ca06dc8,8ca07474,8ca07f70,8ca087b4,8ca08ff8,8ca0983c:mot=999",
         "Pedestrian1:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:378,0,712,180:rawat:8cad0000:8cad11f4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian2:afs/ENEMY/047_people1dat.bin:afs/ENEMY/046_people1txr.bin:394,0,712,180:rawat:8cad0000:8cad23b4:8cae7ce8,8cae8714,8cae9314,8cae9e28,8caea410,8caea95c,8caeb470,8caebee8,8caec878,8caed16c,8caedb48,8caee524,8caef170,8caefe0c,8caf0a58,8caf14d0,8caf1efc,8caf2a60,8caf3610,8caf3f04,8caf4930,8caf5494,8caf5e60,8caf6494,8caf6ac8,8caf70fc,8caf79f0,8caf82e4,8caf8bd8,8caf9358,8caf998c,8caf9fc0,8cafa5f4",
         "Pedestrian3:afs/ENEMY/049_people2dat.bin:afs/ENEMY/048_people2txr.bin:410,0,712,180:rawat:8cad0000:8cad11f4:8cae44bc,8cae4ee8,8cae5ae8,8cae65fc,8cae6be4,8cae7130,8cae7c44,8cae86bc,8cae904c,8cae9940,8caea31c,8caeacf8,8caeb944,8caec5e0,8caed22c,8caedca4,8caee6d0,8caef234,8caefde4,8caf06d8,8caf1104,8caf1c68,8caf2634,8caf2c68,8caf329c,8caf38d0,8caf41c4,8caf4ab8,8caf53ac,8caf5b2c,8caf6160,8caf6794,8caf6dc8",
-        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176:palette=1",
-        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176:palette=1",
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176:palette=1",
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176:palette=1",
+        "LoveShockers:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:426,0,712,180:mot=176",
+        "NoiseTanks:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:442,0,712,180:mot=176",
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:458,0,712,180:mot=176",
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:474,0,712,180:mot=176",
         "PatCar:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca08c78:8ca105e0,8ca10d70,8ca11c68,8ca12cc8,8ca13d28,8ca14ab8,8ca15848,8ca1635c,8ca16e70,8ca17a98,8ca186c0,8ca18868,8ca189e0,8ca19224,8ca19a68,8ca1a394:mot=999:material=1:texcap=128:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3",
         "Para:afs/ENEMY/013_paradat.bin:afs/ENEMY/012_paratxr.bin:506,0,712,180:rawat:8ca00000:8ca03898:8ca0a850,8ca0aee4,8ca0b048,8ca0b154,8ca0bc2c,8ca0c7a0,8ca0d2c4,8ca0e70c,8ca0ef24,8ca0f51c,8ca0fb14,8ca101a8,8ca107ec,8ca10cf8,8ca10dcc,8ca11460,8ca11534,8ca1191c,8ca11d04,8ca126a4,8ca128c8,8ca12f5c,8ca13948,8ca14640,8ca14ea8,8ca15a1c,8ca15f78,8ca164d4,8ca16e74,8ca1746c:mot=999",
         "Rocket:afs/ENEMY/015_rocketdat.bin:afs/ENEMY/014_rockettxr.bin:522,0,712,180:rawat:8ca00000:8ca04ad0:8ca0e544,8ca0e744,8ca0f574,8ca0fc08,8ca0fd6c,8ca10314,8ca1069c,8ca10d30,8ca11154,8ca1133c,8ca11808,8ca11a5c,8ca11f1c,8ca12e00,8ca13494,8ca13e34,8ca14820,8ca14b28,8ca15120,8ca154ac,8ca15f84:mot=999",
@@ -5115,184 +5117,217 @@
     },
     "recruitmouth00.jgc": {
       "specs": [
-        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:rawat:0:a990:bed40,c0408,c0b58:texbinding=3,0,194,104,0,0"
+        "Mew:afs/PLAYER/000_bisdat.bin:afs/PLAYER/001_bistxr.bin:330,0,760,180:rawat:0:a990:bed40,c0408,c0b58:lighting=2:texbinding=3,0,194,104,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 3,
-        "face-expression": 1
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth01.jgc": {
       "specs": [
-        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:rawat:0:b95c:bc7dc,bdea4,be5f4:texbinding=3,0,1a4,104,0,0"
+        "Garam:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:346,0,760,180:rawat:0:b95c:bc7dc,bdea4,be5f4:lighting=2:texbinding=3,0,1a4,104,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth02.jgc": {
       "specs": [
-        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:rawat:0:be68:c0304,c19cc,c211c:texbinding=3,0,1d4,114,0,0"
+        "Combo:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:362,0,760,180:rawat:0:be68:c0304,c19cc,c211c:lighting=2:texbinding=3,0,1d4,114,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth03.jgc": {
       "specs": [
-        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:rawat:0:9310:b68c8,b7f90,b86e0:texbinding=3,0,1e4,120,0,0"
+        "Tab:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:378,0,760,180:rawat:0:9310:b68c8,b7f90,b86e0:lighting=2:texbinding=3,0,1e4,120,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth04.jgc": {
       "specs": [
-        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:rawat:0:97b4:b897c,ba044,ba794:texbinding=3,0,1b4,104,0,0"
+        "Beat:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:394,0,760,180:rawat:0:97b4:b897c,ba044,ba794:lighting=2:texbinding=3,0,1b4,104,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth05.jgc": {
       "specs": [
-        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:rawat:0:7b44:b27f8,b2810,b2828:texbinding=3,0,17c,0,0,0"
+        "Goji:afs/PLAYER/010_gojidat.bin:afs/PLAYER/011_gojitxr.bin:410,0,760,180:rawat:0:7b44:b27f8,b2810,b2828:lighting=2:texbinding=3,0,17c,0,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth06.jgc": {
       "specs": [
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:a468:bcbac,be274,be9c4:texbinding=3,0,1e4,120,0,0:shadow=35"
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:a468:bcbac,be274,be9c4:lighting=2:texbinding=3,0,1e4,120,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 3,
-        "face-surface": 1
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth07.jgc": {
       "specs": [
-        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:rawat:0:b8e0:c02fc,c19c4,c2114:texbinding=3,0,1d4,114,0,0"
+        "Piranha:afs/PLAYER/014_natdat.bin:afs/PLAYER/015_nattxr.bin:442,0,760,180:rawat:0:b8e0:c02fc,c19c4,c2114:lighting=2:texbinding=3,0,1d4,114,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 3,
-        "face-expression": 1
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth08.jgc": {
       "specs": [
-        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:rawat:0:a0fc:ba49c,bbb64,bc2b4:texbinding=3,0,194,104,0,0"
+        "Cube:afs/PLAYER/018_plugdat.bin:afs/PLAYER/019_plugtxr.bin:458,0,760,180:rawat:0:a0fc:ba49c,bbb64,bc2b4:lighting=2:texbinding=3,0,194,104,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth09.jgc": {
       "specs": [
-        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:rawat:0:aa94:c2614,c3cdc,c442c:texbinding=3,0,16c,0,0,0"
+        "Pots:afs/PLAYER/020_potsdat.bin:afs/PLAYER/021_potstxr.bin:330,0,736,180:rawat:0:aa94:c2614,c3cdc,c442c:lighting=2:texbinding=3,0,16c,0,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 3
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth10.jgc": {
       "specs": [
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:abc8:be32c,bf9f4,c0144:texbinding=3,0,1b4,104,0,0:shadow=45"
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:abc8:be32c,bf9f4,c0144:lighting=2:texbinding=3,0,1b4,104,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 3,
-        "face-expression": 1
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "recruitmouth11.jgc": {
       "specs": [
-        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:rawat:0:1e04c:baad8,bc1a0,bc8f0:texbinding=3,0,314,2b4,0,0"
-      ],
-      "options": {
-        "toon": 1,
-        "motions": 3
-      }
-    },
-    "recruitmouth12.jgc": {
-      "specs": [
-        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:rawat:0:8d68:b3850,b4f18,b5668:texbinding=3,0,2b4,128,0,0"
-      ],
-      "options": {
-        "toon": 1,
-        "motions": 3
-      }
-    },
-    "recruitmouth13.jgc": {
-      "specs": [
-        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:rawat:0:d34:b6bac,b8274,b89c4:texbinding=3,0,2e4,ec,0,0"
-      ],
-      "options": {
-        "toon": 1,
-        "motions": 3
-      }
-    },
-    "recruitmouth14.jgc": {
-      "specs": [
-        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:rawat:0:a04c:b6800,b7ec8,b8618:texbinding=3,0,3d4,188,0,0"
-      ],
-      "options": {
-        "toon": 1,
-        "motions": 3
-      }
-    },
-    "recruitmouth15.jgc": {
-      "specs": [
-        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:rawat:0:8f08:bb84c,bcf14,bd664:texbinding=3,0,194,104,0,0"
+        "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:362,0,736,180:rawat:0:1e04c:baad8,bc1a0,bc8f0:lighting=2:texbinding=3,0,314,2b4,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 3,
-        "face-expression": 1
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "recruitmouth12.jgc": {
+      "specs": [
+        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:378,0,736,180:rawat:0:8d68:b3850,b4f18,b5668:lighting=2:texbinding=3,0,2b4,128,0,0"
+      ],
+      "options": {
+        "toon": 1,
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "recruitmouth13.jgc": {
+      "specs": [
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:394,0,736,180:rawat:0:d34:b6bac,b8274,b89c4:lighting=2:texbinding=3,0,2e4,ec,0,0"
+      ],
+      "options": {
+        "toon": 1,
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "recruitmouth14.jgc": {
+      "specs": [
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:410,0,736,180:rawat:0:a04c:b6800,b7ec8,b8618:lighting=2:texbinding=3,0,3d4,188,0,0"
+      ],
+      "options": {
+        "toon": 1,
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "recruitmouth15.jgc": {
+      "specs": [
+        "YoYo:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:426,0,736,180:rawat:0:8f08:bb84c,bcf14,bd664:lighting=2:texbinding=3,0,194,104,0,0"
+      ],
+      "options": {
+        "toon": 1,
+        "motions": 3,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "rival_wait1.jgc": {
       "specs": [
-        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d032c,8ca00000,2",
-        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d02a4,8ca00000,2",
-        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d02f4,8ca00000,2",
-        "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca190f4:8ca1d71c,8ca1e62c,8ca1f638:mot=3:texbinding=1,8c010000,0,8c1d0358,8ca00000,2"
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d032c,8ca00000,2",
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d02a4,8ca00000,2",
+        "Rival1:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca16974:8ca1d71c,8ca1e62c,8ca1f638:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d02f4,8ca00000,2",
+        "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:0,0,0,0:rawat:8ca00000:8ca190f4:8ca1d71c,8ca1e62c,8ca1f638:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0358,8ca00000,2"
       ],
       "options": {
-        "texmax": 256
+        "texmax": 256,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "rival_wait2.jgc": {
       "specs": [
-        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0438,8ca00000,2",
-        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d03d0,8ca00000,2",
-        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0410,8ca00000,2",
-        "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca163b0:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:texbinding=1,8c010000,0,8c1d0460,8ca00000,2"
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0438,8ca00000,2",
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d03d0,8ca00000,2",
+        "Rival2:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca13a30:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0410,8ca00000,2",
+        "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:0,0,0,0:rawat:8ca00000:8ca163b0:8ca1abd8,8ca1bae8,8ca1caf4:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0460,8ca00000,2"
       ],
       "options": {
-        "texmax": 256
+        "texmax": 256,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "rival_wait3.jgc": {
       "specs": [
-        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0550,8ca00000,2",
-        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d04d8,8ca00000,2",
-        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0528,8ca00000,2",
-        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca15bf0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:texbinding=1,8c010000,0,8c1d0578,8ca00000,2"
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0550,8ca00000,2",
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d04d8,8ca00000,2",
+        "Rival3:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca12ec0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0528,8ca00000,2",
+        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:0,0,0,0:rawat:8ca00000:8ca15bf0:8ca1a2a0,8ca1b2ac,8ca1c0e0:mot=3:lighting=2:texbinding=1,8c010000,0,8c1d0578,8ca00000,2"
       ],
       "options": {
-        "texmax": 256
+        "texmax": 256,
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "scene0092.jgc": {
@@ -5461,8 +5496,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar01.bin": {
@@ -5480,8 +5514,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar02.bin": {
@@ -5499,8 +5532,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar03.bin": {
@@ -5518,8 +5550,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar04.bin": {
@@ -5537,8 +5568,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar05.bin": {
@@ -5556,8 +5586,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar06.bin": {
@@ -5571,13 +5600,11 @@
     },
     "spraychar06.jgc": {
       "specs": [
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:14c60:23b24,24a5c,25384,25a7c,26b3c,287dc,28f0c,29684,29eb0,2a730,2c018,2da20,2ea2c,30394,3245c,3471c,34ef4,35720,35ed0,366d0,3871c,3a8e4,3ae90,3b480,3bc30,3c430,3e300,40338,41248,439a4,43e04,44054,448d4,44d34,45194,454d4,45910,45b54,46380,466c0,46afc,46d40,4756c,478ac,47ce8,47f2c,48758,48a98,48ed4,49118,49a40,4ae40,4b3f8,4c038,4c4c8,4c958,4cde8,4d278,4d708,4db98,4f710,50620,51530,52440,53350,54260,55218,561d0,570e0,57ff0,58f00,59e10,235ec,5ba10,49f30,4bba8,4364c,5d4f0,5fc9c,5ffdc,60eec,6122c,6213c,6272c,636e4,63a3c,63d94,695b4,6de3c,6e84c,6f25c,70658,710fc,72188,7338c,7429c,751ac,75b54,76564,767a8,769f8,76d38,77090,773d0,77728,780d0,78ae0,78d24,78f74,792b4,7960c,7994c,79ca4,7acb0,7bd70,7c814,7d3ac,7dec0,7e9e4,803ec,81df4,837fc,85204,86c0c,88614,8a01c,8b904,8c034,8de88,8e1c8,8e8f8,9074c,90a8c,911bc,93010,93350,93ac8,95a80,95dd8,96550,98508,98860,4e1cc,4e800,9986c,9a878,9b884,9c890,9d89c,9e8a8,9f8b4,a0160,a0a0c,a12b8,a1b64,a2b70,a3b7c,a4b88,a5b94,a6ba0,a7bac,a8bb8,a9464,a9d10,aa5bc,aae68,abe74,ace80,ae180,b00b0,b10bc,b2f10,b5838,ba840,bae74,bb4e4:texbinding=3,0,1e4,158,0,0:shadow=35"
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:14c60:23b24,24a5c,25384,25a7c,26b3c,287dc,28f0c,29684,29eb0,2a730,2c018,2da20,2ea2c,30394,3245c,3471c,34ef4,35720,35ed0,366d0,3871c,3a8e4,3ae90,3b480,3bc30,3c430,3e300,40338,41248,439a4,43e04,44054,448d4,44d34,45194,454d4,45910,45b54,46380,466c0,46afc,46d40,4756c,478ac,47ce8,47f2c,48758,48a98,48ed4,49118,49a40,4ae40,4b3f8,4c038,4c4c8,4c958,4cde8,4d278,4d708,4db98,4f710,50620,51530,52440,53350,54260,55218,561d0,570e0,57ff0,58f00,59e10,235ec,5ba10,49f30,4bba8,4364c,5d4f0,5fc9c,5ffdc,60eec,6122c,6213c,6272c,636e4,63a3c,63d94,695b4,6de3c,6e84c,6f25c,70658,710fc,72188,7338c,7429c,751ac,75b54,76564,767a8,769f8,76d38,77090,773d0,77728,780d0,78ae0,78d24,78f74,792b4,7960c,7994c,79ca4,7acb0,7bd70,7c814,7d3ac,7dec0,7e9e4,803ec,81df4,837fc,85204,86c0c,88614,8a01c,8b904,8c034,8de88,8e1c8,8e8f8,9074c,90a8c,911bc,93010,93350,93ac8,95a80,95dd8,96550,98508,98860,4e1cc,4e800,9986c,9a878,9b884,9c890,9d89c,9e8a8,9f8b4,a0160,a0a0c,a12b8,a1b64,a2b70,a3b7c,a4b88,a5b94,a6ba0,a7bac,a8bb8,a9464,a9d10,aa5bc,aae68,abe74,ace80,ae180,b00b0,b10bc,b2f10,b5838,ba840,bae74,bb4e4:texbinding=3,0,1e4,158,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1
+        "motions": 176
       }
     },
     "spraychar07.bin": {
@@ -5595,9 +5622,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1
+        "motions": 176
       }
     },
     "spraychar08.bin": {
@@ -5615,8 +5640,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar09.bin": {
@@ -5634,8 +5658,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar10.bin": {
@@ -5649,13 +5672,11 @@
     },
     "spraychar10.jgc": {
       "specs": [
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:15bb8:24dc4,25cfc,26624,26d1c,27ddc,29a7c,2a1ac,2a924,2b150,2b9d0,2d2b8,2ecc0,2fccc,31634,336fc,359bc,36194,369c0,37170,37970,399bc,3bb84,3c130,3c720,3ced0,3d6d0,3f5a0,415d8,424e8,44c44,450a4,452f4,45b74,45fd4,46434,46774,46bb0,46df4,47620,47960,47d9c,47fe0,4880c,48b4c,48f88,491cc,499f8,49d38,4a174,4a3b8,4ace0,4c0e0,4c698,4d2d8,4d768,4dbf8,4e088,4e518,4e9a8,4ee38,509b0,518c0,527d0,536e0,545f0,55500,564b8,57470,58380,59290,5a1a0,5b0b0,2488c,5ccb0,4b1d0,4ce48,448ec,5e790,60f3c,6127c,6218c,624cc,633dc,639cc,64984,64cdc,65034,6a854,6f0dc,6faec,704fc,718f8,7239c,73428,7462c,7553c,7644c,76df4,77804,77a48,77c98,77fd8,78330,78670,789c8,79370,79d80,79fc4,7a214,7a554,7a8ac,7abec,7af44,7bf50,7d010,7dab4,7e64c,7f160,7fc84,8168c,83094,84a9c,864a4,87eac,898b4,8b2bc,8ccc4,8d3f4,8f248,8f588,8fcb8,91b0c,91e4c,9257c,943d0,94710,94e88,96e40,97198,97910,998c8,99c20,4f46c,4faa0,9ac2c,9bc38,9cc44,9dc50,9ec5c,9fc68,a0c74,a1520,a1dcc,a2678,a2f24,a3f30,a4f3c,a5f48,a6f54,a7f60,a8f6c,a9f78,aa824,ab0d0,ab97c,ac228,ad234,ae240,af540,b1470,b247c,b42d0,b6bf8,bbfc0,bc5f4,bcc64:texbinding=3,0,1b4,138,0,0:shadow=45"
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:15bb8:24dc4,25cfc,26624,26d1c,27ddc,29a7c,2a1ac,2a924,2b150,2b9d0,2d2b8,2ecc0,2fccc,31634,336fc,359bc,36194,369c0,37170,37970,399bc,3bb84,3c130,3c720,3ced0,3d6d0,3f5a0,415d8,424e8,44c44,450a4,452f4,45b74,45fd4,46434,46774,46bb0,46df4,47620,47960,47d9c,47fe0,4880c,48b4c,48f88,491cc,499f8,49d38,4a174,4a3b8,4ace0,4c0e0,4c698,4d2d8,4d768,4dbf8,4e088,4e518,4e9a8,4ee38,509b0,518c0,527d0,536e0,545f0,55500,564b8,57470,58380,59290,5a1a0,5b0b0,2488c,5ccb0,4b1d0,4ce48,448ec,5e790,60f3c,6127c,6218c,624cc,633dc,639cc,64984,64cdc,65034,6a854,6f0dc,6faec,704fc,718f8,7239c,73428,7462c,7553c,7644c,76df4,77804,77a48,77c98,77fd8,78330,78670,789c8,79370,79d80,79fc4,7a214,7a554,7a8ac,7abec,7af44,7bf50,7d010,7dab4,7e64c,7f160,7fc84,8168c,83094,84a9c,864a4,87eac,898b4,8b2bc,8ccc4,8d3f4,8f248,8f588,8fcb8,91b0c,91e4c,9257c,943d0,94710,94e88,96e40,97198,97910,998c8,99c20,4f46c,4faa0,9ac2c,9bc38,9cc44,9dc50,9ec5c,9fc68,a0c74,a1520,a1dcc,a2678,a2f24,a3f30,a4f3c,a5f48,a6f54,a7f60,a8f6c,a9f78,aa824,ab0d0,ab97c,ac228,ad234,ae240,af540,b1470,b247c,b42d0,b6bf8,bbfc0,bc5f4,bcc64:texbinding=3,0,1b4,138,0,0"
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1
+        "motions": 176
       }
     },
     "spraychar11.bin": {
@@ -5673,8 +5694,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar12.bin": {
@@ -5692,8 +5712,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar13.bin": {
@@ -5711,8 +5730,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar14.bin": {
@@ -5730,8 +5748,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "spraychar15.bin": {
@@ -5749,8 +5766,7 @@
       ],
       "options": {
         "toon": 1,
-        "motions": 176,
-        "city-palette": 1
+        "motions": 176
       }
     },
     "sprayhud.jgc": {
@@ -5790,7 +5806,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5801,7 +5816,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5812,7 +5826,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5823,7 +5836,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5834,7 +5846,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5845,19 +5856,16 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
     "spraymesh06.jgc": {
       "specs": [
-        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:14c60:23b24,24a5c,25384,25a7c,26b3c,287dc,28f0c,29684,29eb0,2a730,2c018,2da20,2ea2c,30394,3245c,3471c,34ef4,35720,35ed0,366d0,3871c,3a8e4,3ae90,3b480,3bc30,3c430,3e300,40338,41248,439a4,43e04,44054,448d4,44d34,45194,454d4,45910,45b54,46380,466c0,46afc,46d40,4756c,478ac,47ce8,47f2c,48758,48a98,48ed4,49118,49a40,4ae40,4b3f8,4c038,4c4c8,4c958,4cde8,4d278,4d708,4db98,4f710,50620,51530,52440,53350,54260,55218,561d0,570e0,57ff0,58f00,59e10,235ec,5ba10,49f30,4bba8,4364c,5d4f0,5fc9c,5ffdc,60eec,6122c,6213c,6272c,636e4,63a3c,63d94,695b4,6de3c,6e84c,6f25c,70658,710fc,72188,7338c,7429c,751ac,75b54,76564,767a8,769f8,76d38,77090,773d0,77728,780d0,78ae0,78d24,78f74,792b4,7960c,7994c,79ca4,7acb0,7bd70,7c814,7d3ac,7dec0,7e9e4,803ec,81df4,837fc,85204,86c0c,88614,8a01c,8b904,8c034,8de88,8e1c8,8e8f8,9074c,90a8c,911bc,93010,93350,93ac8,95a80,95dd8,96550,98508,98860,4e1cc,4e800,9986c,9a878,9b884,9c890,9d89c,9e8a8,9f8b4,a0160,a0a0c,a12b8,a1b64,a2b70,a3b7c,a4b88,a5b94,a6ba0,a7bac,a8bb8,a9464,a9d10,aa5bc,aae68,abe74,ace80,ae180,b00b0,b10bc,b2f10,b5838,ba840,bae74,bb4e4:texbinding=3,0,1e4,158,0,0:shadow=35"
+        "Gum:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:426,0,760,180:rawat:0:14c60:23b24,24a5c,25384,25a7c,26b3c,287dc,28f0c,29684,29eb0,2a730,2c018,2da20,2ea2c,30394,3245c,3471c,34ef4,35720,35ed0,366d0,3871c,3a8e4,3ae90,3b480,3bc30,3c430,3e300,40338,41248,439a4,43e04,44054,448d4,44d34,45194,454d4,45910,45b54,46380,466c0,46afc,46d40,4756c,478ac,47ce8,47f2c,48758,48a98,48ed4,49118,49a40,4ae40,4b3f8,4c038,4c4c8,4c958,4cde8,4d278,4d708,4db98,4f710,50620,51530,52440,53350,54260,55218,561d0,570e0,57ff0,58f00,59e10,235ec,5ba10,49f30,4bba8,4364c,5d4f0,5fc9c,5ffdc,60eec,6122c,6213c,6272c,636e4,63a3c,63d94,695b4,6de3c,6e84c,6f25c,70658,710fc,72188,7338c,7429c,751ac,75b54,76564,767a8,769f8,76d38,77090,773d0,77728,780d0,78ae0,78d24,78f74,792b4,7960c,7994c,79ca4,7acb0,7bd70,7c814,7d3ac,7dec0,7e9e4,803ec,81df4,837fc,85204,86c0c,88614,8a01c,8b904,8c034,8de88,8e1c8,8e8f8,9074c,90a8c,911bc,93010,93350,93ac8,95a80,95dd8,96550,98508,98860,4e1cc,4e800,9986c,9a878,9b884,9c890,9d89c,9e8a8,9f8b4,a0160,a0a0c,a12b8,a1b64,a2b70,a3b7c,a4b88,a5b94,a6ba0,a7bac,a8bb8,a9464,a9d10,aa5bc,aae68,abe74,ace80,ae180,b00b0,b10bc,b2f10,b5838,ba840,bae74,bb4e4:texbinding=3,0,1e4,158,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1,
         "mesh-only": 1
       }
     },
@@ -5868,8 +5876,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1,
         "mesh-only": 1
       }
     },
@@ -5880,7 +5886,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5891,19 +5896,16 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
     "spraymesh10.jgc": {
       "specs": [
-        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:15bb8:24dc4,25cfc,26624,26d1c,27ddc,29a7c,2a1ac,2a924,2b150,2b9d0,2d2b8,2ecc0,2fccc,31634,336fc,359bc,36194,369c0,37170,37970,399bc,3bb84,3c130,3c720,3ced0,3d6d0,3f5a0,415d8,424e8,44c44,450a4,452f4,45b74,45fd4,46434,46774,46bb0,46df4,47620,47960,47d9c,47fe0,4880c,48b4c,48f88,491cc,499f8,49d38,4a174,4a3b8,4ace0,4c0e0,4c698,4d2d8,4d768,4dbf8,4e088,4e518,4e9a8,4ee38,509b0,518c0,527d0,536e0,545f0,55500,564b8,57470,58380,59290,5a1a0,5b0b0,2488c,5ccb0,4b1d0,4ce48,448ec,5e790,60f3c,6127c,6218c,624cc,633dc,639cc,64984,64cdc,65034,6a854,6f0dc,6faec,704fc,718f8,7239c,73428,7462c,7553c,7644c,76df4,77804,77a48,77c98,77fd8,78330,78670,789c8,79370,79d80,79fc4,7a214,7a554,7a8ac,7abec,7af44,7bf50,7d010,7dab4,7e64c,7f160,7fc84,8168c,83094,84a9c,864a4,87eac,898b4,8b2bc,8ccc4,8d3f4,8f248,8f588,8fcb8,91b0c,91e4c,9257c,943d0,94710,94e88,96e40,97198,97910,998c8,99c20,4f46c,4faa0,9ac2c,9bc38,9cc44,9dc50,9ec5c,9fc68,a0c74,a1520,a1dcc,a2678,a2f24,a3f30,a4f3c,a5f48,a6f54,a7f60,a8f6c,a9f78,aa824,ab0d0,ab97c,ac228,ad234,ae240,af540,b1470,b247c,b42d0,b6bf8,bbfc0,bc5f4,bcc64:texbinding=3,0,1b4,138,0,0:shadow=45"
+        "Slate:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:346,0,736,180:rawat:0:15bb8:24dc4,25cfc,26624,26d1c,27ddc,29a7c,2a1ac,2a924,2b150,2b9d0,2d2b8,2ecc0,2fccc,31634,336fc,359bc,36194,369c0,37170,37970,399bc,3bb84,3c130,3c720,3ced0,3d6d0,3f5a0,415d8,424e8,44c44,450a4,452f4,45b74,45fd4,46434,46774,46bb0,46df4,47620,47960,47d9c,47fe0,4880c,48b4c,48f88,491cc,499f8,49d38,4a174,4a3b8,4ace0,4c0e0,4c698,4d2d8,4d768,4dbf8,4e088,4e518,4e9a8,4ee38,509b0,518c0,527d0,536e0,545f0,55500,564b8,57470,58380,59290,5a1a0,5b0b0,2488c,5ccb0,4b1d0,4ce48,448ec,5e790,60f3c,6127c,6218c,624cc,633dc,639cc,64984,64cdc,65034,6a854,6f0dc,6faec,704fc,718f8,7239c,73428,7462c,7553c,7644c,76df4,77804,77a48,77c98,77fd8,78330,78670,789c8,79370,79d80,79fc4,7a214,7a554,7a8ac,7abec,7af44,7bf50,7d010,7dab4,7e64c,7f160,7fc84,8168c,83094,84a9c,864a4,87eac,898b4,8b2bc,8ccc4,8d3f4,8f248,8f588,8fcb8,91b0c,91e4c,9257c,943d0,94710,94e88,96e40,97198,97910,998c8,99c20,4f46c,4faa0,9ac2c,9bc38,9cc44,9dc50,9ec5c,9fc68,a0c74,a1520,a1dcc,a2678,a2f24,a3f30,a4f3c,a5f48,a6f54,a7f60,a8f6c,a9f78,aa824,ab0d0,ab97c,ac228,ad234,ae240,af540,b1470,b247c,b42d0,b6bf8,bbfc0,bc5f4,bcc64:texbinding=3,0,1b4,138,0,0"
       ],
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
-        "face-spray": 1,
         "mesh-only": 1
       }
     },
@@ -5914,7 +5916,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5925,7 +5926,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5936,7 +5936,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5947,7 +5946,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },
@@ -5958,7 +5956,6 @@
       "options": {
         "toon": 1,
         "motions": 176,
-        "city-palette": 1,
         "mesh-only": 1
       }
     },

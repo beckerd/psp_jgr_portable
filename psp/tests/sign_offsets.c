@@ -199,7 +199,7 @@ int main(int argc,char **argv)
     StageSignOffset invalid=*records;invalid.distance=NAN;
     StageSignSet bad_distance={key,1,&invalid};
     assert(stage_apply_surface_offsets(&s,&bad_distance,.25f)==-1 && !fences);
-    invalid.distance=2.5f;
+    invalid.distance=4.25f;
     assert(stage_apply_surface_offsets(&s,&bad_distance,.25f)==-1 && !fences);
     const StageSignOffset *last=records+count-1;
     unsigned short saved=s.batch[last->batch].n_idx;s.batch[last->batch].n_idx=1;

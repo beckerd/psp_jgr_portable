@@ -26,6 +26,7 @@ typedef struct Chars {
     int motion_sel;   /* motion index offset applied to every character */
     int drawn_tris;
     unsigned char *lighting_image;const PlayerLightVertex *lighting;
+    unsigned *lighting_offsets; /* sparse PLT1 batch offsets for a mission cast */
     const struct Chars *motion_owner; /* borrowed resident bank, never freed here */
     float *motion_radius; /* all native clips, root-local; NULL means pose first */
     unsigned *batch_owner_offsets,batch_owner_bytes; /* optional packed immutable bone membership */
@@ -409,6 +410,7 @@ void chars_hud_depth(float reciprocal_scale,float depth_shift);
 int chars_bind_material_texture(Chars *,unsigned texture);
 void chars_external_texture(const unsigned short *pixels,unsigned width,unsigned height);
 int chars_load_lighting(Chars *,const char *path);
+int chars_load_skater_lighting(Chars *,const char *path);
 void chars_free_lighting(Chars *);
 void chars_draw_one_xf_blend(Chars *c,int ci,const float *xf,int motion,float frame,
                            int motion2,float frame2,float weight,int overlay,float overlay_frame,float overlay_weight);

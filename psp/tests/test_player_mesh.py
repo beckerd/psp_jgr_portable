@@ -94,4 +94,10 @@ int main(void){
                 args.extend([bank/f'spraychar{model:02}.jgc', bank/f'spraychar{model:02}.bin'])
             result=subprocess.run(args,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            dedicated=[bank/'love_chase.jgc',bank/'garage_pending.jgc',*sorted(bank.glob('rival_wait*.jgc')),
+                       *sorted(bank.glob('eventplay*.jgc')),
+                       *sorted(bank.glob('recruitmouth*.jgc'))]
+            inline=subprocess.run([str(exe),'--inline',*dedicated],capture_output=True,text=True)
+            self.assertEqual(inline.returncode,0,inline.stdout+inline.stderr)
+            print(inline.stdout,end='')
             print(result.stdout,end='')

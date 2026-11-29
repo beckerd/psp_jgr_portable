@@ -68,6 +68,7 @@ int play_bank(const unsigned char *data,unsigned length,unsigned dat_length,unsi
  for(unsigned i=0;i<10;i++)if(!(sections[i]=tmpfile()))goto done;
  build=jgr_jgc_create((JgrDisc*)&input,sections,0);out=fopen(output,"wb");if(texture_path)pixels=fopen(texture_path,"rb");if(!build||!out||(texture_path&&!pixels))goto done;
  JgrJgcCharacter c;uint16_t map[512];memset(&c,0,sizeof c);jgr_model_options_default(&c.model);strcpy(c.name,"Test");c.motion_count=motions;
+ c.model.light=0; /* PLAY recipes preserve source colors for runtime lighting. */
  Input texture_input={data+dat_length,length-dat_length};
  if(jgr_jgc_resolve_play((JgrDisc*)&input,&dat,&tex,lod,0,map,&c)||jgr_jgc_add(build,&c)||jgr_jgc_finish(build,out,texture_path?texture:native_texture,texture_path?(void*)pixels:(void*)&texture_input))goto done;result=0;
 done:jgr_jgc_free(build);for(unsigned i=0;i<10;i++)if(sections[i])fclose(sections[i]);if(out)fclose(out);if(pixels)fclose(pixels);return result;}

@@ -53,7 +53,6 @@ class BakedLightInputTests(unittest.TestCase):
             self.assertIn('shibuya', light.PROFILES)
             self.assertNotIn('missing', light.PROFILES)
             self.assertEqual(list(light.PROFILES), ['shibuya'])
-            self.assertEqual(light.character_shadow_lift('synthetic.bin'), 0)
             read.assert_not_called()
             with self.assertRaises(FileNotFoundError):
                 light.PROFILES['shibuya']

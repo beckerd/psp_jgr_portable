@@ -186,6 +186,10 @@ for spec in args[1:]:
         if ot + play_variant + 4 <= len(t) and tu(ot + play_variant) != 0xffffffff:
             model_tex = tl.get(tu(ot + play_variant), [])
             if play_variant != 4 and tu(ot + play_variant): assert model_tex, 'missing original PLAY variant texture list'
+    if opts.get('keep-textures') == 'mapped':
+        if not raw_texmap or any(not 0 <= tex < ntex for tex in raw_texmap):
+            raise ValueError('Missing or invalid source texture mapping')
+        bld.used.update(tex0 + tex for tex in raw_texmap)
     # skeleton (tree order = motion channel order), bone-local meshes
     bone0 = len(bones); order = []; parent_of = {}; bms = {-1: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]}; vcache = {}
     stack = [(roots[LOD if not raw_mots is not None else 0] if raw_mots is None else roots[0], -1)]
@@ -255,7 +259,7 @@ if opts.get('keep-textures') == 'all':
     # Source texlist rotation (0ecaac) can select textures unused by the
     # bind-pose strips. Preserve the source PVR indices for that runtime.
     bld.used.update(range(len(tex_imgs)))
-elif 'keep-textures' in opts:
+elif 'keep-textures' in opts and opts['keep-textures'] != 'mapped':
     # Animated texlists may use just a small subset of a large stage bank.
     keep=[int(i) for i in opts['keep-textures'].split(',')]
     if any(i<0 or i>=len(tex_imgs) for i in keep):raise ValueError('retained texture outside source bank')
@@ -310,12 +314,10 @@ with open(out, "wb") as f:
         else: f.write(blob)
 print(f"wrote {out}: {os.path.getsize(out):,} bytes; chars {len(chars)} bones {len(bones)} batches {len(batches)} tris {bld.ni//3} tex {len(tex_recs)} motions {len(motions)} keys {len(keys):,} B")
 if 'lighting-sidecar' in opts:
-    # A separate, hash-bound original material/normal stream preserves every
-    # byte of the shared bank, including legacy city lighting and motion keys.
+    # Keep source materials and normals in a separate geometry-bound stream.
     assert bld.vertex_stride==28 and len(bld.light_records)==bld.nv*20
     digest=2166136261
-    # Exclude legacy baked colour. It does not identify a vertex/owner and
-    # depends on the old export's lighting option, which we do not replace.
+    # Color is independent of vertex identity and ownership.
     for offset,value in enumerate(bld.verts):
         if not 8<=offset%28<12:digest=((digest^value)*16777619)&0xffffffff
     with open(opts['lighting-sidecar'],'wb') as f:

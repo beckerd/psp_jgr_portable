@@ -1428,20 +1428,20 @@
     {
       "path": "chars.jgc",
       "bytes": 7348864,
-      "crc32": 2281639575,
-      "sha256": "8e50b0a00647b60547bc0af722a77edc412e23349a31e822eed4630b7b259c90"
+      "crc32": 36064869,
+      "sha256": "d7e5d7e3deba8c0d4627a114d08d5700280b896f817176e95d40e5bccf50f4e9"
     },
     {
       "path": "chars_compact.jgc",
       "bytes": 7349472,
-      "crc32": 3063610156,
-      "sha256": "bf8c0f255a83a430625661618ca6391b7a9ed3806d228c6910f63ad2a8dd381d"
+      "crc32": 4103685639,
+      "sha256": "1037b5b834acaf0805736a467d7f2ee35dce8ad0d9b2f824fafda9be0223f85a"
     },
     {
       "path": "chars_roster.bin",
       "bytes": 11035636,
-      "crc32": 3487202687,
-      "sha256": "dd92764ad29c66c937b2ce3d6bd08393fecddf3a2280090e0f1e00ac9b2dfb7b"
+      "crc32": 3748576922,
+      "sha256": "c7635eddcb968b043d9e1ee593d6f64d44a8469e3467d10900ee47f27f4addfc"
     },
     {
       "path": "cityshadowlod1.bin",
@@ -3533,9 +3533,9 @@
     },
     {
       "path": "love_chase.jgc",
-      "bytes": 222080,
-      "sha256": "de817aa1d4668140c20840485c5f1f06f588e07d13f3ecf9930554fde7a18715",
-      "crc32": 3590602140
+      "bytes": 229248,
+      "sha256": "a8d8191ccda230620e7fc2712bc84957b9ba1572887c9f030a0392d97e9090cd",
+      "crc32": 2320336969
     },
     {
       "path": "love_city.jgm",
@@ -5627,33 +5627,33 @@
     },
     {
       "path": "recruitmouth00.jgc",
-      "bytes": 34928,
-      "crc32": 4101054430,
-      "sha256": "d2c2c5e46a4e3add08f1d23250c56f4f0c87d408cca41cf2954ce506f9ea90ef"
+      "bytes": 36096,
+      "crc32": 4022444540,
+      "sha256": "4c966b3970ae86d4761e755f1af0afea13e1443cb0eb4d6e575d21630b211058"
     },
     {
       "path": "recruitmouth01.jgc",
-      "bytes": 56944,
-      "crc32": 407799419,
-      "sha256": "f0db87bfe3d7aa22cea318d511008fb339a56c90e6da3318ab8dfeb2d5c981d3"
+      "bytes": 59648,
+      "crc32": 1776154197,
+      "sha256": "93e77901a349d160b930e73c2e027eacd009d452a5ec3243203f23fb67de7e9e"
     },
     {
       "path": "recruitmouth02.jgc",
-      "bytes": 53008,
-      "crc32": 1283871349,
-      "sha256": "12b4a7cab6fa7981a4cf60cac01380ad7172d1596e1fab238a4cb95cd5a245d6"
+      "bytes": 54448,
+      "crc32": 1331314948,
+      "sha256": "352965b711c34123aa824ba352584e7a22b65bd41073852e2b7b67d3724f4f65"
     },
     {
       "path": "recruitmouth03.jgc",
-      "bytes": 49936,
-      "crc32": 3255646849,
-      "sha256": "6515181697e3f50b5812ce2b7327d9968469fbc89c3ce863d138bfc4749b80ae"
+      "bytes": 50304,
+      "crc32": 3896533470,
+      "sha256": "1e9e6380da366961f2641d7cc3199857fd3aebda987b1a7a14510aa5d1235441"
     },
     {
       "path": "recruitmouth04.jgc",
-      "bytes": 34064,
-      "crc32": 3153002460,
-      "sha256": "9d9de008eabaea968925317e0e3c4e8db1f0be056a2603893d696dd7d4f35393"
+      "bytes": 34944,
+      "crc32": 1536478982,
+      "sha256": "3cd5b9bfac4d79cca56ca126d3115d9a7bc7c23cedea1051645f865618a90a57"
     },
     {
       "path": "recruitmouth05.jgc",
@@ -5663,21 +5663,21 @@
     },
     {
       "path": "recruitmouth06.jgc",
-      "bytes": 33904,
-      "crc32": 2973353117,
-      "sha256": "4681166fc54b2e3d8a2c230e372ddd27e6c600321c718eb36b606e2dd0f182c5"
+      "bytes": 34736,
+      "crc32": 494462157,
+      "sha256": "3bf9a437abb8409ae427d831ac0cbbf5bb1021f46866fde019be2c71296cad76"
     },
     {
       "path": "recruitmouth07.jgc",
-      "bytes": 53760,
-      "crc32": 753515567,
-      "sha256": "52d8ab797cc3f002c5c311c7c20f6aeb45bd327958e9100170b0aa4464cea8d8"
+      "bytes": 55440,
+      "crc32": 1584010495,
+      "sha256": "3b82fc117179a2631213517a0b0af1ae1484fab5d3c84d33ff25f16ccd08afd4"
     },
     {
       "path": "recruitmouth08.jgc",
-      "bytes": 54944,
-      "crc32": 2413448645,
-      "sha256": "ba16acad5fd0880014e35f904acce5fd2c6d878130e922a81427db723593571b"
+      "bytes": 57040,
+      "crc32": 4153136385,
+      "sha256": "0779550106832fd49041981b181e58afaa133ce16df38c4f614078be02e692d4"
     },
     {
       "path": "recruitmouth09.jgc",
@@ -5687,39 +5687,39 @@
     },
     {
       "path": "recruitmouth10.jgc",
-      "bytes": 54912,
-      "crc32": 2733372232,
-      "sha256": "7f2c6959f7e8a118ec10f9e37841d1f5c5c35ca17c94733feffb431b8c4dd10b"
+      "bytes": 56944,
+      "crc32": 2436231464,
+      "sha256": "5aa8e148c0aa9f42a347f2e3f0b7256e1b792cab9c0aa9de2572afefd0ee1af8"
     },
     {
       "path": "recruitmouth11.jgc",
-      "bytes": 52752,
-      "crc32": 1397406952,
-      "sha256": "1b68ad09ec1da3a3908dc711daf3f2aa831041dc021af34fcfb5d545823e25e2"
+      "bytes": 54064,
+      "crc32": 1063936776,
+      "sha256": "61b2a57984547c83fa34c54099946fc7a41bfd2fd09e5c3f38868d910f5ed4d6"
     },
     {
       "path": "recruitmouth12.jgc",
-      "bytes": 35760,
-      "crc32": 2772727379,
-      "sha256": "08419948cf6962fc5d5098e418d29eaa842592ce91daed1ecf2f24dad3d7d3b5"
+      "bytes": 37200,
+      "crc32": 1909596773,
+      "sha256": "6a64e562693b341d289fcdd84d261ed0bdecd6769d20c58e33dcc7fcf170e99d"
     },
     {
       "path": "recruitmouth13.jgc",
-      "bytes": 51584,
-      "crc32": 922182653,
-      "sha256": "d1aa2185d13a4df256d9da4d57c4e0f4eb2c7685fe3aa6a5c5059809b4aac0f5"
+      "bytes": 52512,
+      "crc32": 735734634,
+      "sha256": "99979c8918a62c600fbb83d3429880e6c13338747fae6ff6639158d9f68c6a91"
     },
     {
       "path": "recruitmouth14.jgc",
-      "bytes": 32656,
-      "crc32": 997129851,
-      "sha256": "06611160670a16bf05182dfaadcbaef95daa175c9ed60283d6652f0c5fbc8037"
+      "bytes": 33088,
+      "crc32": 3295817700,
+      "sha256": "dd68684fa49b7c6fd2fa6ffee6494389df67db841aa1398d73d2dbb52650e0bb"
     },
     {
       "path": "recruitmouth15.jgc",
-      "bytes": 52480,
-      "crc32": 1373394086,
-      "sha256": "309eb0a392dc4c53030292917d305321fc82197293dd624030bdcb0563329c1c"
+      "bytes": 53600,
+      "crc32": 584026254,
+      "sha256": "8de23e844de2344d29c715050b492e43e0584dfacfef459a5f9fb78a7913d7cf"
     },
     {
       "path": "resultcam00.bin",
@@ -5818,28 +5818,28 @@
       "crc32": 3861535387
     },
     {
-      "path": "rival_wait1.jgc",
-      "bytes": 421344,
-      "sha256": "9a09fc539d609fb53566795efe19dd6ae375bec0afe573a0473240f114e3f717",
-      "crc32": 3856594065
-    },
-    {
-      "path": "rival_wait2.jgc",
-      "bytes": 401616,
-      "sha256": "7aeb2fdd35b320257366ac07839c510d9691b3f3bb764207a504bedb38b0bd57",
-      "crc32": 2830766370
-    },
-    {
-      "path": "rival_wait3.jgc",
-      "bytes": 474864,
-      "sha256": "f9b87834f43325c35c115245de35d3cf57d02cefcd6e9a44faa6b657b46d18cc",
-      "crc32": 1207632701
-    },
-    {
       "path": "rival_priority.bin",
       "bytes": 80,
       "sha256": "5ff175681943a4c735725d1f79d29379133bf8ee95bc03352e05177a6dd90f12",
       "crc32": 2022580715
+    },
+    {
+      "path": "rival_wait1.jgc",
+      "bytes": 484608,
+      "sha256": "85194fdc3193cf3b26bce9e87002a05b237629af18dda2c1976374266f641610",
+      "crc32": 2137589088
+    },
+    {
+      "path": "rival_wait2.jgc",
+      "bytes": 460416,
+      "sha256": "3520c60092b71d77987a58f4b036d9f9fa820409a76ac83bed6357f8801b88d3",
+      "crc32": 3202467991
+    },
+    {
+      "path": "rival_wait3.jgc",
+      "bytes": 536272,
+      "sha256": "6415d154698e232d54535658fe3b59d8db1c137445b0c59a3b4de95818bc2403",
+      "crc32": 2890412902
     },
     {
       "path": "rivaltag0.bin",
@@ -9654,6 +9654,12 @@
       "crc32": 2403744161
     },
     {
+      "path": "skaterlights.bin",
+      "bytes": 2288,
+      "sha256": "cb25c5fbe2313228228ae204ac49190b384c424672a6c0dfb24dfdd964433f4e",
+      "crc32": 2829260462
+    },
+    {
       "path": "skatetrails.bin",
       "bytes": 131088,
       "sha256": "7b12f1492d391156be04c0977914c15e86d6e9b724d6bd2e0aaebaa2a5c9d1b7",
@@ -10568,8 +10574,8 @@
     {
       "path": "spraychar00.jgc",
       "bytes": 725440,
-      "crc32": 931951,
-      "sha256": "da05a0df42cead6e3f3dcfd20778b74a2f2eb3660a23b05e3e2d8f7a199a3c44"
+      "crc32": 2183186954,
+      "sha256": "41d9e28ba4b5cd04e6cd1338398c0b9c660b12b17a66ccdb32841d7baaeef446"
     },
     {
       "path": "spraychar01.bin",
@@ -10580,8 +10586,8 @@
     {
       "path": "spraychar01.jgc",
       "bytes": 718352,
-      "crc32": 2154137844,
-      "sha256": "f0362e0eb61ee709ae59098109bcc365ff56a6ce12aabf691192288f4b5166b9"
+      "crc32": 28959647,
+      "sha256": "d59c672e37b18760bfc3b991e8bf0eabaa2d7e2f007a299babbe31a020d1e52e"
     },
     {
       "path": "spraychar02.bin",
@@ -10592,8 +10598,8 @@
     {
       "path": "spraychar02.jgc",
       "bytes": 722448,
-      "crc32": 1985601395,
-      "sha256": "cb4df3ae432a2fa6ce8dcee91b7c6b3b15267097a1d31b03504ee82355d7582b"
+      "crc32": 385087594,
+      "sha256": "0266d6995395d63f9ed1bf038e829bfcf9e2f99ce78615ce3e6d554172cbc2fc"
     },
     {
       "path": "spraychar03.bin",
@@ -10604,8 +10610,8 @@
     {
       "path": "spraychar03.jgc",
       "bytes": 708176,
-      "crc32": 2903455809,
-      "sha256": "f40c24d5a8b6e111b3a6ef4699a584531971c1db8db4ed0b8d1010bc4747cbfe"
+      "crc32": 3837525303,
+      "sha256": "a5d2e69e8e52ba264dcfd18b436677661936b748444f37ad07242e938ded400c"
     },
     {
       "path": "spraychar04.bin",
@@ -10616,8 +10622,8 @@
     {
       "path": "spraychar04.jgc",
       "bytes": 710592,
-      "crc32": 3974227529,
-      "sha256": "c9b022e540c35a387209c258b1c90ce1caee4c90fea4439ff798412fa2763975"
+      "crc32": 3504559354,
+      "sha256": "9fb651c537f94c32c70eb3fa44da1355b24c14a520b70a766c23cfbe18caaa36"
     },
     {
       "path": "spraychar05.bin",
@@ -10628,8 +10634,8 @@
     {
       "path": "spraychar05.jgc",
       "bytes": 699664,
-      "crc32": 1071015029,
-      "sha256": "cdfc6c2d20ca5a2726aac74d314430001154bfb241e6cd2796d8e34c96479f9f"
+      "crc32": 472814593,
+      "sha256": "4ecdb6f2176fc6a27d7a5110af3b7f4343cda8b449410b6c2c10b8b6aeaa5d4b"
     },
     {
       "path": "spraychar06.bin",
@@ -10640,8 +10646,8 @@
     {
       "path": "spraychar06.jgc",
       "bytes": 722816,
-      "crc32": 2815403188,
-      "sha256": "188488102dd01af6681e1a15a385bf9e814c4dd1c4b58e4580cdedd6e5b337d8"
+      "crc32": 4106561889,
+      "sha256": "4e925f6c80c8b84df016f89cc773c110bb23597fb70204bc00309301c218c4ea"
     },
     {
       "path": "spraychar07.bin",
@@ -10652,8 +10658,8 @@
     {
       "path": "spraychar07.jgc",
       "bytes": 729248,
-      "crc32": 1932211860,
-      "sha256": "d7faef4f0290dc2ee88db84c69ae7206b0f046ed2714d5a11fd3f1d4c4015a6e"
+      "crc32": 2607058553,
+      "sha256": "6ebc50041ef9cf6bd70be4cd16c00cd9230b3a4e0c20b868a1a4ec6b0738d7d1"
     },
     {
       "path": "spraychar08.bin",
@@ -10664,8 +10670,8 @@
     {
       "path": "spraychar08.jgc",
       "bytes": 706256,
-      "crc32": 2769909772,
-      "sha256": "b6958bc41fcb4f64bb6c8c7b36eb2c2b8b52a7283ec31c1d16ad8e082378ed97"
+      "crc32": 3390201280,
+      "sha256": "c1af53a8eea3181fd06922969162c78e876bbd375b691ca2f85d3778900fdef1"
     },
     {
       "path": "spraychar09.bin",
@@ -10676,8 +10682,8 @@
     {
       "path": "spraychar09.jgc",
       "bytes": 732112,
-      "crc32": 3317976931,
-      "sha256": "5b3820979ca577a5cbe18daabac20c9da734263feecb17a058218b4a536e83e3"
+      "crc32": 2250674552,
+      "sha256": "e2b71aa68b643dea27cbab71a95d136617a8939a55b0981a3ce3b34043b6f101"
     },
     {
       "path": "spraychar10.bin",
@@ -10688,8 +10694,8 @@
     {
       "path": "spraychar10.jgc",
       "bytes": 728800,
-      "crc32": 1449207216,
-      "sha256": "3fdad4ebcabfe0b7ae2af68e342078d688cadc0ca59ee0805b0832d5396bed94"
+      "crc32": 462655765,
+      "sha256": "ec6a8327379589a7ff8a992f471c724d0e1b41aa1f81853a34999872deaff43b"
     },
     {
       "path": "spraychar11.bin",
@@ -10700,8 +10706,8 @@
     {
       "path": "spraychar11.jgc",
       "bytes": 734672,
-      "crc32": 1206639678,
-      "sha256": "3f956599d025c12f69d47aae62baef697b4dac30c91aeb3b1b9a2660553ac4a3"
+      "crc32": 142179873,
+      "sha256": "a26fc1c1eb61357e3b2efae36b94547fbb360050f96ccba4d7af880b1f634b2d"
     },
     {
       "path": "spraychar12.bin",
@@ -10712,8 +10718,8 @@
     {
       "path": "spraychar12.jgc",
       "bytes": 707184,
-      "crc32": 2975248312,
-      "sha256": "b1943fa2ac16db289e37128fa069f7d65fe3442824983a55b688aff30e39e0bc"
+      "crc32": 2775959295,
+      "sha256": "35491f264abe2540da193e82cebfe1f2a32483d0d9001daa74f323c056737dfd"
     },
     {
       "path": "spraychar13.bin",
@@ -10724,8 +10730,8 @@
     {
       "path": "spraychar13.jgc",
       "bytes": 713264,
-      "crc32": 1456447641,
-      "sha256": "7ce9e493e02d47a5fe1aa4e216edaa8df7855bf82f3d47c97fd4a074be7003c5"
+      "crc32": 892904626,
+      "sha256": "a0779f28879efc1db51d14601645af1d5137eed6c3879d1130986701f428dfee"
     },
     {
       "path": "spraychar14.bin",
@@ -10736,8 +10742,8 @@
     {
       "path": "spraychar14.jgc",
       "bytes": 718304,
-      "crc32": 1813995474,
-      "sha256": "74be8cd169e8974b3d2d912b4eba382fd0622c70ed51d43006ea574bfaa9a3d4"
+      "crc32": 794340476,
+      "sha256": "07bce566a6cc4e93d8cf35537791cd9b7ce68ab8b37b130504393bc239b08824"
     },
     {
       "path": "spraychar15.bin",
@@ -10748,8 +10754,8 @@
     {
       "path": "spraychar15.jgc",
       "bytes": 710432,
-      "crc32": 487796419,
-      "sha256": "8b85b7fa9cd44a5527c4aee2c09e6f36067dfe6c8168608ce6c92171d4402293"
+      "crc32": 3269794356,
+      "sha256": "a98ca2049d1dcf82d0dacf344d606ef3c2eef995e7c2bb285f005ed5fe1236cd"
     },
     {
       "path": "spraydigits.bin",
@@ -10766,98 +10772,98 @@
     {
       "path": "spraymesh00.jgc",
       "bytes": 81520,
-      "crc32": 4218144849,
-      "sha256": "22e329766f1270448e57af77e65cdb24ee5cdf4c505047be59d7ceddcf419b94"
+      "crc32": 3725401629,
+      "sha256": "abb113d4bd9a726d3841b933565c7fc5ce8e3656035f5e8d990718e431626197"
     },
     {
       "path": "spraymesh01.jgc",
       "bytes": 85936,
-      "crc32": 34676946,
-      "sha256": "86a4f7a4734dc433197e5cf339ff5ddd6103735b4f1977878635631f704099e3"
+      "crc32": 1440928606,
+      "sha256": "5e7b5cced320816ae08a7bd7b12e2c55a51737755f42bc211d7ac6e8abd14a3b"
     },
     {
       "path": "spraymesh02.jgc",
       "bytes": 84992,
-      "crc32": 989559036,
-      "sha256": "2359033fd24adfbc45fd4072d117eb7aa7f1f2639a990ac7da45cd3d91b6b355"
+      "crc32": 3792852628,
+      "sha256": "0dd90528a66567129d7d117e78fe0bfd95aeb42b464c0bd00bd48bd16b5e19e4"
     },
     {
       "path": "spraymesh03.jgc",
       "bytes": 74960,
-      "crc32": 3059490288,
-      "sha256": "18e5315c3858c192ed338cca316e7cbc1cd434e22e4ef36c6a8c6300e5bdc4e8"
+      "crc32": 1069765696,
+      "sha256": "440ac0d8f5c0d7375ca72fad58d75ba542a4e9cbb8acd55cdf9b0f0a49a230c2"
     },
     {
       "path": "spraymesh04.jgc",
       "bytes": 78160,
-      "crc32": 602740828,
-      "sha256": "34fdd23f04ccd2b0e020a2b153f2306e3270108c8dc1e94169a00ef949b8be48"
+      "crc32": 1060708838,
+      "sha256": "281b577c6b5261ee756e9d5835e3b7221283ba90d6f8560c815f6e1cb81bb67d"
     },
     {
       "path": "spraymesh05.jgc",
       "bytes": 72432,
-      "crc32": 2839107890,
-      "sha256": "b1c39a5d80d2f31f9fa73c6a3027992dfd2d0bedc5090c90cf306e5731014fd6"
+      "crc32": 307894908,
+      "sha256": "d91d32f1d085f6538573c2383d5246632d4145b327a3b2d0d9d47d7a428abb89"
     },
     {
       "path": "spraymesh06.jgc",
       "bytes": 79280,
-      "crc32": 2382929020,
-      "sha256": "5e662029f7b7031c4eb8e2e53ce934d7a393a342034eea537882ed001b0d5c7e"
+      "crc32": 4294580066,
+      "sha256": "cf24688df2208b319cb3a379327c15d3fce0caea74b2faf3a2ab1f2e6f95ca06"
     },
     {
       "path": "spraymesh07.jgc",
       "bytes": 82176,
-      "crc32": 1833291591,
-      "sha256": "34af8dad70cccf9404ac8c2976e90ec7d08385fd97cecbc6543921b0ce5af212"
+      "crc32": 2437730644,
+      "sha256": "11a66af84f26a106fc7c94413f779284ab23e80c1016256b0e9672bd0d0758da"
     },
     {
       "path": "spraymesh08.jgc",
       "bytes": 79312,
-      "crc32": 1253588555,
-      "sha256": "69b877105debff02b57ce71efef7063e304afa957b15e105c6eca43e6c6c707f"
+      "crc32": 1784809476,
+      "sha256": "137354d9d8a6c79245f3b389230c43491bba34f0dc8d57aed813adb5b446b479"
     },
     {
       "path": "spraymesh09.jgc",
       "bytes": 93968,
-      "crc32": 2048983293,
-      "sha256": "6b3b3b2f1bbad6632cef01a128a99e0cee2cc8ab5f98be13c02849ba88e369b9"
+      "crc32": 2484093704,
+      "sha256": "0bb0469013eacee2906427996abb65afce9c80bef898122ff5def9212aa25611"
     },
     {
       "path": "spraymesh10.jgc",
       "bytes": 84304,
-      "crc32": 1480442924,
-      "sha256": "588203ab83c10dabda67b040cb8127c87797a206b9e56e1aae88457c139e742a"
+      "crc32": 233276168,
+      "sha256": "e475ad36ca91a54fc8b7000d1eae5f1160f1bba482c6a5f7a77fc237384a52b6"
     },
     {
       "path": "spraymesh11.jgc",
       "bytes": 84704,
-      "crc32": 3534838832,
-      "sha256": "13abeb5bcab05d20ddfc6606034d365dcc26c1f8489315d035722c52279b1a98"
+      "crc32": 3558213674,
+      "sha256": "8a0c33f6e652781d103fa4e49833dd9795b22e1d4ac2da441f8b32f373405e6f"
     },
     {
       "path": "spraymesh12.jgc",
       "bytes": 78016,
-      "crc32": 1238099737,
-      "sha256": "4a36bb231f03607ebfc3f1f11676132e7fe109f9fe8c788ac6a8025821470498"
+      "crc32": 134677651,
+      "sha256": "7a75cacbaa305bf18c541fa8bd7e0e29ee5b2ff347e0d45f6fef95942e055657"
     },
     {
       "path": "spraymesh13.jgc",
       "bytes": 76416,
-      "crc32": 298456186,
-      "sha256": "84b029ea60341d9054de21d59e9c52bfc0d9d1edb60bf1c5b2bc5340826ba5d7"
+      "crc32": 2038998470,
+      "sha256": "3ee2449f367fdbd6a297b58dddb3c5edfb0a0fe6e247b818079bed40a9914319"
     },
     {
       "path": "spraymesh14.jgc",
       "bytes": 81456,
-      "crc32": 3516976304,
-      "sha256": "94505f7c585f736c0d9b5eab74ae8969c065ae80a19fc4f53d58d076650cd34a"
+      "crc32": 4027618855,
+      "sha256": "941bf9ad9eb33dcbfb27732d76a9e806602d507efe2f8bf9dd6bfac7c46e5648"
     },
     {
       "path": "spraymesh15.jgc",
       "bytes": 71728,
-      "crc32": 1048522803,
-      "sha256": "782786681a8b4886ecbbdf76bb21aec3fa29a4139b532c89004495d26647777c"
+      "crc32": 3751824166,
+      "sha256": "79f4bdcc30259425af5e6d32fc938cb303aa1d2bd5464d522e70ed061150a340"
     },
     {
       "path": "staff00.bin",

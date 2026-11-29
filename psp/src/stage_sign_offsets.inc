@@ -8,7 +8,7 @@
 #include "stage_sign_offsets.h"
 typedef struct {
     unsigned short object,batch,index,vertex,alias,flags;
-    float distance; /* zero uses the set's default; detached signs may need more */
+    float distance; /* zero uses the set's default */
 } StageSignOffset;
 typedef struct {
     unsigned key,count;
@@ -137,7 +137,7 @@ static int stage_apply_surface_offsets(Stage *s,const StageSignSet *set,float of
        the same authored vertex range, but may have separate paged storage. */
     for(unsigned i=0;i<count;i++) {
         const StageSignOffset *r=records+i;
-        if(!isfinite(r->distance) || r->distance<0.f || r->distance>2.25f)return -1;
+        if(!isfinite(r->distance) || r->distance<0.f || r->distance>4.f)return -1;
         if(r->object>=s->h->n_obj || r->batch>=s->h->n_batch)return -1;
         const JgsObj *o=s->obj+r->object;const JgsBatch *b=s->batch+r->batch;
         /* Exact flags are certified with each bank; no material is changed. */

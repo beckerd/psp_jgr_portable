@@ -23,7 +23,7 @@ def city_surfaces(path, selection, offset):
         raise ValueError(f'{path}: unsupported geometry fingerprint')
     shadow_sets, shadow_offset = shadow_selections()
     detached = next((rows for bank, rows in detached_selections().values() if bank == key), [])
-    passes = ([(r, offset) for r in records],
+    passes = ([(r[:6], r[6] or offset) for r in records],
               [(r, shadow_offset) for r in shadow_sets.get(key, [])],
               [(r[:6], r[6]) for r in detached])
     # Shared near/far vertices move once in each production load pass.

@@ -1,3 +1,4 @@
+#include "charanim_scope.h"
 #include "sceneplay.h"
 #include "font.h"
 #include "gfx.h"
@@ -129,7 +130,10 @@ static int begin(ScenePlay *p,int id,int character,int preload,int final_route,i
             if(load_mouth(&p->mouth,other)){sceneplay_free(p);return -31;}p->mouth_loaded=1;
             if(id==62) {
                 char path[80];snprintf(path,sizeof path,"spraymesh%02u.jgc",skater_models[other]);
-                if(scene_load_bank(&p->alternate,path)){sceneplay_free(p);return -34;}p->alternate_loaded=1;
+                if(scene_load_bank(&p->alternate,path)){sceneplay_free(p);return -34;}
+                snprintf(path,sizeof path,"spraychar%02u.bin",skater_models[other]);
+                if(chars_load_lighting(&p->alternate,path)){sceneplay_free(p);return -34;}
+                p->alternate_loaded=1;
             }
             if(scene_has_command(&p->vm,0x4d)) {
                 if(audio_load_recruit_cues(other,recruit_cues)){sceneplay_free(p);return -32;}p->recruit_audio_loaded=1;p->recruit_voice_ref=-1;
@@ -400,9 +404,11 @@ void sceneplay_draw(ScenePlay *p,Chars *skaters)
         int model=skater_models[r->character];
         player_scene_matrix(a->pos,a->angle,a->scale,m);
         if(!scene_event_skater_pose(s,a,skaters,model,poses) || !scene_mouth_matrix(skaters,model,poses,m,mouth,player_fsca_sin)){s->error=1;return;}
+        CharSkaterScope shading=chars_skater_begin(a);
         if(a->variant && p->alternate_loaded)chars_draw_one_pose(&p->alternate,0,m,poses,-1,0,0);
         else chars_draw_one_pose(skaters,model,m,poses,-1,0,0);
         chars_draw_one_xf(&p->mouth,0,mouth,r->companion_mode,r->companion_frame);
+        chars_skater_end(shading);
     }
     SceneActor *a=&s->player;if(!a->active||!skaters)return;
     /* Match the identity used to load this EVENT's primary voice/mouth.
@@ -412,13 +418,17 @@ void sceneplay_draw(ScenePlay *p,Chars *skaters)
     if(p->player_mouth_loaded) {
         CharPose poses[64];float mouth[16];
         if(!scene_event_skater_pose(s,a,skaters,model,poses) || !scene_mouth_matrix(skaters,model,poses,m,mouth,player_fsca_sin)){s->error=1;return;}
+        CharSkaterScope shading=chars_skater_begin(a);
         chars_draw_one_pose(skaters,model,m,poses,-1,0,0);
         chars_draw_one_xf(&p->player_mouth,0,mouth,s->player_mouth_mode,s->player_mouth_frame);
+        chars_skater_end(shading);
         return;
     }
+    CharSkaterScope shading=chars_skater_begin(a);
     if(a->mode==3&&a->blend>0)
         chars_draw_one_xf_blend(skaters,model,m,a->old_motion,a->old_frame,a->motion,0.f,a->frame/a->blend,-1,0.f,0.f);
     else chars_draw_one_xf(skaters,model,m,a->motion,a->frame);
+    chars_skater_end(shading);
 }
 static void draw_glyphs(const SceneGlyph *glyph,unsigned count)
 {

@@ -1,4 +1,4 @@
-/* Grind Square PLAY lighting. Both palette copies have identical skinned
+/* PLAY lighting. Both palette copies have identical skinned
    positions and UVs. On opaque bodies, vertex alpha carries signed light
    to the GE alpha test. A face crossing the boundary uses both copies. */
 #if CHAR_GE_SKINNING
@@ -10,15 +10,36 @@ typedef struct {
 } GrindBodyGeometry;
 
 static unsigned grind_body_failed_frame;
+/* The GE accepts eight bone slots. The remaining bits of the CPU owner byte
+   record source-normal validity and the last sampled lighting side. */
+enum { BODY_BONE_MASK=7, BODY_NO_NORMAL=8, BODY_BRIGHT=128 };
+
+/* Both representations carry the original material, node-local normal and
+   normal-valid bit. Compact PLAY banks keep this stream separate; dedicated
+   rival and expression meshes carry it directly in each JGC3 vertex. */
+typedef struct {
+    const unsigned char *normal,*material,*valid;
+    unsigned stride;
+} BodyLightStream;
+static BodyLightStream body_light_stream(const Chars *c,const JgcBatch *b,const PlayerLightVertex *v)
+{
+    if(v)return (BodyLightStream){(const unsigned char *)v->normal,(const unsigned char *)&v->material,
+        (const unsigned char *)&v->flags+1,sizeof *v};
+    const SkinVert *src=(const SkinVert *)chars_batch_vertices(c,b);
+    return (BodyLightStream){(const unsigned char *)src+28,(const unsigned char *)&src->color,
+        (const unsigned char *)&src->pad,40};
+}
+static unsigned body_material(BodyLightStream s,unsigned i)
+{return *(const unsigned *)(s.material+i*s.stride);}
+
 
 static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
-    const JgcBatch *b, const CharLight *light)
+    const JgcBatch *b, const CharLight *light,BodyLightStream lighting)
 {
     unsigned char map[CHAR_RENDER_MAX_BONES];
     const unsigned char *source=chars_batch_vertices(c,b);
     GePacket packet={.bank=c,.batch=b,.flags=GE_PACKET_GRIND_BODY,
         .nbones=ch->nbones,.light_actor=grind_body_actor};
-    const PlayerLightVertex *lighting=c->lighting+b->vert_off;
     /* Transparent textures and vertex alpha need their original alpha test.
        They can still use GE skinning and one palette choice per face. */
     int use_alpha_edge=!(b->flags&1) && ((b->flags&4) ||
@@ -26,7 +47,7 @@ static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
     memset(map,255,sizeof map);
     for(unsigned i=0;i<b->n_vert;i++) {
         const SkinVert *v=(const SkinVert *)(source+i*c->vert_stride);
-        if((lighting[i].material>>24)!=255)use_alpha_edge=0;
+        if((body_material(lighting,i)>>24)!=255)use_alpha_edge=0;
         unsigned bone=v->bone<ch->nbones ? v->bone:0;
         if(map[bone]!=255)continue;
         if(packet.count==8) {
@@ -55,11 +76,11 @@ static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
     for(unsigned i=0;i<b->n_vert;i++) {
         const SkinVert *v=(const SkinVert *)(source+i*c->vert_stride);
         unsigned owner=map[v->bone<ch->nbones ? v->bone:0];
-        owners[i]=owner;
+        owners[i]=owner | ((lighting.valid[i*lighting.stride]&1) ? 0:BODY_NO_NORMAL);
         for(unsigned side=0;side<2;side++) {
             unsigned char *dst=g->data+(side*b->n_vert+i)*stride;
             memset(dst,0,weights);dst[owner]=128;
-            DrawVert out={v->u,v->v,source_cel_colour(lighting[i].material,side,rgb,NULL,&colors),v->x,v->y,v->z};
+            DrawVert out={v->u,v->v,source_cel_colour(body_material(lighting,i),side,rgb,NULL,&colors),v->x,v->y,v->z};
             memcpy(dst+weights,&out,sizeof out);
         }
     }
@@ -72,67 +93,87 @@ static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
     return 1;
 }
 
-static void grind_body_sample(const GePacket *p,const JgcBatch *b,const PlayerLightVertex *lighting,
-    const CharLight *light,float mats[][16],const unsigned char *owners,const unsigned short *source,
+static void grind_body_sample(const GePacket *p,const JgcBatch *b,BodyLightStream lighting,
+    const CharLight *light,float mats[][16],unsigned char *owners,const unsigned short *source,
     unsigned short *out)
 {
-    float local[8][3];
+    float local[8][4];
     for(unsigned j=0;j<p->count;j++) {
         const float *m=mats[p->bones[j]],*direction=light->direction;
         for(unsigned k=0;k<3;k++)local[j][k]=-light->diffuse*
             (m[k]*direction[0]+m[4+k]*direction[1]+m[8+k]*direction[2]);
     }
-    float bound=0.f;
-    for(unsigned i=0;i<b->n_vert;i++) {
-        const float *d=local[owners[i]],*n=lighting[i].normal;
-        float v=(lighting[i].flags&0x100) ?
+    const unsigned vertices=b->n_vert,indices=b->n_idx;
+    uint32_t largest=0;
+    for(unsigned i=0;i<vertices;i++) {
+        unsigned owner=owners[i];
+        const float *d=local[owner&BODY_BONE_MASK],*n=(const float *)(lighting.normal+i*lighting.stride);
+        float v=!(owner&BODY_NO_NORMAL) ?
             d[0]*n[0]+d[1]*n[1]+d[2]*n[2]+light->ambient:1.f;
         cpu_cel_values[i]=v;
-        if(fabsf(v)>bound)bound=fabsf(v);
+        /* Positive IEEE-754 magnitudes have the same order as unsigned
+           integers. Preserve the floating comparison's treatment of NaN. */
+        uint32_t magnitude;
+        memcpy(&magnitude,&v,sizeof magnitude);
+        magnitude&=0x7fffffffu;
+        if(magnitude<=0x7f800000u && magnitude>largest)largest=magnitude;
     }
     GrindBodyGeometry *g=p->vertices;
     unsigned weights=(p->count+3)&~3u,stride=weights+sizeof(DrawVert);
     if(!g->use_alpha_edge) {
-        for(unsigned i=0;i<b->n_idx;i+=3) {
+        for(unsigned i=0;i<indices;i+=3) {
             unsigned a=source[i],b1=source[i+1],c=source[i+2];
             unsigned side=cpu_cel_values[a]+cpu_cel_values[b1]+cpu_cel_values[c]>0.f;
-            unsigned offset=side*b->n_vert;
+            unsigned offset=side*vertices;
             out[i]=a+offset;out[i+1]=b1+offset;out[i+2]=c+offset;
         }
-        g->index_count=b->n_idx;
+        g->index_count=indices;
 #ifdef __PSP__
-        sceKernelDcacheWritebackRange(out,(b->n_idx*2+63)&~63u);
+        sceKernelDcacheWritebackRange(out,(indices*2+63)&~63u);
 #endif
         return;
     }
-    /* Encode opposite signed intensities around the GE threshold. At a
-       quantized tie both sides can cover the edge. Emit the lit side last. */
+    /* A tie belongs to the dark side unless the unquantized light is positive.
+       After this adjustment the high bit of the alpha byte is the exact
+       vertex classification used by the triangle loop. Keep it with the
+       three-bit bone owner, so unchanged classifications can reuse indices. */
+    float bound;
+    memcpy(&bound,&largest,sizeof bound);
     float scale=bound>0.f ? 127.f/bound:0.f;
     unsigned char *alpha=g->data+weights+offsetof(DrawVert,color)+3;
-    for(unsigned i=0;i<b->n_vert;i++,alpha+=stride){
-        unsigned intensity=(unsigned)(128.f+cpu_cel_values[i]*scale);
+    unsigned palette_bytes=vertices*stride;
+    unsigned changed=!p->light_frame;
+    for(unsigned i=0;i<vertices;i++,alpha+=stride){
+        float light_value=cpu_cel_values[i];
+        int intensity=(int)(128.f+light_value*scale);
         if(intensity<1)intensity=1;
-        if(intensity==128 && !(cpu_cel_values[i]>0.f))intensity=127;
+        if(intensity==128 && !(light_value>0.f))intensity=127;
         alpha[0]=(unsigned char)(256-intensity);
-        alpha[b->n_vert*stride]=(unsigned char)intensity;
+        alpha[palette_bytes]=(unsigned char)intensity;
+        unsigned previous=owners[i];
+        owners[i]=(previous&~BODY_BRIGHT)|(intensity&BODY_BRIGHT);
+        changed|=previous^owners[i];
     }
-    unsigned count=0;
-    for(unsigned i=0;i<b->n_idx;i+=3) {
-        unsigned a=source[i],bidx=source[i+1],c=source[i+2];
-        unsigned bright=(cpu_cel_values[a]>0)+(cpu_cel_values[bidx]>0)+(cpu_cel_values[c]>0);
-        if(bright!=3){out[count++]=a;out[count++]=bidx;out[count++]=c;}
-        if(bright!=0){out[count++]=a+b->n_vert;out[count++]=bidx+b->n_vert;out[count++]=c+b->n_vert;}
+    if(changed){
+        unsigned short *dst=out;
+        for(unsigned i=0;i<indices;i+=3) {
+            unsigned a=source[i],b1=source[i+1],c=source[i+2];
+            unsigned x=owners[a],y=owners[b1],z=owners[c];
+            if(!(x&y&z&BODY_BRIGHT)){*dst++=a;*dst++=b1;*dst++=c;}
+            if((x|y|z)&BODY_BRIGHT){*dst++=a+vertices;*dst++=b1+vertices;*dst++=c+vertices;}
+        }
+        g->index_count=(unsigned)(dst-out);
     }
-    g->index_count=count;
 #ifdef __PSP__
-    sceKernelDcacheWritebackRange(g,(unsigned char *)(out+count)-(unsigned char *)g);
+    if(changed)sceKernelDcacheWritebackRange(g,(unsigned char *)(out+g->index_count)-(unsigned char *)g);
+    else sceKernelDcacheWritebackRange(g->data,2*palette_bytes);
 #endif
 }
 
 /* Flash strength changes each logic tick. Keep its RGB update independent of
    the half-rate normal sample, including on pickup recovery and pulse exit. */
 static int grind_body_pulse(GrindBodyGeometry *g,const JgcBatch *b,
-    const PlayerLightVertex *lighting,unsigned weights,unsigned stride)
+    BodyLightStream lighting,unsigned weights,unsigned stride)
 {
     if(recovery_active ? !memcmp(g->pulse_offset,recovery_offset,sizeof g->pulse_offset):
         g->pulse_offset[0]==0.f)return 1;
@@ -144,10 +185,10 @@ static int grind_body_pulse(GrindBodyGeometry *g,const JgcBatch *b,
         float rgb[3];
         for(unsigned k=0;k<3;k++)rgb[k]=((g->color[side]>>(16-k*8))&255)/255.f;
         unsigned char *copy=g->data+side*b->n_vert*stride;
-        unsigned material=lighting[0].material,color=source_light_colour_offset(material,rgb,1.f,offset);
+        unsigned material=body_material(lighting,0),color=source_light_colour_offset(material,rgb,1.f,offset);
         for(unsigned i=0;i<b->n_vert;i++) {
-            if(lighting[i].material!=material) {
-                material=lighting[i].material;color=source_light_colour_offset(material,rgb,1.f,offset);
+            if(body_material(lighting,i)!=material) {
+                material=body_material(lighting,i);color=source_light_colour_offset(material,rgb,1.f,offset);
             }
             DrawVert *vertex=(DrawVert *)(copy+i*stride+weights);
             vertex->color=(vertex->color&0xff000000u)|(color&0xffffffu);
@@ -163,13 +204,15 @@ static int grind_body_pulse(GrindBodyGeometry *g,const JgcBatch *b,
 
 static int grind_body_draw(Chars *c,const JgcChar *ch,const JgcBatch *b,float mats[][16],GePalette *palette)
 {
-    if(!grind_body_actor || !source_lighting_enabled || !scene_light[1] || !c->lighting ||
+    if(!grind_body_actor || !source_lighting_enabled || !scene_light[1] ||
        !b->n_vert || !b->n_idx || (b->flags&(8|2048)) || material_planes || background_planes ||
-       fade_active || !player_mesh_scope || !player_mesh_enabled || hud_normal_light ||
+       !player_mesh_scope || !player_mesh_enabled || hud_normal_light ||
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f ||
        b->n_vert>CHAR_CPU_SKIN_VERTICES || b->n_idx%3)return 0;
-    const PlayerLightVertex *lighting=c->lighting+b->vert_off;
-    if((lighting->flags&3)!=2)return 0;
+    const PlayerLightVertex *retained=batch_lighting(c,b);
+    unsigned mode=retained ? retained->flags&3:c->vert_stride==40 ? (b->flags>>12)&3:0;
+    if(mode!=2 && !(event_actor_material && mode==1))return 0;
+    BodyLightStream lighting=body_light_stream(c,b,retained);
     GePacket *p=packet_slot_type(c,b,ch->nbones,0,0,GE_PACKET_GRIND_BODY);
     if(!p)return 0;
     const CharLight *light=scene_light[1];
@@ -183,7 +226,7 @@ static int grind_body_draw(Chars *c,const JgcChar *ch,const JgcBatch *b,float ma
     if(!match) {
         /* The next GE fence releases page pins. Try again on the next frame. */
         if(grind_body_failed_frame==render_frame_serial)return 0;
-        if(!grind_body_prepare(p,c,ch,b,light))return 0;
+        if(!grind_body_prepare(p,c,ch,b,light,lighting))return 0;
     }
     memset(ge_packet_pinned+p->page,1,p->pages);
     GrindBodyGeometry *g=p->vertices;

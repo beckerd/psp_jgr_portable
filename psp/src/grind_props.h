@@ -25,7 +25,6 @@ int grind_props_sector(GrindProps *,const Zones *,int);
 void grind_props_bind_sector_masks(GrindProps *,const unsigned *);
 const unsigned char *grind_props_residents(const GrindProps *);
 void grind_props_animate_signs(GrindProps *,float dt);
-void grind_props_skater_lighting(const GrindProps *);
 int grind_props_tick(GrindProps *,const Player *);
 void grind_props_contacts(GrindProps *,const Player *);
 void grind_props_prepare_view(GrindPropsView *,GrindProps *,const float eye[3],const float planes[6][4],

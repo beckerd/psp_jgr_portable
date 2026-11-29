@@ -57,10 +57,13 @@ static void check_instance(Chars *c,unsigned ci,const float *root,const CharPose
 }
 static void finish_instance(CharMaterialInstance *p)
 {unsigned w[4];chars_material_instance_work(p,w);for(unsigned k=0;k<4;k++)work[k]+=w[k];chars_material_instance_free(p);}
+#include "stage_skater_light.h"
 static void check_skater_light(const GrindProps *h,const char *mesh,const char *light,unsigned count)
 {
     Chars c={0};load(&c,mesh);assert(!chars_load_lighting(&c,light));
     assert(h->sign_cel.color[0]==0xd7c9e3 && h->sign_cel.color[1]==0);
+    CharLight lights[2];assert(stage_skater_lights(6,0,lights,lights+1));
+    chars_skater_stage(lights);
     unsigned sides[2]={0};
     for(unsigned model=0;model<count;model++) {
         const JgcChar *ch=c.chars+model;assert(ch->nbones && ch->nbones<=CHAR_RENDER_MAX_BONES);
@@ -70,7 +73,7 @@ static void check_skater_light(const GrindProps *h,const char *mesh,const char *
                 m_ident(mats[k]);if(reverse)mats[k][0]=mats[k][10]=-1.f;
             }
             memset(cel_local_valid,0,sizeof cel_local_valid); /* New actor transform, as in draw_posed. */
-            grind_props_skater_lighting(h);
+            CharSkaterScope shading=chars_skater_begin(ch);
             assert(scene_light[1]->color[0]==0 && scene_light[1]->color[1]==0xd7c9e3);
             for(unsigned k=0;k<ch->nbones;k++){
                 const JgcBone *bone=c.bones+ch->bone0+k;
@@ -90,13 +93,13 @@ static void check_skater_light(const GrindProps *h,const char *mesh,const char *
                     }
                 }
             }
-            grind_props_skater_lighting(NULL);
+            chars_skater_end(shading);
             assert(!scene_light[0] && !scene_light[1] && !source_lighting_enabled);
         }
     }
     assert(sides[0] && sides[1]);
     printf("Grind skater stage light: %u models, %u lit and %u dark vertex uses across two orientations\n",count,sides[1],sides[0]);
-    chars_free_lighting(&c);free(c.base);
+    chars_skater_stage(NULL);chars_free_lighting(&c);free(c.base);
 }
 int main(int argc,char **argv)
 {

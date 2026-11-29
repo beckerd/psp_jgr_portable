@@ -108,6 +108,9 @@ void player_init(Player *p, float x, float y, float z)
 {
     memset(p, 0, sizeof *p); p->x = x; p->y = y; p->z = z; p->px = x; p->py = y; p->pz = z;
     p->tun = &BEAT_TUNING; p->state = 1; p->motion = player_anim(MOT_IDLE); p->surf = 0xffff;
+    /* Shared movement record 0x8c17ffc8 + 0x3c/+0x40, in 30 Hz ground ticks. */
+    p->idle_thresholds[0]=180;
+    p->idle_thresholds[1]=360;
     p->gn[1] = 1.f;p->ground_y=y;
     p->health_max = p->health = 110;   /* character record word 0 (Beat 110; table 0x8c182884) */
     p->pose_motion=p->motion; p->pose_motion2=-1;p->overlay_motion=-1;
@@ -1932,7 +1935,7 @@ static void player_water_step(Player *p)
         /* 03d9e4 -> 05cff4 -> bank16 program40, then 03da04. */
         w->recover_started=1;w->phase=3;
     } else if(w->phase==3 && p->motion_done) {
-        w->phase=0;p->state=1;p->sub=0;set_motion(p,MOT_IDLE);
+        w->phase=0;p->state=1;p->sub=0;p->idle_ticks=0;set_motion(p,MOT_IDLE);
     }
 }
 
@@ -2429,7 +2432,7 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
     if (p->state == 9 && !p->police_knockdown && p->stun > 0) { if (--p->stun == 0) { p->state = 1; set_motion(p, MOT_IDLE); } stick = 0; a_press = 0; }
     if (p->state == 7) { stick = 0; a_press = 0; }
 
-    if(handler_state!=1 && p->state==1){p->ground_ticks=0;p->turn_delay=0;} /* 06bd04 */
+    if(handler_state!=1 && p->state==1){p->ground_ticks=p->idle_ticks=0;p->turn_delay=0;} /* 06bd04 */
     /* 06bdf0 -> 06cecc only initializes a walk-off. Air steering belongs
        to the next airborne-handler tick, as it does after a button jump. */
     int airborne_at_control = handler_state == 2;
@@ -3043,7 +3046,7 @@ void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
            A direct recoil has already installed the recovery handler. */
         if(!replaced) {
             p->state=1;p->sub=0;p->speed=p->vy=0;p->boost=p->boost_cool=0;
-            p->ground_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
+            p->ground_ticks=p->idle_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
         }
         animation_tick(p);visual_tick(p);effects_tick(p);if(p->sound_spatial)p->sound_spatial(p->sound_context);damage_clocks(p);p->logic_tick++;
         if(p->after_tick)p->after_tick(p->after_tick_context);
@@ -3103,7 +3106,7 @@ void player_spray_actor(void *context,Graffiti *g,Spot *s,int action,int cue)
         /* 03bfa8 -> 06bd04(7) -> 06ce1c: return to control mode,
            motion 1 and cleared combo/boost/coast state; not walk-off. */
         p->state=1;p->sub=0;p->speed=p->vy=0;p->boost=p->boost_cool=0;
-        p->ground_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
+        p->ground_ticks=p->idle_ticks=0;p->coast_blend=0;combo_reset(p);set_motion(p,1);
         if(cue)control_jump(p,0.f);
         player_cam_reset(p);return;
     }

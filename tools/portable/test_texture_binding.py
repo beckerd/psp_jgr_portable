@@ -53,6 +53,21 @@ class TextureBinding(unittest.TestCase):
             with self.subTest(binding=binding), self.assertRaises(ValueError):
                 self.resolve(binding)
 
+    def test_inline_waiting_skin_list(self):
+        data = bytearray(24)
+        struct.pack_into('<4I', data, 8, 0, 2, self.texture_base+self.chunk_size, self.texture_base)
+        self.exe.write_bytes(data)
+        self.assertEqual(self.resolve('1,1000,0,1008,8000,2'), [1, 0])
+
+    def test_chase_uses_one_image_per_ptex_skin(self):
+        data = bytearray(48) + self.texture
+        struct.pack_into('<2I', data, 4, 16, 28)
+        struct.pack_into('<6I', data, 16, 0, 1, 48+self.chunk_size, 0, 1, 48)
+        self.assertEqual(self.resolve('3,0,4,2,0,5', data), [1, 0])
+        struct.pack_into('<I', data, 20, 2)
+        with self.assertRaisesRegex(ValueError, 'one image'):
+            self.resolve('3,0,4,2,0,5', data)
+
     def test_rejects_unknown_and_underflowing_texture_pointers(self):
         for address in (self.texture_base - 4, self.texture_base + 1,
                         self.texture_base + len(self.texture), 0xffffffff):

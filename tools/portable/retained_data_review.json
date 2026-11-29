@@ -307,8 +307,8 @@
         "stage6_sign_offsets"
       ],
       "category": "port_optimization_calibration",
-      "rationale": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
-      "evidence": "Offline sign_offset_assets.py certifies complete bank identities, backing coverage, offset-path clearance, isolated vertices, shared/paged LOD aliases, conservative bounds and occluder exclusion. Benten surveys all 1,942 static objects and excludes 218 movable objects. benten_surface_offsets.py retains layered-window spacing and excludes 23 details that would approach stationary foreground trim. Actual-bank sanitizer tests preserve untouched geometry, materials, UVs, colors and idempotence. All 302 city graffiti targets are audited; seven additional Benten paint stacks follow the corrected backing. Runtime shifts existing vertices once; no new geometry, draws or per-frame processing."
+      "rationale": "Five city geometry fingerprints identify 1,594 certified surface records, including 1,073 in Benten. Each record locates an existing quad and its shared storage, material flags and optional layer offset.",
+      "evidence": "sign_offset_assets.py checks backing coverage, isolated vertices, shared and paged LOD aliases, bounds and occluders. Benten covers 1,942 static objects. benten_surface_offsets.py checks both layers of the six lit-window facades against surrounding geometry and retains 23 stationary trim exclusions. The 302-target graffiti audit checks the clearance of paint on shifted surfaces. The renderer applies the calibrated offsets at load."
     },
     {
       "path": "psp/src/vehicle_shadow_data.inc",

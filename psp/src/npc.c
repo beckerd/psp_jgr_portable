@@ -970,7 +970,13 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
                     for(unsigned b=0;b<ch->nbones;b++)chars_sample_pose(actors,ch,ch->motion0+(p->anim==7?0:18),frame,b,pose+b);
                     pose[2].ang[1]+=p->tank.aim;chars_draw_one_pose(actors,p->ch,root,pose,-1,0,0);
                 }
-            } else if(p->ch<=25)chars_draw_npc(actors,draw_model,p->x,p->y,p->z,p->yaw,motion,frame,ped_view_alpha(p),view,focal);
+            } else if(p->ch<=25){
+                int skater=p->ch<=15 || p->ch>=22;
+                CharSkaterScope shading;
+                if(skater)shading=chars_skater_begin(p);
+                chars_draw_npc(actors,draw_model,p->x,p->y,p->z,p->yaw,motion,frame,ped_view_alpha(p),view,focal);
+                if(skater)chars_skater_end(shading);
+            }
             else chars_draw_one_faded(actors,draw_model,p->x,p->y,p->z,p->yaw,motion,frame,ped_view_alpha(p));
             CHAR_WORK_END(CHAR_WORK_OTHER,work);
         }

@@ -59,18 +59,18 @@
     },
     {
       "path": "decompile/tools/baked_asset_colors.py",
-      "bytes": 10030,
-      "sha256": "1f2e6ec4a578648b629746ffc143ba1587a82a5f70d53302c50506fbbe3d9bfd"
+      "bytes": 1507,
+      "sha256": "f2b6426d0ab2ade851ce31f814cf561b3a0abc5e5f04d3a3be84ac799fe00784"
     },
     {
       "path": "decompile/tools/baked_light.py",
-      "bytes": 4685,
-      "sha256": "3e4b3f48dc6efe1c79eb3c112981211a31b119e84a7d952fc3a6b87c89c13bff"
+      "bytes": 4145,
+      "sha256": "753cd9f1b58cd7253a316ecfad8372b156e337db25b0504350b2d3e048b0ff0c"
     },
     {
       "path": "decompile/tools/baked_light_assets.py",
-      "bytes": 3956,
-      "sha256": "80064c38fbd49d521f4910fa2aa87c25372ae73521d23a65ae83211678e6447b"
+      "bytes": 2756,
+      "sha256": "f16836b9558e49d5e2b39660a758f3c8dce951a2fac00936a06d58c167d104be"
     },
     {
       "path": "decompile/tools/bantam_train_assets.py",
@@ -86,6 +86,11 @@
       "path": "decompile/tools/benten_portals.py",
       "bytes": 1369,
       "sha256": "9a97b0c1263249dae8bc8992f289cd3ee7fe8c786058babf8a39089b26206780"
+    },
+    {
+      "path": "decompile/tools/benten_surface_offsets.py",
+      "bytes": 6941,
+      "sha256": "1c419910ab5bc439d615faea37d78036c1f369b958dd4d5a29c4be5141791580"
     },
     {
       "path": "decompile/tools/benten_train_assets.py",
@@ -399,13 +404,13 @@
     },
     {
       "path": "decompile/tools/graffiti_backing_audit.py",
-      "bytes": 8543,
-      "sha256": "b31aa237be1e72232197d657aedcb59346075090c7cc51118b9c36be418906b6"
+      "bytes": 8555,
+      "sha256": "9471c84f541911fdc896e53d2374c38b84c82bddd672d4991e6ebbc94b0083d3"
     },
     {
       "path": "decompile/tools/graffiti_surface_audit.py",
-      "bytes": 15071,
-      "sha256": "7ffaed6b8f27a76a97ab7436b5eeaac915a615fe3824d5ff4834291e303819c8"
+      "bytes": 15188,
+      "sha256": "a3ef2556b0d24f484d227bbdc835d4738d34501c120f72a82b8595f172c227df"
     },
     {
       "path": "decompile/tools/grind_props_assets.py",
@@ -439,8 +444,8 @@
     },
     {
       "path": "decompile/tools/jgc_convert.py",
-      "bytes": 23051,
-      "sha256": "6866cc5a9fb37f82641cd398d5fb8acbedaebf4291ba961842157381b8651c6a"
+      "bytes": 23175,
+      "sha256": "409dddf43bfb320ee0504d5e283c97087270af839f8a2d4b063452fd8a013d80"
     },
     {
       "path": "decompile/tools/jgc_lod.py",
@@ -715,7 +720,7 @@
     {
       "path": "decompile/tools/player_lighting_assets.py",
       "bytes": 2421,
-      "sha256": "cbcb263211dfa4513edeff38b31148034760eb146ab14b2435009a92261de5fb"
+      "sha256": "0e20ec7e44d5e8cb12c50128f57bb32e45fb073ac75699bc9a5d2eaf570ffb92"
     },
     {
       "path": "decompile/tools/player_motion.py",
@@ -774,8 +779,8 @@
     },
     {
       "path": "decompile/tools/recruit_assets.py",
-      "bytes": 3763,
-      "sha256": "76ebe5e93d0e3503291abcc01e68ad989db3ef76145f5502a312d947982a6203"
+      "bytes": 2403,
+      "sha256": "20ea62f3b7682df93dae14a8896b1fae4bb78b5066c79bf3ddc0717652d92d2f"
     },
     {
       "path": "decompile/tools/result_camera_assets.py",
@@ -839,8 +844,8 @@
     },
     {
       "path": "decompile/tools/sign_offset_assets.py",
-      "bytes": 34697,
-      "sha256": "7db167a353e83bdcad983bb8a1adbf8e38a2b1e91104dc06ee5438312be77754"
+      "bytes": 37756,
+      "sha256": "9fd388dd4c0a3912eaa1ce3d12e9dec99d7e85857c86b07f21b3cef1c0dee073"
     },
     {
       "path": "decompile/tools/smsb_assets.py",
@@ -859,8 +864,8 @@
     },
     {
       "path": "decompile/tools/spray_character_assets.py",
-      "bytes": 4329,
-      "sha256": "98046e260beee6ac17b21ce294a08c502057035b3112e45a6545b6c404e81f79"
+      "bytes": 2651,
+      "sha256": "e3ee357cfc8e8148a8b8ad3739aae0de47f5f01ec16125916c0106e64b640515"
     },
     {
       "path": "decompile/tools/spray_hud_assets.py",
@@ -944,8 +949,8 @@
     },
     {
       "path": "decompile/tools/texture_binding.py",
-      "bytes": 2858,
-      "sha256": "42d55beed2030c251abcdf60b96a90a3bb2998a010bd0c7e3295da9e14d02d51"
+      "bytes": 3058,
+      "sha256": "88e5c1e469dbaadf6d03fa93063bb166700d16814a6ae4913a53856dbe45208e"
     },
     {
       "path": "decompile/tools/texture_palette.py",
@@ -1344,18 +1349,18 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 150887,
-      "sha256": "8235d01d34dd34cefea2eaff040bd4f8eec9acccd82b4d47aa7a829b3cb90eb8"
+      "bytes": 153334,
+      "sha256": "0ab5d0cbb30cbf3594d9a1c64fffaa64f84547c0c3a726e1e2dbfc3024279ab9"
     },
     {
       "path": "psp/src/charanim.h",
-      "bytes": 28917,
-      "sha256": "5483ad511570ca05a8a995e5509ecd3f54c8c66c375a824b5274fc6d0cb9b1f0"
+      "bytes": 29058,
+      "sha256": "b279eda14ef639374837a508cb65401cb4c5843b78016cff1f0aff5ac108151d"
     },
     {
       "path": "psp/src/charanim_scope.h",
-      "bytes": 3163,
-      "sha256": "983d2f8bcea60a72798dbcad7573806c08535ea4870ff50d0ef0c091e3c51a3f"
+      "bytes": 3510,
+      "sha256": "469069fe5a87446641dc1a284b4c63f0b80d86d8c45c92703275f5725c4c5c16"
     },
     {
       "path": "psp/src/charpose.c",
@@ -1419,8 +1424,8 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "bytes": 9809,
-      "sha256": "c6152bdd4a8cf83a500190419f891451062afc71ad19ead00640343d09375dad"
+      "bytes": 9998,
+      "sha256": "9f0784d8cd0bb2a94e4813bebdf622b5b41d31d69434140e7ff8fed0de7d6526"
     },
     {
       "path": "psp/src/clip_math.h",
@@ -1564,8 +1569,8 @@
     },
     {
       "path": "psp/src/endingplay.c",
-      "bytes": 21986,
-      "sha256": "0e36f025457a7f10c2c3a1e459b981673bff169919d2173153327be6d587173b"
+      "bytes": 22273,
+      "sha256": "11e4d6aff0f7602e3f254f743665c3474c6b1f807b764c36a538c4237bfe5793"
     },
     {
       "path": "psp/src/endingplay.h",
@@ -1914,8 +1919,8 @@
     },
     {
       "path": "psp/src/garage_cast.c",
-      "bytes": 21242,
-      "sha256": "9a5f566e17e10ba09449a5bc9465a3066db7d4ca6f6c632c92b5ff43ae17d138"
+      "bytes": 21442,
+      "sha256": "530a1c63c283c805e857e327c76eba88e253d386d8455a0a8527160282602f9f"
     },
     {
       "path": "psp/src/garage_cast.h",
@@ -1934,8 +1939,8 @@
     },
     {
       "path": "psp/src/garage_pending.c",
-      "bytes": 2409,
-      "sha256": "0e1a095b5fc7957067c629cd879296579e1f0f3c5f674070a561302a32d00f83"
+      "bytes": 2536,
+      "sha256": "700cf493c1ad98c4ce2895bf0246fd7339ac12d47a75f3a752e881cfaa6b4e08"
     },
     {
       "path": "psp/src/garage_pending.h",
@@ -2144,13 +2149,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "bytes": 47165,
-      "sha256": "d5fec4050efee1cf3cb7ffa63e69d1afc10597aac7acd7aad2f6f945d582f6de"
+      "bytes": 46710,
+      "sha256": "38304a51414067548457c288dd33468a0c0b690c1c740879d3bf06e3a4cb2568"
     },
     {
       "path": "psp/src/grind_props.h",
-      "bytes": 1935,
-      "sha256": "fb7980174d6efc3ec9d417ece2bd983bac67098bc30ee0e137292097226cd81d"
+      "bytes": 1881,
+      "sha256": "99f34d1924e5afca89969b75e4425d0a3a8784710ea69b62de59a8920cbb3f03"
     },
     {
       "path": "psp/src/grind_render.h",
@@ -2384,8 +2389,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 608132,
-      "sha256": "d0828b60015fb2eeebda6ddd257915b1cca7ab975b98b8c4d5e7dfb4856575f4"
+      "bytes": 608126,
+      "sha256": "e472ad222140127573bcc32bc7b4f1888f083684e08f053aac80f18aa34dc2e0"
     },
     {
       "path": "psp/src/me.c",
@@ -2519,8 +2524,8 @@
     },
     {
       "path": "psp/src/npc.c",
-      "bytes": 55423,
-      "sha256": "3e514272b54a412e6e27db3789ea1b768262822ddd89ccda17e8842bbf93b4a3"
+      "bytes": 55657,
+      "sha256": "2d263832277e453136ac588ffab6466c8f6ee233e3e3b9ed10963fa1f5ea7e50"
     },
     {
       "path": "psp/src/npc.h",
@@ -2714,8 +2719,8 @@
     },
     {
       "path": "psp/src/player.c",
-      "bytes": 164125,
-      "sha256": "b8a7a65232bb33b64b529cf5c2c87ab48bcd333872929ea7bd3d0cf2fac52ad9"
+      "bytes": 164326,
+      "sha256": "27769bf4a8fff105d4afb60fda46341e59c6c6eb6d3158345074dbd80c892d6f"
     },
     {
       "path": "psp/src/player.h",
@@ -2800,7 +2805,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "d11432d431a3a7794a93e525f8157f7ee1161ee8ff0abaf9e7edcdf72e4dd8c7"
+      "sha256": "596ae1f0fa6be7b4d7b6647df5768cd506a9d69976cbd7ea998d8f89def40c3b"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -2959,8 +2964,8 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "bytes": 8986,
-      "sha256": "0f88d5175e41eafb5ac2b315aeed3ddd937094b8e12b3778d8875caf5d13c8ba"
+      "bytes": 9405,
+      "sha256": "ae8936c40475fe7d530324da6d341bbf756a59a60b9f527f127a8a8bee294e46"
     },
     {
       "path": "psp/src/portable_misc.h",
@@ -3869,8 +3874,8 @@
     },
     {
       "path": "psp/src/scene_models.h",
-      "bytes": 7291,
-      "sha256": "dfe95434865bfa17c6956615257a1d81593f16020b45af4675ff11f80a7e3a0d"
+      "bytes": 7508,
+      "sha256": "ae5bd0462c43f768e73d36d2c1840bfaf444e5202dd7b56056c3aa661cdd302b"
     },
     {
       "path": "psp/src/scene_njs_cel.inc",
@@ -3889,8 +3894,8 @@
     },
     {
       "path": "psp/src/sceneplay.c",
-      "bytes": 26465,
-      "sha256": "f3301a939b9db317d7da6515f539bc83054e8f626070995d4b3e923facaa39a3"
+      "bytes": 26948,
+      "sha256": "9be28ca684cd9356fe9096fdade519574fe17375f55f1385ddcd05374da434cc"
     },
     {
       "path": "psp/src/sceneplay.h",
@@ -3924,8 +3929,8 @@
     },
     {
       "path": "psp/src/shadow_cadence.h",
-      "bytes": 399,
-      "sha256": "92bc65cc62750120a86a11833525afa87b1d4e8a0b046cff253571e18e50db6f"
+      "bytes": 441,
+      "sha256": "00d9c397514ce40b4f0c5cc8f4a61bbd5caff21bb86e1ccaa8fc88304725cdf1"
     },
     {
       "path": "psp/src/shadow_city_fence.h",
@@ -6424,8 +6429,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "bytes": 40449,
-      "sha256": "e753d5a569d95665f3b244202ab530ca4e1b60094dd271f050acf336c024eed8"
+      "bytes": 40732,
+      "sha256": "3a280b6e76dda14ed4202234cae7f35b51c7cc678e8a3c61353ab22f30f1aaca"
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -6434,8 +6439,8 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "2a11c76d5047794f34d2fc03defd5eb98d202cb9bf17bfc25b192611363b92a6",
-      "bytes": 11853
+      "sha256": "782f54f490e328e1f795e47205be40fdd8466c7aada01de117cba9b1717bbedd",
+      "bytes": 11821
     },
     {
       "path": "psp/src/stage_texture_pack.h",
@@ -6794,8 +6799,8 @@
     },
     {
       "path": "psp/tests/grind_instances.c",
-      "bytes": 10237,
-      "sha256": "2962da556ebb517c464393eedd261a49b7233c7d6ae64c6ccc043f8f18290ea8"
+      "bytes": 10408,
+      "sha256": "570746b5534d2253b4b95cb65576bba22f28bc41f946d6ef94a2e1bf0f12b1f9"
     },
     {
       "path": "psp/tests/grind_light_worker.c",
@@ -6890,7 +6895,7 @@
     {
       "path": "psp/tests/level_shadows.c",
       "bytes": 51323,
-      "sha256": "7e99ece6301e305146d5b180821886767135a6726d730d6c26b5c1c507ea655c"
+      "sha256": "f8151882f5063560572a266b915066b000eec1be002e634406c041eb08843bee"
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -7144,8 +7149,8 @@
     },
     {
       "path": "psp/tests/sign_offsets.c",
-      "sha256": "9c9505d76e8e30a41efffc1c1046fe5fe7ec4e97e788b3a09a93d3ee2f971fda",
-      "bytes": 16407
+      "sha256": "1b81452d8aa41a9208a8f4abeadf58a8006985f2ce93fdfe657a7db149fe3c30",
+      "bytes": 16408
     },
     {
       "path": "psp/tests/skate_trail_sampler.c",
@@ -7169,8 +7174,8 @@
     },
     {
       "path": "psp/tests/stage_authored_mesh.c",
-      "bytes": 4692,
-      "sha256": "7f727fff72f068730d4fce4515a438097c322769040396a1c06c3b0c92e311b8"
+      "bytes": 6510,
+      "sha256": "0f847037fd14d4fa9c4431ec44f4b1ff25fed17d849f9d95bdf229e9c2e95ba8"
     },
     {
       "path": "psp/tests/stage_city_plan.c",
@@ -7409,8 +7414,8 @@
     },
     {
       "path": "psp/tests/test_graffiti_surface_audit.py",
-      "bytes": 6617,
-      "sha256": "c117643eb24a86237c68643026ee0415128c8b0481425d8788027173a2aa66e0"
+      "bytes": 7053,
+      "sha256": "4ef3019d8bd0c9a612394a836e027b7a7f1eae77ba04cbe105e61768593143e7"
     },
     {
       "path": "psp/tests/test_grind_focus.py",
@@ -7534,8 +7539,8 @@
     },
     {
       "path": "psp/tests/test_rail_wall.py",
-      "bytes": 2965,
-      "sha256": "8501c5ecd8790f11319251cfd4d00c5d0adcd0b937569e115c3645e3dafd7f29"
+      "bytes": 3052,
+      "sha256": "7a2ea35e19fd3b892df9f6d5b49fbbdf6f6a6b96ed2defc7c2aa28078470c502"
     },
     {
       "path": "psp/tests/test_render_batching.py",
@@ -7574,8 +7579,8 @@
     },
     {
       "path": "psp/tests/test_sign_offsets.py",
-      "bytes": 6175,
-      "sha256": "145576218a2d5af89a116b96ff700bed4bf1487c954574b73bfeaace12767321"
+      "bytes": 9414,
+      "sha256": "0a8c4c895accddda880e87f2142efe5a2189afac1ae30f6b3acab918688ed0a2"
     },
     {
       "path": "psp/tests/test_street_map.py",
@@ -7704,8 +7709,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 352465,
-      "sha256": "94e2a1238ae7f5b755771df3d90445197937b995d9c4618edc6ea017783e34a8"
+      "bytes": 352641,
+      "sha256": "8d91ccca1f731d0acef35fe1beefd3acad5e7d0e83d0be2788eddddaab2c8dcf"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -8014,8 +8019,8 @@
     },
     {
       "path": "tools/portable/misc_recipes.py",
-      "bytes": 1374,
-      "sha256": "eb9ed733d6f5af9daa4c2a6c4bf52039bb84f4915e4f1252e25efd94f612c3c6"
+      "bytes": 1393,
+      "sha256": "b99d04502cffbf542e5a6749700d9f011610191f9743d05f74d4949b80e0fa4e"
     },
     {
       "path": "tools/portable/mission_sets.json",
@@ -8024,13 +8029,13 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "bytes": 676133,
-      "sha256": "0556b178cc9eb441d221540a7330102d9fc027bd866547511a237727a60b921b"
+      "bytes": 675661,
+      "sha256": "10b60e9796b52d57a6c3330a87b91e04a3b22756ee5a8d11536906755344cf09"
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "bytes": 42995,
-      "sha256": "85d779ce1efc60f2b10d3cb7339829e6c60e4a307a51362cc5a4efb981fb2c75"
+      "bytes": 41931,
+      "sha256": "77bab504a4531ce92c414423f10af765511da950c305944954680e422482c0f6"
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -8044,8 +8049,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "bytes": 49405,
-      "sha256": "f8def6e904c63b9bef57debdef44d3dbdb038d2395d1e69772f8dfcb86ab953a"
+      "bytes": 49615,
+      "sha256": "2fe12a4c2fd2eafd98e792c594e563a830d04e2f39055498d915efe6c7de40b3"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8114,8 +8119,8 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "bytes": 20831,
-      "sha256": "7064be08c33e9598b39d801f33baefa9503156da587b603209d42fc14496c46c"
+      "bytes": 21730,
+      "sha256": "d4b0fc6eb38ab85a6b79a74917afc1f51ef861f75bf62f91098f6b4e3cc9dbe1"
     },
     {
       "path": "tools/portable/police_benz.txt",
@@ -8324,8 +8329,8 @@
     },
     {
       "path": "tools/portable/retained_data_review.json",
-      "bytes": 21314,
-      "sha256": "6c4bb3bd4705fd37e51eb8adb6334c4d166be68c42ba8d9c0c9c1399a1686385"
+      "bytes": 20825,
+      "sha256": "fb591dd1166d413d7ec328e6d39684dcec6936ce319e049b930ba3f7d5acd74a"
     },
     {
       "path": "tools/portable/route_observations.py",
@@ -8409,8 +8414,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 550119,
-      "sha256": "1580789aba29efd041e879dfebee0a05939e6ab597474aad9715c473a77e05a4"
+      "bytes": 551262,
+      "sha256": "b139fe04eb85c7a9e3bb00eb42dcf299087f7c9ee73a9c42b210866bee6d4c85"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8529,8 +8534,8 @@
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
-      "bytes": 2856,
-      "sha256": "5e0b8b50477425e2c5e33000f2f5e2ee8830072b80e0dec854e378e48ca09914"
+      "bytes": 2778,
+      "sha256": "b186df5bc8cd3415e02ebb163187f5dc977fc39485f9a6e80367eed72c64037a"
     },
     {
       "path": "tools/portable/test_browser_entry.py",
@@ -8584,8 +8589,8 @@
     },
     {
       "path": "tools/portable/test_export_inputs.py",
-      "bytes": 5390,
-      "sha256": "7d59c8a35ed4b2256f60052adc305e810ada857577bb43c37917141967ad6ca1"
+      "bytes": 5574,
+      "sha256": "0efe7bab8fd9c3eeaf9499a2082dddab8ee20fedaec935ebfacc4f92d4ff6f2b"
     },
     {
       "path": "tools/portable/test_far_detail.py",
@@ -8714,8 +8719,8 @@
     },
     {
       "path": "tools/portable/test_models.py",
-      "bytes": 23067,
-      "sha256": "3dbfa686ad0e81a93ca9d621f684043109c07f7f00101f6fa359a0ef5ab2b731"
+      "bytes": 24371,
+      "sha256": "ef055e93d62fb88395db8778bf708d74b4d2112d850b9a2f0a337ad21b10e3b9"
     },
     {
       "path": "tools/portable/test_native_bank_cache.py",
@@ -8924,8 +8929,8 @@
     },
     {
       "path": "tools/portable/test_texture_binding.py",
-      "bytes": 3925,
-      "sha256": "5f24e788d0bb6b7d072cf2704db700456614d6f5434403132768f7f9be4a1d23"
+      "bytes": 4654,
+      "sha256": "fcb4356b6092bf63d3cdbd54de03c62b3bf6ea01578e1d24999dc6c5fdd2d52e"
     },
     {
       "path": "tools/portable/test_texture_job.py",
@@ -8976,6 +8981,31 @@
       "path": "tools/portable/world_test.py",
       "bytes": 13965,
       "sha256": "b2daca7f838022c1824836fb987094d531545958d102308621965c993c16c022"
+    },
+    {
+      "path": "psp/src/portable_skater_light.h",
+      "bytes": 3576,
+      "sha256": "f9bd7701c0ebd33841c11b94927edf8c19564adbd5da8c0c8cb7feb3baf36311"
+    },
+    {
+      "path": "psp/src/skater_light_bank.h",
+      "bytes": 982,
+      "sha256": "4080c70b6e0e38b304d32b82b0c68ae173a8aed595fa0473cf2507ec665f56d3"
+    },
+    {
+      "path": "psp/src/stage_skater_light.h",
+      "bytes": 2163,
+      "sha256": "a2746d33525d8e9aa79c55bfff88fb51a977bc2a68108a45c8423605e776ab1f"
+    },
+    {
+      "path": "psp/src/grind_body_ge.inc",
+      "bytes": 12690,
+      "sha256": "81e4d174de8271a44b418bc5d5e6725d6e2e18da950fa27605789b70929634a0"
+    },
+    {
+      "path": "psp/tests/player_idle.c",
+      "bytes": 4547,
+      "sha256": "4a69ec2adc0e6b9fa2c88170141f9f29e99c06fdc47f2b30548539752b3a3773"
     }
   ],
   "findings": [
@@ -9017,7 +9047,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "b68fd9852753aa66efead1edc99abefdad906a5fa8966a3a7a9575a339c6e520",
+        "sha256": "e472ad222140127573bcc32bc7b4f1888f083684e08f053aac80f18aa34dc2e0",
         "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },
@@ -9031,7 +9061,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "0c66d9c2f46cd5fa949654bfc3e65e62737b384e7c5931a516c7eb41e7cb6f29",
+        "sha256": "2d263832277e453136ac588ffab6466c8f6ee233e3e3b9ed10963fa1f5ea7e50",
         "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged. The Media Engine pedestrian experiment adds two render calls around npcs_render; the formation animation bindings are unchanged."
       }
     },
@@ -9041,11 +9071,11 @@
       "path": "decompile/tools/baked_light.py",
       "line": 20,
       "evidence": "PROFILES contained Shibuya direction, diffuse, ambient, RGB, cel direction and cel palette values recovered from light setup 02f5a4 and matched against RAM 2facb8..2fad24. The converter dependency closure included this file.",
-      "remediation": "Read/convert original lights lazily from the verified user executable. Keep separately authored CHARACTER_SHADOW_LIFT PSP adjustments as port tuning.",
+      "remediation": "Read the original lighting parameters from the verified user executable. Prepare skater meshes with their source materials.",
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "3e4b3f48dc6efe1c79eb3c112981211a31b119e84a7d952fc3a6b87c89c13bff",
+        "sha256": "753cd9f1b58cd7253a316ecfad8372b156e337db25b0504350b2d3e048b0ff0c",
         "evidence": "Converter now reads original light setup lazily from the verified user executable. Float32 decimal round trips preserve converter arithmetic. 50,000 shade comparisons and three full character asset outputs matched exactly."
       }
     },
@@ -9059,7 +9089,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "b68fd9852753aa66efead1edc99abefdad906a5fa8966a3a7a9575a339c6e520",
+        "sha256": "e472ad222140127573bcc32bc7b4f1888f083684e08f053aac80f18aa34dc2e0",
         "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },
@@ -9096,7 +9126,7 @@
       "category": "review_candidate",
       "path": "psp/src/police_member.inc",
       "line": 44,
-      "evidence": "Remaining slots21/clips20 arrays; onishima.inc46/64 raw/overlays; sniper_ai.h54 primary; bgm.c775 by_mode29; main.c679 and735–762 animation-state maps. Some are decoded original selectors, others may be new native expression of behavior. Their detailed provenance is not proven merely by source hashes.",
+      "evidence": "Remaining slots21/clips20 arrays; onishima.inc46/64 raw/overlays; sniper_ai.h54 primary; bgm.c775 by_mode29; main.c679 and735\u2013762 animation-state maps. Some are decoded original selectors, others may be new native expression of behavior. Their detailed provenance is not proven merely by source hashes.",
       "remediation": "Establish table or instruction provenance for each map. Load decoded asset bindings from prepared data and identify retained semantic selection code.",
       "status": "resolved",
       "resolution": {
@@ -9240,7 +9270,7 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "b68fd9852753aa66efead1edc99abefdad906a5fa8966a3a7a9575a339c6e520",
+        "sha256": "e472ad222140127573bcc32bc7b4f1888f083684e08f053aac80f18aa34dc2e0",
         "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged."
       }
     },

@@ -51,10 +51,10 @@ static void load(Chars *c,const char *name)
 {
     memset(c,0,sizeof *c);FILE *f=fopen(name,"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);
     c->base=malloc(n);assert(c->base && fread(c->base,1,n,f)==(size_t)n);fclose(f);
-    c->h=(void *)c->base;JgcHeader *h=c->h;assert(!memcmp(h->magic,"JGC2",4));
+    c->h=(void *)c->base;JgcHeader *h=c->h;assert(!memcmp(h->magic,"JGC2",4) || !memcmp(h->magic,"JGC3",4));
     c->chars=(void *)(c->base+h->off_chars);c->bones=(void *)(c->base+h->off_bones);c->batch=(void *)(c->base+h->off_batches);
     c->verts=c->base+h->off_verts;c->idx=(void *)(c->base+h->off_idx);c->tex=(void *)(c->base+h->off_tex);
-    c->motions=(void *)(c->base+h->off_motions);c->vert_stride=28;
+    c->motions=(void *)(c->base+h->off_motions);c->vert_stride=!memcmp(h->magic,"JGC3",4) ? 40:28;
 }
 static uint64_t run(Chars *c,unsigned ci,unsigned frame,int mode)
 {
@@ -124,13 +124,49 @@ static void test_tinted_storage(void)
     forget_packets(&bank);
 }
 typedef struct {uint64_t shade,draw;unsigned triangles,cpu;} BodySample;
+static void test_body_index_refresh(void)
+{
+    const unsigned vertices=5,stride=4+sizeof(DrawVert);
+    GrindBodyGeometry *g=calloc(1,sizeof *g+2*vertices*stride);
+    assert(g);g->use_alpha_edge=1;
+    GePacket packet={.count=1,.vertices=g};
+    JgcBatch batch={.n_vert=vertices,.n_idx=3};
+    CharLight light={{1,0,0},1,-0.f};
+    float mats[1][16]={{1}};
+    PlayerLightVertex v[5]={{{1,0,0}},{{.5f,0,0}},{{1e-12f,0,0}},{{0,0,0}},{{1,0,0}}};
+    for(unsigned i=0;i<4;i++)v[i].flags=0x102;
+    BodyLightStream stream=body_light_stream(NULL,NULL,v);
+    unsigned char owners[5]={0,0,0,0,BODY_NO_NORMAL};
+    unsigned short dark[]={0,1,2},bright[]={5,6,7},out[6];
+    unsigned char *alpha=g->data+4+offsetof(DrawVert,color)+3;
+    unsigned char *lit=alpha+vertices*stride;
+
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    assert(g->index_count==3 && !memcmp(out,dark,sizeof dark));
+    assert(lit[0]==1 && alpha[0]==255);
+    /* A negative value rounding to 128 and signed zero are dark. A missing normal stays lit. */
+    assert(lit[2*stride]==127 && lit[3*stride]==127 && lit[4*stride]==255);
+
+    packet.light_frame=1;
+    mats[0][0]=.5f; /* Same three dark vertices, new intensities. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    assert(g->index_count==3 && !memcmp(out,dark,sizeof dark));
+    assert(lit[0]==64 && alpha[0]==192);
+
+    mats[0][0]=-1.f; /* Same triangle count, different palette copy. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    assert(g->index_count==3 && !memcmp(out,bright,sizeof bright));
+    assert(lit[2*stride]==128 && lit[3*stride]==127 && lit[4*stride]==255);
+    free(g);
+}
+
 static BodySample sample_body(Chars *bank,unsigned model,const void *owner,float yaw,float x)
 {
     digest=shade_digest=UINT64_C(1469598103934665603);
     unsigned before=bank->drawn_tris,skin=cpu_skin_vertices;
-    chars_grind_body_actor(owner);
+    CharSkaterScope saved=chars_skater_begin(owner);
     chars_draw_one(bank,model,x,0,0,yaw,0,0);
-    chars_grind_body_actor(NULL);
+    chars_skater_end(saved);
     assert(gu_alpha[0]==GU_GREATER && gu_alpha[1]==0x20 && gu_alpha[2]==255);
     assert(gu_texture_components==GU_TCC_RGBA);
     return (BodySample){shade_digest,digest,bank->drawn_tris-before,cpu_skin_vertices-skin};
@@ -181,7 +217,12 @@ static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
     /* Removing the old sidecar ends the residency of its lighting samples. */
     chars_free_lighting(bank);
     for(unsigned i=0;i<512;i++)assert(ge_packets[i].bank!=bank || !(ge_packets[i].flags&GE_PACKET_GRIND_BODY));
-    assert(!chars_load_lighting(bank,lighting));
+    assert(!chars_load_skater_lighting(bank,lighting));
+    if(bank->h->n_chars>42){
+        unsigned skipped=0;
+        for(unsigned i=0;i<bank->h->n_batches;i++)skipped+=batch_lighting(bank,bank->batch+i)==NULL;
+        assert(skipped && skipped<bank->h->n_batches);
+    }
     chars_frame_begin();gu_used=0;
     BodySample first=sample_body(bank,model,actors,0.f,0.f);
     assert(first.shade==samples[0][0].shade && !first.cpu);
@@ -189,9 +230,49 @@ static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
     chars_source_lighting(0);chars_scene_lighting(NULL,NULL);chars_player_mesh_scope(0);record_shading=0;
 }
 
+static void check_inline_bodies(int count,char **paths)
+{
+    const CharLight lights[2]={{{0,1,0},1,.2f,{0xffffff,0}},{{-.49f,-1,.41f},1,0,{0x443355,0xd7c9e3}}};
+    const CharLight scene={{1,0,0},1,0,{0x335566,0xeeddcc}};
+    int owner;
+    chars_skater_stage(lights);
+    chars_scene_lighting(NULL,&scene);
+    CharSkaterScope outer=chars_skater_begin(&owner);
+    assert(scene_light[1]==&scene && scene_light[0]==lights);
+    chars_skater_end(outer);
+    assert(scene_light[1]==&scene && !scene_light[0] && !player_mesh_scope && !source_lighting_enabled);
+    chars_scene_lighting(NULL,NULL);
+    unsigned models=0,batches=0;
+    for(int file=0;file<count;file++){
+        Chars bank;load(&bank,paths[file]);
+        if(!bank.h->n_batches){
+            assert(!bank.h->n_verts && !bank.h->n_idx);free(bank.base);continue;
+        }
+        assert(bank.vert_stride==40 && !bank.lighting);
+        for(unsigned model=0;model<bank.h->n_chars;model++){
+            BodySample frames[3];unsigned packets_before=player_mesh_work[0];
+            for(unsigned i=0;i<3;i++){
+                chars_frame_begin();gu_used=0;
+                CharSkaterScope saved=chars_skater_begin(&owner);
+                assert(scene_light[0]==lights && scene_light[1]==lights+1);
+                record_shading=1;
+                frames[i]=sample_body(&bank,model,&owner,i ? 2.9f:0.f,i*3.f);
+                chars_skater_end(saved);chars_frame_end();
+            }
+            assert(frames[0].triangles && !frames[0].cpu && !frames[1].cpu && !frames[2].cpu);
+            assert(frames[1].shade==frames[0].shade && frames[1].draw!=frames[0].draw);
+            batches+=player_mesh_work[0]-packets_before;models++;
+        }
+        forget_packets(&bank);free(bank.base);
+    }
+    assert(batches);chars_skater_stage(NULL);
+    printf("Checked %u inline models and %u GE batches with current poses and held lighting.\n",models,batches);
+}
+
 int main(int argc,char **argv)
 {
-    test_pulse_channels();test_tinted_storage();
+    if(argc>2 && !strcmp(argv[1],"--inline")){check_inline_bodies(argc-2,argv+2);return 0;}
+    test_pulse_channels();test_tinted_storage();test_body_index_refresh();
     assert(argc>=3 && argc%2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
     for(unsigned ci=0;ci<c.h->n_chars;ci++)for(unsigned f=0;f<4;f++) {
         uint64_t ref=run(&c,ci,f,0);unsigned n=triangles,original_slots=slots,original_draws=draws;old+=submitted;

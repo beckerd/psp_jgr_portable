@@ -1,3 +1,4 @@
+#include "charanim_scope.h"
 #include <string.h>
 #include "charpose.h"
 static const Chars *room_cache_bank;static unsigned char room_static_bones[(CHAR_RENDER_MAX_BONES+7)/8]; /* garage room static-bone cache */
@@ -370,8 +371,10 @@ void garage_departure_draw(const GarageDeparture *d,Chars *bank)
 {
     if(!d->phase || (unsigned)d->resident>=15)return;
     const GarageResident *r=GARAGE_RESIDENTS;
+    CharSkaterScope shading=chars_skater_begin(d);
     chars_draw_one(bank,GARAGE_RESIDENTS[d->resident].primary,r->x,r->y,r->z,
         r->yaw*(6.283185307f/65536.f),2,d->frame);
+    chars_skater_end(shading);
 }
 static void draw_list(const Tex2dSet *tex,int list)
 {
@@ -403,8 +406,10 @@ static void draw_resident(const GarageCast *g,int i,Chars *bank)
         }
         /* The secondary source modifier hierarchy is submitted after room
            receiver depth, before the non-receiving resident colour pass. */
+        CharSkaterScope shading=chars_skater_begin(r);
         chars_draw_one(bank,r->primary,r->x,r->y,r->z,r->yaw*(6.283185307f/65536.f),
                        g->draw_motion[i],g->frame[i]);
+        chars_skater_end(shading);
 }
 void garage_special_prop_draw(Chars *bank)
 {

@@ -96,11 +96,17 @@ static int hud_motion(JgrDisc *d,const char *name,FILE *out)
 #include "portable_misc_final.inc"
 #include "portable_misc_extra.inc"
 #include "portable_misc_shadows.inc"
+#include "portable_skater_light.h"
+static int skater_disc_read(void *source,unsigned address,void *out,unsigned bytes)
+{
+ Misc *m=source;
+ return jgr_disc_read(m->disc,&m->exe,address-EXE_BASE,out,bytes);
+}
 int jgr_misc_known(const char *name)
 {
  static const char *names[]={"gamehud.bin","spraydigits.bin","tabanfx.bin","failurehud.bin","policehud.bin","finaltagmask.bin","finalcoll.bin","finalbosscoll.bin","finalcollapse.bin","garageshadow.bin","skatetrails.bin","enemyaudio.bin","rivaltag0.bin","rivaltag1.bin","rivaltag2.bin","rivaltag3.bin","rivaltag4.bin"};
  if(!name)return 0;
- if(!strcmp(name,"rival_priority.bin"))return 1;
+ if(!strcmp(name,"rival_priority.bin") || !strcmp(name,"skaterlights.bin"))return 1;
  if(!strcmp(name,"cityshadowlod1.bin")||!strcmp(name,"cityshadowlod2.bin")||!strcmp(name,"cityshadowlod5.bin"))return 1;
  if(!strcmp(name,"playershadows.bin")||!strcmp(name,"playershadowproxy.bin")||(!strncmp(name,"shadows",7)&&strlen(name)==12&&name[7]>='1'&&name[7]<='6'&&!strcmp(name+8,".bin")))return 1;
  if(jgr_hardware_known(name))return 1;
@@ -110,6 +116,11 @@ int jgr_misc_known(const char *name)
 int jgr_misc_convert(JgrDisc *d,const char *name,FILE *out)
 {
  if(!d||!out||!jgr_misc_known(name))return -1;
+ if(!strcmp(name,"skaterlights.bin")){
+  Misc m={0};m.disc=d;
+  if(jgr_disc_find(d,"1ST_READ.BIN",&m.exe))return -1;
+  return skater_light_extract(skater_disc_read,&m,out);
+ }
  if(!strcmp(name,"rival_priority.bin")){
   JgrDiscFile exe;
   unsigned char order[20*4];

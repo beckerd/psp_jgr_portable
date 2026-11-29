@@ -25,12 +25,22 @@ ROOT = Path(__file__).resolve().parents[2]
 STAGES = (1, 2, 3, 5, 6)
 
 
+def surface_records(body):
+    rows = []
+    for text in re.findall(r'\{([0-9,.f]+)\}', body):
+        fields = text.split(',')
+        assert len(fields) in (6, 7)
+        distance = float(fields[6].removesuffix('f')) if len(fields) == 7 else 0.
+        rows.append(tuple(map(int, fields[:6])) + (distance,))
+    return rows
+
+
 def selections():
     source = (ROOT / 'psp/src/stage_sign_offset_data.inc').read_text()
     sets = {}
     for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_sign_offsets\}', source):
         body = re.search(r'stage' + stage + r'_sign_offsets\[\]=\{(.*?)\n\};', source, re.S)[1]
-        rows = [tuple(map(int, row.split(','))) for row in re.findall(r'\{([0-9,]+)\}', body)]
+        rows = surface_records(body)
         assert len(rows) == int(count)
         sets[int(stage)] = (int(key, 16), rows)
     assert set(sets) == set(STAGES)
@@ -71,10 +81,7 @@ def detached_selections():
     # The last field counts track strips within the same records array.
     for key, count, stage in re.findall(r'\{0x([0-9a-f]+)u,(\d+),stage(\d+)_detached_offsets(?:,\d+)?\}', source):
         body = re.search(r'stage' + stage + r'_detached_offsets\[\]=\{(.*?)\n\};', source, re.S)[1]
-        rows = []
-        for text in re.findall(r'\{([0-9,.f]+)\}', body):
-            fields = text.split(',')
-            rows.append(tuple(map(int, fields[:6]))+(float(fields[6].removesuffix('f')),))
+        rows = surface_records(body)
         assert len(rows) == int(count)
         result[int(stage)] = (int(key, 16), rows)
     declared = {int(stage) for stage in re.findall(r'StageSignOffset stage(\d+)_detached_offsets\[\]', source)}
@@ -187,7 +194,7 @@ def audit_city(stage, bank, rows, selection, offset, detached=None):
     if fingerprint(data, batches) != key:
         raise ValueError(f'{bank}: geometry does not match the runtime sign correction')
     surfaces = {}
-    weighted = [(row, offset) for row in records]
+    weighted = [(row[:6], row[6] or offset) for row in records]
     if detached is not None:
         extra_key, extra = detached
         assert extra_key == key

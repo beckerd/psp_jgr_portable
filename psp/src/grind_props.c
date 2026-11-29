@@ -56,7 +56,7 @@ struct GrindProps {
     GrindSign signs[GRIND_SIGN_PLACEMENTS];GrindSignClock sign_clocks[GRIND_SIGN_TYPES];GrindSignKey *sign_keys;
     /* The eight bind-pose UV placements have 65 hierarchy nodes in both bank layouts. */
     float uv_centers[65][3];
-    CharLight sign_normal,sign_cel,skater_cel;unsigned sign_worker_attempted,me_bytes,me_targets;
+    CharLight sign_normal,sign_cel;unsigned sign_worker_attempted,me_bytes,me_targets;
     int me_hardware;
 #if JGR_GRIND_PIECE_REUSE
     GrindPieceCache *piece_cache;
@@ -75,11 +75,6 @@ struct GrindProps {
     unsigned freeze_sign_uv,skipped_uv_steps[GRIND_SIGN_TYPES];
 #endif
 };
-void grind_props_skater_lighting(const GrindProps *h)
-{
-    chars_source_lighting(h!=NULL);
-    chars_scene_lighting(h ? &h->sign_normal:NULL,h ? &h->skater_cel:NULL);
-}
 static int grind_channel_constant(const unsigned char *keys,unsigned offset,unsigned count,unsigned bytes)
 {
     for(unsigned k=1;k<count;k++)if(memcmp(keys+offset,keys+offset+k*bytes,bytes))return 0;
@@ -255,11 +250,6 @@ static int grind_signs_load(GrindProps *h)
         }
     }
     h->sign_normal.diffuse=light.normal[6];h->sign_normal.ambient=light.normal[7];h->sign_cel.diffuse=1.f;
-    /* 293e64 packs the first sector colour in slot 1. The PLAY emitter
-       at 2945ce indexes that slot when signed intensity is positive. */
-    h->skater_cel=h->sign_cel;
-    h->skater_cel.color[0]=h->sign_cel.color[1];
-    h->skater_cel.color[1]=h->sign_cel.color[0];
     printf("GRIND_SIGNS placements=%u types=%u models=%u textures=%u vertices=%u keys=%u\n",
         (unsigned)head.placements,(unsigned)head.types,(unsigned)head.models,(unsigned)head.textures,h->sign_models.h->n_verts,(unsigned)head.keys);
     result=0;

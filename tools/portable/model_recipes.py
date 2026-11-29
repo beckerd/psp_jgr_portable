@@ -22,7 +22,7 @@ OPERATION = 30
 MAX_ROWS = 4096
 ALLOWED_OPTIONS = {'motions', 'lod', 'texmax', 'toon', 'nolight', 'source-material',
                    'source-environment', 'keep-textures', 'texwhite', 'compact', 'mesh-only',
-                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'city-palette', 'output-lighting', 'face-spray', 'face-surface', 'face-expression', 'shared-cast', 'texture-axis-cap', 'authored-mips'}
+                   'texture-sector-tail', 'texmax-overrides', 'legacy', 'original-culling', 'body-before-decal', 'output-lighting', 'shared-cast', 'texture-axis-cap', 'authored-mips'}
 
 
 def source_name(name):
@@ -74,11 +74,9 @@ def recipe(specs, options=None):
     global_flags |= 65536 if 'authored-mips' in options else 0
     global_flags |= 131072 if options.get('authored-mips')=='indexed' else 0
     global_flags |= 1024 if 'output-lighting' in options else 0
-    global_flags |= 2048 if 'face-spray' in options else 4096 if 'face-surface' in options else 8192 if 'face-expression' in options else 0
     defaults = (0 if 'nolight' in options else 1) | (2 if 'toon' in options else 0)
     defaults |= 4 if 'source-material' in options else 0
     defaults |= 8 if 'source-environment' in options else 0
-    defaults |= 64 if 'city-palette' in options else 0
     overrides = []
     if 'texmax-overrides' in options:
         seen = set()
@@ -114,7 +112,7 @@ def recipe(specs, options=None):
                 extra[key] = value
             else:
                 positional.append(part)
-        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'shadow', 'palette', 'texcap', 'collision-tree', 'far-detail'}:
+        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'texcap', 'collision-tree', 'far-detail'}:
             raise ValueError('Unsupported row option; texmap arrays require source reader instructions')
         flags = defaults | (4 if extra.get('material') == '1' else 0)
         if 'far-detail' in extra:
@@ -123,12 +121,6 @@ def recipe(specs, options=None):
         if 'collision-tree' in extra:
             if extra['collision-tree']!='1':raise ValueError('Invalid collision tree selector')
             flags|=512
-        if 'palette' in extra:
-            if extra['palette']!='1':raise ValueError('Invalid palette selector')
-            flags|=64
-        if 'shadow' in extra:
-            if extra['shadow'] not in ('35','45') or not (flags&64 or global_flags&14336):raise ValueError('Unsupported port shadow lift')
-            flags |= 128 if extra['shadow']=='35' else 256
         if extra.get('alpha') == '1':
             flags |= 16
         if 'alpha' in extra and extra['alpha'] != '1':
@@ -228,9 +220,9 @@ def waiting_rival_jobs(exe, shared):
             row = fields[:8]
             row[0] += 'Low' if far else ''
             row[3], row[6] = '0,0,0,0', f'{root:x}'
-            row.extend(['mot=3', f'texbinding=1,8c010000,0,{texlist:x},8ca00000,2'])
+            row.extend(['mot=3', 'lighting=2', f'texbinding=1,8c010000,0,{texlist:x},8ca00000,2'])
             rows.append(':'.join(row))
-        jobs[f'rival_wait{faction+1}.jgc'] = recipe(rows, {'texmax':256})
+        jobs[f'rival_wait{faction+1}.jgc'] = recipe(rows, {'texmax':256,'source-environment':1,'nolight':1})
     return jobs
 
 
@@ -485,8 +477,8 @@ def additional_recipes(tree):
                 # PLAY+0x14 is the alternate model. PTEX+0x18 begins the three
                 # chase skin lists selected by the original controller slots.
                 row=(f'{name}:{dat}:{tex}:0,0,0,0:rawat:0:{u(data,head+0x14):x}:0:'
-                     f'palette=1:texbinding=3,0,{thead+0x18:x},3,0,5')
-                jobs['love_chase.jgc']=recipe([row],{'motions':0,'texmax':256,'keep-textures':'mapped'})
+                     f'lighting=2:texbinding=3,0,{thead+0x18:x},3,0,5')
+                jobs['love_chase.jgc']=recipe([row],{'motions':0,'texmax':256,'keep-textures':'mapped','source-environment':1,'nolight':1})
             table=u(data,4);motions_at=0
             while u(data,table):
                 if u(data,table)==3:motions_at=u(data,table+4)
@@ -496,18 +488,13 @@ def additional_recipes(tree):
             row=(f'{name}:{dat}:{tex}:{placement}:rawat:0:{u(data,head+0x24):x}:'+
                  ','.join(f'{m:x}' for m in motions)+f':texbinding=3,0,{u(texture,4):x},{u(texture,thead+0x24):x},0,0')
             jobs[f'spraychar{index:02d}.bin']=recipe([row],{'toon':1,'output-lighting':1})
-            options={'toon':1,'motions':176,'city-palette':1}
-            if index in (6,7,10):options['face-spray']=1
-            if index in (6,10):row+=':shadow='+('35' if index==6 else '45')
+            options={'toon':1,'motions':176}
             jobs[f'spraychar{index:02d}.jgc']=recipe([row],options)
             jobs[f'spraymesh{index:02d}.jgc']=recipe([row],dict(options,**{'mesh-only':1}))
             motions=[u(data,u(data,head+0x68)+4*i) for i in range(3)]
             row=(f'{name}:{dat}:{tex}:{placement}:rawat:0:{u(data,head+0x54):x}:'+
-                 ','.join(f'{m:x}' for m in motions)+f':texbinding=3,0,{u(texture,4):x},{u(texture,thead+0x54):x},0,0')
-            options={'toon':1,'motions':3}
-            if index in (0,7,10,15):options['face-expression']=1
-            elif index==6:options['face-surface']=1
-            if index in (6,10):row+=':shadow='+('35' if index==6 else '45')
+                 ','.join(f'{m:x}' for m in motions)+f':lighting=2:texbinding=3,0,{u(texture,4):x},{u(texture,thead+0x54):x},0,0')
+            options={'toon':1,'motions':3,'source-environment':1,'nolight':1}
             jobs[f'recruitmouth{index:02d}.jgc']=recipe([row],options)
         data=(dec/'afs/STAGE6/000_st6dat.bin').read_bytes();tex='afs/STAGE6/001_st6txr.bin'
         rows=[]
@@ -708,10 +695,6 @@ def shared_specs(tree):
                     if count>=512 or not(pos==0 or isp(pos)) or not(ang==0 or isp(ang,2)) or not(scale==0 or isp(scale)):good=False;break
                 if good:motions.append(base+at)
             parts=parts[:4]+['rawat',f'{base:x}',f'{root:x}',','.join(f'{m:x}' for m in motions) or '0']+parts[7:]
-        if data[:4]==b'PLAY':
-            parts+=['palette=1']
-            if parts[1].endswith('012_gumdat.bin'):parts+=['shadow=35']
-            if parts[1].endswith('022_recodat.bin'):parts+=['shadow=45']
         if any(parts[1].endswith(n) for n in ('017_firedat.bin','025_heridat.bin','029_bheridat.bin','037_denkidat.bin','021_patcardat.bin')):parts+=['texcap=128']
         rows.append(source_texture_binding(':'.join(parts),dec.resolve()))
     sys.path.insert(0,str(dec/'tools'))

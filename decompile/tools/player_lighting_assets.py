@@ -33,7 +33,7 @@ def convert():
         'shared_bank_sha256':hashlib.sha256(original).hexdigest(),'vertices':nv,'models':nc,
         'source':'PLAYER PLAY/CNK normal, vertex-cache owner and material streams',
         'draw':'019cfc -> 0b8b1c mode 0 (cel); no change to original ignore-light hulls',
-        'scope':'final-stage lighting only; shared bank remains unchanged',
+        'scope':'source materials and normals for runtime skater lighting',
         'byte_exact_rendering':False}
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--check',action='store_true');args=ap.parse_args()

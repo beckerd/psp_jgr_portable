@@ -420,7 +420,7 @@ static int render_receiver_cadence(unsigned frame,int mission,int set,unsigned t
 }
 static void receiver_cadence(void)
 {
-    assert(SHADOW_CITY_REFRESH_FRAMES==3 && SHADOW_RECEIVER_REFRESH_FRAMES==7);
+    assert(SHADOW_CITY_REFRESH_FRAMES==3 && SHADOW_RECEIVER_REFRESH_FRAMES==5);
     receiver_history.valid=0;
     for(unsigned i=0;i<22;i++)
         assert(render_receiver_cadence(i,1,0,0,1)==(i%SHADOW_RECEIVER_REFRESH_FRAMES!=0));

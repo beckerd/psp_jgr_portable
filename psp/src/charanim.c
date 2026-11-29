@@ -107,7 +107,6 @@ void chars_final_admission_retry_mode(int enabled){(void)enabled;}
 static unsigned ge_skin_batches,ge_skin_vertices,cpu_skin_batches,cpu_skin_vertices;
 static int player_mesh_enabled=1,player_mesh_scope;
 static const void *grind_body_actor;
-void chars_grind_body_actor(const void *actor){grind_body_actor=actor;}
 static unsigned player_mesh_work[4];
 void chars_player_mesh_mode(int enabled){player_mesh_enabled=!!enabled;}
 void chars_player_mesh_scope(int active){player_mesh_scope=!!active;}
@@ -385,44 +384,79 @@ void chars_free_lighting(Chars *c)
     if(c->lighting)for(unsigned i=0;i<512;i++) {
         if(ge_packets[i].bank==c && ge_packets[i].flags==GE_PACKET_GRIND_BODY)ge_packets[i].bank=NULL;
     }
+    free(c->lighting_offsets);c->lighting_offsets=NULL;
     free(c->lighting_image);c->lighting_image=NULL;c->lighting=NULL;
 }
-int chars_load_lighting(Chars *c,const char *path)
+static const PlayerLightVertex *batch_lighting(const Chars *c,const JgcBatch *b)
+{
+    if(!c->lighting)return NULL;
+    unsigned offset=c->lighting_offsets ? c->lighting_offsets[b-c->batch]:b->vert_off;
+    return offset==~0u ? NULL:c->lighting+offset;
+}
+
+static int mark_skater_batches(const Chars *c,unsigned model,unsigned *offsets)
+{
+    if(model>=c->h->n_chars)return 1;
+    const JgcChar *ch=c->chars+model;
+    if(ch->bone0>c->h->n_bones || ch->nbones>c->h->n_bones-ch->bone0)return 0;
+    for(unsigned j=0;j<ch->nbones;j++){
+        const JgcBone *bone=c->bones+ch->bone0+j;
+        if(bone->batch0>c->h->n_batches || bone->nbatch>c->h->n_batches-bone->batch0)return 0;
+        for(unsigned k=0;k<bone->nbatch;k++)offsets[bone->batch0+k]=0;
+    }
+    return 1;
+}
+
+static int load_player_lighting(Chars *c,const char *path,int skaters_only)
 {
     if(!c->h || c->geometry || c->vert_stride!=28 || c->h->n_verts>100000)return -1;
     FILE *f=fopen(path,"rb");if(!f)return -2;
-    long length=0;unsigned char *data=NULL;const PlayerLightVertex *v=NULL;
-    if(c->lighting_source) {
-        unsigned char header[20];unsigned bytes=20+c->h->n_verts*20;
-        int valid=fread(header,1,20,f)==20 && !memcmp(header,"PLT1",4) &&
-            player_light_word(header+4)==c->source_vertices && player_light_word(header+8)==c->source_models &&
-            player_light_word(header+12)==c->source_geometry_hash && player_light_word(header+16)==20;
-        if(valid)data=calloc(1,bytes);
-        if(data) {
-            memcpy(data,header,20);unsigned *words=(unsigned *)data;
-            words[1]=c->h->n_verts;words[2]=c->h->n_chars;
-            words[3]=player_light_geometry_hash(c->verts,c->h->n_verts);
-            for(unsigned i=0;i<c->h->n_batches && valid;i++) {
-                const JgcBatch *b=c->batch+i;unsigned n=b->n_vert*20;
-                valid=!fseek(f,20+c->lighting_source[i]*20,SEEK_SET) &&
-                    fread(data+20+b->vert_off*20,1,n,f)==n;
-            }
-            if(valid)v=player_light_bind(data,bytes,c->verts,c->h->n_verts,c->h->n_chars);
+    unsigned *offsets=NULL;
+    unsigned count=c->h->n_verts,header[5];
+    unsigned nv=c->lighting_source ? c->source_vertices:c->h->n_verts;
+    unsigned nc=c->lighting_source ? c->source_models:c->h->n_chars;
+    unsigned hash=c->lighting_source ? c->source_geometry_hash:player_light_geometry_hash(c->verts,nv);
+    int valid=fread(header,sizeof header,1,f)==1 && !memcmp(header,"PLT1",4) &&
+        header[1]==nv && header[2]==nc && header[3]==hash && header[4]==sizeof(PlayerLightVertex) &&
+        !fseek(f,0,SEEK_END) && ftell(f)==(long)(sizeof header+sizeof(PlayerLightVertex)*nv);
+    if(valid && skaters_only){
+        offsets=malloc(c->h->n_batches*sizeof *offsets);
+        if(!offsets){fclose(f);return -3;}
+        memset(offsets,255,c->h->n_batches*sizeof *offsets);
+        for(unsigned i=0;i<51 && valid;i++)if(i<16 || (i>=22 && i<=25) || (i>=42 && i<=44)){
+            valid=mark_skater_batches(c,i,offsets);
+            int low=chars_source_lod_model(c,i,2);
+            if(valid && low!=(int)i)valid=mark_skater_batches(c,low,offsets);
         }
-    } else
-    if(!fseek(f,0,SEEK_END) && (length=ftell(f))==(long)(20+c->h->n_verts*20)) {
-        rewind(f);data=malloc(length);
-        if(data && fread(data,1,length,f)==(unsigned)length)
-            v=player_light_bind(data,length,c->verts,c->h->n_verts,c->h->n_chars);
+        count=0;
+        for(unsigned i=0;i<c->h->n_batches && valid;i++)if(offsets[i]!=~0u){
+            if(c->batch[i].n_vert>100000-count){valid=0;break;}
+            offsets[i]=count;count+=c->batch[i].n_vert;
+        }
     }
-    fclose(f);if(!v){free(data);return -3;}
-    for(unsigned j=0;j<c->h->n_batches;j++) {
-        const JgcBatch *b=c->batch+j;
-        if(b->vert_off>c->h->n_verts || b->n_vert>c->h->n_verts-b->vert_off){free(data);return -3;}
-        for(unsigned k=1;k<b->n_vert;k++)if((v[b->vert_off].flags&3)!=(v[b->vert_off+k].flags&3)){free(data);return -3;}
+    PlayerLightVertex *data=valid && count ? malloc(count*sizeof *data):NULL;
+    valid=data!=NULL;
+    unsigned next_src=~0u;
+    for(unsigned i=0;valid && i<c->h->n_batches;i++){
+        const JgcBatch *b=c->batch+i;
+        if(offsets && offsets[i]==~0u)continue;
+        unsigned dst=offsets ? offsets[i]:b->vert_off;
+        unsigned src=c->lighting_source ? c->lighting_source[i]:b->vert_off;
+        if(dst>count || b->n_vert>count-dst || src>nv || b->n_vert>nv-src){valid=0;break;}
+        PlayerLightVertex *v=data+dst;
+        valid=(src==next_src || !fseek(f,sizeof header+src*sizeof *v,SEEK_SET)) && fread(v,sizeof *v,b->n_vert,f)==b->n_vert;
+        next_src=src+b->n_vert;
+        for(unsigned k=0;k<b->n_vert && valid;k++)
+            valid=!(v[k].flags&~0x103u) && (v[k].flags&3)<=2 && (v[k].flags&3)==(v[0].flags&3) &&
+                isfinite(v[k].normal[0]) && isfinite(v[k].normal[1]) && isfinite(v[k].normal[2]);
     }
-    chars_free_lighting(c);c->lighting_image=data;c->lighting=v;return 0;
+    fclose(f);
+    if(!valid){free(offsets);free(data);return -3;}
+    chars_free_lighting(c);c->lighting_image=(unsigned char *)data;c->lighting=data;c->lighting_offsets=offsets;
+    return 0;
 }
+int chars_load_lighting(Chars *c,const char *path){return load_player_lighting(c,path,0);}
+int chars_load_skater_lighting(Chars *c,const char *path){return load_player_lighting(c,path,1);}
 
 static CharPreparationProfile preparation_profile;
 void chars_preparation_profile(CharPreparationProfile *out)
@@ -744,6 +778,23 @@ static const unsigned short *external_pixels;static unsigned external_width,exte
 void chars_external_texture(const unsigned short *pixels,unsigned width,unsigned height)
 {external_pixels=pixels;external_width=width;external_height=height;}
 void chars_scene_lighting(const CharLight *normal,const CharLight *cel){scene_light[0]=normal;scene_light[1]=cel;}
+static const CharLight *skater_stage;
+void chars_skater_stage(const CharLight lights[2]){skater_stage=lights;}
+CharSkaterScope chars_skater_begin(const void *owner)
+{
+    CharSkaterScope saved={scene_light[0],scene_light[1],grind_body_actor,source_lighting_enabled,player_mesh_scope};
+    if(skater_stage){
+        if(!scene_light[0])scene_light[0]=skater_stage;
+        if(!scene_light[1])scene_light[1]=skater_stage+1;
+    }
+    source_lighting_enabled=1;player_mesh_scope=1;grind_body_actor=owner;
+    return saved;
+}
+void chars_skater_end(CharSkaterScope saved)
+{
+    scene_light[0]=saved.normal;scene_light[1]=saved.cel;
+    source_lighting_enabled=saved.source;player_mesh_scope=saved.mesh;grind_body_actor=saved.actor;
+}
 static float *cel_values;
 static unsigned char *cel_exact;
 static struct {
@@ -808,7 +859,8 @@ static float exact_cel_value(unsigned index)
     if(cel_exact[index>>3]&mask)return cel_values[index];
     const Chars *c=cel_source.bank;
     const SkinVert *src=(const SkinVert *)(chars_batch_vertices(c,cel_source.batch)+index*c->vert_stride);
-    const PlayerLightVertex *retained=c->lighting ? c->lighting+cel_source.batch->vert_off+index:NULL;
+    const PlayerLightVertex *retained=batch_lighting(c,cel_source.batch);
+    if(retained)retained+=index;
     cel_exact[index>>3]|=mask;
     if(!(retained ? retained->flags&0x100:src->pad&1))return final_indexed_resolved(index,cel_values[index]=1.f);
     unsigned bone=src->bone<cel_source.ch->nbones ? src->bone:0;
@@ -828,7 +880,8 @@ static float cel_boundary_value(unsigned index)
     if(cel_exact[index>>3]&mask)return cel_values[index];
     const Chars *c=cel_source.bank;
     const SkinVert *src=(const SkinVert *)(chars_batch_vertices(c,cel_source.batch)+index*c->vert_stride);
-    const PlayerLightVertex *retained=c->lighting ? c->lighting+cel_source.batch->vert_off+index:NULL;
+    const PlayerLightVertex *retained=batch_lighting(c,cel_source.batch);
+    if(retained)retained+=index;
     cel_exact[index>>3]|=mask;
     if(!(retained ? retained->flags&0x100:src->pad&1))return final_indexed_resolved(index,cel_values[index]=1.f);
     unsigned bone=src->bone<cel_source.ch->nbones ? src->bone:0;
@@ -994,7 +1047,7 @@ static DrawVert *skin_batch(Chars *c, const JgcChar *ch, const JgcBatch *b, floa
     const unsigned char *vertices=chars_batch_vertices(c,b);
     DrawVert *dst = b->n_vert<=CHAR_CPU_SKIN_VERTICES ? cached_skin_vertices:sceGuGetMemory(b->n_vert*sizeof *dst);
     int lighting=source_lighting_enabled && c->vert_stride==40 && !(b->flags&8) ? (b->flags>>12)&3:0;
-    const PlayerLightVertex *retained=c->lighting ? c->lighting+b->vert_off:NULL;
+    const PlayerLightVertex *retained=batch_lighting(c,b);
     if(source_lighting_enabled && retained && b->n_vert && !(b->flags&8))lighting=retained[0].flags&3;
     if(scene_light[0] && c->vert_stride==40 && !(b->flags&8))lighting=(b->flags>>12)&3;
     if(lighting && event_actor_material)lighting=2; /* 0cc7c8: primary typed body uses mode 0. */
@@ -1280,7 +1333,7 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
        hud_reciprocal_scale!=1.f || hud_depth_shift!=0.f || (b->flags&2048) ||
        (c->vert_stride==40 && (hud_normal_light ||
           (!(b->flags&8) && ((b->flags>>12)&3) && (source_lighting_enabled || scene_light[0]) && !final_unlit))) ||
-       (source_lighting_enabled && c->lighting && !(b->flags&8)))return 0;
+       (source_lighting_enabled && batch_lighting(c,b) && !(b->flags&8)))return 0;
     unsigned started=render_clock();
     unsigned bones[8],count=0;unsigned char *vertices;
     unsigned first=(unsigned)(b-c->batch),end=first+1,nvert=b->n_vert,nidx=b->n_idx;
@@ -1798,8 +1851,9 @@ static int draw_cel_mixed(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned 
             unsigned mask=(cel_values[indices[j]]>0)|((cel_values[indices[j+1]]>0)<<1)|((cel_values[indices[j+2]]>0)<<2);
             unsigned at0=indices[j+source_cel_shared_edge0(mask)],at1=indices[j+source_cel_shared_edge1(mask)];
             const SkinVert *src0=(const SkinVert *)(source+at0*c->vert_stride),*src1=(const SkinVert *)(source+at1*c->vert_stride);
-            unsigned material0=c->lighting ? c->lighting[b->vert_off+at0].material:src0->color;
-            unsigned material1=c->lighting ? c->lighting[b->vert_off+at1].material:src1->color;
+            const PlayerLightVertex *retained=batch_lighting(c,b);
+            unsigned material0=retained ? retained[at0].material:src0->color;
+            unsigned material1=retained ? retained[at1].material:src1->color;
             material0=(v[at0].color&0xff000000u)|(material0&0xffffffu);
             material1=(v[at1].color&0xff000000u)|(material1&0xffffffu);
 #if JGR_FINAL_CEL_VFPU_EMIT
@@ -1815,7 +1869,8 @@ static int draw_cel_mixed(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned 
         for(unsigned k=0;k<3;k++) {
             unsigned at=indices[j+k];tri[k]=v[at];values[k]=cel_values[at];
             const SkinVert *src=(const SkinVert *)(source+at*c->vert_stride);
-            unsigned material=c->lighting ? c->lighting[b->vert_off+at].material:src->color;
+            const PlayerLightVertex *retained=batch_lighting(c,b);
+            unsigned material=retained ? retained[at].material:src->color;
             tri[k].color=(tri[k].color&0xff000000u)|(material&0xffffffu);
         }
         if(cel_shared_cut_enabled) {
@@ -1881,7 +1936,8 @@ static void draw_skin(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned shor
                 for(unsigned k=0;k<3;k++) {
                     unsigned index=indices[j+k];tri[k]=v[index];values[k]=cel_boundary_value(index);
                     const SkinVert *src=(const SkinVert *)(chars_batch_vertices(c,b)+index*c->vert_stride);
-                    unsigned material=c->lighting ? c->lighting[b->vert_off+index].material:src->color;
+                    const PlayerLightVertex *retained=batch_lighting(c,b);
+                    unsigned material=retained ? retained[index].material:src->color;
                     /* Retain a material-pass alpha fade, if present. */
                     tri[k].color=(tri[k].color&0xff000000u)|(material&0xffffffu);
                 }

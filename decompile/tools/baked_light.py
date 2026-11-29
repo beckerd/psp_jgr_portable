@@ -13,17 +13,6 @@ import struct
 ROOT = Path(__file__).resolve().parents[2]
 EXE_BASE = 0x8c010000
 
-# Presentation adjustment for the PSP's static character bake. This blends
-# toward the original unlit material, keeping texture hues and lit regions.
-# Keep it separate from the recovered Dreamcast light constants below.
-# Key by original PLAY file: chars_spec's legacy names label actual Cube
-# (recodat / model 10) "Slate", and label Garam's plugdat "Cube".
-CHARACTER_SHADOW_LIFT = {'012_gumdat.bin': 0.35, '022_recodat.bin': 0.45}
-
-
-def character_shadow_lift(source):
-    return CHARACTER_SHADOW_LIFT.get(source.rsplit('/', 1)[-1], 0)
-
 def _decimal32(raw):
     """Preserve the legacy bake's shortest-decimal Python float arithmetic.
 

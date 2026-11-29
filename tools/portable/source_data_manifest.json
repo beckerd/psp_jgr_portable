@@ -671,13 +671,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "8235d01d34dd34cefea2eaff040bd4f8eec9acccd82b4d47aa7a829b3cb90eb8",
+      "sha256": "0ab5d0cbb30cbf3594d9a1c64fffaa64f84547c0c3a726e1e2dbfc3024279ab9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "5483ad511570ca05a8a995e5509ecd3f54c8c66c375a824b5274fc6d0cb9b1f0",
+      "sha256": "b279eda14ef639374837a508cb65401cb4c5843b78016cff1f0aff5ac108151d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -750,7 +750,7 @@
     },
     {
       "path": "psp/src/citytags_draw.c",
-      "sha256": "c6152bdd4a8cf83a500190419f891451062afc71ad19ead00640343d09375dad",
+      "sha256": "9f0784d8cd0bb2a94e4813bebdf622b5b41d31d69434140e7ff8fed0de7d6526",
       "kind": "portable_implementation",
       "review": "Builds city paint draw data and positions authored wall meshes. The Benten theater tag receives 2.75 units of clearance at load time, one unit beyond the two poster fronts it spans."
     },
@@ -1858,7 +1858,7 @@
     },
     {
       "path": "psp/src/garage_cast.c",
-      "sha256": "9a5f566e17e10ba09449a5bc9465a3066db7d4ca6f6c632c92b5ff43ae17d138",
+      "sha256": "530a1c63c283c805e857e327c76eba88e253d386d8455a0a8527160282602f9f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1918,7 +1918,7 @@
     },
     {
       "path": "psp/src/garage_pending.c",
-      "sha256": "0e1a095b5fc7957067c629cd879296579e1f0f3c5f674070a561302a32d00f83",
+      "sha256": "700cf493c1ad98c4ce2895bf0246fd7339ac12d47a75f3a752e881cfaa6b4e08",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2261,13 +2261,13 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "d5fec4050efee1cf3cb7ffa63e69d1afc10597aac7acd7aad2f6f945d582f6de",
+      "sha256": "38304a51414067548457c288dd33468a0c0b690c1c740879d3bf06e3a4cb2568",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/grind_props.h",
-      "sha256": "fb7980174d6efc3ec9d417ece2bd983bac67098bc30ee0e137292097226cd81d",
+      "sha256": "99f34d1924e5afca89969b75e4425d0a3a8784710ea69b62de59a8920cbb3f03",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,7 +3876,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "d11432d431a3a7794a93e525f8157f7ee1161ee8ff0abaf9e7edcdf72e4dd8c7",
+      "sha256": "596ae1f0fa6be7b4d7b6647df5768cd506a9d69976cbd7ea998d8f89def40c3b",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4062,7 +4062,7 @@
     },
     {
       "path": "psp/src/portable_misc.c",
-      "sha256": "0f88d5175e41eafb5ac2b315aeed3ddd937094b8e12b3778d8875caf5d13c8ba",
+      "sha256": "ae8936c40475fe7d530324da6d341bbf756a59a60b9f527f127a8a8bee294e46",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -5365,7 +5365,7 @@
     },
     {
       "path": "psp/src/scene_models.h",
-      "sha256": "dfe95434865bfa17c6956615257a1d81593f16020b45af4675ff11f80a7e3a0d",
+      "sha256": "ae5bd0462c43f768e73d36d2c1840bfaf444e5202dd7b56056c3aa661cdd302b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8640,8 +8640,8 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "e753d5a569d95665f3b244202ab530ca4e1b60094dd271f050acf336c024eed8",
-      "review": "Five complete-bank fingerprints and 1,588 certified quad records: 263 Shibuya, 88 Kogane, 1,067 Benten, 130 Bantam Street and 40 Grind Square. Preserves all 667 preceding corrections and their storage aliases. Adds 921 Benten window, door, sign, poster and facade-detail records after a whole-level static-surface audit. Stores only indices, aliases and original material flags; no source vertices, pixels, animation or audio payload.",
+      "sha256": "3a280b6e76dda14ed4202234cae7f35b51c7cc678e8a3c61353ab22f30f1aaca",
+      "review": "Five city geometry fingerprints identify 1,594 certified surface records, including 1,073 in Benten. Each record locates an existing quad and its shared storage, material flags and optional layer offset.",
       "kind": "port_numeric_calibration"
     },
     {
@@ -8652,7 +8652,7 @@
     },
     {
       "path": "psp/src/stage_sign_offsets.inc",
-      "sha256": "2a11c76d5047794f34d2fc03defd5eb98d202cb9bf17bfc25b192611363b92a6",
+      "sha256": "782f54f490e328e1f795e47205be40fdd8466c7aada01de117cba9b1717bbedd",
       "review": "Applies bank-specific offsets to existing sign, roof and track geometry once at load. Expands bounds for the adjusted vertices and keeps each Benten track strip's occluder on its supporting plane. Preserves shared and paged vertex storage and the existing draw paths.",
       "kind": "portable_implementation"
     },
@@ -9308,7 +9308,7 @@
       "path": "psp/src/shadow_cadence.h",
       "kind": "portable_implementation",
       "review": "Frame intervals for shadow refresh, worker timeout and maximum display age.",
-      "sha256": "92bc65cc62750120a86a11833525afa87b1d4e8a0b046cff253571e18e50db6f"
+      "sha256": "00d9c397514ce40b4f0c5cc8f4a61bbd5caff21bb86e1ccaa8fc88304725cdf1"
     },
     {
       "path": "psp/src/char_grind_me.inc",
@@ -9495,6 +9495,36 @@
       "sha256": "3b740d38dfd5bb4f14f37ae9e0584e73bf3faa60a9d32c11945bec07d6540ae0",
       "kind": "portable_implementation",
       "review": "GE texture addressing and sampler for the mirrored Shibuya window batches. Generates the mirrored tiles from installed textures."
+    },
+    {
+      "path": "psp/src/portable_skater_light.h",
+      "kind": "portable_implementation",
+      "review": "Read original stage light tables and constructor inputs from the user disc during preparation.",
+      "sha256": "f9bd7701c0ebd33841c11b94927edf8c19564adbd5da8c0c8cb7feb3baf36311"
+    },
+    {
+      "path": "psp/src/skater_light_bank.h",
+      "kind": "portable_implementation",
+      "review": "Packed index and validation for distinct original sector lighting profiles.",
+      "sha256": "4080c70b6e0e38b304d32b82b0c68ae173a8aed595fa0473cf2507ec665f56d3"
+    },
+    {
+      "path": "psp/src/stage_skater_light.h",
+      "kind": "portable_implementation",
+      "review": "Load and select prepared sector lighting for the cheap skater draw.",
+      "sha256": "a2746d33525d8e9aa79c55bfff88fb51a977bc2a68108a45c8423605e776ab1f"
+    },
+    {
+      "path": "psp/src/grind_body_ge.inc",
+      "kind": "portable_implementation",
+      "review": "Cached hardware skinning and half-rate cel shading for skater meshes with original normals.",
+      "sha256": "81e4d174de8271a44b418bc5d5e6725d6e2e18da950fa27605789b70929634a0"
+    },
+    {
+      "path": "psp/src/charanim_scope.h",
+      "kind": "portable_implementation",
+      "review": "Scoped runtime material and lighting selection for animated game characters.",
+      "sha256": "469069fe5a87446641dc1a284b4c63f0b80d86d8c45c92703275f5725c4c5c16"
     }
   ]
 }

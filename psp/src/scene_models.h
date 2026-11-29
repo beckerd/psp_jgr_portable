@@ -56,13 +56,18 @@ static int scene_draw_model(ScenePlay *p,SceneModel *model,const SceneActor *a,u
     /* 0cc29c selects 5/6 for the SECOND (shadow) draw. 0cc7c8's
        first body call is always mode 0; using the shadow mode here made
        all alpha-flagged police surfaces depthless and their hulls black. */
+    int skater=model->binding->type>=18 && model->binding->type<=20;
+    float mouth[16];
+    if(model->mouth_loaded && voice && !scene_mouth_matrix(c,0,poses,matrix,mouth,player_fsca_sin))return 0;
+    CharSkaterScope shading;
+    if(skater)shading=chars_skater_begin(a);
     if(model->binding->type>=0)chars_draw_event_actor(&model->bank,0,matrix,poses);
     else if(cel || model->mouth_loaded)chars_draw_one_pose(&model->bank,0,matrix,poses,-1,0,0);
     else chars_draw_material(&model->bank,0,matrix,poses,0,0,1,NULL);
     if(model->mouth_loaded && voice) {
-        float mouth[16];if(!scene_mouth_matrix(c,0,poses,matrix,mouth,player_fsca_sin))return 0;
         chars_draw_one_xf(&model->mouth,0,mouth,voice->mouth_mode,voice->mouth_frame);
     }
+    if(skater)chars_skater_end(shading);
     return 1;
 }
 static int scene_draw_models(ScenePlay *p)

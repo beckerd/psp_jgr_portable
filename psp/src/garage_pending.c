@@ -1,3 +1,4 @@
+#include "charanim_scope.h"
 #include "garage_pending.h"
 #include "garage_cast.h"
 #if JGR_PORTABLE_ASSETS
@@ -32,7 +33,9 @@ void garage_pending_draw(const GaragePending *p,Chars *bank)
         if(PENDING_MODEL[c]<0)continue;
         float x=PENDING_POSITION[0];
         if(p->selector==3 || p->selector==6)x+=c==3 ? -5.f:5.f;
+        CharSkaterScope shading=chars_skater_begin(p->actor+c);
         chars_draw_one(bank,PENDING_MODEL[c],x,PENDING_POSITION[1],PENDING_POSITION[2],0,0,p->actor[c]);
+        chars_skater_end(shading);
     }
 }
 static void draw_pending_list(const Tex2dSet *tex,unsigned list)

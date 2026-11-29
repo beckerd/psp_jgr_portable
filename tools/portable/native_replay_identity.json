@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "fc8616ab",
+  "baseline_manifest_crc32": "09103fca",
   "files": [
     {
       "bytes": 1434296,
@@ -410,13 +410,13 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "0e9badbc12303f909f84e3aee8c4c54fc68320cf692857a738c39250b3a21c9b",
+  "generator_sha256": "9f92f8def2bbf5d586fd55e46cb6f283477986d461c13bee43be3c9c2f893123",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "4e316340819989539e2abfa3b4379d5ec3e0825d974b0a4ea0e694ec3a0874db",
     "psp/src/canplay.h": "7790751617a6a6965fa1a37bc95944f57911f543b5553253588290d458570028",
     "psp/src/car_pull.h": "0d75d69ae71b55bbffba6181981655cff167075b009deb32e2d202ce4137a7fa",
-    "psp/src/charanim.h": "5483ad511570ca05a8a995e5509ecd3f54c8c66c375a824b5274fc6d0cb9b1f0",
+    "psp/src/charanim.h": "b279eda14ef639374837a508cb65401cb4c5843b78016cff1f0aff5ac108151d",
     "psp/src/charpose.c": "b8646c4d9dee9345828d8007c3ee9a4a65d1ff415179710a5f5088d00a9e9c43",
     "psp/src/charpose.h": "b4c8f653783095eb49f4af4e7ac9153f4d07abd17b149d1ec386f0d12cb72ce2",
     "psp/src/city_profile.h": "01b7bad0de3aabc0ae0b03f9ca4c7a0a2f382520e6a5e9aaf22c0085b7b2c56b",
@@ -473,7 +473,7 @@
     "psp/src/pathplayer.h": "4cab87821068355a22109add5b0487f88e799cfe41bbd9449237590d28f4ea26",
     "psp/src/pathworld.c": "136887bb6ff480d1ae659a8c380134660d4b220293235ddfbcaf07dfa5395cc1",
     "psp/src/pathworld.h": "0d2d188c6e97091e84b282af971318e7486b06572ff8d1ad40a0a6358f364143",
-    "psp/src/player.c": "b8a7a65232bb33b64b529cf5c2c87ab48bcd333872929ea7bd3d0cf2fac52ad9",
+    "psp/src/player.c": "27769bf4a8fff105d4afb60fda46341e59c6c6eb6d3158345074dbd80c892d6f",
     "psp/src/player.h": "367634f00aeb923a0c54f81cd7e2b96c6cdace50746eb7b723fdc5723a70214a",
     "psp/src/player_body.h": "8e4bbef855333c7679f52f17a83be032a2a6e2f5796934ec4f492422d162a01f",
     "psp/src/player_body_cache.inc": "527245ab94fc594b4c0a78a34a7544dcaab150a6d5bb6093099a5b01dca6bc5a",
@@ -512,7 +512,7 @@
     "psp/src/portable_install.h": "5add6a5a2ad59c16f20cde0be0da694e1e561c9c54013c192e3fe03089caae4f",
     "psp/src/portable_launcher.c": "fcac0e2010a1f7c9b603b0c76e5ad5db977877a2832e9b79524c38c9fe2fe21b",
     "psp/src/portable_mesh_lod.h": "fd60c6318c1ecb397fc266a0998a998494b7af95db91219f87377459b64d70d7",
-    "psp/src/portable_misc.c": "0f88d5175e41eafb5ac2b315aeed3ddd937094b8e12b3778d8875caf5d13c8ba",
+    "psp/src/portable_misc.c": "ae8936c40475fe7d530324da6d341bbf756a59a60b9f527f127a8a8bee294e46",
     "psp/src/portable_misc.h": "d4231ac82b3fe443938343cde0ece0ba5eeb72cd6fd47cdf316fb427e1b7baf1",
     "psp/src/portable_misc_extra.inc": "9a317687274643435ddf807e058c572118668b5f1764bc24fb758a6cdee3d143",
     "psp/src/portable_misc_final.inc": "696968357578f1c8444f1503ade6765e9309879c5f03421051ca07e8f63de04d",
@@ -607,6 +607,7 @@
     "psp/src/portable_shadow_proxy_bake.c": "de8a84c2ad04c567d9f44e3289ed84509ad7a69a2e4e280bf50edba8f17c9b91",
     "psp/src/portable_shadow_proxy_bake.h": "d782bee7d095e377e628a09beb33bfb2f28e1284c1128e56ad3f9905ea81dafb",
     "psp/src/portable_shibuya_city_textures.inc": "7c12db65af7a39075ca5d6bb8fc4cef09c1ab36c935dc89cb8abc8dff833e774",
+    "psp/src/portable_skater_light.h": "f9bd7701c0ebd33841c11b94927edf8c19564adbd5da8c0c8cb7feb3baf36311",
     "psp/src/portable_stage.c": "69632a61f623d6a62df88a41b98ed324fbf417a47911e29566d614f9cb588644",
     "psp/src/portable_stage.h": "b528170f25206ab0b9c141823b4eb5dc6324bd7e2bd5b43b40ac91dd4b43e45f",
     "psp/src/portable_stage_derived.c": "de52016fb19225441bbc7fc298105a084247e62265ea35e19b7e82ea7a0cf5f4",
@@ -665,6 +666,7 @@
     "psp/src/shibuya_city_textures.h": "192041138b453ec60ea99081eb55067e8d65f43b9495e1a617b2a59fe59baca3",
     "psp/src/skatefx.h": "58a2993f72ef1818defcb67c6e4bc2e9f83932f40c8f91dd84449c5fa0762a35",
     "psp/src/skatefx.inc": "281391170940c3c46026b8c83943a9ab6b43e2155b227948c7df3fbce6fa274d",
+    "psp/src/skater_light_bank.h": "4080c70b6e0e38b304d32b82b0c68ae173a8aed595fa0473cf2507ec665f56d3",
     "psp/src/small_spray.h": "4807b49742fbca24b2f66aaedcd81c19b73c355f051ff7c036378b110ecc80db",
     "psp/src/source_body.h": "15abeab247bab865f2cf59d60ae81fc3390f5573629e20c65bb1d65aebb035e1",
     "psp/src/source_data_benten_portals.c": "a49a2bbdd52d3b8cdc169647ff5e296ef4ab832ed0261e7e0e95228e33dd907b",
@@ -769,7 +771,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "f78ea77c6abedfe968eae0d1e146197badbd46657737225e7f7c4f709269ff2c",
+    "receipt_sha256": "9f67867288da5a8e3e7622c7836af48463379e9325752851913cd6d8fd2aa86c",
     "target": "psp"
   }
 }

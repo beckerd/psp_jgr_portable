@@ -250,7 +250,10 @@ def calibrate(bank):
     stage = int(bank.stem.removeprefix("stage"))
     data, objects, batches, vertices, indices = load(bank)
     extra_regions = list(EXTRA_REGIONS[stage])
+    window_distances = {}
     if stage == 3:
+        from benten_surface_offsets import window_stack_distances
+        window_distances = window_stack_distances(data, objects, batches, vertices, indices, coverage)
         # Reviewed across the whole Benten atlas: windows, door panels,
         # storefront lettering, posters and small facade trim all use the
         # same thin overlay construction. A material alone never authorizes
@@ -365,6 +368,10 @@ def calibrate(bank):
                     chosen, used = sorted(chosen), sorted(used)
                     row = dict(name=names[0], object=oi, batch=bi, texture=tex, lod=obj[6],
                                triangles=chosen, vertices=used, flags=flags)
+                    stack = (oi, bi, chosen[0]) in window_distances
+                    distance = window_distances.get((oi, bi, chosen[0]), OFFSET)
+                    if stack:
+                        row["distance"] = distance
                     reasons = []
                     if extra:
                         panel_uv = uvcolor["uv"][vo + np.array(used)]
@@ -428,7 +435,7 @@ def calibrate(bank):
                         ahead_support = np.concatenate((all_support, all_support[:, ::-1]))
                     ahead = max(coverage(ts[j], ahead_support, -.251, -.002)[0] for j in chosen)
                     row["ahead_coverage"] = ahead
-                    if ahead > .001:
+                    if ahead > .001 and not stack:
                         reasons.append("another parallel face lies in the offset path")
                     aliases = []
                     for bj, other in enumerate(batches):
@@ -449,7 +456,7 @@ def calibrate(bank):
                     t = ts[chosen[0]].astype(np.float32)
                     normal = np.cross(t[1] - t[0], t[2] - t[0])
                     normal /= np.linalg.norm(normal)
-                    moved = (p + normal * np.float32(OFFSET)).astype(float)
+                    moved = (p + normal * np.float32(distance)).astype(float)
                     c, radius = sphere(vertices[vo:vo + nv])
                     checks = dict(object_sphere=np.all(np.linalg.norm(moved - np.array(obj[:3]), axis=1) <= obj[3]),
                                   batch_sphere=np.all(np.linalg.norm(moved - c, axis=1) <= radius),
@@ -459,7 +466,7 @@ def calibrate(bank):
                         for start in sorted({j * 3 // step * step for j in chosen}):
                             c, radius = sphere(vertices[vo + ix.ravel()[start:start + step]])
                             local = sorted(set(used).intersection(ix.ravel()[start:start + step]))
-                            shifted = vertices[vo + np.array(local)].astype(np.float32) + normal * np.float32(OFFSET)
+                            shifted = vertices[vo + np.array(local)].astype(np.float32) + normal * np.float32(distance)
                             if not np.all(np.linalg.norm(shifted - c, axis=1) <= radius):
                                 checks["clip_spheres"] = False
                     row["sphere_bounds_preserved"] = {k: bool(v) for k, v in checks.items()}
@@ -536,10 +543,12 @@ def calibrate(bank):
             paired.append(row)
     panels = paired
     if stage == 3:
-        from benten_surface_offsets import preserve_front_layers
+        from benten_surface_offsets import preserve_front_layers, preserves_layer_gap
         panels, removed = preserve_front_layers(panels, objects, batches, vertices,
                                                 indices, owner_groups, coverage, OFFSET)
         rejected.extend(removed)
+        if {(r["object"], r["batch"], r["triangles"][0]) for r in panels if "distance" in r} != window_distances.keys():
+            raise ValueError("Benten window stack failed the shared panel checks")
     panels.sort(key=lambda r: (r["batch"], r["triangles"][0]))
     if stage == 1:
         from poster_offset_assets import certify
@@ -553,8 +562,11 @@ def calibrate(bank):
                     batches[other["batch"]][0]+other["vertices"][0] == batches[row["batch"]][0]+row["vertices"][0]):
                 alias = j + 1
                 break
-        records.append([row["object"], row["batch"], row["triangles"][0] * 3,
-                        row["vertices"][0], 4, alias, row["flags"]])
+        record = [row["object"], row["batch"], row["triangles"][0] * 3,
+                  row["vertices"][0], 4, alias, row["flags"]]
+        if row.get("distance", OFFSET) != OFFSET:
+            record.append(row["distance"])
+        records.append(record)
     # Every shared storage alias is represented, so paged and shared layouts
     # receive the same correction and never move an unaudited face.
     for row in panels:
@@ -571,15 +583,16 @@ def calibrate(bank):
         vo, io, *_ = batches[row["batch"]]
         tri = vertices[vo + indices[io+3*row["triangles"][0]:io+3*row["triangles"][0]+3]]
         n = np.cross(tri[1]-tri[0], tri[2]-tri[0]);n /= np.linalg.norm(n)
-        for v in row["vertices"]:displacement[vo+v] = n*OFFSET
+        for v in row["vertices"]:displacement[vo+v] = n*row.get("distance", OFFSET)
     for row in panels:
         moving = touched.intersection(row["backing_vertices"])
         row["moving_opposite_backing"] = sorted(moving)
         if moving:
             delta = displacement[batches[row["batch"]][0]+row["vertices"][0]]
-            parallel = [v for v in moving if displacement[v] @ delta > -.999*OFFSET**2]
-            if parallel and (stage != 3 or
-                             any(np.linalg.norm(displacement[v]-delta) > .0001 for v in parallel)):
+            parallel = [v for v in moving if displacement[v] @ delta >
+                        -.999 * np.linalg.norm(delta) * np.linalg.norm(displacement[v])]
+            if parallel and (stage != 3 or not all(
+                    preserves_layer_gap(delta, displacement[v], "distance" in row) for v in parallel)):
                 raise ValueError("A selected panel's backing would move in the same direction")
             if parallel:
                 row["moving_parallel_backing"] = parallel
@@ -592,7 +605,7 @@ def calibrate(bank):
 
 
 def emit(reports):
-    text = "/* Generated by sign_offset_assets.py: compatibility keys and geometry indices only. */\n"
+    text = "/* Generated by sign_offset_assets.py. Bank-bound surface indices and optional layer offsets. */\n"
     for report in reports:
         stage = report["stage"]
         text += f"static const StageSignOffset stage{stage}_sign_offsets[]={{\n"

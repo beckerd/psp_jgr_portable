@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Rebuild unlit Shibuya placements and bake only the shared PLAY palette.
+"""Rebuild unlit Shibuya placements and restore skaters' source materials.
 
-Stage placement transforms follow Ninja Z/Y/X rotation. Character exports
-change only RGB bytes; texels, CLUTs, UVs, indices, alpha, outlines, motions
-and bank sizes are retained. Animated lighting remains a static
-bind-pose approximation. Other cities' architecture is not rebaked here.
+The normal source conversion writes the original colors directly. This
+utility can also restore older shared banks without touching their geometry.
 """
 import argparse
 import hashlib
@@ -13,8 +11,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from baked_asset_colors import recolor,recolor_character
-from baked_light import character_shadow_lift
+from baked_asset_colors import restore_source_colors
+from jgc_lod import lod_models
 from jgc_compact import compact
 from character_roster import archive
 
@@ -24,35 +22,27 @@ DEC=ROOT/'decompile'
 
 def build(characters_only=False):
     assets={}
-    with tempfile.TemporaryDirectory(prefix='jgr-baked-light-') as tmp:
-        stage=Path(tmp)/'stage.jgs';chars=Path(tmp)/'chars.jgc';legacy=Path(tmp)/'legacy.jgc';unlit=Path(tmp)/'unlit.jgc'
-        jobs=[['tools/jgs_convert.py','afs/STAGE1/000_st1dat.bin','0x8cb00000',str(stage),
-               '--layout=stage1_layout.json','--texmap=stage1_texmap_static.json','--maxedge=120','--nolight=1'],
-              ['tools/jgc_convert.py',str(chars),'--spec=chars_spec.txt','--toon=1','--baked-light=shibuya'],
-              ['tools/jgc_convert.py',str(legacy),'--spec=chars_spec.txt'],
-              ['tools/jgc_convert.py',str(unlit),'--spec=chars_spec.txt','--nolight=1']]
-        for args in (jobs[1:] if characters_only else jobs):
-            subprocess.run([sys.executable,*args],cwd=DEC,check=True,stdout=subprocess.PIPE)
-        models=[]
-        for index,row in enumerate((DEC/'chars_spec.txt').read_text().splitlines()):
-            if row and not row.startswith('#') and (DEC/row.split(':')[1]).read_bytes()[:4]==b'PLAY':models.append(index)
-        # Half-strength character correction, always from the original
-        # export: repeated builds must not accumulate color adjustments.
-        softened,_=recolor(legacy.read_bytes(),chars.read_bytes(),models,strength=0.5)
-        for index,row in enumerate((DEC/'chars_spec.txt').read_text().splitlines()):
-            strength=character_shadow_lift(row.split(':')[1])
-            if strength:softened,_=recolor(softened,unlit.read_bytes(),[index],strength=strength)
-        chars.write_bytes(softened)
-        # Architecture is a complete reproducible export. RGB-only copying
-        # would retain the old, incorrect multi-axis placement transforms.
-        if not characters_only:assets['stage1.jgs']=stage.read_bytes()
-        shared=(ROOT/'psp/chars.jgc').read_bytes()
-        for model in models:shared=recolor_character(shared,model,chars.read_bytes(),model)
-        assets['chars.jgc']=shared
-        assets['chars_compact.jgc']=compact(assets['chars.jgc'])
-        # Ordinary gameplay/intro scenes load this mission-cast archive,
-        # not the complete shared bank. Keep all three palettes together.
-        assets['chars_roster.bin']=archive(assets['chars_compact.jgc'],(ROOT/'psp/playerlight.bin').read_bytes())
+    if not characters_only:
+        with tempfile.TemporaryDirectory(prefix='jgr-placement-') as tmp:
+            stage=Path(tmp)/'stage.jgs'
+            subprocess.run([sys.executable,'tools/jgs_convert.py','afs/STAGE1/000_st1dat.bin',
+                '0x8cb00000',str(stage),'--layout=stage1_layout.json',
+                '--texmap=stage1_texmap_static.json','--maxedge=120','--nolight=1'],
+                cwd=DEC,check=True,stdout=subprocess.PIPE)
+            assets['stage1.jgs']=stage.read_bytes()
+    shared=(ROOT/'psp/chars.jgc').read_bytes()
+    lighting=(ROOT/'psp/playerlight.bin').read_bytes()
+    models=set()
+    specs=[row for row in (DEC/'chars_spec.txt').read_text().splitlines() if row and not row.startswith('#')]
+    for model,row in enumerate(specs):
+        name,source=row.split(':')[:2]
+        with (DEC/source).open('rb') as f:
+            if f.read(4)==b'PLAY' or name in ('Rival1','Rival2','Rival3'):
+                models.add(model)
+    models.update(far for near,far in lod_models(shared).items() if near in models)
+    assets['chars.jgc']=restore_source_colors(shared,lighting,models)
+    assets['chars_compact.jgc']=compact(assets['chars.jgc'])
+    assets['chars_roster.bin']=archive(assets['chars_compact.jgc'],lighting)
     return assets
 
 

@@ -61,6 +61,12 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
     add('rival_priority', [[sys.executable, str(Path(__file__).with_name('misc_recipes.py')),
                            str(tree/'decompile/extracted/1ST_READ.BIN'), str(tree/'psp/rival_priority.bin')]],
         outputs=('psp/rival_priority.bin',))
+    skater_builder = tree/'skater_light_builder'
+    add('skater_lights', [['cc', '-O2', '-std=c99', '-DJGR_SKATER_LIGHT_CLI', '-x', 'c',
+                           str(Path(__file__).resolve().parents[2]/'psp/src/portable_skater_light.h'),
+                           '-o', str(skater_builder)],
+                          [str(skater_builder), str(tree/'decompile/extracted/1ST_READ.BIN'),
+                           str(tree/'psp/skaterlights.bin')]], outputs=('psp/skaterlights.bin',))
     add('source_tables',[[sys.executable,str(Path(__file__).with_name('source_data_tables.py')),'--executable',str(tree/'decompile/extracted/1ST_READ.BIN'),'--out',str(tree/'psp/src')]],outputs=('psp/src/motmap.h','psp/src/spraytab.h'))
     add('source_mixed',[[sys.executable,str(Path(__file__).with_name('source_data_mixed.py')),'--executable',str(tree/'decompile/extracted/1ST_READ.BIN'),'--afs',str(tree/'decompile/afs'),'--out',str(tree/'psp/src/generated/source_data')]])
     add('runtime_bindings',[[sys.executable,str(Path(__file__).with_name('runtime_bindings.py')),'--tree',str(tree)]])
@@ -128,8 +134,6 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
             add(name,[command(script,'--write'),command(script,'--bake')]);continue
         if name=='player_lighting':
             add(name,[command(script)],after=('character_base',));continue
-        if name=='recruit':
-            add(name,[command(script)],after=('character_colors',));continue
         if name=='event_runtime':
             add(name,[command(script,'--bake')],after=('event',));continue
         add(name,[command(script,*args)],requires=('psp/chars.jgc',) if name in ('player_lighting',) else ())
@@ -139,10 +143,19 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
     add('event',[command('event_assets.py','--bake')],after=('scene',))
     add('record_book',[command('record_book_assets.py'),command('record_book_assets.py','--bake')])
     add('ped_native',[command('ped_native_assets.py','--all')],after=tuple('people_compact_'+str(n) for n in (1,2,3,5)))
-    add('spray_character',[command('spray_character_assets.py')],after=('character_colors',))
-    # Place source-derived lighting before character compaction.
-    add('character_colors',[command('baked_light_assets.py','--characters-only')],after=('character_base','player_lighting'))
-    add('character_body_materials',[command('denki_body_assets.py'),command('heli_body_assets.py'),command('fire_body_assets.py'),command('patrol_car_materials.py')],after=('character_colors',))
+    add('spray_character',[command('spray_character_assets.py')])
+    # These alternate roots have their own skins. Use the device's same source
+    # descriptors so waiting LODs and the three chase texture lists stay in sync.
+    model_jobs=json.loads(Path(__file__).with_name('model_jobs.json').read_text())['jobs']
+    rivals=('love_chase.jgc', *(f'rival_wait{i}.jgc' for i in (1,2,3)))
+    commands=[]
+    for name in rivals:
+        job=model_jobs[name]
+        options=[f'--{key}={value}' for key,value in job['options'].items()]
+        commands.append(command('jgc_convert.py','../psp/'+name,*options,*job['specs']))
+    add('rival_models',commands,outputs=tuple('psp/'+name for name in rivals))
+
+    add('character_body_materials',[command('denki_body_assets.py'),command('heli_body_assets.py'),command('fire_body_assets.py'),command('patrol_car_materials.py')],after=('player_lighting',))
     add('character_compat',[[sys.executable,str(Path(__file__).with_name('character_compat.py')),str(tree/'psp/chars.jgc')]],after=('character_body_materials',))
     add('enemy_lod',[command('enemy_lod_assets.py')],after=('character_compat',))
     add('character_legacy_textures',[[sys.executable,str(Path(__file__).with_name('character_compat.py')),'--finish-tree',str(tree)]],after=('enemy_lod',))
@@ -209,6 +222,7 @@ def seed_sources(repo:Path,tree:Path):
     dec=tree/'decompile';(tree/'psp/src').mkdir(parents=True,exist_ok=True)
     shutil.copytree(repo/'decompile/tools',dec/'tools',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     shutil.copyfile(Path(__file__).with_name('stage_layout.py'),dec/'tools/portable_stage_layout.py')
+    shutil.copyfile(Path(__file__).with_name('model_lighting.py'),dec/'tools/model_lighting.py')
     for path in (repo/'psp/src').glob('*.c'):
         shutil.copyfile(path,tree/'psp/src'/path.name)
     for name in ('stage_texture_usage.inc','stage_depth_data.inc'):
