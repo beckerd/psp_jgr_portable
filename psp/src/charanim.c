@@ -2382,11 +2382,11 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                         if(textured)sceGuEnable(GU_TEXTURE_2D);else sceGuDisable(GU_TEXTURE_2D);
                         texture_on=textured;material_applied++;
                     } else material_reused++;
-                    if(textured && (B->tex!=cur_tex || cur_tex_lod!=lod_level)) {
-                        int texture=player_mesh_skin>=0 ? player_mesh_skin:B->tex;
+                    int texture=player_mesh_skin>=0 && B->tex==0 ? player_mesh_skin:B->tex;
+                    if(textured && (texture!=cur_tex || cur_tex_lod!=lod_level)) {
                         if(!texture_setup){bind_tex(c,texture);texture_setup=1;}
                         else bind_tex_image(c,texture);
-                        cur_tex=B->tex;cur_tex_lod=lod_level;
+                        cur_tex=texture;cur_tex_lod=lod_level;
                     }
                     if(culled!=cull_on) {
                         if(culled)sceGuEnable(GU_CULL_FACE);else sceGuDisable(GU_CULL_FACE);
@@ -2740,6 +2740,12 @@ void chars_draw_material_alpha_clipped(Chars *c,int ci,const float *xf,float alp
 {
     material_planes=planes;material_selective=1;
     chars_draw_material_pass(c,ci,xf,NULL,-1,0,alpha,texture_map,-1);
+    material_planes=NULL;material_selective=0;
+}
+void chars_draw_material_motion_clipped(Chars *c,int ci,const float *xf,int motion,float frame,float alpha,const float planes[6][4])
+{
+    material_planes=planes;material_selective=1;
+    chars_draw_material_pass(c,ci,xf,NULL,motion,frame,alpha,NULL,-1);
     material_planes=NULL;material_selective=0;
 }
 void chars_draw_material_pass_clipped(Chars *c,int ci,const float *xf,int motion,float frame,int pass,const float planes[6][4])

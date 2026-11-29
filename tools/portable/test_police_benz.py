@@ -86,6 +86,7 @@ int convert(const char *gdi,const char *out){JgrDisc*d=0;char e[256];if(jgr_disc
         (generated/'npc_c__local_0.inc').write_text('const float local[3]={'+
             ','.join(x.hex()+'f' for x in sphere[:3])+'};\n')
         (self.work/'lifecycle.inc').write_text('void npcs_update_finish(void){}\nint chars_load(Chars *s,const char *path){(void)s;(void)path;return 0;}\n'+
+            'int chars_load_sharing(Chars *s,const char *path,const Chars *owner,unsigned slot){assert(!owner && !slot);return chars_load(s,path);}\n'+
             section('static int parked_police(', 'static float ped_view_alpha')+
             section('static void parked_police_matrix(', 'static void npcs_vehicle_collision_sync(')+
             section('static void npcs_vehicle_collision_sync(', 'static float ground_y')+

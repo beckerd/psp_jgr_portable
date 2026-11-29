@@ -28,7 +28,7 @@ static inline void rival_recorded_start(Player *p,const float position[3],const 
 {
     player_reposition(p,position);
     p->yaw=(angle[1]+32768)*(6.283185307f/65536.f);p->speed=speed;
-    p->mirrored=0;p->pose_valid=0;p->logical_motion=0;p->frame=0;
+    p->mirrored=0;p->spray_variant=0;p->pose_valid=0;p->logical_motion=0;p->frame=0;
     p->visual_valid=1;memcpy(p->visual_angles,angle,sizeof p->visual_angles);
     p->overlay_motion=-1;p->overlay_blend=0;
     player_cam_reset(p);
@@ -62,7 +62,7 @@ static inline void recorded_rival_movement(Player *p,const TitleSample *s)
     p->yaw=(s->effects.travel_angles[1]+32768)*(6.283185307f/65536.f);
     p->state=s->state;p->grinding=s->state==3;p->onground=s->state==1 || p->grinding;
     p->speed=s->effects.speed;p->logical_motion=s->effects.motion;
-    p->frame=s->effects.frame;p->motion_flags=s->effects.flags;
+    p->frame=s->effects.frame;p->motion_flags=s->effects.flags;p->spray_variant=s->spray_variant;
     p->mirrored=s->effects.mirrored;p->grind_pose=s->effects.grind_pose;
     p->dash_held=s->effects.dash;p->boost=s->effects.boost;
     p->visual_valid=1;memcpy(p->visual_angles,s->angle,sizeof s->angle);

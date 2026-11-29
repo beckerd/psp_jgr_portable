@@ -79,7 +79,9 @@
         "fire4:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:0,0,0,0:rawat:8ca00000:8ca0058c:0:tex=0",
         "fire5:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:0,0,0,0:rawat:8ca00000:8ca00644:0:tex=5",
         "fire6:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:0,0,0,0:rawat:8ca00000:8ca0041c:0:tex=6",
-        "fire7:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:0,0,0,0:rawat:8ca00000:8ca004d4:0:tex=7"
+        "fire7:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:0,0,0,0:rawat:8ca00000:8ca004d4:0:tex=7",
+        "kairiki_low0:afs/ENEMY/011_kairikidat.bin:afs/ENEMY/010_kairikitxr.bin:0,0,0,0:rawat:8ca00000:8ca0c188:8ca1924c:tex=0",
+        "kairiki_low1:afs/ENEMY/011_kairikidat.bin:afs/ENEMY/010_kairikitxr.bin:0,0,0,0:rawat:8ca00000:8ca13764:8ca1b798:tex=0"
       ],
       "options": {
         "source-material": "1",
@@ -177,7 +179,13 @@
         "TabanLow:afs/ENEMY/035_tabandat.bin:afs/ENEMY/034_tabantxr.bin:714,0,712,180:rawat:8ca00000:8ca04ec0:0",
         "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:746,0,712,180:rawat:8ca00000:8ca1b738:0:texbinding=1,8c010000,8c1d0360,2,8ca00000,3",
         "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:762,0,712,180:rawat:8ca00000:8ca18bf4:0:texbinding=1,8c010000,8c1d0440,2,8ca00000,3",
-        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3"
+        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3",
+        "PatCarLow:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca0fe24:0:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3:material=1:texcap=128",
+        "BikeLow:afs/ENEMY/023_bikedat.bin:afs/ENEMY/022_biketxr.bin:618,0,712,180:rawat:8ca00000:8ca12520:0",
+        "HelicopterLow:afs/ENEMY/025_heridat.bin:afs/ENEMY/024_heritxr.bin:634,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "BenzLow:afs/ENEMY/027_benzdat.bin:afs/ENEMY/026_benztxr.bin:650,0,712,180:rawat:8ca00000:8ca0bdc8:0",
+        "AttackHelicopterLow:afs/ENEMY/029_bheridat.bin:afs/ENEMY/028_bheritxr.bin:666,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "DenkiLow:afs/ENEMY/037_denkidat.bin:afs/ENEMY/036_denkitxr.bin:730,0,712,180:rawat:8ca00000:8ca07890:0:tex=10:texcap=128"
       ],
       "options": {
         "texmax": 256,
@@ -253,7 +261,13 @@
         "TabanLow:afs/ENEMY/035_tabandat.bin:afs/ENEMY/034_tabantxr.bin:714,0,712,180:rawat:8ca00000:8ca04ec0:0",
         "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:746,0,712,180:rawat:8ca00000:8ca1b738:0:texbinding=1,8c010000,8c1d0360,2,8ca00000,3",
         "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:762,0,712,180:rawat:8ca00000:8ca18bf4:0:texbinding=1,8c010000,8c1d0440,2,8ca00000,3",
-        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3"
+        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3",
+        "PatCarLow:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca0fe24:0:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3:material=1:texcap=128",
+        "BikeLow:afs/ENEMY/023_bikedat.bin:afs/ENEMY/022_biketxr.bin:618,0,712,180:rawat:8ca00000:8ca12520:0",
+        "HelicopterLow:afs/ENEMY/025_heridat.bin:afs/ENEMY/024_heritxr.bin:634,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "BenzLow:afs/ENEMY/027_benzdat.bin:afs/ENEMY/026_benztxr.bin:650,0,712,180:rawat:8ca00000:8ca0bdc8:0",
+        "AttackHelicopterLow:afs/ENEMY/029_bheridat.bin:afs/ENEMY/028_bheritxr.bin:666,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "DenkiLow:afs/ENEMY/037_denkidat.bin:afs/ENEMY/036_denkitxr.bin:730,0,712,180:rawat:8ca00000:8ca07890:0:tex=10:texcap=128"
       ],
       "options": {
         "texmax": 256,
@@ -2328,6 +2342,36 @@
         "source-environment": 1
       }
     },
+    "foot_agent.jgc": {
+      "specs": [
+        "Killer:afs/ENEMY/007_killerdat.bin:afs/ENEMY/006_killertxr.bin:0,0,0,0:rawat:8ca00000:8ca08224:8ca128e8,8ca103f0,8ca10a84,8ca1102c:texbinding=1,8c010000,0,8c1b7974,8ca00000,2",
+        "KillerLow:afs/ENEMY/007_killerdat.bin:afs/ENEMY/006_killertxr.bin:0,0,0,0:rawat:8ca00000:8ca0a35c:8ca128e8,8ca103f0,8ca10a84,8ca1102c:texbinding=1,8c010000,0,8c1b7974,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256,
+        "motions": 4
+      }
+    },
+    "foot_officer.jgc": {
+      "specs": [
+        "Police:afs/ENEMY/001_keikandat.bin:afs/ENEMY/000_keikantxr.bin:0,0,0,0:rawat:8ca00000:8ca07a34:8ca15948,8ca0f3a8,8ca0fb74,8ca10340:texbinding=1,8c010000,0,8c1b7384,8ca00000,2",
+        "PoliceLow:afs/ENEMY/001_keikandat.bin:afs/ENEMY/000_keikantxr.bin:0,0,0,0:rawat:8ca00000:8ca09858:8ca15948,8ca0f3a8,8ca0fb74,8ca10340:texbinding=1,8c010000,0,8c1b7384,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256,
+        "motions": 4
+      }
+    },
+    "foot_riot.jgc": {
+      "specs": [
+        "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca08700:8ca19714,8ca16078,8ca162e8,8ca16cc0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2",
+        "RiotPoliceLow:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca0a924:8ca19714,8ca16078,8ca162e8,8ca16cc0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2"
+      ],
+      "options": {
+        "texmax": 256,
+        "motions": 4
+      }
+    },
     "garage.jgc": {
       "specs": [
         "Garage:afs/U_GARAGE/001_garagedat.bin:afs/U_GARAGE/002_garagetxr.bin:0,0,0,0:rawat:8c800000:8c8541d4:0:lighting=1:texbinding=1,8c010000,0,8c10e410,8c800000,2",
@@ -2401,6 +2445,17 @@
         "motions": "0",
         "nolight": "1",
         "source-material": "1"
+      }
+    },
+    "grind_exit.jgc": {
+      "specs": [
+        "Return:afs/U_GARAGE/001_garagedat.bin:afs/U_GARAGE/002_garagetxr.bin:0,0,0,0:rawat:8c800000:8c8af02c:8c9c20a8"
+      ],
+      "options": {
+        "legacy": 1,
+        "original-culling": 1,
+        "motions": 1,
+        "nolight": 1
       }
     },
     "grind_lifts.jgc": {
@@ -2568,6 +2623,18 @@
     "love_chase.jgc": {
       "specs": [
         "LoveShocker:afs/PLAYER/024_rival_lshockerdat.bin:afs/PLAYER/025_rival_lshockertxr.bin:0,0,0,0:rawat:0:1d27c:0:lighting=2:texbinding=3,0,24,3,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "mask_chase.jgc": {
+      "specs": [
+        "PoisonJam2:afs/PLAYER/030_rival_snpjamdat.bin:afs/PLAYER/031_rival_snpjamtxr.bin:0,0,0,0:rawat:0:1b468:0:lighting=2:texbinding=3,0,24,3,0,5"
       ],
       "options": {
         "motions": 0,
@@ -4600,6 +4667,18 @@
         "texmax": 128
       }
     },
+    "noise_chase.jgc": {
+      "specs": [
+        "NoiseTank:afs/PLAYER/026_rival_ntankdat.bin:afs/PLAYER/027_rival_ntanktxr.bin:0,0,0,0:rawat:0:1b57c:0:lighting=2:texbinding=3,0,24,3,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
     "paintspray.jgc": {
       "specs": [
         "PaintSpray:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e3d2c:8c8eb1c8:blend=4,1:cull=none"
@@ -4959,11 +5038,29 @@
         "TabanLow:afs/ENEMY/035_tabandat.bin:afs/ENEMY/034_tabantxr.bin:714,0,712,180:rawat:8ca00000:8ca04ec0:0",
         "Rival1Low:afs/ENEMY/039_rival1dat.bin:afs/ENEMY/038_rival1txr.bin:746,0,712,180:rawat:8ca00000:8ca1b738:0:texbinding=1,8c010000,8c1d0360,2,8ca00000,3",
         "Rival2Low:afs/ENEMY/041_rival2dat.bin:afs/ENEMY/040_rival2txr.bin:762,0,712,180:rawat:8ca00000:8ca18bf4:0:texbinding=1,8c010000,8c1d0440,2,8ca00000,3",
-        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3"
+        "Rival3Low:afs/ENEMY/043_rival3dat.bin:afs/ENEMY/042_rival3txr.bin:778,0,712,180:rawat:8ca00000:8ca182bc:0:texbinding=1,8c010000,8c1d0580,2,8ca00000,3",
+        "PatCarLow:afs/ENEMY/021_patcardat.bin:afs/ENEMY/020_patcartxr.bin:490,0,712,180:rawat:8ca00000:8ca0fe24:0:texbinding=1,8c010000,8c1b8d28,2,8ca00000,3:material=1:texcap=128",
+        "BikeLow:afs/ENEMY/023_bikedat.bin:afs/ENEMY/022_biketxr.bin:618,0,712,180:rawat:8ca00000:8ca12520:0",
+        "HelicopterLow:afs/ENEMY/025_heridat.bin:afs/ENEMY/024_heritxr.bin:634,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "BenzLow:afs/ENEMY/027_benzdat.bin:afs/ENEMY/026_benztxr.bin:650,0,712,180:rawat:8ca00000:8ca0bdc8:0",
+        "AttackHelicopterLow:afs/ENEMY/029_bheridat.bin:afs/ENEMY/028_bheritxr.bin:666,0,712,180:rawat:8ca00000:8ca24014:0:tex=1:texcap=128",
+        "DenkiLow:afs/ENEMY/037_denkidat.bin:afs/ENEMY/036_denkitxr.bin:730,0,712,180:rawat:8ca00000:8ca07890:0:tex=10:texcap=128"
       ],
       "options": {
         "texmax": 256,
         "output-lighting": 1
+      }
+    },
+    "poison_chase.jgc": {
+      "specs": [
+        "PoisonJam:afs/PLAYER/028_rival_pjamdat.bin:afs/PLAYER/029_rival_pjamtxr.bin:0,0,0,0:rawat:0:1b814:0:lighting=2:texbinding=3,0,24,3,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "policehud.jgc": {
@@ -4999,6 +5096,104 @@
       "options": {
         "source-material": "1",
         "source-environment": "1"
+      }
+    },
+    "race01.jgc": {
+      "specs": [
+        "GaramFar:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:0,0,0,0:rawat:0:241cc:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "GaramPaintFar:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:0,0,0,0:rawat:0:1d0ac:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "GaramPaint:afs/PLAYER/002_codedat.bin:afs/PLAYER/003_codetxr.bin:0,0,0,0:rawat:0:16910:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race02.jgc": {
+      "specs": [
+        "ComboFar:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:0,0,0,0:rawat:0:259b4:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "ComboPaintFar:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:0,0,0,0:rawat:0:1e808:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "ComboPaint:afs/PLAYER/004_conpodat.bin:afs/PLAYER/005_conpotxr.bin:0,0,0,0:rawat:0:17f20:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race03.jgc": {
+      "specs": [
+        "TabFar:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:0,0,0,0:rawat:0:1e158:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "TabPaintFar:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:0,0,0,0:rawat:0:18298:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "TabPaint:afs/PLAYER/006_corndat.bin:afs/PLAYER/007_corntxr.bin:0,0,0,0:rawat:0:12ccc:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race04.jgc": {
+      "specs": [
+        "BeatFar:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:0,0,0,0:rawat:0:2039c:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "BeatPaintFar:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:0,0,0,0:rawat:0:19ba8:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "BeatPaint:afs/PLAYER/008_erekidat.bin:afs/PLAYER/009_erekitxr.bin:0,0,0,0:rawat:0:13cf4:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race06.jgc": {
+      "specs": [
+        "GumFar:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:0,0,0,0:rawat:0:21da8:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "GumPaintFar:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:0,0,0,0:rawat:0:1b0b8:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "GumPaint:afs/PLAYER/012_gumdat.bin:afs/PLAYER/013_gumtxr.bin:0,0,0,0:rawat:0:14c60:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race10.jgc": {
+      "specs": [
+        "SlateFar:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:0,0,0,0:rawat:0:23048:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "SlatePaintFar:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:0,0,0,0:rawat:0:1c1b0:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "SlatePaint:afs/PLAYER/022_recodat.bin:afs/PLAYER/023_recotxr.bin:0,0,0,0:rawat:0:15bb8:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
+      }
+    },
+    "race15.jgc": {
+      "specs": [
+        "YoYoFar:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:0,0,0,0:rawat:0:1d234:0:lighting=2:texbinding=3,0,24,1,0,5",
+        "YoYoPaintFar:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:0,0,0,0:rawat:0:17274:0:lighting=2:texbinding=3,0,44,1,0,5",
+        "YoYoPaint:afs/PLAYER/032_yoyodat.bin:afs/PLAYER/033_yoyotxr.bin:0,0,0,0:rawat:0:11c0c:0:lighting=2:texbinding=3,0,34,1,0,5"
+      ],
+      "options": {
+        "motions": 0,
+        "texmax": 256,
+        "keep-textures": "mapped",
+        "source-environment": 1,
+        "nolight": 1
       }
     },
     "radio.jgc": {
@@ -6135,17 +6330,6 @@
         "motions": "1",
         "source-material": "1",
         "source-environment": "1"
-      }
-    },
-    "grind_exit.jgc": {
-      "specs": [
-        "Return:afs/U_GARAGE/001_garagedat.bin:afs/U_GARAGE/002_garagetxr.bin:0,0,0,0:rawat:8c800000:8c8af02c:8c9c20a8"
-      ],
-      "options": {
-        "legacy": 1,
-        "original-culling": 1,
-        "motions": 1,
-        "nolight": 1
       }
     }
   }

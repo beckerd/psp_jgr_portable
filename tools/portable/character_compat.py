@@ -46,10 +46,11 @@ def finish(tree):
     import sys
     sys.path.insert(0,str(tree/'decompile/tools'))
     from jgc_lod import texture
+    from enemy_lod_assets import PAIRS, EXISTING_FAR
     from pvr_decode import decode
     from ninjalib import Image,swizzle8
     bank=tree/'psp/chars.jgc';data=bank.read_bytes();h=struct.unpack_from('<16I',data,4)
-    if h[0]!=68 or h[5]!=44:raise ValueError('Unexpected completed character layout')
+    if h[0]!=51+len(PAIRS)-len(EXISTING_FAR) or h[5]!=44:raise ValueError('Unexpected completed character layout')
     textures=[texture(data,i) for i in range(h[5])]
     # Historical PatCar import retained source TXR image1 (van) unused,
     # before its model-specific car/beacon material correction. Regenerate

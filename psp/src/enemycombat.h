@@ -97,10 +97,10 @@ unsigned enemycombat_prepare_graphics(EnemyCombatWorld *,uint64_t kinds);
 unsigned enemycombat_release_idle_graphics(EnemyCombatWorld *,const Gang *,unsigned count);
 int enemycombat_prepare_denki(EnemyCombatWorld *);
 int enemycombat_prepare_burning(EnemyCombatWorld *);
-int enemycombat_draw_strong(EnemyCombatWorld *,const Gang *,const GangMember *,const float root[16],const float planes[6][4]);
+int enemycombat_draw_strong(EnemyCombatWorld *,const GangMember *,const float root[16],int mode,float alpha,const float planes[6][4]);
 void enemycombat_fire_pose(const Chars *,const JgcChar *,const GangMember *,CharPose *);
 int enemycombat_prepare_flames(EnemyCombatWorld *);
 void enemycombat_draw_hands(EnemyCombatWorld *,const GangMember *,const float root[16],const CharPose *,const float view[16],const float planes[6][4]);
-void enemycombat_draw_bomb(EnemyCombatWorld *,const Gang *,const GangMember *,const float planes[6][4]);
+void enemycombat_draw_bomb(EnemyCombatWorld *,const GangMember *,const float root[16],const float planes[6][4]);
 void enemycombat_draw_denki(EnemyCombatWorld *,Gang *,const float planes[6][4],int advance);
 #endif

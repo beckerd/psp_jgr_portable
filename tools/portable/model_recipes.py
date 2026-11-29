@@ -206,6 +206,31 @@ def grind_sign_recipe(exe):
     return recipe(rows, {'motions':1,'texmax':512,'source-material':1,'source-environment':1,'keep-textures':'mapped','authored-mips':1})
 
 
+# The PLAY descriptor has four skin slots for each geometry variant. The
+# mission controller uses slots 1..3 for gangs and slot 1 for race rivals.
+RIVAL_CHASE_MODELS = {11:'love', 12:'noise', 13:'poison', 14:'mask'}
+RACE_MODELS = (1, 2, 3, 4, 6, 10, 15)
+
+def play_rival_job(index, name, dat, tex, data, texture):
+    def word(blob, at):
+        return struct.unpack_from('<I', blob, at)[0]
+    head, texhead = word(data, 8), word(texture, 8)
+    options = {'motions':0, 'texmax':256, 'keep-textures':'mapped', 'source-environment':1, 'nolight':1}
+    def row(label, variant, texture_offset, skin_count):
+        root = word(data, head+variant+4)
+        return (f'{label}:{dat}:{tex}:0,0,0,0:rawat:0:{root:x}:0:lighting=2:'
+                f'texbinding=3,0,{texhead+texture_offset+4:x},{skin_count:x},0,5')
+    if index in RIVAL_CHASE_MODELS:
+        return RIVAL_CHASE_MODELS[index]+'_chase.jgc', recipe([row(name, 0x14, 0x14, 3)], options)
+    if index in RACE_MODELS:
+        # The ordinary near body is already in the mission roster. One bank
+        # shares the three other trees' textures and borrows the roster pose.
+        rows = [row(name+'Far', 0x14, 0x14, 1), row(name+'PaintFar', 0x34, 0x34, 1),
+                row(name+'Paint', 0x24, 0x24, 1)]
+        return f'race{index:02d}.jgc', recipe(rows, options)
+    return None
+
+
 def waiting_rival_jobs(exe, shared):
     """Original ENEMY constructor 0df5ac selects three near skins and one far skin."""
     word = lambda address: struct.unpack_from('<I', exe, address-0x8c010000)[0]
@@ -223,6 +248,28 @@ def waiting_rival_jobs(exe, shared):
             row.extend(['mot=3', 'lighting=2', f'texbinding=1,8c010000,0,{texlist:x},8ca00000,2'])
             rows.append(':'.join(row))
         jobs[f'rival_wait{faction+1}.jgc'] = recipe(rows, {'texmax':256,'source-environment':1,'nolight':1})
+    return jobs
+
+
+def stationary_police_jobs(exe, shared):
+    """092844, 0af758 and 0aec38 bind independent foot formation bodies."""
+    word = lambda address: struct.unpack_from('<I', exe, address-0x8c010000)[0]
+    jobs = {}
+    for name, model, root_slots, texture_slot, motion_indices in (
+        ('foot_officer', 16, (0x8c1b5ae8, 0x8c1b5aec), 0x8c1b5af0, (28,12,13,14)),
+        ('foot_riot', 17, (0x8c1b5b94, 0x8c1b5b9c), 0x8c1b5b8c, (21,11,12,13)),
+        ('foot_agent', 30, (0x8c1b5cbc, 0x8c1b5cc0), 0x8c1b5cc4, (19,12,13,14)),
+    ):
+        original = shared[model].split(':')
+        motions = original[7].split(',')
+        selected = ','.join(motions[i] for i in motion_indices)
+        rows = []
+        for tier, slot in enumerate(root_slots):
+            label = original[0]+('Low' if tier else '')
+            rows.append(':'.join([label, *original[1:3], '0,0,0,0', 'rawat', '8ca00000',
+                                  f'{word(slot):x}', selected,
+                                  f'texbinding=1,8c010000,0,{word(texture_slot):x},8ca00000,2']))
+        jobs[name+'.jgc'] = recipe(rows, {'texmax':256, 'motions':4})
     return jobs
 
 
@@ -267,7 +314,9 @@ def recipes(tree=None):
     jobs.update(movie_recipes(tree))
     jobs.update(additional_recipes(tree))
     shared=shared_specs(tree)
-    jobs.update(waiting_rival_jobs((tree/'decompile/extracted/1ST_READ.BIN').read_bytes(),shared))
+    executable = (tree/'decompile/extracted/1ST_READ.BIN').read_bytes()
+    jobs.update(waiting_rival_jobs(executable,shared))
+    jobs.update(stationary_police_jobs(executable,shared))
     jobs['chars.jgc']=recipe(shared,{'texmax':256,'shared-cast':1})
     jobs['chars_compact.jgc']=recipe(shared,{'texmax':256,'shared-cast':1,'compact':1})
     jobs['playerlight.bin']=recipe(shared,{'texmax':256,'output-lighting':1})
@@ -473,12 +522,8 @@ def additional_recipes(tree):
             name,dat,tex,placement=original.split(':')[:4]
             data,texture=(dec/dat).read_bytes(),(dec/tex).read_bytes()
             head,thead=u(data,8),u(texture,8)
-            if index==11:
-                # PLAY+0x14 is the alternate model. PTEX+0x18 begins the three
-                # chase skin lists selected by the original controller slots.
-                row=(f'{name}:{dat}:{tex}:0,0,0,0:rawat:0:{u(data,head+0x14):x}:0:'
-                     f'lighting=2:texbinding=3,0,{thead+0x18:x},3,0,5')
-                jobs['love_chase.jgc']=recipe([row],{'motions':0,'texmax':256,'keep-textures':'mapped','source-environment':1,'nolight':1})
+            rival_job=play_rival_job(index,name,dat,tex,data,texture)
+            if rival_job:jobs[rival_job[0]]=rival_job[1]
             table=u(data,4);motions_at=0
             while u(data,table):
                 if u(data,table)==3:motions_at=u(data,table+4)
@@ -718,7 +763,7 @@ def shared_specs(tree):
                 tl=ew(slot);mapping=[offsets.index(ew(tl+8+i*4)-0x8ca00000) for i in range(ew(tl+4))]
                 extra=[p for p in extra if not p.startswith(('tex=','texmap=','texbinding='))]
                 extra+=['texmap='+','.join(map(str,mapping))]
-            if ci in (33,50):extra+=['texcap=128']
+            if ci in mod.SMALL_TEXTURE_MODELS:extra+=['texcap=128']
             row=':'.join([fields[0]+'Low',*fields[1:4],'rawat','8ca00000',f'{root:x}','0',*extra])
             rows.append(source_texture_binding(row,dec.resolve()))
     finally:sys.path.pop(0)

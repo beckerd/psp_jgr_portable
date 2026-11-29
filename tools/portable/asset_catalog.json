@@ -1313,9 +1313,9 @@
     },
     {
       "path": "burning.jgc",
-      "bytes": 285712,
-      "crc32": 3904765092,
-      "sha256": "5e9e606632668ed7f9f4f5e4aed425bddb89cda52c8dc27dc4d056a6db2f656d"
+      "bytes": 335440,
+      "crc32": 3580538261,
+      "sha256": "a8bdbab495d05dffb957a62b8d2cef489e466ced0acf5739b2b84aa215e1e822"
     },
     {
       "path": "canhud.jgc",
@@ -1332,8 +1332,8 @@
     {
       "path": "challenge_rival_s1m07.bin",
       "bytes": 1397204,
-      "sha256": "85a541156fab51dc5d5e6ae54c835d5c2de53adc0ac1e785d93d71b74f8aedab",
-      "crc32": 2664508287
+      "sha256": "77b4983d9d076e604b06c3f0764149bec360ecc6a3b640fdad7f2f22415fc12d",
+      "crc32": 1425752202
     },
     {
       "path": "challenge_rival_s2m07.bin",
@@ -1427,21 +1427,21 @@
     },
     {
       "path": "chars.jgc",
-      "bytes": 7348864,
-      "crc32": 36064869,
-      "sha256": "d7e5d7e3deba8c0d4627a114d08d5700280b896f817176e95d40e5bccf50f4e9"
+      "bytes": 7451008,
+      "crc32": 2228152552,
+      "sha256": "5a6ce9650d228b246ffeac0972d65a2ee86b79dd45268e97c57757a596e3a9ac"
     },
     {
       "path": "chars_compact.jgc",
-      "bytes": 7349472,
-      "crc32": 4103685639,
-      "sha256": "1037b5b834acaf0805736a467d7f2ee35dce8ad0d9b2f824fafda9be0223f85a"
+      "bytes": 7451616,
+      "crc32": 931204799,
+      "sha256": "8faa63a99913170ededf3db05a014e83c4ca3708e7c2f9b2d0435e4b59067c97"
     },
     {
       "path": "chars_roster.bin",
-      "bytes": 11035636,
-      "crc32": 3748576922,
-      "sha256": "c7635eddcb968b043d9e1ee593d6f64d44a8469e3467d10900ee47f27f4addfc"
+      "bytes": 11137972,
+      "crc32": 3734284686,
+      "sha256": "abc13ba8e6729203910b2a62b2882419ea3e814e07e384a0e4b09e5ad486ca03"
     },
     {
       "path": "cityshadowlod1.bin",
@@ -2752,6 +2752,24 @@
       "crc32": 3136160018
     },
     {
+      "path": "foot_agent.jgc",
+      "bytes": 106672,
+      "crc32": 4124250445,
+      "sha256": "fa8414d06e32a19c7467ffabad03dc153f5c7a9341bb189a69972f917325fe21"
+    },
+    {
+      "path": "foot_officer.jgc",
+      "bytes": 103168,
+      "crc32": 2469290971,
+      "sha256": "72c662c7eda1b2e94b4b26d701ae0ceaaa0ffded735fa78b5df1c87925ecca09"
+    },
+    {
+      "path": "foot_riot.jgc",
+      "bytes": 106752,
+      "crc32": 2053548072,
+      "sha256": "f21d9c01355e73f06297fd186c320cc97d476a97396a78e27e2a651fe51b614a"
+    },
+    {
       "path": "gamehud.bin",
       "bytes": 163856,
       "sha256": "de871dd0a49020065d2f9b1b992618b132f6e4a0d11eb4cd3038e1ab24ccc99a",
@@ -3578,6 +3596,12 @@
       "bytes": 38664,
       "sha256": "0ecf0dd04035290940818463fa52f7b969be8da4de8abd9c92d04c75aab0e27a",
       "crc32": 1186874014
+    },
+    {
+      "path": "mask_chase.jgc",
+      "bytes": 236128,
+      "crc32": 1284119316,
+      "sha256": "374e4568964dd0a5bd47709d94ce977cebdd5fd1531aef58ac75f4e478e29258"
     },
     {
       "path": "mask_rival0.bin",
@@ -5386,6 +5410,12 @@
       "crc32": 4048873534
     },
     {
+      "path": "noise_chase.jgc",
+      "bytes": 231104,
+      "crc32": 2657581975,
+      "sha256": "b2a58e41f04af4fe7e8a12af7bf02b776dc6597e453409af1171952579bc89f4"
+    },
+    {
       "path": "noise_rival0.bin",
       "bytes": 1123292,
       "sha256": "877fa2a22b66b3358828d0be5dc2a3f677cd8c42694885f5c1ee317e87ad3401",
@@ -5531,9 +5561,9 @@
     },
     {
       "path": "playerlight.bin",
-      "bytes": 1106960,
-      "sha256": "0f2f2076b9a81b85c7a5ee6aaaba943cece9110197e2b4bb339a26df245742a1",
-      "crc32": 1403363912
+      "bytes": 1166440,
+      "sha256": "8d9a31046c3da356dac479b2944f3970417b8538d1580028e25c8f1edbb1be4e",
+      "crc32": 1822329475
     },
     {
       "path": "playershadowproxy.bin",
@@ -5546,6 +5576,12 @@
       "bytes": 61274,
       "sha256": "5baa331a1b1c22497b586596b3da3ea8c76feacd43047fcf5f09f3a193f5f828",
       "crc32": 480880029
+    },
+    {
+      "path": "poison_chase.jgc",
+      "bytes": 231184,
+      "crc32": 32343661,
+      "sha256": "42d05b279127a58cf86f939fcede551d7bf5f2f07b45a7794a21457cbb5c329c"
     },
     {
       "path": "poison_rival0.bin",
@@ -5606,6 +5642,48 @@
       "bytes": 524300,
       "sha256": "f3b3b1fd854d2ab1d8ffe90a6c89104bde88ce5082f0367e4432c4920b356766",
       "crc32": 96320291
+    },
+    {
+      "path": "race01.jgc",
+      "bytes": 244096,
+      "crc32": 3370732491,
+      "sha256": "57b649f37267152b13e36822322372d7ece67f7fea4fa0a1663b966aad831711"
+    },
+    {
+      "path": "race02.jgc",
+      "bytes": 245632,
+      "crc32": 1158912489,
+      "sha256": "cb06f33e702524bd56df2ecdd2ddfa85f10ea7d4027f9ac18ef019a4975b1c70"
+    },
+    {
+      "path": "race03.jgc",
+      "bytes": 219440,
+      "crc32": 2421544258,
+      "sha256": "8378dd6f71851d7851e24b3d1c0c08c19de13b40dd38890023c84663151b7319"
+    },
+    {
+      "path": "race04.jgc",
+      "bytes": 224576,
+      "crc32": 1254927735,
+      "sha256": "d57b906e387216e25d17038187fef79a03cdf7e5ca373e7e2624f5444a993eec"
+    },
+    {
+      "path": "race06.jgc",
+      "bytes": 227792,
+      "crc32": 3998256357,
+      "sha256": "09ebc1be036808d65aa825f582f2aa0ae7416a130bb81b1b1279c2c6cd15ede9"
+    },
+    {
+      "path": "race10.jgc",
+      "bytes": 241456,
+      "crc32": 685446906,
+      "sha256": "825f91c610c696b3fba9f55be97cbce38a22112929c1d0f606dca71a0a9b6550"
+    },
+    {
+      "path": "race15.jgc",
+      "bytes": 210832,
+      "crc32": 676996393,
+      "sha256": "01731a4d55c7cb67c50a5a5d571541b03dfd0997a2b6b635fc36c2efbf56180d"
     },
     {
       "path": "radio.jgc",
@@ -6015,9 +6093,9 @@
     },
     {
       "path": "set10_waves.bin",
-      "bytes": 216,
-      "sha256": "c29c2f35f918036d73d8d029c6f4c3fc07359bab2adcd64006e74979f556809b",
-      "crc32": 3744265311
+      "bytes": 264,
+      "sha256": "99a561a9f9e3f2053c1a0fac6f0a68697e3e92994ac9d75ad140d955e4288c04",
+      "crc32": 2385425856
     },
     {
       "path": "set11_cans.bin",
@@ -6071,9 +6149,9 @@
     },
     {
       "path": "set11_waves.bin",
-      "bytes": 760,
-      "sha256": "3d7f15f6fe59545a8f540710eb751388a34528b381308a7661f715538ba4aaa9",
-      "crc32": 232570784
+      "bytes": 936,
+      "sha256": "23a8dc041a6cc4962886639fc60c5107b2f1f76d8d7674586cb4b5983c65184d",
+      "crc32": 707436995
     },
     {
       "path": "set12_cans.bin",
@@ -6183,9 +6261,9 @@
     },
     {
       "path": "set13_waves.bin",
-      "bytes": 2828,
-      "sha256": "392a4755b859d180844dc9d27b7fb306e61a87bf1390f5825b36ec64afdba985",
-      "crc32": 3522063920
+      "bytes": 3484,
+      "sha256": "c648d7e5fc8a63a65ec54a7ff6a4fa8261c47113671ad44b31b3f2ca590c7bc6",
+      "crc32": 2252231242
     },
     {
       "path": "set14_cans.bin",
@@ -6575,9 +6653,9 @@
     },
     {
       "path": "set1_waves.bin",
-      "bytes": 148,
-      "sha256": "d7a7ac5be87fcc80fca98f5041e3dfc1d25909d20c3e05889d84fbe56cac02d0",
-      "crc32": 24773741
+      "bytes": 180,
+      "sha256": "ecca6efbd15e8a6dd04afd7c5c000fc6db744995a174a2395024aac2149d937e",
+      "crc32": 3770654679
     },
     {
       "path": "set20_cans.bin",
@@ -6631,9 +6709,9 @@
     },
     {
       "path": "set20_waves.bin",
-      "bytes": 148,
-      "sha256": "73a361f6a5aef0feedc3dd97ae16faa45d41d68593678f1de842e53ce84eed54",
-      "crc32": 1203116373
+      "bytes": 180,
+      "sha256": "fcb224c13a5016fceb382870e81b871f69f88dc9d4465948e7eda16d926f7e3a",
+      "crc32": 678017111
     },
     {
       "path": "set21_cans.bin",
@@ -6687,9 +6765,9 @@
     },
     {
       "path": "set21_waves.bin",
-      "bytes": 704,
-      "sha256": "c865eccdf0dcf0c1b07972c2601be54822673836fab1b06d4dbabce8b4abffb4",
-      "crc32": 3846861752
+      "bytes": 864,
+      "sha256": "8412bb67ca4da70553c2c6912eabc9800fad11efbb26b46505a4cf76a9644ff3",
+      "crc32": 3560525843
     },
     {
       "path": "set22_cans.bin",
@@ -6799,9 +6877,9 @@
     },
     {
       "path": "set23_waves.bin",
-      "bytes": 908,
-      "sha256": "a0e3a8963acb9654dc4f6b393ffdca6e814ffd7cac432c3f4566392df0928f99",
-      "crc32": 4028076870
+      "bytes": 1116,
+      "sha256": "6fae36527bab50dd8b7fefb93ea8b5b71cee557bfd8016f72b2b4d7760f2b482",
+      "crc32": 29947053
     },
     {
       "path": "set24_cans.bin",
@@ -7191,9 +7269,9 @@
     },
     {
       "path": "set2_waves.bin",
-      "bytes": 352,
-      "sha256": "54e953920a3e4b74d9e7de8a4943cde578ca7addc7ceed7f4e34e0b5ec82fbe6",
-      "crc32": 1280117534
+      "bytes": 432,
+      "sha256": "8fab9ad6e7e0d1e92e1070d3824e293bf891704b96e977df3f4372eff202867f",
+      "crc32": 290082022
     },
     {
       "path": "set30_cans.bin",
@@ -8423,9 +8501,9 @@
     },
     {
       "path": "set4_waves.bin",
-      "bytes": 564,
-      "sha256": "a444ff5648876e19063f369ecb5f20f48fe8a3788c9c4b7163785759d5f50261",
-      "crc32": 2934626623
+      "bytes": 692,
+      "sha256": "920df84285156996080241118b513246d7b1b2de2ae35de8b3aee35a9598e891",
+      "crc32": 3595527896
     },
     {
       "path": "set50_cans.bin",
@@ -8479,9 +8557,9 @@
     },
     {
       "path": "set50_waves.bin",
-      "bytes": 1240,
-      "sha256": "189c6b94c129c526aa047a184ea151d662dd19bad3e996682f367998502adc3a",
-      "crc32": 3529041815
+      "bytes": 1528,
+      "sha256": "737fa5a3a4773ceadbdefdefa543f26935d1aa771b9cb3d58444c7446b27c41d",
+      "crc32": 3078747822
     },
     {
       "path": "set51_cans.bin",
@@ -8815,9 +8893,9 @@
     },
     {
       "path": "set56_waves.bin",
-      "bytes": 148,
-      "sha256": "807fd84c9ed4860f4cb337b8eb46c9b60c4272120b5eecf9f5fce82b6116de92",
-      "crc32": 3351459672
+      "bytes": 180,
+      "sha256": "0e733a1b42f1eaf4639e2c5621bb1b78647572c9dcf673216d6b8f4930b23dfc",
+      "crc32": 2564967983
     },
     {
       "path": "set57_cans.bin",

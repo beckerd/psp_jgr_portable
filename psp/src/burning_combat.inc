@@ -8,7 +8,7 @@ int enemycombat_prepare_burning(EnemyCombatWorld *w)
 {
     if(!w->burning_attempted) {
         w->burning_attempted=1;w->burning_error=chars_load(&w->burning_models,"burning.jgc");
-        if(!w->burning_error && (w->burning_models.h->n_chars!=13 || w->burning_models.h->n_tex!=10)){chars_free(&w->burning_models);w->burning_error=-2;}
+        if(!w->burning_error && (w->burning_models.h->n_chars!=15 || w->burning_models.h->n_tex!=10)){chars_free(&w->burning_models);w->burning_error=-2;}
         if(!w->burning_error){w->fires=calloc(ENEMY_FIRE_CAPACITY,sizeof *w->fires);if(!w->fires)w->burning_error=-3;}
         if(!w->burning_error && !enemycombat_prepare_flames(w))w->burning_error=-4;
         printf("BURNING_ASSETS load=%d pool=%u\n",w->burning_error,(unsigned)(ENEMY_FIRE_CAPACITY*sizeof(EnemyFire)));

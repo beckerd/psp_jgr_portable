@@ -24,6 +24,20 @@ static inline void npc_visibility_aspect(NpcVisibility *v,float aspect)
        Keep depth/fade and the original 4:3 policy unchanged. */
     v->x_scale=isfinite(aspect) && aspect>4.f/3.f ? (4.f/3.f)/aspect:1.f;
 }
+/* 0c9d50 tests an actor-local sphere in camera space. Its depth also
+   selects the model and material fade in the owner's draw callback. */
+static inline int npc_sphere_depth(const NpcVisibility *lens,const float view[16],const float root[16],
+                                   const float centre[3],float radius,float *depth)
+{
+    float p[3];
+    for(int k=0;k<3;k++)p[k]=root[k*4]*centre[0]+root[k*4+1]*centre[1]+root[k*4+2]*centre[2]+root[k*4+3];
+    *depth=-(view[8]*p[0]+view[9]*p[1]+view[10]*p[2]+view[11]);
+    if(*depth < -radius)return 0;
+    float reach=*depth*lens->cone_tan+radius/lens->cone_inverse_cos;
+    float x=(view[0]*p[0]+view[1]*p[1]+view[2]*p[2]+view[3])*lens->x_scale;
+    float y=view[4]*p[0]+view[5]*p[1]+view[6]*p[2]+view[7];
+    return reach>=0.f && x*x+y*y<=reach*reach;
+}
 static inline int npc_visibility_class(const NpcVisibility *v,float x,float y,float depth)
 {
     if(depth < -8.f || depth > v->far_clip)return 0;
@@ -51,11 +65,26 @@ static inline float chase_rival_opacity(float x,float y,float depth,float cone_t
     if(reach<0.f || x*x+y*y>reach*reach)return 0.f;
     return depth<=750.f ? 1.f:(1000.f-depth)/250.f;
 }
+/* 019cfc always selects the reduced body for a gang chase. Race rivals
+   keep their roster body through 500, then use their alternate PLAY root.
+   Race banks hold ordinary far, spray far, and spray near in that order. */
+static inline int rival_body_row(int gang,float depth,int spray)
+{
+    if(gang)return 0;
+    if(depth>500.f)return spray ? 1:0;
+    return spray ? 2:-1;
+}
+static inline int rival_body_skin(unsigned slot,unsigned textures)
+{
+    /* The masked gang's common sheet is slot 1, between its first and
+       second member sheets in GBIX order. */
+    return (int)slot + (slot>0 && textures==4);
+}
 /* 06dd7c actor gate on the camera depth of the source bound centre: 0 hidden
    beyond far, 1 detailed model below near, 2 low model up to fade, 3 low
    model with (fade-depth)/(far-fade) written to the additive material alpha,
    a linear fade that reaches invisible at far. near==fade==far expresses a
-   0c9d50 hard cut. The frustum test replaces the original viewport cone. */
+   0c9d50 hard cut. The caller handles the camera cone before this test. */
 static inline int source_fade_class(float depth,float near,float fade,float far)
 {
     if(!isfinite(depth) || depth>far)return 0;

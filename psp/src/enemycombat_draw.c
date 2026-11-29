@@ -25,12 +25,15 @@ static void root_at(float *m,const float *p,int pitch,int yaw)
    Reuse one twelve-bone attachment traversal for all five effects. */
 void enemycombat_draw_denki(EnemyCombatWorld *w,Gang *g,const float planes[6][4],int advance)
 {
-    if(g->mode!=6 || (g->flags&0x10120) || !w->models.h || !w->actors || !w->actors->h || w->actors->h->n_chars<=41)return;
+    /* 0fd4e4's 0x10000 bit only rejects the body. The independent arcs
+       and hand glows keep animating and clip against their own bounds. */
+    if(g->mode!=6 || (g->flags&0x120) || !w->models.h || !w->actors || !w->actors->h || w->actors->h->n_chars<=41)return;
     GangMember *m=g->m;Chars *actors=w->actors;const JgcChar *ch=actors->chars+41;
     if(ch->nbones!=12)return;
     int texture=m->denki.texture;
     if(advance)m->denki.texture=(texture+1)%10;
     if(view_mode_hides(view_probe_mode(),VIEW_NO_ENEMIES))return;
+    if(g->state==5 && m->denki.arc[0]<=0 && m->denki.arc[1]<=0 && m->denki.arc[2]<=0)return;
     float root[16],matrices[12][16],point[3][3];CharPose pose[12];gang_member_matrix(g,m,root);
     for(unsigned b=0;b<12;b++)chars_sample_pose(actors,ch,ch->motion0+(m->anim<0?0:m->anim),m->frame,b,pose+b);
     chars_attachment_matrices(actors,ch,pose,root,matrices);
@@ -48,17 +51,16 @@ void enemycombat_draw_denki(EnemyCombatWorld *w,Gang *g,const float planes[6][4]
     }
 }
 /* 07bcd8 substitutes the authored disintegrating body during anim 20. */
-void enemycombat_draw_bomb(EnemyCombatWorld *w,const Gang *g,const GangMember *m,const float planes[6][4])
+void enemycombat_draw_bomb(EnemyCombatWorld *w,const GangMember *m,const float root[16],const float planes[6][4])
 {
     if(!w->models.h || w->models.h->n_chars<=44 || (m->flags&0x120))return;
-    float root[16];gang_member_matrix(g,m,root);
-    for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->models,44,root,0,m->frame,pass,planes);
+    chars_draw_material_motion_clipped(&w->models,44,root,0,m->frame,1.f,planes);
 }
-int enemycombat_draw_strong(EnemyCombatWorld *w,const Gang *g,const GangMember *m,const float root[16],const float planes[6][4])
+int enemycombat_draw_strong(EnemyCombatWorld *w,const GangMember *m,const float root[16],int mode,float alpha,const float planes[6][4])
 {
     if(!w->burning_models.h)return 0;
     int body=gang_kairiki_body(m);
-    if(body>=0)for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->burning_models,body,root,0,m->frame,pass,planes);
+    if(body>=0)chars_draw_material_motion_clipped(&w->burning_models,mode==1 ? body:13+body,root,0,m->frame,alpha,planes);
     if(m->anim==20 || m->anim==21) {
         if(m->police.pose_frame>=0)for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->burning_models,m->anim==20?2:4,root,0,m->police.pose_frame,pass,planes);
         if(m->police.gas_pose_frame>=0)for(int pass=0;pass<2;pass++)chars_draw_material_pass_clipped(&w->burning_models,3,root,0,m->police.gas_pose_frame,pass,planes);

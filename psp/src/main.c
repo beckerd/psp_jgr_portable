@@ -464,40 +464,40 @@ static int gang_motion(const Gang *,const GangMember *,int);
 typedef struct {
     float root[16],alpha;
     Chars *bank;
-    int model,visible;
+    int model,visible,mode;
 } GangMemberView;
 typedef struct {
     unsigned char slot[LEVEL_GANG_CAPACITY][GANG_MAX_MEMBERS];
     GangMemberView saved[2*GANG_MAX_MEMBERS];
 } GangRenderView;
 static void gang_select_member(GangMemberView *item,Chars *chars,Chars waiting[3],const Gang *g,
-                               const GangMember *member,int model,const float view[16])
+                               const GangMember *member,int model,const float view[16],const NpcVisibility *lens)
 {
     gang_member_matrix(g,member,item->root);
-    int mode;
-    item->alpha=gang_view_alpha(g,item->root,view,&mode);
+    item->alpha=gang_view_alpha(g,item->root,view,lens,&item->mode);
     item->model=model;
-    if(item->alpha>0.f)item->bank=gang_render_model(chars,waiting,g,mode,&item->model);
+    if(item->alpha>0.f)item->bank=gang_render_model(chars,waiting,g,item->mode,&item->model);
 }
-static void prepare_gang_poses(GangRenderView *selection,Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16])
+static void prepare_gang_poses(GangRenderView *selection,Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16],const NpcVisibility *lens)
 {
     unsigned used=0;
     memset(selection->slot,0,count*sizeof selection->slot[0]);
     for(int i=0;i<count;i++) {
         Gang *g=gangs+i;int ch=gang_model(g->kind);
         if(!g->active || (unsigned)ch>=chars->h->n_chars || (g->mode==2 && ch==39))continue;
-        if(gang_mover_hidden(g) || (g->mode==6 && (g->flags&0x10120)))continue;
+        if(gang_mover_hidden(g) || ((g->mode==0 || g->mode==2 || g->mode==9) && (g->flags&0x120)) || (g->mode==6 && (g->flags&0x10120)))continue;
         if(g->mode==4 && (g->flags&(0x120|0x1000000)))continue;
         if(g->mode==5 && (g->flags&0x10120))continue;
         for(int j=0;j<g->nmem;j++) {
             GangMember *m=g->m+j;
             if((gang_source_member(g) || g->kind==23 || g->kind==25 || g->mode==7) && (m->flags&0x120))continue;
             if((g->kind==5 || g->kind==23) && m->anim==20)continue;
+            if(g->kind==6 && gang_kairiki_body(m)>=0)continue;
             GangMemberView local,*item=&local;
             if(used<sizeof selection->saved/sizeof selection->saved[0]){
                 item=selection->saved+used;selection->slot[i][j]=++used;
             }
-            gang_select_member(item,chars,waiting,g,m,ch,view);
+            gang_select_member(item,chars,waiting,g,m,ch,view,lens);
             if(!(item->alpha>0.f))continue;
             Chars *bank=item->bank;int draw_model=item->model;
             const JgcChar *model=bank->chars+draw_model;
@@ -588,7 +588,7 @@ typedef struct {
     StreetProps *street_props;
     PathCampaign *traffic;unsigned char *traffic_data,*traffic_grip_data;Chars traffic_models;int traffic_models_attempted;
     CharLight skater_light[2];
-    Chars rival_wait[3],love_chase;unsigned rival_wait_attempted;
+    Chars rival_wait[3],rival_body;int rival_body_model;unsigned rival_wait_attempted;
     BentenTrain *trains;BentenCrane *crane;GrindProps *grind_props;
     CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; unsigned rival_pending_pressed; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
     Trial trial; int done_ticks, play_tick, campaign_error, story_retired,result_scene,recorded,record_place; unsigned ctl_bank; float camtick;
@@ -1199,7 +1199,7 @@ static void level_unload(Level *L)
     level_retire_visual_pipeline(L);
     chars_source_pages(&chars,0);chars_source_pages(&cans,0);
     chars_source_pages(&paintfx,0);
-    if(L->love_chase.h)chars_free(&L->love_chase);
+    if(L->rival_body.h)chars_free(&L->rival_body);
     for(unsigned i=0;i<3;i++)chars_free(L->rival_wait+i);
     L->rival_wait_attempted=0;
     npcs_update_finish(); /* retire borrowed geometry and sound owners first */
@@ -2119,7 +2119,8 @@ static int police_status_cb(void *ctx)
 static void police_wave_cb(void *ctx,int list)
 {
     Level *L=ctx;
-    if(mission_word(&L->ms,0x50))npcs_wave(&L->npcs,list,L->police.seg);
+    if(mission_word(&L->ms,0x50))npcs_wave(&L->npcs,list,L->police.seg,L->police.report_kind,
+        gang_model(L->police.report_kind),L->police.report_count,&chars);
 }
 static void train_event_cb(void *ctx,int code,unsigned route,unsigned frame,unsigned percent)
 {
@@ -2399,16 +2400,30 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
         L->campaign_error=2;runtime_log("CAMPAIGN unavailable set/stream bank=%u set=%d kind=%u\n",m->set,set_idx,m->kind);return;
     }
     const GangRoute *gang_route=gang_route_find(m->name,(unsigned)set_idx);
-    int love_chase=gang_route && gang_route->character==11;
-    if(!love_chase && L->love_chase.h)chars_free(&L->love_chase);
-    if(love_chase && !L->love_chase.h){
-        int error=chars_load_sharing(&L->love_chase,"love_chase.jgc",&chars,0);
-        if(!error && L->love_chase.h->n_tex!=3)error=-4;
-        if(!error)error=chars_share_motions(&L->love_chase,&chars,MODEL_OF_CHAR[gang_route->character]);
-        if(error){
-            chars_free(&L->love_chase);L->campaign_error=12;
-            runtime_log("GANG chase mesh unavailable name=%s error=%d\n",m->name,error);return;
+    int rival_model=-1;
+    char rival_file[32];
+    if(gang_route){
+        rival_model=MODEL_OF_CHAR[gang_route->character];
+        snprintf(rival_file,sizeof rival_file,"%s_chase.jgc",gang_route->prefix);
+    } else if((m->kind==5 || m->kind==8) && selected->ntab && selected->nseg[0]>0){
+        int stream=selected->segs[0][0].stream;
+        if((unsigned)stream>=(unsigned)selected->nstream || (unsigned)selected->streams[stream].chr>=16){
+            L->campaign_error=12;return;
         }
+        rival_model=MODEL_OF_CHAR[selected->streams[stream].chr];
+        snprintf(rival_file,sizeof rival_file,"race%02d.jgc",rival_model);
+    }
+    if(L->rival_body.h && (L->rival_body_model!=rival_model || L->rival_body.h->n_chars!=(gang_route ? 1u:3u)))chars_free(&L->rival_body);
+    if(rival_model>=0 && !L->rival_body.h){
+        int error=chars_load_sharing(&L->rival_body,rival_file,&chars,0);
+        if(!error && L->rival_body.h->n_chars!=(gang_route ? 1u:3u))error=-4;
+        if(!error && gang_route && L->rival_body.h->n_tex!=(gang_route->character==15 ? 4u:3u))error=-4;
+        if(!error)error=chars_share_motions(&L->rival_body,&chars,rival_model);
+        if(error){
+            chars_free(&L->rival_body);L->campaign_error=12;
+            runtime_log("RIVAL mesh unavailable name=%s file=%s error=%d\n",m->name,rival_file,error);return;
+        }
+        L->rival_body_model=rival_model;
     }
     if(gang_route)for(int i=0;i<3;i++) {
         unsigned character=gang_route->character;
@@ -2455,7 +2470,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
       if(npcs_load(&L->npcs,p,&L->col,0,L->id))L->campaign_error=3;
       snprintf(p,sizeof p,"set%u_groups.bin",m->set);
       if(npcs_load_groups(&L->npcs,p,&L->col))L->campaign_error=3;
-      if(npcs_load_vehicle_models(&L->npcs,&L->col))L->campaign_error=3;
+      if(npcs_load_vehicle_models(&L->npcs,&L->col,&chars))L->campaign_error=3;
       snprintf(p,sizeof p,"set%u_waves.bin",m->set);
       if(npcs_load_waves(&L->npcs,p,&L->col))L->campaign_error=3;
     }
@@ -6180,11 +6195,6 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             gfx_profile_logic(LOGIC_NPCS);
             L.npcs.police_attack = L.police.attack; /* advanced by the shared 30 Hz clock below */   /* pedestrians on their routes, squads, waves */
             gfx_profile_logic(LOGIC_MISSION);
-            /* NPCs that see the player report to the police manager (FUN_8c0d8080 from the group-member / route-object states):
-               armed police squad members (types 0x18/0x19) and wave lineups within their 100-unit arm radius */
-            for (int i = 0; i < L.npcs.count; i++) { const Ped *q = &L.npcs.p[i]; if (!q->active) continue;
-                int police = (q->list >= 1000 && q->list < 2000 && (q->type == 0x18 || q->type == 0x19) && q->armed) || q->list >= 2000;
-                if (!police) continue; float ddx = pl->x - q->x, ddz = pl->z - q->z, d = sqrtf(ddx * ddx + ddz * ddz); if (d < 100.f) police_report(&L.police, d, i, q->type); }
             npcs_ticks_begin(&L.npcs,(unsigned)group_steps);
             gfx_profile_logic(LOGIC_GANGS);
             while(group_steps--) {
@@ -6287,7 +6297,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                    L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;}
               int off=player_graph==NULL;
               gang_crowd_begin(&L.combat.gang,L.gangs,L.ngangs,pp);
-              for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), i, g->kind); }
+              for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), g->kind, g->nmem); }
                 {GRIND_SCOPE(attached_pose_scope,GRIND_ATTACHED);group_graffiti_pose(&L,g,i+1);}
                 if(helitest && i==heli_test_index && logfd>=0) {
                     char line[256];int n=snprintf(line,sizeof line,"HELI_TEST tick=%d state=%d anim=%u frame=%.0f clock=%.0f parent=%u y=%.6f boom=%d bank=%d\n",
@@ -6391,7 +6401,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 }
             } }
             gfx_profile_logic(LOGIC_MISSION);
-            if (poltest) { police_report(&L.police, 50.f, 0, 0); if (L.police.level < 1) police_alert_place(&L.police, pl->x, pl->y, pl->z, 2); if (frames == 500) dump_shot("shot_police.raw"); }
+            if (poltest) { police_report(&L.police, 50.f, 0, 1); if (L.police.level < 1) police_alert_place(&L.police, pl->x, pl->y, pl->z, 2); if (frames == 500) dump_shot("shot_police.raw"); }
             police_tick(&L.police, pl->x, pl->y, pl->z);
             if (L.npcs.hits && player_bullet_vulnerable(pl)) {
                 /* 03b0fc -> 03c05c BEFORE collision dispatch, not 03bfa8's
@@ -6713,12 +6723,16 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             view_probe_scene(L.id,mission,L.set_idx,L.cur_zone,eye,clip);
         }
 #endif
+        NpcVisibility gang_lens=npc_visibility_params(view_fov,player_fsca_sin);
+        npc_visibility_aspect(&gang_lens,(float)SCR_W/SCR_H);
         if(!scene_frozen && !L.pause.active){
+            memcpy(L.combat.gang.spawn_view,view,sizeof L.combat.gang.spawn_view);
+            L.combat.gang.spawn_fov=view_fov;
             /* Queue visibility behind movement without joining here. Both
                run through gfx_begin's previous-display wait and the city
                preparation below; occlusion/pose consumers collect them. */
             npcs_view_begin(&L.npcs,view,view_fov,(float)SCR_W/SCR_H);
-            gang_solo_view(L.gangs,L.ngangs,view,view_fov,(float)SCR_W/SCR_H);
+            gang_solo_view(L.gangs,L.ngangs,view,&gang_lens);
         }
         camtest_edge_capture=0;
         if(camtest_on && camtest_sweep && !scene_frozen && frames>=1000 && frames<=1720) {
@@ -6974,7 +6988,7 @@ render_bench_redraw:
                 L.hferr ? NULL:&L.col,eye);
             FPS_PHASE(FPS_CPU_POSE_PREP);
             unsigned prepare_started=JGR_PROFILE_CLOCK();
-            if(!view_mode_hides(trial_mode,VIEW_NO_ENEMIES))prepare_gang_poses(&gang_view,&chars,L.rival_wait,L.gangs,L.ngangs,view);
+            if(!view_mode_hides(trial_mode,VIEW_NO_ENEMIES))prepare_gang_poses(&gang_view,&chars,L.rival_wait,L.gangs,L.ngangs,view,&gang_lens);
             gang_prepare_us+=JGR_PROFILE_CLOCK()-prepare_started;
             chars_actor_me_kick(); /* skin while CPU prepares the remaining crowd */
             FPS_PHASE(FPS_CPU_PED_OCCLUSION);if(show_peds)npcs_occlusion_finish();
@@ -6998,7 +7012,7 @@ render_bench_redraw:
                their CPU lighting/skinning, preserving intersecting geometry. */
             chars_world_frustum(planes);chars_batch_frustum(planes);
             chars_final_floor_clip(&L.final.models,clip);
-            chars_environment_view(view);finalarena_draw(&L.final);
+            chars_environment_view(view);finalarena_draw(&L.final,view,&gang_lens);
             chars_final_floor_clip(NULL,NULL);
             const float direction[3]={-view[8],-view[9],-view[10]};finalarena_draw_fire(&L.final,direction);
             chars_batch_frustum(NULL);chars_world_frustum(NULL);
@@ -7169,26 +7183,29 @@ render_bench_redraw:
         if(!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS) && L.nrv) {
             NpcVisibility cone={0};
             float padding=0.f;
-            if(L.love_chase.h){
+            if(L.rival_body.h){
                 cone=npc_visibility_params(view_fov,player_fsca_sin);
                 padding=25.f/cone.cone_inverse_cos;
             }
             for(int i=0;i<L.nrv;i++){
                 struct Rival *r=L.rv+i;if(!r->active)continue;
                 int model=MODEL_OF_CHAR[r->chr];
-                if(!L.love_chase.h || r->chr!=11 || (unsigned)r->table>=3){
-                    draw_player(&chars,model,&r->pl,0);continue;
-                }
                 const Player *p=&r->pl;
+                if(!L.rival_body.h || model!=L.rival_body_model || (unsigned)r->table>=3){
+                    draw_player(&chars,model,p,0);continue;
+                }
                 float x=view[0]*p->x+view[1]*p->y+view[2]*p->z+view[3];
                 float y=view[4]*p->x+view[5]*p->y+view[6]*p->z+view[7];
                 float z=-(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11]);
                 float opacity=chase_rival_opacity(x,y,z,cone.cone_tan,padding);
                 if(opacity<=0.f)continue;
                 if(opacity<1.f)chars_fade_begin(opacity);
-                chars_player_mesh_skin(r->table);
-                draw_player(&L.love_chase,0,p,0);
-                chars_player_mesh_skin(-1);
+                int chase=L.mrec->kind==3;
+                int row=rival_body_row(chase,z,p->spray_variant);
+                if(chase)chars_player_mesh_skin(rival_body_skin(r->slot,L.rival_body.h->n_tex));
+                if(row<0)draw_player(&chars,model,p,0);
+                else draw_player(&L.rival_body,row,p,0);
+                if(chase)chars_player_mesh_skin(-1);
                 if(opacity<1.f)chars_fade_end();
             }
         }
@@ -7207,6 +7224,7 @@ render_bench_redraw:
                 if(savings_probe_hide(SAVINGS_NO_ACTORS))continue;
                 if(g->mode==6)enemycombat_draw_denki(&L.combat,g,planes,!freeze && !L.pause.active && L.ms.phase!=MISSION_PHASE_EXIT);
                 if(view_mode_hides(trial_mode,VIEW_NO_ENEMIES))continue;
+                if((g->mode==0 || g->mode==2 || g->mode==9) && (g->flags&0x120))continue;
                 if(g->mode==9)enemycombat_draw_taban(&L.combat,g,view,planes);
                 if(g->mode==5) {
                     if(g->flags&0x120)continue;
@@ -7217,7 +7235,12 @@ render_bench_redraw:
                 if(g->mode==4) {
                     if(g->flags&0x120)continue;
                     if(g->flags&0x1000000) {
-                        if(!heliwreck_err){float root[16];gang_member_matrix(g,g->m,root);heliwreck_draw(&heliwreck,&g->wreck,root);}
+                        if(!heliwreck_err){
+                            float root[16];int mode;
+                            gang_member_matrix(g,g->m,root);
+                            float opacity=gang_view_alpha(g,root,view,&gang_lens,&mode);
+                            heliwreck_draw(&heliwreck,&g->wreck,root,mode,opacity);
+                        }
                         continue; /* never draw the flight tree over the wreck */
                     }
                 }
@@ -7225,29 +7248,30 @@ render_bench_redraw:
                     GangMember *m = &g->m[j];int ch=gang_model(g->kind);
                     if((gang_source_member(g) || g->kind==23 || g->kind==25 || g->mode==7) && (m->flags&0x120))continue;
                     if(g->mode==7 && (m->flags&0x200000))continue;
+                    unsigned slot=gang_view.slot[i][j];
+                    GangMemberView local,*item=slot?gang_view.saved+slot-1:&local;
+                    if(!slot)gang_select_member(item,&chars,L.rival_wait,g,m,ch,view,&gang_lens);
+                    const float *root=item->root;
                     if(gang_source_member(g) && m->police.bomb && m->anim==20) {
-                        enemycombat_draw_bomb(&L.combat,g,m,planes);continue;
+                        if(item->mode)enemycombat_draw_bomb(&L.combat,m,root,planes);
+                        continue;
                     }
                     int motion = gang_motion(g, m, ch);
                     float frame = gang_render_frame(g,m,motion,&chars,ch);
                     if (m->motion != motion) { m->motion = motion; if (gang_render_resets_motion(g)) m->frame = frame = 0.f; }
-                    unsigned slot=gang_view.slot[i][j];
-                    GangMemberView local,*item=slot?gang_view.saved+slot-1:&local;
-                    if(!slot)gang_select_member(item,&chars,L.rival_wait,g,m,ch,view);
                     float gate_alpha=item->alpha;
                     if(!(gate_alpha>0.f))continue;
-                    const float *root=item->root;
+                    if(g->kind==6 && enemycombat_draw_strong(&L.combat,m,root,item->mode,gate_alpha,planes))continue;
                     int source_model=ch;ch=item->model;Chars *bank=item->bank;
                     /* The custom pose branches draw from the roster bank.
                        Its frustum decision is shared only for that same bank. */
                     if(((gang_source_member(g) && chars.chars[ch].nbones<=20) ||
                         (g->mode==8 && chars.chars[ch].nbones>=3 && chars.chars[ch].nbones<=64)) &&
                        !(slot && bank==&chars ? item->visible:chars_actor_visible(&chars,ch,root)))continue;
-                    int previous_detail=chars_npc_detail_begin(gang_detail_model(source_model) ? root:NULL,view,focal);
+                    /* The source bike LOD keeps a small outline on its rider. */
+                    int previous_detail=chars_npc_detail_begin(gang_detail_model(source_model) ? root:NULL,view,focal,source_model==34);
                     if(gate_alpha<1.f)chars_fade_begin(gate_alpha);
-                    if(g->kind==6 && enemycombat_draw_strong(&L.combat,g,m,root,planes)) {
-                        /* Original alternate attack tree replaces the body. */
-                    } else if(gang_source_member(g) && chars.chars[ch].nbones<=20) {
+                    if(gang_source_member(g) && chars.chars[ch].nbones<=20) {
                         const JgcChar *model=chars.chars+ch;CharPose pose[20],other;
                         if(m->police.fire)enemycombat_fire_pose(&chars,model,m,pose);
                         else for(unsigned b=0;b<model->nbones;b++) {

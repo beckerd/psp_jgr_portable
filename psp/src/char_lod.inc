@@ -156,10 +156,11 @@ static int lod_at_point(float x,float y,float z,const float view[16],float focal
     }
     return 0;
 }
-int chars_npc_detail_begin(const float root[16],const float view[16],float focal)
+int chars_npc_detail_begin(const float root[16],const float view[16],float focal,int keep_outline)
 {
     int previous=lod_level;
     lod_level=root ? lod_at_point(root[3]+10.f*root[1],root[7]+10.f*root[5],root[11]+10.f*root[9],view,focal):0;
+    if(keep_outline && lod_level==2)lod_level=1;
     return previous;
 }
 void chars_npc_detail_end(int previous){lod_level=previous;}

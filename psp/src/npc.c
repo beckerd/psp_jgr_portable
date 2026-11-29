@@ -200,7 +200,12 @@ static void parked_police_matrix(Ped *p,const float rotation[3])
         source_point(p->parked.matrix,local,p->parked.center);
     }
 }
-int npcs_load_vehicle_models(Npcs *s,Collision *world)
+static int foot_bank(const Ped *p)
+{
+    if(p->pose || p->list<1000 || p->list>=2000)return -1;
+    return p->type==26 ? 0:p->type==27 ? 1:p->type==29 ? 2:-1;
+}
+int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors)
 {
     int benz=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)benz++;
     if(benz && !s->vehicle_collision) {
@@ -209,10 +214,17 @@ int npcs_load_vehicle_models(Npcs *s,Collision *world)
         int slot=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)
             s->vehicle_collision->cars[slot++].actor=i;
     }
-    for(int i=0;i<s->count;i++)if(parked_police(s->p+i)) {
-        if(s->police_vehicles.h)return 0;
-        int error=chars_load(&s->police_vehicles,"policevehicles.jgc");
-        return error;
+    const char *const files[]={"foot_officer.jgc","foot_riot.jgc","foot_agent.jgc"};
+    for(int i=0;i<s->count;i++) {
+        int foot=foot_bank(s->p+i),err=0;
+        if(foot>=0 && !s->foot_models[foot].h) {
+            const Ped *p=s->p+i;
+            const Chars *owner=actors && actors->h && (unsigned)p->ch<actors->h->n_chars &&
+                               actors->chars[p->ch].nbones ? actors:NULL;
+            err=chars_load_sharing(s->foot_models+foot,files[foot],owner,0);
+        }
+        else if(parked_police(s->p+i) && !s->police_vehicles.h)err=chars_load(&s->police_vehicles,"policevehicles.jgc");
+        if(err)return err;
     }
     return 0;
 }
@@ -489,6 +501,8 @@ int npcs_load_groups(Npcs *s,const char *path,const Collision *col)
 int npcs_active(const Npcs *s) { int n = 0; for (int i = 0; i < s->count; i++) n += s->p[i].active != 0; return n; }
 void npcs_set_list(Npcs *s, int list, int on)
 {
+    /* The wave controller owns its five reusable actor slots. */
+    if(list<0 || list>=2000)return;
     if(list<1000 || s->vehicle_collision)npcs_update_finish();
     for(int i=0;i<s->count;i++)if(s->p[i].list==list) {
         Ped *p=s->p+i;
@@ -654,7 +668,10 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
     pedestrian_begin_view(s,view,v);
     for(int i=0;i<s->count;i++) {
         Ped *p=s->p+i;if(!p->active)continue;
-        if(p->list>=1000) {
+        if(p->list>=2000) {
+            /* 0dca38 submits the reporting kind's detailed root. */
+            p->view_mode=1;p->view_alpha=1.f;
+        } else if(p->list>=1000) {
             /* 092fb4 / 0933ac formation members: every parameter record
                reads 100/300/600 (detailed, low model, linear fade). The tank
                (0a243c) is a 500-unit cut; parked vehicles use their model
@@ -663,10 +680,18 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
             /* Types 26/27/29 with pose 0 are officers, not their parked
                vehicle alternatives. Only the tank uses a hard cut here. */
             int tank=p->type==30;
-            float cy=p->y+(tank ? 13.6167002f:8.5f);
+            float x=p->x,y=p->y+(tank ? 13.6167002f:8.68270016f),z=p->z;
+            if(tank){x+=.831f*sinf(p->yaw);z+=.831f*cosf(p->yaw);}
             float near=tank ? 500.f:100.f,fade=tank ? 500.f:300.f,far=tank ? 500.f:600.f;
-            float depth=-(view[8]*p->x+view[9]*cy+view[10]*p->z+view[11]);
+            float depth=-(view[8]*x+view[9]*y+view[10]*z+view[11]);
             int mode=source_fade_class(depth,near,fade,far);
+            if(mode) {
+                float vx=(view[0]*x+view[1]*y+view[2]*z+view[3])*v.x_scale;
+                float vy=view[4]*x+view[5]*y+view[6]*z+view[7];
+                float radius=tank ? 39.f:8.f;
+                float reach=depth*s->vehicle_cone_tan+radius/s->vehicle_cone_inverse_cos;
+                if(depth < -radius || reach<0.f || vx*vx+vy*vy>reach*reach)mode=0;
+            }
             p->view_mode=(unsigned char)mode;
             float alpha=source_fade_opacity(mode,depth,fade,far);
             p->view_alpha=mode && alpha>0.f ? alpha:-1.f;
@@ -679,38 +704,90 @@ void npcs_view(Npcs *s,const float view[16],int fov,float aspect)
 {npcs_view_begin(s,view,fov,aspect);npcs_view_finish();}
 
 static int g_tick;
-/* Legacy formation-member budget. Street people use the source view test. */
-#define NPC_RADIUS 320.f
-/* Wave lineups (set +0x28): list 2000+index, source route-segment index in
-   atk_left. 0dd540 -> 0d820c selects manager +78, NOT the nearest position. */
-int npcs_load_waves(Npcs *s, const char *path, const Collision *col)
+/* Event 0x21 selects a lineup by its authored list and the current pursuit segment. */
+int npcs_load_waves(Npcs *s,const char *path,const Collision *col)
 {
-    SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0777); if (fd < 0) return -1;
-    char hdr[8]; sceIoRead(fd, hdr, 8); int nl = *(int *)(hdr + 4); if (memcmp(hdr, "WAV1", 4) || nl < 0 || nl > 16) { sceIoClose(fd); return -2; }
-    long pos0 = sceIoLseek(fd, 0, PSP_SEEK_CUR); int total = 0;
-    for (int l = 0; l < nl; l++) { unsigned n; sceIoRead(fd, &n, 4); total += n * 4; sceIoLseek(fd, n * (64 + 4), PSP_SEEK_CUR); }
-    if(!total){sceIoClose(fd);return 0;}
-    Ped *np = memalign(16, (s->count + total) * sizeof(Ped)); if (!np) { sceIoClose(fd); return -3; }
-    if (s->p) { memcpy(np, s->p, s->count * sizeof(Ped)); free(s->p); } s->p = np;
-    sceIoLseek(fd, pos0, PSP_SEEK_SET);
-    for (int l = 0; l < nl; l++) {
-        unsigned n; sceIoRead(fd, &n, 4);
-        for (unsigned e = 0; e < n; e++) {
-            float pts[16]; unsigned dur; sceIoRead(fd, pts, 64); sceIoRead(fd, &dur, 4);
-            for (int k = 0; k < 4; k++) {
-                Ped *p = &s->p[s->count++]; memset(p, 0, sizeof *p);
-                p->type = 0x2c; p->x = pts[k * 4]; p->y = ground_y(col, pts[k * 4], pts[k * 4 + 1], pts[k * 4 + 2]); p->z = pts[k * 4 + 2]; p->yaw = pts[k * 4 + 3];
-                asset_progress();
-                p->nwp = 1; p->wp[0][0] = p->x; p->wp[0][1] = p->y; p->wp[0][2] = p->z; p->list = 2000 + l; p->atk_left = e; p->life = (float)dur; p->pmodel = -1; p->ch = CH_POLICE; p->active = 0;
-            }
+    (void)col; /* Waves use authored world positions, including height. */
+    FILE *f=fopen(path,"rb");
+    if(!f)return -1;
+    char magic[4];
+    unsigned lists,used=0;
+    int result=-2;
+    NpcWaveLineup *rows=NULL;
+    if(fread(magic,4,1,f)!=1 || fread(&lists,4,1,f)!=1 || lists>16)goto done;
+    unsigned slots=!memcmp(magic,"WAV2",4) ? 5:!memcmp(magic,"WAV1",4) ? 4:0;
+    if(!slots || fseek(f,0,SEEK_END))goto done;
+    long length=ftell(f),header=8+4*(long)lists,stride=16*slots+4;
+    if(length<header || (length-header)%stride || fseek(f,8,SEEK_SET))goto done;
+    long records=(length-header)/stride;
+    if(records>256)goto done;
+    unsigned capacity=(unsigned)records;
+    if(capacity && !(rows=calloc(capacity,sizeof *rows))){result=-3;goto done;}
+    for(unsigned list=0;list<lists;list++) {
+        unsigned n;
+        if(fread(&n,4,1,f)!=1 || n>16 || n>capacity-used)goto done;
+        for(unsigned segment=0;segment<n;segment++) {
+            NpcWaveLineup *row=rows+used++;
+            row->list=2000+(int)list;
+            row->segment=(int)segment;
+            row->positions=(int)slots;
+            if(fread(row->point,16,slots,f)!=slots || fread(&row->duration,4,1,f)!=1)goto done;
         }
     }
-    sceIoClose(fd); return 0;
+    if(used!=capacity || s->wave_lineups)goto done;
+    if(used) {
+        /* The wave task owns at most five live actors, independent of the number of segments. */
+        Ped *np=memalign(16,(s->count+5)*sizeof *np);
+        if(!np){result=-3;goto done;}
+        if(s->count)memcpy(np,s->p,s->count*sizeof *np);
+        free(s->p);
+        s->p=np;
+        s->wave_first=s->count;
+        s->count+=5;
+        memset(np+s->wave_first,0,5*sizeof *np);
+        for(int i=s->wave_first;i<s->count;i++) {
+            np[i].list=2000;
+            np[i].ch=np[i].pmodel=-1;
+        }
+        s->wave_lineups=rows;
+        s->wave_count=(int)used;
+        rows=NULL;
+    }
+    result=0;
+done:
+    free(rows);
+    fclose(f);
+    return result;
 }
-void npcs_wave(Npcs *s, int list, int segment)
+void npcs_wave(Npcs *s,int list,int segment,int kind,int model,int count,const Chars *actors)
 {
-    if(segment<0)return;
-    for (int i = 0; i < s->count; i++) { Ped *p = &s->p[i]; if (p->list == list && p->atk_left == segment) { p->active = 1; p->knocked = 0; p->frame = 0; p->anim = 0; p->armed = 0; p->atk_timer = (int)p->life; } }
+    /* Original 0dc7f0 wave idle table converted to local roster clip indices. */
+    static const signed char idle[]={39,3,2,5,-1,7,4,4,15,2,18,-1,-1,9,-1,9,-1,2,-1,-1,-1,-1,-1,7,15,2};
+    if(count<=0 || (unsigned)kind>=sizeof idle || !actors || !actors->h ||
+       (unsigned)model>=actors->h->n_chars || !actors->chars[model].nbones)return;
+    const NpcWaveLineup *row=NULL;
+    for(int i=0;i<s->wave_count;i++) {
+        if(s->wave_lineups[i].list==list && s->wave_lineups[i].segment==segment) {
+            row=s->wave_lineups+i;
+            break;
+        }
+    }
+    if(!row)return;
+    int motion=idle[kind];
+    unsigned frames=0;
+    const JgcChar *ch=actors->chars+model;
+    if(motion>=0 && (unsigned)motion<ch->nmotions)frames=actors->motions[ch->motion0+motion].nframes;
+    else motion=-1;
+    for(int i=0;i<5;i++) {
+        Ped *p=s->p+s->wave_first+i;
+        unsigned random=frames && s->combat && s->combat->random15 ? s->combat->random15(s->combat->context):0;
+        p->active=i<count && i<row->positions;
+        if(!p->active)continue;
+        const float *pt=row->point[i];p->x=pt[0];p->y=pt[1];p->z=pt[2];p->yaw=pt[3];
+        p->type=44;p->list=list;p->near=1;p->ch=model;p->pmodel=-1;p->anim=motion;
+        p->frame=(float)((frames*random)>>15);p->view_alpha=1.f;p->view_mode=1;
+        p->atk_timer=(float)row->duration;
+    }
 }
 void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float py, float pz, float pspeed)
 {
@@ -736,13 +813,13 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
         if(p->list>=1000 && p->sound && s->sound_event)s->sound_event(s->sound_context,p,p->active?NPC_SOUND_UPDATE:NPC_SOUND_DELETE);
         if (!p->active) continue;
         if (p->list >= 2000) {   /* wave lineup: shown for the record's duration */
-            p->atk_timer -= dt * 30.f; if (p->atk_timer <= 0.f) p->active = 0; p->frame += dt * 30.f; p->near = 1; continue;
+            p->atk_timer -= dt * 30.f; if (p->atk_timer < 0.f) p->active = 0; p->frame += dt * 30.f; p->near = 1; continue;
         }
         if (p->list >= 1000) {
             if(parked_police(p)) {
                 /* 093260 advances only the stationary beacon motion.
                    No pedestrian turning, ground snap or suspension loop. */
-                float dx=px-p->x,dz=pz-p->z;p->near=p->type==29 || dx*dx+dz*dz<NPC_RADIUS*NPC_RADIUS;
+                p->near=1;
                 if(p->type!=29)p->frame=fmodf(p->frame+dt*30.f,p->pose==1 ? 10.f:9.f);
                 continue;
             }
@@ -750,7 +827,7 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
                FUN_8c093878/0938d4/093b70 and animation substates 0..3 are
                FUN_8c092d34/093c70/093cfc/093ea8.  The countdown continues
                while attack/recovery clips play, exactly as in state 4. */
-            float ddx = px - p->x, ddz = pz - p->z, d2 = ddx * ddx + ddz * ddz; p->near = d2 < NPC_RADIUS * NPC_RADIUS;
+            float ddx = px - p->x, ddz = pz - p->z, d2 = ddx * ddx + ddz * ddz; p->near = 1;
             if(p->type==30) {
                 NpcSquad *q=p->squad>0 && p->squad<=s->nsquads?s->squads+p->squad-1:NULL;
                 int yaw=(int)(p->yaw*(65536.f/6.28318530718f));
@@ -857,7 +934,7 @@ void npcs_prepare_detail(Npcs *s,Chars *actors,Chars *people)
     for(int i=0;i<s->count;i++) {
         const Ped *p=s->p+i;
         if(p->pmodel>=0 && people && people->base)chars_prepare_lod(people,p->pmodel);
-        else if(p->ch>=0 && p->ch<=25)chars_prepare_lod(actors,p->ch);
+        else if(p->ch>=0 && p->ch<=25 && foot_bank(p)<0)chars_prepare_lod(actors,p->ch);
     }
 }
 static Npcs *pedestrian_early_owner;
@@ -897,8 +974,7 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
             continue;
         }
         if(!prepare && p->squad && p->active) {
-            float root[16]={1,0,0,p->x,0,1,0,p->y,0,0,1,p->z,0,0,0,1};
-            p->visible=p->near && ped_view_alpha(p)>0.f && chars_actor_visible(actors,p->ch,root);
+            p->visible=p->view_mode!=0;
             /* 092fb4 / 0a20fc clear initial hidden bit 100 on REJECTION.
                S3M02 records 12..15 use off-map members to gate arrivals;
                waiting for them to be visible deadlocks both escalations. */
@@ -907,6 +983,23 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
         if (!p->active || !p->near) continue;
         if(p->squad && !p->seen)continue;
         if(p->list>=1000 && !(ped_view_alpha(p)>0.f))continue; /* beyond the 06dd7c gate */
+        int foot=foot_bank(p);
+        if(foot>=0) {
+            Chars *bank=s->foot_models+foot;int tier=p->view_mode==1 ? 0:1;
+            if(!bank->h)continue;
+            int motion=(unsigned)p->anim<4 ? p->anim:0;
+            float frame=p->frame;
+            const SquadAnim *aset=squad_anim(p);
+            if(motion==1 && frame>=aset->frames[1])frame=aset->frames[1]-1.f;
+            if(prepare)chars_pose_prefetch(bank,tier,motion,frame);
+            else chars_draw_one_faded(bank,tier,p->x,p->y,p->z,p->yaw,motion,frame,ped_view_alpha(p));
+            continue;
+        }
+        if(p->list>=2000) {
+            if(prepare)chars_pose_prefetch(actors,p->ch,p->anim,p->frame);
+            else chars_draw_one(actors,p->ch,p->x,p->y,p->z,p->yaw,p->anim,p->frame);
+            continue;
+        }
         if(p->list<1000 && p->pmodel>=0 && pedestrian_hidden(s,people,i)) {
             if(prepare)NPC_OCC_ADD(prepare_skipped,1);else NPC_OCC_ADD(draw_skipped,1);
             continue;
@@ -949,8 +1042,8 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
             int motion = 0; float frame = p->frame;
             const SquadAnim *aset = squad_anim(p);
             if (p->ch < 0) continue;   /* source alternate object not yet represented by a character bank */
-            if (aset && (p->list >= 2000 || rival_is_common_member(p))) {
-                int state = p->list >= 2000 ? 0 : p->anim;
+            if (aset && rival_is_common_member(p)) {
+                int state = p->anim;
                 if (state < 0 || state > 3) state = 0;
                 motion = aset->motion[state];
                 /* FUN_8c0bdf30 mode 1 reports completion and leaves the
@@ -1029,5 +1122,6 @@ void npcs_free(Npcs *s) {
     npcs_occlusion_finish();npcs_view_finish();if(pedestrian_early_owner==s)pedestrian_early_owner=NULL;
     npcs_update_finish();npc_vehicle_collision_free(s->vehicle_collision);
     if(s->sound_event)for(int i=0;i<s->count;i++)if(s->p[i].sound)s->sound_event(s->sound_context,s->p+i,NPC_SOUND_DELETE);
-    chars_free(&s->police_vehicles);free(s->squads);if (s->p) free(s->p); memset(s, 0, sizeof *s);
+    for(unsigned i=0;i<3;i++)chars_free(s->foot_models+i);
+    free(s->wave_lineups);chars_free(&s->police_vehicles);free(s->squads);if (s->p) free(s->p); memset(s, 0, sizeof *s);
 }

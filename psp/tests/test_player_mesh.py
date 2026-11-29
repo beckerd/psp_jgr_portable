@@ -49,6 +49,29 @@ int main(void){
 }
 ''')
 
+    def test_recorded_rival_body_lod_and_skins(self):
+        self.compile_run(r'''
+#include <assert.h>
+#include "npc_visibility.h"
+int main(void){
+ const float depths[]={-24,0,500,501,749,750,875,999,1000,1001};
+ const float alpha[]={1,1,1,1,1,1,.5f,.004f,0,0};
+ for(unsigned i=0;i<sizeof depths/sizeof *depths;i++){
+     float depth=depths[i];
+     assert(chase_rival_opacity(0,0,depth,1,25)==alpha[i]);
+     assert(rival_body_row(1,depth,0)==0 && rival_body_row(1,depth,1)==0);
+     assert(rival_body_row(0,depth,0)==(depth>500?0:-1));
+     assert(rival_body_row(0,depth,1)==(depth>500?1:2));
+ }
+ assert(chase_rival_opacity(0,0,-26,1,25)==0);
+ assert(chase_rival_opacity(126,0,100,1,25)==0 && chase_rival_opacity(125,0,100,1,25)==1);
+ for(unsigned i=0;i<3;i++){
+     assert(rival_body_skin(i,3)==(int)i);
+     assert(rival_body_skin(i,4)==(int)i+(i!=0));
+ }
+}
+''')
+
     def test_solo_rival_waiting_running_and_fade(self):
         self.compile_run(r'''
 #include <assert.h>
@@ -65,12 +88,47 @@ int main(void){
  float view[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(int f=0;f<3;f++)for(int skin=0;skin<3;skin++)for(int i=0;i<7;i++){
     Gang g={.mode=1,.kind=18+f,.state=5,.solo_skin=skin};int mode,model=42+f;
-    root[11]=-d[i];float alpha=gang_view_alpha(&g,root,view,&mode);
+    NpcVisibility lens={.far_clip=200,.cone_tan=1,.cone_inverse_cos=1,.x_scale=1};
+    root[11]=-d[i];float alpha=gang_view_alpha(&g,root,view,&lens,&mode);
     assert(mode==modes[i] && alpha==opacity[i]);if(!alpha)continue;
     assert(gang_render_model(&roster,waiting,&g,mode,&model)==waiting+f && model==(mode==1 ? skin:3));
     g.solo_departed=1;model=42+f;
     assert(gang_render_model(&roster,waiting,&g,mode,&model)==&roster && model==(mode==1 ? 42+f:65+f));
  }
+}
+''')
+
+    def test_ground_enemy_source_bounds_and_distance_classes(self):
+        self.compile_run(r'''
+#include <assert.h>
+#include <math.h>
+#define JGR_PORTABLE_ASSETS 1
+#include "gang_view.h"
+int main(void){
+    const struct {int kind,owner;float near,fade,far;} cases[]={
+        {0,0,100,300,600},{5,0,100,300,600},{23,0,100,300,600},
+        {6,0,200,400,700},{7,0,100,400,700},{17,2,100,300,600},
+        {21,9,100,300,600},{22,6,400,400,500},
+    };
+    NpcVisibility lens={.cone_tan=1,.cone_inverse_cos=1,.x_scale=1};
+    float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    const float view[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    for(unsigned i=0;i<sizeof cases/sizeof *cases;i++){
+        Gang g={.kind=cases[i].kind,.mode=cases[i].owner};
+        GangViewGate gate=gang_view_gate(&g);
+        const float distance[]={cases[i].near-1,cases[i].near,(cases[i].fade+cases[i].far)*.5f,cases[i].far,cases[i].far+1};
+        const int modes[]={1,cases[i].near==cases[i].fade ? 3:2,3,3,0};
+        const float alpha[]={1,1,.5f,0,0};
+        root[3]=0;
+        for(int j=0;j<5;j++){
+            root[11]=-distance[j]-gate.centre[2];
+            int mode;
+            assert(fabsf(gang_view_alpha(&g,root,view,&lens,&mode)-alpha[j])<.0001f);
+            assert(mode==modes[j]);
+        }
+        root[11]=-50;root[3]=100;
+        int mode;assert(gang_view_alpha(&g,root,view,&lens,&mode)==0 && mode==0);
+    }
 }
 ''')
 
@@ -94,10 +152,10 @@ int main(void){
                 args.extend([bank/f'spraychar{model:02}.jgc', bank/f'spraychar{model:02}.bin'])
             result=subprocess.run(args,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-            dedicated=[bank/'love_chase.jgc',bank/'garage_pending.jgc',*sorted(bank.glob('rival_wait*.jgc')),
+            dedicated=[*sorted(bank.glob('*_chase.jgc')),*sorted(bank.glob('race*.jgc')),bank/'garage_pending.jgc',*sorted(bank.glob('rival_wait*.jgc')),
                        *sorted(bank.glob('eventplay*.jgc')),
                        *sorted(bank.glob('recruitmouth*.jgc'))]
-            inline=subprocess.run([str(exe),'--inline',*dedicated],capture_output=True,text=True)
+            inline=subprocess.run([str(exe),'--inline',bank/'chars.jgc',*dedicated],capture_output=True,text=True)
             self.assertEqual(inline.returncode,0,inline.stdout+inline.stderr)
             print(inline.stdout,end='')
             print(result.stdout,end='')

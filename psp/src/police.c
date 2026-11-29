@@ -40,7 +40,7 @@ int police_load(Police *P, const char *path)
 }
 
 /* FUN_8c0d8238 (task init) */
-void police_reset(Police *P) { P->flags = 0; P->trig = 0; P->cnt = P->cnt2 = 0; P->trig_dist = 10000.f; P->seg = -1; P->attack = 0; P->sp = 0; P->stack[0] = -1; }
+void police_reset(Police *P) { P->flags = 0; P->trig = 0; P->cnt = P->cnt2 = 0; P->trig_dist = 10000.f; P->report_kind=P->report_count=0; P->seg = -1; P->attack = 0; P->sp = 0; P->stack[0] = -1; }
 
 /* FUN_8c0d8120: event 0x1f loads record idx, 0x20 clears (also drops the pursuit and shows level 5 = all clear) */
 void police_route(Police *P, int idx)
@@ -50,10 +50,10 @@ void police_route(Police *P, int idx)
 }
 
 /* FUN_8c0d8080: the nearest reporting NPC of the tick wins (distance below the running minimum, reset to 10000 each tick) */
-void police_report(Police *P, float dist, int a, int b)
+void police_report(Police *P,float dist,int kind,int count)
 {
     if (!P->route || (P->flags & 1)) return;
-    if (dist < P->trig_dist) { P->trig_dist = dist; P->trig_a = a; P->trig_b = b; P->trig = 1; }
+    if (dist < P->trig_dist) { P->trig_dist = dist; P->report_kind=kind; P->report_count=count; P->trig = 1; }
 }
 
 /* FUN_8c0d88d0: point inside the quad (XZ, triangles p0-p1-p2 and p3-p1-p2, any winding); y must lie in [p0.y, p1.y] when they differ */

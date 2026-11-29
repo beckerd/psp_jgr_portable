@@ -25,7 +25,7 @@ typedef struct {
     int flags,mirrored,dash,boost,travel_angles[3];
     int16_t angle[3],state;
     uint16_t tick;
-    uint8_t motion,grind_pose;
+    uint8_t motion,grind_pose,spray_variant;
 } FlightFrame;
 struct TitleFlight {
     unsigned first,count,capacity;
@@ -357,6 +357,7 @@ static void decode_movement(const TitleRoute *r,const unsigned char *p,TitleSamp
     if(r->has_water_point)memcpy(s->water_point,p+428+r->nchannels*4,12);
     else memset(s->water_point,0,sizeof s->water_point);
     s->tick=word(p+56);s->part=(unsigned short)angle(p+60);
+    s->spray_variant=r->has_water_point && (p[62]&2);
 }
 int title_route_movement(TitleRoute *r,unsigned frame,TitleSample *s)
 {
@@ -374,7 +375,7 @@ static void remember_flight(struct TitleFlight *flight,unsigned frame,const Titl
     FlightFrame *f=&flight->frames[flight->count++];
     memcpy(f->pos,s->pos,sizeof f->pos);
     for(unsigned k=0;k<3;k++)f->angle[k]=s->angle[k];
-    f->tick=s->tick;f->state=s->state;
+    f->tick=s->tick;f->state=s->state;f->spray_variant=s->spray_variant;
     f->camera_x=s->camera.forward[0];f->camera_z=s->camera.forward[2];
     memcpy(f->travel_angles,s->effects.travel_angles,sizeof f->travel_angles);f->flags=s->effects.flags;
     f->motion=s->effects.motion;f->mirrored=s->effects.mirrored;f->grind_pose=s->effects.grind_pose;
@@ -389,7 +390,7 @@ int title_route_chase_movement(TitleRoute *r,unsigned frame,TitleSample *s)
     const FlightFrame *f=&flight->frames[frame-flight->first];
     memcpy(s->pos,f->pos,sizeof f->pos);
     for(unsigned k=0;k<3;k++)s->angle[k]=f->angle[k];
-    s->tick=f->tick;s->state=f->state;
+    s->tick=f->tick;s->state=f->state;s->spray_variant=f->spray_variant;
     s->camera.forward[0]=f->camera_x;s->camera.forward[2]=f->camera_z;
     memcpy(s->effects.travel_angles,f->travel_angles,sizeof f->travel_angles);
     s->effects.flags=f->flags;s->effects.motion=f->motion;s->effects.mirrored=f->mirrored;
@@ -431,7 +432,7 @@ int title_route_sample(TitleRoute *r,unsigned frame,float t,TitleSample *s)
         }
     }
     /* Preserve authored cuts; never fly the camera between viewpoints. */
-    if(!angle(q+62)){
+    if(!(q[62]&1)){
         for(int k=0;k<3;k++){
             s->camera.pos[k]+=(next.camera.pos[k]-s->camera.pos[k])*t;
             s->camera.forward[k]+=(next.camera.forward[k]-s->camera.forward[k])*t;

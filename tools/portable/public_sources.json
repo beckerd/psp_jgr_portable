@@ -107,7 +107,7 @@
     },
     {
       "path": "decompile/tools/burning_assets.py",
-      "sha256": "80fd23f4ace3f40292183cb05422ff8bed0588dd2f3b3c955268b3b21b6b428e",
+      "sha256": "0029c04289af49b6151d0667464590eaac708f1df58f9eb943802106195eba01",
       "review": "Extracts Benten Burning Fire sprites and Kairiki attack geometry."
     },
     {
@@ -137,7 +137,7 @@
     },
     {
       "path": "decompile/tools/character_roster.py",
-      "sha256": "f1f1f20722daec1944e0cec3937643f1e5be80da4a74ccc4e6ab6d0189407a1b",
+      "sha256": "de25c5f94229d86ee6961de78ca9d7f745604e46a8052a9f0305a6ffe6fe5e2b",
       "review": "Builds indexed mission-cast archives from JGC models and player-lighting vertex spans."
     },
     {
@@ -207,7 +207,7 @@
     },
     {
       "path": "decompile/tools/enemy_lod_assets.py",
-      "sha256": "b2a374c0ee92716321132adce6036ac9e95f824b9daef373c361943384fb26da",
+      "sha256": "27c710df1915f75fda4844f8233368ac029e433fa259063dc961ead61ff21520",
       "review": "Builds enemy near and far meshes while sharing their motion data."
     },
     {
@@ -530,7 +530,7 @@
     },
     {
       "path": "decompile/tools/jgs_waves.py",
-      "sha256": "eda8f9c5af39aec634fbbe7cfd829ce1d28ba6f4dc866e4f9b8ffeb0aaf9a0b2",
+      "sha256": "c499e0e9729c4bd322134810a84b9c93f53d3a241785ad3fd498b0da24034ec0",
       "review": "Extracts police wave positions, orientations, and durations."
     },
     {
@@ -731,7 +731,7 @@
     },
     {
       "path": "decompile/tools/poison_route_assets.py",
-      "sha256": "cc8470e1569958fc8f88c366eb7c1bdd8b7b8797cef975acf53f1f1ea9156d9e",
+      "sha256": "d63ff18f687123d7f3081a35fd117b125a6d8f68a15ad4ae5970aa99df652461",
       "review": "Packages completed Poison Jam escape paths, poses, and skate-effect inputs."
     },
     {
@@ -941,7 +941,7 @@
     },
     {
       "path": "decompile/tools/texture_binding.py",
-      "sha256": "88e5c1e469dbaadf6d03fa93063bb166700d16814a6ae4913a53856dbe45208e",
+      "sha256": "c68f1e6638aa1d653145fe5252424556ea522c75958a7acf0052e7530fec1f6d",
       "review": "Resolves converter texture bindings through source-file readers."
     },
     {
@@ -1048,9 +1048,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "e472ad222140127573bcc32bc7b4f1888f083684e08f053aac80f18aa34dc2e0",
+      "sha256": "bd9f660d4dc1c389c6a5dca9d07459ff9eb47b0795490d8b32177a8876a12e74",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 608126
+      "bytes": 609522
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1242,7 +1242,7 @@
     },
     {
       "path": "psp/tests/enemy_prewarm_sanitize.c",
-      "sha256": "13df93109ce5f47b3610826043a3f7b4f0e703ee3ccda195115fcb4eabce269d",
+      "sha256": "a15d89d86c6ec5113c460aad42e8b620efd6ecce346d1a6129be93958dbf28dc",
       "review": "Synthetic host checks for enemy graphics residency, failures, player burn lifetime, torso attachment, and teardown."
     },
     {
@@ -1374,7 +1374,7 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "3760500f6355850fd85b3061ea32b303081e097b40f1eba3b675cbafa2b3cb35"
+      "sha256": "adc326fdf89ed52648eef75c5a22918b9b7ef7e7e0b0d54fd4bbaa74e1770705"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -1863,9 +1863,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "8d91ccca1f731d0acef35fe1beefd3acad5e7d0e83d0be2788eddddaab2c8dcf",
+      "sha256": "46dd3587654100219f066efa749f8018b55cefca191096d8aba70ac2e14796c6",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 352641
+      "bytes": 354927
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -2042,7 +2042,7 @@
     },
     {
       "path": "tools/portable/character_compat.py",
-      "sha256": "6e7e8c427362176c07de480f0c6b4766bc301eec0ed2b86cd8297b4aad4a0479",
+      "sha256": "d373d2f619b3326fbe49d9bda27c11ff0b78c9edaa4ff9811bc6a8164ceca3f7",
       "review": "Applies shared character-bank compatibility rules for unused helicopter scale keys and patrol-car materials and texture ordering."
     },
     {
@@ -2201,20 +2201,20 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "10b60e9796b52d57a6c3330a87b91e04a3b22756ee5a8d11536906755344cf09",
+      "sha256": "3a7e936c4922ba7ddcd3d097f6064de1188fdf160714e5a2f12f6d29ea6bd1e1",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 675661
+      "bytes": 685301
     },
     {
       "path": "tools/portable/model_lighting.py",
-      "sha256": "a1d79268ce381a082212507114dc86a8030901ba33bc9ff72db4c7e3fbc0b539",
+      "sha256": "3e5cc6fe41c7ca81fc3ca0d49cfcb690113d97b23c7220446b3bf8b6c77ed22b",
       "review": "Preparation-only character lighting policy and mixed-bank regression checks; no game payload."
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "77bab504a4531ce92c414423f10af765511da950c305944954680e422482c0f6",
+      "sha256": "e2c6b2cc55163ec59a40ee26927934a4f6afc6b4d63389b5808f1b0d1e3d6150",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 41931
+      "bytes": 44162
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2228,9 +2228,9 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "0e10b32d9b04e1436b2aae5993653bd934ff2d9c362ff9a9b768484fbef7fed7",
+      "sha256": "f56c2999c63b80a7df743da705f4ea6e102924a31793c237665e34f66a789953",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 49615
+      "bytes": 49614
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "sha256": "d4b0fc6eb38ab85a6b79a74917afc1f51ef861f75bf62f91098f6b4e3cc9dbe1",
+      "sha256": "a75610cff4870bf35c635dd9aa928616fd9588e5452dc2dd87693ade22b3ad9f",
       "review": "Dependency graph and commands for source-input asset conversion."
     },
     {
@@ -2328,9 +2328,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "5c4419658393e7a2d76e8f3cbe942102b27ad7ff80db2c70542c0f91dafb51ad",
+      "sha256": "bd72cde5c493548582000efeedc352dd02895e4b8f5a9423cfb391c9776801f0",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 329592
+      "bytes": 330592
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2607,7 +2607,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "fbe46b180ca1732d6368e167f2b0e6614a3a9d1e2a3a0824b705c9d69a7da323",
+      "sha256": "59260fd386671cf1b48014d1e9deddcb1d261a8ee150a404e57f80d8ccc98e61",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
       "bytes": 551262
     },
@@ -2908,14 +2908,14 @@
     },
     {
       "path": "tools/portable/test_model_lighting.py",
-      "sha256": "c4ef046d6ad5450c196e044b9e58d591a24cd6e83202fbf5960175b55728356c",
+      "sha256": "77598a734106e9ab890e230e197a6d94ab71daefe36a6744cb7dc7e74b4f3bca",
       "review": "Preparation-only character lighting policy and mixed-bank regression checks; no game payload."
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "6aa0b3c1cc3f528a6aebd3a9044863dbc73a0cd7f7099d944a41e90ea60ef7dc",
+      "sha256": "32e401f40df0f579843e54f568712eadf6e7db7c946bddec6aca52177fd91f39",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 15743
+      "bytes": 17187
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2980,8 +2980,8 @@
     {
       "path": "tools/portable/test_police_benz.py",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "bytes": 6664,
-      "sha256": "6be6001d2f96355f4b4631b9017d2be163cfe7e160e992af84dd4112ca8ab6f8"
+      "bytes": 6816,
+      "sha256": "519a71cfbc197e6ed616ffad8dbf126073d0f54c607432e6d035171b447e9711"
     },
     {
       "path": "tools/portable/test_portable_crc32.py",
@@ -3015,7 +3015,7 @@
     },
     {
       "path": "tools/portable/test_replay_pack.py",
-      "sha256": "8a1ecccf8fdd2c2cf2e8a8fc493635d062da93ef73c0c695d889d523df248346",
+      "sha256": "7439fc90736579a9077a6154ab28b6c698b5486dfd46e47bc999d5ff8893201d",
       "review": "Tests streaming route serialization bounds and optional supplied observation comparisons."
     },
     {
@@ -3201,6 +3201,16 @@
       "sha256": "b2daca7f838022c1824836fb987094d531545958d102308621965c993c16c022",
       "review": "Tests native world serialization bounds and optional disc-backed parity.",
       "bytes": 13965
+    },
+    {
+      "path": "psp/tests/test_enemy_vehicle_detail.py",
+      "sha256": "1d62af1fd22b70c655d85661141a1a2a5eb75deb7d3954e6c9d9ccf35bc071cb",
+      "review": "Host regression tests for camera detail selection and mutually exclusive wreck bodies."
+    },
+    {
+      "path": "psp/tests/test_enemy_waves.py",
+      "sha256": "9481d705a9845e8530a898f9bc107c633687de46a419598210949093db74ae19",
+      "review": "Host regression tests for reinforcement composition, authored placement and stationary formations."
     }
   ]
 }

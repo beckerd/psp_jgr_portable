@@ -94,8 +94,10 @@ static int groups(Input*i,uint64_t*mask)
  return 0;
 }
 static int waves(Input*i,uint64_t*mask)
-{unsigned chains;if(header(i,"WAV1",&chains)||chains>64)return -1;
- for(unsigned chain=0;chain<chains;chain++){unsigned n;if(u32(i,&n)||n>8192||skip(i,n*68))return -1;
+{unsigned chains,stride;char magic[4];
+ if(read_bytes(i,magic,sizeof magic)||u32(i,&chains)||chains>64)return -1;
+ if(!memcmp(magic,"WAV2",4))stride=84;else if(!memcmp(magic,"WAV1",4))stride=68;else return -1;
+ for(unsigned chain=0;chain<chains;chain++){unsigned n;if(u32(i,&n)||n>8192||skip(i,n*stride))return -1;
  if(n)*mask|=UINT64_C(1)<<16;}return 0;}
 static int pedestrians(Input*i,uint64_t*mask)
 {unsigned n;if(header(i,"PED3",&n))return -1;

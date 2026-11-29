@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Police wave lineups from a mission-set image (JMSc header +0x28, accessor FUN_8c09ff40; event 0x21 -> FUN_8c0dd540 picks entry
 [current route segment] of list a1 -> FUN_8c0dc768 wave object): record {positions[4..5] (12 bytes each) .. +0x3c yaw list (s32 BAM),
-+0x50 u16 duration (60), +0x54.. camera}. Output 'WAV1', u32 nlists, per list: u32 n, per entry: 4 x {float x,y,z, float yaw}, u32 duration."""
++0x50 u16 duration (60), +0x54.. camera}. WAV2 retains all five authored positions and yaws."""
 import struct, sys, math
 d=open(sys.argv[1],"rb").read(); N=len(d)
 cands=[struct.unpack_from("<I",d,o)[0] for o in range(0,N-3,4)]
@@ -16,11 +16,11 @@ if ok(t):
         while ok(q) and w(q)!=0xffffffff and len(ents)<16:
             r=w(q); q+=4
             if not ok(r+0x54): continue
-            pts=[(f(r+k*12),f(r+k*12+4),f(r+k*12+8),i(r+0x3c+k*4)*2*math.pi/65536) for k in range(4)]
+            pts=[(f(r+k*12),f(r+k*12+4),f(r+k*12+8),i(r+0x3c+k*4)*2*math.pi/65536) for k in range(5)]
             ents.append((pts,struct.unpack_from("<H",d,r+0x50-B)[0]))
         lists.append(ents)
 with open(sys.argv[2],"wb") as out:
-    out.write(struct.pack("<4sI",b"WAV1",len(lists)))
+    out.write(struct.pack("<4sI",b"WAV2" if lists else b"WAV1",len(lists)))
     for ents in lists:
         out.write(struct.pack("<I",len(ents)))
         for pts,dur in ents:

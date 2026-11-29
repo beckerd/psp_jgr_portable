@@ -1,10 +1,10 @@
 #include "helidestruct.h"
 
-int heli_wreck_draws(const HeliDestruction *s,const unsigned frames[8],HeliWreckDraw out[8])
+int heli_wreck_draws(const HeliDestruction *s,int view_class,const unsigned frames[8],HeliWreckDraw out[8])
 {
-    if((s->flags&0x120) || s->state<16 || s->state>18)return 0;
+    if(!view_class || (s->flags&0x120) || s->state<16 || s->state>18)return 0;
     int n=0,motion=s->anim==4 ? 0:1;
-    for(int i=0;i<2;i++)out[n++]=(HeliWreckDraw){i,motion,s->frame,0.f};
+    out[n++]=(HeliWreckDraw){view_class==1 ? 0:1,motion,s->frame,0.f};
     if(s->state==16) {
         for(int i=0;i<2;i++)if(s->clock[0]<(float)frames[i])
             out[n++]=(HeliWreckDraw){2+i,0,s->clock[0],s->material[0]};

@@ -63,6 +63,10 @@ def pack_sections(sections, character):
     struct.pack_into('<I', packed, 16, old_stride + 12)
     for i, source in enumerate(frames):
         frame = bytearray(data[header_size+i*old_stride:header_size+(i+1)*old_stride])
+        # TRT3 keeps the completed PLAY body choice beside the camera cut bit.
+        current, spray = (struct.unpack_from('<I', source, offset)[0] for offset in (0x564, 0x588))
+        if spray and current == spray:
+            frame[62] |= 2
         pointer = struct.unpack_from('<I', source, 0x594)[0]
         pose = source[0xc60:]
         table = struct.unpack_from('<I', pose, 4)[0] - pointer

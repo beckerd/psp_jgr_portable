@@ -22,8 +22,9 @@ typedef struct {unsigned w,h,flags,pad,clut,pixels;uint64_t hash;} Texture;
 static const unsigned far_pairs[][2]={
  {16,51},{17,52},{48,53},{18,54},{30,55},{32,56},{49,57},{31,58},
  {27,59},{28,45},{46,47},{33,60},{50,61},{38,62},{39,63},{40,64},
- {42,65},{43,66},{44,67}
+ {42,65},{43,66},{44,67},{26,68},{34,69},{35,70},{36,71},{37,72},{41,73}
 };
+enum { CAST_MODELS = 51 + sizeof(far_pairs)/sizeof(far_pairs[0]) - 2 }; /* 45 and 47 already hold distant models */
 static unsigned word(const unsigned char *p){return p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16|(unsigned)p[3]<<24;}
 static unsigned half(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
 static void w32(unsigned char *p,unsigned n){for(unsigned i=0;i<4;i++)p[i]=(unsigned char)(n>>(i*8));}
@@ -83,7 +84,7 @@ int jgr_models_pack_cast(FILE *input,FILE *output,FILE *scratch[10])
 {return jgr_models_pack_cast_view(input,output,scratch,NULL,0);}
 int jgr_models_pack_cast_view(FILE *input,FILE *output,FILE *scratch[10],const void *input_data,size_t input_bytes)
 {
- unsigned char head[80],row[48],batch[16],mr[8];unsigned h[16],size,owner[68],first_motion[68],motion_count[68],directory[51]={0};
+ unsigned char head[80],row[48],batch[16],mr[8];unsigned h[16],size,owner[CAST_MODELS],first_motion[CAST_MODELS],motion_count[CAST_MODELS],directory[51]={0};
  unsigned char *snapshot=NULL,*channel_table=NULL;ReadSource bank_input={input,NULL,0},work[10];
  Texture *textures=NULL;unsigned *texture_ids=NULL,*unique=NULL;Store keys={0},channels={0};int result=-1;
  if(!input || !output || !scratch || fseek(input,0,SEEK_END))return -1;
@@ -92,7 +93,7 @@ int jgr_models_pack_cast_view(FILE *input,FILE *output,FILE *scratch[10],const v
  size=(unsigned)total;bank_input.size=size;
  if(input_data){if(input_bytes!=size)return -1;bank_input.data=input_data;}
  for(unsigned i=0;i<16;i++)h[i]=word(head+4+i*4);
- if(h[0]!=68 || h[1]>32767 || h[2]>65535 || h[3]>1000000 || h[4]>3000000 || h[5]>8192 || h[6]>8192)return -1;
+ if(h[0]!=CAST_MODELS || h[1]>32767 || h[2]>65535 || h[3]>1000000 || h[4]>3000000 || h[5]>8192 || h[6]>8192)return -1;
  const unsigned stride[9]={48,48,16,28,2,16,8,1,1};
  for(unsigned i=0;i<9;i++){unsigned count=i<7?h[i==5?5:i==6?6:i]:0;if(count>UINT32_MAX/stride[i] || !span(h[7+i],count*stride[i],size))return -1;}
  for(unsigned i=0;i<10;i++){if(!scratch[i] || fseek(scratch[i],0,SEEK_SET))return -1;work[i]=(ReadSource){scratch[i],NULL,0};}
@@ -134,10 +135,10 @@ int jgr_models_pack_cast_view(FILE *input,FILE *output,FILE *scratch[10],const v
  unsigned order[44],reorder[44];
  for(unsigned i=0;i<44;i++){unsigned to=i;if(i==23)to=24;else if(i==24)to=34;else if(i==25)to=43;else if(i>=26&&i<=34)to=i-1;else if(i==36)to=23;else if(i>=37)to=i-1;reorder[i]=to;order[to]=unique[i];}
  for(unsigned i=0;i<h[5];i++)texture_ids[i]=reorder[texture_ids[i]];
- for(unsigned i=0;i<68;i++){owner[i]=i;first_motion[i]=UINT32_MAX;}
+ for(unsigned i=0;i<CAST_MODELS;i++){owner[i]=i;first_motion[i]=UINT32_MAX;}
  for(unsigned i=0;i<sizeof far_pairs/sizeof *far_pairs;i++){unsigned near=far_pairs[i][0],far=far_pairs[i][1];owner[far]=near;directory[near]=far;}
  unsigned nindices=0,nmotions=0;
- for(unsigned ci=0;ci<68;ci++){
+ for(unsigned ci=0;ci<CAST_MODELS;ci++){
   if(read_at(&bank_input,h[7]+ci*48,row,48))goto done;
   unsigned first=word(row),bones=word(row+4),source_motion=word(row+8),count=word(row+12),o=owner[ci];
   if(first>h[1] || bones>h[1]-first || source_motion>h[6] || count>h[6]-source_motion)goto done;

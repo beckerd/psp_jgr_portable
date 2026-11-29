@@ -105,7 +105,7 @@ int jgr_replay_pack_sample(JgrReplayPack *p,const unsigned char a[0x900],const u
  put16(row+18,get32(a+0x70));memcpy(row+20,c+0x190,24);
  put16(row+44,get32(c+0x1a8));put16(row+46,get32(c+0x1ac));
  put32(row+48,get32(c+0x1b0)^0x80000000u);put32(row+52,get32(c+0x1b4)^0x80000000u);
- put32(row+56,get32(a+0x98));put16(row+60,part);put16(row+62,cut);
+ put32(row+56,get32(a+0x98));put16(row+60,part);put16(row+62,cut | ((p->sections && get32(a+0x588) && get32(a+0x564)==get32(a+0x588)) ? 2u:0u));
  unsigned pointer=get32(a+0x594),table=get32(pose+4);
  if(pose_at(pose,pointer,table,JOINTS*16,NULL))goto fail;
  for(unsigned j=0;j<JOINTS;j++){
@@ -134,7 +134,7 @@ int jgr_replay_pack_sample(JgrReplayPack *p,const unsigned char a[0x900],const u
 int jgr_replay_pack_native_sample(JgrReplayPack *p,const JgrReplayNativeSample *s)
 {
  if(!p||p->failed||p->finished)return -1;
- if(!s)goto fail;
+ if(!s || s->rival_spray_variant>1)goto fail;
  if(sample_begin(p,s->part,s->cut,s->state))return -1;
  unsigned char row[ROW_BYTES]={0};
  for(unsigned k=0;k<3;k++){
@@ -143,7 +143,7 @@ int jgr_replay_pack_native_sample(JgrReplayPack *p,const JgrReplayNativeSample *
  }
  put16(row+18,s->state);put16(row+44,(uint32_t)s->camera_roll);put16(row+46,(uint32_t)s->camera_fov);
  put_real(row+48,s->near_clip);put_real(row+52,s->far_clip);
- put32(row+56,s->tick);put16(row+60,s->part);put16(row+62,s->cut);
+ put32(row+56,s->tick);put16(row+60,s->part);put16(row+62,s->cut | (p->sections ? s->rival_spray_variant<<1 : 0u));
  for(unsigned j=0;j<JOINTS;j++){
   const JgrReplayNativePose *v=s->pose+j;unsigned eval=v->evaluation;
   if(eval>65535 || v->keyed>7 || (p->sections&&eval>=8192))goto fail;

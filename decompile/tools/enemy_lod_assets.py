@@ -36,9 +36,16 @@ PAIRS=(
  (42,0x8c1b6548,0x8c1b6560,'0dfe2c/0dfa7c'),
  (43,0x8c1b654c,0x8c1b6564,'0dfe2c/0dfa7c'),
  (44,0x8c1b6550,0x8c1b6568,'0dfe2c/0dfa7c'),
+ (26,0x8c1b61f0,0x8c1b61f4,'07f9cc/07fd8c'),
+ (34,0x8c1b62a0,0x8c1b62a4,'083314/083698'),
+ (35,0x8c1b632c,0x8c1b6330,'0a5ab0/0a65ac'),
+ (36,0x8c1b63ec,0x8c1b63f0,'0acc7c/0acf98'),
+ (37,0x8c1b647c,0x8c1b6480,'0a5bf4/0a65ac'),
+ (41,0x8c1b6650,0x8c1b6654,'0fd208/0fd4e4'),
 )
 EXISTING_FAR={28:45,46:47}
 FAR_TEXLIST={42:0x8c1b6590,43:0x8c1b6594,44:0x8c1b6598}
+SMALL_TEXTURE_MODELS={26,33,35,37,41,50}
 
 def far_texture_mapping(exe,slot,texture_data):
     """Decode user texture-list bindings; only the input location is public."""
@@ -102,9 +109,7 @@ def build():
                     options.append('texmap='+','.join(map(str,mapping)))
                 spec=':'.join([fields[0]+'Low',*fields[1:4],'rawat','8ca00000',f'{far:x}','0',*options])
                 path=Path(td)/f'{ci}.jgc';lp=Path(td)/f'{ci}.plt'
-                # fire_body_assets.py's corrected PVR8 is already resident
-                # at128; all other original actor atlases retain the256 cap.
-                cap=128 if ci in (33,50) else 256
+                cap=128 if ci in SMALL_TEXTURE_MODELS else 256
                 subprocess.run([sys.executable,'tools/jgc_convert.py',str(path),spec,f'--texmax={cap}','--lighting-sidecar='+str(lp)],
                                cwd=D,check=True,capture_output=True)
                 data=path.read_bytes();light_sources[id(data)]=lp.read_bytes();index=len(refs)

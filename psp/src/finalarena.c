@@ -404,11 +404,15 @@ void finalarena_draw_fire(FinalArena *a,const float forward[3])
     a->emitter_radius=finalemitter_draw_radius(&a->emitter);
     final_profile.fire_calls++;final_profile.fire_us+=final_clock()-started;
 }
-void finalarena_draw(FinalArena *a)
+void finalarena_draw(FinalArena *a,const float view[16],const NpcVisibility *lens)
 {
     if(!a->loaded)return;
     unsigned started=final_clock(),part=started,now;
-    finalhazard_draw(&a->hazard,&a->hazard_models);
+    /* 0e9d54 tests the launcher's local sphere before either shell. */
+    static const float hazard_center[]={-.00106000004f,57.3300209f,-22.2248802f};
+    float depth;
+    if(!a->hazard.deleted && npc_sphere_depth(lens,view,a->hazard.world,hazard_center,71.5510864f,&depth) && depth<=10000.f)
+        finalhazard_draw(&a->hazard,&a->hazard_models);
     now=final_clock();final_profile.hazard_us+=now-part;part=now;
     /* 0e5470 background, then 0e975c / 0ed598 animated platform roots.
        Mode-1 meshes retain their own alpha/blend/cull state; the sky's

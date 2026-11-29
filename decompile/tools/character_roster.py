@@ -213,9 +213,9 @@ def casts():
     for bank,models in out.items():
         models.update(ctrl_characters((P/f'set{bank}_ctrl.bin').read_bytes()))
         models.update(group_characters((P/f'set{bank}_groups.bin').read_bytes()))
-        waves=(P/f'set{bank}_waves.bin').read_bytes();assert waves[:4]==b'WAV1';p=8
+        waves=(P/f'set{bank}_waves.bin').read_bytes();assert waves[:4] in (b'WAV1',b'WAV2');p=8
         for _ in range(u(waves,4)):
-            n=u(waves,p);p+=4+n*68
+            n=u(waves,p);p+=4+n*(84 if waves[:4]==b'WAV2' else 68)
             if n:models.add(16)
         assert p==len(waves)
         # Preserve the legacy pedestrian-family adapter as well as the

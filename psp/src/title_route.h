@@ -26,7 +26,7 @@ typedef struct {
 typedef struct {
     float pos[3];int angle[3],state;
     SceneCamera camera;CharPose pose[20];
-    unsigned tick,part;SkateInput effects;
+    unsigned tick,part,spray_variant;SkateInput effects;
     float water_point[3]; /* TRT3: original +54c ray result for moving rivals */
 } TitleSample;
 int title_route_load(TitleRoute *route,const char *path);

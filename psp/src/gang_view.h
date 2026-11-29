@@ -6,17 +6,20 @@
 
 /* 06dd7c / 0c9d50 draw gate: 0 when the original would not draw the member,
    otherwise the opacity its additive material alpha would carry. */
-static inline float gang_view_alpha(const Gang *g,const float root[16],const float view[16],int *model_mode)
+static inline float gang_view_alpha(const Gang *g,const float root[16],const float view[16],const NpcVisibility *lens,int *model_mode)
 {
     GangViewGate gate=gang_view_gate(g);
     *model_mode=1;
     if(!(gate.far>0.f))return 1.f;
-    float p[3];
-    for(int k=0;k<3;k++)p[k]=root[k*4]*gate.centre[0]+root[k*4+1]*gate.centre[1]+root[k*4+2]*gate.centre[2]+root[k*4+3];
-    float depth=-(view[8]*p[0]+view[9]*p[1]+view[10]*p[2]+view[11]);
-    int mode=source_fade_class(depth,gate.near,gate.fade,gate.far);
+    float depth;
+    if(!npc_sphere_depth(lens,view,root,gate.centre,gate.radius,&depth)){
+        *model_mode=0;
+        return 0.f;
+    }
+    float scale=g->mode==4 ? lens->far_clip/200.f:1.f;
+    int mode=source_fade_class(depth,gate.near*scale,gate.fade*scale,gate.far*scale);
     *model_mode=mode;
-    return source_fade_opacity(mode,depth,gate.fade,gate.far);
+    return source_fade_opacity(mode,depth,gate.fade*scale,gate.far*scale);
 }
 /* 0df5ac binds the waiting pair until the departure handler at 0dfe5e
    swaps in the running pair. Damage can change the AI state independently. */

@@ -1,6 +1,7 @@
 #ifndef GANG_H
 #define GANG_H
 #include "object_graffiti.h"
+#include "npc_visibility.h"
 #include "helidestruct.h"
 #include "enemy_gun.h"
 #include "police_grab.h"
@@ -50,6 +51,7 @@ typedef struct GangCombat {
     const void *dog_attacking_group;
     const void *police_attacking_group; /* borrowed only for this world tick */
     float target[3],velocity[3],history[30][3],player_direction[3];
+    float spawn_view[12];int spawn_fov;
     int history_at,history_valid,player_state;float player_speed;
     int vulnerable,warning,report,police_attack;
 } GangCombat;
@@ -161,33 +163,36 @@ typedef struct Gang {
    Use before pose preparation as well as drawing; waiting owners stay live. */
 static inline int gang_mover_hidden(const Gang *g)
 {return g->mode==3 && (g->flags&0x120);}
-/* Original draw gates on the camera depth of the actor's bound centre
-   (actor space). 06dd7c: detailed model below near, low model to fade,
-   linear additive fade to far, hidden beyond. Every parameter record in the
-   executable reads 100/300/600 (route police 1b7e0c/1b7e80, Onishima 1b918c,
-   Taban 21b524, formation members) except the solo skaters' 100/250/400
-   (0dfa7c). 0c9d50 hard cuts, written as near==fade==far: PatCar 0800ac,
-   Bike 08389c, Benz 0ad290, helicopter 0a63bc, tank 0a243c and Denki stop
-   at 500. far<=0 means no source gate: the sniper (09b77c) uses the small
-   task circle and mines have no actor. */
-typedef struct {float near,fade,far,centre[3];} GangViewGate;
+/* 06dd7c tests the actor's local bounding sphere. Its camera-depth class
+   selects the model and fade. Equal thresholds give a hard cut. */
+typedef struct {float near,fade,far,centre[3],radius;} GangViewGate;
 static inline GangViewGate gang_view_gate(const Gang *g)
 {
     switch(g->mode) {
-    case 1:return (GangViewGate){100.f,250.f,400.f,{0.f,10.342f,0.f}};
-    case 6:return (GangViewGate){500.f,500.f,500.f,{0.f,10.342f,0.f}};
-    case 9:return (GangViewGate){100.f,300.f,600.f,{0.f,8.68270016f,0.f}};
-    case 2:return (GangViewGate){100.f,300.f,600.f,{0.f,7.89650011f,0.944500029f}};
-    case 7:return (GangViewGate){150.f,300.f,700.f,{0.f,8.682700157f,-.4147999883f}}; /*099ed4 /1c777c,1c7714*/
-    case 5:return (GangViewGate){400.f,400.f,500.f,{0.f,10.3420000076f,0.f}}; /*09c2d0 ->06dcf0 /1c8568*/
+    case 1:return (GangViewGate){100.f,250.f,400.f,{0.f,10.342f,0.f},10.f};
+    case 6:return (GangViewGate){400.f,400.f,500.f,{0.f,10.342f,0.f},10.f};
+    case 9:return (GangViewGate){100.f,300.f,600.f,{0.f,8.68270016f,0.f},8.f};
+    case 2:return (GangViewGate){100.f,300.f,600.f,{0.f,7.89650011f,0.944500029f},7.62f};
+    case 7:return (GangViewGate){150.f,300.f,700.f,{0.f,8.682700157f,-.4147999883f},9.f}; /*099ed4 /1c777c,1c7714*/
+    case 5:return (GangViewGate){400.f,400.f,500.f,{0.f,10.3420000076f,0.f},10.f}; /*09c2d0 ->06dcf0 /1c8568*/
     case 3:
-        if(g->kind==11)return (GangViewGate){500.f,500.f,500.f,{0.f,5.22945976f,-14.7595596f}};
-        if(g->kind==12)return (GangViewGate){500.f,500.f,500.f,{0.f,4.73820019f,1.10000002f}};
-        return (GangViewGate){500.f,500.f,500.f,{0.f,5.60960007f,-13.9448004f}};
-    case 4:return (GangViewGate){500.f,500.f,500.f,{0.f,0.f,0.f}};
-    case 8:return (GangViewGate){500.f,500.f,500.f,{0.f,13.6167002f,0.83099997f}};
-    case 10:return (GangViewGate){0.f,0.f,0.f,{0.f,0.f,0.f}};
-    default:return (GangViewGate){100.f,300.f,600.f,{0.f,8.5f,0.f}};
+        if(g->kind==11)return (GangViewGate){300.f,300.f,700.f,{0.f,5.22945976f,-14.7595596f},30.f};
+        if(g->kind==12)return (GangViewGate){300.f,300.f,700.f,{0.f,4.73820019f,1.10000002f},12.f};
+        return (GangViewGate){300.f,300.f,700.f,{0.f,5.60960007f,-13.9448004f},33.f};
+    case 4:
+        if((g->flags&0x1000000) && g->wreck.state>=17)
+            return (GangViewGate){600.f,600.f,800.f,{-20.f,20.f,-5.f},97.f};
+        return (GangViewGate){600.f,600.f,800.f,{0.f,11.5265999f,-16.2800007f},97.f};
+    case 8:return (GangViewGate){500.f,500.f,500.f,{0.f,13.6167002f,0.83099997f},39.f};
+    case 10:return (GangViewGate){0};
+    default:
+        switch(g->kind) {
+        case 2:return (GangViewGate){100.f,300.f,600.f,{0.f,6.21f,.4635f},9.f};
+        case 6:return (GangViewGate){200.f,400.f,700.f,{0.f,14.3245f,1.2445f},14.42f};
+        case 7:return (GangViewGate){100.f,400.f,700.f,{0.f,8.6827f,0.f},8.f};
+        case 9:case 25:return (GangViewGate){100.f,300.f,600.f,{0.f,9.2442f,-.5054f},10.f};
+        default:return (GangViewGate){100.f,300.f,600.f,{0.f,8.6827f,0.f},8.f};
+        }
     }
 }
 #if JGR_PORTABLE_ASSETS
@@ -198,7 +203,7 @@ extern const float GANG_PAR_A[24], GANG_PAR_B[24];
 #endif
 void gang_spawn(Gang *g, int kind, int type, const float *pos, float yaw, int nmem, const GGraph *graph, int trig, const float *quad);
 void gang_spawn_solo(Gang *g, int kind, const float *pos, float yaw, int entries, int trig, const float *quad);   /* types 18/19/20 */
-void gang_solo_view(Gang *,int,const float view[16],int fov,float aspect);
+void gang_solo_view(Gang *,int,const float view[16],const NpcVisibility *lens);
 void gang_spawn_patrol(Gang *g, int kind, const float (*wp)[3], int nwp, float yaw, int trig, const float *quad);   /* type 17: Onishima patrolling source 16-byte waypoints (FUN_8c085ba0) */
 void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *speed, const int *action, int nwp, int trig, const float *quad);   /* types 11/12/14: FUN_8c072adc; source 20-byte waypoint loop */
 void gang_spawn_heli(Gang *g, int kind, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad);   /* types 13/15/32: FUN_8c0a5da4; source 24-byte 3D route */

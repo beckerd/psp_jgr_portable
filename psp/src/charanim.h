@@ -94,7 +94,7 @@ void chars_skin_profile(unsigned out[4]);
    Preserves triangle corner order, pose, animation and material state. */
 void chars_player_mesh_mode(int enabled);
 void chars_player_mesh_scope(int active);
-void chars_player_mesh_skin(int slot); /* One-sheet PLAY variants. -1 restores batch textures. */
+void chars_player_mesh_skin(int slot); /* Replace only PLAY sheet zero, preserving secondary materials. -1 restores it. */
 /* Optional output for one skater draw, in world coordinates. */
 void chars_player_mesh_capture_bounds(float box[2][3]);
 void chars_player_mesh_totals(unsigned out[4]); /* draws, source indices, GE indices, builds */
@@ -235,7 +235,7 @@ void chars_ped_shared_profile(CharPedSharedProfile *);
    Zero retains normal hardware skinning. Hierarchy posing is unchanged. */
 void chars_ped_transform_mode(int mode);
 /* Rigid-root encounter scope; preserve custom poses and blending adapters. */
-int chars_npc_detail_begin(const float root[16],const float view[16],float focal);
+int chars_npc_detail_begin(const float root[16],const float view[16],float focal,int keep_outline);
 void chars_npc_detail_end(int previous);
 typedef struct {unsigned scopes,requests,drawn,culled,reference,pose_built,pose_reused,draw_calls,total_us;} CharArrowProfile;
 void chars_arrow_mode(int enabled); /* same-view diagnostic; default on */
@@ -374,6 +374,7 @@ void chars_draw_fixed_effect(Chars *c,int ci,const float *xf,float frame,float a
 /* Depth-tested room geometry with PSP-safe frustum clipping. Scoped to this
    draw; actors and other scenes retain their existing GE skinning path. */
 void chars_draw_material_alpha_clipped(Chars *,int,const float *,float,const unsigned short *,const float [6][4]);
+void chars_draw_material_motion_clipped(Chars *,int,const float *xf,int motion,float frame,float alpha,const float planes[6][4]);
 void chars_draw_material_pass_clipped(Chars *,int,const float *xf,int motion,float frame,int pass,const float planes[6][4]);
 /* Immutable material membership, before caller-owned pose preparation. */
 int chars_material_pass_present(Chars *,int model,int pass);

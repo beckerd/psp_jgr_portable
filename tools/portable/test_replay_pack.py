@@ -25,7 +25,7 @@ class NativeSample(C.Structure):
  _fields_=[('position',C.c_float*3),('angle',C.c_int32*3),('state',C.c_uint32),
   ('camera_position',C.c_float*3),('camera_direction',C.c_float*3),('camera_roll',C.c_int32),('camera_fov',C.c_int32),
   ('near_clip',C.c_float),('far_clip',C.c_float),('tick',C.c_uint32),('part',C.c_uint32),('cut',C.c_uint32),
-  ('pose',NativePose*20),('effects',NativeEffects),('rival_target',C.POINTER(C.c_float))]
+  ('pose',NativePose*20),('effects',NativeEffects),('rival_target',C.POINTER(C.c_float)),('rival_spray_variant',C.c_uint32)]
 
 def native_observation(frame,bank,model=0,part=0,cut=0):
  """Private comparator adapter only. Production native generators never use this."""
@@ -35,7 +35,7 @@ def native_observation(frame,bank,model=0,part=0,cut=0):
  s.camera_position[:]=struct.unpack_from('<3f',frame,0x900+0x190);s.camera_direction[:]=struct.unpack_from('<3f',frame,0x900+0x19c)
  s.camera_roll=si(0x900+0x1a8);s.camera_fov=si(0x900+0x1ac)
  s.near_clip=-struct.unpack_from('<f',frame,0x900+0x1b0)[0];s.far_clip=-struct.unpack_from('<f',frame,0x900+0x1b4)[0]
- s.tick=u(0x98);s.part=part;s.cut=cut
+ s.tick=u(0x98);s.part=part;s.cut=cut;s.rival_spray_variant=bool(u(0x588) and u(0x564)==u(0x588))
  chars,bones=struct.unpack_from('<2I',bank,32);first=struct.unpack_from('<I',bank,chars+model*48)[0]
  pointer=u(0x594);table=u(0xc64)
  def observed(address,size):
@@ -201,6 +201,13 @@ int pack_native(const JgrReplayNativeSample*samples,unsigned count,unsigned char
   self.assertEqual(self.pack_native([last,first],sections=2)[0],-1)
   self.assertEqual(self.pack_native([first,last,first],sections=2)[0],-1)
   self.assertEqual(self.pack_native([first],sections=2)[0],-1)
+  last.rival_spray_variant=1
+  status,rows=self.pack_native([first,last],sections=2)
+  self.assertEqual(status,0)
+  stride,channels=struct.unpack_from('<2I',rows,16)
+  self.assertEqual(rows[512+channels*4+stride+62],2)
+  last.rival_spray_variant=2;self.assertEqual(self.pack_native([first,last],sections=2)[0],-1)
+  last.rival_spray_variant=0
   first.pose[0].evaluation=8192;self.assertEqual(self.pack_native([first,last],sections=2)[0],-1)
   first.pose[0].evaluation=0;first.effects.obstruction=1
   self.assertEqual(self.pack_native([first,last],sections=2)[0],-1)

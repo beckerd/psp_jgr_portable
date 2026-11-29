@@ -147,13 +147,16 @@ def graph(tree:Path,captures=None,compiler="psp-gcc",abi_source=None,reference_s
     # These alternate roots have their own skins. Use the device's same source
     # descriptors so waiting LODs and the three chase texture lists stay in sync.
     model_jobs=json.loads(Path(__file__).with_name('model_jobs.json').read_text())['jobs']
-    rivals=('love_chase.jgc', *(f'rival_wait{i}.jgc' for i in (1,2,3)))
-    commands=[]
-    for name in rivals:
-        job=model_jobs[name]
-        options=[f'--{key}={value}' for key,value in job['options'].items()]
-        commands.append(command('jgc_convert.py','../psp/'+name,*options,*job['specs']))
-    add('rival_models',commands,outputs=tuple('psp/'+name for name in rivals))
+    rival_banks=sorted(n for n in model_jobs if n.endswith('_chase.jgc') or
+                       (n.startswith(('rival_wait','race')) and n.endswith('.jgc')))
+    foot_banks=sorted(n for n in model_jobs if n.startswith('foot_') and n.endswith('.jgc'))
+    for node,names in (('rival_models',rival_banks),('police_formation_models',foot_banks)):
+        commands=[]
+        for name in names:
+            job=model_jobs[name]
+            options=[f'--{key}={value}' for key,value in job['options'].items()]
+            commands.append(command('jgc_convert.py','../psp/'+name,*options,*job['specs']))
+        add(node,commands,outputs=tuple('psp/'+name for name in names))
 
     add('character_body_materials',[command('denki_body_assets.py'),command('heli_body_assets.py'),command('fire_body_assets.py'),command('patrol_car_materials.py')],after=('player_lighting',))
     add('character_compat',[[sys.executable,str(Path(__file__).with_name('character_compat.py')),str(tree/'psp/chars.jgc')]],after=('character_body_materials',))

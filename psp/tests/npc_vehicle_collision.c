@@ -107,7 +107,7 @@ int main(int argc,char **argv)
     unsigned authored=0,activated=0;
     for(int bank=2;bank<argc;bank++) {
         Npcs n={0};assert(!npcs_load_groups(&n,argv[bank],&world));
-        unsigned points=transforms;assert(!npcs_load_vehicle_models(&n,&world));
+        unsigned points=transforms;assert(!npcs_load_vehicle_models(&n,&world,NULL));
         assert(transforms==points);
         NpcVehicleCollision *c=n.vehicle_collision;
         if(c) {

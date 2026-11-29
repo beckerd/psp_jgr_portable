@@ -27,6 +27,7 @@ typedef struct {
  /* TRT3 only: completed obstruction target. Required when obstruction is
   * nonzero, otherwise omitted/zero. Borrowed only during sample(). */
  const float *rival_target;
+ uint32_t rival_spray_variant; /* playing actor selected its spray PLAY root */
 } JgrReplayNativeSample;
 /* Bind streams are verified generated JGC2 files, never bundled game data.
  * Scratch must be a seekable empty w+b stream, owned by the caller. */

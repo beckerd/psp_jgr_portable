@@ -730,6 +730,7 @@ unsigned enemycombat_release_idle_graphics(EnemyCombatWorld *w,const Gang *gangs
 void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *actors)
 {
     w->player=p;w->collision=col;w->actors=actors;
+    if(!w->gang.spawn_fov)w->gang.spawn_fov=-1;
     w->shots.context=w;w->shots.probe=probe;w->shots.hit=shot_hit;w->shots.sound=sound;
     w->shots.random15=random15;w->shots.atan_bam=player_bam_atan2;w->shots.sin_bam=player_fsca_sin;
     w->missiles.context=w;w->missiles.probe=probe;w->missiles.contact=missile_contact;
@@ -839,6 +840,6 @@ int enemycombat_receive(EnemyCombatWorld *w)
     w->pending_attribute=0;w->received+=accepted;return accepted;
 }
 void enemycombat_reset(EnemyCombatWorld *w)
-{memset(&w->player_burn,0,sizeof w->player_burn);w->player_fire_seen=w->player?w->player->fire_hits:0;memset(w->burns,0,sizeof w->burns);if(w->fires)memset(w->fires,0,ENEMY_FIRE_CAPACITY*sizeof *w->fires);w->fire_tick=0;audio_enemy_chain_tick(1);audio_enemy_held_tick(1);enemy_gas_reset(&w->gases);memset(w->blasts,0,sizeof w->blasts);w->chain_count=0;memset(&w->warning,0,sizeof w->warning);w->human_history.sampled=0;w->body_valid=w->body_track=w->feet_valid=0;enemyshot_reset(&w->shots);enemy_missile_reset(&w->missiles);enemy_shell_reset(&w->shells);enemy_wave_reset(&w->waves);w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->gang.history_valid=0;}
+{memset(&w->player_burn,0,sizeof w->player_burn);w->player_fire_seen=w->player?w->player->fire_hits:0;memset(w->burns,0,sizeof w->burns);if(w->fires)memset(w->fires,0,ENEMY_FIRE_CAPACITY*sizeof *w->fires);w->fire_tick=0;audio_enemy_chain_tick(1);audio_enemy_held_tick(1);enemy_gas_reset(&w->gases);memset(w->blasts,0,sizeof w->blasts);w->chain_count=0;memset(&w->warning,0,sizeof w->warning);w->human_history.sampled=0;w->body_valid=w->body_track=w->feet_valid=0;enemyshot_reset(&w->shots);enemy_missile_reset(&w->missiles);enemy_shell_reset(&w->shells);enemy_wave_reset(&w->waves);w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->gang.history_valid=0;w->gang.spawn_fov=-1;}
 void enemycombat_free(EnemyCombatWorld *w)
 {enemycombat_reset(w);free(w->fires);w->fires=NULL;chars_free(&w->burning_models);w->burning_attempted=w->burning_error=0;audio_free_enemies();chars_free(&w->flame_models);w->flame_attempted=w->flame_error=0;tex2d_free(&w->taban_texture);w->taban_attempted=w->taban_error=0;chars_free(&w->gas_models);w->gas_attempted=w->gas_error=0;chars_free(&w->models);chars_free(&w->warning_models);w->attempted=w->error=w->warning_attempted=w->warning_error=0;}

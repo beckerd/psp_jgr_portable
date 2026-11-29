@@ -484,7 +484,7 @@ static void check_love_model_mip_range(void)
     for(unsigned pass=0;pass<3;pass++){
         unsigned first=pass==1;
         root[11]=first ? -200.f:-1.f;
-        int previous=chars_npc_detail_begin(root,view,400.f);
+        int previous=chars_npc_detail_begin(root,view,400.f,0);
         if(!pass)bind_tex(&bank,0);
         else bind_tex_image(&bank,0);
         assert(gu.maxmips==7 && gu.texmode==GU_PSM_T8 && gu.minfilter==GU_LINEAR_MIPMAP_NEAREST);

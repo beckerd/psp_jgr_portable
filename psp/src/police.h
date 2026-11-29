@@ -13,7 +13,7 @@ typedef struct {
     unsigned char *data; int nrec; PolRoute rec[32];
     const PolRoute *route;              /* +0xa8..+0xb4 (0 = none) */
     int flags;                          /* +0x6c: 1 attack, 2 pursuit, 4 marker visible, 8 marker at the segment */
-    int trig; float trig_dist; int trig_a, trig_b;   /* +0x70 / +0xa0 / +0x9c / +0x9e (FUN_8c0d8080 reports) */
+    int trig; float trig_dist; int report_kind,report_count; /* 0d8080 -> 0d820c wave cast */
     int cnt, cnt2, seg;                 /* +0x74, +0x76, +0x78 */
     float pos[3], prev[3];              /* +0x7c, +0x88: player position this / last tick */
     int frame;                          /* +0xb8: cordon effect frame (wraps at the motion's 120 frames) */
@@ -31,7 +31,7 @@ int  police_load(Police *P, const char *path);      /* POL1 (all records of the 
 void police_free(Police *P);
 void police_reset(Police *P);                       /* FUN_8c0d8238 */
 void police_route(Police *P, int idx);              /* events 0x1f (record idx) / 0x20 (-1): FUN_8c0d8120 */
-void police_report(Police *P, float dist, int a, int b);   /* FUN_8c0d8080: an NPC that sees the player reports its distance */
+void police_report(Police *P,float dist,int kind,int count);
 void police_tick(Police *P, float px, float py, float pz); /* FUN_8c0d828c, one 30 Hz tick */
 void police_level_set(Police *P, int level);        /* FUN_8c049c7c */
 void police_alert_place(Police *P, float x, float y, float z, int level);   /* FUN_8c049b9c: create (or move) the alert object with a level (events 0x17 / 0x1d) */

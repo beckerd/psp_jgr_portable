@@ -117,7 +117,7 @@ int jgr_native_rival_generate(const JgrNativeConfig *c,const char *mission_name,
             if(jgr_native_world_rival_step(world,&input,ax,ay,mapped,mapped&~previous,sections==2))goto done;
             JgrReplayNativeSample sample;
             if(++ticks>30000 || ++frames>90000 || jgr_native_sample(p,&follow,part,0,&sample))goto done;
-            sample.rival_target=splash_point;
+            sample.rival_target=splash_point;sample.rival_spray_variant=p->spray_variant!=0;
             if(jgr_replay_pack_native_sample(pack,&sample))goto done;
             if(!(++work&31) && c->progress && !c->progress(work,c->progress_user)){
                 jgr_native_error(c,"Native rival preparation cancelled");goto done;

@@ -10,6 +10,7 @@
 #include "finaltags.h"
 #include "finalhazard.h"
 #include "finalemitter.h"
+#include "npc_visibility.h"
 typedef struct {
     Chars models,actors,hazard_models,emitter_models; FinalBoss boss;uint32_t boss_rng;
     FinalHazard hazard;
@@ -64,6 +65,6 @@ int finalarena_inspect_finalform(FinalArena *);
 int finalarena_inspect_scene(FinalArena *,int scene);
 int finalarena_tick(void *context);
 void finalarena_after_tick(void *context);
-void finalarena_draw(FinalArena *a);
+void finalarena_draw(FinalArena *a,const float view[16],const NpcVisibility *lens);
 void finalarena_draw_fire(FinalArena *,const float forward[3]);
 #endif

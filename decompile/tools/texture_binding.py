@@ -4,7 +4,7 @@ import struct
 
 
 def resolve_texture_binding(binding, texture, executable_path=Path('extracted/1ST_READ.BIN')):
-    """Resolve a pointer array, inline NJS_TEXLIST or array of one-image PTEX lists."""
+    """Resolve a pointer array, inline NJS_TEXLIST or array of PLAY skin lists."""
     try:
         fields = binding.split(',')
         if len(fields) != 6:
@@ -52,17 +52,27 @@ def resolve_texture_binding(binding, texture, executable_path=Path('extracted/1S
     for index in range(count):
         address = word(array + ((index + rotation) % count) * 4)
         if mode == 5:
-            if word(address + 4) != 1:
-                raise ValueError('Expected one image per skin')
-            address = word(address + 8)
-        at = address - texture_base
-        if at not in offsets or at + 8 > len(texture):
-            raise ValueError('Texture pointer does not identify a source GBIX chunk')
-        pvr = at + 8 + struct.unpack_from('<I', texture, at + 4)[0]
-        if pvr + 16 > len(texture) or texture[pvr:pvr + 4] != b'PVRT':
-            raise ValueError('Invalid source PVRT header')
-        size = struct.unpack_from('<I', texture, pvr + 4)[0]
-        if size < 8 or pvr + 8 + size > len(texture):
-            raise ValueError('Source PVR chunk exceeds texture bank')
-        result.append(offsets[at])
+            length = word(address+4)
+            if not 1 <= length <= 256:
+                raise ValueError('Invalid PLAY skin texture count')
+            pages = [word(address+8+k*4) for k in range(length)]
+            if index == 0:
+                primary = pages
+            elif len(pages) != len(primary) or pages[1:] != primary[1:]:
+                raise ValueError('Inconsistent secondary PLAY skin textures')
+            if index:
+                pages = pages[:1]
+        else:
+            pages = [address]
+        for page in pages:
+            at = page - texture_base
+            if at not in offsets or at + 8 > len(texture):
+                raise ValueError('Texture pointer does not identify a source GBIX chunk')
+            pvr = at + 8 + struct.unpack_from('<I', texture, at + 4)[0]
+            if pvr + 16 > len(texture) or texture[pvr:pvr + 4] != b'PVRT':
+                raise ValueError('Invalid source PVRT header')
+            size = struct.unpack_from('<I', texture, pvr + 4)[0]
+            if size < 8 or pvr + 8 + size > len(texture):
+                raise ValueError('Source PVR chunk exceeds texture bank')
+            result.append(offsets[at])
     return result

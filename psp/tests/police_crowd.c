@@ -354,6 +354,46 @@ static void terrain_strides(void)
     assert(g->m[0].pos[1]<0.f && (g->m[0].flags&0x80));
 }
 
+static void offscreen_spawn(void)
+{
+    /* 06dbbc uses radial range and an angle around the camera, shared by
+       all members of a formation. The angular window widens close up. */
+    const int kinds[]={0,6,17,21};
+    const float wp[1][3]={{0.f,0.f,-30.f}};
+    for(unsigned k=0;k<sizeof kinds/sizeof *kinds;k++) {
+        reset();
+        Gang *g=groups;
+        if(kinds[k]==17)gang_spawn_patrol(g,17,wp,1,0,4,NULL);
+        else if(kinds[k]==21)gang_spawn_taban(g,wp[0],0,NULL,4,NULL);
+        else {
+            g=squad(0,kinds[k],kinds[k]==6?1:2);
+            g->flags=0x101;
+            for(int i=0;i<g->nmem;i++){g->m[i].flags=0x101;g->m[i].state=1;}
+            g->m[0].pos[2]=30.f; /* First squad member is behind the camera. */
+        }
+        assert(g->flags&0x100);
+        g->state=1;
+        float *pos=g->mode ? g->pos:g->m[g->nmem-1].pos;
+        pos[0]=32.f;pos[2]=-30.f;
+        combat.spawn_view[0]=combat.spawn_view[5]=combat.spawn_view[10]=1.f;
+        combat.spawn_fov=-1;tick(1);
+        assert(g->flags&0x100); /* The initial view is pending. */
+        if(!g->mode)g->m[0].pos[2]=30.f;
+        pos[0]=32.f;pos[1]=0.f;pos[2]=-30.f;
+        combat.spawn_fov=0x3555;tick(1);
+        assert((g->flags&0x100) && g->state==1);
+        /* Same angle beyond the widened near field, inside the far distance. */
+        if(!g->mode)g->m[0].pos[2]=30.f;
+        pos[0]=160.f;pos[1]=0.f;pos[2]=-150.f;
+        tick(1);
+        assert(!(g->flags&0x100));
+        if(!g->mode)for(int i=0;i<g->nmem;i++)assert(!(g->m[i].flags&0x100));
+        pos[0]=0.f;pos[2]=-30.f;
+        tick(1);
+        assert(!(g->flags&0x100)); /* Returning to the cone cannot re-hide it. */
+    }
+}
+
 int main(void)
 {
     single_squad();
@@ -376,5 +416,6 @@ int main(void)
     tackle();
     formation_spawn_height();
     terrain_strides();
+    offscreen_spawn();
     return 0;
 }

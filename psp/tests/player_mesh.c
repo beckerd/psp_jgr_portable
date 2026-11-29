@@ -230,7 +230,7 @@ static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
     chars_source_lighting(0);chars_scene_lighting(NULL,NULL);chars_player_mesh_scope(0);record_shading=0;
 }
 
-static void check_inline_bodies(int count,char **paths)
+static void check_inline_bodies(const char *roster_path,int count,char **paths)
 {
     const CharLight lights[2]={{{0,1,0},1,.2f,{0xffffff,0}},{{-.49f,-1,.41f},1,0,{0x443355,0xd7c9e3}}};
     const CharLight scene={{1,0,0},1,0,{0x335566,0xeeddcc}};
@@ -242,9 +242,25 @@ static void check_inline_bodies(int count,char **paths)
     chars_skater_end(outer);
     assert(scene_light[1]==&scene && !scene_light[0] && !player_mesh_scope && !source_lighting_enabled);
     chars_scene_lighting(NULL,NULL);
+    Chars roster;load(&roster,roster_path);
     unsigned models=0,batches=0;
     for(int file=0;file<count;file++){
         Chars bank;load(&bank,paths[file]);
+        const char *name=strrchr(paths[file],'/');name=name ? name+1:paths[file];
+        int source=-1;
+        if(sscanf(name,"race%d.jgc",&source)!=1){
+            const char *chases[]={"love_chase.jgc","noise_chase.jgc","poison_chase.jgc","mask_chase.jgc"};
+            for(int gang=0;gang<4;gang++)if(!strcmp(chases[gang],name))source=11+gang;
+        }
+        if(source>=0){
+            unsigned last=bank.chars[bank.h->n_chars-1].bone0+1;
+            int parent=bank.bones[last].parent;bank.bones[last].parent=-1;
+            assert(chars_share_motions(&bank,&roster,source)<0);
+            assert(!bank.motion_owner && !bank.chars[0].nmotions);
+            bank.bones[last].parent=parent;
+            assert(!chars_share_motions(&bank,&roster,source));
+            assert(bank.motion_owner==&roster);
+        }
         if(!bank.h->n_batches){
             assert(!bank.h->n_verts && !bank.h->n_idx);free(bank.base);continue;
         }
@@ -265,13 +281,13 @@ static void check_inline_bodies(int count,char **paths)
         }
         forget_packets(&bank);free(bank.base);
     }
-    assert(batches);chars_skater_stage(NULL);
+    assert(batches);chars_skater_stage(NULL);free(roster.base);
     printf("Checked %u inline models and %u GE batches with current poses and held lighting.\n",models,batches);
 }
 
 int main(int argc,char **argv)
 {
-    if(argc>2 && !strcmp(argv[1],"--inline")){check_inline_bodies(argc-2,argv+2);return 0;}
+    if(argc>3 && !strcmp(argv[1],"--inline")){check_inline_bodies(argv[2],argc-3,argv+3);return 0;}
     test_pulse_channels();test_tinted_storage();test_body_index_refresh();
     assert(argc>=3 && argc%2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;
     for(unsigned ci=0;ci<c.h->n_chars;ci++)for(unsigned f=0;f<4;f++) {

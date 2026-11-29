@@ -39,12 +39,20 @@ typedef struct {
 struct GangCombat;
 typedef struct NpcVehicleCollision NpcVehicleCollision;
 typedef struct {
+    int list,segment,positions;
+    unsigned duration;
+    float point[5][4];
+} NpcWaveLineup;
+typedef struct {
     EnemySquadLeader leader;unsigned owner,*parent_flags;
     int record,type,trigger,first,count,clock,cursor,spacing,budget,command_phase;
     float pos[3],yaw,quad[8];
 } NpcSquad;
 typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; int hits; float hit_dx, hit_dz; float px, pz; int police_attack;
     Chars police_vehicles; /* stationary car/van/Benz and source textures; loaded only when used */
+    Chars foot_models[3]; /* stationary officer, riot officer and agent */
+    NpcWaveLineup *wave_lineups;
+    int wave_count,wave_first;
     NpcVehicleCollision *vehicle_collision;
     float vehicle_cone_tan,vehicle_cone_inverse_cos; /* current source camera, before widescreen adaptation */
     void (*sound_event)(void *,Ped *,int);void *sound_context;
@@ -65,10 +73,10 @@ void npcs_group_delete(Npcs *,unsigned owner);
 int npcs_group_active(const Npcs *,unsigned owner);
 int  npcs_load_rivals(Npcs *s, const char *path, const Collision *col);
 int  npcs_load_groups(Npcs *s, const char *path, const Collision *col); /* all GRP1 subgroups, anchor/member types 26..30 */
-int npcs_load_vehicle_models(Npcs *s,Collision *world);
+int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors);
 int npcs_vehicle_collision_error(const Npcs *s);
-int  npcs_load_waves(Npcs *s, const char *path, const Collision *col);   /* WAV1: police arrival lineups, spawned by event 0x21 (list 2000+idx) */
-void npcs_wave(Npcs *s, int list, int segment);   /* 0dd540: current route segment, never nearest position */
+int  npcs_load_waves(Npcs *s, const char *path, const Collision *col);   /* Authored lineups for police event 0x21 (list 2000+idx). */
+void npcs_wave(Npcs *s,int list,int segment,int kind,int model,int count,const Chars *actors);
 int  npcs_active(const Npcs *s);
 void npcs_update(Npcs *s, const Collision *col, float dt, float px, float py, float pz, float pspeed);   /* sets s->hits (attacks that connected) and the push direction */
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people);

@@ -76,7 +76,7 @@ static void reset_loader(int primary,unsigned count)
     extra_chars[TEST_GAS][8].nbones=extra_chars[TEST_GAS][9].nbones=6;
     extra_chars[TEST_GAS][1].motion0=1;
     extra_headers[TEST_FLAME].n_chars=16;
-    extra_headers[TEST_BURNING].n_chars=13;extra_headers[TEST_BURNING].n_tex=10;
+    extra_headers[TEST_BURNING].n_chars=15;extra_headers[TEST_BURNING].n_tex=10;
 }
 static unsigned shot(EnemyCombatWorld *w,int mode)
 {return shot_create(w,(float[3]){0,10,0},(float[3]){20,10,0},17,mode);}

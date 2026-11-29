@@ -11,7 +11,7 @@ static void kairiki_leader_tick(Gang *g,const Graphs *graphs,const float *player
     switch(g->state) {
     case 0:g->state=1;g->flags=0x101;g->cnt=g->timer=0;g->route_brake=g->par[12];break;
     case 1:
-        g->flags&=~0x100;
+        if(!gang_release_spawn(g))break;
         if(!disabled && gang_triggered(g,player)){g->flags&=~1;g->state=2;if(c && c->sound)c->sound(c->context,0x60000,g->pos);}
         break;
     case 2:

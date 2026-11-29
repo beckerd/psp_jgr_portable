@@ -141,12 +141,13 @@ static void rivals(Reader *r)
 }
 static void waves(Reader *r)
 {
-    header(r,"WAV1",0);uint32_t p=word(r,r->base+0x28);unsigned lists=0;
+    uint32_t p=word(r,r->base+0x28);unsigned lists=0;
+    header(r,ok(r,p) && word(r,p) ? "WAV2":"WAV1",0);
     while(ok(r,p) && word(r,p) && lists<16 && !r->error) {
         uint32_t q=word(r,p);p+=4;unsigned rows=0;long mark=placeholder(r);
         while(ok(r,q) && word(r,q)!=0xffffffffu && rows<16 && !r->error) {
             uint32_t record=word(r,q);q+=4;if(!ok(r,record+0x54))continue;
-            for(unsigned i=0;i<4;i++){copy(r,record+i*12,12);angle(r,(int32_t)word(r,record+0x3c+i*4));}
+            for(unsigned i=0;i<5;i++){copy(r,record+i*12,12);angle(r,(int32_t)word(r,record+0x3c+i*4));}
             put(r,(uint16_t)half(r,record+0x50));rows++;
         }
         patch(r,mark,rows);lists++;

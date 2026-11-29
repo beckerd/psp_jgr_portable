@@ -464,7 +464,7 @@ static int texture_image(JgrDisc *disc,const JgrDiscFile *source,const JgrDiscFi
 {if(p[12]==1)return jgr_disc_find(disc,"1ST_READ.BIN",image);if(p[12]==2){*image=*source;return 0;}if(p[12]==3){*image=*texture;return 0;}return -1;}
 /* modes 0/1 resolve a loader table; mode 2 reads an inline NJS_TEXLIST;
  * mode 3 reads a bounded original pointer array with an optional rotation.
- * Mode 5 reads an array of single-sheet PLAY skin lists. */
+ * Mode 5 reads PLAY skin lists with shared secondary sheets. */
 static int texture_mapping(JgrDisc *disc,const JgrDiscFile *source,const TextureBank *bank,const uint32_t p[20],uint16_t map[512],unsigned *count)
 {
     JgrDiscFile image;unsigned char row[8],data[4];unsigned entries=0,rotation=0;uint32_t array=0;
@@ -485,20 +485,27 @@ static int texture_mapping(JgrDisc *disc,const JgrDiscFile *source,const Texture
         }
     }
     if(!entries || entries>256 || rotation>=entries)return -1;
+    unsigned mapped=0,primary_size=0;
     for(unsigned j=0;j<entries;j++){
         unsigned item=(j+rotation)%entries;
         if(array>UINT32_MAX-item*4 || source_read(disc,&image,p[13],array+item*4,data,4))return -1;
-        /* PLAY alternate skins are an array of one-image PTEX lists. */
+        unsigned pages=1;uint32_t list=word(data);
         if(p[17]==5){
-            uint32_t list=word(data);
-            if(list>UINT32_MAX-8 || source_read(disc,&image,p[13],list,row,8) || word(row+4)!=1 ||
-               source_read(disc,&image,p[13],list+8,data,4))return -1;
+            if(list>UINT32_MAX-8 || source_read(disc,&image,p[13],list,row,8))return -1;
+            pages=word(row+4);
+            if(!pages || pages>256 || (j && pages!=primary_size) || list>UINT32_MAX-8-4*pages)return -1;
+            if(!j)primary_size=pages;
         }
-        uint32_t address=word(data);if(address<p[16])return -1;address-=p[16];unsigned lo=0,hi=bank->count;
-        while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(bank->offsets[mid]<address)lo=mid+1;else hi=mid;}
-        if(lo>=bank->count || bank->offsets[lo]!=address)return -1;
-        map[j]=(uint16_t)lo;
-    }*count=entries;return 0;
+        for(unsigned k=0;k<pages;k++){
+            if(p[17]==5 && source_read(disc,&image,p[13],list+8+4*k,data,4))return -1;
+            uint32_t address=word(data);if(address<p[16])return -1;address-=p[16];unsigned lo=0,hi=bank->count;
+            while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(bank->offsets[mid]<address)lo=mid+1;else hi=mid;}
+            if(lo>=bank->count || bank->offsets[lo]!=address)return -1;
+            if(p[17]==5 && j && k){if(map[k]!=lo)return -1;continue;}
+            if(mapped>=512)return -1;
+            map[mapped++]=(uint16_t)lo;
+        }
+    }*count=mapped;return 0;
 }
 static int expand_sector_tail(JgrDisc *disc,const char *path,JgrDiscFile *file)
 {
@@ -850,7 +857,8 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         c.collision_tree=!!(p[8]&512);
         /* The source Bike tree combines vehicle nodes 0..6 with the officer
          * at nodes 7..13. Keep only the rider's existing character bake. */
-        if(!strcmp((const char *)row,"decompile/afs/ENEMY/023_bikedat.bin") && !strcmp(c.name,"Bike"))c.first_baked_bone=7;
+        if(!strcmp((const char *)row,"decompile/afs/ENEMY/023_bikedat.bin") &&
+           (!strcmp(c.name,"Bike") || !strcmp(c.name,"BikeLow")))c.first_baked_bone=7;
         c.motion_count=p[3];c.base=p[1];c.root=p[2];c.model.texture_base=tb->first;c.model.texture_count=textures.stage?textures.total:tb->count;
         c.model.light=!!(p[8]&1);c.model.toon=!!(p[8]&2);c.model.source_material=!!(p[8]&4);c.model.source_environment=!!(p[8]&8);c.force_alpha=!!(p[8]&16);c.force_two_sided=!!(p[8]&32);c.model.source_lighting=p[9];c.effect_blend=p[10];
         c.model.shadow_lift=p[8]&128?0.35:p[8]&256?0.45:0;

@@ -96,24 +96,44 @@ class ModelRecipes(unittest.TestCase):
             model_recipes.recipe([job['specs'][1]+':far-detail=2'],job['options'])
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
-    def test_love_chase_shares_one_body_between_three_original_skins(self):
-        job=model_recipes.recipes()['love_chase.jgc']
-        plan=self.work/'chase.recipe'
-        output=self.work/'chase.jgc'
-        plan.write_bytes(job['block'])
-        subprocess.run([self.driver,'convert',plan,os.environ['JGR_TEST_GDI'],self.work,output],check=True)
-        bank=output.read_bytes()
-        h=struct.unpack_from('<4s16I',bank)
-        self.assertEqual((h[1],h[2],h[6],h[7]),(1,20,3,0))
-        batches=[struct.unpack_from('<2I4H',bank,h[10]+i*16) for i in range(h[3])]
-        self.assertEqual(sum(row[3]//3 for row in batches),652)
-        self.assertEqual({row[4] for row in batches if not row[5]&4},{0})
-        sheets=[]
-        for i in range(3):
-            w,height,flags,layout,clut,pixels=struct.unpack_from('<4H2I',bank,h[13]+i*16)
-            self.assertEqual((w,height,flags,layout),(256,256,0,0))
-            sheets.append(hashlib.sha256(bank[clut:pixels+w*height]).digest())
-        self.assertEqual(len(set(sheets)),3)
+    def test_authored_rival_geometry_and_shared_skins(self):
+        # PLAY slot 1 ordinary/spray roots from 019cfc. Gang members share
+        # one geometry row. Race rows are far ordinary, far spray, near spray.
+        triangles = {
+            'love_chase': (652,), 'poison_chase': (638,), 'noise_chase': (678,), 'mask_chase': (633,),
+            'race01': (943, 1049, 2052), 'race02': (974, 1066, 2023),
+            'race03': (724, 836, 1610), 'race04': (838, 942, 1796),
+            'race06': (810, 920, 1803), 'race10': (943, 1055, 1997), 'race15': (769, 873, 1666)
+        }
+        jobs=model_recipes.recipes()
+        for name,expected in triangles.items():
+            with self.subTest(name=name):
+                job=jobs[name+'.jgc']
+                plan=self.work/'rival.recipe'
+                output=self.work/'rival.jgc'
+                plan.write_bytes(job['block'])
+                subprocess.run([self.driver,'convert',plan,os.environ['JGR_TEST_GDI'],self.work,output],check=True)
+                bank=output.read_bytes()
+                h=struct.unpack_from('<4s16I',bank)
+                self.assertEqual((h[1],h[2],h[7]),(len(expected),20*len(expected),0))
+                for ci,count in enumerate(expected):
+                    bone0,bones=struct.unpack_from('<2I',bank,h[8]+48*ci)
+                    batches=[]
+                    for bone in range(bone0,bone0+bones):
+                        first,n=struct.unpack_from('<2I',bank,h[9]+bone*48+40)
+                        batches.extend(struct.unpack_from('<2I4H',bank,h[10]+i*16) for i in range(first,first+n))
+                    self.assertEqual(sum(row[3]//3 for row in batches),count)
+                if len(expected)==1:
+                    mask=name=='mask_chase'
+                    self.assertEqual(h[6],4 if mask else 3)
+                    self.assertEqual({row[4] for row in batches if not row[5]&4},{0,1} if mask else {0})
+                    self.assertEqual(sum(row[3]//3 for row in batches if row[4]==1),10 if mask else 0)
+                    sheets=[]
+                    for i in ((0,2,3) if mask else (0,1,2)):
+                        w,height,flags,layout,clut,pixels=struct.unpack_from('<4H2I',bank,h[13]+i*16)
+                        self.assertEqual((w,height,flags,layout),(256,256,int(name in ('poison_chase','mask_chase')),0))
+                        sheets.append(hashlib.sha256(bank[clut:pixels+w*height]).digest())
+                    self.assertEqual(len(set(sheets)),3)
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_bantam_far_window_preserves_existing_models(self):

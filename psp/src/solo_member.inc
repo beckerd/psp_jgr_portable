@@ -121,25 +121,18 @@ static void solo_tick(Gang *g,const float *ppos,int police_attack,float (*ground
     if(!(g->flags&0x10100) && g->combat && g->combat->rival_contact)
         g->solo_contact=g->combat->rival_contact(g->combat->context,g,previous);
 }
-void gang_solo_view(Gang *gangs,int count,const float view[16],int fov,float aspect)
+/* These source flags are consumed by AI on the next tick even if the body
+   is culled before submission. Use the same sphere as the draw callback. */
+void gang_solo_view(Gang *gangs,int count,const float view[16],const NpcVisibility *lens)
 {
-    /* 0dfa7c -> 06dd7c / 0c9d50. Source sphere (0,10.342,0), r=10,
-       far clip 400. Adapt the original cone to PSP's wider viewport as NPCs do.
-       Only escaped state 4 uses this draw flag to retire, on its next tick. */
-    NpcVisibility v=npc_visibility_params(fov,heli_sin);npc_visibility_aspect(&v,aspect);
     for(int i=0;i<count;i++){
         Gang *g=gangs+i;if(!g->active || (g->mode!=1 && g->mode!=6 && g->mode!=5 && g->mode!=7))continue;
+        GangViewGate gate=gang_view_gate(g);
         int rocket=g->mode==7;
         for(int member=0;member<(rocket?g->nmem:1);member++) {
-            GangMember *m=g->m+member;float root[16];gang_member_matrix(g,m,root);float p[3];
-            for(int k=0;k<3;k++)p[k]=root[k*4+1]*(rocket?8.682700157f:10.3420000076f)+root[k*4+2]*(rocket?-.4147999883f:0.f)+root[k*4+3];
-            float x=(view[0]*p[0]+view[1]*p[1]+view[2]*p[2]+view[3])*v.x_scale;
-            float y=view[4]*p[0]+view[5]*p[1]+view[6]*p[2]+view[7];
-            float z=-(view[8]*p[0]+view[9]*p[1]+view[10]*p[2]+view[11]);
-            /* 09c2d0: Sniper 400/500; 099ed4: Rocket 150/300/700.
-               Keep the draw flag live even when hidden so retirement works. */
-            float radius=rocket?9.f:10.f,far=rocket?700.f:g->mode==1?400.f:500.f;
-            int visible=z>=-radius && z<=far && (sqrtf(x*x+y*y)-z*v.cone_tan)*v.cone_inverse_cos<=radius;
+            GangMember *m=g->m+member;float root[16],depth;
+            gang_member_matrix(g,m,root);
+            int visible=npc_sphere_depth(lens,view,root,gate.centre,gate.radius,&depth) && depth<=gate.far;
             if(rocket){if(visible)m->flags&=~0x200000;else m->flags|=0x200000;}
             else {if(visible)g->flags&=~0x10000;else g->flags|=0x10000;}
         }

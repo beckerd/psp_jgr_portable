@@ -14,17 +14,24 @@
 int chars_share_motions(Chars *c,const Chars *owner,int model)
 {
     if(!c || !owner || !c->h || !owner->h || c==owner || owner->motion_owner ||
-       c->h->n_chars!=1 || c->h->n_motions || (unsigned)model>=owner->h->n_chars)return -1;
-    JgcChar *a=c->chars;const JgcChar *b=owner->chars+model;
-    if(a->nbones!=b->nbones || !b->nmotions || b->motion0>owner->h->n_motions ||
-       b->nmotions>owner->h->n_motions-b->motion0)return -2;
-    for(unsigned i=0;i<a->nbones;i++) {
-        int pa=c->bones[a->bone0+i].parent,pb=owner->bones[b->bone0+i].parent;
-        if(pa>=0)pa-=(int)a->bone0;
-        if(pb>=0)pb-=(int)b->bone0;
-        if(pa!=pb)return -3;
+       !c->h->n_chars || c->h->n_motions || (unsigned)model>=owner->h->n_chars)return -1;
+    const JgcChar *b=owner->chars+model;
+    if(!b->nmotions || b->motion0>owner->h->n_motions || b->nmotions>owner->h->n_motions-b->motion0)return -2;
+    for(unsigned ci=0;ci<c->h->n_chars;ci++) {
+        const JgcChar *a=c->chars+ci;
+        if(a->nbones!=b->nbones)return -2;
+        for(unsigned i=0;i<a->nbones;i++) {
+            int pa=c->bones[a->bone0+i].parent,pb=owner->bones[b->bone0+i].parent;
+            if(pa>=0)pa-=(int)a->bone0;
+            if(pb>=0)pb-=(int)b->bone0;
+            if(pa!=pb)return -3;
+        }
     }
-    a->motion0=b->motion0;a->nmotions=b->nmotions;c->motions=owner->motions;c->motion_owner=owner;return 0;
+    for(unsigned ci=0;ci<c->h->n_chars;ci++) {
+        c->chars[ci].motion0=b->motion0;
+        c->chars[ci].nmotions=b->nmotions;
+    }
+    c->motions=owner->motions;c->motion_owner=owner;return 0;
 }
 
 static float (*pose_sine)(int);

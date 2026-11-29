@@ -22,8 +22,8 @@ typedef struct {
    The landing probe is required only when state 16 clock[0] >= 56. */
 HeliDestructionEvents heli_destruction_tick(HeliDestruction *,int landed);
 typedef struct { int part,motion;float frame,material; } HeliWreckDraw;
-/* 0a6710/67f4/6894 draw selection. Parts 0/1 are wreck body passes;
-   parts 2..9 are original paired effect trees, not particle substitutes.
+/* 0a6710/67f4/6894 draw selection. Parts 0/1 are near/far alternatives;
+   parts 2..9 are original paired effect trees.
    material is the source additive ALPHA term, not a clamped clock. */
-int heli_wreck_draws(const HeliDestruction *,const unsigned effect_frames[8],HeliWreckDraw out[8]);
+int heli_wreck_draws(const HeliDestruction *,int view_class,const unsigned effect_frames[8],HeliWreckDraw out[8]);
 #endif

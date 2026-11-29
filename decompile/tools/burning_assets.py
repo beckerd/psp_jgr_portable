@@ -30,6 +30,8 @@ def export(out):
     # eight images survive conversion; runtime remaps them without cloning.
     for mesh in range(8):
         add(f'fire{mesh}',17,e.u(0x8c1b6070+mesh*4),0,e.u(0x8c1b606c),mesh)
+    for i in range(2):
+        add(f'kairiki_low{i}',11,e.u(0x8c1b5de4+i*8),e.u(0x8c1b5e5c+i*4),e.u(0x8c1b5df0))
     subprocess.run(args,cwd=ROOT/'decompile',check=True)
     return dict(sources=[fingerprint(afs_file('ENEMY',i)) for i in (10,11,16,17)],models=rows)
 

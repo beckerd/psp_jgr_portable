@@ -275,6 +275,36 @@ static int xz_in_tri(float px, float pz, const float *a, const float *b, const f
     return (s0 <= 0 && s1 <= 0 && s2 <= 0) || (s0 >= 0 && s1 >= 0 && s2 >= 0);
 }
 int gang_force_activate;   /* debug: `gangtest` file */
+/* 06dbbc compares distance and the angle to the published camera direction.
+   Within 100 units it widens the allowed angle continuously. The release is
+   latched on the first tick that every member's spawn point is out of view. */
+static int gang_release_spawn(Gang *g)
+{
+    if(!(g->flags&0x100))return 1;
+    const GangCombat *combat=g->combat;
+    if(combat && combat->spawn_fov && !gang_force_activate) {
+        if(combat->spawn_fov<0)return 0; /* First gameplay view is pending. */
+        const float *view=combat->spawn_view;
+        float far=gang_view_gate(g).far;
+        int count=g->mode==0 ? g->nmem:1;
+        for(int i=0;i<count;i++) {
+            const float *pos=g->mode==0 ? g->m[i].pos:g->pos;
+            float x=view[0]*pos[0]+view[1]*pos[1]+view[2]*pos[2]+view[3];
+            float y=view[4]*pos[0]+view[5]*pos[1]+view[6]*pos[2]+view[7];
+            float depth=-(view[8]*pos[0]+view[9]*pos[1]+view[10]*pos[2]+view[11]);
+            float distance2=x*x+y*y+depth*depth;
+            if(distance2>far*far || depth<0.f)continue;
+            if(distance2==0.f)return 0;
+            float distance=sqrtf(distance2);
+            float scale=1.1f+(distance<100.f ? (1.f-distance*.01f)*.5f:0.f);
+            int half=(int)(combat->spawn_fov*scale*.5f);
+            if(half>=16384 || depth>=distance*heli_cos(half))return 0;
+        }
+    }
+    g->flags&=~0x100;
+    if(g->mode==0)for(int i=0;i<g->nmem;i++)g->m[i].flags&=~0x100;
+    return 1;
+}
 static int gang_trigger_geometry(const Gang *g, const float *ppos)
 {
     if (gang_force_activate) return 1;
@@ -521,7 +551,7 @@ void gang_spawn_patrol(Gang *g, int kind, const float (*wp)[3], int nwp, float y
     g->nwp = nwp > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nwp; for (int i = 0; i < g->nwp; i++) memcpy(g->wp[i], wp[i], 12);
     memcpy(g->lastnode,wp[0],12);
     memcpy(g->pos, wp[0], 12); g->dir[0] = sinf(yaw); g->dir[2] = cosf(yaw); g->nmem = 1; memcpy(g->m[0].pos, wp[0], 12); g->m[0].yaw = yaw; g->m[0].motion = -1;
-    g->par = PAR_ONISHIMA; g->state = 0; g->unit_state = 9; g->log_state = -1;
+    g->par = PAR_ONISHIMA; g->state = 0; g->flags = 0x101; g->unit_state = 9; g->log_state = -1;
     g->m[0].anim=15;g->m[0].overlay=-1;g->m[0].chief.old_state=-1;g->m[0].chief.old_motion=-1;
 }
 static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, int police_attack, float (*ground)(void *, float, float, float), void *gctx)
@@ -537,8 +567,9 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
         g->flags = 0x101; g->speed = 0.f; g->cnt = g->timer = 0;
         g->wpi = g->nwp > 1 ? 1 : 0; memcpy(g->target, g->wp[g->wpi], 12);
         patrol_anim(g, 9); g->state = 1; break;
-    case 1:   /* FUN_8c086110: the PSP ground query has already settled the actor */
-        g->flags &= ~0x101; patrol_anim(g, 0); g->state = 2; break;
+    case 1:   /* FUN_8c086110 */
+        if(!gang_release_spawn(g))break;
+        g->flags &= ~1; patrol_anim(g, 0); g->state = 2; break;
     case 2: { /* FUN_8c08618c / FUN_8c06e36c */
         g->timer=0;
         if((g->flags&0x100000) && !graphs_pick(G,area,ppos)){decelerate(g);break;}
@@ -683,7 +714,7 @@ void gang_spawn_taban(Gang *g, const float *pos, float yaw, const GGraph *graph,
     g->trig = trig; if (quad) memcpy(g->quad, quad, 32); g->graph = graph;
     memcpy(g->pos, pos, 12); memcpy(g->lastnode, pos, 12); g->dir[0] = sinf(yaw); g->dir[2] = cosf(yaw);
     g->nmem = 1; memcpy(g->m[0].pos, pos, 12); g->m[0].yaw = yaw; g->m[0].motion = -1;
-    g->state = 0; g->unit_state = 5; g->log_state = -1;g->m[0].chief.old_state=-1;
+    g->state = 0; g->flags = 0x101; g->unit_state = 5; g->log_state = -1;g->m[0].chief.old_state=-1;
 }
 
 /* 0fa744's direct pursuit is distinct from the generic formation mover.
@@ -747,7 +778,7 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
         memset(&g->taban,0,sizeof g->taban);
         taban_anim(g, 5); g->state = 1; break;
     case 1:   /* FUN_8c0f9a84: settle/visibility, then the authored trigger */
-        g->flags &= ~0x100;
+        if(!gang_release_spawn(g))break;
         if (gang_triggered(g, ppos)) { g->flags &= ~1; taban_anim(g, 4); g->state = 2; }
         break;
     case 2:   /* FUN_8c0f9b48: entry motion 4 returns itself to motion 0 */
@@ -1930,7 +1961,16 @@ int gang_take_legacy_tag(Gang *g)
     if(g->mode!=1 || g->tagged!=1)return 0;
     g->tagged=2;return 1;
 }
-int gang_reports_police(const Gang *g) { return g->active && ((g->mode == 2 || g->mode == 9) ? g->state == 8 : g->mode == 8 ? g->state == 6 : (g->mode >= 3 && g->mode <= 7) ? 0 : g->state == 7); }
+int gang_reports_police(const Gang *g)
+{
+    if(!g->active)return 0;
+    switch(g->mode) {
+    case 0:return g->state==7;  /* mobile squad leader */
+    case 2:case 9:return g->state==8;  /* Onishima / Taban */
+    case 8:return g->state==6;  /* tank */
+    default:return 0;
+    }
+}
 
 /* 0746f4 / 0749c4 ordinary formation-member floor work. Spawn placement
    remains a one-time world query. Thereafter grounded stationary actors do
@@ -2143,8 +2183,8 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if (g->target_player) memcpy(g->target, ppos, 12);
     switch (g->state) {
     case 0: g->target_player = 1; g->flags |= 0x101; g->cnt = 0; g->timer = 0; g->route_brake=par[12]; g->state = 1; break;
-    case 1:   /* FUN_8c071610: members in place, player in range (FUN_8c06e40c: 100 units like the squads) */
-        g->flags &= ~0x100;
+    case 1:   /* FUN_8c071610 */
+        if(!gang_release_spawn(g))break;
         if (gang_triggered(g, ppos) && !police_attack) {
             g->flags &= ~1; g->state = g->type == 7 ? 2 : 3; g->timer = 0;
 
