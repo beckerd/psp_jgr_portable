@@ -79,6 +79,7 @@ typedef struct {
     int queued_root_yaw; /* animation turn after the next movement query was queued */
     PoliceGrips police_grips;int police_grab_damage_clock;
     uint8_t police_knockdown,police_getup_grace; /* +a4 reports state 9 to enemies during remaining immunity */
+    uint8_t start_wait_ticks; /* live countdown entrance, on the actor's 30 Hz clock */
     float police_recovery;
     CarPull car_pull;
     int (*car_pull_query)(void *,const float point[3],CarPullContact *);
@@ -164,6 +165,7 @@ void player_init(Player *p, float x, float y, float z);
 void player_effects_tick(Player *p,const SkateInput *recorded);
 void player_restart_score(Player *p);
 void player_set_character(Player *p, int character_id);
+void player_countdown_begin(Player *p,int camera_track);
 void player_bind_animation(Player *p,const Chars *bank,int model);
 void player_rival_wait(Player *p); /* 027224: logical motion 3 while its controller waits */
 void player_rival_tagged_tick(Player *p);

@@ -4,8 +4,37 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+from ninjalib import swizzle8
+from stage_mips import decode_mip
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+
+def pack_effect_atlas(out, texture):
+    """Keep the shared atlas UVs and pack the original 128-through-1 mip levels."""
+    bank = bytearray(out.read_bytes())
+    header = struct.unpack_from('<4s16I', bank)
+    directory, pixels = header[13], header[16]
+    assert header[6] == 1 and struct.unpack_from('<4H', bank, directory) == (128, 128, 1, 0)
+    length, color, layout, _, width, height = struct.unpack_from('<IBBHHH', texture, 4)
+    assert texture[:4] == b'PVRT' and (color, layout, width, height) == (2, 4, 256, 256)
+    assert len(texture) >= 8 + length
+    del bank[pixels:]
+    struct.pack_into('<4H2I', bank, directory, 128, 128, 1, 0x37, pixels, pixels)
+    for level in range(1, 9):
+        size = width >> level
+        stride = max(size, 8)
+        tile = np.zeros((stride, stride), dtype='<u2')
+        if size == 1:
+            # VQ stores its 1x1 in the bottom-right lane of the first index.
+            index = texture[16 + 256*8]
+            value, = struct.unpack_from('<H', texture, 16 + index*8 + 6)
+            tile[0, 0] = (value & 0xf0f0) | ((value & 15) << 8) | ((value >> 8) & 15)
+        else:
+            rgba = np.asarray(decode_mip(texture, level), dtype=np.uint16) >> 4
+            tile[:size, :size] = rgba[..., 0] | rgba[..., 1] << 4 | rgba[..., 2] << 8 | rgba[..., 3] << 12
+        bank.extend(swizzle8(tile.tobytes(), 2*stride, stride))
+    out.write_bytes(bank)
 
 def bake(out):
     exe = (ROOT/'decompile/extracted/1ST_READ.BIN').read_bytes()
@@ -34,6 +63,9 @@ def bake(out):
     subprocess.run([sys.executable, 'tools/jgc_convert.py', str(out),
         '--nolight=1', '--source-material=1', '--source-environment=1', *rows],
         cwd=ROOT/'decompile', check=True)
+    gbix = u(lists[texlist])
+    pvr = gbix + 8 + u(gbix + 4)
+    pack_effect_atlas(out, txr[pvr:pvr + 8 + u(pvr + 4)])
 
 if __name__ == '__main__':
     bake(ROOT/'psp/healthpickups.jgc')

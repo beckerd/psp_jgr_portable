@@ -159,6 +159,56 @@ static void root_checks(Chars *c)
     for(unsigned i=0;i<PICKUP_LOCAL_SLOTS;i++)assert(pickup_locals[i].bank!=c);
     puts("pickups: 96 spinning/scaled/mirrored root sets, staggered/wrapped phases, exact geometry/state");
 }
+static void soul_checks(Chars *c)
+{
+    /* First three are on screen (one on the edge). The others are past a
+       side plane, outside the source task view, or already inactive. */
+    GraffitiSoul rows[]={
+        {.active=1,.position={2,1,20}}, {.active=1,.position={-3,-2,40}},
+        {.active=1,.position={-51,1,60}}, {.active=1,.position={-60,1,62}},
+        {.active=1,.position={2,1,260}}, {.position={2,1,25}}
+    };
+    Graffiti g={.souls=rows,.nsouls=sizeof rows/sizeof *rows};
+    const float planes[6][4]={{1,0,0,50},{-1,0,0,50},{0,1,0,50},
+                               {0,-1,0,50},{0,0,1,100},{0,0,-1,400}};
+    ObjectView view;const float eye[3]={0},forward[3]={0,0,1};
+    object_view_setup(&view,1,eye,forward,1,1);
+    chars_prepare_soul(c);
+    assert(soul_mesh.batch && soul_mesh.radius>=5.9f && soul_mesh.radius<6.3f);
+    unsigned before=0,after=0,samples=0;
+    for(unsigned f=0;f<29;f++) {
+        for(unsigned i=0;i<g.nsouls;i++)rows[i].frame=(f+7*i)%29;
+        uint64_t reference=0;
+        for(int fast=0;fast<=1;fast++) {
+            record_reset();chars_frame_begin();
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+            pickup_test_samples=0;
+#endif
+            if(fast)chars_draw_souls(c,&g,planes,&view);
+            else for(unsigned i=0;i<3;i++) {
+                const float *p=rows[i].position;float root[16];m_ident(root);
+                root[3]=p[0];root[7]=p[1];root[11]=p[2];
+                chars_draw_effect(c,2,root,rows[i].frame,1.f);
+            }
+            assert(draw_calls==3 && draw_triangles==6);
+            if(fast)after+=test_gu_calls;else before+=test_gu_calls;
+#ifdef PICKUP_TEST_COUNT_SAMPLES
+            if(fast)assert(pickup_test_samples==0);else samples+=pickup_test_samples;
+#endif
+            /* Opaque health draws see the same restored GE state. */
+            float root[16];m_ident(root);chars_draw_one_xf(c,0,root,0,0);
+            if(!fast)reference=draw_hash;else assert(reference==draw_hash);
+            chars_frame_end();
+        }
+    }
+    assert(after<before);
+    for(unsigned i=0;i<3;i++)rows[i].active=0;
+    record_reset();chars_draw_souls(c,&g,planes,&view);assert(!test_gu_calls && !draw_calls);
+    forget_packets(c);assert(!soul_mesh.batch && !soul_mesh.bank);
+    chars_prepare_soul(c);assert(soul_mesh.batch);
+    printf("souls: all 29 phases, 3 visible each, exact draw/state; GU=%u->%u, pose samples=%u->0; all culled=0 GU\n",
+           before,after,samples);
+}
 int main(int argc,char **argv)
 {
     Fixture a,b;Chars cans={0},health={0};synthetic(&cans,&a);synthetic(&health,&b);check(&cans,&health);root_checks(&cans);
@@ -167,7 +217,7 @@ int main(int argc,char **argv)
     forget_packets(&cans);forget_lod(&cans);forget_packets(&health);forget_lod(&health);
     if(argc==3) {
         cans=(Chars){0};health=(Chars){0};load(&cans,argv[1]);load(&health,argv[2]);check(&cans,&health);
-        root_checks(&cans);root_checks(&health);
+        root_checks(&cans);root_checks(&health);soul_checks(&health);
         forget_packets(&cans);forget_lod(&cans);forget_packets(&health);forget_lod(&health);free(cans.base);free(health.base);
     }
     puts("pickup batching checks passed");return 0;

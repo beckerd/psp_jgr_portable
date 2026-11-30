@@ -359,16 +359,22 @@ static int command(Scene *s,const uint32_t *w)
     case 0x38:
         if(!object)return 0;
         object->transform.active=0;object->voice=-1;break;
-    case 0x39:init_actor(&s->player,-1);s->player_mouth_mode=2;s->player_mouth_frame=0;break;
+    case 0x39:
+        init_actor(&s->player,-1);s->player_mouth_mode=2;s->player_mouth_frame=0;
+        s->player_grind_sparks=0;s->player_spark_frame=-1;break;
     case 0x3a:
         if(!s->player.active)return 0;
         s->player.track=0;s->player.track_frame=0;s->player.frame=0;
         for(int j=0;j<3;j++)s->player.pos[j]=(int32_t)w[j+1];
         s->player.old_motion=s->player.motion;s->player.old_frame=0;
         s->player.old_raw_motion=s->player.raw_motion;s->player.raw_motion=0;s->player.variant=0;
-        s->player.mode=1;s->player.motion=scene_clip(112);break; /* 0cd49c */
+        s->player.mode=1;s->player.motion=scene_clip(112);s->player_grind_sparks=0;break; /* 0cd49c */
     case 0x3b:if(!scene_range(s,w[1],12))return 0;s->player.track=w[1];s->player.track_frame=0;break;
-    case 0x3c:case 0x3e:if(scene_clip(a)<0)return 0;skater_motion(&s->player,a,code==0x3c ? 2:1,(float)b);break;
+    case 0x3c:case 0x3e:
+        if(scene_clip(a)<0)return 0;
+        skater_motion(&s->player,a,code==0x3c ? 2:1,(float)b);
+        /* 0ce26c selects effect slot 7 from the script reference at +b4. */
+        s->player_grind_sparks=a>=97 && a<=111;break;
     case 0x3d:case 0x3f:
         if(!s->player.active || !scene_range(s,w[1],8))return 0;
         raw_skater_motion(&s->player,w[1],b!=0,code==0x3d?2:1,(int32_t)w[3]);break;
@@ -569,6 +575,11 @@ static void actor_tick(Scene *s,SceneActor *a,int player)
         float last=(float)scene_word(s,a->track+4)-1.f;
         if(a->track_frame>last){a->track_frame=player?0:last;a->track=0;}}
     if(player) {
+        /* 0cdc86 advances +d4 once its motion has been bound, including
+           the gap between grinds. The 12-key CNK wraps at its end key. */
+        if(s->player_spark_frame>=0){
+            if(++s->player_spark_frame==11)s->player_spark_frame=0;
+        }else if(s->player_grind_sparks)s->player_spark_frame=0;
         mouth_tick(s->character,&s->player_mouth_mode,&s->player_mouth_frame);
         a->frame+=1.f;float last=(a->raw_motion ? scene_word(s,a->raw_motion)>>16:scene_frames(s->character,a->motion))-1.f;
         switch(a->mode){case 0:a->mode=1;break;

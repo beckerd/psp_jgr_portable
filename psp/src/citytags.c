@@ -1,6 +1,7 @@
 #include "gfx.h"
 #include "citytags.h"
 #include "asset_progress.h"
+#include "graffiti_library.h"
 #include <pspkernel.h>
 #include <math.h>
 #include <malloc.h>
@@ -84,13 +85,8 @@ int citytags_load(CityTags *out,const Graffiti *g,unsigned stage,const unsigned 
     snprintf(path,sizeof path,"walltags%u.bin",stage);tags.image=cw_read(path,&size);
     if(citytags_bind(&tags,tags.image,size,g,stage))goto bad;
     for(unsigned i=0;i<3;i++) {
-        unsigned count=i==2 ? 256*128:(128u<<i)*128;
-        if(selected[i]>=34)goto bad;snprintf(path,sizeof path,"grf/%c%02u.bin","sml"[i],selected[i]);
-        unsigned short *p=cw_read(path,&size);
-        if(!p || size!=count*2){free(p);goto bad;}
-        tags.art[i]=p;
-        for(unsigned j=0;j<count;j++){unsigned c=p[j];p[j]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);if(!(j&4095))asset_progress();}
-        sceKernelDcacheWritebackRange(p,count*2);
+        tags.art[i]=graffiti_art_load(i,selected[i]);
+        if(!tags.art[i])goto bad;
     }
     if(citytags_select_mask(&tags,0))goto bad;
     /* Test builds can keep the previous per-frame path for exact A/B runs. */

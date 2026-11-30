@@ -77,6 +77,9 @@ int check_peds(const char *path){
 }
 int check_font(const char *path){return font_real_load(path);}
 int check_wide_font(const char *path){return font_real_load_wide(path);}
+int check_cached_caption_symbols(const unsigned char *rows){
+    return g_symbol_row_ready && !memcmp(g_font+(FONT_SYMBOL_CACHE_Y-1)*256,rows,26*256);
+}
 unsigned trace_font(const char *text,float *vertices){
     font_count=0;gu_used=0;font_real_draw_xy(7,13,.75f,.625f,0xffffffff,text);
     memcpy(vertices,font_vertices,font_count*sizeof(float));return font_count;
@@ -160,6 +163,31 @@ int check_visibility(const char *path){
             self.assertEqual(b[0]-a[0],cw*.75)
             self.assertEqual(b[1]-a[1],24*.625)
 
+    def test_movie_punctuation_after_gameplay_font_release(self):
+        palette=bytes(range(64))
+        wide=bytes((i*7+i//256)%251 for i in range(512*256))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'fontmain.bin').write_bytes(struct.pack('<4s5I',b'FNT2',512,512,12,24,42)+palette+bytes(len(wide)))
+            (p/'fontwide.bin').write_bytes(struct.pack('<4s5I',b'FNT2',512,512,24,24,21)+palette+wide)
+            prev=Path.cwd()
+            try:
+                os.chdir(p)
+                self.assertEqual(self.lib.check_font(b'fontmain.bin'),0)
+                self.assertEqual(self.lib.check_wide_font(b'fontwide.bin'),0)
+                self.lib.font_real_free_wide()
+                self.assertEqual(self.lib.font_real_wide_ready(),0)
+                self.assertTrue(self.lib.check_cached_caption_symbols(wide[23*256:49*256]))
+                vertices=(C.c_float*4096)()
+                marks=bytes.fromhex('8163816581678168')
+                self.assertEqual(self.lib.trace_font(marks,vertices),32)
+                for i,code in enumerate((0x8163,0x8165,0x8167,0x8168)):
+                    x,y,u,v=vertices[i*8:i*8+4]
+                    self.assertEqual((x,y),(7+18*i,13))
+                    self.assertEqual((u*512,v*512),(((code-0x8140)%21)*24,216))
+            finally:
+                os.chdir(prev)
+
     def test_prepared_current_assets(self):
         supplied = os.environ.get('JGR_TEST_ASSETS')
         if not supplied:
@@ -216,12 +244,20 @@ int check_visibility(const char *path){
                         dimensions.append((w,h))
                         self.assertEqual((clut|pixels)&15,0,(path.name,i))
                         if layout and magic.startswith(b'JGC'):
-                            self.assertIn(layout>>4,(1,2,3))
+                            indexed=bool(layout&0x40)
+                            self.assertIn((layout&~0x40)>>4,(1,2,3))
                             self.assertEqual(w,h)
                             self.assertGreaterEqual(w,8)
                             self.assertEqual(layout&15,min(7,w.bit_length()-1))
-                            self.assertEqual(clut,pixels)
-                            size=sum(2*max(8,w>>l)**2 for l in range((layout&15)+1))
+                            widths=[w>>l for l in range((layout&15)+1)]
+                            if indexed:
+                                palette_bytes=pixels-clut
+                                self.assertTrue(0<palette_bytes<=512 and palette_bytes%32==0)
+                                spans.add((clut,pixels))
+                                size=sum(max(16,width)*max(8,width) for width in widths)
+                            else:
+                                self.assertEqual(clut,pixels)
+                                size=sum(2*max(8,width)**2 for width in widths)
                             spans.add((pixels,pixels+size))
                             continue
                         self.assertTrue(w>=16 and h>=8,(path.name,i,w,h))
@@ -233,7 +269,11 @@ int check_visibility(const char *path){
                         previous_end=end
                     self.assertLessEqual(previous_end,path.stat().st_size,path.name)
                 for i,(width,height) in enumerate(dimensions):
-                    limit=512 if path.name in atlases else 256
+                    benten_skyline=path.name in ('movie14.jgc','movie15.jgc') and i==73
+                    if benten_skyline:self.assertEqual((width,height),(512,512))
+                    stage_atlas=path.name=='stage6.jgs' and i==131
+                    if stage_atlas:self.assertEqual((width,height),(512,128))
+                    limit=512 if path.name in atlases or benten_skyline or stage_atlas else 256
                     self.assertFalse((width&(width-1)) or (height&(height-1)),(path.name,i,width,height))
                     self.assertTrue(0<width<=limit and 0<height<=limit,(path.name,i,width,height))
                     checked+=1

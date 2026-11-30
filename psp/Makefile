@@ -91,8 +91,8 @@ install.recipe: ../tools/portable/install_plan.py ../tools/portable/asset_catalo
 	python3 ../tools/portable/install_plan.py --out $@ --report install-coverage.json --replace $(REPLAY_PROFILE_ARGS) $(if $(filter 1,$(INSTALLER_DEVELOPMENT)),--development,)
 runtime-notices.txt: ../LICENSE ../THIRD_PARTY_NOTICES.md crash_handler_license.txt ../tools/portable/notices/Pillow-11.3.0.txt ../tools/portable/notices/FreeBSD-sort.txt ../tools/portable/notices/Flycast-hardware.txt ../tools/portable/notices/Flycast-GPL-2.0.txt ../tools/portable/notices/Newlib-4.5.0.txt ../tools/portable/notices/PSPSDK.txt ../tools/portable/notices/PSPSDK-savedata.txt ../tools/portable/notices/libmecore-2.0.1.txt
 	cat $^ > $@
-portable_helpers.psar: .setup/jgrsetup.prx jgr_me.prx jgr_crash.prx runtime-notices.txt install.recipe ../tools/portable/bundle.py
-	python3 ../tools/portable/bundle.py --me jgr_me.prx --crash jgr_crash.prx --notice runtime-notices.txt --recipe install.recipe --converter .setup/jgrsetup.prx --out $@
+portable_helpers.psar: .setup/jgrsetup.prx jgr_me.prx jgr_crash.prx jgr_jpeg.prx runtime-notices.txt install.recipe ../tools/portable/bundle.py
+	python3 ../tools/portable/bundle.py --me jgr_me.prx --crash jgr_crash.prx --jpeg jgr_jpeg.prx --notice runtime-notices.txt --recipe install.recipe --converter .setup/jgrsetup.prx --out $@
 .PHONY: converter_module_force
 .setup/jgrsetup.prx: converter_module_force src/portable_asset_identity.h src/crash_build.inc
 	python3 ../tools/portable/build_device_setup.py --psp . --module-only
@@ -107,7 +107,10 @@ install.recipe: ../tools/portable/package.py $(REPLAY_PROFILE_INPUTS)
 .PHONY: portable_config_force
 .portable-config: portable_config_force
 	@printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' | cmp -s - $@ || printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' > $@
-all: jgr_me.prx jgr_crash.prx
+all: jgr_me.prx jgr_crash.prx jgr_jpeg.prx
+jgr_jpeg.prx: tools/jpegprx/main.c tools/jpegprx/decoder.c tools/jpegprx/heap.S tools/jpegprx/exports.exp tools/jpegprx/Makefile src/graffiti_jpeg.h src/graffiti_library.h src/graffiti_texture_size.h
+	$(MAKE) -C tools/jpegprx
+	cp tools/jpegprx/jgr_jpeg.prx $@
 jgr_me.prx: tools/meprx/main.c tools/meprx/power.inc tools/meprx/me_stub.S tools/meprx/exports.exp tools/meprx/Makefile src/me_shared.h src/me_protocol.h src/me_handoff.h src/me_work.h src/me_queue.h
 	$(MAKE) -C tools/meprx
 	cp tools/meprx/jgr_me.prx $@

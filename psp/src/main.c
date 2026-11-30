@@ -69,10 +69,13 @@
 #include "pause_wipe.h"
 #include "record_book.h"
 #include "radio_ui.h"
+#include "graffiti_gallery.h"
+#include "graffiti_editor.h"
 #include "player.h"
 #include "player_follow.h"
 #include "result_camera.h"
 #include "graffiti_arrow.h"
+#include "graffiti_soul_draw.h"
 #include "set_collision.h"
 #include "city_collision.h"
 #include "audio.h"
@@ -83,6 +86,7 @@
 #include "stream.h"
 #include "graffiti.h"
 #include "citytags.h"
+#include "graffiti_library.h"
 #include "spray_bubble.h"
 #include "citysky.h"
 #if JGR_GRIND_VIEW_TRIALS
@@ -1066,15 +1070,7 @@ static void cans_draw(const Graffiti *g, Chars *bank, Chars *health, const float
         else if(health->h)chars_draw_pickup(health,1,matrix,0,1);
     }
     chars_pickups_end();
-    if(!health->h)return;
-    for(unsigned i=0;i<g->nsouls;i++) {
-        const GraffitiSoul *s=g->souls+i;
-        const float *p=s->position;
-        if(s->active && object_pickup_visible(objects,p[0],p[1],p[2])) {
-            float xf[16];m_ident(xf);xf[3]=p[0];xf[7]=p[1];xf[11]=p[2];
-            chars_draw_effect(health,2,xf,s->frame,1.f);
-        }
-    }
+    chars_draw_souls(health,g,planes,objects);
 }
 /* Rival paint mist: node 15 of the rival's own draw this frame, and whether
    the rival was drawn at all (a rival off screen sprays off screen). */
@@ -2563,10 +2559,8 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     kogane_house_reset(L->house);
     shibuya_gates_reset(L->gates);city_openings_reset(L->openings);benten_train_reset(L->trains);benten_crane_reset(L->crane);grind_props_reset(L->grind_props);
     street_props_reset(L->street_props);
-    free(L->object_graffiti_texture);L->object_graffiti_texture=NULL;
-    { char p[96];unsigned selected=story[0x3e5];if(selected<34) {
-        snprintf(p,sizeof p,"grf/s%02u.bin",selected);L->object_graffiti_texture=gfo_texture_load(p);
-    } }
+    free(L->object_graffiti_texture);
+    L->object_graffiti_texture=graffiti_art_load(0,story[0x3e5]);
     L->ngangs = 0; { char p[80]; snprintf(p, sizeof p, "set%u_graph.bin", m->set); L->graphs_ok = graphs_load(&L->graphs, p) == 0;
       int len = 0; free(L->groups); snprintf(p, sizeof p, "set%u_groups.bin", m->set); L->groups = read_file(p, &len);  L->groups_len=len;L->ngroups = L->groups && len >= 8 ? (int)grd32(L->groups + 4) : 0; }
     { char p[80]; snprintf(p, sizeof p, "set%u_police.bin", m->set); police_load(&L->police, p); police_reset(&L->police); L->ms.police = police_cb; }
@@ -2709,6 +2703,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
             if(L->health_models.h->n_chars>=3 && L->health_models.chars[2].nmotions)
                 L->soul_motion_frames=L->health_models.motions[L->health_models.chars[2].motion0].nframes;
             if(!L->soul_motion_frames){L->campaign_error=9;runtime_log("CAMPAIGN soul animation unavailable\n");return;}
+            chars_prepare_soul(&L->health_models);
         }
         if(!health_count && !soul_count)chars_free(&L->health_models);
         runtime_log("PICKUP_BANK set=%d paint_health_rows=%d health_rows=%u health_mesh=%d souls=%u\n",set_idx,L->gf.ncans,health_count,L->health_models.h!=NULL,soul_count);
@@ -2723,6 +2718,11 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     memset(&L->pause,0,sizeof L->pause);memset(&L->pause_wipe,0,sizeof L->pause_wipe);L->pause_tick=0;L->pause_edge=0;L->pause_resume_tick=L->pl.logic_tick;
     audio_pause_music(0);
     timer_hud_init(&L->timer_hud,m->kind,0);audio_countdown_voice(-1);
+    player_countdown_begin(&L->pl,L->timer_hud.countdown && !title_stage_load && !ending_stage_load ?
+                           (int)mission_word(&L->ms,0xa0):-1);
+    /* 0501b2 keeps the timer at its initial value until the camera
+       releases the player, two ticks before the first ground input. */
+    if(L->pl.start_wait_ticks)L->ms.start_timer_hold=L->pl.start_wait_ticks-2;
     loading_phase="mission_hud";
     if(L->timer_hud.countdown && audio_load_countdown())printf("HUD countdown voice bank unavailable\n");
     can_hud_play_free(&L->can_hud);can_hud_init(&L->can_hud.counter,0);
@@ -3488,7 +3488,13 @@ int main(int argc,char **argv)
        keeping them in its frame consumed headroom in every nested collision
        and loading callback. Give these owners static storage, like Level. */
     static Chars tlogo;int tlogo_ok=0;static Tex2dSet title_ui;static List2dSet title_lists; /* owned by title entry, including returns */
-    int garage_bgm = 0; static Chars garage, gmark; static Chars radio; int radio_ok = 0, rframe = 0, radio_test_action = 0; RadioUi radio_ui={0}; static char radio_names[52][48]; int radio_names_n = 0; int grftest = 0, gsub = 0, gsubframe = 0; static List2dSet mlists; int mlists_ok = 0; static Tex2dSet mdisp; int mdisp_ok = 0; int gpage = 0, gst = 0, gcur[3] = {0, 0, 0}; static char grf_names[102][24], grf_desc[204][24]; int grf_txt = 0; unsigned short *grf_px = 0; int grf_w = 0, grf_h = 0, grf_loaded = -1; int radiotest = 0, nettest = 0, nframe = 0;
+    int garage_bgm = 0; static Chars garage, gmark; static Chars radio; int radio_ok = 0, rframe = 0, radio_test_action = 0; RadioUi radio_ui={0}; static char radio_names[52][48]; int radio_names_n = 0; int grftest = 0, gsub = 0, gsubframe = 0;
+    static List2dSet mlists;
+    static Tex2dSet mdisp;
+    static GraffitiGallery gallery;
+    GraffitiNavigation graffiti_nav = {0};
+    int mlists_ok = 0, mdisp_ok = 0;
+    int radiotest = 0, nettest = 0, nframe = 0;
     HudNotice garage_notice;hud_notice_init(&garage_notice);float notice_acc=0;int notice_wide_owned=0;
     GarageCast garage_cast={0};GarageSelection garage_selection={0};GarageDeparture garage_departure={0};GarageExit garage_exit={0};int garage_cast_active=0;
     unsigned garage_voice_tick=0;
@@ -3525,6 +3531,14 @@ int main(int argc,char **argv)
 #endif
    /* 0x8c10dd64: marker object slot per entry */
     story_reset(); int new_story=story_load("jgr_story.sav")<0;
+    if (!new_story) {
+        /* A copied campaign can arrive without its separate graffiti files. */
+        char missing[64];
+        for (int size=0;size<3;size++) {
+            unsigned char *id=&story[0x3e5+size];
+            if (*id>=GRAFFITI_BUILTINS && !graffiti_art_available(size,*id,missing)) *id=0;
+        }
+    }
     if(!new_story)save_presentation(0);
     audio_set_mono(story[0x35c]!=0);
     {int error=audio_load_menu();if(logfd>=0){char b[64];int n=snprintf(b,sizeof b,"MENU_AUDIO load_error=%d\n",error);runtime_log_write(logfd,b,n);}}
@@ -4148,7 +4162,13 @@ int main(int argc,char **argv)
         /* Earned-tag handoff fixture: only confirm the ordinary results. */
         if(rivalroutetest==4 && state==1 && L.ms.phase==1 && frames%30==0)pressed|=PSP_CTRL_CROSS;
         /* Read the physical SELECT hold before title/demo input replaces it. */
-        pressed=viewer_select_pressed(&viewer_select_state,pad.Buttons,pressed,sceKernelGetSystemTimeLow());
+        if (state == 17) {
+            /* The editor assigns a short Select tap to Save. Preserve the
+               shared long-hold statistics toggle and physical Start. */
+            pressed &= ~PSP_CTRL_SELECT;
+            if (viewer_select(&viewer_select_state,pad.Buttons,sceKernelGetSystemTimeLow()))
+                pressed |= PSP_CTRL_SELECT;
+        } else pressed=viewer_select_pressed(&viewer_select_state,pad.Buttons,pressed,sceKernelGetSystemTimeLow());
         if(routetest){dt=1.f/60.f;pad.Buttons=pressed=0;pad.Lx=pad.Ly=128;route_tick++;
             if(state==3 && (route_tick==20 || (routetest==9 && gframe==20)))pressed=PSP_CTRL_CROSS;
             if(state==10){if(route_tick==30)pressed=PSP_CTRL_CIRCLE;
@@ -4191,22 +4211,21 @@ int main(int argc,char **argv)
             runtime_log("RADIO_DONE garage=%d stream=%d models=%d\n",state==3,bgm_current(),radio_ok);
             runtime_log_flush();break;
         }
-        if(state!=8 && state!=9) {
+        if(state!=8 && state!=9 && state!=17) {
             if(mdisp_ok){tex2d_free(&mdisp);mdisp_ok=0;}
             if(mlists_ok){list2d_free(&mlists);mlists_ok=0;}
-            if(grf_px){gfx_wait_idle();free(grf_px);grf_px=NULL;grf_loaded=-1;}
         }
         if(routetest==18) {
             if(state==3 && gframe>=2) {
                 if(route_action<0){gcursor=0;pressed=PSP_CTRL_CROSS;route_action=0;}
-                else if(route_action==2){runtime_log("MENU_RETURN gallery models=%d textures=%d preview=%d\n",mlists_ok,mdisp_ok,grf_px!=NULL);gcursor=5;pressed=PSP_CTRL_CROSS;route_action=3;}
+                else if(route_action==2){runtime_log("MENU_RETURN gallery models=%d textures=%d preview=%d\n",mlists_ok,mdisp_ok,gallery.preview[0].px!=NULL);gcursor=5;pressed=PSP_CTRL_CROSS;route_action=3;}
                 else if(route_action==4){runtime_log("MENU_RETURN radio models=%d\n",radio_ok);gcursor=route_stage>=5 ? 1:2;pressed=PSP_CTRL_CROSS;route_action=5;}
             }
             if(state==8 && gsubframe>=30){
                 if(route_action==0){pressed=PSP_CTRL_CROSS;route_action=1;}
                 else if(route_action==2)pressed=PSP_CTRL_CIRCLE;
             }
-            if(state==9 && gsubframe>=60 && route_action==1){dump_shot("shot_menu_gallery.raw");runtime_log("MENU_ENTER gallery models=%d textures=%d preview=%d\n",mlists_ok,mdisp_ok,grf_px!=NULL);pressed=PSP_CTRL_CIRCLE;route_action=2;}
+            if(state==9 && gsubframe>=60 && route_action==1){dump_shot("shot_menu_gallery.raw");runtime_log("MENU_ENTER gallery models=%d textures=%d preview=%d\n",mlists_ok,mdisp_ok,gallery.preview[0].px!=NULL);pressed=PSP_CTRL_CIRCLE;route_action=2;}
             if(state==6 && radio_ui.phase==RADIO_IDLE && route_action==3){dump_shot("shot_menu_radio.raw");runtime_log("MENU_ENTER radio models=%d\n",radio_ok);pressed=PSP_CTRL_CIRCLE;route_action=4;}
             if(route_action==5 && state==4 && sframe>=20){sentry=route_stage==2 ? 4:route_stage==3 ? 8:0;pressed=PSP_CTRL_CROSS;}
             if(route_action==5 && state==5 && cframe%60==30)pressed=PSP_CTRL_CROSS;
@@ -4577,7 +4596,14 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if ((pressed & PSP_CTRL_RIGHT) && garage_cast.camera_mode==1) { gcursor=garage_cast_menu_next(story,gcursor,1);garage_cast_select(&garage_cast,story,gcursor,1); }
             if ((pressed & PSP_CTRL_LEFT) && garage_cast.camera_mode==1) { gcursor=garage_cast_menu_next(story,gcursor,-1);garage_cast_select(&garage_cast,story,gcursor,-1); }
             /* A: item -> mode table 0x8c10dc68 {6,9,2,5,7,11,8}; modes 2/3 select the Tokyo-to/Grind City street map */
-            if (((pressed & PSP_CTRL_CROSS) && gcursor == 0) || (grftest && gframe == 150)) { gsub = 0; gsubframe = 0; if (!mlists_ok) mlists_ok = list2d_load(&mlists, "markedit_lists.bin") == 0; if (!mdisp_ok) mdisp_ok = tex2d_load(&mdisp, "markedit_disp.bin") == 0; state = 8; continue; }   /* GRAFFITI (mode 6, task 0x223 FUN_8c04a5b0) */
+            if (((pressed & PSP_CTRL_CROSS) && gcursor == 0) || (grftest && gframe == 150)) {
+                gsub = gsubframe = 0;
+                graffiti_nav = (GraffitiNavigation){0};
+                if (!mlists_ok) mlists_ok = list2d_load(&mlists, "markedit_lists.bin") == 0;
+                if (!mdisp_ok) mdisp_ok = tex2d_load(&mdisp, "markedit_disp.bin") == 0;
+                state = 8;
+                continue;
+            }
             if (((pressed & PSP_CTRL_CROSS) && gcursor == 4) || (nettest && gframe == 150)) { nframe = 0; state = 7; continue; }   /* INTERNET (mode 7, task 0x22b FUN_8c0e0b70): offline path (+0x90) shows the SegaNet notice */
             if((pressed&PSP_CTRL_CROSS) && gcursor==6){record_book_init(&book);book_child_done=book_axis=0;state=12;continue;}
             if (((pressed & PSP_CTRL_CROSS) && gcursor == 5) || (radiotest && gframe == 150)) {   /* RADIO (mode 11): 0fe744 starts a fresh selection at song zero. */
@@ -4675,76 +4701,58 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if (garagetest && gframe == 360) break;
             continue;
         }
-        if (state == 9) {   /* GRAFFITI gallery (task 0x229: FUN_8c09e050 page select / FUN_8c09e15c grid, draw FUN_8c09eb14) */
-            extern unsigned char story[0x400];
-            int *cur = &gcur[gpage]; int total = 34;   /* built-in slots 0..0x21 per page; VMU custom designs (+0x8c/+0x100/+0x10c) do not exist on the PSP */
-            if (grftest && gsubframe == 30) for (int i = 0; i < 10; i++) story[0x37a + i] = 1;   /* debug: unlock the first row (the DC save init sets the real defaults) */
-            if (gst == 0) {   /* FUN_8c09e050: up/down (pad 0x10/0x20) pick the size page 0 S / 1 L / 2 XL; A -> grid; B -> top menu; Start -> garage */
-                if (!(pressed & PSP_CTRL_UP) && (pressed & PSP_CTRL_DOWN) && gpage < 2) gpage++;
-                else if ((pressed & PSP_CTRL_UP) && gpage > 0) gpage--;
-                if (pressed & PSP_CTRL_CROSS) gst = 1;
-                else if (pressed & PSP_CTRL_CIRCLE) { state = 8; continue; }
-                else if (pressed & PSP_CTRL_START) { state = 3; continue; }
-                if (grftest && gsubframe == 60) gst = 1;
-            } else {   /* FUN_8c09e15c: left/right +-1, up/down +-10 within the page; A selects an unlocked design (save byte 0x3e5+page); B -> page select; Start -> garage */
-                if (pressed & PSP_CTRL_LEFT) { if (*cur > 0) (*cur)--; }
-                else if (pressed & PSP_CTRL_RIGHT) { if (*cur < total - 1) (*cur)++; }
-                else if (pressed & PSP_CTRL_UP) { if (*cur >= 10) *cur -= 10; }
-                else if (pressed & PSP_CTRL_DOWN) { if (*cur + 10 < total) *cur += 10; }
-                else if (pressed & PSP_CTRL_CROSS) { if (story[0x37a + gpage * 0x22 + *cur] == 1) story[0x3e5 + gpage] = (unsigned char)*cur; }   /* FUN_8c09e718 + the store at 0x8c09e2xx */
-                else if (pressed & PSP_CTRL_CIRCLE) gst = 0;
-                else if (pressed & PSP_CTRL_START) { state = 3; continue; }
-                if (grftest && gsubframe == 90) *cur = 2;
+        if (state == 17) {
+            int exit = graffiti_editor_step(pressed, pad.Buttons, pad.Lx, pad.Ly);
+            if (exit) {
+                graffiti_editor_end();
+                state = exit == 2 ? 3 : 8;
+                gsubframe = 0;
+                continue;
             }
-            int sel = gpage * 34 + *cur;
-            if (grf_loaded != sel) {gfx_wait_idle();   /* FUN_8c095798(kind, idx): U_GRF kind 2/1/0 = grfs/grfm/grfl (128x128 / 256x128 / 512x128 ARGB4444). */
-                char fn[32]; snprintf(fn, sizeof fn, "grf/%c%02d.bin", "sml"[gpage], *cur); FILE *f = fopen(fn, "rb");
-                if (f) { fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET); if (!grf_px) grf_px = memalign(16, 256 * 128 * 2);
-                    /* Only the large art width is capped. Keep its source 4:1 display proportions. */
-                    grf_w=gpage==2 ? 256:128<<gpage;grf_h=128;
-                    if(grf_px && len==grf_w*grf_h*2 && fread(grf_px,1,len,f)==(unsigned)len) {
-                        /* Same 095380 ARGB4444 upload as the wall, not RGB565. */
-                        for(int j=0;j<grf_w*grf_h;j++){unsigned c=grf_px[j];grf_px[j]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);}
-                        sceKernelDcacheWritebackAll();grf_loaded=sel;
-                    }else grf_loaded=-2;
-                    fclose(f); }
-                else grf_loaded = -2;
-            }
-            gfx_begin(); gfx_clear(GCOLOR(0, 0, 0, 255)); gfx_mode2d();
-            if (mlists_ok && mdisp_ok) {
-                list2d_draw(&mlists, 0x104 / 4, &mdisp, 0.f, 0.f);                       /* z -10 background */
-                list2d_draw(&mlists, 0x114 / 4, &mdisp, 0.f, 0.f);                       /* -9 the 3 size tabs */
-                list2d_draw(&mlists, 0x118 / 4, &mdisp, 0.f, 37.f * (float)gpage);       /* -8 green tab at page*37 */
-                list2d_draw(&mlists, 0x130 / 4, &mdisp, 0.f, 0.f);                       /* -7 labels */
-                list2d_draw(&mlists, (0x108 + 4 * gpage) / 4, &mdisp, 0.f, 0.f);         /* -5 page panel */
-                for (int i = 0; i < 34; i++) if (story[0x37a + gpage * 0x22 + i]) list2d_draw(&mlists, 0x12c / 4, &mdisp, 26.f * (i % 10), 26.f * (i / 10));   /* -4 unlocked boxes, 10 per row, 26 px pitch */
-                if (gst == 1) list2d_draw(&mlists, 0x120 / 4, &mdisp, 26.f * (*cur % 10), 26.f * (*cur / 10));   /* cursor box (yellow) */
-                if (story[0x37a + gpage * 0x22 + *cur] && grf_txt) {   /* FUN_8c0c0d54: name centred at DC x 0x1d0, y 0x30; description lines at y 0x4c / 0x4c+.. in black */
-                    font_real_draw_center(464.f * 0.75f, 48.f * (272.f / 480.f), 0.75f, 0xff000000u, grf_names[sel]);
-                    font_real_draw_center(464.f * 0.75f, 76.f * (272.f / 480.f), 0.75f, 0xff000000u, grf_desc[sel * 2]);
-                    font_real_draw_center(464.f * 0.75f, 96.f * (272.f / 480.f), 0.75f, 0xff000000u, grf_desc[sel * 2 + 1]);
-                }
-                if (grf_loaded == sel && grf_px && story[0x37a + gpage * 0x22 + *cur]) {   /* preview: the DC draws the art on a 3D wall (FUN_8c02f394, stick-rotated); flat quad here, placement approximated */
-                    float w = gpage == 2 ? 270.f : gpage == 1 ? 220.f : 130.f, h = gpage == 2 ? w * .25f : w * grf_h / grf_w, x = 465.f - w / 2, y = 318.f - h / 2;
-                    const float SX = 480.f / 640.f, SY = 272.f / 480.f; typedef struct { float u, v; unsigned color; float x, y, z; } GV; GV *v = (GV *)sceGuGetMemory(2 * sizeof(GV));
-                    v[0].u = 0; v[0].v = 0; v[0].color = 0xffffffffu; v[0].x = x * SX; v[0].y = y * SY; v[0].z = 0;
-                    v[1].u = grf_w; v[1].v = grf_h; v[1].color = 0xffffffffu; v[1].x = (x + w) * SX; v[1].y = (y + h) * SY; v[1].z = 0;
-                    sceGuEnable(GU_TEXTURE_2D); sceGuTexMode(GU_PSM_4444, 0, 0, 0); sceGuTexImage(0, grf_w, grf_h, grf_w, grf_px); sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR);
-                    ge_submit_aux(GU_SPRITES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 2, 0, v); sceGuDisable(GU_TEXTURE_2D);
-                }
-            }
-            gfx_end(); frames++; gsubframe++; if (grftest && gsubframe == 200) dump_shot("shot_gallery.raw"); if (grftest && gsubframe == 260) { state = 3; } continue;
+            gfx_begin(); gfx_clear(GCOLOR(0,0,0,255)); gfx_mode2d();
+            graffiti_editor_draw(&mlists, &mdisp);
+            gfx_end(); frames++;
+            continue;
         }
-        if (state == 8) {   /* GRAFFITI top menu (task 0x223 mode 0: FUN_8c04b08c input, FUN_8c04b2c4 draw): 2 items, right/left (pad 0x80/0x40) move, A = 0 gallery / 1 editor, B or Start = back (FUN_8c04a5f4(7)) */
-            if (!(pressed & PSP_CTRL_LEFT) && (pressed & PSP_CTRL_RIGHT) && gsub < 1) gsub++;
-            else if ((pressed & PSP_CTRL_LEFT) && gsub > 0) gsub--;
-            if (!(pressed & PSP_CTRL_CROSS) && (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_START))) { state = 3; continue; }
-            if (((pressed & PSP_CTRL_CROSS) && gsub == 0) || (grftest && gsubframe == 260)) {   /* FUN_8c04aad8 -> mode 1: gallery task 0x229 (FUN_8c09dd64 init: cursors from save bytes 0x3e5..0x3e7, VMU scan skipped on the PSP) */
-                extern unsigned char story[0x400]; gpage = 0; gst = 0; for (int i = 0; i < 3; i++) gcur[i] = story[0x3e5 + i] < 34 ? story[0x3e5 + i] : 0;
-                if (!grf_txt) { FILE *f = fopen("grf_names.txt", "r"); if (f) { for (int i = 0; i < 102 && fgets(grf_names[i], 24, f); i++) grf_names[i][strcspn(grf_names[i], "\r\n")] = 0; fclose(f); }
-                    f = fopen("grf_desc.txt", "r"); if (f) { for (int i = 0; i < 204 && fgets(grf_desc[i], 24, f); i++) grf_desc[i][strcspn(grf_desc[i], "\r\n")] = 0; fclose(f); } grf_txt = 1; }
-                gsubframe = 0; state = 9; continue; }
-            /* A on item 1: editor (FUN_8c04aae4 -> pixel editor FUN_8c08e930) — not ported yet */
+        if (state == 9) {
+            unsigned buttons = graffiti_menu_directions(&graffiti_nav, pressed, pad.Buttons,
+                                                        pad.Lx, pad.Ly, dt, gallery.grid);
+            if (grftest && gsubframe == 30)
+                for (int i = 0; i < 10; i++) story[0x37a+i] = 1;
+            if (grftest && gsubframe == 60) buttons |= PSP_CTRL_CROSS;
+            if (grftest && gsubframe == 90) gallery.cursor[gallery.page] = 2;
+            int exit = graffiti_gallery_step(&gallery, buttons, story);
+            if (exit || (grftest && gsubframe == 260)) {
+                graffiti_gallery_close(&gallery);
+                state = exit == 1 ? 8 : 3;
+                continue;
+            }
+            gfx_begin(); gfx_clear(GCOLOR(0,0,0,255)); gfx_mode2d();
+            graffiti_gallery_draw(&gallery, story, &mlists, &mdisp);
+            gfx_end(); frames++; gsubframe++;
+            if (grftest && gsubframe == 200) dump_shot("shot_gallery.raw");
+            continue;
+        }
+        if (state == 8) {   /* 04b08c: choose the gallery or editor */
+            unsigned buttons = graffiti_menu_directions(&graffiti_nav, pressed, pad.Buttons,
+                                                        pad.Lx, pad.Ly, dt, 0);
+            int previous = gsub;
+            if (buttons & PSP_CTRL_LEFT) gsub = 0;
+            else if (buttons & PSP_CTRL_RIGHT) gsub = 1;
+            if (previous != gsub) audio_menu_sound(0);
+            if ((buttons & PSP_CTRL_CROSS) || (grftest && gsubframe == 260)) {
+                if (mlists_ok && mdisp_ok) {
+                    audio_menu_sound(1);
+                    if (gsub) { graffiti_editor_begin(); state = 17; }
+                    else { graffiti_gallery_open(&gallery, story); state = 9; }
+                    gsubframe = 0;
+                    continue;
+                }
+            } else if (buttons & (PSP_CTRL_CIRCLE|PSP_CTRL_START)) {
+                audio_menu_sound(3);
+                state = 3;
+                continue;
+            }
             gfx_begin(); gfx_clear(GCOLOR(0, 0, 0, 255)); gfx_mode2d();
             if (mlists_ok && mdisp_ok) {   /* markeditdat lists (bank @0x8c900000 words 0x59..0x5e) over texlist 0x8c1b4a88 = MARKEDIT#0 edittxr (6 x 512^2) while this screen is up, back-to-front by the DC z: 0x164 -10, 0x168 -9, highlight -8, 0x174 -7, 0x178 -5 */
                 list2d_draw(&mlists, 0x164 / 4, &mdisp, 0.f, 0.f);
@@ -4753,6 +4761,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 list2d_draw(&mlists, 0x174 / 4, &mdisp, 0.f, 0.f);
                 list2d_draw(&mlists, 0x178 / 4, &mdisp, 0.f, 0.f);
             }
+            else font_real_draw_center(240, 128, 1.f, 0xffffffffu, "GRAFFITI MENU DATA MISSING - O: RETURN");
             gfx_end(); frames++; gsubframe++; if (grftest && gsubframe == 200) dump_shot("shot_grf.raw"); continue;
         }
         if (state == 7) {   /* INTERNET screen offline (FUN_8c0e123c: FUN_8c0b09b4 draws the bank texture 0x8c8004e8 = the 640x480 SegaNet notice); B / Start leave (FUN_8c0211b4(1)) */
@@ -5775,7 +5784,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             /* 06bdf0 returns before 01abb8 on recoil. 03b0fc retires an
                interrupted large tag without polling a second target. The
                recovery handlers 03d478/03d504 do not poll spray either. */
-            int contact_blocks_spray=pl->state==6 || (pl->rival_contact.pending && (L.gf.mg_active ?
+            int contact_blocks_spray=pl->start_wait_ticks || pl->state==6 || (pl->rival_contact.pending && (L.gf.mg_active ?
                 player_rival_vulnerable(pl,pl->rival_contact.role):player_rival_blocks_spray(pl)));
             if (!L.gferr) {
                 if(finalprogresstest)finalfixture_input(&finalfixture,&L.final,&pad,&pressed);
@@ -6585,6 +6594,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
 #elif JGR_GRIND_VIEW_TRIALS
                     if(savings_probe_active() && L.ms.active && !L.ms.phase && L.ms.time_left>0)L.ms.time_left++;
 #endif
+                    /* 05001c samples the race clock before 0c24a8 spends
+                       this tick. Keep the last completed sample on catch-up. */
+                    if(L.timer_hud.countdown)L.timer_hud.ticks=L.ms.time_left;
                     mission_tick(&L.ms,&L.gf,pl->health<=0);
                 }
                 if(L.ms.phase==MISSION_PHASE_EXIT){L.mtick=0;break;}
@@ -7472,7 +7484,8 @@ render_bench_redraw:
         gfx_gpu_scope(GPU_FOCUS_NONE);
         gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);
         gfx_profile_section(GFX_ACTORS);
-        if(scene_frozen)sceneplay_draw(&L.scene,cherr ? 0:&chars);
+        if(scene_frozen)sceneplay_draw(&L.scene,cherr ? NULL:&chars,
+                                      show_effects && !skatefx_err ? &skatefx:NULL);
         gfx_profile_section(GFX_PROPS);
         FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
         if(!view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY))kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,1);
@@ -7825,7 +7838,8 @@ render_bench_redraw:
                     runtime_log("HUD_MESSAGE voice=%d error=%d\n",L.ms.message.voice,audio_message_voice(L.ms.message.voice));
                 if(!L.result.active)health_hud_tick(&L.health_hud,pl->health,pl->tun->health_low,0);
                 if(!L.gferr)can_hud_play_tick(&L.can_hud,&L.gf.cancount,pl->tun->can_capacity,can_x,can_y,player_fsca_sin);
-                int time=recruit_result_hud_time(&L.result,L.ms.time_left),voice;
+                int live_time=L.timer_hud.countdown && !L.result.active ? L.timer_hud.ticks:L.ms.time_left;
+                int time=recruit_result_hud_time(&L.result,live_time),voice;
                 if(L.result.active)L.timer_hud.ticks=time; /* resident result task owns +74 */
                 timer_hud_tick(&L.timer_hud,time);
                 timer_hud_present(&L.timer_hud,L.mrec ? L.mrec->flags:0,&voice);

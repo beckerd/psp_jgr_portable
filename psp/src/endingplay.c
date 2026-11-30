@@ -56,9 +56,43 @@ void endingplay_free(EndingPlay *e)
 {release_movie(e);staff_route_free(&e->staff_route);chars_free(&e->spray_actor);chars_free(&e->sky);free(e->staff_image);for(int i=0;i<3;i++)tex2d_free(e->cards+i);memset(e,0,sizeof *e);chars_scene_lighting(NULL,NULL);chars_external_texture(NULL,0,0);}
 void endingplay_resume(EndingPlay *e)
 {title_route_resume(&e->staff_route.route);}
+static void movie_registered_materials(const Movie *movie,Chars *bank)
+{
+    int id=movie->movie;
+    if(id!=27 && id!=28)return;
+    const Scene *s=&movie->source;
+    uint32_t segments=scene_word(s,0x8c800004);unsigned model=0;
+    for(int seg=0;seg<movie->count;seg++) {
+        uint32_t desc=scene_word(s,segments+seg*4),actors=scene_word(s,desc+8);
+        for(unsigned i=0;i<256;i++,model++) {
+            uint32_t actor=scene_word(s,actors+i*4);if(!actor)break;
+            if(model>=bank->h->n_chars)return;
+            const JgcChar *ch=bank->chars+model;
+            int ordinary=scene_word(s,actor+12)==1;
+            for(unsigned j=0;j<ch->nbones;j++) {
+                const JgcBone *bone=bank->bones+ch->bone0+j;
+                for(unsigned k=0;k<bone->nbatch;k++) {
+                    JgcBatch *b=bank->batch+bone->batch0+k;
+                    /* Duplicate GBIX 950 uses the first registered image. */
+                    if(id==27 && b->tex==67)b->tex=50;
+                    if(id!=28)continue;
+                    if(b->tex==167)b->tex=152;
+                    /* The type-1 dispatcher submits the bracelet core and
+                       the final shot's eyes as lit, untextured triangles.
+                       The type-0x20 studio reflection uses generated UVs. */
+                    if(ordinary && (b->flags&2048))
+                        b->flags=(b->flags&~(2048u|8u))|4u|2u;
+                    /* Both cuff slots register GBIX 1510. The textured
+                       shell uses its authored UVs and both faces. */
+                    else if(b->tex==192){b->tex=191;b->flags|=2;}
+                }
+            }
+        }
+    }
+}
 static int load_movie(EndingPlay *e,int id,const unsigned char *save)
 {
-    release_movie(e);char path[48];unsigned len=0;
+    release_movie(e);char path[48];
     e->load_step=1;e->load_error=0;
     if(e->single_movie)snprintf(path,sizeof path,"movie%02d.bin",id);
     else snprintf(path,sizeof path,"ending%d.bin",id);
@@ -71,6 +105,25 @@ static int load_movie(EndingPlay *e,int id,const unsigned char *save)
     if(e->single_movie)snprintf(path,sizeof path,"movie%02d.jgc",id);
     else snprintf(path,sizeof path,"ending%d.jgc",id);
     e->load_error=chars_load(&e->actors,path);if(e->load_error)return 0;
+    movie_registered_materials(&e->movie,&e->actors);
+    /* Both Kogane broadcasts use slot 40 for the red corrugated siding.
+       Its alpha is 204..255. Keep its authored blend and let the wall
+       occlude the more distant storefronts the GE submits after it. */
+    if(id==5 || id==7)e->actors.blend_depth_texture=40u+1;
+    /* Golden Rhinos badge (DEMO21, actor 8cab3a1c). Its RGB565 metal
+       and black outline are solid. Draw both before blending the rhino
+       artwork so the rear outline and the hand obey the badge depth. */
+    if(id==20)for(unsigned i=0;i<e->actors.h->n_chars;i++) {
+        const JgcChar *actor=e->actors.chars+i;
+        if(strncmp(actor->name,"Movie_8cab3a1c",sizeof actor->name))continue;
+        for(unsigned j=0;j<actor->nbones;j++) {
+            const JgcBone *bone=e->actors.bones+actor->bone0+j;
+            for(unsigned k=0;k<bone->nbatch;k++) {
+                JgcBatch *b=e->actors.batch+bone->batch0+k;
+                if(b->tex==55 || (b->flags&4))b->flags&=~1u;
+            }
+        }
+    }
     e->prepared_light_vertices=movie_prepare_lighting(&e->movie,&e->actors);
     e->load_step=3;
     /* 051774 scans every segment, then 095380 loads only the referenced
@@ -81,13 +134,9 @@ static int load_movie(EndingPlay *e,int id,const unsigned char *save)
         for(unsigned j=0;j<256;j++){uint32_t a=scene_word(s,actors+j*4);if(!a)break;used|=scene_word(s,a+12);}
     }
     for(unsigned size=0;size<3;size++)if(used&(0x40u<<size)) {
-        unsigned count=graffiti_texture_pixels(size);
-        if(!save || save[0x3e5+size]>=34){e->load_error=-1;return 0;}
-        snprintf(path,sizeof path,"grf/%c%02u.bin","sml"[size],save[0x3e5+size]);
-        e->graffiti[size]=(unsigned short *)read_image(path,&len);
-        if(!e->graffiti[size] || len!=count*2){e->load_error=-2;return 0;}
-        for(unsigned i=0;i<count;i++){unsigned c=e->graffiti[size][i];e->graffiti[size][i]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);}
-        sceKernelDcacheWritebackRange(e->graffiti[size],len);
+        if(!save){e->load_error=-1;return 0;}
+        e->graffiti[size]=graffiti_art_load(size,save[0x3e5+size]);
+        if(!e->graffiti[size]){e->load_error=-2;return 0;}
     }
     e->load_step=0;return 1;
 }
@@ -297,12 +346,14 @@ void endingplay_draw_movie(EndingPlay *e)
     for(int i=0;i<2;i++) {
         uint32_t p=scene_word(s,lp+4*i);scene_read(s,p,light+i,i ? 28:24);
     }
+    /* DEMO 09d708 rotates the authored direction with 22f3ec, then
+       passes it directly to 2346c8 without normalizing it. */
+    light[0].raw_direction=1;
+    /* DEMO 09d860 passes the positive-side colour first to 293b82.
+       The shared cel renderer indexes positive normals with 1. */
+    uint32_t positive=light[1].color[0];
+    light[1].color[0]=light[1].color[1];light[1].color[1]=positive;
     chars_scene_lighting(light,light+1);
-    /* These cameras pass through large scenery faces. The two post-Benten
-       story routes share the same canal floor and tracking shot. */
-    int clip_scenery=(m->movie==1 && m->segment==4) ||
-        (m->movie==4 && m->segment==4) || (m->movie==6 && m->segment==3) ||
-        ((m->movie==12 || m->movie==13) && m->segment==3);
     float guard[6][4],visible[6][4],view[16];
     /* Movie banks contain the whole set and cast, including actors behind
        the camera. Cull using their current posed bounds before cel shading.
@@ -314,9 +365,22 @@ void endingplay_draw_movie(EndingPlay *e)
         for(unsigned p=0;p<4;p++)for(unsigned j=0;j<4;j++)visible[p][j]=4.f*guard[p][j]+3.f*view[8+j];
         chars_world_frustum(visible);chars_batch_frustum(visible);}
     float root[16];for(int j=0;j<16;j++)root[j]=(j%5==0);
-    /* PVR modifiers affect opaque receivers, not cel actors. Preserve
-       original order within each list, then draw translucency and cel. */
-    for(int pass=0;pass<3;pass++) {
+    /* The roadside banners and the Rokaku truck use different blended
+       atlases. Retain their depth so later traffic and wall tags stay
+       behind them, while the selected art on the truck remains visible.
+       These are the bank's one-based slots for the set and truck actors. */
+    static const unsigned short street_depth[2][2]={{83,19},{82,18}};
+    const unsigned short *truck_slots=m->segment==2 && (m->movie==2 || m->movie==3)
+        ? street_depth[m->movie-2]:NULL;
+    /* The orange and green UFO shots blend a gradient across the flying
+       disc. Draw the cel actors first so their depth places the gradient
+       on the correct side of the disc as it moves. */
+    static const unsigned char default_order[]={0,1,2},ufo_order[]={0,2,1};
+    int ufo_shot=(m->segment==5 && (m->movie==8 || m->movie==10)) ||
+                 (m->segment==3 && (m->movie==16 || m->movie==18));
+    const unsigned char *order=ufo_shot ? ufo_order:default_order;
+    for(int list=0;list<3;list++) {
+    int pass=order[list];
     for(int i=0;i<m->model_count;i++) {
         unsigned model=m->model0+i;if(model>=e->actors.h->n_chars){e->error=4;break;}
         uint32_t p=movie_actor(m,i),motion=scene_word(s,p+4),flags=scene_word(s,p+12);
@@ -344,9 +408,12 @@ void endingplay_draw_movie(EndingPlay *e)
             unsigned size=flags&0x40 ? 0:flags&0x80 ? 1:2;
             chars_external_texture(e->graffiti[size],graffiti_texture_width(size),graffiti_texture_height(size));
         }
-        if(flags&2)chars_draw_one_pose(&e->actors,model,root,pose,-1,0,0);
-        else if(clip_scenery)chars_draw_material_pose_clipped(&e->actors,model,root,pose,pass,guard);
-        else chars_draw_material_pass(&e->actors,model,root,pose,0,0,1,NULL,pass);
+        if(truck_slots)e->actors.blend_depth_texture=i<2 ? truck_slots[i]:0;
+        if(flags&2)chars_draw_movie_actor(&e->actors,model,root,pose,guard);
+        /* A floor, studio desk or illustrated backdrop may cross the GE's
+           projected coordinate limit in any shot. The clipped material
+           path keeps the ordinary draw for batches wholly inside the guard. */
+        else chars_draw_material_pose_clipped(&e->actors,model,root,pose,pass,guard);
         chars_external_texture(NULL,0,0);
         movie_render_us[flags&2 ? 2:1]+=JGR_PROFILE_CLOCK()-sampled;
     }
@@ -356,6 +423,7 @@ void endingplay_draw_movie(EndingPlay *e)
         movie_render_us[3]+=JGR_PROFILE_CLOCK()-started;
     }
     }
+    if(truck_slots)e->actors.blend_depth_texture=0;
     chars_scene_lighting(NULL,NULL);
     chars_world_frustum(NULL);
     chars_batch_frustum(NULL);

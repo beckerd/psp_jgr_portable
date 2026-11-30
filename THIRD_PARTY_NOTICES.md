@@ -22,6 +22,8 @@ contributions, reconstructed code and third-party components.
   notice bundle and are retained in the matching source archive.
 - The PSPSDK exception handler attribution and license must accompany builds:
   [psp/crash_handler_license.txt](psp/crash_handler_license.txt).
+- The optional graffiti JPEG importer uses the public-domain version of
+  `stb_image` by Sean Barrett and contributors, supplied by the PSP toolchain.
 - Save metadata integrity hashing in `psp/src/savedata.c` adapts the
   [PSPSDK savedata sample](https://github.com/pspdev/pspsdk/blob/master/src/samples/savedata/encrypt/hash.c),
   copyright (c) 2005 Jim Paris and psp123, under BSD-3-Clause. Its

@@ -53,7 +53,6 @@ void gfo_select(GfoWorld *w,const float position[3]);
 unsigned gfo_tick(GfoWorld *w); /* bit 1: 08e7f0; bit 2: 0186b4 */
 GfoPress gfo_spray(GfoWorld *w,int *cans,unsigned player_flags,int edge,int blocked);
 /* GU binding; supplied GRF small art is ARGB4444 (095380, 1ba578[0]). */
-unsigned short *gfo_texture_load(const char *path);
 void gfo_draw(const GfoWorld *w,const unsigned short *texture);
 /* One shared GF can be drawn by several members, each with its own pose.
    root is row-major, motion is local to the owner character. */

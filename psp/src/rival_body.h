@@ -9,6 +9,16 @@ typedef struct {
     float radius,low,high;
 } RivalBody;
 
+/* Shared skater contact volume, measured from the chase poses.
+   The endpoints are lower during a grind and rise during a jump. */
+#define SKATER_BODY_RADIUS 3.625f
+static inline void skater_body_heights(const Player *p,float *low,float *high)
+{
+    if(p->grinding || p->state==3){*low=3.f;*high=9.f;}
+    else if(p->state==2){*low=6.f;*high=15.f;}
+    else {*low=4.f;*high=12.f;}
+}
+
 enum RivalBodyKind {RIVAL_BODY_NONE,RIVAL_BODY_TAGGER,RIVAL_BODY_SKATER};
 typedef struct {
     enum RivalBodyKind kind;

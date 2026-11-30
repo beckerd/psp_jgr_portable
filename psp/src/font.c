@@ -127,6 +127,29 @@ void font_draw_center(float cx, float y, int scale, unsigned int color, const ch
 typedef struct { float u, v; unsigned color; float x, y, z; } FV;
 static unsigned char *g_font; static int g_fw, g_fh, g_cw, g_ch, g_cols; static unsigned int *g_clut;
 static unsigned char *g_wide;static unsigned *g_wide_clut;
+enum { FONT_SYMBOL_SOURCE_Y=24, FONT_SYMBOL_CACHE_Y=216 };
+static int g_symbol_row_ready;
+
+/* All full-width punctuation in the English movie captions shares one row.
+   Keep its original texels in the empty lower half of the Latin sheet so
+   narration can use them after gameplay releases the Japanese sheet. */
+static int font_load_symbol_row(unsigned char *pixels,const unsigned *palette)
+{
+    SceUID fd=sceIoOpen("fontwide.bin",PSP_O_RDONLY,0777);
+    if(fd<0)return 0;
+    unsigned header[6],wide_palette[16];
+    int ok=sceIoRead(fd,header,sizeof header)==sizeof header && !memcmp(header,"FNT2",4) &&
+        header[1]==512 && header[2]==512 && header[3]==24 && header[4]==24 && header[5]==21 &&
+        sceIoRead(fd,wide_palette,sizeof wide_palette)==sizeof wide_palette &&
+        !memcmp(palette,wide_palette,sizeof wide_palette);
+    /* Preserve one texel of linear-filter padding above and below the row. */
+    int offset=sizeof header+sizeof wide_palette+(FONT_SYMBOL_SOURCE_Y-1)*256;
+    int bytes=(24+2)*256;
+    ok=ok && sceIoLseek(fd,offset,PSP_SEEK_SET)==offset &&
+        sceIoRead(fd,pixels+(FONT_SYMBOL_CACHE_Y-1)*256,bytes)==bytes;
+    sceIoClose(fd);
+    return ok;
+}
 static int font_load_sheet(const char *path,int wide)
 {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0777); if (fd < 0) return -1;
@@ -137,6 +160,7 @@ static int font_load_sheet(const char *path,int wide)
     int ok=sceIoRead(fd,palette,64)==64;
     ok=ok && sceIoRead(fd,pixels,n)==n;sceIoClose(fd);
     if(!ok){free(pixels);free(palette);return -2;}
+    if(!wide)g_symbol_row_ready=font_load_symbol_row(pixels,palette);
     gfx_wait_idle();
     if(wide){free(g_wide);free(g_wide_clut);g_wide=pixels;g_wide_clut=palette;}
     else {free(g_font);free(g_clut);g_font=pixels;g_clut=palette;
@@ -168,7 +192,10 @@ void font_real_draw_xy(float x, float y, float sx, float sy, unsigned int color,
         if(!bytes)break;at+=bytes;
         int u,ty,cw;if(!font_source_cell(code,&u,&ty,&cw)){cx+=(bytes==2 ? 24:12)*sx;continue;}
         int wide=bytes==2;
-        if(wide && !g_wide){cx+=24*sx;continue;}
+        if(wide && !g_wide){
+            if(ty!=FONT_SYMBOL_SOURCE_Y || !g_symbol_row_ready){cx+=24*sx;continue;}
+            wide=0;ty=FONT_SYMBOL_CACHE_Y;
+        }
         if(sheet!=wide){if(i>first){font_bind(sheet);ge_submit_aux(GU_SPRITES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_2D,i-first,0,v+first);}first=i;sheet=wide;}
         float w=cw*sx,u0=u,v0=ty,u1=u0+cw,v1=v0+g_ch;
         v[i].u = u0; v[i].v = v0; v[i].color = color; v[i].x = cx; v[i].y = y; v[i].z = 0;

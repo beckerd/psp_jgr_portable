@@ -115,6 +115,12 @@ instead. Back up that folder, including `jgr_story.sav` and its `.bak` file.
 The folder also contains `PARAM.SFO` for the XMB title and `ICON0.PNG` copied
 from the packaged executable for Saved Data Utility.
 
+In **Garage → Graffiti**, select one design for each size, or choose
+**Create New Graffiti** to draw your own. After saving a design in the editor,
+equip its green **E** entry in the gallery. To import a JPEG, put it in
+`PSP/SAVEDATA/JGR_PORTABLE/GRAFFITI/IMPORT/` and open the gallery. Back up
+the `GRAFFITI` folder with the campaign to keep your custom artwork.
+
 Normal launches trust the matching installation completion record and go
 directly into the game. To check a damaged installation, remove only
 `data/cache/assets.checked` and launch again; this does not remove saves.
@@ -129,7 +135,7 @@ directly into the game. To check a damaged installation, remove only
 | L | Spray / recenter the camera |
 | R | Boost |
 | Start | Pause / menu action |
-| Select (tap) | Same as Start in release builds |
+| Select (tap) | Open the save prompt in the graffiti paint and lettering tools, or act as Start elsewhere in release builds |
 | Hold Select for 3 seconds | Show or hide FPS and runtime information |
 
 ## Building from source

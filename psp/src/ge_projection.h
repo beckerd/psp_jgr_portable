@@ -29,6 +29,21 @@ static inline float ge_movie_near(int movie,int segment,float authored_near)
     /* Post-Kogane Poison Jam refinery shot, shared by both story routes.
        Keep Professor K's close radio art at its authored near distance. */
     if((movie==4 && segment==4) || (movie==6 && segment==3))return fmaxf(authored_near,3.f);
+    /* These shots keep all visible faces beyond eight units for the entire
+       camera move. The extra depth precision separates Potts' lenses, wall
+       graffiti and distant scenery layers that share a 16-bit depth value
+       with the original 0.1-unit projection. Keep the close studio shots
+       on their authored projection. */
+    static const unsigned char precision_shots[]={
+        [2]=1u<<2, [3]=1u<<2,
+        [8]=1u<<5, [10]=1u<<5,
+        [12]=(1u<<2)|(1u<<3), [13]=1u<<3,
+        [14]=(1u<<2)|(1u<<3), [15]=(1u<<2)|(1u<<3),
+        [21]=1u<<4,
+        [28]=(1u<<1)|(1u<<2)|(1u<<3)
+    };
+    if((unsigned)movie<sizeof precision_shots && (unsigned)segment<8 &&
+       (precision_shots[movie]&(1u<<segment)))return fmaxf(authored_near,8.f);
     return authored_near;
 }
 /* Inward world planes for a conservative NDC +/-4 guard band. A close

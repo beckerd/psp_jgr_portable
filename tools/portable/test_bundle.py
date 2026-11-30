@@ -160,6 +160,49 @@ static size_t counted_write(const void *p,size_t size,size_t count,FILE *f)
         self.assertEqual((result.written, result.reused), (0, 5))
         self.assertEqual([path.stat().st_mtime_ns for path in paths], modified)
 
+    def test_legacy_upgrade_and_downgrade_keep_decoder_bound_to_its_bundle(self):
+        self.assertEqual(self.prepare()[0], 0)
+        self.assertLess(self.lib.portable_bundle_path(6, C.create_string_buffer(768), 768), 0)
+        jpeg = self.root / 'jgr_jpeg.prx'
+        content = prx(88) + bytes(300000)
+        jpeg.write_bytes(content)
+        packed, receipt = bundle.build(*self.inputs, jpeg=jpeg)
+        self.assertEqual(receipt['entries'][5]['name'], jpeg.name)
+        (self.game / 'EBOOT.PBP').write_bytes(pbp(packed))
+        self.assertLess(self.try_cached()[0], 0)
+        status, result = self.prepare()
+        self.assertEqual((status, result.written, result.entries), (0, 6, 6))
+        installed = self.path(6)
+        self.assertEqual(installed.read_bytes(), content)
+        self.assertEqual(self.try_cached()[1].reused, 6)
+        installed.unlink()
+        self.assertLess(self.try_cached()[0], 0)
+        status, result = self.prepare()
+        self.assertEqual((status, result.written, result.reused), (0, 1, 5))
+        self.assertEqual(self.path(6).read_bytes(), content)
+        (self.game / 'EBOOT.PBP').write_bytes(pbp(self.data))
+        status, result = self.try_cached()
+        self.assertEqual((status, result.reused), (0, 5))
+        self.assertLess(self.lib.portable_bundle_path(6, C.create_string_buffer(768), 768), 0)
+
+    def test_decoder_role_rejects_invalid_module_before_extraction(self):
+        jpeg = self.root / 'jgr_jpeg.prx'
+        jpeg.write_bytes(prx(42))
+        packed, _ = bundle.build(*self.inputs, jpeg=jpeg)
+        jpeg_offset = len(packed) - jpeg.stat().st_size
+        bad = bytearray(packed)
+        bad[jpeg_offset] ^= 1
+        invalid = index_change(bad, bundle.HEADER.size + 5 * bundle.ENTRY.size + 12,
+                               zlib.crc32(bad[jpeg_offset:]))
+        with self.assertRaisesRegex(ValueError, 'PRX'):
+            bundle.validate(invalid)
+        (self.game / 'EBOOT.PBP').write_bytes(pbp(invalid))
+        self.assertEqual(self.prepare()[0], -2)
+        self.assertFalse((self.game / 'data').exists())
+        jpeg.write_bytes(bytes(bundle.LIMITS[5] + 1))
+        with self.assertRaisesRegex(ValueError, 'limit'):
+            bundle.build(*self.inputs, jpeg=jpeg)
+
     def test_three_and_four_entry_bundles_are_rejected(self):
         for count in (3, 4):
             with self.subTest(count=count):

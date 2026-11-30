@@ -23,7 +23,8 @@ image before playing. Keep local builds and release packages under ignored
 
 - Python **3.10 or newer**.
 - Git, GNU Make and a PSP toolchain on `PATH`. The checked toolchain uses PSP GCC
-  **15.2.0**, PSPSDK and its PSP libraries and packaging tools.
+  **15.2.0**, PSPSDK and its PSP libraries and packaging tools. Building the
+  graffiti import helper also requires the toolchain's `stb_image.h`.
 - Emscripten **6.0.12**, only when building `prepare.html`. The browser build
   deliberately rejects other versions.
 - A C compiler for host C tests; Node **22+** and desktop Google Chrome for

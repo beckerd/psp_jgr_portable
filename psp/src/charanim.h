@@ -25,6 +25,7 @@ typedef struct Chars {
     float frame;      /* animation clock (30 fps frames) */
     int motion_sel;   /* motion index offset applied to every character */
     int drawn_tris;
+    unsigned blend_depth_texture; /* one-based solid scenery slot that keeps source alpha */
     unsigned char *lighting_image;const PlayerLightVertex *lighting;
     unsigned *lighting_offsets; /* sparse PLT1 batch offsets for a mission cast */
     const struct Chars *motion_owner; /* borrowed resident bank, never freed here */
@@ -402,6 +403,7 @@ void chars_scene_lighting(const CharLight *normal,const CharLight *cel);
 /* Before first submission only: prepare ordinary lighting for bones whose
    complete ancestor rotation/scale is constant throughout a movie segment. */
 unsigned chars_prepare_movie_light(Chars *,unsigned,const struct CharPose *,const unsigned char *,const CharLight *);
+void chars_prepare_movie_materials(Chars *);
 /* Load-time only, exclusive model vertices: stable includes every ancestor's
    rotation/scale. The same model must use this root's linear transform. */
 unsigned chars_prepare_material_light(Chars *,unsigned,const float[16],const struct CharPose *,const unsigned char *,const CharLight *);
@@ -425,6 +427,7 @@ void chars_draw_material(Chars *,int ci,const float *xf,const struct CharPose *,
 void chars_draw_material_pass(Chars *,int,const float *,const struct CharPose *,int,float,float,const unsigned short *,int);
 /* 0cc7c8 typed EVENT body: mode-0 surface/outline with additive sirens. */
 void chars_draw_event_actor(Chars *,int,const float *,const struct CharPose *);
+void chars_draw_movie_actor(Chars *,int,const float *,const struct CharPose *,const float guard[6][4]);
 /* Stationary vehicles: opaque mode-0 body followed by additive beacons. */
 void chars_draw_vehicle(Chars *,int,const float *,int,float);
 void chars_draw_one_pose(Chars *c,int ci,const float *xf,const struct CharPose *pose,

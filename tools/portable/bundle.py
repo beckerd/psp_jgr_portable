@@ -2,7 +2,8 @@
 """Package project-built modules and notices for EBOOT's DATA.PSAR section.
 
 The two helper PRXs, runtime notice, installer recipe and temporary converter PRX
-are required. The recipe must be payload-free metadata produced by its reviewed
+are required. Current builds also carry the on-demand JPEG decoder PRX.
+The recipe must be payload-free metadata produced by its reviewed
 generator; this container does not establish authorship or audit recipe content.
 No disc bytes, artwork, converted game assets, or replay captures belong here.
 """
@@ -16,8 +17,8 @@ import zlib
 MAGIC = b'JGRBND2\0'
 HEADER = struct.Struct('<8s4I')
 ENTRY = struct.Struct('<4I')
-LIMITS = (256 * 1024, 256 * 1024, 128 * 1024, 4 * 1024 * 1024, 8 * 1024 * 1024)
-NAMES = ('jgr_me.prx', 'jgr_crash.prx', 'crash_handler_license.txt', 'install.recipe', 'setup.prx')
+LIMITS = (256 * 1024, 256 * 1024, 128 * 1024, 4 * 1024 * 1024, 8 * 1024 * 1024, 1024 * 1024)
+NAMES = ('jgr_me.prx', 'jgr_crash.prx', 'crash_handler_license.txt', 'install.recipe', 'setup.prx', 'jgr_jpeg.prx')
 
 
 def module(data):
@@ -31,7 +32,7 @@ def validate(data):
     if len(data) < HEADER.size:
         raise ValueError('Truncated runtime bundle')
     magic, version, count, total, crc = HEADER.unpack_from(data)
-    if magic != MAGIC or version != 2 or count != 5 or total != len(data):
+    if magic != MAGIC or version != 2 or count not in (5, 6) or total != len(data):
         raise ValueError('Invalid runtime bundle header')
     cursor = HEADER.size + count * ENTRY.size
     table = data[HEADER.size:cursor]
@@ -45,7 +46,7 @@ def validate(data):
         payload = data[cursor:cursor + size]
         if zlib.crc32(payload) & 0xffffffff != checksum:
             raise ValueError('Runtime bundle payload checksum mismatch')
-        if index < 2 or index == 4:
+        if NAMES[index].endswith('.prx'):
             module(payload)
         rows.append({'role': role, 'name': NAMES[index], 'bytes': size,
                      'sha256': hashlib.sha256(payload).hexdigest(), 'crc32': '%08x' % checksum})
@@ -57,16 +58,18 @@ def validate(data):
             'scope': 'Container integrity and module format; recipe content/provenance audited separately'}
 
 
-def build(me, crash, notice, recipe=None, converter=None):
+def build(me, crash, notice, recipe=None, converter=None, jpeg=None):
     if recipe is None or converter is None:
         raise ValueError('Runtime bundle requires installer instructions and converter PRX')
     paths = [Path(me), Path(crash), Path(notice), Path(recipe), Path(converter)]
+    if jpeg is not None:
+        paths.append(Path(jpeg))
     payloads = []
     for index, path in enumerate(paths):
         if not 0 < path.stat().st_size <= LIMITS[index]:
             raise ValueError('Runtime bundle input exceeds its limit: ' + path.name)
         data = path.read_bytes()
-        if index < 2 or index == 4:
+        if NAMES[index].endswith('.prx'):
             module(data)
         elif index == 2:
             text = data.decode('utf-8')
@@ -90,11 +93,12 @@ def main():
     parser.add_argument('--notice', type=Path, required=True)
     parser.add_argument('--recipe', type=Path, required=True)
     parser.add_argument('--converter', type=Path, required=True, help='Project-built converter PRX, never original game code')
+    parser.add_argument('--jpeg', type=Path, help='On-demand JPEG decoder PRX')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
     try:
-        data, receipt = build(args.me, args.crash, args.notice, args.recipe, args.converter)
+        data, receipt = build(args.me, args.crash, args.notice, args.recipe, args.converter, args.jpeg)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         temporary = args.out.with_name(args.out.name + '.tmp')
         temporary.write_bytes(data)

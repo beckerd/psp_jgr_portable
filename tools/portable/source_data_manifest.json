@@ -671,13 +671,13 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "90224fa2b704fd82293cbba8aef5aa0321a22da0638c3e642ece62f72e6dd5b3",
+      "sha256": "8cc3f89b0f1dc4c2459de6d1a1e609d8b9d09763070d48d3cb4064d81f57e31b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "9ae366aec691df49c8c98df5678df60b23a0d1f77b63819752c77723873ad3df",
+      "sha256": "1844b380eee1021faceaf9031a1f0fe3fd76016c76595253566ec9e8cea2eef7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -738,7 +738,7 @@
     },
     {
       "path": "psp/src/citytags.c",
-      "sha256": "2b33a740311d75a27a3e8785c55ee4046959a3df34e9aa3d8c57cf556c2c6bed",
+      "sha256": "5e24703c0ad75682a16d62e637307db73335265d9d536c6c06af5d7956c15f39",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1574,7 +1574,7 @@
     },
     {
       "path": "psp/src/finaltags_draw.c",
-      "sha256": "4e25b31bc53feacca4a8802af894c76e279628502e760273452b7139fd819291",
+      "sha256": "12b1c767ae801c0157dec22c5587dfcd5c1de94625fd1188537158a296778a4f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1598,7 +1598,7 @@
     },
     {
       "path": "psp/src/font.c",
-      "sha256": "38fd7c42b5c60b1ee45a47f50dc2d2d71703edafac8c0693df7373a950e7bde6",
+      "sha256": "a6f49bbb9f9234e84d681d1d211588368bbd60462c25b162eef5ffb9484084bb",
       "kind": "portable_implementation",
       "review": "Port-authored ASCII-art fallback font and PSP rendering implementation; original game font is loaded from an external asset."
     },
@@ -2137,7 +2137,7 @@
     },
     {
       "path": "psp/src/ge_projection.h",
-      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca",
+      "sha256": "5880bce96e29eb188ab80221caf4e41909415d2db6371586629699e167345664",
       "kind": "portable_implementation",
       "review": "Preserves world/decal projection policy and removes the unused pink replay depth bias."
     },
@@ -2926,7 +2926,7 @@
     },
     {
       "path": "psp/src/mission.h",
-      "sha256": "67a09fbf46a13312579c611dc6e140ef2f4d880b21d0a883ef6575f89ebb21a7",
+      "sha256": "a3534a59dc690f73cca1fdca9ecb3158919160ee9a4ec23d0fe0e3d49d178ba4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3004,13 +3004,13 @@
     },
     {
       "path": "psp/src/movie_assets_check.h",
-      "sha256": "12af14be1402e98148aa7706ca2fdaa16349c9513c4977c7af4467ca83f0beff",
+      "sha256": "8031f3ce4680a3301138d78b5f06dd2eb17fdf06a8a844be3a0a57c1a1e2739f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/movie_light.inc",
-      "sha256": "68d3a6d62ba8c6d4128efa4590084d1f2ece878af495c329ec72981e2cccb850",
+      "sha256": "11d382d93acdb08d0d2ffdd684f523a5894dcee3e80d6ac5e0ebf7458edd875e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3191,13 +3191,13 @@
     },
     {
       "path": "psp/src/object_graffiti.h",
-      "sha256": "7f86136158bdfedace4e50f67ea23d92824c75f2cc92aa7cd810dd637e172c65",
+      "sha256": "1906d3db4805bd55cb24a0dd70aa603dc56facf787b0e14d58bd418778e4aab7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/object_graffiti_draw.c",
-      "sha256": "2c3a18f9f3ddd3cd61197c8809e59faf6f15e23e5e2c0a3bc1f367d48ed33932",
+      "sha256": "553976455abd68bd20b4f30e25749a57a599082806e761391a500ca2bbcb34aa",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3599,7 +3599,7 @@
     },
     {
       "path": "psp/src/player.h",
-      "sha256": "78aaea8b14f840a2882cb86e9bb52fc01d10e7a5bd62938748907e9059a374f7",
+      "sha256": "d1a44e112173e2fc7198431b58770bdab708587a3390aefe24f8a677ecb1f3bc",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,7 +3876,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "5b90c5d5af4213963b465a551a615e57431d3c365131df60da0536fa33cae81d",
+      "sha256": "3c1e79616a1e79e89470674ca5f235a2a03d3cb051fcdaeebc23022ccc4b7293",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -3906,13 +3906,13 @@
     },
     {
       "path": "psp/src/portable_bundle.c",
-      "sha256": "66fc98a1684d1dab5ee8d753ac48af5480f62e5da4046f92b9c0082131897d55",
+      "sha256": "36555923ac67044dac02ccdcf3706dd528888491c620e98131de30a76a417293",
       "kind": "portable_implementation",
-      "review": "Bounded version-2 project module/notice/recipe bundle reader and cache extraction; role 5 is the temporary converter PRX."
+      "review": "Bounded project module, legal notice and recipe bundle reader with cached extraction and optional JPEG decoder."
     },
     {
       "path": "psp/src/portable_bundle.h",
-      "sha256": "72854142fcca8d466ae1e14097ca72dc5230bcb3466ec7a30379323b81f50048",
+      "sha256": "c77db3a0fdaeaa43afab75f36d1116d9b7899c3d8f5fa9328026669d00c6606d",
       "kind": "portable_implementation",
       "review": "Version-2 five-role project-code bundle ABI with bounded paths and converter-module role."
     },
@@ -4213,7 +4213,7 @@
     {
       "path": "psp/src/portable_native_namespace.h",
       "kind": "portable_implementation",
-      "sha256": "eb8d5262c4763c2f2651e5d505f6aa1601fcbf729633813f744118c803992146",
+      "sha256": "d478f93c86dd40728033cc2a88f060f542f4f2df1214522ddbc52e79c18c1db2",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4604,7 +4604,7 @@
       "path": "psp/src/portable_shadow_city_reduce.h",
       "kind": "portable_implementation",
       "review": "Asset-preparation mesh reduction with topology, winding, boundary, surface displacement and fence constraints.",
-      "sha256": "589295d4805d5ee22db93743ac44e200265081c1f05a5197d93065efdbd888ae"
+      "sha256": "a3bd46d327fe050ac5e09e1648547abff9b098b4f81fefce97e7f0106458f7f6"
     },
     {
       "path": "psp/src/portable_shadow_data.h",
@@ -5178,13 +5178,13 @@
       "path": "psp/src/rival_body.c",
       "kind": "portable_implementation",
       "review": "Checks skaters and street taggers for contact using simplified body shapes and resolves the direction of the response.",
-      "sha256": "09eed1b145fbc7f28e0fd0ddb9060ab52721fec2ba59673c4112aa3ec5b33f92"
+      "sha256": "a10095885aeb7e86bbb619a5035a8cc77cdba66a7e27463740feb6d404ebdbcd"
     },
     {
       "path": "psp/src/rival_body.h",
       "kind": "portable_implementation",
       "review": "Declares simplified skater bodies and the contact information reported to each receiver.",
-      "sha256": "d38c61716e3c6d60b2f47f1433c005ccd0a5a5b905febf89cc84447d8efe02be"
+      "sha256": "3d45a49c189f47cbd04a2856d967c64af36678f57829ccd633d846865e3722dd"
     },
     {
       "path": "psp/src/rival_counter.h",
@@ -5333,7 +5333,7 @@
     },
     {
       "path": "psp/src/scene.h",
-      "sha256": "2401759614f7e85a89b46fc5e40da8f49f9fbe0c1c0df08aa1421f6cbcde258f",
+      "sha256": "c90f0969d96b3271d202834a5d23d6085966272384b40e51d5fcee462544941e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5442,7 +5442,7 @@
     },
     {
       "path": "psp/src/sceneplay.h",
-      "sha256": "470abe248d410e3c4334c026694669d2bb868e711ecb7094e0bab1edb2d1cb90",
+      "sha256": "bd267cff6ab7e041ea408bddfed2c5a3a65284911f82c071de045e9eee67d372",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8682,7 +8682,7 @@
     },
     {
       "path": "psp/src/startup_module.c",
-      "sha256": "58d7520df3a985893dfc10c87b795b2d914b928f7d6474aa5ed2c1be526c98b0",
+      "sha256": "2b4a2a459e3ef198a7dda6df2f4efa3fa4d39b8d747cb40eabe2ebadcad28ad6",
       "kind": "portable_implementation",
       "review": "Pre-libc asset receipt check, verified converter extraction/load/stop/unload and one-shot resident ME handoff; SDK calls and project metadata only."
     },
@@ -9546,9 +9546,93 @@
     },
     {
       "path": "psp/src/graffiti_souls.c",
-      "sha256": "daf4d2229383bef8f006c2ad85ddb74bf0512de5d675d372f0a13079de873fe0",
+      "sha256": "33f2d8784bde5dca668ac4faeaefe631936941c10153e7fa74e016f875373797",
       "kind": "portable_implementation",
       "review": "Graffiti Soul world pickup behavior."
+    },
+    {
+      "path": "psp/src/char_soul.inc",
+      "sha256": "1d183f03e8eefaed9e0390691e0a5e6c0a968ec9039e2c0dae9a8575c01046a6",
+      "kind": "portable_implementation",
+      "review": "Graffiti Soul pickup visibility and rigid animated quad rendering."
+    },
+    {
+      "path": "psp/src/graffiti_editor.c",
+      "sha256": "ec14c6ea01c07d890bfe3f69e668482bdd50fe5d0012efb3cb1583bfbb922196",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti authoring controls, drawing, and editor behavior."
+    },
+    {
+      "path": "psp/src/graffiti_editor.h",
+      "sha256": "fe99a8d56d8308403260ddc208eed883fea4f0554e29b2c6b4e416676d8d67d2",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti authoring controls, drawing, and editor behavior."
+    },
+    {
+      "path": "psp/src/graffiti_editor_canvas.inc",
+      "sha256": "deee9326acc5ff956a197a1043648ef6629bf3d5b0beed522f03b53b9b5d91c6",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti authoring controls, drawing, and editor behavior."
+    },
+    {
+      "path": "psp/src/graffiti_editor_draw.inc",
+      "sha256": "c601fe0b2ee97a7574c5f13f9fa71cc2daf01060c4a685b8ba8715bdc5c003b4",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti authoring controls, drawing, and editor behavior."
+    },
+    {
+      "path": "psp/src/graffiti_gallery.c",
+      "sha256": "ba9cf7d61800d3f77f9f19b7e9def2b7e4ab01316c3621c40ff9e269af73bf2e",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti presentation, navigation and equipment."
+    },
+    {
+      "path": "psp/src/graffiti_gallery.h",
+      "sha256": "73637fdcca9a7b6e385a38b925b0ed9e985188da7ac547bc6e45398e46951743",
+      "kind": "portable_implementation",
+      "review": "Garage graffiti presentation, navigation and equipment."
+    },
+    {
+      "path": "psp/src/graffiti_glyph.c",
+      "sha256": "fa50a299ea4241ee4563a10b6042cd37cbfa07f3b09316094f699f9c94e1d912",
+      "kind": "portable_implementation",
+      "review": "Graffiti editor letter-shape parsing and rasterization from prepared disc archives."
+    },
+    {
+      "path": "psp/src/graffiti_glyph.h",
+      "sha256": "3cfee3c5ae878e0dbe11e6e7699c95fed73955cd2f226ce7abd85ce03ec495a3",
+      "kind": "portable_implementation",
+      "review": "Graffiti editor letter-shape parsing and rasterization from prepared disc archives."
+    },
+    {
+      "path": "psp/src/graffiti_jpeg.c",
+      "sha256": "1c28c760588ff3e49c6fdbdd90d435744f50d50d9bbb798699510c1c01e28ae5",
+      "kind": "portable_implementation",
+      "review": "On-demand JPEG import for player artwork."
+    },
+    {
+      "path": "psp/src/graffiti_jpeg.h",
+      "sha256": "bb171a0bde010405d061f9062d094fd8ff8408060fd3bad6b696977e5a402e6f",
+      "kind": "portable_implementation",
+      "review": "On-demand JPEG import for player artwork."
+    },
+    {
+      "path": "psp/src/graffiti_library.c",
+      "sha256": "136d819561d3884dc3b73b5078a7761dac6ab12c068f162147aee64b56f1b49d",
+      "kind": "portable_implementation",
+      "review": "Graffiti art storage and retrieval for the gallery and gameplay."
+    },
+    {
+      "path": "psp/src/graffiti_library.h",
+      "sha256": "46b16a5c84c34b3dfb137db47ec26862b1af4dec6f4b9521228491032fa9e92a",
+      "kind": "portable_implementation",
+      "review": "Graffiti art storage and retrieval for the gallery and gameplay."
+    },
+    {
+      "path": "psp/src/graffiti_soul_draw.h",
+      "sha256": "7dffb2be2f4a5ee1b168abc1d4731ffaeb2a88cd90bd1359d565a7a02d03df11",
+      "kind": "portable_implementation",
+      "review": "Graffiti Soul pickup visibility and rigid animated quad rendering."
     }
   ]
 }

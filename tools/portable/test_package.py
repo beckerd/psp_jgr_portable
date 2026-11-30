@@ -42,6 +42,21 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((image / 'data/assets/synthetic.bin').read_bytes(), self.payload)
         self.assertFalse((image / 'synthetic.bin').exists())
 
+    def test_loose_decoder_is_an_executable_and_never_a_game_asset(self):
+        name = 'jgr_jpeg.prx'
+        data = b'synthetic decoder'
+        (self.source / name).write_bytes(data)
+        self.catalog['files'].append(dict(path=name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+        assets = self.root / 'assets'
+        catalog = package.stage_assets(self.source, self.catalog, assets)
+        self.assertFalse((assets / name).exists())
+        for helper in package.EXECUTABLES | {'crash_handler_license.txt'}:
+            (self.source / helper).write_bytes(b'test executable or notice')
+        image = self.root / 'image'
+        package.install_image(self.source, assets, catalog, image)
+        self.assertEqual((image / name).read_bytes(), data)
+        self.assertFalse((image / 'data/assets' / name).exists())
+
     def test_existing_city_bank_gains_prepared_shadow_tiers(self):
         points = struct.pack('<12f', 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
         faces = struct.pack('<12H', 0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3)
@@ -207,6 +222,18 @@ class StarterTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.destination.iterdir()], ['EBOOT.PBP'])
         self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), self.data)
         self.assertFalse(result['public_distribution'])
+
+    def test_starter_preserves_sixth_role(self):
+        import bundle
+        module = self.build / 'module.prx'
+        packed, report = bundle.build(module, module, self.build / 'notice.txt',
+                                      self.build / 'recipe', module, jpeg=module)
+        data = self.data[:108] + packed
+        (self.build / 'EBOOT.PBP').write_bytes(data)
+        (self.build / '.setup/build-receipt.json').write_text(json.dumps({
+            'eboot_sha256': hashlib.sha256(data).hexdigest(), 'bundle': report}))
+        self.package()
+        self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), data)
 
     def test_incomplete_or_stale_recipe_never_staged(self):
         for plan, complete in ((self.plan, False), (self.plan + b'x', True)):

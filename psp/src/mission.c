@@ -470,7 +470,8 @@ void mission_tick(MissionState *M, Graffiti *g, int player_caught)
 {
     if (!M->active || M->phase) return;
     /* FUN_8c0c24a8: mission timer */
-    if (M->time_left > 0 && --M->time_left == 0) { if (M->kind == 2) { if (!(M->f38 || M->f3c) && !M->f30 && !M->f34 && !M->f40) M->f38 = 1; } else { if (!(M->f38 || M->f3c) && !M->f30 && !M->f34 && !M->f40) M->f3c = 1; } logev(M, "TIME UP"); }
+    if(M->start_timer_hold>0)M->start_timer_hold--;
+    else if (M->time_left > 0 && --M->time_left == 0) { if (M->kind == 2) { if (!(M->f38 || M->f3c) && !M->f30 && !M->f34 && !M->f40) M->f38 = 1; } else { if (!(M->f38 || M->f3c) && !M->f30 && !M->f34 && !M->f40) M->f3c = 1; } logev(M, "TIME UP"); }
     /* FUN_8c059748: the list processors run round-robin, one per frame (mod 9) */
     int slot = M->seq; M->seq = (M->seq + 1) % 9;
     if (slot == 0) process_quads(M,g);

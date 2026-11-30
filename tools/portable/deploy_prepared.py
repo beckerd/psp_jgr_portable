@@ -43,9 +43,9 @@ def release_data(eboot, rows):
     packed = data[offsets[-1]:]
     report = bundle.validate(packed)
     payloads = {}
-    for i, name in enumerate(bundle.NAMES):
+    for i, entry in enumerate(report['entries']):
         _, offset, size, _ = bundle.ENTRY.unpack_from(packed, bundle.HEADER.size + i * bundle.ENTRY.size)
-        payloads[name] = packed[offset:offset + size]
+        payloads[entry['name']] = packed[offset:offset + size]
     plan = payloads['install.recipe']
     if len(plan) < HEADER.size:
         raise ValueError('Truncated conversion instructions')
@@ -61,7 +61,7 @@ def release_data(eboot, rows):
         if (record[1] != row['bytes'] or record[6] != struct.pack('<I', row['crc32']) + bytes(28) or
                 record[7].split(b'\0')[0].decode('ascii') != row['path']):
             raise ValueError('EBOOT asset record mismatch: ' + row['path'])
-    index = data[:40] + packed[:bundle.HEADER.size + len(bundle.NAMES) * bundle.ENTRY.size]
+    index = data[:40] + packed[:bundle.HEADER.size + len(payloads) * bundle.ENTRY.size]
     return data, manifest, payloads, report['index_crc32'], b'JGRCCH1\0' + index
 
 

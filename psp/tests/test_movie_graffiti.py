@@ -36,9 +36,16 @@ class MovieGraffiti(unittest.TestCase):
         work.mkdir();text=(source/'endingplay.c').read_text()
         # Compile complete production function bodies, like the existing
         # asset-format harness; unrelated audio/GPU services are C adapters.
-        selected=['static unsigned char *read_image(', 'static void release_movie(',
-                  'static int load_movie(', 'void endingplay_draw_movie(']
+        selected=['static unsigned char *read_image(', 'static void release_movie(']
+        if 'static void movie_registered_materials(' in text:
+            selected.append('static void movie_registered_materials(')
+        selected+=['static int load_movie(', 'void endingplay_draw_movie(']
         (work/'movie_graffiti_runtime.inc').write_text('\n'.join(function(text,n) for n in selected))
+        renderer=(source/'charanim.c').read_text()
+        material='void chars_prepare_movie_materials('
+        (work/'movie_material_runtime.inc').write_text(('#define CHECK_MOVIE_MATERIALS\n'+
+            next(s for s in renderer.splitlines() if s.endswith('} SkinVert;'))+'\n'+
+            function(renderer,material)) if material in renderer else '')
         for name in ('movie_assets_check.h','ending_assets_check.h'):
             shutil.copyfile(source/name,work/name)
         exe=work/'probe'
@@ -48,7 +55,7 @@ class MovieGraffiti(unittest.TestCase):
                  '-DJGR_PORTABLE_ASSETS=1','-DJGR_DIAGNOSTICS=0',
                  '-DSOURCE_DATA_POINTER_ADDRESS(p)=((uintptr_t)(p)&0x3fffffffu)',
                  '-I'+str(work),'-Ipsp/src','-Ipsp/tests/stubs','-Ipsp/tests/render_stubs',
-                 'psp/tests/movie_graffiti.c','psp/src/movie.c','psp/src/scene.c','psp/src/charpose.c',*shadow,
+                 'psp/tests/movie_graffiti.c','psp/src/graffiti_library.c','-DJGR_TEST_GRAFFITI_WRITEBACK','psp/src/movie.c','psp/src/scene.c','psp/src/charpose.c',*shadow,
                  'psp/src/source_data_ptr_movie_tables.c','psp/src/source_data_pointers.c','psp/src/source_data_io.c',
                  '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections','-lm','-o',str(exe)]
         result=subprocess.run(command,cwd=ROOT,capture_output=True,text=True)
@@ -60,6 +67,8 @@ class MovieGraffiti(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr);return result.stdout
     def test_all_current_selected_sets_and_movie_ending_loads(self):
         print(self.probe('all'),end='')
+    def test_saved_custom_art_preflights_and_binds_in_movie_and_ending(self):
+        self.probe('custom',fixture=True)
     def test_invalid_selection_rejected_before_and_during_load(self):
         for index in (34,255):
             with self.subTest(index=index):

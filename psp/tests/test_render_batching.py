@@ -269,7 +269,7 @@ static void *native_test_calloc(size_t count,size_t bytes)
         if not os.environ.get('JGR_TEST_ASSETS'):
             self.skipTest('Set JGR_TEST_ASSETS to prepared model banks')
         self.fixture('model_blend_layers', ['recruitmouth12.jgc', 'chars_compact.jgc',
-                     'chars_roster.bin', 'benten_train.jgc'],
+                     'chars_roster.bin', 'benten_train.jgc', 'movie28.jgc'],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
     def test_material_classification_preserves_exact_clipped_stream(self):

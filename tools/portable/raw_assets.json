@@ -228,6 +228,8 @@
     "garageselect.bin": "decompile/afs/SND_SE/060_g_voice.osb",
     "garagevoice.bin": "decompile/afs/E_SND_SE/061_g_voice2.osb",
     "gojivoice.adx": "decompile/afs/E_SND_SE/002_vo_goji_013.adx",
+    "grf/font-e.afs": "decompile/extracted/JETRADIO/FONT3DE.AFS",
+    "grf/font-j.afs": "decompile/extracted/JETRADIO/FONT3DJ.AFS",
     "grf/m00.bin": "decompile/afs/U_GRF/039_grfm00.bin",
     "grf/m01.bin": "decompile/afs/U_GRF/040_grfm01.bin",
     "grf/m02.bin": "decompile/afs/U_GRF/041_grfm02.bin",

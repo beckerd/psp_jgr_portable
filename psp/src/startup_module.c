@@ -12,6 +12,7 @@
 #include <string.h>
 #include "setup_module.h"
 #include "portable_asset_identity.h"
+#include "portable_bundle.h"
 #include "portable_crc32.h"
 #include "me_handoff.h"
 
@@ -80,19 +81,22 @@ static int extract_converter(const char *root,char *output,size_t capacity)
        path(temporary,sizeof temporary,root,"data/cache/setup.prx.tmp"))return -1;
     int input=sceIoOpen(executable,PSP_O_RDONLY,0),target=-1,status=-1;
     if(input<0)return input;
-    unsigned char pbp[40],header[24],table[80],block[16384];
+    unsigned char pbp[40],header[24],table[PORTABLE_BUNDLE_JPEG*16],block[16384];
     SceOff size=sceIoLseek(input,0,PSP_SEEK_END);
     if(size<40 || size>0x7fffffff || sceIoLseek(input,0,PSP_SEEK_SET)<0 || read_all(input,pbp,40))goto done;
     if(memcmp(pbp,"\0PBP",4) || word(pbp+8)!=40)goto done;
     unsigned previous=40;
     for(unsigned i=0;i<8;i++){unsigned offset=word(pbp+8+4*i);if(offset<previous || offset>(unsigned)size)goto done;previous=offset;}
     unsigned psar=word(pbp+36),total=(unsigned)size-psar;
-    if(total<104 || sceIoLseek(input,psar,PSP_SEEK_SET)<0 || read_all(input,header,24) || read_all(input,table,80))goto done;
-    if(memcmp(header,"JGRBND2\0",8) || word(header+8)!=2 || word(header+12)!=5 || word(header+16)!=total ||
-       (jgr_crc32_add(0xffffffffu,table,80)^0xffffffffu)!=word(header+20))goto done;
-    unsigned cursor=104;
-    static const unsigned limits[]={256*1024,256*1024,128*1024,4*1024*1024,8*1024*1024};
-    for(unsigned i=0;i<5;i++){
+    if(total<sizeof header || sceIoLseek(input,psar,PSP_SEEK_SET)<0 || read_all(input,header,sizeof header))goto done;
+    unsigned count=word(header+12);
+    if(memcmp(header,"JGRBND2\0",8) || word(header+8)!=2 || word(header+16)!=total ||
+       (count!=PORTABLE_BUNDLE_CONVERTER && count!=PORTABLE_BUNDLE_JPEG))goto done;
+    unsigned table_bytes=count*16,cursor=sizeof header+table_bytes;
+    if(cursor>total || read_all(input,table,table_bytes) ||
+       (jgr_crc32_add(0xffffffffu,table,table_bytes)^0xffffffffu)!=word(header+20))goto done;
+    static const unsigned limits[]={256*1024,256*1024,128*1024,4*1024*1024,8*1024*1024,PORTABLE_BUNDLE_MAX_JPEG_BYTES};
+    for(unsigned i=0;i<count;i++){
         const unsigned char *entry=table+16*i;unsigned bytes=word(entry+8);
         if(word(entry)!=i+1 || word(entry+4)!=cursor || !bytes || bytes>limits[i] || cursor>total || bytes>total-cursor)goto done;
         cursor+=bytes;

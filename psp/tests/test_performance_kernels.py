@@ -46,6 +46,9 @@ class PerformanceKernelTests(unittest.TestCase):
     def test_graffiti_soul_contact_and_animation(self):
         self.run_fixture('graffiti_souls', ['psp/src/graffiti_souls.c', 'psp/src/canplay.c', 'psp/src/story.c'])
 
+    def test_graffiti_editor_input_and_canvas(self):
+        self.run_fixture('graffiti_editor')
+
     def test_camera_obstruction_and_nearest_cache_isolation(self):
         self.run_fixture('collision_any')
 

@@ -6,12 +6,8 @@ void rival_body_skater(RivalBody *body,const Player *p,const float previous[3])
 {
     body->pos[0]=p->x;body->pos[1]=p->y;body->pos[2]=p->z;
     memcpy(body->previous,previous ? previous:body->pos,sizeof body->previous);
-    /* Measured chase poses crouch on rails and lift their skates in air.
-       One volume represents the central body through each stance. */
-    body->radius=3.625f;
-    if(p->grinding || p->state==3) {body->low=3.f;body->high=9.f;}
-    else if(p->state==2) {body->low=6.f;body->high=15.f;}
-    else {body->low=4.f;body->high=12.f;}
+    body->radius=SKATER_BODY_RADIUS;
+    skater_body_heights(p,&body->low,&body->high);
 }
 
 static int bodies_overlap(const RivalBody *a,const RivalBody *b)

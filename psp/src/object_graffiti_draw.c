@@ -11,18 +11,6 @@
 #include <malloc.h>
 #include <stdlib.h>
 
-unsigned short *gfo_texture_load(const char *path)
-{
-    SceUID fd=sceIoOpen(path,PSP_O_RDONLY,0777);if(fd<0)return NULL;
-    if(sceIoLseek(fd,0,PSP_SEEK_END)!=128*128*2){sceIoClose(fd);return NULL;}
-    sceIoLseek(fd,0,PSP_SEEK_SET);
-    unsigned short *p=memalign(16,128*128*2);
-    if(!p){sceIoClose(fd);return NULL;}
-    int n=sceIoRead(fd,p,128*128*2);sceIoClose(fd);
-    if(n!=128*128*2){free(p);return NULL;}
-    for(int i=0;i<128*128;i++) {unsigned c=p[i];p[i]=(c&0xf0f0)|((c>>8)&15)|((c&15)<<8);}
-    sceKernelDcacheWritebackRange(p,128*128*2);return p;
-}
 #ifdef __PSP__
 typedef char GfoBoundsBudget[((GFO_CAPACITY+5)*sizeof(GfoDrawBounds)<=GFO_DRAW_WORK_BYTES)?1:-1];
 #endif

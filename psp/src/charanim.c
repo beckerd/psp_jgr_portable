@@ -246,6 +246,7 @@ static void forget_preparation(const Chars *c);
 static void preparation_begin(void);
 static void forget_draw_plans(const Chars *c);
 static void forget_arrows(const Chars *c);
+static void forget_soul(const Chars *c);
 static void forget_material_cache(const Chars *c);
 static void forget_prop_me(const Chars *c);
 static void forget_grind_me(const Chars *c);
@@ -261,7 +262,7 @@ static void forget_packets(const Chars *c)
     if(me_visual.active)visual_fence();
     forget_grind_me(c);forget_prop_me(c);
     actor_me_drain();
-    forget_preparation(c);forget_arrows(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
+    forget_preparation(c);forget_arrows(c);forget_soul(c);forget_draw_plans(c);forget_material_cache(c);forget_ped_shared(c);forget_traffic_locals(c);
     for(unsigned i=0;i<512;i++)if(ge_packets[i].bank==c)ge_packets[i].bank=NULL;
 }
 static const float (*world_planes)[4];
@@ -768,6 +769,7 @@ static unsigned recovery_colour(unsigned colour)
         ((unsigned)recovery_channels[1][(colour>>8)&255]<<8)|((unsigned)recovery_channels[2][(colour>>16)&255]<<16);
 }
 static int event_actor_material;
+static const float (*movie_cel_guard)[4];
 static const CharLight *hud_normal_light;
 static const CharLight *scene_light[2];
 static int material_uv_texture=-1;
@@ -2312,7 +2314,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
            cel outline.  Draw every bone's shell before any body surface.
            Per-bone body-then-shell ordering let a later arm/shoulder shell
            overwrite the torso and produced large black wedges. */
-        int actor_layers=event_actor_material || actor_glow_geometry(ch);
+        int actor_layers=event_actor_material || movie_cel_guard || actor_glow_geometry(ch);
         unsigned plan_kind=actor_layers ? 1:0;
         DrawPlan *plan=draw_plan_get(c,ci,plan_kind);
         unsigned group_limit=plan ? plan->group_limit:ge_group_limit(c,ch);
@@ -2363,6 +2365,13 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                        into a depthless translucent object. Retain explicit
                        additive siren materials after the solid body. */
                     int additive=actor_layers && (B->flags&17)==17 && ((B->flags>>8)&7)==1;
+                    if(movie_cel_guard && additive) {
+                        /* The police beacon sweeps its light card across the
+                           camera. Clip before the GE range check. Additive
+                           strips are the final pass for this model. */
+                        material_planes=movie_cel_guard;
+                        material_clip_mask=63;
+                    }
                     int ef=additive ? (int)(B->flags&0x1f1):0;
                     if(actor_layers && event_flags!=ef) {
                         event_flags=ef;
@@ -2484,6 +2493,31 @@ unsigned chars_prepare_material_light(Chars *c,unsigned ci,const float root[16],
 }
 unsigned chars_prepare_movie_light(Chars *c,unsigned ci,const CharPose *poses,const unsigned char *stable,const CharLight *light)
 {float root[16];m_ident(root);return chars_prepare_material_light(c,ci,root,poses,stable,light);}
+void chars_prepare_movie_materials(Chars *c)
+{
+    if(c->vert_stride!=40)return;
+    /* DEMO's textured intensity polygons use the scene light RGB. The
+       Love Shockers mural carries the unlit strip bit, yet its original
+       PVR vertices still receive the stage intensity (0.47 in that shot).
+       Apply this rule only to movie vertices with source normals. */
+    for(unsigned i=0;i<c->h->n_batches;i++) {
+        JgcBatch *b=c->batch+i;
+        /* The PVR skyline overlays blend against the opaque scene's
+           destination alpha (one). On PSP framebuffer alpha is stencil,
+           so GU_DST_ALPHA would replace the background with black. */
+        if((b->flags&(17u|(7u<<5)|(7u<<8)))==(17u|(4u<<5)|(6u<<8)))
+            b->flags=(b->flags&~(7u<<8))|(1u<<8);
+        if(((b->flags>>12)&3)!=1 || (b->flags&4))continue;
+        unsigned char *verts=chars_batch_vertices(c,b);
+        for(unsigned k=0;k<b->n_vert;k++) {
+            SkinVert *v=(void *)(verts+k*40);
+            if(v->pad&1) {
+                b->flags&=~8u;
+                v->color|=0x00ffffffu;
+            }
+        }
+    }
+}
 /* Reuse the bank's conservative owner-local cubes: only batches crossing
    the guard band need CPU skinning/clipping. A shared outside-plane bit
    rejects the entire convex batch; otherwise preserve every triangle. */
@@ -2518,8 +2552,7 @@ int chars_material_pass_present(Chars *c,int ci,int pass)
     if(!c || !c->h || (unsigned)ci>=c->h->n_chars || (unsigned)pass>1)return 0;
     return material_plan_has_pass(c,(unsigned)ci,2,(unsigned)pass,draw_plan_get(c,(unsigned)ci,2));
 }
-/* JGC uses bits 0..13. The two upper bits are reserved for verified
-   translucent foreground layers, tagged once when the Grind bank loads. */
+/* JGC supplies bits 0..13. Load-time decal classes use the upper two. */
 enum { MATERIAL_DECAL=1u<<14, MATERIAL_CLOSE_DECAL=2u<<14 };
 static void material_decal_depth(unsigned flags,unsigned *current)
 {
@@ -2562,7 +2595,7 @@ static int material_batch_state(MaterialPassState *state,Chars *c,const JgcBatch
         }
     }
     else if(state->blend!=-1){fade_blend();state->blend=-1;}
-    int depth=transparent || background_planes ? GU_TRUE:GU_FALSE;
+    int depth=background_planes || (transparent && c->blend_depth_texture!=b->tex+1u) ? GU_TRUE:GU_FALSE;
     if(state->depth!=depth){sceGuDepthMask(depth);state->depth=depth;if(shadow_receiver)shadow_receiver(!depth);}
     if (b->flags&4) {
         if(state->texture!=0){sceGuDisable(GU_TEXTURE_2D);state->texture=0;}
@@ -2782,6 +2815,7 @@ void chars_draw_fixed_effect(Chars *c,int ci,const float *xf,float frame,float a
     chars_draw_effect(c,ci,xf,frame,alpha);fixed_effect_scope=previous;
 }
 #include "char_arrow.inc"
+#include "char_soul.inc"
 void chars_draw_background(Chars *c,int ci,const float *xf,const float planes[6][4])
 {
     if(!planes)return;
@@ -2875,6 +2909,12 @@ void chars_draw_event_actor(Chars *c,int ci,const float *xf,const CharPose *pose
     chars_draw_one_pose(c,ci,xf,pose,-1,0,0);
     event_actor_material=0;
     sceGuDepthMask(GU_FALSE);sceGuDisable(GU_BLEND);
+}
+void chars_draw_movie_actor(Chars *c,int ci,const float *xf,const CharPose *pose,const float guard[6][4])
+{
+    movie_cel_guard=guard;
+    chars_draw_one_pose(c,ci,xf,pose,-1,0,0);
+    movie_cel_guard=NULL;
 }
 void chars_draw_vehicle(Chars *c,int ci,const float *xf,int motion,float frame)
 {

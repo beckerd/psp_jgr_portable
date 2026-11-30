@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "graffiti_texture_size.h"
+#include "graffiti_library.h"
 /* Transport preflight, not a full mesh validator. Do this BEFORE retiring
    the earned final result: missing/truncated ending assets must not discard
    that live result. The actual movie/voice loaders still validate payloads. */
@@ -62,8 +63,7 @@ static inline int ending_assets_available(const unsigned char *save,int model,ch
     snprintf(missing,64,"staffroute%02u_meta.bin",character);
     if(!ending_route_asset(missing,character,1))return 0;
     for(unsigned i=0;i<3;i++) {
-        snprintf(missing,64,"grf/%c%02u.bin","sml"[i],save[0x3e5+i]);
-        if(save[0x3e5+i]>=34 || !ending_asset_file(missing,graffiti_texture_bytes(i),NULL,0))return 0;
+        if(!graffiti_art_available(i,save[0x3e5+i],missing))return 0;
     }
     snprintf(missing,64,"walltags1.bin");
     if(!ending_asset_file(missing,145664,"CWT1",4))return 0;

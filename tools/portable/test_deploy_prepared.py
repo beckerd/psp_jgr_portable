@@ -84,7 +84,7 @@ class DesktopDeploy(unittest.TestCase):
         self.rows[1].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), crc32=zlib.crc32(data))
         plan, _ = make_plan({'files': self.rows}, {r['path']: 'disc.bin' for r in self.rows}, conversions={})
         (self.root / 'install.recipe').write_bytes(plan)
-        packed, _ = bundle.build(*(self.root / name for name in bundle.NAMES))
+        packed, _ = bundle.build(*(self.root / name for name in bundle.NAMES[:5]))
         self.eboot.write_bytes(self.eboot.read_bytes()[:92] + packed)
         return previous
 
@@ -209,10 +209,12 @@ class DesktopDeploy(unittest.TestCase):
 #include "portable_startup_cache.h"
 #include <unistd.h>
 #include <string.h>
-int check(const char *root) {
+int check(const char *root, unsigned roles) {
  if(chdir(root))return 1;
  PortableBundleResult bundle;
- if(portable_bundle_try_cached(root,&bundle) || bundle.reused!=5 || bundle.written)return 2;
+ if(portable_bundle_try_cached(root,&bundle) || bundle.reused!=roles || bundle.written)return 2;
+ char path[PORTABLE_BUNDLE_PATH_MAX];
+ if((portable_bundle_path(PORTABLE_BUNDLE_JPEG,path,sizeof path)==0)!=(roles==6))return 6;
  if(portable_assets_bootstrap())return 3;
  PortableStartupCache cache={0};
  if(portable_startup_cache_read(&cache,root))return 4;
@@ -227,10 +229,18 @@ int check(const char *root) {
                         str(build / 'bridge.c'), str(build / 'cache.c'), str(ROOT / 'psp/src/portable_assets.c'),
                         str(ROOT / 'psp/src/portable_bundle.c'), '-o', str(library)], check=True)
         lib = C.CDLL(str(library))
-        lib.check.argtypes = [C.c_char_p]
+        lib.check.argtypes = [C.c_char_p, C.c_uint]
         old = Path.cwd()
         try:
-            self.assertEqual(lib.check(bytes(self.target)), 0)
+            self.assertEqual(lib.check(bytes(self.target), 5), 0)
+            jpeg = self.root / 'jgr_jpeg.prx'
+            jpeg.write_bytes((self.root / 'jgr_me.prx').read_bytes() + bytes(300000))
+            packed, report = bundle.build(*(self.root / name for name in bundle.NAMES))
+            self.eboot.write_bytes(self.eboot.read_bytes()[:92] + packed)
+            self.assertEqual(self.install()['assets_reused'], 2)
+            cached = self.target / 'data/cache/modules' / report['index_crc32'] / jpeg.name
+            self.assertEqual(cached.read_bytes(), jpeg.read_bytes())
+            self.assertEqual(lib.check(bytes(self.target), 6), 0)
         finally:
             os.chdir(old)
 

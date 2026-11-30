@@ -48,6 +48,6 @@ static inline int sceneplay_blocks_gameplay(const ScenePlay *p)
 /* Explicit diagnostic entry only. Does not enable a campaign ending. */
 int sceneplay_inspect(ScenePlay *,int id,int character);
 int sceneplay_tick(ScenePlay *,Player *,float dt);
-void sceneplay_draw(ScenePlay *,Chars *);
+void sceneplay_draw(ScenePlay *,Chars *skaters,Chars *skate_effects);
 void sceneplay_overlay(const ScenePlay *);
 #endif

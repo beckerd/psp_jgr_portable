@@ -71,7 +71,7 @@ def names(root):
     root = Path(root)
     result = {'psp/Makefile.portable', 'psp/crash_handler_license.txt',
               'decompile/tools/crash_build_id.py'}
-    for directory in ('psp/tools/meprx', 'psp/tools/crashprx'):
+    for directory in ('psp/tools/meprx', 'psp/tools/crashprx', 'psp/tools/jpegprx'):
         for path in (root / directory).iterdir():
             if path.suffix in {'.c', '.h', '.S', '.inc', '.exp'} or path.name == 'Makefile':
                 result.add(path.relative_to(root).as_posix())

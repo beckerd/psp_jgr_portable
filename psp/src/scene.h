@@ -59,6 +59,8 @@ typedef struct Scene {
     SceneActor player, actors[30], result_player;
     SceneTypedSound typed_sound[30];
     int player_mouth_mode;float player_mouth_frame;
+    unsigned char player_grind_sparks;
+    signed char player_spark_frame; /* -1 until the first spark draw binds slot 7 */
     SceneRecruit recruit;SceneCaption caption;
     SceneCaption older_captions[7];
     int recruit_mode,mission_context;

@@ -502,7 +502,7 @@ def additional_recipes(tree):
             cull=':cull=none' if slot==19 else ''
             rows.append(f'{name}:afs/PLAYER/016_player_effect_dat.bin:{texname}:0,0,0,0:'
                         f'rawat:8c8e1000:{root:x}:{motion:x}:lighting=1:texbinding=3,0,{u(texture,4):x},{tl:x},0,0{cull}')
-        jobs['healthpickups.jgc']=recipe(rows,{'nolight':1,'source-material':1,'source-environment':1})
+        jobs['healthpickups.jgc']=recipe(rows,{'nolight':1,'source-material':1,'source-environment':1,'authored-mips':1})
         # Original garage texlist initializers store their GBIX pointers immediately after count.
         garage=module('garage_cast')
         rows=garage.extract()[0].splitlines()

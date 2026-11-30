@@ -118,6 +118,18 @@ void player_init(Player *p, float x, float y, float z)
     p->rnd=1; /* 018fb0: +8c0 is initialized to one, NOT allocator zero */
 }
 void player_set_character(Player *p, int id) { p->character_id=(unsigned)id<16 ? id : 0; p->tun=&PLAYER_TUNING[p->character_id]; }
+void player_countdown_begin(Player *p,int camera_track)
+{
+    /* 01f04c releases +a0 at the end of PLAY +88[2 + JMDc.a0].
+       All 16 skaters have 60/90/90 frames. The HUD starts two actor
+       ticks later, then 01b554 spends one tick installing ground control.
+       Consequently the first ground input coincides with HUD tick 60/90. */
+    p->start_wait_ticks=0;
+    if((unsigned)camera_track<3) {
+        p->start_wait_ticks=camera_track==0 ? 59:89;
+        p->state=0;
+    }
+}
 void player_restart_score(Player *p)
 {
     /* The retry adapter reuses Player rather than recreating the stage's
@@ -1964,6 +1976,17 @@ static void player_tick_impl(Player *p, const Collision *col, float ax, float ay
     if(!p->reset_query && p->state!=10)memcpy(p->portal_translation,p->portal_pending,sizeof p->portal_translation);
     memset(p->portal_pending,0,sizeof p->portal_pending);
     p->water.splash_started=p->water.recover_started=0;
+    if(p->start_wait_ticks) {
+        /* 01b554: the standing pose and camera still advance while the
+           player has no locomotion handler. Consume this tick's edges. */
+        p->rival_contact.pending=0;
+        p->px=p->x;p->py=p->y;p->pz=p->z;
+        set_motion(p,0);animation_tick(p);visual_tick(p);damage_clocks(p);
+        p->reset_query=0;p->logic_tick++;
+        if(p->camera_tick)p->cam_yaw=p->camera_tick(p->camera_context);
+        if(!--p->start_wait_ticks)p->state=1;
+        return;
+    }
     if(p->state==10) {
         /* 06d8cc holds the completed pose. Inputs and collision must not
            replace the celebration with a skate, jump or fall animation. */
@@ -2912,7 +2935,7 @@ void player_update_axes(Player *p, const Collision *col, float ax, float ay, uns
         unsigned edges = p->pending_pressed; p->pending_pressed = 0;
         /* 0198f8 -> 01b754: the spray edge also recentres the NEXT camera
            update, even without an eligible tag. Keep this tick's heading. */
-        if(edges&GAME_SPRAY)p->camera_reset=1;
+        if((edges&GAME_SPRAY) && !p->start_wait_ticks)p->camera_reset=1;
         hang_mark(HANG_PLAYER_SIM);
         player_tick(p, col, ax, ay, a_held, (edges & PSP_CTRL_CROSS) != 0,
                     (buttons & GAME_BOOST) != 0, (edges & GAME_BOOST) != 0,

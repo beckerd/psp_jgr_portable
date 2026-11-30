@@ -159,8 +159,13 @@ class SplitAudit(unittest.TestCase):
             self.modules[str(self.build/elf)] = bytes(data)
         (self.build/'runtime-notices.txt').write_text('Authored test notice\n')
         (self.build/'install.recipe').write_bytes(b'authored test metadata')
+        self.publish_bundle(rows)
+        self.setup_symbols='module_start T c 4\nmodule_stop T 10 4\n__library_exports R 14 4\njgr_disc_open T 0 4\njgr_install_run T 4 4\njgr_replay_session_generate T 8 4\n'
+        self.actual={'jgr_data_fixture':('B',0,4), '__wrap___libcglue_init':('T',16,4)}
+
+    def publish_bundle(self, rows, jpeg=None):
         packed, report = bundle.build(self.build/'jgr_me.prx', self.build/'jgr_crash.prx',
-            self.build/'runtime-notices.txt', self.build/'install.recipe', self.setup/'jgrsetup.prx')
+            self.build/'runtime-notices.txt', self.build/'install.recipe', self.setup/'jgrsetup.prx', jpeg=jpeg)
         setup = (self.build/'jgrview.prx').read_bytes()
         pbp = b'\0PBP'+b'\0'*4+struct.pack('<8I',40,44,44,44,44,44,44,44+len(setup))+b'SFO!'+setup+packed
         (self.build/'EBOOT.PBP').write_bytes(pbp)
@@ -169,8 +174,6 @@ class SplitAudit(unittest.TestCase):
             eboot_sha256=digest(self.build/'EBOOT.PBP'),setup_elf_sha256=digest(self.setup/'jgrsetup.elf'),
             setup_makefile_sha256=digest(self.setup/'Makefile'))
         (self.setup/'build-receipt.json').write_text(json.dumps(receipt))
-        self.setup_symbols='module_start T c 4\nmodule_stop T 10 4\n__library_exports R 14 4\njgr_disc_open T 0 4\njgr_install_run T 4 4\njgr_replay_session_generate T 8 4\n'
-        self.actual={'jgr_data_fixture':('B',0,4), '__wrap___libcglue_init':('T',16,4)}
 
     def tearDown(self):self.temp.cleanup()
 
@@ -194,6 +197,27 @@ class SplitAudit(unittest.TestCase):
         self.assertEqual(result['setup_source_files'],8)
         self.assertEqual(result['setup_dependency_files'],1)
         self.assertEqual(result['game_prx_sha256'],digest(self.build/'jgrview.prx'))
+
+    def test_binds_jpeg_decoder_to_sixth_role_and_rejects_static_link(self):
+        jpeg = self.build/'jgr_jpeg.prx'
+        jpeg.write_bytes((self.build/'jgr_me.prx').read_bytes() + b'jpeg fixture')
+        elf = self.build/'tools/jpegprx/jgr_jpeg.elf'
+        elf.parent.mkdir()
+        elf.write_bytes(b'jpeg ELF fixture')
+        self.modules[str(elf)] = jpeg.read_bytes()
+        rows = json.loads((self.setup/'build-receipt.json').read_text())['setup_sources']
+        self.publish_bundle(rows, jpeg=jpeg)
+        result = self.audit()
+        self.assertEqual(result['bundle_roles'], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(result['jpeg_elf_sha256'], digest(elf))
+        for symbol in ('jpeg_start_decompress', 'jgr_picture_decode'):
+            self.actual[symbol] = ('T', 0, 4)
+            with self.assertRaisesRegex(ValueError, 'on-demand JPEG'):
+                self.audit()
+            del self.actual[symbol]
+        self.modules[str(elf)] = b'different JPEG decoder'
+        with self.assertRaisesRegex(ValueError, 'does not derive'):
+            self.audit()
 
     def test_source_copy_or_recipe_changes_fail(self):
         for path in (self.setup/'portable_assets.c',self.build/'install.recipe',self.setup/'Makefile'):

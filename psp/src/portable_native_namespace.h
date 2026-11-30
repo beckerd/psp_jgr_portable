@@ -9,6 +9,7 @@
 #define player_cam_reset jgr_native_player_cam_reset
 #define player_init jgr_native_player_init
 #define player_set_character jgr_native_player_set_character
+#define player_countdown_begin jgr_native_player_countdown_begin
 #define player_restart_score jgr_native_player_restart_score
 #define player_reset_controls jgr_native_player_reset_controls
 #define player_bind_animation jgr_native_player_bind_animation

@@ -338,7 +338,7 @@ int sceneplay_tick(ScenePlay *p,Player *player,float dt)
     }
     return 1; /* freeze gameplay on the transfer tick, too */
 }
-void sceneplay_draw(ScenePlay *p,Chars *skaters)
+void sceneplay_draw(ScenePlay *p,Chars *skaters,Chars *skate_effects)
 {
     Scene *s=&p->vm;float m[16];
     if(s->id==4 && p->actors_loaded) {
@@ -415,6 +415,10 @@ void sceneplay_draw(ScenePlay *p,Chars *skaters)
        A demonstration may have a different current gameplay character. */
     int model=skater_models[s->character];
     player_scene_matrix(a->pos,a->angle,a->scale,m);
+    /* 0cde30 draws the EVENT spark in the actor transform before its body.
+       The authored mesh already reaches the skate contact point. */
+    if(s->player_grind_sparks && skate_effects)
+        chars_draw_effect(skate_effects,0,m,s->player_spark_frame,1.f);
     if(p->player_mouth_loaded) {
         CharPose poses[64];float mouth[16];
         if(!scene_event_skater_pose(s,a,skaters,model,poses) || !scene_mouth_matrix(skaters,model,poses,m,mouth,player_fsca_sin)){s->error=1;return;}

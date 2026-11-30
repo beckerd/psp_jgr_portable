@@ -135,10 +135,30 @@ build it from the same checkout as the EBOOT. The
 [build guide](https://github.com/beckerd/psp_jgr_portable/blob/main/tools/portable/README.md) covers artwork packaging, source and
 binary checks, and building `Prepare @VERSION@.html`.
 
+## Garage graffiti
+
+Collect a Graffiti Soul and clear the mission to unlock its design. In the
+garage, open **Graffiti** and choose **Select Graffiti from the List**. Pick a
+size, browse with the D-pad or stick, and press Cross to equip a design. The
+three previews show your equipped Small, Large and X-Large tags. Save your
+campaign in **System** to keep those choices for next time.
+
+Choose **Create New Graffiti** to make a tag. Choose a size, enter up to seven
+letters, and use the lettering or paint tools. In paint mode the stick moves
+the brush, L sprays a fine line and R sprays a broad line. Save your design,
+then equip its green **E** icon in the list. Each size has its own editor save.
+
+For a photo, put a `.jpg` or `.jpeg` in
+`PSP/SAVEDATA/JGR_PORTABLE/GRAFFITI/IMPORT/` on the Memory Stick or internal
+storage. Open the list, choose a size and select the **DL** entry. L and R
+adjust how much of the background color to erase. For a phone photo, a
+640×480 color or grayscale JPEG works well. The gallery checks available RAM
+before importing a larger file. If it cannot fit, resize the photo and try again.
+After import, the saved tag works even if you remove the original JPEG. Copy the entire
+`PSP/SAVEDATA/JGR_PORTABLE/` folder when moving a campaign and its custom tags.
+
 ## Known limitations and troubleshooting
 
-- Collect Graffiti Souls and clear the mission to unlock their designs in the
-  garage gallery. The Graffiti Maker editor is unavailable.
 - Performance varies by level and scene. Testing does not yet cover every
   PSP model and firmware combination.
 - If preparation lists a missing track, check its filename against the GDI,

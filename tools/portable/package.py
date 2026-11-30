@@ -19,7 +19,7 @@ import struct
 LAYOUT_VERSION = 2
 MANIFEST_NAME = 'assets-manifest.txt'
 EXECUTABLES = {'EBOOT.PBP', 'jgr_me.prx', 'jgr_crash.prx'}
-NON_ASSETS = EXECUTABLES | {'crash_handler_license.txt'}
+NON_ASSETS = EXECUTABLES | {'jgr_jpeg.prx', 'crash_handler_license.txt'}
 GRIND_CITY_FILES = tuple('stage6.' + ext for ext in ('jgs', 'jrs', 'jvo', 'jgm'))
 
 
@@ -178,6 +178,8 @@ def install_image(build, assets, catalog, destination, setup_background=None):
     rows = []
     try:
         paths = [(name, build / name) for name in sorted(EXECUTABLES)]
+        if (build / 'jgr_jpeg.prx').is_file():
+            paths.append(('jgr_jpeg.prx', build / 'jgr_jpeg.prx'))
         paths += [('data/assets/' + row['path'], assets / safe_name(row['path'])) for row in catalog['files']]
         paths.append(('data/assets/' + MANIFEST_NAME, assets / MANIFEST_NAME))
         license_path = build / 'crash_handler_license.txt'
@@ -241,8 +243,6 @@ def starter_image(build, destination, icon0=None, pic1=None, setup_background=No
     module(data[offsets[6]:offsets[7]])
     packed = data[offsets[7]:]
     bundle_report = validate(packed)
-    if len(bundle_report['entries']) != 5:
-        raise ValueError('Starter needs bundled helpers, notices, recipe and converter')
     metadata = Path(__file__).resolve().parent
     plan, coverage = make_plan(json.loads((metadata / 'asset_catalog.json').read_text()),
                                json.loads((metadata / 'raw_assets.json').read_text())['files'],

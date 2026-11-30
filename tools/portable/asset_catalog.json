@@ -1445,21 +1445,21 @@
     },
     {
       "path": "cityshadowlod1.bin",
-      "bytes": 23232,
-      "sha256": "55b3641385b2366705992cd759b00bcfb5eba3eec84eecd0298dfa295aa9986d",
-      "crc32": 2758968989
+      "bytes": 24228,
+      "sha256": "ea7196595033e446be69e80e3003302e7fa01a1d7a944728500c78eef874a83a",
+      "crc32": 72795678
     },
     {
       "path": "cityshadowlod2.bin",
-      "bytes": 41244,
-      "sha256": "a98affbdc7f2e315701ac1e36607d808e1fbc31772a01fe93dfb6a7af034f566",
-      "crc32": 2724448743
+      "bytes": 39512,
+      "sha256": "282ee9f861e2de1e2e3a365e27728fa636fbf259ddacecc7ef7499ced0079792",
+      "crc32": 2008093455
     },
     {
       "path": "cityshadowlod5.bin",
-      "bytes": 7508,
-      "sha256": "d5d84f2e7e77d182071b06a5237fa40a7577d6f6e738459aa2b4150f7ec47c7d",
-      "crc32": 1670593417
+      "bytes": 7740,
+      "sha256": "7379e8ba9a1aa632d58abacc0ff5328027a8ce0ac0f8dfd5a64584133619cbc1",
+      "crc32": 2951220092
     },
     {
       "path": "cordon.jgc",
@@ -2848,6 +2848,18 @@
       "crc32": 2817116764
     },
     {
+      "path": "grf/font-e.afs",
+      "bytes": 3844096,
+      "sha256": "c8a617639b03c2e60934e424135b1cd107704e6f9e4d5b5894590228c25031c2",
+      "crc32": 295543119
+    },
+    {
+      "path": "grf/font-j.afs",
+      "bytes": 4890624,
+      "sha256": "6b5f35257ff6e34a526e85ace3225c6c0a920e784fece32622d68e09c0554085",
+      "crc32": 3565931875
+    },
+    {
       "path": "grf/l00.bin",
       "bytes": 65536,
       "sha256": "8968ae21add028c24a995a4e606ad28325a934731701259ab6eb8e53e6caedb9",
@@ -3509,9 +3521,9 @@
     },
     {
       "path": "healthpickups.jgc",
-      "bytes": 23616,
-      "crc32": 3006202980,
-      "sha256": "bf474db0eb94180f54dc1efb70792ef081f43771ebc624c696c2872d774bf88a"
+      "bytes": 50240,
+      "crc32": 3717360690,
+      "sha256": "2df10a7300fc71c6704b61c7896717c1b05a20348fb76a5918437ccb8ba05a8f"
     },
     {
       "path": "heliwreck.jgc",
@@ -4055,9 +4067,9 @@
     },
     {
       "path": "movie14.jgc",
-      "bytes": 3175696,
-      "crc32": 918791695,
-      "sha256": "24c2f5007dad074fadbdaec01d3d32f2b5eba1e18db0838d632b91fa600f5d70"
+      "bytes": 3421456,
+      "crc32": 2754160548,
+      "sha256": "c8560a383b3ead06388f4455ec6018340fa06626171d1b050fbe77ac44f53933"
     },
     {
       "path": "movie15.bin",
@@ -4067,9 +4079,9 @@
     },
     {
       "path": "movie15.jgc",
-      "bytes": 2847280,
-      "crc32": 3641217378,
-      "sha256": "bc99da3f742d69bf7cccab43267c9a2c2384fa1895641a4c25cf44cd9a1f980b"
+      "bytes": 3093040,
+      "crc32": 3938218525,
+      "sha256": "1363ff965964fa328d35a47e805124c84193f70be3c0d573eca2c2b154d4ae28"
     },
     {
       "path": "movie16.bin",

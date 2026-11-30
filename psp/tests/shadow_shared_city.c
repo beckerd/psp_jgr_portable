@@ -195,8 +195,8 @@ static void city_mesh_variants(LevelShadow *bank)
     const ShadowCityLodModel *row=(const void *)(bank->city_lods+1);
     for(unsigned i=0;i<3;i++){
         city_check_variant(bank,i,test_mesh(bank,row[i].distant_mesh),i==2?56:8);
-        city_check_variant(bank,i,test_mesh(bank,row[i].middle_mesh),i==2?64:20);
-        city_check_variant(bank,i,test_mesh(bank,row[i].near_mesh),i==2?86:28);
+        city_check_variant(bank,i,test_mesh(bank,row[i].middle_mesh),i==2?60:18);
+        city_check_variant(bank,i,test_mesh(bank,row[i].near_mesh),i==2?80:24);
     }
     watched_bank=bank->city_lods;
     shadow_frame_publish_assets(bank);

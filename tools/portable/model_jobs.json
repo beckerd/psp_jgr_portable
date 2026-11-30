@@ -2526,6 +2526,7 @@
         "GraffitiSoul:afs/PLAYER/016_player_effect_dat.bin:afs/PLAYER/017_player_effect_txr.bin:0,0,0,0:rawat:8c8e1000:8c8e71fc:8c8ed7b0:lighting=1:texbinding=3,0,264,258,0,0:cull=none"
       ],
       "options": {
+        "authored-mips": 1,
         "nolight": 1,
         "source-material": 1,
         "source-environment": 1
@@ -3560,7 +3561,8 @@
         "motions": 0,
         "source-material": 1,
         "source-environment": 1,
-        "texmax": 128
+        "texmax": 128,
+        "texmax-overrides": "74:512"
       }
     },
     "movie15.jgc": {
@@ -3614,7 +3616,8 @@
         "motions": 0,
         "source-material": 1,
         "source-environment": 1,
-        "texmax": 128
+        "texmax": 128,
+        "texmax-overrides": "74:512"
       }
     },
     "movie16.jgc": {

@@ -3,6 +3,7 @@
 #include "gfx.h"
 #include "finaltags.h"
 #include "graffiti_render.h"
+#include "graffiti_library.h"
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspgum.h>
@@ -25,10 +26,9 @@ void finaltags_art_free(FinalTagArt *a)
 {gfx_wait_idle();free(a->small);free(a->large);free(a->mask);memset(a,0,sizeof *a);}
 int finaltags_art_load(FinalTagArt *a,unsigned small,unsigned large)
 {
-    if(small>=34 || large>=34)return -1;
-    FinalTagArt art={0};char path[32];
-    snprintf(path,sizeof path,"grf/s%02u.bin",small);art.small=pixels(path,128*128);
-    snprintf(path,sizeof path,"grf/l%02u.bin",large);art.large=pixels(path,256*128);
+    FinalTagArt art={0};
+    art.small=graffiti_art_load(0,small);
+    art.large=graffiti_art_load(2,large);
     art.mask=pixels("finaltagmask.bin",256*256);
     if(!art.small || !art.large || !art.mask){finaltags_art_free(&art);return -1;}
     finaltags_art_free(a);*a=art;return 0;

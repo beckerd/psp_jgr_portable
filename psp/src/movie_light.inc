@@ -23,6 +23,7 @@ static int movie_fixed_linear(const Scene *s,uint32_t motion,unsigned bone)
 }
 static unsigned movie_prepare_lighting(const Movie *movie,Chars *bank)
 {
+    chars_prepare_movie_materials(bank);
 #ifdef JGR_MOVIE_LIGHT_REFERENCE
     return 0;
 #else
@@ -32,6 +33,7 @@ static unsigned movie_prepare_lighting(const Movie *movie,Chars *bank)
         uint32_t desc=scene_word(s,segments+segment*4),actors=scene_word(s,desc+8);
         uint32_t lp=scene_word(s,desc+4);
         CharLight light={0};int valid_light=scene_read(s,scene_word(s,lp),&light,24);
+        light.raw_direction=1;
         for(unsigned i=0;i<256;i++,model++) {
             uint32_t a=scene_word(s,actors+i*4);if(!a)break;
             if(model>=bank->h->n_chars)return total;

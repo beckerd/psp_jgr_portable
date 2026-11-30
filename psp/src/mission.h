@@ -12,6 +12,7 @@ typedef struct { unsigned st, mid, set, kind, sub; float start[3]; char name[16]
 typedef struct {
     const MissionRec *rec; unsigned char *img; unsigned base, len, ra; int active;   /* ra = address of the current record inside the image (chain member) */
     int kind, time_left, time_total;                 /* ticks (0x8c2e2e18), 30 per second */
+    int start_timer_hold;                            /* initial ticks restored by the entrance camera/HUD */
     int f30, f34, f38, f3c, f40;                     /* result flags 0x8c2c2c30..40: f30 clear (ev 0x11), f38/f3c time up (kind 2 / others), f40 fail (ev 0x12) */
     int phase;                                       /* 0 playing, 1 clear (FUN_8c06d718), 2 fail (FUN_8c06d640), 3 exit */
     int fail_code;                                   /* 0x13 flag fail, 0x14 caught (player +0xa8) */

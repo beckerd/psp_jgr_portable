@@ -32,6 +32,10 @@ def catalog():
         # Original GBIX slot 16 is 512x128; the general cap made it 128x32.
         if movie['movie'] == 1:
             movie['texture_max_overrides'] = {'16': 512}
+        # Both Benten broadcasts zoom into neon signs on the same skyline
+        # atlas. The kanji occupies only a small patch of its 512 square.
+        if movie['movie'] in (14, 15):
+            movie['texture_max_overrides'] = {'74': 512}
         movie['prior_ending_playback_evidence'] = movie['movie'] in (25, 26)
         movie['visual_parity_verified'] = False
         movie['campaign_route_verified'] = False

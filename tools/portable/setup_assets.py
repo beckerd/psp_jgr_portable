@@ -24,7 +24,7 @@ from package import LAYOUT_VERSION, MANIFEST_NAME
 
 ROOT=Path(__file__).resolve().parents[2]
 DEFAULT_EXPECTED=Path(__file__).with_name('asset_catalog.json')
-NON_ASSETS={'EBOOT.PBP','jgr_me.prx','jgr_crash.prx','crash_handler_license.txt'}
+NON_ASSETS={'EBOOT.PBP','jgr_me.prx','jgr_crash.prx','jgr_jpeg.prx','crash_handler_license.txt'}
 
 def catalog(path):
     data=json.loads(path.read_text());rows=data['files']

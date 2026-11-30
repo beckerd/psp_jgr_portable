@@ -34,14 +34,16 @@ class ExportInputs(unittest.TestCase):
     def test_native_harnesses_need_explicit_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in ('psp/tools/meprx', 'psp/tools/crashprx', 'tools/portable/replay'):
+            for name in ('psp/tools/meprx', 'psp/tools/crashprx', 'psp/tools/jpegprx', 'tools/portable/replay'):
                 (root/name).mkdir(parents=True)
             (root/'psp/tools/meprx/exports.exp').write_text('PSP_EXPORT_FUNC_HASH(module_stop)\n')
+            (root/'psp/tools/jpegprx/heap.S').write_text('.text\n')
             (root/'tools/portable/replay/unreviewed.c').write_text('int new_probe;\n')
             (root/'tools/portable/replay/verify_staff_reuse.py').write_text('# obsolete private experiment\n')
             with patch('converter_sources.select', return_value=[]), patch('pipeline.SPECS', []):
                 names = export_inputs.names(root)
             self.assertIn('psp/tools/meprx/exports.exp', names)
+            self.assertIn('psp/tools/jpegprx/heap.S', names)
             self.assertIn('tools/portable/replay/session_probe.c', names)
             self.assertNotIn('tools/portable/replay/unreviewed.c', names)
             self.assertIn('tools/portable/replay/test_staff_reuse.c', names)

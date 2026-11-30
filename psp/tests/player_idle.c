@@ -33,6 +33,48 @@ static void tick(Player *p,const Collision *floor,const SceCtrlData *pad,unsigne
     player_update(p,floor,pad,pressed,p->cam_yaw,1.f/30.f);
 }
 
+static void check_countdown_start(const Collision *floor,const Chars *bank,int camera_track,int first_control)
+{
+    Player p;
+    player_init(&p,0,0,0);
+    player_bind_animation(&p,bank,4);
+    p.onground=1;
+    player_countdown_begin(&p,camera_track);
+    SceCtrlData move=neutral;
+    move.Ly=0;
+    const unsigned edges=PSP_CTRL_CROSS|GAME_BOOST|GAME_SPRAY;
+    const float half_tick=1.f/60.f;
+    for(int age=1;age<first_control;age++) {
+        unsigned remaining=p.start_wait_ticks;
+        move.Buttons=edges;
+        player_update(&p,floor,&move,edges,0,0);
+        player_update(&p,floor,&move,0,0,half_tick);
+        assert(p.start_wait_ticks==remaining && p.logic_tick==(unsigned)(age-1));
+        player_update(&p,floor,&move,0,0,half_tick);
+        assert(p.start_wait_ticks==remaining-1 && p.logic_tick==(unsigned)age);
+        assert(p.x==0.f && p.y==0.f && p.z==0.f && p.speed==0.f && p.vy==0.f);
+        assert(!p.boost && !p.camera_reset && !p.pending_pressed && p.logical_motion==0);
+    }
+    assert(p.state==1 && !p.start_wait_ticks);
+    move.Buttons=0;
+    tick(&p,floor,&move,0);
+    assert(p.state==1 && p.speed>0.f && !p.boost && p.z==0.f);
+    tick(&p,floor,&move,0);
+    assert(p.z!=0.f);
+
+    player_countdown_begin(&p,camera_track);
+    if(first_control>1) {
+        /* Restart and catch up a render spanning the release boundary. */
+        p.speed=0.f;
+        while(p.start_wait_ticks>1)tick(&p,floor,&move,0);
+        float z=p.z;
+        player_update(&p,floor,&move,PSP_CTRL_CROSS,0,2.f/30.f);
+        assert(!p.start_wait_ticks && p.state==1 && p.speed>0.f && p.z==z);
+        tick(&p,floor,&move,PSP_CTRL_CROSS);
+        assert(p.state==2);
+    }
+}
+
 static void check_idle(const Collision *floor,const Chars *bank,int character,int model,int low)
 {
     Player p;
@@ -159,6 +201,10 @@ int main(void)
     const ColTri ground={.v={-512,0,-512, 0,0,512, 512,0,-512},.surf=0,.mask=1};
     assert(!col_set_world(&floor,&ground,1));
     const unsigned models[]={4,6,3,2,1,7,10,0,15,8,13,11,12,5,9,14};
+    check_countdown_start(&floor,&bank,-1,1);
+    check_countdown_start(&floor,&bank,0,60);
+    check_countdown_start(&floor,&bank,1,90);
+    check_countdown_start(&floor,&bank,2,90);
     for(int character=0;character<16;character++){
         for(int low=0;low<=1;low++)
             check_idle(&floor,&bank,character,models[character],low);

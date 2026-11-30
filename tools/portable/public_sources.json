@@ -14,13 +14,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "db2e6db3b882224294d3f2b6f6f365353809f4a36468e4a32122341feef962df",
+      "sha256": "7bb47daac9f67ef2f52cf428111340f02368693ce4945f4b6b4433c9355cc21e",
       "review": "Project overview, installation steps, build requirements, and development links.",
-      "bytes": 7627
+      "bytes": 8070
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "e878fbde45018b1dd6c7558b4a859755ab81e13949e2772cf450b273911bbb04",
+      "sha256": "ddfefb1ac240a18f3a81bc00b1907605ffe1896ac1a7919707dafb7c1c632ad8",
       "review": "Central provenance, attribution, and license information for the project."
     },
     {
@@ -407,7 +407,7 @@
     },
     {
       "path": "decompile/tools/health_pickup_assets.py",
-      "sha256": "c37ec579a5bc4cc23cbfcae2fd1ec8873470f16775497b9c1320356fc613a319",
+      "sha256": "96269ea427de1afc039f783890a2c8cfb8ac9cb18aa2e11802405f31b5c66be3",
       "review": "Extracts health-pickup meshes and motions."
     },
     {
@@ -626,7 +626,7 @@
     },
     {
       "path": "decompile/tools/movie_assets.py",
-      "sha256": "8a274d44d4f39eae60c05d91d4f3c1de7280beaebd617f29d4d3f892d23895c3",
+      "sha256": "9db2071d2e0e10c0bca7c8152b6c9986e1ab1325fc2b805cb415d98b73f56c0b",
       "review": "Packages DEMO movies and their narration banks."
     },
     {
@@ -981,9 +981,9 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "8e6660e368846d32db257e48612dc447328acd9d442b354e32f5ec21a0e337b8",
+      "sha256": "0cdfd00a25a9ff81166916b48dc6c273631c5af769617e69106905275328b89b",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 10558
+      "bytes": 10864
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -1022,7 +1022,7 @@
     },
     {
       "path": "psp/src/ge_projection.h",
-      "sha256": "0b8d90b13ad16bf48fbbecc3b118aff52f4cdd753181ed2a94a913bb5c7954ca",
+      "sha256": "5880bce96e29eb188ab80221caf4e41909415d2db6371586629699e167345664",
       "review": "Preserves world/decal projection policy and removes the unused pink replay depth bias."
     },
     {
@@ -1048,9 +1048,9 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "d72b26b7a3ca47495833bd183d7ca475e244d12b8204b279fcc3b6373e47375f",
+      "sha256": "a6fa93286a02029450df2258d8c3b1b3e60378b4aa6ee1744c9b79642e8a2964",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 613908
+      "bytes": 610194
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1318,8 +1318,8 @@
     },
     {
       "path": "psp/tests/model_blend_layers.c",
-      "bytes": 1670,
-      "sha256": "da3bfa05343b63f96b4a67149efeb17257d2f5c325c5aec38c118ef890857e53",
+      "bytes": 2346,
+      "sha256": "abd9979875bfd46e28fcfe5c167622421e981075068e7667ca9e6f5e17d748e4",
       "review": "Host regression checking source-derived opaque and emissive draw state for prepared actor and train models."
     },
     {
@@ -1577,9 +1577,9 @@
     },
     {
       "path": "psp/tests/test_asset_formats.py",
-      "sha256": "e9000f3a3a911674308f3eb014ef30cdba729bbab8d4420613ccacfe46bf7a88",
+      "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
-      "bytes": 13434
+      "bytes": 15805
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -1703,9 +1703,9 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "96e2d381a6a750e8249cf2a8fd1c6a675ea6b76c8c1058090ec1dd6ce7d1cb8a",
+      "sha256": "579075ac87f5525d86855a57dfd27807cdd0c5a64d10e93197a2f15daa4f86cd",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 33830
+      "bytes": 33845
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -1847,13 +1847,13 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "5fb4bf0322a95eeecc88651485e0d389641995b639f6636acf98922b1070fb3e",
+      "sha256": "abc25729a0894d5ec1bdeb47e7efc05a45e553370e8143e4b2e5393d0c3bf3c9",
       "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 35032
+      "bytes": 35115
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "4698b65d59d72b04f151cd75235d4f88a8ea0c9f1c86e41a13e52726183ee611",
+      "sha256": "c92d155cf5ea1f009c84a1509d4a666a62263989c46b7368ae2f56096b79bd78",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1863,9 +1863,9 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "c21447309ef1dc50e111a547487a7ac1456916f795c4d272edc1322529fd96cd",
+      "sha256": "f9d716439388e0037cb3c2d67ae56299d1269f1deeff96528a3db853ee7cf8a8",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 355105
+      "bytes": 355461
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -1875,9 +1875,9 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "3fe9d066494857c7e8d5c7db1fe3b4653d094729f2b01aad224fb72ea1d55622",
+      "sha256": "32ab31e96956364a00a78a52860b4aaeb8a1ba77e202624e9b8be7e064bdb537",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 18052
+      "bytes": 18787
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -2027,7 +2027,7 @@
     },
     {
       "path": "tools/portable/bundle.py",
-      "sha256": "96ad818003b7a619bac01031b2b214e0869ce1fea9cb772c5222c314566f73fc",
+      "sha256": "88a3f363cc3bb15bfdae9b20898f931990ed4e57678370945cfcdf14a47864ac",
       "review": "Packages and validates the game, helper modules, recipe, and notices in the setup bundle."
     },
     {
@@ -2058,8 +2058,8 @@
     {
       "path": "tools/portable/deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "bytes": 14445,
-      "sha256": "bdbab517df1482d82fcc11073bf5674ec945b20a6aef461117b31bfd6723927b"
+      "bytes": 16210,
+      "sha256": "50dd614cfec6d31054a6918b7da250fad14b3cb1b555a07abef79d70c58c896c"
     },
     {
       "path": "tools/portable/disc.py",
@@ -2078,7 +2078,7 @@
     },
     {
       "path": "tools/portable/export_inputs.py",
-      "sha256": "ab7b0a54babb884d9c21d40c976211f567a41827bf33408e036a139aef80e74b",
+      "sha256": "9749d2ba550498498460be002f6a239a4f19a6605cc3ddd49a089cd2f8e72dd2",
       "review": "Defines explicit export inputs outside the PSP runtime source directory."
     },
     {
@@ -2179,9 +2179,9 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "cabe5481d4220946c7396c03934090cb99ec7d445b4257ba9247561bceeafe05",
+      "sha256": "8db84dac238a2e396b204c5bcd981040edf755b63f061e7a6921b326c21a6562",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 23363
+      "bytes": 23403
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -2201,9 +2201,9 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "1b08629fce723ba69f497dd7bd05667087bb384674210e351f1898421f5da3b0",
+      "sha256": "4a1fe973832d283ef1e9afea90e8a20d7a09a14cc5ef8efeefdf0d33f7cddb24",
       "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 685488
+      "bytes": 685592
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2212,9 +2212,9 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "ea47fe344846d6a5a9912d1d3373704357eb35fb7fddb6cc7b338f3a63ae89b5",
+      "sha256": "aeb4474b49d23e3a7848b6e1bfbe744498c5c47012ce0b2a1ea31462a7d32048",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 44238
+      "bytes": 44256
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2228,7 +2228,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "3cd2438092cde954c6704d453bcd147d8799449604bbf0e7a6f338025b077921",
+      "sha256": "3c3d9b03c3e3c3e21c5acec9305ca09260557026655bdecc7b582f6d8db7a911",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
       "bytes": 49614
     },
@@ -2284,7 +2284,7 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "2e790b7e62ccf628d7571b72d6e96d6f2b656fcd67d509ecc417eb70937f56b2",
+      "sha256": "7688ea1f07905b1693b18c2ae7932facd48c1d28cd2786417e30b4917454d82d",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
@@ -2328,9 +2328,9 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "f15b96465f57868eb02c11f1c06af7b61bd2ac4a0fe9ecf43bf7b9bc0454fb2a",
+      "sha256": "41c2f88c35dac7d07394f25159feade792b04a5b6b9818f1f8834972c3dd233a",
       "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 331721
+      "bytes": 336423
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2339,9 +2339,9 @@
     },
     {
       "path": "tools/portable/raw_assets.json",
-      "sha256": "d28b24a7be9e44027ef7b987e5fe0cea6c8de2da4569993fde5c22cad0dc38a1",
+      "sha256": "a069b6ec8a5d6ea8aa36c4f71074553382cdaf382fe88bb9edf632b77c821f87",
       "review": "Source and destination mappings for assets copied without conversion.",
-      "bytes": 37286
+      "bytes": 37418
     },
     {
       "path": "tools/portable/reference_sources.json",
@@ -2567,7 +2567,7 @@
     },
     {
       "path": "tools/portable/setup_assets.py",
-      "sha256": "6eb1f236144045dc24e41698b24dda380595f6cd0252e00bb25eec3f2b3a6ef2",
+      "sha256": "72c807608922c746c41d24d28b8c54aeb2c638230ed70d41bad3147b66a3e05a",
       "review": "Runs desktop conversion from a supported GDI in an isolated staging tree."
     },
     {
@@ -2607,9 +2607,9 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "26ef54d3fb653e34dc5c71aa4507238a43ca0e95b33ac1db86355cc6ddcc6c89",
+      "sha256": "dca93ad8ab02aae0a69d270fe49e81bbba2b978777b8cbaaa9d1e46a8aa0ee5c",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 552274
+      "bytes": 555955
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2724,9 +2724,9 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "ce84612c36c8dd684ed386496ae3ea63794334823aa603a6ca4056cb9fe2e006",
+      "sha256": "692eb7818df989587007c43b50ba7e4997fef2cc35a2f569e449873014857433",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 13873
+      "bytes": 15049
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2746,7 +2746,7 @@
     },
     {
       "path": "tools/portable/test_bundle.py",
-      "sha256": "f34cde040c7b8ae6b2c104389ee82631e6470d676683f14308e80eec93edd58d",
+      "sha256": "9848eddaeec8b6cb819ea3672519dc75ba66d5b0467ed5ae1dc1dca554501bee",
       "review": "Tests bundle corruption, role validation, cache repair, and streamed reading with synthetic modules."
     },
     {
@@ -2772,8 +2772,8 @@
     {
       "path": "tools/portable/test_deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "bytes": 11567,
-      "sha256": "73a9451a80871618b9b4e239908136bab5c2221be85f6bef9ab34fecb10e48ed"
+      "bytes": 12319,
+      "sha256": "5f4e8f0d82b0d362d6273a66165d31fe350af1932c6a353a2c662fbc73d88a7c"
     },
     {
       "path": "tools/portable/test_dialogue_data.py",
@@ -2787,7 +2787,7 @@
     },
     {
       "path": "tools/portable/test_export_inputs.py",
-      "sha256": "0efe7bab8fd9c3eeaf9499a2082dddab8ee20fedaec935ebfacc4f92d4ff6f2b",
+      "sha256": "9f1327abd18c3b566a104d02a54848f9e010f5ec2309bff4d69426f1cd6a330b",
       "review": "Tests explicit export selection and exclusion of generated specifications and unselected native harnesses."
     },
     {
@@ -2913,9 +2913,9 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "b245ac9b8e0882cd3a03d1b476cb18e9f89532ada79fec574fa7988adbb61aa9",
+      "sha256": "b1de86bc8ed0cec00e4c7cf2cfc7d33eaaecc62c04fe7bbe219dfc74a698d691",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 19104
+      "bytes": 19896
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2969,7 +2969,7 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "sha256": "1f09af271e7f1589a7d854ad5d6da6dd996c56761dda8e57b45bb541ecc90e29",
+      "sha256": "73f4f64cd70bd7a4202673c7c8ab5d64e2961f6264d7778d4571216a545c03d6",
       "review": "Tests manifest identity and starter EBOOT packaging boundaries with synthetic modules and recipes."
     },
     {
@@ -3127,7 +3127,7 @@
     },
     {
       "path": "tools/portable/test_startup_module.py",
-      "sha256": "fb073fa6a9f323d3029fffb0a217dedb9cf29341c44b7888e46fb27f098eae09",
+      "sha256": "bd7860f7c932d28795a24f3a13a7c3c0eeafbead0817743d1b16b09ce0e6f588",
       "review": "Synthetic host tests for pre-libc startup selection, converter integrity and module failure cleanup; no original asset data."
     },
     {
@@ -3214,7 +3214,7 @@
     },
     {
       "path": "psp/tests/test_performance_kernels.py",
-      "sha256": "4afb7e0fc506ed3eb593c01351fbff0994fc2361e4d2a5c9cd7bb004537acbb8",
+      "sha256": "01c320cf45491ccbe22db07c8c1e66d2e0c504dbc9c06800b4cff9ffabf54986",
       "review": "Regression tests for disc-derived parked object behavior."
     },
     {
@@ -3229,8 +3229,103 @@
     },
     {
       "path": "psp/tests/graffiti_souls.c",
-      "sha256": "7e3d7100f54b50fa6dd2ef0ea7187c7b9d5597f4345ef888922fd1474e68bc04",
+      "sha256": "d36bd4e90c3956e7101ceba8cfe175c098f9ffef0eacb93ddf78dbcbcc9b2cc6",
       "review": "Regression tests for mission collectibles."
+    },
+    {
+      "path": "psp/tests/graffiti_editor.c",
+      "sha256": "fb1ed875dbc5c4c57c283733b849fa31ad601d262d5664083b0837a42fa286f7",
+      "review": "Garage graffiti authoring controls, drawing, and editor behavior."
+    },
+    {
+      "path": "psp/tests/graffiti_gallery.c",
+      "sha256": "350e4d42b37d9e2dbb94573af25cfc07571c8305833b60548423642fbd0f2877",
+      "review": "Garage graffiti presentation, navigation and equipment."
+    },
+    {
+      "path": "psp/tests/graffiti_jpeg.c",
+      "sha256": "d89e025de3c52fb62d22840c86481b1ed53fef8fd14b0deb6c5969e2998cc67c",
+      "review": "On-demand JPEG import for player artwork."
+    },
+    {
+      "path": "psp/tests/graffiti_library.c",
+      "sha256": "5c9df9a3b8f49362649306d338f6445ca11858483615646a7b4b2a00998eda25",
+      "review": "Graffiti art storage and retrieval for the gallery and gameplay."
+    },
+    {
+      "path": "psp/tests/movie_graffiti.c",
+      "sha256": "65d5c2e34b69e2a2bdbc4f8ddef26fc778d5e1afd9572a39dd44747a4be92e16",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/pickup_batch.c",
+      "sha256": "ba3862efc61353077d021df332cb0981110cf0cca1fa4e8d5a1c0ef103d06499",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/player_idle.c",
+      "sha256": "e50e5e43c4fd85be6a15a99a187281e0766551aa6ab6bc88dd4abe898dcc0e15",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/scene_grind_sparks.c",
+      "sha256": "4b40f90078605dbf8a95c1482236395d4d31d50a73d866d4546fb8345ce63dc2",
+      "review": "Stage entry skate effect timing and render behavior."
+    },
+    {
+      "path": "psp/tests/shadow_shared_city.c",
+      "sha256": "2711bf2d470a353e11f100f2f7cd64df4dda1dadc09e08d594fc1d67a505bf5e",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_graffiti_gallery.py",
+      "sha256": "f90e3bbcbaebb652bb1b38a524e0a842a1f10886df53a3e1cb85783dcad4cb5c",
+      "review": "Garage graffiti presentation, navigation and equipment."
+    },
+    {
+      "path": "psp/tests/test_graffiti_glyph.py",
+      "sha256": "0aebeaf3990c3feb25f9a8c264b362ebc107b00f91a970f005b95a69b9a5a3e6",
+      "review": "Graffiti editor letter-shape parsing and rasterization from prepared disc archives."
+    },
+    {
+      "path": "psp/tests/test_graffiti_library.py",
+      "sha256": "28419b1f7591256e9191af863d634d9fc56e1a33bf684737efe1119f65d88cdc",
+      "review": "Graffiti art storage and retrieval for the gallery and gameplay."
+    },
+    {
+      "path": "psp/tests/test_movie_graffiti.py",
+      "sha256": "d4388781addbfe3458bfe64c74eb06d8a10e156ced1d9487a1b898f27e8046d3",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_scene_grind_sparks.py",
+      "sha256": "e13e231e4f9ea1393cb443a0b4f58c0374d0cc0ef98f0d4271a6609f2e77bd24",
+      "review": "Stage entry skate effect timing and render behavior."
+    },
+    {
+      "path": "psp/tools/jpegprx/Makefile",
+      "sha256": "20baf481ca53c5f6127a6a9660684e5b34dd4f1f4b76feb7b714585fe3aff749",
+      "review": "Build or implementation of the on-demand graffiti JPEG importer."
+    },
+    {
+      "path": "psp/tools/jpegprx/decoder.c",
+      "sha256": "f0d5fdd019863169ea946a2e50a0b186e9b2ec03cee5fa1d1f633efa51777011",
+      "review": "Build or implementation of the on-demand graffiti JPEG importer."
+    },
+    {
+      "path": "psp/tools/jpegprx/exports.exp",
+      "sha256": "5e4743208960cf98d00a5fdde7d36f78e378848583c2f1723bd6457308c60044",
+      "review": "Build or implementation of the on-demand graffiti JPEG importer."
+    },
+    {
+      "path": "psp/tools/jpegprx/heap.S",
+      "sha256": "9d9b32d28f37b5382c2e7a295034a4b264de740414d92d606afed26fac36b2ba",
+      "review": "Build or implementation of the on-demand graffiti JPEG importer."
+    },
+    {
+      "path": "psp/tools/jpegprx/main.c",
+      "sha256": "38673142cbca9396d47876c6b85b11a3b284442ae509cb1a1f86bea27b124612",
+      "review": "Build or implementation of the on-demand graffiti JPEG importer."
     }
   ]
 }

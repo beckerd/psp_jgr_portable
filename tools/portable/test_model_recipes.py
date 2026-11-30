@@ -77,6 +77,10 @@ class ModelRecipes(unittest.TestCase):
         self.assertEqual(jobs['movie01.jgc']['options']['texmax-overrides'],'16:256')
         self.assertTrue(header[5]&32768)
         self.assertEqual(self.validate(single),0)
+        for name in ('movie14.jgc', 'movie15.jgc'):
+            self.assertEqual(jobs[name]['options']['texmax'],128)
+            self.assertEqual(jobs[name]['options']['texmax-overrides'],'74:512')
+            self.assertEqual(self.validate(jobs[name]['block']),0)
 
     def test_public_metadata_needs_no_private_inputs(self):
         jobs = model_recipes.recipes()
@@ -145,6 +149,13 @@ class ModelRecipes(unittest.TestCase):
         bank = output.read_bytes()
         header = struct.unpack_from('<4s16I', bank)
         self.assertEqual((header[1], header[6]), (3, 1))
+        # The live Dreamcast polygon enables mipmaps on the shared effect atlas.
+        # Each 4444 image occupies whole 8x8 swizzle tiles on the PSP.
+        width, height, alpha, layout, clut, pixels = struct.unpack_from('<4H2I', bank, header[13])
+        self.assertEqual((width, height, alpha, layout, clut), (128, 128, 1, 0x37, pixels))
+        self.assertEqual(pixels, header[16])
+        self.assertEqual(len(bank) - pixels, sum(2 * max(8, width >> n)**2 for n in range(8)))
+        self.assertEqual(len(bank), 50240)
         bone, bones, motion, motions = struct.unpack_from('<4I', bank, header[8]+2*48)
         self.assertEqual((bones, motions), (1, 1))
         first, batches = struct.unpack_from('<2I', bank, header[9]+bone*48+40)
