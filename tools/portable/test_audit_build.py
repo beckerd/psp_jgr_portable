@@ -37,7 +37,7 @@ class SetupSourceClosure(unittest.TestCase):
 
 class AssetStorageAudit(unittest.TestCase):
     def test_release_rejects_probe_flags_and_stale_instrumented_objects(self):
-        flags='-DJGR_DIAGNOSTICS=0 -DJGR_FPS_LOGGING=0 -DJGR_VIEW_CAPTURE=0 -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=1'
+        flags='-DJGR_RUNTIME_REPORTS=0 -DJGR_DIAGNOSTICS=0 -DJGR_FPS_LOGGING=0 -DJGR_VIEW_CAPTURE=0 -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=1'
         gameplay = {'grind_static_draw': ('T',0,100), 'chars_grind_me_draw': ('T',100,100)}
         self.assertTrue(check_release_config(flags, gameplay)['passed'])
         for extra in ('-DJGR_SAVINGS_PROBE=1','-DJGR_VIEW_DIAGNOSTIC=1','-DJGR_TEST_FIXTURES=1','-DJGR_GRIND_FOCUS=1',
@@ -46,7 +46,7 @@ class AssetStorageAudit(unittest.TestCase):
                       '-DJGR_GRIND_TEXTURE_TOUR=1','-DJGR_TEST_GRIND_ME=2','-DJGR_SHADOW_COST=1',
                       '-DJGR_FPS_LOGGING=1','-UJGR_DIAGNOSTICS'):
             with self.subTest(extra=extra),self.assertRaises(ValueError):check_release_config(flags+' '+extra,{})
-        for name in ('fps_profile_phase','gang_cost_enter','savings_probe_sample','view_probe_present','grind_work','grind_me_work',
+        for name in ('hang_init','crash_init','release_report_prop_begin','fps_record_shadow_submission','fps_profile_phase','gang_cost_enter','savings_probe_sample','view_probe_present','grind_work','grind_me_work',
                      'grind_tour_start','frame_cost_pacing','grind_render_stats','chars_grind_me_profile','chars_grind_me_cpu_draw','grind_props_info'):
             with self.subTest(symbol=name),self.assertRaisesRegex(ValueError,'instrumentation'):
                 check_release_config(flags,{name:('B',0,8192)})

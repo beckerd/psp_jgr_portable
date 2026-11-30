@@ -60,12 +60,19 @@ class TextureBinding(unittest.TestCase):
         self.assertEqual(self.resolve('1,1000,0,1008,8000,2'), [1, 0])
 
     def test_chase_uses_one_image_per_ptex_skin(self):
-        data = bytearray(48) + self.texture
-        struct.pack_into('<2I', data, 4, 16, 28)
-        struct.pack_into('<6I', data, 16, 0, 1, 48+self.chunk_size, 0, 1, 48)
+        data = bytearray(64) + self.texture
+        first, second, shared = (64 + i*self.chunk_size for i in range(3))
+        struct.pack_into('<2I', data, 4, 16, 32)
+        struct.pack_into('<4I', data, 16, 0, 1, second, 0)
+        struct.pack_into('<4I', data, 32, 0, 1, first, 0)
         self.assertEqual(self.resolve('3,0,4,2,0,5', data), [1, 0])
-        struct.pack_into('<I', data, 20, 2)
-        with self.assertRaisesRegex(ValueError, 'one image'):
+
+        # Some rival skins also share a secondary texture page.
+        struct.pack_into('<3I', data, 20, 2, second, shared)
+        struct.pack_into('<3I', data, 36, 2, first, shared)
+        self.assertEqual(self.resolve('3,0,4,2,0,5', data), [1, 2, 0])
+        struct.pack_into('<I', data, 44, second)
+        with self.assertRaisesRegex(ValueError, 'Inconsistent secondary'):
             self.resolve('3,0,4,2,0,5', data)
 
     def test_rejects_unknown_and_underflowing_texture_pointers(self):

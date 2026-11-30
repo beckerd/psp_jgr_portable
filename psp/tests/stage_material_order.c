@@ -3,12 +3,14 @@
 #include "stage_screen_cached.c"
 static void palette_synthetic(void)
 {
-    unsigned char pixels[128]={0},lower[32+8]={0};
+    /* The 8x4 and 4x2 indexed mip levels each occupy a 128-byte GE tile. */
+    unsigned char pixels[128]={0},lower[2*128]={0};
     JgsHeader h={.n_tex=1};JgsTex t={.w=16,.h=8};Stage s={.base=pixels,.h=&h,.tex=&t};
     pixels[90]=7;stage_palette_mode(1);stage_palette_frame_begin();stage_palette_prepare(&s);
     assert(stage_palette_count(&s,0)==1);
     pixels[90]=8;stage_palette_prepare(&s);assert(stage_palette_count(&s,0)==2);
-    lower[32+7]=255;stage_mips.owner=&s;stage_mips.slot[0]=1;stage_mips.lower[0]=lower;
+    lower[128+3]=255;stage_mips.owner=&s;stage_mips.slot[0]=1;
+    stage_mips.levels[0]=2;stage_mips.lower[0]=lower;
     stage_mipmaps_enabled=0;stage_palette_prepare(&s);assert(stage_palette_count(&s,0)==32);
     stage_mipmaps_enabled=1;memset(&stage_mips,0,sizeof stage_mips);
     water_surface.owner=&s;assert(stage_palette_count(&s,60)==4);water_surface.owner=NULL;

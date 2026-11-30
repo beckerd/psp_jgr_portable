@@ -57,6 +57,9 @@ static void setup_install_error(int status,const JgrInstallResult *r)
         title="Prepared game data failed verification";
         action="Check your source GDI and tracks, and recopy incomplete files. "
                "Check the Memory Stick, then restart JGR to retry preparation.";
+    } else if(status==JGR_INSTALL_IO && !strncmp(detail,"Model conversion:",17)) {
+        action="Restart JGR to resume with your completed files. If it stops at the same "
+               "step again, share data/log/setup.log or use the matching Prepare HTML on a computer.";
     } else if(status==JGR_INSTALL_IO) {
         action="Check free space and that the Memory Stick is writable. Restart JGR to retry. "
                "If it fails again, share data/log/setup.log, or use the matching Prepare HTML on a computer.";

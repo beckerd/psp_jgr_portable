@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "charanim_scope.h"
 #include "diagnostics.h"
 #include "ge_submit.h"
@@ -226,7 +227,7 @@ static void staff_tick(EndingPlay *e,const Collision *col,Chars *chars)
         }
         if(e->spray_loaded)e->player.spray_bank=&e->spray_actor;
         e->player_buttons=0;
-        printf("ENDING staff spawn=%d character=%d x=%.6f y=%.6f z=%.6f\n",e->replay.row-1,e->character,s->x,s->y,s->z);
+        JGR_GAME_TRACE("ENDING staff spawn=%d character=%d x=%.6f y=%.6f z=%.6f\n",e->replay.row-1,e->character,s->x,s->y,s->z);
     }
     if(e->replay.phase==1) {
         if(!staff_sample_apply(e,chars)){e->load_step=5;e->load_error=-4;e->error=25;return;}
@@ -234,7 +235,7 @@ static void staff_tick(EndingPlay *e,const Collision *col,Chars *chars)
     unsigned next_random=e->random,value=finalboss_random15(&next_random);
     int request=staff_timeline_step(&e->timeline,e->clock,0,&e->card,value);
     if(request==1 && !load_card(e,e->timeline.load_image,e->timeline.load_buffer))e->error=21;
-    if(request==2){e->cards_shown++;e->random=next_random;printf("ENDING staff card=%d clock=%d\n",e->cards_shown,e->clock);}
+    if(request==2){e->cards_shown++;e->random=next_random;JGR_GAME_TRACE("ENDING staff card=%d clock=%d\n",e->cards_shown,e->clock);}
     staff_card_step(&e->card);e->clock++;
     if(e->timeline.error)e->error=22;
     if(e->replay.done)e->staff_busy=0;

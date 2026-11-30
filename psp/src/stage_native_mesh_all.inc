@@ -287,7 +287,7 @@ int stage_restore_native_mesh(Stage *s,unsigned out[6])
         }
         if(completed==wanted || completed==before)break;
     }
-    printf("NATIVE_STREAM stage=%u objects=%u/%u scratch=%u redirects=%u\n",stage,completed,wanted,
+    JGR_GAME_TRACE("NATIVE_STREAM stage=%u objects=%u/%u scratch=%u redirects=%u\n",stage,completed,wanted,
         capacity+(unsigned)(max_batches*sizeof *plans+sizeof *pool+s->h->n_batch*2*sizeof *pool->order),
         s->native_mesh_indices ? (unsigned)(s->h->n_batch*sizeof *s->native_mesh_indices):0);
     free(pool->order);free(pool);free(scratch);free(plans);native_stream_refresh(s);return completed==wanted;

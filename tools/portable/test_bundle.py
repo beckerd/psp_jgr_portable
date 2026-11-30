@@ -185,6 +185,20 @@ static size_t counted_write(const void *p,size_t size,size_t count,FILE *f)
         self.assertEqual((status, result.reused), (0, 5))
         self.assertLess(self.lib.portable_bundle_path(6, C.create_string_buffer(768), 768), 0)
 
+    def test_retail_excludes_reporter_and_keeps_original_helper_roles(self):
+        jpeg = self.root/'jpeg.prx'
+        jpeg.write_bytes(prx(44))
+        me, _, notice, recipe, converter = self.inputs
+        packed, report = bundle.build(me, None, notice, recipe, converter, jpeg)
+        self.assertEqual([e['role'] for e in report['entries']], [1,3,4,5,6])
+        (self.game/'EBOOT.PBP').write_bytes(pbp(packed))
+        status, result = self.prepare()
+        self.assertEqual((status,result.written,result.entries),(0,5,5))
+        self.assertLess(self.lib.portable_bundle_path(2,C.create_string_buffer(768),768),0)
+        for role, path in zip((1,3,4,5,6),(me,notice,recipe,converter,jpeg)):
+            self.assertEqual(self.path(role).read_bytes(),path.read_bytes())
+        self.assertEqual(self.try_cached()[0],0)
+
     def test_decoder_role_rejects_invalid_module_before_extraction(self):
         jpeg = self.root / 'jgr_jpeg.prx'
         jpeg.write_bytes(prx(42))

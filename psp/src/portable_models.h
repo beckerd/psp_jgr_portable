@@ -111,4 +111,12 @@ int jgr_jgc_keep_texture(JgrJgcBuild *, unsigned source_index);
 /* Next used texture at or after start, or -1. Valid during finish callbacks. */
 int jgr_jgc_next_texture(const JgrJgcBuild *,unsigned start);
 int jgr_jgc_finish(JgrJgcBuild *, FILE *output, JgrJgcTextureEmit, void *user);
+/* The digest describes the complete sequential bank on successful finish.
+ * Later compacting or patching invalidates it. */
+typedef struct {uint32_t bytes,crc32;} JgrModelOutputDigest;
+int jgr_jgc_finish_checked(JgrJgcBuild *,FILE *output,JgrJgcTextureEmit,void *user,
+                           JgrModelOutputDigest *);
+/* On failure, identifies the bank section or record. A NULL step leaves the
+ * texture emitter's more specific error intact. Call before freeing the build. */
+const char *jgr_jgc_finish_error(const JgrJgcBuild *,unsigned *item);
 #endif

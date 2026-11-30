@@ -1,7 +1,7 @@
 #ifndef JGR_GARAGE_RENDER_LIST_H
 #define JGR_GARAGE_RENDER_LIST_H
 
-/* Only room lists can be split. Call at a draw boundary, before taking
+/* Garage and movie lists can be split. Call at a draw boundary, before taking
    pointers into GU memory for the next draw. */
 #if defined(__PSP__) || defined(JGR_TEST_GARAGE_RENDER_LIST)
 extern int gfx_room_list_active;

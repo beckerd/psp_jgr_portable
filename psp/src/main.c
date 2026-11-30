@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "diagnostics.h"
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
@@ -184,7 +185,11 @@ PSP_HEAP_THRESHOLD_SIZE_KB(256);
 
 static volatile int running = 1;
 static volatile int power_sleeping,power_resumed;
+#if JGR_RUNTIME_REPORTS
 static SceUID logfd=-1;
+#else
+enum { logfd=-1 };
+#endif
 static int spike_enabled;
 static unsigned spike_log_us,spike_log_calls,spike_log_bytes,spike_log_errors,spike_profile_us;
 #include "fps_profile.h"
@@ -203,6 +208,7 @@ static void gameplay_camera_bind(PlayerFollow *f,Player *p,const Collision *col)
 #define gameplay_camera_bind player_follow_bind
 #endif
 #include "sky_me.h"
+#if JGR_RUNTIME_REPORTS
 static void runtime_fps_dump(const char *reason);
 #include "runtime_log.inc"
 #include "runtime_fps.inc"
@@ -232,6 +238,19 @@ static void runtime_release_health(const char *reason)
     (void)reason;
 #endif
 }
+#else
+/* Elide formatting and sampling at the call site, including their arguments. */
+#define runtime_log(...) ((void)0)
+#define runtime_log_write(...) ((void)0)
+#define runtime_log_flush() ((void)0)
+#define runtime_log_checkpoint(reason) ((void)0)
+#define runtime_log_safe_checkpoint(reason) ((void)0)
+#define runtime_profile_dump(reason) ((void)0)
+#define runtime_release_health(reason) ((void)0)
+#define gum_shadow_record(...) ((void)0)
+static int runtime_log_deferred,runtime_verbose;
+enum { runtime_profile_collect_us=0 };
+#endif
 static void save_presentation(int saved)
 {
 #if JGR_PORTABLE_ASSETS
@@ -302,12 +321,16 @@ static void frustum_planes(const float *c, float p[6][4])
     for (int i = 0; i < 4; i++) { p[0][i]=c[12+i]+c[i]; p[1][i]=c[12+i]-c[i]; p[2][i]=c[12+i]+c[4+i]; p[3][i]=c[12+i]-c[4+i]; p[4][i]=c[12+i]+c[8+i]; p[5][i]=c[12+i]-c[8+i]; }
     for (int k = 0; k < 6; k++) { float l = sqrtf(p[k][0]*p[k][0]+p[k][1]*p[k][1]+p[k][2]*p[k][2]); for (int i = 0; i < 4; i++) p[k][i] /= l; }
 }
+#if JGR_RUNTIME_REPORTS
 static void dump_shot(const char *name)   /* displayed frame -> raw (512 stride, 8888, both buffers) */
 {
     gfx_wait_idle();
     SceUID sf = sceIoOpen(name, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (sf >= 0) { sceIoWrite(sf, (void *)0x44000000, 512 * 272 * 4); sceIoWrite(sf, (void *)(0x44000000 + 0x88000), 512 * 272 * 4); sceIoClose(sf); }
 }
+#else
+#define dump_shot(name) ((void)0)
+#endif
 static unsigned render_bench_pixels(void)
 {
     void *address=NULL;int stride=0,format=0;
@@ -387,7 +410,7 @@ static void loading_begin(void)
     loading_active=!loading_load(&loading_bank);loading_hud=(LoadingHud){{0,0}};
     loading_started=sceKernelGetSystemTimeLow();loading_ticks=0;
     loading_last=loading_started;loading_frames=loading_max_gap=0;
-    if(!loading_active){printf("LOADING original model bank unavailable\n");return;}
+    if(!loading_active){JGR_GAME_TRACE("LOADING original model bank unavailable\n");return;}
     loading_present();
     /* Explicit display fixture only. Normal loads are never delayed. */
     FILE *f=fixture_fopen("loadinghudtest","r");if(f){
@@ -410,6 +433,13 @@ static void loading_end(void)
     chars_free(&loading_bank);
     runtime_release_health("load_end");
     runtime_log_safe_checkpoint("load_end");
+}
+static float rival_view_opacity(const Player *p,const float view[16],const NpcVisibility *lens,float padding,float *depth)
+{
+    float x=view[0]*p->x+view[1]*p->y+view[2]*p->z+view[3];
+    float y=view[4]*p->x+view[5]*p->y+view[6]*p->z+view[7];
+    *depth=-(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11]);
+    return chase_rival_opacity(x*lens->x_scale,y,*depth,lens->cone_tan,padding);
 }
 static void draw_player(Chars *chars,int model,const Player *p,int human)
 {
@@ -691,13 +721,13 @@ static void bind_spray_character(Player *p,int model)
         }
         if(!spraychar_error && (spraychar.h->n_chars!=1 || spraychar.chars[0].nbones!=20 || spraychar.chars[0].nmotions!=176))spraychar_error=-5;
         if(spraychar_error)chars_free(&spraychar);
-        printf("SPRAY mesh model=%d status=%d\n",model,spraychar_error);
+        JGR_GAME_TRACE("SPRAY mesh model=%d status=%d\n",model,spraychar_error);
     }
     if(!spraychar_error && !spraychar.lighting && !spraychar_lighting_attempted) {
         spraychar_lighting_attempted=1;
         char path[128];snprintf(path,sizeof path,"spraychar%02d.bin",model);
         int err=chars_load_lighting(&spraychar,path);
-        printf("SPRAY mesh lighting model=%d status=%d\n",model,err);
+        JGR_GAME_TRACE("SPRAY mesh lighting model=%d status=%d\n",model,err);
     }
     p->spray_bank=spraychar_error ? NULL:&spraychar;
 }
@@ -763,7 +793,7 @@ static void spray_hud_draw(const Graffiti *g)
     /* 04165c: default camera with horizontal angle 038e; model Z=-1000.9.
        Mode-7 emitter 0ba260 adds the row position AFTER perspective divide,
        so translating the mesh sideways in world space is not equivalent. */
-    
+
 #if JGR_PORTABLE_ASSETS
 #include "source_data_mixed_main_c__x_0.inc"
 #else
@@ -814,7 +844,7 @@ static void gameplay_hud_load(void)
     }
     hudpol_err = police_hud_load(&hudpol,"policehud.jgc","policehud.bin");
     if(chars_load(&countdown_models,"countdown.jgc")){
-        chars_free(&countdown_models);printf("HUD countdown models unavailable\n");
+        chars_free(&countdown_models);JGR_GAME_TRACE("HUD countdown models unavailable\n");
     }
     loaded=1;
     runtime_log("GAMEPLAY_HUD finish=%d spray=%d digits=%d police=%d countdown=%d\n",
@@ -1795,7 +1825,7 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
     if(L->hferr)return;
     /* This operation is synchronous; no contact consumer runs between
        appends. Batch the grid work without changing placement order. */
-    if(L->nsobj){int err=city_collision_rebuild(&L->col,L->id);if(err){L->hferr=err;printf("SET collision grid failed: %d\n",err);}}
+    if(L->nsobj){int err=city_collision_rebuild(&L->col,L->id);if(err){L->hferr=err;JGR_GAME_TRACE("SET collision grid failed: %d\n",err);}}
     if(L->id==1 && L->sobst_ok && L->nsobrec && m && !strcmp(m->name,"S1M03"))
         stage_prepare_love_vehicles(&L->sobst);
     if(L->id==6 && L->sobst_ok && L->nsobrec){
@@ -1913,28 +1943,28 @@ static int gangs_spawn_record(Level *L, int rec)
                 handled=1;if(L->ngangs>=LEVEL_GANG_CAPACITY)continue;
                 gang_spawn_mines(&L->gangs[L->ngangs++],ent,nent);
                 enemycombat_prepare_denki(&L->combat); /* shared explosion bank */
-                printf("gang: record %d sub %d type 31 mines %d\n",rec,si,nent);
+                JGR_GAME_TRACE("gang: record %d sub %d type 31 mines %d\n",rec,si,nent);
                 continue;
             }
             if (typ == 11 || typ == 12 || typ == 14) {
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS]; int action[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); action[k] = (int)grd32(ent + 28 * k + 24); }
                 gang_spawn_mover(&L->gangs[L->ngangs++], typ, wp, speed, action, nwp, trig, quad);
-                printf("gang: record %d sub %d type %d mover %d waypoints from %.0f,%.0f,%.0f speed %.3f action %d\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], action[0]);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d mover %d waypoints from %.0f,%.0f,%.0f speed %.3f action %d\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], action[0]);
                 continue;
             }
             if (typ == 8 || typ == 24) {
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS], route_attr[GANG_MAX_WAYPOINTS]; int flags[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); route_attr[k] = grdf(ent + 28 * k + 16); flags[k] = (int)grd32(ent + 28 * k + 24); }
                 gang_spawn_rocket(&L->gangs[L->ngangs++], typ, wp, speed, route_attr, flags, nwp, trig, quad);
-                printf("gang: record %d sub %d type %d Rocket x%d %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, typ, ((unsigned)flags[0] >> 16) & 0xffff, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d Rocket x%d %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, typ, ((unsigned)flags[0] >> 16) & 0xffff, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
                 continue;
             }
             if (typ == 10) {
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS], route_attr[GANG_MAX_WAYPOINTS]; int flags[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); route_attr[k] = grdf(ent + 28 * k + 16); flags[k] = (int)grd32(ent + 28 * k + 24); }
                 gang_spawn_tank(&L->gangs[L->ngangs++], wp, speed, route_attr, flags, nwp, trig, quad);
-                printf("gang: record %d sub %d type 10 Tank x%d %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, ((unsigned)flags[0] >> 16) & 0xffff, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
+                JGR_GAME_TRACE("gang: record %d sub %d type 10 Tank x%d %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, ((unsigned)flags[0] >> 16) & 0xffff, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
                 continue;
             }
             if (typ == 13 || typ == 15 || typ == 32) {
@@ -1946,9 +1976,9 @@ static int gangs_spawn_record(Level *L, int rec)
                    unrelated level intro. Release at mission/level changes. */
                 if(heliwreck_err==1) {
                     heliwreck_err=heliwreck_load(&heliwreck,"heliwreck.jgc");
-                    printf("heliwreck bank %s\n",heliwreck_err ? "MISSING":"loaded");
+                    JGR_GAME_TRACE("heliwreck bank %s\n",heliwreck_err ? "MISSING":"loaded");
                 }
-                printf("gang: record %d sub %d type %d helicopter %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d helicopter %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
                 continue;
             }
             if (typ == 16) {
@@ -1962,7 +1992,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 L->gangs[L->ngangs-1].dir[0]*=cosf(grdf(ent+12));
                 L->gangs[L->ngangs-1].dir[1]=sinf(grdf(ent+12));
                 L->gangs[L->ngangs-1].dir[2]*=cosf(grdf(ent+12));
-                printf("gang: record %d sub %d type 16 Sniper rank %d at %.0f,%.0f,%.0f\n", rec, si, rank, pos[0], pos[1], pos[2]);
+                JGR_GAME_TRACE("gang: record %d sub %d type 16 Sniper rank %d at %.0f,%.0f,%.0f\n", rec, si, rank, pos[0], pos[1], pos[2]);
                 continue;
             }
             if (typ == 22) {
@@ -1970,7 +2000,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 float pos[3] = { grdf(ent), grdf(ent + 4), grdf(ent + 8) }; float yaw = grdf(ent + 16);
                 gang_spawn_denki(&L->gangs[L->ngangs++], pos, yaw, trig, quad);
                 enemycombat_prepare_denki(&L->combat);
-                printf("gang: record %d sub %d type 22 Denki at %.0f,%.0f,%.0f\n", rec, si, pos[0], pos[1], pos[2]);
+                JGR_GAME_TRACE("gang: record %d sub %d type 22 Denki at %.0f,%.0f,%.0f\n", rec, si, pos[0], pos[1], pos[2]);
                 continue;
             }
             if (typ == 17) {
@@ -1978,7 +2008,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 float wp[GANG_MAX_WAYPOINTS][3]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); }
                 float yaw = (int)grd32(ent + 24) * (6.2831853f / 65536.f);
                 gang_spawn_patrol(&L->gangs[L->ngangs++], typ, wp, nwp, yaw, trig, quad);
-                printf("gang: record %d sub %d type %d patrol %d waypoints from %.0f,%.0f,%.0f\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2]);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d patrol %d waypoints from %.0f,%.0f,%.0f\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2]);
                 continue;
             }
             if (typ == 21) {
@@ -1987,7 +2017,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 float yaw = (int)grd32(ent + 24) * (6.2831853f / 65536.f);
                 const GGraph *graph = L->graphs_ok ? graphs_pick(&L->graphs, L->cur_zone >= 0 ? zone_area(&L->zones, L->cur_zone) : 0, &L->pl.x) : 0;
                 gang_spawn_taban(&L->gangs[L->ngangs++], pos, yaw, graph, trig, quad);
-                printf("gang: record %d sub %d type 21 Taban at %.0f,%.0f,%.0f heading %d graph %p\n", rec, si, pos[0], pos[1], pos[2], (int)grd32(ent + 24), (void *)graph);
+                JGR_GAME_TRACE("gang: record %d sub %d type 21 Taban at %.0f,%.0f,%.0f heading %d graph %p\n", rec, si, pos[0], pos[1], pos[2], (int)grd32(ent + 24), (void *)graph);
                 continue;
             }
             if (typ == 18 || typ == 19 || typ == 20) {
@@ -2016,7 +2046,7 @@ static int gangs_spawn_record(Level *L, int rec)
                     for(int k=0;k<3;k++)g->wp[j][k]=grdf(drop+k*4);
                     g->wp_action[j]=(int)grd32(drop+24);
                 }
-                printf("gang: record %d sub %d type %d solo at %.0f,%.0f,%.0f entries %d\n", rec, si, typ, pos[0], pos[1], pos[2], nent);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d solo at %.0f,%.0f,%.0f entries %d\n", rec, si, typ, pos[0], pos[1], pos[2], nent);
                 continue;
             }
             if (typ == 0 || typ == 1 || typ == 2 || typ == 3 || typ == 4 || typ == 5 || typ == 6 || typ == 7 || typ == 9 || typ == 23 || typ == 25) {
@@ -2028,7 +2058,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 gang_spawn(&L->gangs[L->ngangs++], typ, typ, pos, (typ==3 || typ==7 || typ==4 || typ==5 || typ==23 || typ==6 || typ==9 || typ==25)?yaw:yaw+3.14159265f, cnt, g, trig, quad);
                 if(typ==23)enemycombat_prepare_flames(&L->combat);
                 if(typ==6 || typ==9 || typ==25)enemycombat_prepare_burning(&L->combat);
-                printf("gang: record %d sub %d type %d x%d at %.0f,%.0f,%.0f graph %p\n", rec, si, typ, cnt, pos[0], pos[1], pos[2], (void *)g);
+                JGR_GAME_TRACE("gang: record %d sub %d type %d x%d at %.0f,%.0f,%.0f graph %p\n", rec, si, typ, cnt, pos[0], pos[1], pos[2], (void *)g);
             }
         }
     }
@@ -2048,7 +2078,7 @@ static unsigned group_parent_graffiti(void *ctx,unsigned handle,int descriptor)
 {
     Level *L=ctx;GroupParent *p=group_parent_find(L,handle);if(!p || descriptor<0)return 0;
     p->graffiti=gfo_create(&L->object_graffiti,handle,L->mission_set_bank,L->set_idx,descriptor);
-    printf("GROUP graffiti parent=%08x object=%08x bank=%u chain=%d descriptor=%d\n",handle,p->graffiti,L->mission_set_bank,L->set_idx,descriptor);
+    JGR_GAME_TRACE("GROUP graffiti parent=%08x object=%08x bank=%u chain=%d descriptor=%d\n",handle,p->graffiti,L->mission_set_bank,L->set_idx,descriptor);
     return p->graffiti;
 }
 static unsigned group_parent_spawn(void *ctx,int record,unsigned event)
@@ -2058,10 +2088,10 @@ static unsigned group_parent_spawn(void *ctx,int record,unsigned event)
     for(unsigned i=0;i<64;i++)if(!L->group_parent[i].active) {
         GroupParent *p=&L->group_parent[i];memset(p,0,sizeof *p);
         p->active=1;p->record=record;p->handle=0x10000000u|(++L->group_serial&0x0fffffffu);
-        printf("GROUP create event=%08x parent=%08x record=%d\n",event,p->handle,record);
+        JGR_GAME_TRACE("GROUP create event=%08x parent=%08x record=%d\n",event,p->handle,record);
         return p->handle;
     }
-    printf("GROUP parent capacity exceeded\n");return 0;
+    JGR_GAME_TRACE("GROUP parent capacity exceeded\n");return 0;
 }
 static void group_parent_delete(void *ctx,unsigned handle)
 {
@@ -2071,13 +2101,13 @@ static void group_parent_delete(void *ctx,unsigned handle)
     npcs_group_delete(&L->npcs,handle);
     gfo_delete_parent(&L->object_graffiti,handle); /* 070428 -> 0c4a9c */
     p->active=0;
-    printf("GROUP delete parent=%08x record=%d\n",handle,p->record);
+    JGR_GAME_TRACE("GROUP delete parent=%08x record=%d\n",handle,p->record);
 }
 static void group_parent_signal(void *ctx,unsigned handle,int leave)
 {
     Level *L=ctx;GroupParent *p=group_parent_find(L,handle);if(!p)return;
     if(leave)p->state=2; /* 06f9f4, unlike forced activation 06fa1c */
-    printf("GROUP %s parent=%08x record=%d\n",leave ? "depart":"force",handle,p->record);
+    JGR_GAME_TRACE("GROUP %s parent=%08x record=%d\n",leave ? "depart":"force",handle,p->record);
     for(int i=0;i<L->ngangs;i++)if(L->gangs[i].active && L->gangs[i].parent_handle==handle)
         L->gangs[i].flags|=leave ? 0x10:0x1000;
     npcs_group_signal(&L->npcs,handle,leave);
@@ -2116,7 +2146,7 @@ static void group_parents_tick(Level *L)
                 available++;if(L->npcs.p[j].group_owner)conflict=1;
             }
             if(conflict || available!=(int)record.members) {
-                p->state=-1;printf("GROUP record=%d member ownership/data error\n",p->record);continue;
+                p->state=-1;JGR_GAME_TRACE("GROUP record=%d member ownership/data error\n",p->record);continue;
             }
             gangs_spawn_record(L,p->record);int children=0;
             for(int j=live;j<L->ngangs;j++) {
@@ -2130,13 +2160,13 @@ static void group_parents_tick(Level *L)
             if(record.fallback) {
                 p->unresolved_children=npcs_group_spawn(&L->npcs,p->record,p->handle,&p->flags);
                 if(p->unresolved_children!=(int)record.fallback) {
-                    p->state=-1;printf("GROUP record=%d squad ownership/data error\n",p->record);continue;
+                    p->state=-1;JGR_GAME_TRACE("GROUP record=%d squad ownership/data error\n",p->record);continue;
                 }
             }
             /* Capacity/unsupported data is not a completed encounter. */
             p->state=children || p->unresolved_children ? 1:-1;
-            if(p->state<0)printf("GROUP record=%d has no available child implementation\n",p->record);
-            else printf("GROUP children parent=%08x record=%d count=%d\n",p->handle,p->record,children);
+            if(p->state<0)JGR_GAME_TRACE("GROUP record=%d has no available child implementation\n",p->record);
+            else JGR_GAME_TRACE("GROUP children parent=%08x record=%d count=%d\n",p->handle,p->record,children);
         } else {
             p->unresolved_children=npcs_group_active(&L->npcs,p->handle);
             int children=p->unresolved_children;
@@ -2330,7 +2360,7 @@ static int level_final_scene_begin(void *context,int id,int preload)
     int result=sceneplay_final_begin(&level->scene,id,CHAR_ID_OF_MODEL[pchar&15],preload,&level->final.boss_rng);
     last_scene_begin=result;
     if(result>0){level->scene.vm.ctx=level;level->scene.vm.command=scene_command;}
-    printf("FINAL EVENT id=%d preload=%d result=%d phase=%d\n",id,preload,result,level->final.phase);
+    JGR_GAME_TRACE("FINAL EVENT id=%d preload=%d result=%d phase=%d\n",id,preload,result,level->final.phase);
     return result;
 }
 static int final_attack_sound(void *context,unsigned owner,int program)
@@ -2407,8 +2437,8 @@ static void level_final_progress(Level *level,float dt)
         a->event_alive=sceneplay_resident(&level->scene);
         if(level->scene.vm.error || a->error){a->progression_error=1;level->campaign_error=8;}
         int old=a->phase;
-        if(finalarena_progress(a)<0)printf("FINAL progression stopped: EVENT load failed\n");
-        if(a->phase!=old)printf("FINAL phase %d -> %d status=%d event=%d clear=%d\n",old,a->phase,a->scene_status,a->event_alive,a->clear_requested);
+        if(finalarena_progress(a)<0)JGR_GAME_TRACE("FINAL progression stopped: EVENT load failed\n");
+        if(a->phase!=old)JGR_GAME_TRACE("FINAL phase %d -> %d status=%d event=%d clear=%d\n",old,a->phase,a->scene_status,a->event_alive,a->clear_requested);
         /* 0e51a4 -> 018690(1), only after the ending EVENT's cleanup.
            Inspection arenas without a mission never write a campaign result. */
         if(!level->campaign_error && level->id==4 && finalarena_clear_ready(a))
@@ -2448,11 +2478,11 @@ static void level_story_retire(Level *L)
     if(story_phase_retire(&L->story_retired,campaign_writable || campaign_clear_fixture,L->ms.phase,
             L->mrec->mid,(int)mission_word(&L->ms,0x18),L->mrec->st,L->mrec->kind,L->ms.res_rank)) {
         StoryResultRoute route=story_result_route(L->mrec->mid,(int)mission_word(&L->ms,0x18),L->mrec->kind,0);
-        printf("STORY retire name=%.15s record=%ld mode=%u branch=%d event=%d destination=%d\n",
+        JGR_GAME_TRACE("STORY retire name=%.15s record=%ld mode=%u branch=%d event=%d destination=%d\n",
                L->mrec->name,(long)(L->mrec-missions)-L->mrec->first,
                mission_word(&L->ms,0x18),route.branch,route.scene,route.mode);
         /* Recruitment EVENTs must complete before retirement. */
-        if(route.scene>=0 && L->result_scene!=2)printf("STORY result choreography pending: EVENT %d\n",route.scene);
+        if(route.scene>=0 && L->result_scene!=2)JGR_GAME_TRACE("STORY result choreography pending: EVENT %d\n",route.scene);
     }
 }
 static void mission_begin(Level *L, const Mission *m, int set_idx)
@@ -2614,7 +2644,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
         if(audio_load_final_attacks()){L->final.error=-11;L->campaign_error=8;}
         if(L->gferr)L->final.progression_error=1;
         if(finaltags_art_load(&L->final_art,story[0x3e5],story[0x3e7])) {
-            L->final.progression_error=1;printf("FINAL original graffiti art unavailable\n");
+            L->final.progression_error=1;JGR_GAME_TRACE("FINAL original graffiti art unavailable\n");
         }
     }
     L->cur_zone = L->zerr ? -1 : (int)mission_word(&L->ms, 0xd4); zone_eval(L);   /* start zone = JMDc +0xd4 (FUN_8c0422e0; +0x18 is the music mode) (FUN_8c0422e0 -> FUN_8c0c2c1c param 7); zone volumes only mark transitions */
@@ -2677,6 +2707,9 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
        +8b8 starts at that maximum. The port reuses Player, so this must
        also run for playable missions, after restoring/selecting pchar.
        Control/teleport resets deliberately preserve health. */
+    /* The countdown runs the camera before the first floor probe. Its floor
+       reference belongs to this spawn, including a controller override. */
+    L->pl.ground_y=L->pl.y;
     player_set_character(&L->pl,CHAR_ID_OF_MODEL[pchar&15]);
     L->pl.health_max=L->pl.health=L->pl.tun->health_max;
     L->pl.stun=L->pl.damage_invincible=L->pl.tagger_contact_cooldown=0;
@@ -2724,7 +2757,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
        releases the player, two ticks before the first ground input. */
     if(L->pl.start_wait_ticks)L->ms.start_timer_hold=L->pl.start_wait_ticks-2;
     loading_phase="mission_hud";
-    if(L->timer_hud.countdown && audio_load_countdown())printf("HUD countdown voice bank unavailable\n");
+    if(L->timer_hud.countdown && audio_load_countdown())JGR_GAME_TRACE("HUD countdown voice bank unavailable\n");
     can_hud_play_free(&L->can_hud);can_hud_init(&L->can_hud.counter,0);
     if(!L->can_hud_model.h && chars_load(&L->can_hud_model,"canhud.jgc")) {
         L->campaign_error=10;runtime_log("CAMPAIGN original pickup HUD mesh unavailable\n");return;
@@ -2889,7 +2922,7 @@ static void mission_advance(Level *L)
         mission_begin(L,n,ns);
     }
     else if(!result){L->ms.f30=1;L->play.active=0;}
-    else {L->campaign_error=6;L->play.active=0;printf("CAMPAIGN invalid handoff name=%.15s record=%d set=%d\n",m?m->name:"?",nr,ns);}
+    else {L->campaign_error=6;L->play.active=0;JGR_GAME_TRACE("CAMPAIGN invalid handoff name=%.15s record=%d set=%d\n",m?m->name:"?",nr,ns);}
 }
 static void title_apply(Level *L,unsigned frame,float fraction)
 {
@@ -2996,6 +3029,9 @@ static void demo_start(Level *L)
 }
 static void level_load(Level *L, int id, const Mission *m)
 {
+    /* Final Showdown gets the arena mesh, collision and tag targets from
+       finalarena_load/finalarena_bind_tags. It has no city or people bank. */
+    const int city = id != 4;
     spike_generation++;
     char a[96], b[96];
     loading_begin();
@@ -3007,14 +3043,16 @@ static void level_load(Level *L, int id, const Mission *m)
     chars_set_love_mips(love_attack);
     L->me_visual_enabled=!title_stage_load && !ending_stage_load && id!=4;
     gfx_title_smoothing(title_stage_load);
+#if JGR_RUNTIME_REPORTS
     hang_progress.stage=(unsigned)id;
+#endif
     if(!title_stage_load && !ending_stage_load)gameplay_hud_load();
     if(gameplay_characters_load(m,ending_stage_load || !m)){L->err=-2;L->campaign_error=8;loading_end();return;}
     /* Collision needs the largest temporary contiguous allocation before
        its lossless storage sharing. Reserve it before render/actor banks;
        after a stage reload those banks otherwise fragment the PSP heap. */
     runtime_log("COL_LOAD stage=%d before heap=%d\n",id,mallinfo().fordblks);
-    L->hferr=city_collision_load(&L->col,lvlpath(a,96,"stage",id,"col"),id);
+    L->hferr=city ? city_collision_load(&L->col,lvlpath(a,96,"stage",id,"col"),id) : -1;
     runtime_log("COL_LOAD stage=%d local=%d triangles=%d heap=%d\n",id,L->hferr,L->col.ntri,mallinfo().fordblks);
     /* Reserve the exact high-water mark of this JMSc bank while the heap
        still has large holes. Garage -> S1M01 used to grow the city grid
@@ -3042,15 +3080,22 @@ static void level_load(Level *L, int id, const Mission *m)
     }
     if(id==6 || love_attack){chars_source_pages(&chars,1);chars_source_pages(&cans,1);}
     if(love_attack)chars_source_pages(&paintfx,1);
-    if(!ending_stage_load) { char pp[96]; int bank_stage = id == 6 ? 5 : id; snprintf(pp, sizeof pp, "people%d_compact.jgc", bank_stage); people_err = chars_load(&people, pp);  }
-    { char zp[64]; snprintf(zp, sizeof zp, "zones%d.bin", id); L->zerr = zones_load(&L->zones, zp);  L->cur_zone = -1; }
+    if(city && !ending_stage_load) {
+        char pp[96];snprintf(pp,sizeof pp,"people%d_compact.jgc",id==6 ? 5:id);
+        people_err=chars_load(&people,pp);
+    }
+    L->cur_zone=-1;
+    L->zerr=city ? zones_load(&L->zones,lvlpath(a,96,"zones",id,"bin")) : -1;
     loading_phase="stage";
     {struct mallinfo mi=mallinfo();runtime_log("STAGE_LOAD stage=%d before arena=%u used=%u free=%u top=%u\n",id,(unsigned)mi.arena,(unsigned)mi.uordblks,(unsigned)mi.fordblks,(unsigned)mi.keepcost);}
-    unsigned city_vram_bytes;void *city_vram=gfx_stage_texture_memory(&city_vram_bytes);
-    int gum_tutorial=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M11");
-    L->err = stage_load_mission_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),
-                                            city_vram,city_vram_bytes,love_attack ? STAGE_TEXTURE_LOVE:
+    L->err=-1;
+    if(city) {
+        unsigned bytes;void *vram=gfx_stage_texture_memory(&bytes);
+        int gum_tutorial=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M11");
+        L->err=stage_load_mission_city_vram(&L->st,lvlpath(a,96,"stage",id,"jgs"),vram,bytes,
+                                            love_attack ? STAGE_TEXTURE_LOVE:
                                             gum_tutorial ? STAGE_TEXTURE_GUM:STAGE_TEXTURE_NORMAL);
+    }
     runtime_log("STAGE_LOAD stage=%d local=%d objects=%u split=%d paged=%d\n",id,L->err,L->st.h ? L->st.h->n_obj:0,L->st.vertex_data!=NULL,L->st.geometry!=NULL);
     {char path[64];snprintf(path,sizeof path,"shadows%d.bin",id);
      jgr_loading_poll();
@@ -3153,7 +3198,10 @@ static void level_load(Level *L, int id, const Mission *m)
         runtime_log("KOGANE_WATER splash=%d\n",error);
         if(error){L->campaign_error=8;loading_end();return;}
     }
-    { char sp[96]; snprintf(sp, sizeof sp, "stage%d_obj.jgs", id); L->sobst_ok = stage_load(&L->sobst, sp) == 0;  }
+    if(city) {
+        char sp[96];snprintf(sp,sizeof sp,"stage%d_obj.jgs",id);
+        L->sobst_ok=stage_load(&L->sobst,sp)==0;
+    }
     if(!ending_stage_load && traffic_test)traffic_load(L);
     loading_present();
     if(id==4) {
@@ -3165,21 +3213,21 @@ static void level_load(Level *L, int id, const Mission *m)
         }
     }
     loading_phase="graffiti";
-    L->gferr = graffiti_load(&L->gf, lvlpath(a, 96, "spots", id, "bin"), "tags.jgs");
+    L->gferr=city ? graffiti_load(&L->gf,lvlpath(a,96,"spots",id,"bin"),"tags.jgs") : -1;
     if(id!=4 && !L->gferr) {
         int error=citytags_load(&L->city_tags,&L->gf,id,story+0x3e5);
         runtime_log("CITY_TAGS load=%d count=%u art=%u,%u,%u\n",error,L->city_tags.count,story[0x3e5],story[0x3e6],story[0x3e7]);
     }
     if(L->final.loaded) {
         L->gferr=finalarena_bind_tags(&L->final,&L->gf);
-        if(L->gferr){L->final.progression_error=1;printf("FINAL original target bank unavailable\n");}
+        if(L->gferr){L->final.progression_error=1;JGR_GAME_TRACE("FINAL original target bank unavailable\n");}
         L->final.scene_begin=level_final_scene_begin;L->final.scene_context=L;
         if(!m && finaltags_art_load(&L->final_art,story[0x3e5],story[0x3e7])) {
-            L->final.progression_error=1;printf("FINAL original graffiti art unavailable\n");
+            L->final.progression_error=1;JGR_GAME_TRACE("FINAL original graffiti art unavailable\n");
         }
     }
     if(!ending_stage_load) { int len=0;L->object_graffiti_data=read_file("objectgraffiti.bin",&len);
-      if(gfo_bank(&L->object_graffiti,L->object_graffiti_data,len<0?0:(unsigned)len))printf("GROUP graffiti bank missing/invalid\n"); }
+      if(gfo_bank(&L->object_graffiti,L->object_graffiti_data,len<0?0:(unsigned)len))JGR_GAME_TRACE("GROUP graffiti bank missing/invalid\n"); }
     /* Mission begin selects the exact JMSc sub-set/area can bank. */
     /* Campaign music comes from EVENT 59 / JMDc. Do not overwrite an
        existing recruitment chain with the old per-city preview ADX. */
@@ -3294,7 +3342,7 @@ static void title_logo_matrices(float tproj[16],float tview[16],float logo_xf[16
 int main(int argc,char **argv)
 {
     chars_shadow_receiver(level_shadow_draw_receiver);
-    unsigned boot_time[8]={sceKernelGetSystemTimeLow()};
+    unsigned boot_time[8]={JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0};
     (void)argc;(void)argv;
 #if JGR_PORTABLE_ASSETS && JGR_BUNDLED_RUNTIME
     extern int startup_module_status(void);
@@ -3315,11 +3363,11 @@ int main(int argc,char **argv)
     sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 #if JGR_PORTABLE_ASSETS
     portable_assets_show_startup();
-    boot_time[1]=sceKernelGetSystemTimeLow();
+    boot_time[1]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
     /* A partial installation cannot boot. The initial frame remains visible
        while the receipt, startup tables and native game systems initialize. */
     int portable_setup=portable_assets_bootstrap();
-    boot_time[2]=sceKernelGetSystemTimeLow();
+    boot_time[2]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
     if(!portable_setup && source_data_startup_load()<0) {
         portable_assets_data_error();
         portable_setup=-1;
@@ -3336,7 +3384,8 @@ int main(int argc,char **argv)
 #if !JGR_PORTABLE_ASSETS
     boot_time[1]=boot_time[2]=boot_time[0];
 #endif
-    boot_time[3]=sceKernelGetSystemTimeLow();
+    boot_time[3]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
+#if JGR_RUNTIME_REPORTS
     runtime_log_deferred=1; /* One batch after startup, not one write per phase. */
     logfd = runtime_log_open_session();
     runtime_log("RELEASE_REPORT version=1 rotation=%d heartbeat_frames=60 health_frames=300 health_gameplay=0 health_safe_points=1\n",runtime_log_rotation);
@@ -3363,6 +3412,7 @@ int main(int argc,char **argv)
     if(JGR_FPS_SUMMARY)runtime_log("FPS_SUMMARY_CONFIG enabled=1 cpu_scopes=0 city_samples=0 windows=0 clock_reads_per_present=1 gameplay_only=1 title_logo_separate=1 flush=pause_load_exit city_plans=%d city_partial=%d\n",JGR_CITY_PLAN,JGR_CITY_PARTIAL);
     if(JGR_FPS_LOGGING)runtime_log("FPS_DETAIL_CONFIG effects=1 city=%d city_exclusive=1 per_triangle_clocks=0 city_publication=chunks64 schedule_probe=%d material_probe=%d material_order=%d palette_trim=%d world_resolution_quarters=%d resolution_probe=%d city_chains=%d city_chain_probe=%d city_partial=%d partial_probe=%d static_props=%d prop_probe=%d material_classify=%d classify_probe=%d prop_bounds=%d bounds_probe=%d vehicle_near=%d vehicle_near_probe=%d arrow_early=%d arrow_early_probe=%d arrow_center=%d arrow_center_probe=%d arrow_compare_probe=%d prop_work_probe=%d city_prep_reuse=%d city_prep_probe=%d city_replay=%d city_replay_probe=%d\n",JGR_CITY_TIMING,JGR_GE_SCHEDULE_PROBE,JGR_CITY_MATERIAL_PROBE,JGR_CITY_MATERIAL_ORDER,JGR_CITY_PALETTE_TRIM,JGR_WORLD_RESOLUTION,JGR_WORLD_RES_PROBE,JGR_CITY_CHAIN,JGR_CITY_CHAIN_PROBE,JGR_CITY_PARTIAL,JGR_CITY_PARTIAL_PROBE,JGR_STATIC_PROPS,JGR_STATIC_PROP_PROBE,JGR_MATERIAL_CLASSIFY,JGR_MATERIAL_CLASSIFY_PROBE,JGR_PROP_BOUNDS,JGR_PROP_BOUNDS_PROBE,JGR_VEHICLE_NEAR,JGR_VEHICLE_NEAR_PROBE,JGR_ARROW_EARLY,JGR_ARROW_EARLY_PROBE,JGR_ARROW_CENTER,JGR_ARROW_CENTER_PROBE,JGR_ARROW_COMPARE_PROBE,JGR_PROP_WORK_PROBE,JGR_CITY_PREP_REUSE,JGR_CITY_PREP_PROBE,JGR_CITY_REPLAY,JGR_CITY_REPLAY_PROBE);
     int hang_status=hang_init();runtime_log("HANG_MONITOR status=%d interval_ms=500 threshold_ms=8000\n",hang_status);
+#endif
     runtime_log("BOOT audio\n");
     /* Original compressed common/PLAY banks stay resident through gameplay.
        The unused legacy sfx.bin PCM bank cost 374 KiB at startup; retiring
@@ -3370,10 +3420,12 @@ int main(int argc,char **argv)
     /* ME startup publishes the immutable animation sine table and callback. */
     chars_set_pose_sine(player_fsca_sin);
     audio_init("music1.adx");audio_player_cache(0);audio_set_music(0);
-    boot_time[4]=sceKernelGetSystemTimeLow();
+    boot_time[4]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
     /* Gameplay cast is selected after the mission/character is known.
        Garage and movie tasks own independent banks. */
-    printf("SPRAY original camera bank status=%d\n",player_load_spray_cameras());
+    int camera_error=player_load_spray_cameras();
+    JGR_GAME_TRACE("SPRAY original camera bank status=%d\n",camera_error);
+    (void)camera_error;
     if (!cherr) chars.motion_sel = player_anim(0);   /* source steady idle (87) for the stage-1 character audit lineup */
     cordon_err = chars_load(&cordon, "cordon.jgc");
     cans_err = chars_load(&cans, "cans.jgc");
@@ -3389,7 +3441,7 @@ int main(int argc,char **argv)
        its original ordering; fixture graphics time is part of resources. */
     gfx_init();
 #endif
-    boot_time[5]=sceKernelGetSystemTimeLow();
+    boot_time[5]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
 
     int pickuproadblocktest=0,pickuproadblocktick=0;unsigned pickuproadblockshots=0;
     {FILE *f=fixture_fopen("pickuproadblocktest","r");if(f){if(fscanf(f,"%d",&pickuproadblocktest)!=1)pickuproadblocktest=1;fclose(f);}}
@@ -3521,7 +3573,7 @@ int main(int argc,char **argv)
     { SceUID t = fixture_open("grftest", PSP_O_RDONLY, 0777); if (t >= 0) { grftest = 1; sceIoClose(t); } t = fixture_open("radiotest", PSP_O_RDONLY, 0777); if (t >= 0) { radiotest = 1; state = 3; sceIoClose(t); } t = fixture_open("nettest", PSP_O_RDONLY, 0777); if (t >= 0) { nettest = 1; sceIoClose(t); } { extern int stage_flat; t = fixture_open("flat", PSP_O_RDONLY, 0777); if (t >= 0) { stage_flat = 1; sceIoClose(t); } } } int garage_ok = 0, gmark_ok = 0; int gframe = 0, gcursor = 2;   /* initial item = word 0x8c10dbf0; garage assets are loaded on entering the garage and freed when a level starts (PSP RAM) */
     static Tex2dSet gdisp; int gdisp_ok = 0;
     ChapterCard chapter_card={0};int chapter_wide_owned=0,chapter_checked=0;
-    
+
 #if JGR_PORTABLE_ASSETS
 #include "source_data_main_mark_model.inc"
 #else
@@ -3555,7 +3607,7 @@ int main(int argc,char **argv)
         if(resident>=0 && resident<15)for(int i=0;i<15;i++)if(garage_cast_character(i)==resident)csel=i;
         if(pet>=0 && pet<=3){story[0x33a]=0;story[0x35b]=pet==3 ? 2:pet ? 1:0;story[0x346]=pet==2;story[0x341]=0;}
     }
-    
+
 #if JGR_PORTABLE_ASSETS
 #include "source_data_mixed_main_c__mark_0.inc"
 #else
@@ -3705,12 +3757,12 @@ int main(int argc,char **argv)
     runtime_log("LOG_MODE verbose=%d deferred=%d event_bytes=%u profile_bytes=%u windows=%u flush=pause_load_exit\n",
         runtime_verbose,!runtime_verbose,DEFERRED_LOG_CAPACITY,(unsigned)sizeof runtime_profiles,RUNTIME_PROFILE_WINDOWS);
     runtime_log_deferred=!runtime_verbose;
-    boot_time[6]=sceKernelGetSystemTimeLow();
+    boot_time[6]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
 #if JGR_TEST_FIXTURES
     boot_time[7]=boot_time[6];
 #else
     gfx_init();
-    boot_time[7]=sceKernelGetSystemTimeLow();
+    boot_time[7]=JGR_RUNTIME_REPORTS ? sceKernelGetSystemTimeLow():0;
 #endif
     runtime_log("BOOT_TIMING splash_ms=%.3f bootstrap_ms=%.3f tables_ms=%.3f audio_ms=%.3f resources_ms=%.3f menus_ms=%.3f graphics_ms=%.3f total_ms=%.3f fixtures=%d\n",
         (boot_time[1]-boot_time[0])*.001f,(boot_time[2]-boot_time[1])*.001f,
@@ -3728,6 +3780,7 @@ int main(int argc,char **argv)
         if(state!=1 || !L.loaded || (title_mode && !JGR_FPS_SUMMARY))fps_profile_break();
         while(power_sleeping && running)sceKernelDelayThread(1000);
         if(!running)break;
+#if JGR_RUNTIME_REPORTS
         {
             static int last_stage=-1,last_state=-1;
             if(last_stage!=L.id || last_state!=state) {
@@ -3740,6 +3793,7 @@ int main(int argc,char **argv)
                points, not the active gameplay frame every ten seconds. */
             if(frames%300u==0 && (state!=1 || !L.loaded || title_mode || L.pause.active))runtime_release_health("idle");
         }
+#endif
         if(power_resumed) {
 #if JGR_GRIND_TOUR
             grind_tour_stop("suspended");
@@ -3757,10 +3811,12 @@ int main(int argc,char **argv)
             title_route_resume(&L.title_route);
             for(int i=0;i<3;i++)title_route_resume(&L.rival_route[i]);
             endingplay_resume(&ending);
+#if JGR_RUNTIME_REPORTS
             if(logfd>=0)sceIoClose(logfd);
             logfd=sceIoOpen("jgr_log.txt",PSP_O_WRONLY|PSP_O_CREAT|PSP_O_APPEND,0777);
             runtime_log("POWER resume complete; clock policy applied and stream reopen requested\n");
             runtime_log(JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS("resume",resume_clock));
+#endif
             {int deferred=runtime_log_deferred;runtime_log_checkpoint("resume_clock");runtime_log_deferred=deferred;}
             t_prev=sceKernelGetSystemTimeLow();gfx_note_resume(t_prev);
         }
@@ -3846,6 +3902,7 @@ int main(int argc,char **argv)
 #endif
         gfx_frame_start(t0);
         traffic_me_service(); /* retire slots in menus too; charged to LOGIC_OTHER */
+#if JGR_RUNTIME_REPORTS
         spike_log_start=spike_log_us;spike_bytes_start=spike_log_bytes;spike_calls_start=spike_log_calls;spike_profile_start=spike_profile_us;spike_ram_start=runtime_profile_collect_us;
         { GfxProfile p;if(JGR_DIAGNOSTICS && gfx_profile_read(&p)) {
           if(!runtime_verbose) {
@@ -3867,7 +3924,7 @@ int main(int argc,char **argv)
           } else {
             /* One sequential Memory Stick write per profiling window,
                instead of a separate synchronous write for every line. */
-            char profile_text[LOG_BATCH_SIZE];static unsigned profile_write_us;
+            static char profile_text[LOG_BATCH_SIZE];static unsigned profile_write_us;
             log_batch=profile_text;log_batch_used=0;
             float scale=.001f/p.frames;
             CharPreparationProfile prep;chars_preparation_profile(&prep);
@@ -4155,12 +4212,14 @@ int main(int argc,char **argv)
             if(spike_enabled)spike_profile_us+=sceKernelGetSystemTimeLow()-t0;
           }
         } }
+#endif
         spike_begin_counters();
         vfpu_profile_frame_begin();
         hang_mark(HANG_INPUT);
         sceCtrlReadBufferPositive(&pad, 1); unsigned pressed = pad.Buttons & ~prev; prev = pad.Buttons;
         /* Earned-tag handoff fixture: only confirm the ordinary results. */
         if(rivalroutetest==4 && state==1 && L.ms.phase==1 && frames%30==0)pressed|=PSP_CTRL_CROSS;
+#if JGR_RUNTIME_REPORTS
         /* Read the physical SELECT hold before title/demo input replaces it. */
         if (state == 17) {
             /* The editor assigns a short Select tap to Save. Preserve the
@@ -4169,6 +4228,10 @@ int main(int argc,char **argv)
             if (viewer_select(&viewer_select_state,pad.Buttons,sceKernelGetSystemTimeLow()))
                 pressed |= PSP_CTRL_SELECT;
         } else pressed=viewer_select_pressed(&viewer_select_state,pad.Buttons,pressed,sceKernelGetSystemTimeLow());
+#else
+        if(state!=17 && (pressed&PSP_CTRL_SELECT))
+            pressed=(pressed&~PSP_CTRL_SELECT)|PSP_CTRL_START;
+#endif
         if(routetest){dt=1.f/60.f;pad.Buttons=pressed=0;pad.Lx=pad.Ly=128;route_tick++;
             if(state==3 && (route_tick==20 || (routetest==9 && gframe==20)))pressed=PSP_CTRL_CROSS;
             if(state==10){if(route_tick==30)pressed=PSP_CTRL_CIRCLE;
@@ -4306,7 +4369,10 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 if(logfd>=0){unsigned pos;int active,error;audio_movie_voice_info(&pos,&active,&error);char b[256];
                     int n=snprintf(b,sizeof b,"ENDING phase=%d sub=%d movie=%d mphase=%d segment=%d frame=%.0f staff=%d row=%d cards=%d error=%d voice=%u/%d/%d free=%u source_bytes=%u source_pages=%u\n",ending.flow.phase,ending.flow.sub,ending.movie.movie,ending.movie.phase,ending.movie.segment,ending.movie.frame,ending.clock,ending.replay.row,ending.cards_shown,ending.error,pos,active,error,sceKernelTotalFreeMemSize(),ending.movie_source.length,ending.movie_source.paged.pages ? (ending.movie_source.length+SCENE_PAGE_SIZE-1)/SCENE_PAGE_SIZE:0);runtime_log_write(logfd,b,n);}
             }
-            gfx_begin();gfx_clear(0xff000000);
+            if(!ending.staff_busy && ending.movie_source.length && ending.movie.phase>=14)
+                gfx_begin_split_list(GFX_LIST_MOVIE);
+            else gfx_begin();
+            gfx_clear(0xff000000);
             if(ending.staff_busy || (ending.movie_source.length && ending.movie.phase>=14)){
                 SceneCamera camera;endingplay_view(&ending,&camera);
                 if(camera.active){float proj[16],view[16],clip[16],planes[6][4];
@@ -4392,7 +4458,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     save_error=1;
                 } else {
                     if(movie_route_test)runtime_log("MOVIE_HANDOFF_DONE save=%d return=%d writable=%d\n",mode==12,save_return,campaign_writable);
-                    printf("STORY SAVE choice=%d writable=%d return=%d\n",mode==12,campaign_writable,save_return);
+                    JGR_GAME_TRACE("STORY SAVE choice=%d writable=%d return=%d\n",mode==12,campaign_writable,save_return);
                     if(routetest && routetest!=23 && logfd>=0){char b[80];int n=snprintf(b,sizeof b,"ROUTE_DONE save=%d writable=%d\n",mode==12,campaign_writable);runtime_log_write(logfd,b,n);}
                     state=save_return;movie_save_prompt=0;if(state==12)book_child_done=1;gframe=0;pending_checked=0;continue;
                 }
@@ -4546,7 +4612,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             if(ready) {
                 audio_garage_voice(-1);
                 GaragePendingRoute route=garage_pending_route(&pending);
-                printf("GARAGE invitation selector=%d declined=%d mode=%d stage=%d chapter=%d character=%d\n",pending.selector,pending.declined,route.mode,route.stage,route.chapter,route.character);
+                JGR_GAME_TRACE("GARAGE invitation selector=%d declined=%d mode=%d stage=%d chapter=%d character=%d\n",pending.selector,pending.declined,route.mode,route.stage,route.chapter,route.character);
                 if(routetest && logfd>=0){char b[128];int n=snprintf(b,sizeof b,"ROUTE_INVITE selector=%d declined=%d mode=%d stage=%d chapter=%d character=%d\n",pending.selector,pending.declined,route.mode,route.stage,route.chapter,route.character);runtime_log_write(logfd,b,n);
                     if(route.mode==1 && routetest!=9)runtime_log_write(logfd,"ROUTE_DONE declined\n",sizeof("ROUTE_DONE declined\n")-1);}
                 if(route.mode==1){state=3;gframe=0;gcursor=2;continue;}
@@ -4562,14 +4628,14 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     pchar=MODEL_OF_CHAR[route.character];
                     level_load(&L,STAGE_OF_INDEX[missions[rec].st],&missions[rec]);mcur=rec;state=1;continue;
                 }
-                printf("GARAGE invitation mission unavailable\n");
+                JGR_GAME_TRACE("GARAGE invitation mission unavailable\n");
             }
             float pe[3],pt[3],fov;int roll;garage_pending_view(&pending,pe,pt,&fov,&roll);
             float fwd[3]={pt[0]-pe[0],pt[1]-pe[1],pt[2]-pe[2]},proj[16],view[16];
             player_camera_matrix(pe,fwd,roll,view);
             float focal=player_camera_focal((int)lroundf(fov*(65536.f/6.283185307f)),640,1);
             m_perspective(proj,2.f*atanf(240.f/focal),640.f/480.f,1,3000);
-            gfx_begin_room();gfx_clear(GCOLOR(0,0,0,255));gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);gfx_mode3d();
+            gfx_begin_split_list(GFX_LIST_GARAGE);gfx_clear(GCOLOR(0,0,0,255));gu_set(GU_PROJECTION,proj);gu_set(GU_VIEW,view);gfx_mode3d();
             float room_clip[16],room_planes[6][4];m_mul(room_clip,proj,view);frustum_planes(room_clip,room_planes);
             chars_environment_view(view);garage_light_begin();
             if(garage_ok)garage_room_draw_pass(&garage,0,0,room_planes);
@@ -4621,7 +4687,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 int st=story_special_stage();const char *nm=story_file_name(story_chapter_file(st,0));
                 int rec=-1;for(int i=0;i<nmis;i++)if(mis_head[i] && !strncmp(missions[i].name,nm,5)){rec=i;break;}
                 if(rec>=0){cspecial=1;csel=0;crec=rec;cframe=0;bgm_stage_idx=st;bgm_slot=0;state=5;continue;}
-                printf("STORY special departure image unavailable stage=%d\n",st);
+                JGR_GAME_TRACE("STORY special departure image unavailable stage=%d\n",st);
             }
             if (((pressed & PSP_CTRL_CROSS) && gcursor == 2) || (autopilot && gframe == 200)) { cspecial=0;unsigned char av[24];if(street_city)story_grind_entries(av);else story_entries(av); sentry = 0; for (int i = 0; i < (street_city ? 9:24); i++) if (av[i] == 0) { sentry = i; break; } sframe = 0; state = 4; continue; }   /* mode 2: STREET */
             if (pressed & PSP_CTRL_SELECT) { if (garage_ok) { garage_cast_assets_free(&garage); garage_ok = 0; } if (gmark_ok) { chars_free(&gmark); gmark_ok = 0; } if (gdisp_ok) { tex2d_free(&gdisp); gdisp_ok = 0; } state = 0; continue; }   /* debug: stand-in level menu */
@@ -4632,7 +4698,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             float garage_focal=player_camera_focal((int)lroundf(camera_fov*(65536.f/6.283185307f)),640,1);
             m_perspective(proj,2.f*atanf(240.f/garage_focal),640.f/480.f,1,3000);
             player_camera_matrix(eye,fwd,0,view);
-            gfx_begin_room(); gfx_clear(GCOLOR(0, 0, 0, 255)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
+            gfx_begin_split_list(GFX_LIST_GARAGE); gfx_clear(GCOLOR(0, 0, 0, 255)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
             float room_clip[16],room_planes[6][4];m_mul(room_clip,proj,view);frustum_planes(room_clip,room_planes);
             chars_environment_view(view);garage_cast_frustum(room_planes);garage_light_begin();
             gfx_profile_section(GFX_STAGE);
@@ -5000,7 +5066,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 audio_free_garage_selection();
                 pchar = MODEL_OF_CHAR[id & 15]; int lvl = STAGE_OF_INDEX[missions[crec].st];
                 /* Unsupported records must never silently load level 0. */
-                if(!lvl) { printf("STORY unavailable stage=%u name=%.15s\n",missions[crec].st,missions[crec].name);state=4;continue; }
+                if(!lvl) { JGR_GAME_TRACE("STORY unavailable stage=%u name=%.15s\n",missions[crec].st,missions[crec].name);state=4;continue; }
                 if(cspecial && logfd>=0) { char line[96];int n=snprintf(line,sizeof line,"GARAGE_DEPART stage=%u character=%d name=%.15s\n",missions[crec].st,id,missions[crec].name);runtime_log_write(logfd,line,n); }
                 if (garage_ok) { garage_cast_assets_free(&garage); garage_ok = 0; } if (gmark_ok) { chars_free(&gmark); gmark_ok = 0; } if (gdisp_ok) { tex2d_free(&gdisp); gdisp_ok = 0; }
                 level_load(&L, lvl, &missions[crec]); mcur = crec; state = 1;
@@ -5016,7 +5082,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             float garage_focal=player_camera_focal((int)lroundf(camera_fov*(65536.f/6.283185307f)),640,1);
             m_perspective(proj,2.f*atanf(240.f/garage_focal),640.f/480.f,1,garage_departure.phase ? 32768:3000);
             player_camera_matrix(eye,fwd,camera_roll,view);
-            gfx_begin_room(); gfx_clear(GCOLOR(0, 0, 0, 255)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
+            gfx_begin_split_list(GFX_LIST_GARAGE); gfx_clear(GCOLOR(0, 0, 0, 255)); gu_set(GU_PROJECTION, proj); gu_set(GU_VIEW, view); gfx_mode3d();
             float room_clip[16],room_planes[6][4];m_mul(room_clip,proj,view);frustum_planes(room_clip,room_planes);
             chars_environment_view(view);garage_cast_frustum(room_planes);garage_light_begin();
             gfx_profile_section(GFX_STAGE);
@@ -5146,7 +5212,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                         endingplay_begin_movie(&ending,29);ending_previous=-1;ending_save_error=0;state=15;
                         if(!movie_assets_available(29,story,missing)){ending.error=1;runtime_log("CAMPAIGN_MOVIE missing=%s\n",missing);}
                         runtime_log("CAMPAIGN_MOVIE start=29 tutorial=%s\n",name);
-                    } else printf("STORY new-game mission unavailable\n");
+                    } else JGR_GAME_TRACE("STORY new-game mission unavailable\n");
                 }
                 continue;
             }
@@ -5316,7 +5382,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 pl->health=0;
             } else {
                 L.ms.phase=2;L.ms.f40=failurehudtest!=2;L.ms.f3c=failurehudtest==2;
-                printf("FAILURE_HUD supplied outcome cause=%d; no campaign progress\n",failurehudtest);
+                JGR_GAME_TRACE("FAILURE_HUD supplied outcome cause=%d; no campaign progress\n",failurehudtest);
             }
         }
         if(failurehudtest==3 && L.failure.active && L.failure.phase==3){
@@ -5332,7 +5398,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 runtime_log("HUD_AUDIO failure load=%d character=%d\n",voice_error,CHAR_ID_OF_MODEL[pchar&15]);
                 police_alert_kill(&L.police); /* 032968 deletes task 5a */
                 if(!failure_models.models.h && failure_models_load(&failure_models,"failurehud.jgc","failurehud.bin")){
-                    L.campaign_error=10;printf("HUD original failure assets unavailable\n");continue;
+                    L.campaign_error=10;JGR_GAME_TRACE("HUD original failure assets unavailable\n");continue;
                 }
             }
             unsigned edge=(pressed&PSP_CTRL_CROSS ? 4:0)|(pressed&PSP_CTRL_LEFT ? 0x40:0)|(pressed&PSP_CTRL_RIGHT ? 0x80:0);
@@ -5347,7 +5413,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     failure_angle,failure_mag,player_fsca_sin,&sound);
                 L.failure_edge=0;failure_hud_present(&L.failure);L.failure_tick-=1.f/30.f;
                 if(sound>=100)audio_menu_sound(sound-100);
-                else if(sound>=0)runtime_log("HUD_AUDIO failure program=%d error=%d\n",sound,audio_hud_voice(sound));
+                else if(sound>=0){int error=audio_hud_voice(sound);runtime_log("HUD_AUDIO failure program=%d error=%d\n",sound,error);}
                 if((failurehudtest==3 || failurehudtest==-3) && sound>=100)
                     runtime_log("FAILURE_ANALOG clock=%d angle=%d choice=%d program=%d action=%d\n",L.failure.clock,failure_angle,L.failure.selection,sound-100,action);
                 if(action){L.failure_action=action;L.failure_fade=action==FAILURE_RETRY ? 1.f:0.f;}
@@ -5365,7 +5431,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 if(failurehudtest==-3)runtime_log("FAILURE_HEALTH retry health=%d maximum=%d character=%d error=%d\n",pl->health,pl->health_max,pl->character_id,L.campaign_error);
                 player_restart_score(pl);L.score=0;continue;
             }
-            L.campaign_error=6;printf("CAMPAIGN invalid retry name=%.15s record=%d set=%d result=%d\n",L.mrec->name,L.ms.retry_rec,ns,result);
+            L.campaign_error=6;JGR_GAME_TRACE("CAMPAIGN invalid retry name=%.15s record=%d set=%d result=%d\n",L.mrec->name,L.ms.retry_rec,ns,result);
         }
         if(!L.campaign_error && L.ms.phase==2 && L.failure_action!=FAILURE_RETRY && L.failure_action && L.failure.phase>=5){
             int destination=L.failure_action;bgm_leave();audio_set_music(0);level_unload(&L);state=destination==FAILURE_TITLE ? 2:3;gframe=0;pending_checked=0;cpending=0;continue;
@@ -5378,7 +5444,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             /* Explicit presentation-only acquisition events. Do not invent
                world pickups or unlock save flags to exercise this row. */
             if(resulthudsouls>0 && resulthudsouls<=99)for(int i=0;i<resulthudsouls;i++)story_graffiti_acquired(0,0);
-            printf("RESULT_HUD supplied clear/score/health/cans; no earned progression or save writes\n");
+            JGR_GAME_TRACE("RESULT_HUD supplied clear/score/health/cans; no earned progression or save writes\n");
         }
         if(L.ms.phase==1 && (pressed&PSP_CTRL_CROSS))L.result_confirm=1;
         int result_scene_blocked=L.ms.phase==1 &&
@@ -5396,7 +5462,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 level_result_totals(&L);
                 destination=story_result_destination(L.mrec->st,L.mrec->mid,(int)mission_word(&L.ms,0x18),L.mrec->kind,L.record_place==0);
                 if(destination==14){char missing[64];if(!ending_assets_available(story,pchar&15,missing)){
-                    L.campaign_error=8;printf("CAMPAIGN ending asset unavailable: %s; result retained\n",missing);continue;}}
+                    L.campaign_error=8;JGR_GAME_TRACE("CAMPAIGN ending asset unavailable: %s; result retained\n",missing);continue;}}
                 level_story_retire(&L);
                 if(destination==7) {
                     movie_id=movie_for_result(L.mrec->mid,story);
@@ -6220,7 +6286,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     GfoObject *o=gfo_find(&L.object_graffiti,L.object_graffiti.target);
                     if(o)player_small_spray_begin(pl,o->center);
                 }
-                if(e.accepted)printf("GROUP spray object=%08x cans=%d score=%d task=%d\n",L.object_graffiti.target,L.gf.cancount,e.score,e.task);
+                if(e.accepted)JGR_GAME_TRACE("GROUP spray object=%08x cans=%d score=%d task=%d\n",L.object_graffiti.target,L.gf.cancount,e.score,e.task);
             }
             gfx_profile_logic(LOGIC_RIVALS);
             if(input_play==&lesson_input) {
@@ -6507,7 +6573,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 /* Reuse an already-created mission record during inspection;
                    spawning it twice masks formation/attack arbitration. */
                 for(int pi=0;pi<64;pi++)if(L.group_parent[pi].active && L.group_parent[pi].state>0 && L.group_parent[pi].record==gr)handled=1;
-                if(!handled)handled=gangs_spawn_record(&L,gr); if (!handled) { npcs_set_list(&L.npcs, 1000 + gr, 1); gang_force_activate = 0; } gangtest_rec = -1; } if (gang_force_activate && frames == 900) { dump_shot("shot_gang.raw"); for (unsigned oi = 0; oi < L.st.h->n_obj; oi++) { JgsObj *o = &L.st.obj[oi]; float dx = o->cx - pl->x, dz = o->cz - pl->z; if (dx * dx + dz * dz < o->r * o->r && fabsf(o->cy - pl->y) < 80.f && o->r < 400.f) { JgsBatch *b0 = &L.st.batch[o->first_batch]; printf("under: obj %u c %.0f,%.0f,%.0f r %.0f nb %u tex %d flags %x col %08x\n", oi, o->cx, o->cy, o->cz, o->r, o->n_batch, b0->tex, b0->flags, stage_batch_vertices(&L.st,b0)->color); } } } if (poltest && frames == 500) printf("poltest: level %d lvis %d lstate %d hudpol_err %d player %.0f,%.0f,%.0f yaw %.2f\n", L.police.level, L.police.lvis, L.police.lstate, hudpol_err, pl->x, pl->y, pl->z, pl->yaw); if (gang_force_activate && (frames % 60) == 0) for (int i = 0; i < L.ngangs; i++) if (L.gangs[i].active) { Gang *g = &L.gangs[i]; GangMember *m = &g->m[0]; runtime_log("gangpos%d: kind %d st %d action %d/%d wp %d/%d grp %.0f,%.0f,%.0f m0 %.0f,%.0f,%.0f spd %.3f mst %d anim %d ov %d/%d mf %x\n", i, g->kind, g->state, g->action, g->next_action, g->wpi, g->nwp, g->pos[0], g->pos[1], g->pos[2], m->pos[0], m->pos[1], m->pos[2], g->speed, m->state, m->anim, m->overlay, m->secondary_anim, m->flags);
+                if(!handled)handled=gangs_spawn_record(&L,gr); if (!handled) { npcs_set_list(&L.npcs, 1000 + gr, 1); gang_force_activate = 0; } gangtest_rec = -1; } if (gang_force_activate && frames == 900) { dump_shot("shot_gang.raw"); for (unsigned oi = 0; oi < L.st.h->n_obj; oi++) { JgsObj *o = &L.st.obj[oi]; float dx = o->cx - pl->x, dz = o->cz - pl->z; if (dx * dx + dz * dz < o->r * o->r && fabsf(o->cy - pl->y) < 80.f && o->r < 400.f) { JgsBatch *b0 = &L.st.batch[o->first_batch]; JGR_GAME_TRACE("under: obj %u c %.0f,%.0f,%.0f r %.0f nb %u tex %d flags %x col %08x\n", oi, o->cx, o->cy, o->cz, o->r, o->n_batch, b0->tex, b0->flags, stage_batch_vertices(&L.st,b0)->color); } } } if (poltest && frames == 500) JGR_GAME_TRACE("poltest: level %d lvis %d lstate %d hudpol_err %d player %.0f,%.0f,%.0f yaw %.2f\n", L.police.level, L.police.lvis, L.police.lstate, hudpol_err, pl->x, pl->y, pl->z, pl->yaw); if (gang_force_activate && (frames % 60) == 0) for (int i = 0; i < L.ngangs; i++) if (L.gangs[i].active) { Gang *g = &L.gangs[i]; GangMember *m = &g->m[0]; runtime_log("gangpos%d: kind %d st %d action %d/%d wp %d/%d grp %.0f,%.0f,%.0f m0 %.0f,%.0f,%.0f spd %.3f mst %d anim %d ov %d/%d mf %x\n", i, g->kind, g->state, g->action, g->next_action, g->wpi, g->nwp, g->pos[0], g->pos[1], g->pos[2], m->pos[0], m->pos[1], m->pos[2], g->speed, m->state, m->anim, m->overlay, m->secondary_anim, m->flags);
                 if(g->type==7 || g->kind==4)for(int j=0;j<g->nmem;j++) {
                     GangMember *p=g->m+j;
                     runtime_log("ENEMY_MEMBER kind=%d frame=%d group=%d member=%d state=%d anim=%d clip=%d clock=%.2f speed=%.6f flags=%x xyz=%.3f,%.3f,%.3f\n",g->kind,frames,i,j,p->state,p->anim,gang_police_motion(p),p->frame,p->speed,p->flags,p->pos[0],p->pos[1],p->pos[2]);
@@ -6630,14 +6696,15 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                             result_hud_start(&L.result,L.mrec->kind,L.score,pl->health,pl->health_max,L.ms.time_left,L.ms.time_total,L.gferr ? 0:L.gf.cancount);
                             result_hud_context(&L.result,L.record_place,story_mission_souls(),
                                 story_result_route(L.mrec->mid,(int)mission_word(&L.ms,0x18),L.mrec->kind,0).branch);
-                            runtime_log("HUD_AUDIO result load=%d character=%d\n",audio_load_hud_voice(CHAR_ID_OF_MODEL[pchar&15]),CHAR_ID_OF_MODEL[pchar&15]);
+                            int voice_error=audio_load_hud_voice(CHAR_ID_OF_MODEL[pchar&15]);
+                            runtime_log("HUD_AUDIO result load=%d character=%d\n",voice_error,CHAR_ID_OF_MODEL[pchar&15]);
                             /* 050238: deleting an ordinary timer must not
                                stop a radio message on the shared handle. */
                             if(L.timer_hud.owned && L.timer_hud.countdown)audio_countdown_voice(-1);
                             timer_hud_init(&L.timer_hud,L.mrec->kind,L.mrec->kind==8 ? 2:1);
                         }
                         int cue=result_hud_voice(&L.result,CHAR_ID_OF_MODEL[pchar&15],L.result_confirm);
-                        if(cue>=0)runtime_log("HUD_AUDIO result count=%d program=%d error=%d\n",L.result.count,cue,audio_hud_voice(cue));
+                        if(cue>=0){int error=audio_hud_voice(cue);runtime_log("HUD_AUDIO result count=%d program=%d error=%d\n",L.result.count,cue,error);}
                         int action=recruit_result_step(&L.result,L.result_confirm,sceneplay_resident(&L.scene));
                         L.result_confirm=0;
                         recruit_result_fade_step(&L.result);
@@ -6912,8 +6979,8 @@ render_bench_redraw:
         CharWorkStats actor_before[CHAR_WORK_COUNT];
         CharPedPacketProfile ped_packet_before;
         CharPedSharedProfile ped_shared_before;NpcOcclusionProfile ped_occlusion_before;
-        int render_bench_repeat=render_bench.active && (render_bench.target || render_bench.phase || render_bench.frame);
-        if(render_bench.active) {
+        int render_bench_repeat=JGR_DIAGNOSTICS && render_bench.active && (render_bench.target || render_bench.phase || render_bench.frame);
+        if(JGR_DIAGNOSTICS && render_bench.active) {
             if(render_bench_repeat){freeze=1;dt=0;}
             gfx_wait_idle();vfpu_profile_frame_begin();
             chars_draw_plan_mode(1);stage_clip_mode(1);chars_arrow_mode(render_bench.detail ? 1:render_bench_mode(&render_bench));
@@ -7214,7 +7281,7 @@ render_bench_redraw:
                  city.plan_work[0],city.plan_work[1],city.plan_work[2],city.plan_work[3],city.plan_work[4],city.plan_work[5]};
              fps_profile_city_detail(&city.timing,work);}
 #endif
-            if (poltest && frames == 500) for (int k = 1278; k <= 1279; k++) { JgsObj *o = &L.st.obj[k]; printf("obj %d c %.0f,%.0f,%.0f r %.0f:", k, o->cx, o->cy, o->cz, o->r); for (int i = 0; i < 6; i++) printf(" %.0f", planes[i][0] * o->cx + planes[i][1] * o->cy + planes[i][2] * o->cz + planes[i][3]); for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) printf(" | b%u n%u off%u v%u", b, L.st.batch[b].n_idx, L.st.batch[b].idx_off, L.st.batch[b].vert_off); printf(" drawn_obj %d\n", L.st.drawn_obj); } }
+            if (poltest && frames == 500) for (int k = 1278; k <= 1279; k++) { JgsObj *o = &L.st.obj[k]; JGR_GAME_TRACE("obj %d c %.0f,%.0f,%.0f r %.0f:", k, o->cx, o->cy, o->cz, o->r); for (int i = 0; i < 6; i++) JGR_GAME_TRACE(" %.0f", planes[i][0] * o->cx + planes[i][1] * o->cy + planes[i][2] * o->cz + planes[i][3]); for (unsigned b = o->first_batch; b < o->first_batch + o->n_batch; b++) JGR_GAME_TRACE(" | b%u n%u off%u v%u", b, L.st.batch[b].n_idx, L.st.batch[b].idx_off, L.st.batch[b].vert_off); JGR_GAME_TRACE(" drawn_obj %d\n", L.st.drawn_obj); } }
         gfx_profile_section(GFX_PROPS);
         FPS_PROP_PHASE(FPS_PROP_KOGANE_HOUSE);
         if(!view_mode_hides(trial_mode,VIEW_NO_SPECIAL_SCENERY))kogane_house_draw(L.house,eye,fwd,planes,&objects,&range_view,0);
@@ -7312,12 +7379,7 @@ render_bench_redraw:
         gfx_profile_section(GFX_ACTORS);
         chars_world_frustum(planes);
         if(!cherr && !scene_frozen && !view_mode_hides(trial_mode,VIEW_NO_RIVALS) && L.nrv) {
-            NpcVisibility cone={0};
-            float padding=0.f;
-            if(L.rival_body.h){
-                cone=npc_visibility_params(view_fov,player_fsca_sin);
-                padding=25.f/cone.cone_inverse_cos;
-            }
+            float padding=L.rival_body.h ? 25.f/gang_lens.cone_inverse_cos:0.f;
             for(int i=0;i<L.nrv;i++){
                 struct Rival *r=L.rv+i;if(!r->active)continue;
                 int model=MODEL_OF_CHAR[r->chr];
@@ -7325,14 +7387,12 @@ render_bench_redraw:
                 if(!L.rival_body.h || model!=L.rival_body_model || (unsigned)r->table>=3){
                     draw_player(&chars,model,p,0);continue;
                 }
-                float x=view[0]*p->x+view[1]*p->y+view[2]*p->z+view[3];
-                float y=view[4]*p->x+view[5]*p->y+view[6]*p->z+view[7];
-                float z=-(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11]);
-                float opacity=chase_rival_opacity(x,y,z,cone.cone_tan,padding);
+                float depth;
+                float opacity=rival_view_opacity(p,view,&gang_lens,padding,&depth);
                 if(opacity<=0.f)continue;
                 if(opacity<1.f)chars_fade_begin(opacity);
                 int chase=L.mrec->kind==3;
-                int row=rival_body_row(chase,z,p->spray_variant);
+                int row=rival_body_row(chase,depth,p->spray_variant);
                 if(chase)chars_player_mesh_skin(rival_body_skin(r->slot,L.rival_body.h->n_tex));
                 if(row<0)draw_player(&chars,model,p,0);
                 else draw_player(&L.rival_body,row,p,0);
@@ -7811,12 +7871,13 @@ render_bench_redraw:
                 else L.hud_wide_owned=1;
             }
             {int id=story_notification_take();if(id>=0)hud_notice_acquired(&L.notice,id);}
-            if(L.ms.message_error){L.campaign_error=10;printf("HUD invalid original mission message\n");}
+            if(L.ms.message_error){L.campaign_error=10;JGR_GAME_TRACE("HUD invalid original mission message\n");}
             if(L.message_serial!=L.ms.message.serial){
                 L.message_serial=L.ms.message.serial;
                 /* 0b02b8(21) is the Dreamcast vibration pattern, NOT an
                    SMSB program. PSP has no matching vibration peripheral. */
-                runtime_log("HUD_MESSAGE start serial=%d voice=%d bytes=%u prepare=%d\n",L.message_serial,L.ms.message.voice,(unsigned)strlen(L.ms.message.text),audio_message_request(L.ms.message.voice));
+                int prepared=audio_message_request(L.ms.message.voice);
+                runtime_log("HUD_MESSAGE start serial=%d voice=%d bytes=%u prepare=%d\n",L.message_serial,L.ms.message.voice,(unsigned)strlen(L.ms.message.text),prepared);
             }
             if(L.health_hud.maximum!=pl->health_max){health_hud_init(&L.health_hud,pl->health_max);L.health_hud_tick=pl->logic_tick;}
             /* Actor logic clock, never the render frame count. */
@@ -7834,8 +7895,10 @@ render_bench_redraw:
                 /* player_tick already advances pending trick tasks during
                    results; this result-clock loop must not tick them twice. */
                 hud_notice_present(&L.notice,L.mrec ? L.mrec->flags:0,!L.pause.active);
-                if(!L.pause.active && message_hud_tick(&L.ms.message))
-                    runtime_log("HUD_MESSAGE voice=%d error=%d\n",L.ms.message.voice,audio_message_voice(L.ms.message.voice));
+                if(!L.pause.active && message_hud_tick(&L.ms.message)){
+                    int error=audio_message_voice(L.ms.message.voice);
+                    runtime_log("HUD_MESSAGE voice=%d error=%d\n",L.ms.message.voice,error);
+                }
                 if(!L.result.active)health_hud_tick(&L.health_hud,pl->health,pl->tun->health_low,0);
                 if(!L.gferr)can_hud_play_tick(&L.can_hud,&L.gf.cancount,pl->tun->can_capacity,can_x,can_y,player_fsca_sin);
                 int live_time=L.timer_hud.countdown && !L.result.active ? L.timer_hud.ticks:L.ms.time_left;
@@ -7845,7 +7908,7 @@ render_bench_redraw:
                 timer_hud_present(&L.timer_hud,L.mrec ? L.mrec->flags:0,&voice);
                 if(voice>=0) {
                     int error=audio_countdown_voice(voice);
-                    if(error)printf("HUD countdown voice %d unavailable\n",voice);
+                    if(error)JGR_GAME_TRACE("HUD countdown voice %d unavailable\n",voice);
                     if(autopilot && logfd>=0) {
                         char line[96];int n=snprintf(line,sizeof line,"COUNTDOWN_VOICE clock=%d ref=%d error=%d\n",L.timer_hud.clock,voice,error);
                         runtime_log_write(logfd,line,n);
@@ -7968,7 +8031,7 @@ render_bench_redraw:
             else snprintf(buf,sizeof buf,"ME POSES IDLE THIS WINDOW");
             font_draw(8,56,1,GCOLOR(180,220,255,255),buf);
         }
-        if (!gamemode || (pad.Buttons & PSP_CTRL_LTRIGGER)) { snprintf(buf, sizeof buf, "", (int)pl->x, (int)pl->y, (int)pl->z); font_draw(8, 260, 1, GCOLOR(200, 200, 200, 255), buf); }
+
         if(L.result.active && !sceneplay_resident(&L.scene) && !L.campaign_error){
             gfx_quad(0,0,480,272,GCOLOR(0,0,0,L.result.alpha));
             gfx_mode3d();result_hud_draw(&failure_models,&L.result,L.mrec ? L.mrec->kind:0,L.ms.res_rank,L.result.souls,proj,view);gfx_mode2d();
@@ -8080,7 +8143,7 @@ render_bench_redraw:
             }
         }
 #endif
-        if(render_bench.active) {
+        if(JGR_DIAGNOSTICS && render_bench.active) {
             font_draw_center(240,258,1,GCOLOR(255,255,255,255),"RENDER BENCHMARK - START TO CANCEL");
             gfx_end_vsync(0);gfx_wait_idle();
             unsigned elapsed=sceKernelGetSystemTimeLow()-render_started;
@@ -8361,8 +8424,9 @@ render_bench_redraw:
             if(exit_fixture.enabled)dump_shot("shot_exit_black.raw");
             level_exit_presented(&L.exit);
         }
-        spike_save_submit(&L,frames,spike_eligible,state,eye,fwd,view,proj,clip,yaw,pitch,pad.Buttons,cullmode,wire,vsync);
+        if(spike_enabled)spike_save_submit(&L,frames,spike_eligible,state,eye,fwd,view,proj,clip,yaw,pitch,pad.Buttons,cullmode,wire,vsync);
 render_bench_presented:;
+#if JGR_TEST_FIXTURES
         if(pickuproadblocktest && !scene_frozen) {
             const int ticks[8]={30,75,150,195,300,350,420,470};
             for(int i=0;i<8;i++)if(pickuproadblocktick>=ticks[i] && !(pickuproadblockshots&(1u<<i))) {
@@ -8476,7 +8540,7 @@ render_bench_presented:;
                     L.pause_map.stage,L.pause_map.region,L.pause_map.layout,L.pause_map_models.drawn_tris,L.pause_map.remaining,font_real_wide_ready(),mallinfo().fordblks);
                 if(L.pause.practice)runtime_log("PRACTICE_HUD clock=%d selection=%d models=%u textures=%d lists=%u\n",L.pause.clock,L.pause.selection,L.practice_hud.models.h ? L.practice_hud.models.h->n_chars:0,L.practice_hud.textures.n,L.practice_hud.lists.n);
             }
-            if(changed)printf("PAUSE_HUD ERROR world advanced while paused\n");
+            if(changed)JGR_GAME_TRACE("PAUSE_HUD ERROR world advanced while paused\n");
         }else if(pausehudtest && pausehud_phase==4 && pl->logic_tick>pausehud_tick+2){
             char line[128];int n=snprintf(line,sizeof line,"PAUSE_HUD resumed tick=%u prior=%u jumping=%d phase=%d\n",pl->logic_tick,pausehud_tick,pl->state==3,L.ms.phase);
             if(logfd>=0)runtime_log_write(logfd,line,n);pausehud_phase=5;
@@ -8776,6 +8840,7 @@ render_bench_presented:;
             runtime_log("EXIT_FIXTURE destination=title rendered=1\n");
             runtime_log_safe_checkpoint("exit_fixture_destination");
         }
+#endif
         if(JGR_DIAGNOSTICS || viewer_select_state.stats || viewer_select_state.held){unsigned t1 = sceKernelGetSystemTimeLow();float ms=(t1-t0)*1e-3f;
             if(!render_bench_completed){ms_avg+=(ms-ms_avg)*.1f;if(frames>=30 && ms>ms_max)ms_max=ms;}}
         frames++;
@@ -8795,9 +8860,13 @@ render_bench_presented:;
     while(!audio_shutdown()){runtime_log("ME_EXIT waiting for reset fence\n");runtime_log_flush();sceKernelDelayThread(20000);}
     runtime_log("ME_EXIT fenced; audio stopped\n");runtime_log_flush();
     free(audio_heap_reserve);gfx_term();
+#if JGR_RUNTIME_REPORTS
     hang_shutdown();int crash_stop=crash_shutdown();
     runtime_log("CRASH_HANDLER shutdown=%d\n",crash_stop);runtime_log_flush();
+#endif
     runtime_log_safe_checkpoint("exit");
+#if JGR_RUNTIME_REPORTS
     if(logfd>=0){sceIoClose(logfd);logfd=-1;}
+#endif
     sceKernelExitGame();return 0;
 }

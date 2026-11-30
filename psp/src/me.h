@@ -8,8 +8,14 @@ typedef struct {
     unsigned stops,stop_caller,stop_us,stop_function;
 } MeProfile;
 void me_init(void);
+#include "diagnostics.h"
+#if JGR_RUNTIME_REPORTS
 void me_boot_log(const char *event,int a,int b); /* startup only, never worker/callback */
 void me_boot_log_flush(void); /* main-thread startup/failure safe point only */
+#else
+#define me_boot_log(...) ((void)0)
+#define me_boot_log_flush() ((void)0)
+#endif
 int me_available(void);
 int me_begin(int (*function)(int),int arg);
 int me_wait(unsigned timeout_us);

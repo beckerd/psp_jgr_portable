@@ -93,14 +93,17 @@ int main(int argc,char **argv){
  return 0;
 }
 '''
-def pbp(jpeg=False):
+def pbp(jpeg=False, retail=False):
     module=bytearray(96);module[:7]=b'\x7fELF\1\1\1';struct.pack_into('<HH',module,16,0xffa0,8);struct.pack_into('<H',module,40,52)
     payloads=[bytes(module),bytes(module),b'authored notice',b'authored recipe',bytes(module)]
     if jpeg:payloads.append(bytes(module)+b'jpeg')
     table=b'';cursor=24+16*len(payloads)
-    for i,p in enumerate(payloads):
-        table+=struct.pack('<4I',i+1,cursor,len(p),zlib.crc32(p));cursor+=len(p)
-    packed=struct.pack('<8s4I',b'JGRBND2\0',2,len(payloads),cursor,zlib.crc32(table))+table+b''.join(payloads)
+    roles=list(enumerate(payloads,1))
+    if retail:
+        roles.pop(1);payloads=[p for _,p in roles];cursor=24+16*len(roles)
+    for role,p in roles:
+        table+=struct.pack('<4I',role,cursor,len(p),zlib.crc32(p));cursor+=len(p)
+    packed=struct.pack('<8s4I',b'JGRBND2\0',3 if retail else 2,len(payloads),cursor,zlib.crc32(table))+table+b''.join(payloads)
     return b'\0PBP'+b'\0'*4+struct.pack('<8I',40,44,44,44,44,44,44,44+len(module))+b'SFO!'+module+packed
 class StartupModule(unittest.TestCase):
     def test_prepared_fast_path_and_module_failure_paths(self):
@@ -116,7 +119,7 @@ class StartupModule(unittest.TestCase):
                     case=root/str(scenario);game=case/'PSP/GAME/JGR';game.mkdir(parents=True)
                     # Keep failure fixtures for the five-role layout and exercise
                     # the new larger index on the cold-success path.
-                    data=bytearray(pbp(jpeg=scenario==0))
+                    data=bytearray(pbp(jpeg=scenario in (0,13), retail=scenario==13))
                     if scenario==10:data[-1]^=1
                     if scenario==11:data[44+96+20]^=1
                     (game/'EBOOT.PBP').write_bytes(data)

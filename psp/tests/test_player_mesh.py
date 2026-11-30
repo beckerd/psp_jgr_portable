@@ -72,6 +72,38 @@ int main(void){
 }
 ''')
 
+    def test_recorded_rival_widescreen_edges(self):
+        main = (ROOT/'psp/src/main.c').read_text()
+        begin = main.index('static float rival_view_opacity(')
+        function = main[begin:main.index('\n}', begin) + 2]
+        self.compile_run(r'''
+#include <assert.h>
+#include "npc_visibility.h"
+typedef struct {float x,y,z;} Player;
+''' + function + r'''
+int main(void){
+    const float view[16]={1,0,0,0,0,1,0,0,0,0,-1,0,0,0,0,1};
+    const float aspects[]={4.f/3.f,480.f/272.f};
+    const float focal=417.08728f;
+    for(unsigned i=0;i<2;i++){
+        NpcVisibility lens={.cone_tan=.9998082f,.cone_inverse_cos=1.414078f};
+        npc_visibility_aspect(&lens,aspects[i]);
+        float depth,padding=25.f/lens.cone_inverse_cos;
+        for(int sx=-1;sx<=1;sx+=2)for(int sy=-1;sy<=1;sy+=2){
+            Player p={480.f*sx,250.f*sy,500.f};
+            float x_ndc=p.x*focal/(240.f*aspects[i]*p.z);
+            assert((fabsf(x_ndc)<1.f)==(i==1) && fabsf(p.y)*focal<240.f*p.z);
+            assert(rival_view_opacity(&p,view,&lens,padding,&depth)==(i==1 ? 1.f:0.f));
+            assert(depth==500.f && rival_body_row(0,depth,0)==-1);
+        }
+        Player above={0,550,500},fading={0,0,875},hidden={0,0,1000};
+        assert(rival_view_opacity(&above,view,&lens,padding,&depth)==0);
+        assert(rival_view_opacity(&fading,view,&lens,padding,&depth)==.5f && depth==875.f);
+        assert(rival_view_opacity(&hidden,view,&lens,padding,&depth)==0);
+    }
+}
+''')
+
     def test_solo_rival_waiting_running_and_fade(self):
         self.compile_run(r'''
 #include <assert.h>

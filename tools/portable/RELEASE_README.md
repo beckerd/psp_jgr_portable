@@ -101,8 +101,7 @@ data does not require deleting saves.
 | L | Spray / recenter camera |
 | R | Boost |
 | Start | Pause / menu action |
-| Select (tap) | Same as Start |
-| Hold Select for 3 seconds | Toggle FPS and runtime information |
+| Select | Save in the graffiti editor, or act as Start elsewhere |
 
 In **Radio**, use left/right to change songs and Start or Circle to return
 to the garage.
@@ -168,7 +167,7 @@ After import, the saved tag works even if you remove the original JPEG. Copy the
 - For preparation failures on PSP, the error screen identifies the problem and
   gives recovery instructions, including unsupported disc revisions, missing
   tracks, and missing source files during a Beta2 update. For more detail, check
-  `data/log/setup.log` and `data/log/startup-module.log` in the game folder.
+  `data/log/setup.log` in the game folder.
   Keep the GDI and tracks available for a repair.
 - To verify a suspected damaged installation, remove only
   `data/cache/assets.checked` and launch again. This does not remove saves.

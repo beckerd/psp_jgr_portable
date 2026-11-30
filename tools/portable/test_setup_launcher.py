@@ -88,7 +88,7 @@ static int (*setup_entry)(SceSize,void*);
 static JgrSetupModuleArgs setup_args;
 static JgrSetupError converter_error;
 void __libcglue_init(int argc,char **argv){assert(argc==1&&!strcmp(argv[0],"ms0:/PSP/GAME/JGR/EBOOT.PBP"));heap_live=1;init_calls++;}
-void __libcglue_deinit(void){assert(heap_live&&me_stops==3&&crash_stops==3);assert(scenario==3||scenario==4||scenario==5||waited);memset(&converter_error,0xee,sizeof converter_error);heap_live=0;}
+void __libcglue_deinit(void){assert(heap_live&&me_stops==3&&crash_stops==(JGR_SETUP_CRASH ? 3:0));assert(scenario==3||scenario==4||scenario==5||waited);memset(&converter_error,0xee,sizeof converter_error);heap_live=0;}
 void portable_assets_setup_request_exit(void){exit_requested=1;}
 int portable_assets_setup_exiting(void){return exit_requested;}
 void portable_assets_setup_tick(void){}
@@ -99,7 +99,7 @@ int portable_assets_bootstrap(void){assert(heap_live&&!in_start);if(scenario==2)
  return scenario==1?-8:0;}
 const JgrSetupError *portable_assets_setup_error(void){assert(heap_live);return &converter_error;}
 int jgr_setup_me_shutdown(void){assert(heap_live&&module_stop(0,0)<0);return ++me_stops>=3;}
-unsigned jgr_setup_me_handoff(void){assert(heap_live&&me_stops==3&&crash_stops==3&&!callbacks_running);return JGR_ME_POWER_RETIRED;}
+unsigned jgr_setup_me_handoff(void){assert(heap_live&&me_stops==3&&crash_stops==(JGR_SETUP_CRASH ? 3:0)&&!callbacks_running);return JGR_ME_POWER_RETIRED;}
 int crash_shutdown(void){assert(me_stops==3&&heap_live);return ++crash_stops>=3?0:-1;}
 void jgr_setup_me_note_suspend(void){}
 void jgr_setup_me_note_resume(void){}
@@ -115,7 +115,7 @@ int sceKernelCreateThread(const char *s,int(*f)(SceSize,void*),int p,int z,int a
 int sceKernelStartThread(int a,int b,void *p){
  if(a==8){assert(in_start&&b==sizeof setup_args);memcpy(&setup_args,p,sizeof setup_args);setup_started++;return scenario==9?-19:0;}
  assert(a==7&&!in_start);callbacks_ready=1;return scenario==4?-4:0;}
-int sceKernelWaitThreadEnd(int a,void *b){(void)b;if(a==8){assert(!active&&!heap_live);setup_joined++;return scenario==10?-20:0;}assert(a==7&&!callbacks_running&&me_stops==3&&crash_stops==3);waited++;return 0;}
+int sceKernelWaitThreadEnd(int a,void *b){(void)b;if(a==8){assert(!active&&!heap_live);setup_joined++;return scenario==10?-20:0;}assert(a==7&&!callbacks_running&&me_stops==3&&crash_stops==(JGR_SETUP_CRASH ? 3:0));waited++;return 0;}
 int sceKernelDeleteThread(int a){if(a==8){assert(!active||in_start);return scenario==11?-21:0;}assert(a==7);deleted++;return 0;}
 int sceKernelDelayThread(unsigned us){(void)us;return 0;}
 int sceKernelDelayThreadCB(unsigned us){(void)us;callbacks_running=0;return 0;}
@@ -155,9 +155,12 @@ class Launcher(unittest.TestCase):
             for name,content in HEADERS.items():(d/name).write_text(content)
             (d/'driver.c').write_text(DRIVER)
             exe=d/'driver'
-            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-O1','-g',
-                '-fsanitize=address,undefined','-DJGR_SETUP_ME=1','-DJGR_SETUP_CRASH=1','-DJGR_DEVICE_SETUP=1','-DJGR_PORTABLE_ASSETS=1',
-                '-I'+str(d),'-I'+str(ROOT/'psp/src'),str(d/'driver.c'),'-o',str(exe)],check=True)
-            for scenario in range(12):
-                with self.subTest(scenario=scenario):subprocess.run([str(exe),str(scenario)],cwd=d,check=True)
+            for reports in (0,1):
+                subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-O1','-g',
+                    '-fsanitize=address,undefined','-DJGR_SETUP_ME=1','-DJGR_SETUP_CRASH='+str(reports),
+                    '-DJGR_RUNTIME_REPORTS='+str(reports),'-DJGR_DEVICE_SETUP=1','-DJGR_PORTABLE_ASSETS=1',
+                    '-I'+str(d),'-I'+str(ROOT/'psp/src'),str(d/'driver.c'),'-o',str(exe)],check=True)
+                for scenario in range(12):
+                    with self.subTest(reports=reports,scenario=scenario):
+                        subprocess.run([str(exe),str(scenario)],cwd=d,check=True)
 if __name__=='__main__':unittest.main()

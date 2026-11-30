@@ -53,11 +53,13 @@ static void check(unsigned frames)
     Cursor after=snapshot();
     assert(c.pos==after.pos && c.slot==after.slot && c.active==after.active);
     assert(!memcmp(c.ready,after.ready,sizeof c.ready));
+#if JGR_RUNTIME_REPORTS
     MusicProfile profile;
     audio_music_profile(&profile);
     assert(profile.frames==(music_gain>0 ? read:0) && profile.underruns==missed);
     assert(profile.nonzero_frames==(JGR_DIAGNOSTICS ? nonzero:0));
     assert(profile.input_peak==(JGR_DIAGNOSTICS ? peak:0));
+#endif
 }
 int main(void)
 {

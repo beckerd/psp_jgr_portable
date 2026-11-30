@@ -339,6 +339,29 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual((result.status,result.written,result.reused),(0,1,len(healthy)))
         self.assertEqual(reads[6]-reads[4],440)
 
+    def test_single_missing_adx_does_not_scan_unrelated_audio_or_assets(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        healthy={f'adx/track{i:03}.adx':b'cached' for i in range(40)}
+        healthy.update({f'item{i:03}.bin':b'cached' for i in range(40)})
+        self.cached(healthy)
+        missing='adx/track020b.adx'
+        files={**healthy,missing:data}
+        plan=self.plan(files,{name:'decompile/extracted/BIG.BIN' for name in files})
+        self.lib.test_watch_io(os.fsencode(plan))
+        reads={}
+        @CALLBACK
+        def progress(result,_):
+            phase=result.contents.phase
+            if phase in (4,6) and phase not in reads:reads[phase]=self.lib.test_read_bytes()
+            return 1
+        result=self.install(plan,disc=supplied,callback=progress)
+        self.assertEqual((result.status,result.written,result.reused),(0,1,len(healthy)))
+        self.assertEqual(result.pipeline.published,1)
+        self.assertEqual(reads[6]-reads[4],2*440)  # Audio queue and conversion each visit the missing record.
+        self.assertEqual((self.root/'data/assets'/missing).read_bytes(),data)
+
     def test_staging_collision_after_cleanup_preserves_the_existing_file(self):
         from tools.portable.tests.test_native_disc import fixture
         supplied,data=fixture(self.root,raw=True)
@@ -816,6 +839,48 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         for row in metadata['files']:
             self.assertEqual(hashlib.sha256((self.root/'data/assets'/row['path']).read_bytes()).hexdigest(),row['sha256'],row['path'])
 
+    def test_final_model_bank_checksum_and_postprocessed_fallback(self):
+        supplied,rows,recipes=self.small_fixture();base=self.root
+        for name,readback in [('tagarrows.jgc',False),('grind_exit.jgc',True)]:
+            for valid in (True,False):
+                with self.subTest(name=name,valid_crc=valid):
+                    self.root=base/f'{name}-{valid}';self.root.mkdir()
+                    row=dict(rows[name])
+                    if not valid:row['crc32']^=1
+                    plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
+                    target=self.root/'data/assets'/name
+                    self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                    result=self.install(plan,disc=supplied)
+                    self.assertEqual(self.lib.test_read_bytes(),row['bytes'] if readback else 0)
+                    self.assertEqual(result.status,0 if valid else -4,result.detail.decode())
+                    if valid:
+                        self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
+                        self.assertGreater(self.lib.test_closed_stats(),0)  # Closed file size is checked.
+                    else:
+                        self.assertFalse(target.exists())
+                        self.assertFalse((target.parent/'assets-manifest.txt').exists())
+        self.root=base
+
+    def test_sequential_model_write_errors_preserve_previous_file(self):
+        supplied,rows,recipes=self.small_fixture();base=self.root;name='tagarrows.jgc'
+        for failure in (1,2,3):
+            with self.subTest(failure=failure):
+                self.root=base/str(failure);self.root.mkdir()
+                row=rows[name];plan=self.root/'install.recipe'
+                plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
+                old=b'x'*row['bytes'];self.cached({name:old})
+                target=self.root/'data/assets'/name
+                self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                self.lib.test_fail_output(failure)
+                result=self.install(plan,disc=supplied)
+                self.assertEqual(self.lib.test_output_failure_hits(),1)
+                self.assertLess(result.status,0)
+                self.assertEqual((result.written,target.read_bytes()),(0,old))
+                self.assertFalse(Path(str(target)+'.setup-tmp').exists())
+                self.assertFalse((target.parent/'assets-manifest.txt').exists())
+                self.lib.test_fail_output(0)
+        self.root=base
+
     def small_fixture(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
@@ -824,11 +889,12 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
 
     def test_small_output_ram_and_disk_fallback_preserve_crc_and_patched_headers(self):
         supplied,rows,recipes=self.small_fixture();base=self.root
-        names=('set18_cans.bin','set1_obj.bin','source_data_world_audio_tables.jsd')
+        names=('set18_cans.bin','set1_obj.bin','source_data_world_audio_tables.jsd',
+               'title_lists.bin','resultcam00.bin','spots1.bin','grf/l00.bin','skatergraffiti00.bin','finalgraffiti.bin')
         for name in names:
             for disabled in (False,True):
                 with self.subTest(name=name,disk=disabled):
-                    self.root=base/f'{name}-{disabled}';self.root.mkdir()
+                    self.root=base/f'{name.replace("/","-")}-{disabled}';self.root.mkdir()
                     row=dict(rows[name])
                     plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
                     target=self.root/'data/assets'/name

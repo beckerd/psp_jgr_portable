@@ -40,10 +40,18 @@ static inline FpsMotionPacing *fps_motion_interval(FpsMissionPacing counts,FpsPl
     p->two+=blanks==2;p->three+=blanks==3;p->four_or_more+=blanks>=4;
     return p;
 }
+#include "diagnostics.h"
+#if JGR_RUNTIME_REPORTS
 void fps_observe_player(FpsMotionMission mission,float x,float y,float z);
 void fps_take_motion_pacing(FpsMissionPacing counts);
 int fps_sampling_shibuya(void);
 void fps_record_shadow_submission(unsigned cpu_us,unsigned world,unsigned receivers,unsigned retained_vertices);
+
+#else
+#define fps_observe_player(...) ((void)0)
+#define fps_record_shadow_submission(...) ((void)0)
+#define fps_sampling_shibuya() 0
+#endif
 
 static inline int fps_counter_present(FpsCounter *s, uint32_t now)
 {

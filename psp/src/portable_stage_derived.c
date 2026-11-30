@@ -25,6 +25,7 @@
 
 typedef struct {
     FILE *file;uint32_t size,cursor,nt,no,nb,nv,ni,ot,oo,ob,ov,oi,op,key;
+    unsigned char *geometry;
     int error;
 } Derived;
 static uint32_t der_word(const unsigned char *p)
@@ -42,6 +43,10 @@ static int der_span(const Derived *d,uint32_t offset,uint32_t n)
 {return offset<=d->size && n<=d->size-offset;}
 static int der_read(Derived *d,uint32_t offset,void *data,uint32_t n)
 {
+    if(d->geometry && offset>=d->ov && offset<=d->op && n<=d->op-offset) {
+        memcpy(data,d->geometry+(offset-d->ov),n);
+        return 0;
+    }
     if(!der_span(d,offset,n) || (offset!=d->cursor && fseek(d->file,(long)offset,SEEK_SET)) ||
        fread(data,1,n,d->file)!=n){
         d->cursor=UINT32_MAX;d->error=1;memset(data,0,n);return -1;

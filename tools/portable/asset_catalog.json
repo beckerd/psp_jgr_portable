@@ -1445,21 +1445,21 @@
     },
     {
       "path": "cityshadowlod1.bin",
-      "bytes": 24228,
-      "sha256": "ea7196595033e446be69e80e3003302e7fa01a1d7a944728500c78eef874a83a",
-      "crc32": 72795678
+      "bytes": 24288,
+      "sha256": "da1d1ae590f20bc0be190069ce73e8cf784810eab5f9c93abd73166637be8708",
+      "crc32": 2081880580
     },
     {
       "path": "cityshadowlod2.bin",
-      "bytes": 39512,
-      "sha256": "282ee9f861e2de1e2e3a365e27728fa636fbf259ddacecc7ef7499ced0079792",
-      "crc32": 2008093455
+      "bytes": 40208,
+      "sha256": "7b280e02c72bd1addf38065d5b6516fc892ca44caad2a0e1f8dd6c563464987a",
+      "crc32": 2075930087
     },
     {
       "path": "cityshadowlod5.bin",
-      "bytes": 7740,
-      "sha256": "7379e8ba9a1aa632d58abacc0ff5328027a8ce0ac0f8dfd5a64584133619cbc1",
-      "crc32": 2951220092
+      "bytes": 8472,
+      "sha256": "d28338fbc8e979cf30eb00bbe5d44467c588374c38b5ed28cf990d6b2b4345e2",
+      "crc32": 3692364747
     },
     {
       "path": "cordon.jgc",

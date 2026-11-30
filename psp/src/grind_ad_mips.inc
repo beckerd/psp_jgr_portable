@@ -62,7 +62,7 @@ GrindAdMips *grind_ad_mips_create(const Chars *c,unsigned binding)
         count++;total+=bytes;
     }
     free(map);
-    printf("GRIND_AD_MIPS pages=%u bytes=%u\n",count,total);
+    JGR_GAME_TRACE("GRIND_AD_MIPS pages=%u bytes=%u\n",count,total);
     return m;
 }
 

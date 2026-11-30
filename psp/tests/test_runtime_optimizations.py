@@ -43,7 +43,7 @@ class RuntimeOptimizationTests(unittest.TestCase):
                     inputs.append(arg)
             expected = {key: int(key not in overrides) for key in ENABLED}
             expected.update({key: 0 for key in DISABLED})
-            expected.update(FPS_LOGGING=logging, WORLD_RESOLUTION=4)
+            expected.update(FPS_LOGGING=logging, RUNTIME_REPORTS=logging, WORLD_RESOLUTION=4)
             source = tmp / 'config.c'
             source.write_text('#include "diagnostics.h"\n#include "savings_probe.h"\n#include "shadow_cost.h"\n' + ''.join(
                 f'_Static_assert(JGR_{key} == {value}, "{key}");\n'
@@ -66,7 +66,7 @@ class RuntimeOptimizationTests(unittest.TestCase):
                 'MAKE=python3 '+str(record),'DIAGNOSTICS=1','FPS_LOGGING=1','VIEW_CAPTURE=1',
                 'DEVICE_SETUP=0','INSTALLER_DEVELOPMENT=1','JGR_EXTRA_CFLAGS=-DJGR_GRIND_PROBE=1'],cwd=PSP,text=True)
             import json
-            self.assertEqual(json.loads(result),['all','DIAGNOSTICS=0','FPS_LOGGING=0','VIEW_CAPTURE=0',
+            self.assertEqual(json.loads(result),['all','RUNTIME_REPORTS=0','DIAGNOSTICS=0','FPS_LOGGING=0','VIEW_CAPTURE=0','VIEW_DIAGNOSTIC=0',
                 'DEVICE_SETUP=1','INSTALLER_DEVELOPMENT=0','JGR_EXTRA_CFLAGS='])
 
     def test_profiling_preserves_gameplay_configuration(self):

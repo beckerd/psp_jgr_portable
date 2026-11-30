@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -439,7 +440,9 @@ static void sniper_tick(Gang *g,const float *ppos,float (*ground)(void *,float,f
         if(g->unit_state==1 && m->frame>=19.f)g->unit_state=0;
         if(g->unit_state==2 && m->frame>=(g->action?33.f:16.f))g->unit_state=3;
     }
-    if(g->state!=g->log_state){printf("sniper: state %d->%d timer %d rank %d\n",g->log_state,g->state,g->timer,g->action+1);g->log_state=g->state;}
+#if JGR_RUNTIME_REPORTS
+    if(g->state!=g->log_state){JGR_GAME_TRACE("sniper: state %d->%d timer %d rank %d\n",g->log_state,g->state,g->timer,g->action+1);g->log_state=g->state;}
+#endif
     m->pitch=m->sniper.angles[0]*(6.28318530718f/65536.f);
     m->roll=m->sniper.angles[2]*(6.28318530718f/65536.f);
     /* Collision registrations are consumed on the following source tick. */
@@ -513,7 +516,9 @@ static void denki_tick(Gang *g, const float *ppos)
         const float point[3]={g->pos[0],g->pos[1]+10.342f,g->pos[2]};
         g->combat->contact(g->combat->context,point,point,10.f,24);
     }
-    if (g->state != g->log_state) { printf("denki: state %d->%d pos %.0f,%.0f,%.0f timer %d burst %d pd %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->timer, g->cnt, pdist); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("denki: state %d->%d pos %.0f,%.0f,%.0f timer %d burst %d pd %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->timer, g->cnt, pdist); g->log_state = g->state; }
+#endif
     /* 0fdd50 dispatches animation AFTER AI. Entry is frame zero;
        0bdf30 ends one-shots strictly after nframes-1, and idle/attack loop.
        Motion 0 is the 29-frame settle, then motion 1 is the idle loop. */
@@ -668,7 +673,9 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
         break;
     default: g->state = 2; patrol_anim(g, 0); break;
     }
-    if (g->state != g->log_state) { printf("patrol%d: state %d->%d pos %.0f,%.0f,%.0f wp %d pd %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, pdist); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("patrol%d: state %d->%d pos %.0f,%.0f,%.0f wp %d pd %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, pdist); g->log_state = g->state; }
+#endif
     if (ground) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
     memcpy(g->m[0].pos, g->pos, 12); g->m[0].yaw = atan2f(g->dir[0], g->dir[2]); onishima_animation(g);
 }
@@ -891,7 +898,9 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
             }
         }
     } else {g->taban.ready=0;g->taban.contact_valid=0;}
-    if (g->state != g->log_state) { printf("taban: state %d->%d pos %.0f,%.0f,%.0f speed %.3f anim %d pd %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->speed, g->unit_state, pdist); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("taban: state %d->%d pos %.0f,%.0f,%.0f speed %.3f anim %d pd %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->speed, g->unit_state, pdist); g->log_state = g->state; }
+#endif
 }
 /* FUN_8c072adc shared mover (types 11/12/14).  Its entries are 20-byte
    {x,y,z,speed,action} records, not generic actor transforms.  State 0
@@ -997,7 +1006,9 @@ static void mover_tick(Gang *g, const float *ppos, int police_attack, float (*gr
     default: break;
     }
     mover_apply_action(g);
-    if (g->state != g->log_state) { printf("mover%d: state %d->%d pos %.0f,%.0f,%.0f wp %d speed %.3f action %d/%d unit %d\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->speed, g->action, g->next_action, g->unit_state); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("mover%d: state %d->%d pos %.0f,%.0f,%.0f wp %d speed %.3f action %d/%d unit %d\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->speed, g->action, g->next_action, g->unit_state); g->log_state = g->state; }
+#endif
     /* The untriggered owner retains its authored placement. Bike's 083964
        and 083c94 gate movement/contact work on owner flag 1. */
     if (ground && !(g->flags&1)) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
@@ -1246,7 +1257,9 @@ static void heli_tick(Gang *g, const float *ppos)
     }
     /* 0a5da4: GF completion is sampled AFTER main + animation. */
     if(!(g->flags&0x100) && g->state>=2 && g->state<=15 && g->graffiti && g->graffiti->complete)g->flags|=0x2000;
-    if (g->state != g->log_state) { printf("heli%d: state %d->%d pos %.0f,%.0f,%.0f wp %d speed %.3f flags %x/%x attr %.3f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->speed, g->action, g->next_action, g->wp_aux[g->wpi]); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("heli%d: state %d->%d pos %.0f,%.0f,%.0f wp %d speed %.3f flags %x/%x attr %.3f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->speed, g->action, g->next_action, g->wp_aux[g->wpi]); g->log_state = g->state; }
+#endif
     memcpy(g->m[0].pos,g->pos,12);
     g->m[0].pitch=g->heli_angles[0]*(6.2831853f/65536.f);
     g->m[0].yaw=g->heli_angles[1]*(6.2831853f/65536.f);
@@ -1877,7 +1890,9 @@ static void tank_tick(Gang *g, const float *ppos, float (*ground)(void *, float,
     g->fire_clock=orders.clock;g->fire_cursor=orders.cursor;g->fire_delay=orders.delay;
     g->fire_left=orders.left;g->fire_state=orders.state;
     tank_place_members(g, ppos, ground, gctx);
-    if (g->state != g->log_state) { printf("tank: state %d->%d pos %.0f,%.0f,%.0f wp %d/%d speed %.3f attr %.3f flags %x/%x x%d pdist %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->nwp, g->speed, g->wp_aux[g->wpi], g->action, g->next_action, g->nmem, player_distance); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("tank: state %d->%d pos %.0f,%.0f,%.0f wp %d/%d speed %.3f attr %.3f flags %x/%x x%d pdist %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->nwp, g->speed, g->wp_aux[g->wpi], g->action, g->next_action, g->nmem, player_distance); g->log_state = g->state; }
+#endif
 }
 void gang_backtag(Gang *g, const float *ppos, float pyaw, int spray_pressed)
 {
@@ -2284,7 +2299,9 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     }
     }
     if(route_terrain)formation_queue_stride(g,leader_before,leader_heading);
-    if (g->state != g->log_state) { printf("gang%d: state %d->%d pos %.0f,%.0f,%.0f spd %.2f node %d path %d/%d pdist %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->speed, g->node, g->pathi, g->npath, pdist); g->log_state = g->state; }
+#if JGR_RUNTIME_REPORTS
+    if (g->state != g->log_state) { JGR_GAME_TRACE("gang%d: state %d->%d pos %.0f,%.0f,%.0f spd %.2f node %d path %d/%d pdist %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->speed, g->node, g->pathi, g->npath, pdist); g->log_state = g->state; }
+#endif
     if(gang_source_member(g)) {
         if(g->kind==9 || g->kind==25)fire_attack_tick(g,player_off_graph,police_attack);
         else if(g->kind==6){}

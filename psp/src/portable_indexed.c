@@ -1,6 +1,7 @@
 /* Bounded setup-only indexed texture conversion. Resampling matches Pillow
  * 11.3; palette construction preserves full-precision colours. */
 #include "portable_indexed.h"
+#include <errno.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -45,6 +46,7 @@ static void *image_memory(size_t bytes)
         int enabled=filter_cache.enabled;jgr_indexed_cache_end();filter_cache.enabled=enabled;
         p=malloc(bytes);
     }
+    if(!p)errno=ENOMEM;
     return p;
 }
 #ifdef JGR_INDEXED_TESTING
@@ -76,7 +78,7 @@ static IndexedFilter *make_filters(unsigned source,unsigned target,size_t *bytes
     IndexedFilter *filters=calloc(target,sizeof *filters);
     int *taps=malloc((size_t)target*stride*sizeof *taps);
     double *weights=malloc(stride*sizeof *weights);
-    if(!filters || !taps || !weights){free(filters);free(taps);free(weights);return NULL;}
+    if(!filters || !taps || !weights){free(filters);free(taps);free(weights);errno=ENOMEM;return NULL;}
     for(unsigned i=0;i<target;i++) {
         double center=(i+0.5)*scale,sum=0;
         int first=(int)(center-support+0.5),end=(int)(center+support+0.5);
@@ -201,7 +203,9 @@ static int indexed_prepared(const unsigned char *image,unsigned w,unsigned h,uns
     if(memory) {if(capacity<1024u+w*h)return -1;}
     else if(!record || !out)return -1;
     Pixel *palette=NULL;uint32_t *indices=NULL;int result=-1;
-    if(!detail_quantize(image,w*h,&palette,&indices))goto done;
+    /* Dimensions are validated above. The quantizer's only remaining
+     * failure is an allocation for its histogram, indices, boxes or palette. */
+    if(!detail_quantize(image,w*h,&palette,&indices)){errno=ENOMEM;goto done;}
     if(memory)memcpy(memory,palette,1024);
     else {
         record->width=w;record->height=h;record->flags=alpha;record->mip_layout=0;

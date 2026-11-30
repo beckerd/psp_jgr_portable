@@ -86,7 +86,8 @@ static void jgr_lod_reduce(JgrMeshLod *m,double error)
         unsigned best_src=UINT32_MAX,best_dst=UINT32_MAX;uint64_t best=UINT64_MAX;
         for(unsigned i=0;i<m->triangle_count;i++)for(unsigned k=0;k<3;k++){
             unsigned a=jgr_lod_root(m,m->triangles[i][k]),b=jgr_lod_root(m,m->triangles[i][(k+1)%3]);
-            if(a==b)continue;if(a>b){unsigned swap=a;a=b;b=swap;}
+            if(a==b)continue;
+            if(a>b){unsigned swap=a;a=b;b=swap;}
             double distance=jgr_lod_distance(m->points[a].p,m->points[b].p);if(distance>limit)continue;
             uint64_t cost=(uint64_t)(distance*1048576.+.5);
             for(unsigned reverse=0;reverse<2;reverse++){

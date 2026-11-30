@@ -613,7 +613,7 @@ static int grind_static_box_valid(const float *center,const float *extent)
 {for(unsigned k=0;k<3;k++)if(!isfinite(center[k]) || !isfinite(extent[k]) || extent[k]<0)return 0;return 1;}
 unsigned grind_static_bytes(const GrindStatic *p){return p?p->h->bytes:0;}
 void grind_static_free(GrindStatic *p)
-{if(p){GRIND_STAT(printf("GRIND_STATIC work updates=%u vertices=%u\n",p->updates_done,p->vertices_done));free(p->image);free(p);}}
+{if(p){GRIND_STAT(JGR_GAME_TRACE("GRIND_STATIC work updates=%u vertices=%u\n",p->updates_done,p->vertices_done));free(p->image);free(p);}}
 GrindStatic *grind_static_load(Chars *c,const char *path,unsigned binding)
 {
     if(!c || !c->vertex_data || c->geometry || c->vert_stride!=40)return NULL;
@@ -704,7 +704,7 @@ GrindStatic *grind_static_load(Chars *c,const char *path,unsigned binding)
     c->geometry=geometry;free(c->vertex_data);c->vertex_data=NULL;c->verts=NULL;
     sceKernelDcacheWritebackRange(geometry,head.batches*sizeof *geometry);
     sceKernelDcacheWritebackRange(p->image,head.bytes);fclose(f);
-    printf("GRIND_STATIC loaded bytes=%u source_vertices=%u world_vertices=%u draws=%u updates=%u\n",head.bytes,head.sources,head.vertices,head.draws,head.updates);return p;
+    JGR_GAME_TRACE("GRIND_STATIC loaded bytes=%u source_vertices=%u world_vertices=%u draws=%u updates=%u\n",head.bytes,head.sources,head.vertices,head.draws,head.updates);return p;
 fail:free(geometry);grind_static_free(p);fclose(f);return NULL;
 }
 /* AABB classification is six plane tests per sign; no bones, corners or

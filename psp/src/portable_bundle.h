@@ -8,6 +8,16 @@
 enum { PORTABLE_BUNDLE_ME=1, PORTABLE_BUNDLE_CRASH=2,
        PORTABLE_BUNDLE_NOTICE=3, PORTABLE_BUNDLE_RECIPE=4,
        PORTABLE_BUNDLE_CONVERTER=5, PORTABLE_BUNDLE_JPEG=6 };
+/* The earlier bundle includes the development crash reporter in slot two.
+   Retail v3 keeps stable role numbers and omits that entry entirely. */
+static inline int portable_bundle_layout(unsigned version,unsigned count)
+{
+    return version==2 ? (count==5 || count==6) : version==3 && count==5;
+}
+static inline unsigned portable_bundle_entry_role(unsigned version,unsigned index)
+{
+    return index+1+(version==3 && index>=1);
+}
 #define PORTABLE_BUNDLE_MAX_JPEG_BYTES (1024u*1024u)
 enum { PORTABLE_BUNDLE_OK=0, PORTABLE_BUNDLE_IO=-1,
        PORTABLE_BUNDLE_FORMAT=-2, PORTABLE_BUNDLE_CHECKSUM=-3,

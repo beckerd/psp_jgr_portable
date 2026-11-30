@@ -27,7 +27,10 @@ static OsbVoice world_common_voice;static SmsbEnvelope world_common_envelope;
 static unsigned world_common_level,world_common_total;
 static OsbVoice *world_osb_voice(const WorldAudioHandle *h)
 {return h->bank==4 ? &world_common_voice:&world_voice;}
-static int world_suspended,world_stage,world_audit;
+static int world_suspended,world_stage;
+#if JGR_RUNTIME_REPORTS
+static int world_audit;
+#endif
 static float world_listener[3];static int world_yaw;
 static int (*world_atan)(float,float);
 static uint64_t world_sample_mask(int stage)
@@ -88,7 +91,9 @@ void audio_free_world(void)
 int audio_load_world(int stage)
 {
     if(stage==world_stage && (world_bank || world_parts))return 0;
+#if JGR_RUNTIME_REPORTS
     {FILE *audit=fopen("audioaudit","r");world_audit=audit!=NULL;if(audit)fclose(audit);}
+#endif
     audio_free_world();char name[100];snprintf(name,sizeof name,"worldaudio%d.bin",stage);
     FILE *f=fopen(name,"rb");
     if(!f)return -1;
@@ -175,7 +180,9 @@ static unsigned world_request(int bank,int program,const float position[3])
     }
     world_levels(h);world_starts++;token=h->token;
 done:unlock_scene();
+#if JGR_RUNTIME_REPORTS
     if(world_audit && position)printf("WORLD_REQUEST bank=%d program=%d token=%u xyz=%.3f,%.3f,%.3f listener=%.3f,%.3f,%.3f\n",bank,program,token,position[0],position[1],position[2],world_listener[0],world_listener[1],world_listener[2]);
+#endif
     return token;
 }
 unsigned audio_world_sound(int reference,const float position[3])

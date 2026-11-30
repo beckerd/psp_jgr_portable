@@ -9,8 +9,9 @@ static inline int gang_is_patcar(const Gang *g)
 static inline int patcar_motion(int state,const signed char binding[16])
 {
     /* State table 1b8c28 -> semantic table 1b620c. */
-    static const signed char semantic[17]={11,11,0,1,2,3,4,5,6,7,8,9,10,11,12,13,11};
-    return binding[(unsigned)state<17 ? semantic[state]:11];
+    /* Movement states 2 through 15 occupy consecutive semantic slots.
+       Startup, parked and out-of-range states use the idle slot. */
+    return binding[state>=2 && state<=15 ? state-2:11];
 }
 
 /* 081610: actions select a RANGE of the turn clip, not a looping motion.

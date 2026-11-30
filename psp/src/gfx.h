@@ -34,8 +34,10 @@ void gfx_begin(void);
 /* Same natural fence as gfx_begin, but retain the previous city masks until
    the caller has inspected a completed diagnostic frame. Idempotent. */
 void gfx_prepare_frame(void);
-/* Garage-only list may reuse the idle city command cache. */
-void gfx_begin_room(void);
+/* These scenes have no city draw. They can borrow the city command cache
+   and continue a frame in another GE list when a draw needs more room. */
+enum GfxSceneList { GFX_LIST_GARAGE=1, GFX_LIST_MOVIE };
+void gfx_begin_split_list(enum GfxSceneList kind);
 void *gfx_stage_command_memory(void);
 /* Remaining live GU arena, for optional transient geometry paths. */
 unsigned gfx_list_available(void);

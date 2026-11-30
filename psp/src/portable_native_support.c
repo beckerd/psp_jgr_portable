@@ -4,7 +4,7 @@
 #include "stage.h"
 #include "hang.h"
 #include "me.h"
-#if defined(__PSP__) || defined(JGR_HANG_HOST_TEST)
+#if (defined(__PSP__) && JGR_RUNTIME_REPORTS) || defined(JGR_HANG_HOST_TEST)
 volatile HangProgress hang_progress;
 #endif
 int stage_load(Stage *stage,const char *path)

@@ -329,6 +329,8 @@ def audit(gdi, assets, output, probe_strip_packing=False):
         release = disc.identify()
         sources = Sources(disc)
         for path in sorted(assets.iterdir()):
+            if not path.is_file():
+                continue
             with path.open('rb') as stream:
                 magic = stream.read(4)
             if magic not in (b'JGC1', b'JGC2', b'JGC3'):

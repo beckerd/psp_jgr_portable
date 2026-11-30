@@ -294,6 +294,70 @@ async function browserTests() {
     await io.seek(fd, 3, 0); equal((await io.read(fd, 5)).length, 5);
     equal(requests, [8, 5]); equal(io.bytesRead, 13); await io.close(fd);
   });
+  await run('repeated seeks reuse a generated snapshot and observe published writes', async () => {
+    const {io} = await fixture(null);
+    const name = 'data/assets/mesh.bin';
+    await write(io, name, 'abcdefgh');
+    const fd = await io.open('/game/' + name, 'rb');
+    const original = io.reader, requests = [];
+    io.reader = {readAsArrayBuffer(blob) {requests.push(blob.size); return original.readAsArrayBuffer(blob);}};
+    equal(text(await io.read(fd, 2)), 'ab');
+    await io.seek(fd, 5, 0);
+    const slice = await io.read(fd, 2);
+    equal(text(slice), 'fg');
+    slice.fill(0);
+    await io.seek(fd, 5, 0);
+    equal(text(await io.read(fd, 8)), 'fgh');
+    equal(requests, [2, 8]);
+    await write(io, name, '1234');
+    await io.seek(fd, 2, 0);
+    equal(text(await io.read(fd, 8)), '34');
+    await io.close(fd);
+    equal(io.readCache.size, 0);
+    requests.length = 0;
+    const table = await io.open('/game/' + name, 'rb');
+    for (const value of ['1', '2', '3', '4']) equal(text(await io.read(table, 1)), value);
+    equal(requests, [1, 4]);
+    await io.close(table);
+  });
+  await run('generated snapshots respect the per-worker size and count limits', async () => {
+    const {io} = await fixture(null);
+    for (let i = 0; i < 3; ++i) {
+      const path = 'data/assets/small' + i;
+      await write(io, path, 'abcd');
+      const fd = await io.open('/game/' + path, 'rb');
+      await io.read(fd, 1); await io.seek(fd, 0, 0); await io.read(fd, 1);
+    }
+    equal(io.readCache.size, 2);
+    const name = '/game/data/assets/large';
+    const writer = await io.open(name, 'wb');
+    await io.seek(writer, 8 * 1024 * 1024, 0); await io.write(writer, bytes('x')); await io.close(writer);
+    const reader = await io.open(name, 'rb');
+    await io.read(reader, 1); await io.seek(reader, -1, 2);
+    equal(text(await io.read(reader, 1)), 'x');
+    check(!io.readCache.has(reader), 'Large file was cached in full.');
+    await io.closeAll(); equal(io.readCache.size, 0);
+  });
+  await run('failed snapshot falls back to exact slices and preserves read errors', async () => {
+    const {io} = await fixture(null);
+    await write(io, 'data/assets/mesh.bin', 'abcdefgh');
+    const fd = await io.open('/game/data/assets/mesh.bin', 'rb');
+    const original = io.reader, requests = [];
+    io.reader = {readAsArrayBuffer(blob) {
+      requests.push(blob.size);
+      if (blob.size === 8) throw new RangeError('Snapshot allocation failed.');
+      if (blob.size === 3) throw new DOMException('Requested slice is unreadable.', 'NotReadableError');
+      return original.readAsArrayBuffer(blob);
+    }};
+    equal(text(await io.read(fd, 2)), 'ab');
+    await io.seek(fd, 4, 0);
+    equal(text(await io.read(fd, 1)), 'e');
+    await io.seek(fd, 0, 0);
+    equal(text(await io.read(fd, 2)), 'ab');
+    await rejects(() => io.read(fd, 3), 5);
+    equal(requests, [2, 8, 1, 2, 3]);
+    await io.close(fd);
+  });
   for (const io of ios) try {await io.closeAll();} catch (error) {results.push({name:'descriptor cleanup',passed:false,error:String(error)});}
   await root.removeEntry(suiteName, {recursive: true});
   postMessage({type: 'done', results, passed: results.every(test => test.passed)});

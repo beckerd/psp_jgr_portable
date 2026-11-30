@@ -17,7 +17,13 @@ DRIVER=r'''
 #include "portable_setup_me.h"
 #include "portable_texture_job.h"
 JgrTextureJob *fixture_job_create(const unsigned char *,unsigned,unsigned,unsigned);
+void fixture_job_destroy(JgrTextureJob *);
+int fixture_job_retry(JgrTextureJob *);
+int fixture_job_result(const JgrTextureJob *,const unsigned char **,unsigned *);
 #define jgr_texture_job_create fixture_job_create
+#define jgr_texture_job_destroy fixture_job_destroy
+#define jgr_texture_job_retry fixture_job_retry
+#define jgr_texture_job_result fixture_job_result
 int fixture_read(JgrDisc *,const JgrDiscFile *,uint32_t,void *,size_t);
 size_t fixture_available(void);
 int fixture_next(const JgrJgcBuild *,unsigned);
@@ -30,15 +36,33 @@ int fixture_next(const JgrJgcBuild *,unsigned);
 #undef jgr_scratch_heap_available
 #undef jgr_jgc_next_texture
 #undef jgr_texture_job_create
+#undef jgr_texture_job_destroy
+#undef jgr_texture_job_retry
+#undef jgr_texture_job_result
 static pthread_t thread;
 static JgrSetupMeWorker work;
 static intptr_t argument;
 static _Atomic int active,released,overlaps;
 static int mode,joined,has_next=1,cancel_allowed;
+static Textures *current;
+static JgrTextureJob *live_job;
+static int inject,first_source_reads,recovery_reads;
 static size_t heap=SIZE_MAX;
 static unsigned char input[8192];
 JgrTextureJob *fixture_job_create(const unsigned char *p,unsigned w,unsigned h,unsigned flags)
-{return mode==7?NULL:jgr_texture_job_create(p,w,h,flags);}
+{assert(!live_job);return live_job=mode==7?NULL:jgr_texture_job_create(p,w,h,flags);}
+void fixture_job_destroy(JgrTextureJob *job)
+{assert(!active && live_job==job);live_job=NULL;jgr_texture_job_destroy(job);}
+int fixture_job_retry(JgrTextureJob *job)
+{
+ if(mode==8 && inject){assert(!active && current->prepared && live_job==job);inject=0;errno=ENOMEM;return -1;}
+ return jgr_texture_job_retry(job);
+}
+int fixture_job_result(const JgrTextureJob *job,const unsigned char **pixels,unsigned *flags)
+{
+ if(mode==9 && inject){assert(!active && current->prepared && live_job==job);inject=0;return -1;}
+ return jgr_texture_job_result(job,pixels,flags);
+}
 static void *runner(void *unused){(void)unused;while(!released){};return (void*)(intptr_t)work(argument);}
 int jgr_setup_me_available(void){return mode!=1;}
 int jgr_setup_me_submit(JgrSetupMeWorker f,intptr_t arg,const JgrSetupMeRange *r,unsigned count){
@@ -50,7 +74,7 @@ int jgr_setup_me_wait(unsigned us,int *result){
  (void)us;assert(active);released=1;void *r;assert(!pthread_join(thread,&r));joined=1;
  if(mode==5)return JGR_SETUP_ME_PENDING;
  active=0;if(mode==3)return JGR_SETUP_ME_CANCELLED;
- *result=(int)(intptr_t)r;if(mode==4)*result=-1;
+ *result=(int)(intptr_t)r;if(mode==4 || (mode==8 && inject))*result=-1;
  if(mode==6){const unsigned char *p;unsigned flags;assert(!jgr_texture_job_result((JgrTextureJob*)argument,&p,&flags));((unsigned char*)p)[9]^=1;}
  return JGR_SETUP_ME_COMPLETE;
 }
@@ -59,6 +83,12 @@ int fixture_next(const JgrJgcBuild *b,unsigned start){(void)b;return has_next &&
 size_t fixture_available(void){return heap;}
 int fixture_read(JgrDisc *d,const JgrDiscFile *f,uint32_t at,void *out,size_t n){
  (void)d;if(at>f->size || n>f->size-at)return -1;
+ if(at==0){
+  first_source_reads++;
+  if((mode==8 || mode==9) && !inject){
+   assert(!active && !live_job && !current->prepared);recovery_reads++;
+  }
+ }
  if(active){overlaps++;released=1;}
  memcpy(out,input+at,n);return 0;
 }
@@ -70,6 +100,7 @@ static void setup(Textures *t,TextureBank *b,uint32_t offsets[2],uint16_t caps[2
  t->disc=(JgrDisc*)input;t->banks=b;t->count=1;t->total=2;t->caps=caps;t->used_caps=used;t->build=(JgrJgcBuild*)t;
  b->source.size=sizeof input;b->count=2;b->offsets=offsets;b->cap=32;
  texture_worker_verified=texture_worker_disabled=0;overlaps=0;assert(!texture_quarantine&&!active);
+ current=t;
 }
 static unsigned render(Textures *t,int cpu,unsigned char *output,JgrJgcTexture rec[2]){
  FILE *f=tmpfile();assert(f);for(unsigned i=0;i<7;i++)assert(fputc(0x71,f)!=EOF);
@@ -77,11 +108,13 @@ static unsigned render(Textures *t,int cpu,unsigned char *output,JgrJgcTexture r
  unsigned n=(unsigned)ftell(f);rewind(f);assert(fread(output,1,n,f)==n);fclose(f);return n;
 }
 int main(void){
- for(mode=0;mode<=7;mode++){
+ for(mode=0;mode<=9;mode++){
   if(mode==5)continue;
   Textures t;TextureBank b;uint32_t offsets[2];uint16_t caps[2];unsigned char used[2],actual[8192],expected[8192];JgrJgcTexture ar[2],er[2];
-  setup(&t,&b,offsets,caps,used);unsigned n=render(&t,1,expected,er);unsigned count=render(&t,0,actual,ar);
+  setup(&t,&b,offsets,caps,used);inject=1;unsigned n=render(&t,1,expected,er);
+  first_source_reads=recovery_reads=0;unsigned count=render(&t,0,actual,ar);
   assert(n==count&&!memcmp(actual,expected,n)&&!memcmp(ar,er,sizeof ar));assert(!active&&!t.prepared);
+  if(mode==8 || mode==9)assert(!inject && first_source_reads==2 && recovery_reads==1);
   if(mode==0 || mode==3 || mode==4 || mode==6)assert(overlaps>0);
   if(mode==6)assert(texture_worker_disabled);
  }
@@ -105,6 +138,10 @@ int main(void){
  jgr_models_cache_clear();overlaps=0;
  assert(render(&t,0,a,ar)==n&&!memcmp(a,e,n)&&!memcmp(ar,er,sizeof ar)&&!overlaps&&!active&&!t.prepared);
  jgr_models_cache_end();assert(!rmdir(directory));
+ /* Failure after starting a destination write must never replay that texture. */
+ setup(&t,&b,offsets,caps,used);FILE *bad=fopen("/dev/null","rb");assert(bad);setbuf(bad,NULL);
+ first_source_reads=0;assert(emit_texture(0,bad,ar,&t));
+ assert(first_source_reads==1 && !live_job && !active);prepared_free(t.prepared);fclose(bad);
  /* Unfenced ownership aborts conversion without touching borrowed memory. */
  setup(&t,&b,offsets,caps,used);mode=5;FILE *f=tmpfile();assert(f&&emit_texture(0,f,ar,&t));assert(texture_quarantine&&active);
  assert(emit_texture(1,f,ar,&t));assert(texture_quarantine&&active);cancel_allowed=1;assert(jgr_setup_me_cancel());

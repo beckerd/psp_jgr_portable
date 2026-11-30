@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "grind_props.h"
 #include "ctrl.h"
 #include "grind_lift_state.h"
@@ -250,7 +251,7 @@ static int grind_signs_load(GrindProps *h)
         }
     }
     h->sign_normal.diffuse=light.normal[6];h->sign_normal.ambient=light.normal[7];h->sign_cel.diffuse=1.f;
-    printf("GRIND_SIGNS placements=%u types=%u models=%u textures=%u vertices=%u keys=%u\n",
+    JGR_GAME_TRACE("GRIND_SIGNS placements=%u types=%u models=%u textures=%u vertices=%u keys=%u\n",
         (unsigned)head.placements,(unsigned)head.types,(unsigned)head.models,(unsigned)head.textures,h->sign_models.h->n_verts,(unsigned)head.keys);
     result=0;
 done:fclose(f);return result;
@@ -378,7 +379,7 @@ void grind_props_free(GrindProps **owner)
         chars_material_instance_free(p);
     }
 #if GRIND_RENDER_PROFILING
-    printf("GRIND_PREPARATION signs_build=%u signs_reuse=%u signs_visibility_reuse=%u signs_guard_reuse=%u lifts_build=%u lifts_reuse=%u lifts_visibility_reuse=%u lifts_guard_reuse=%u\n",
+    JGR_GAME_TRACE("GRIND_PREPARATION signs_build=%u signs_reuse=%u signs_visibility_reuse=%u signs_guard_reuse=%u lifts_build=%u lifts_reuse=%u lifts_visibility_reuse=%u lifts_guard_reuse=%u\n",
         work[0][0],work[0][1],work[0][2],work[0][3],work[1][0],work[1][1],work[1][2],work[1][3]);
 #endif
     grind_props_reset(h);chars_free(&h->models);chars_free(&h->sign_models);grind_ad_mips_free(h->ad_mips);grind_static_free(h->sign_static);free(h->lift_bounds);free(h->sign_bounds);free(h->sign_keys);stage_free(&h->lights);free(h);*owner=NULL;}}
@@ -414,9 +415,9 @@ int grind_props_load(GrindProps **owner,Collision *collision)
     }
     for(unsigned i=0;i<2;i++)h->lift[i].render=chars_material_instance_create(6);
     h->ad_mips=grind_ad_mips_create(&h->sign_models,binding);
-    printf("GRIND_SIGNS prepared_light_vertices=%u merged_batches=%u remaining_batches=%u\n",lit,merged,h->sign_models.h->n_batches);
+    JGR_GAME_TRACE("GRIND_SIGNS prepared_light_vertices=%u merged_batches=%u remaining_batches=%u\n",lit,merged,h->sign_models.h->n_batches);
     unsigned mesh[6];int restored=stage_restore_light_mesh(&h->lights,mesh);
-    printf("LIGHT_MESH restored=%d triangles=%u/%u objects=%u\n",restored,mesh[0],mesh[1],mesh[4]);
+    JGR_GAME_TRACE("LIGHT_MESH restored=%d triangles=%u/%u objects=%u\n",restored,mesh[0],mesh[1],mesh[4]);
     for(unsigned i=0;i<2;i++){const GrindPlacement *p=grind_placements+i;source_trs(p->pos,p->ang,p->scale,h->lift[i].root);}
     grind_props_reset(h);*owner=h;return 0;
 }

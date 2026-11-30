@@ -21,6 +21,7 @@ static struct {
 static MeProfile profile;
 static int module=-1,module_stopped,online;
 static volatile int suspended,resume_pending,exiting;
+#if JGR_RUNTIME_REPORTS
 static char boot_log[2048];
 static unsigned boot_log_used,boot_log_dropped;
 static int boot_log_replace;
@@ -58,6 +59,7 @@ void me_boot_log_flush(void)
     sceIoClose(fd);
     if(written){boot_log_used-=written;memmove(boot_log,boot_log+written,boot_log_used);}
 }
+#endif
 static int ping(int x){return x^(int)JGR_ME_PING;}
 int me_available(void){return online && !suspended && !exiting && shared && !shared->stop;}
 int me_begin(int (*function)(int),int arg)
@@ -184,7 +186,9 @@ int me_stop(void)
 }
 void me_init(void)
 {
+#if JGR_RUNTIME_REPORTS
     boot_log_used=boot_log_dropped=0;boot_log_replace=1;
+#endif
     /* Drop the BSS loader's cached zeros before using an uncached alias. */
     sceKernelDcacheWritebackInvalidateRange(&shared_mem,sizeof shared_mem);
 #ifdef JGR_ME_HOST_TEST

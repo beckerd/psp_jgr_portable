@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "diagnostics.h"
 #include "gfx.h"
 #include "ge_projection.h"
@@ -641,10 +642,10 @@ storage_ready:
         unsigned pixels;
         if(!char_texture_span(c->h,c->tex+i,(unsigned)size,&pixels)){result=-4;goto failed;}
     }
-    if(c->geometry)printf("CHAR_ALLOC paged path=%s batches=%u textures=%u\n",path,c->h->n_batches,c->h->n_tex);
+    if(c->geometry)JGR_GAME_TRACE("CHAR_ALLOC paged path=%s batches=%u textures=%u\n",path,c->h->n_batches,c->h->n_tex);
     sceIoClose(fd);if(!model_mask && !texture_owner)c->resident_bytes=(unsigned)size;
     int shadows=chars_offset_vehicle_shadows(c,path);
-    if(shadows)printf("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
+    if(shadows)JGR_GAME_TRACE("VEHICLE_SHADOWS path=%s offset=%.3f meshes=%d\n",path,VEHICLE_SHADOW_LIFT,shadows);
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
     prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
     const char *name=strrchr(path,'/');name=name ? name+1:path;
@@ -1763,7 +1764,7 @@ static unsigned cel_shared_triangle(const DrawVert tri[3],const float shade[3],c
 static int draw_cel_mixed(Chars *c,const JgcBatch *b,DrawVert *v,const unsigned short *indices,
                           const float rgb[2][3],SourceCelPalette *colors)
 {
-    if(!cel_mixed_enabled || (!source_lighting_enabled && !gfx_room_list_active) ||
+    if(!cel_mixed_enabled || (!source_lighting_enabled && gfx_room_list_active!=GFX_LIST_GARAGE) ||
        v!=cached_skin_vertices || !b->n_idx)return 0;
     unsigned cuts=0,old_draws=0,used=0;int uncut_run=0;
     for(unsigned j=0;j<b->n_idx;j+=3) {
@@ -2350,7 +2351,6 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                     if(c->vert_stride==24 && bi!=last_bone){gu_model(mats[bi]);last_bone=bi;}
                     JgcBatch *B = &c->batch[bt];
                     if(bt<skip)continue;
-                    garage_list_batch(B->n_vert,B->n_idx,0);
                     if(batch_planes && !posed_batch_visible(c,ch,B,outside))continue;
                     if(floor_clip) {
                         unsigned any,all;batch_owner_codes(c,ch,B,floor_cross,floor_outside,&any,&all);
@@ -2372,6 +2372,7 @@ static void draw_posed(Chars *c, unsigned ci, float x, float y, float z, float y
                         material_planes=movie_cel_guard;
                         material_clip_mask=63;
                     }
+                    garage_list_batch(B->n_vert,B->n_idx,material_planes!=NULL);
                     int ef=additive ? (int)(B->flags&0x1f1):0;
                     if(actor_layers && event_flags!=ef) {
                         event_flags=ef;

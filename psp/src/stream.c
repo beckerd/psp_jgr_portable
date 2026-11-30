@@ -4,6 +4,7 @@
 #include <math.h>
 #include <errno.h>
 #include "stream.h"
+#include "diagnostics.h"
 #include "audio_decode.h"
 
 static char music_file[64] = "music.adx";
@@ -28,10 +29,11 @@ static volatile int reader_paused;
 static volatile int exhausted;
 static unsigned saved_pos;
 static int rd_buf, rd_pos, wr_buf, quick_start = 1;
-static volatile unsigned decoded_frames;
 static volatile int thread_error,io_error;
 static volatile unsigned open_failures;
 static int reader_id=-1;
+#if JGR_RUNTIME_REPORTS
+static volatile unsigned decoded_frames;
 static unsigned published_buffers,read_us,decode_us,max_read_us,max_decode_us;
 static unsigned stream_time(void)
 {
@@ -42,11 +44,13 @@ static unsigned stream_time(void)
 #endif
 }
 
+#endif
+
 /* ---- ADX state ---- */
 static int chain_mode; static const char *(*end_cb)(void);   /* chain mode (DC stream mode 2): at the end of the file ask the sequencer for the next one instead of looping */
 static int adx_ch, adx_rate, adx_start, adx_has_loop; static unsigned adx_total, adx_loop_start, adx_loop_end; static int adx_coef1, adx_coef2;
 static int hist[2][2];
-static unsigned char fbuf[36 * 512];       /* 512 sample-frames of stereo ADX per read */
+static unsigned char fbuf[36 * STREAM_DECODE_BLOCKS];
 
 static int be16(const unsigned char *p) { return (p[0] << 8) | p[1]; }
 static unsigned be32(const unsigned char *p) { return ((unsigned)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
@@ -90,7 +94,7 @@ static int reader_thread(SceSize args, void *argp)
 {
     FILE *f = 0;
     unsigned observed_power=power_epoch;
-    int saved_history[2][2]={{0}};
+    int saved_history[2][2]={{0}},loop_history[2][2]={{0}};
     while (!quit) {
         unsigned requested_power=power_epoch;
         if(suspended || power_suspended || observed_power!=requested_power) {
@@ -117,14 +121,30 @@ static int reader_thread(SceSize args, void *argp)
         for (int b = 0; b < 1 && !filled[wr_buf]; b++) {
             int target = quick_start ? FIRST_FRAMES : SBUF_FRAMES; int got = 0; short *dst = sbuf[wr_buf];
             while (got + 32 <= target && !power_suspended && observed_power==power_epoch) {
-                int want = (target - got) / 32; if (want > 512) want = 512;
+                int want = (target - got) / 32; if (want > STREAM_DECODE_BLOCKS) want = STREAM_DECODE_BLOCKS;
                 unsigned remaining_frames = (adx_loop_end > cur_sample) ? (adx_loop_end - cur_sample + 31) / 32 : 0;
                 if (remaining_frames == 0 && chain_mode && !(chain_mode==STREAM_FILE && adx_has_loop)) { const char *nx = end_cb ? end_cb() : 0; if (nx) { strncpy(music_file, nx, 63); music_file[63] = 0; fclose(f); f = 0; saved_pos = 0;memset(saved_history,0,sizeof saved_history); break; } exhausted=1; fclose(f); f = 0; break; }
-                if (remaining_frames == 0) { adx_seek_frame(f, adx_loop_start); continue; }
+                if (remaining_frames == 0) {
+                    adx_seek_frame(f, adx_loop_start);
+                    if(adx_has_loop)memcpy(hist,loop_history,sizeof hist);
+                    continue;
+                }
+                /* A seek restores the compressed block address. Save its ADPCM
+                   predictors on the first pass too, including in-buffer entries. */
+                if(adx_has_loop && chain_mode!=STREAM_CHAIN) {
+                    unsigned first=adx_loop_start/32;
+                    unsigned block=cur_sample/32;
+                    if(block==first)memcpy(loop_history,hist,sizeof hist);
+                    else if(block<first && (unsigned)want>first-block)want=(int)(first-block);
+                }
                 if ((unsigned)want > remaining_frames) want = (int)remaining_frames;
+#if JGR_RUNTIME_REPORTS
                 unsigned started=stream_time();
+#endif
                 int n = (int)fread(fbuf, 18 * adx_ch, want, f);
+#if JGR_RUNTIME_REPORTS
                 unsigned elapsed=stream_time()-started;read_us+=elapsed;if(elapsed>max_read_us)max_read_us=elapsed;
+#endif
                 /* A valid loop wraps at its declared sample boundary above.
                    EOF before that boundary is truncation/I/O failure. Do
                    not spin forever at the now-higher decoder priority. */
@@ -132,19 +152,28 @@ static int reader_thread(SceSize args, void *argp)
                     if(power_suspended || observed_power!=power_epoch)break;
                     io_error=ferror(f) && errno ? errno:EIO;exhausted=1;fclose(f);f=0;break;
                 }
+#if JGR_RUNTIME_REPORTS
                 started=stream_time();
+#endif
                 /* Keep startup/near-empty transport immediate. Once at
                    least three chunks are queued, the next audio callback
                    may decode this immutable read inside its ME job. */
-                unsigned queued=0;for(int q=0;q<NBUF;q++)if(filled[q])queued++;
-                if(queued<3 || !audio_decode_request(fbuf,n,adx_ch,adx_coef1,adx_coef2,hist,dst+got*2))
+                /* Slots publish and retire in order. The third previous slot
+                   is occupied exactly when at least three chunks are queued. */
+                if(!filled[(wr_buf+NBUF-3)%NBUF] || !audio_decode_request(fbuf,n,adx_ch,adx_coef1,adx_coef2,hist,dst+got*2))
                     for(int i=0;i<n;i++)adx_frame(fbuf+i*18*adx_ch,dst+(got+i*32)*2);
+#if JGR_RUNTIME_REPORTS
                 elapsed=stream_time()-started;decode_us+=elapsed;if(elapsed>max_decode_us)max_decode_us=elapsed;
+                decoded_frames+=n;
+#endif
                 unsigned valid=n*32;if(valid>adx_loop_end-cur_sample)valid=adx_loop_end-cur_sample;
-                got += valid; cur_sample += n * 32; decoded_frames += n;
+                got += valid; cur_sample += n * 32;
             }
             if (got == 0) break;
-            bufused[wr_buf] = got; filled[wr_buf] = 1; wr_buf = (wr_buf + 1) % NBUF; quick_start = 0;published_buffers++;
+            bufused[wr_buf] = got; filled[wr_buf] = 1; wr_buf = (wr_buf + 1) % NBUF; quick_start = 0;
+#if JGR_RUNTIME_REPORTS
+            published_buffers++;
+#endif
             if (!f) break;
         }
         sceKernelDelayThread(filled[wr_buf] ? 10000:1000);
@@ -176,6 +205,7 @@ void stream_shutdown(void) { quit = 1; }
 void stream_set_chain(int on, const char *(*cb)(void)) { chain_mode = on; end_cb = cb; }   /* 0: legacy loop, CHAIN: callback, FILE: embedded loop or callback at EOF */
 void stream_suspend(void) { if(!power_suspended){power_suspended=1;power_epoch++;} }
 void stream_resume(void) { power_suspended=0; }
+#if JGR_RUNTIME_REPORTS
 unsigned stream_decoded_frames(void) { return decoded_frames; }
 void stream_profile(StreamProfile *out)
 {
@@ -187,6 +217,7 @@ void stream_profile(StreamProfile *out)
     *out=(StreamProfile){have_music,suspended || power_suspended,exhausted,thread_error,io_error,
         decoded_frames,queued,open_failures,published_buffers,read_us,decode_us,max_read_us,max_decode_us,STREAM_READER_PRIORITY};
 }
+#endif
 unsigned stream_read_pcm(short (*out)[2],unsigned frames,unsigned *missing)
 {
     unsigned copied=0;

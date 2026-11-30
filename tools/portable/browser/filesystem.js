@@ -15,6 +15,7 @@ globalThis.JgrBrowserIO = class JgrBrowserIO {
     this.versions = new Map();
     this.nextFd = 1000;
     this.reader = typeof FileReaderSync === 'function' ? new FileReaderSync() : null;
+    this.readCache = new Map();
     this.directoryCache = new Map([['', directory]]);
     this.bytesRead = 0;
     this.bytesWritten = 0;
@@ -123,9 +124,38 @@ globalThis.JgrBrowserIO = class JgrBrowserIO {
     if (!entry.reading) throw this.error(9, 'File is not readable.');
     await this.settlePath(entry.path);
     await this.refresh(entry);
-    const blob = entry.file.slice(entry.position, entry.position + count);
-    const bytes = new Uint8Array(this.reader ? this.reader.readAsArrayBuffer(blob) : await blob.arrayBuffer());
+    let cached = this.readCache.get(fd);
+    if (cached && cached.file !== entry.file) {
+      this.readCache.delete(fd);
+      cached = null;
+    }
+    // Recipes and city meshes are repeatedly sought, while small placement
+    // tables can be read one field at a time. Keep at most two 8 MiB
+    // snapshots, only for generated files opened for reading.
+    if (!cached && this.reader && !entry.writing && entry.path.startsWith('data/') &&
+        entry.cacheFailedVersion !== entry.fileVersion &&
+        entry.size <= 8 * 1024 * 1024 && count > 0 && entry.position < entry.size &&
+        entry.lastReadEnd !== undefined &&
+        (entry.lastReadEnd !== entry.position || entry.size <= 128 * 1024)) {
+      if (this.readCache.size === 2) this.readCache.delete(this.readCache.keys().next().value);
+      try {
+        cached = {file: entry.file, data: new Uint8Array(this.reader.readAsArrayBuffer(entry.file))};
+        this.readCache.set(fd, cached);
+      } catch {
+        // A whole-file allocation is optional. The exact requested slice
+        // below still reports its own read failures to the converter.
+        cached = null;
+        entry.cacheFailedVersion = entry.fileVersion;
+      }
+    }
+    let bytes;
+    if (cached) bytes = cached.data.slice(entry.position, entry.position + count);
+    else {
+      const blob = entry.file.slice(entry.position, entry.position + count);
+      bytes = new Uint8Array(this.reader ? this.reader.readAsArrayBuffer(blob) : await blob.arrayBuffer());
+    }
     entry.position += bytes.length;
+    entry.lastReadEnd = entry.position;
     this.bytesRead += bytes.length;
     return bytes;
   }
@@ -160,7 +190,10 @@ globalThis.JgrBrowserIO = class JgrBrowserIO {
         throw this.error(5, 'File write failed.');
       }
       await this.commit(entry);
-    } finally { this.files.delete(fd); }
+    } finally {
+      this.readCache.delete(fd);
+      this.files.delete(fd);
+    }
     return 0;
   }
   async statFd(fd) {

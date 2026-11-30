@@ -19,14 +19,23 @@ DRIVER = r'''
 #include <assert.h>
 static FILE *files[32];static unsigned opened,maximum,limit;
 static unsigned reads,seeks,fail_seek,metadata_checks,removes,fail_close,fail_remove;static size_t read_bytes;
-static unsigned fail_write;
+static unsigned fail_write,short_write_hits;
+static size_t largest_write,retry_request;
 int lstat(const char *p,struct stat *s){int (*fn)(const char*,struct stat*)=dlsym(RTLD_NEXT,"lstat");metadata_checks++;return fn(p,s);}
 int remove(const char *p){int (*fn)(const char*)=dlsym(RTLD_NEXT,"remove");removes++;if(fail_remove){fail_remove=0;errno=EACCES;return -1;}return fn(p);}
 
 static int backing(FILE *f){for(unsigned i=0;i<32;i++)if(files[i]==f)return 1;return 0;}
 size_t fwrite(const void *data,size_t size,size_t count,FILE *f){
  size_t (*system_fwrite)(const void *,size_t,size_t,FILE *)=dlsym(RTLD_NEXT,"fwrite");
- if(backing(f)&&fail_write){fail_write=0;size_t n=system_fwrite(data,size,count/2,f);errno=EIO;return n;}
+ if(backing(f)){
+  if(size*count>largest_write)largest_write=size*count;
+  if(fail_write==1){fail_write=0;size_t n=system_fwrite(data,size,count/2,f);errno=EIO;return n;}
+  if(fail_write==2){
+   if(!short_write_hits++){size_t n=system_fwrite(data,size,count/2,f);errno=0;return n;}
+   retry_request=size*count;fail_write=0;
+  }
+  if(fail_write==3){short_write_hits++;errno=0;return 0;}
+ }
  return system_fwrite(data,size,count,f);
 }
 size_t fread(void *data,size_t size,size_t count,FILE *f){
@@ -209,7 +218,31 @@ static int partial_write_test(const char *folder){
  assert(!pool.streams&&!pool.allocated&&!pool.first_stream&&!pool.read_cache&&!opened);
  printf("{\"failed_spill_keeps_ram\":true,\"partial_backing_removed\":true}\n");return 0;
 }
+static int large_spill_test(const char *folder){
+ static unsigned char input[192*1024+5],actual[sizeof input];
+ for(unsigned i=0;i<sizeof input;i++)input[i]=(unsigned char)(73*i+(i>>8)+17*(i>>16));
+ for(unsigned mode=2;mode<=3;mode++){
+  JgrScratchPool pool;jgr_scratch_init(&pool,sizeof input);
+  FILE *a=stream(&pool,folder,0),*b=stream(&pool,folder,1);assert(a&&b);
+  assert(!setvbuf(a,NULL,_IONBF,0)&&!setvbuf(b,NULL,_IONBF,0));
+  assert(fwrite(input,1,sizeof input,a)==sizeof input&&!pool.spills);
+  largest_write=retry_request=short_write_hits=0;fail_write=mode;errno=ENOENT;
+  size_t n=fwrite(input,1,4096,b);int error=errno;fail_write=0;
+  assert(largest_write==65536&&short_write_hits==2);
+  if(mode==2){
+   assert(n==4096&&!ferror(b)&&pool.spills==1&&retry_request==32768);
+  }else{
+   assert(n!=4096&&ferror(b)&&error==EIO&&!pool.spills);
+  }
+  assert(!fseek(a,0,SEEK_SET)&&fread(actual,1,sizeof actual,a)==sizeof actual);
+  assert(!memcmp(actual,input,sizeof input));
+  assert(!jgr_scratch_discard(&pool,a)&&!jgr_scratch_discard(&pool,b));
+  assert(!pool.streams&&!opened);
+ }
+ printf("{\"bounded_bytes\":65536,\"partial_suffix_recovered\":true,\"zero_stopped\":true}\n");return 0;
+}
 int main(int argc,char **argv){
+ if(argc==3 && !strcmp(argv[1],"large_spill"))return large_spill_test(argv[2]);
  if(argc==3){if(!strcmp(argv[1],"partial_write"))return partial_write_test(argv[2]);if(!strcmp(argv[1],"reclaim"))return reclaim_test(argv[2]);if(!strcmp(argv[1],"lazy"))return lazy_test(argv[2]);if(!strcmp(argv[1],"cache"))return cache_test(argv[2]);if(!strcmp(argv[1],"views"))return views_test(argv[2]);if(!strcmp(argv[1],"phase"))return phase_test(argv[2]);return 1;}
  if(argc!=4)return 2;unsigned budget=strtoul(argv[1],NULL,0);limit=strtoul(argv[2],NULL,0);
  JgrScratchPool pool;jgr_scratch_init(&pool,budget);FILE *streams[13]={0};char path[1024];unsigned char data[700],expected[45117],readback[45117];
@@ -269,6 +302,12 @@ class Scratch(unittest.TestCase):
         report = self.mode('partial_write')
         self.assertTrue(report['failed_spill_keeps_ram'])
         self.assertTrue(report['partial_backing_removed'])
+
+    def test_large_spill_writes_bounded_blocks_and_retries_only_unwritten_bytes(self):
+        report = self.mode('large_spill')
+        self.assertEqual(report['bounded_bytes'],65536)
+        self.assertTrue(report['partial_suffix_recovered'])
+        self.assertTrue(report['zero_stopped'])
 
     def test_memory_only_streams_need_no_disk_handles(self):
         result = self.exercise(1024*1024)

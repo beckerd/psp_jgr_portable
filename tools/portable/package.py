@@ -18,8 +18,8 @@ import struct
 
 LAYOUT_VERSION = 2
 MANIFEST_NAME = 'assets-manifest.txt'
-EXECUTABLES = {'EBOOT.PBP', 'jgr_me.prx', 'jgr_crash.prx'}
-NON_ASSETS = EXECUTABLES | {'jgr_jpeg.prx', 'crash_handler_license.txt'}
+EXECUTABLES = {'EBOOT.PBP', 'jgr_me.prx'}
+NON_ASSETS = EXECUTABLES | {'jgr_crash.prx', 'jgr_jpeg.prx', 'crash_handler_license.txt'}
 GRIND_CITY_FILES = tuple('stage6.' + ext for ext in ('jgs', 'jrs', 'jvo', 'jgm'))
 
 
@@ -178,6 +178,8 @@ def install_image(build, assets, catalog, destination, setup_background=None):
     rows = []
     try:
         paths = [(name, build / name) for name in sorted(EXECUTABLES)]
+        if (build / '.portable-config').is_file() and '-DJGR_RUNTIME_REPORTS=1' in (build / '.portable-config').read_text().split():
+            paths.append(('jgr_crash.prx', build / 'jgr_crash.prx'))
         if (build / 'jgr_jpeg.prx').is_file():
             paths.append(('jgr_jpeg.prx', build / 'jgr_jpeg.prx'))
         paths += [('data/assets/' + row['path'], assets / safe_name(row['path'])) for row in catalog['files']]
@@ -223,7 +225,7 @@ def install_image(build, assets, catalog, destination, setup_background=None):
 def starter_image(build, destination, icon0=None, pic1=None, setup_background=None,
                   replay_profile='original', native_identity=None):
     """Stage an EBOOT-only folder; this checks layout, not publication approval."""
-    from bundle import validate, module, HEADER as BUNDLE_HEADER, ENTRY
+    from bundle import validate, module
     from install_plan import make_plan
     from public_review import check_xmb_artwork
     if destination.exists() or destination.is_symlink():
@@ -249,8 +251,8 @@ def starter_image(build, destination, icon0=None, pic1=None, setup_background=No
                                replay_profile=replay_profile,native_identity=native_identity)
     if not coverage['complete']:
         raise ValueError('Incomplete on-device conversion plan cannot be packaged')
-    _, offset, size, _ = ENTRY.unpack_from(packed, BUNDLE_HEADER.size + 3 * ENTRY.size)
-    if packed[offset:offset + size] != plan:
+    recipe = next(row for row in bundle_report['entries'] if row['name'] == 'install.recipe')
+    if recipe['bytes'] != len(plan) or recipe['sha256'] != hashlib.sha256(plan).hexdigest():
         raise ValueError('Bundled instructions differ from the complete reviewed conversion plan')
     digest = hashlib.sha256(data).hexdigest()
     receipt = json.loads(receipt_path.read_text())

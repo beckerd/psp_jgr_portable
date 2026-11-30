@@ -12,11 +12,16 @@ FPS_LOGGING ?= 0
 VIEW_CAPTURE ?= 0
 VIEW_DIAGNOSTIC ?= 0
 DEVICE_SETUP ?= 1
+# Development entry points can opt into recording independently of detailed clocks.
+RUNTIME_REPORTS ?= $(if $(filter 1,$(DIAGNOSTICS) $(FPS_LOGGING) $(VIEW_CAPTURE) $(VIEW_DIAGNOSTIC)),1,0)
+ifeq ($(RUNTIME_REPORTS),0)
+GAME_SOURCES := $(filter-out src/crash.c src/hang.c src/release_report.c,$(GAME_SOURCES))
+endif
 # An explicit release entry point cannot inherit a previous probe command or
 # environment override. .portable-config rebuilds objects when these change.
 .PHONY: release
 release:
-	$(MAKE) all DIAGNOSTICS=0 FPS_LOGGING=0 VIEW_CAPTURE=0 VIEW_DIAGNOSTIC=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 JGR_EXTRA_CFLAGS=
+	$(MAKE) all RUNTIME_REPORTS=0 DIAGNOSTICS=0 FPS_LOGGING=0 VIEW_CAPTURE=0 VIEW_DIAGNOSTIC=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 JGR_EXTRA_CFLAGS=
 
 # Keep the diagnostic objects, generated source fingerprint and packaged game
 # separate so a hardware capture build never replaces the release EBOOT.
@@ -49,7 +54,7 @@ view-diagnostic $(GRIND_TRIAL_TARGETS) love-attack-test:
 	ln -sfn ../../LICENSE "$(VIEW_BUILD)/LICENSE"
 	ln -sfn ../../THIRD_PARTY_NOTICES.md "$(VIEW_BUILD)/THIRD_PARTY_NOTICES.md"
 	$(if $(filter $(GRIND_TRIAL_TARGETS) love-attack-test,$@),cd "$(VIEW_BUILD)" && patch -s -f -p1 < tools/portable/patches/grind-square-test.patch)
-	$(MAKE) -C "$(VIEW_BUILD)/psp" all DIAGNOSTICS=0 VIEW_CAPTURE=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 $(TEST_OPTIONS)
+	$(MAKE) -C "$(VIEW_BUILD)/psp" all RUNTIME_REPORTS=1 DIAGNOSTICS=0 VIEW_CAPTURE=0 DEVICE_SETUP=1 INSTALLER_DEVELOPMENT=0 $(TEST_OPTIONS)
 # Incomplete installer plans are permitted only for local converter development.
 INSTALLER_DEVELOPMENT ?= 0
 REPLAY_PROFILE ?= native-v1
@@ -59,12 +64,18 @@ REPLAY_PROFILE_INPUTS = ../tools/portable/replay_identity.py $(if $(filter nativ
 CFLAGS = -O2 -G0 -Wall -std=gnu99 -ffp-contract=off -g
 CFLAGS += -fstack-usage -Werror=frame-larger-than=24576 -MMD -MP
 CFLAGS += -DJGR_DIAGNOSTICS=$(DIAGNOSTICS) -DJGR_FPS_LOGGING=$(FPS_LOGGING) -DJGR_PORTABLE_ASSETS=1
+CFLAGS += -DJGR_RUNTIME_REPORTS=$(RUNTIME_REPORTS)
 CFLAGS += -DJGR_VIEW_CAPTURE=$(VIEW_CAPTURE)
 ifeq ($(VIEW_DIAGNOSTIC),1)
 CFLAGS += -DJGR_VIEW_DIAGNOSTIC=1
 endif
 CFLAGS += -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=$(DEVICE_SETUP)
 CFLAGS += -include src/portable_assets.h -include src/runtime_optimizations.h $(JGR_EXTRA_CFLAGS)
+ifeq ($(RUNTIME_REPORTS),0)
+# The firmware finds module metadata and exports by section, without C references.
+CFLAGS += -ffunction-sections -fdata-sections
+LDFLAGS += -Wl,--gc-sections,--undefined=__library_exports,--undefined=module_info
+endif
 src/savedata_imports.o: src/savedata_imports.S
 	$(CC) $(filter-out -include src/portable_assets.h src/runtime_optimizations.h,$(CFLAGS)) -c $< -o $@
 src/main.o: CFLAGS += -Werror=frame-larger-than=12288
@@ -91,11 +102,12 @@ install.recipe: ../tools/portable/install_plan.py ../tools/portable/asset_catalo
 	python3 ../tools/portable/install_plan.py --out $@ --report install-coverage.json --replace $(REPLAY_PROFILE_ARGS) $(if $(filter 1,$(INSTALLER_DEVELOPMENT)),--development,)
 runtime-notices.txt: ../LICENSE ../THIRD_PARTY_NOTICES.md crash_handler_license.txt ../tools/portable/notices/Pillow-11.3.0.txt ../tools/portable/notices/FreeBSD-sort.txt ../tools/portable/notices/Flycast-hardware.txt ../tools/portable/notices/Flycast-GPL-2.0.txt ../tools/portable/notices/Newlib-4.5.0.txt ../tools/portable/notices/PSPSDK.txt ../tools/portable/notices/PSPSDK-savedata.txt ../tools/portable/notices/libmecore-2.0.1.txt
 	cat $^ > $@
-portable_helpers.psar: .setup/jgrsetup.prx jgr_me.prx jgr_crash.prx jgr_jpeg.prx runtime-notices.txt install.recipe ../tools/portable/bundle.py
-	python3 ../tools/portable/bundle.py --me jgr_me.prx --crash jgr_crash.prx --jpeg jgr_jpeg.prx --notice runtime-notices.txt --recipe install.recipe --converter .setup/jgrsetup.prx --out $@
+CRASH_HELPER = $(if $(filter 1,$(RUNTIME_REPORTS)),jgr_crash.prx)
+portable_helpers.psar: .setup/jgrsetup.prx jgr_me.prx $(CRASH_HELPER) jgr_jpeg.prx runtime-notices.txt install.recipe ../tools/portable/bundle.py
+	python3 ../tools/portable/bundle.py --me jgr_me.prx $(if $(CRASH_HELPER),--crash $(CRASH_HELPER)) --jpeg jgr_jpeg.prx --notice runtime-notices.txt --recipe install.recipe --converter .setup/jgrsetup.prx --out $@
 .PHONY: converter_module_force
 .setup/jgrsetup.prx: converter_module_force src/portable_asset_identity.h src/crash_build.inc
-	python3 ../tools/portable/build_device_setup.py --psp . --module-only
+	python3 ../tools/portable/build_device_setup.py --psp . --module-only $(if $(filter 1,$(RUNTIME_REPORTS)),--reports)
 EBOOT.PBP: jgrview.prx PARAM.SFO portable_helpers.psar ../tools/portable/build_device_setup.py ../tools/portable/public_review.py $(wildcard src/portable_*.c src/portable_*.h src/portable_*.inc) src/source_fmac.h src/source_float_fast.h src/stage_texture_usage.inc .portable-config
 	python3 ../tools/portable/build_device_setup.py --psp . --bundle portable_helpers.psar --out $@ --icon0 "$(PSP_EBOOT_ICON)" --pic1 "$(PSP_EBOOT_PIC1)"
 endif
@@ -107,7 +119,7 @@ install.recipe: ../tools/portable/package.py $(REPLAY_PROFILE_INPUTS)
 .PHONY: portable_config_force
 .portable-config: portable_config_force
 	@printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' | cmp -s - $@ || printf '%s\n' '$(CFLAGS) $(INSTALLER_DEVELOPMENT) $(REPLAY_PROFILE) $(NATIVE_REPLAY_IDENTITY) $(PSP_EBOOT_ICON) $(PSP_EBOOT_PIC1)' > $@
-all: jgr_me.prx jgr_crash.prx jgr_jpeg.prx
+all: jgr_me.prx $(if $(filter 1,$(RUNTIME_REPORTS)),jgr_crash.prx) jgr_jpeg.prx
 jgr_jpeg.prx: tools/jpegprx/main.c tools/jpegprx/decoder.c tools/jpegprx/heap.S tools/jpegprx/exports.exp tools/jpegprx/Makefile src/graffiti_jpeg.h src/graffiti_library.h src/graffiti_texture_size.h
 	$(MAKE) -C tools/jpegprx
 	cp tools/jpegprx/jgr_jpeg.prx $@

@@ -18,16 +18,44 @@ HARNESS=r'''
 #include "portable_stage_derived.h"
 #include <stdlib.h>
 #include <string.h>
+static size_t fail_malloc_bytes,fail_calloc_bytes;
+static unsigned failures;
+static void *case_malloc(size_t bytes)
+{
+    if(fail_malloc_bytes && bytes==fail_malloc_bytes) {
+        fail_malloc_bytes=0;failures++;return NULL;
+    }
+    return malloc(bytes);
+}
+static void *case_calloc(size_t count,size_t size)
+{
+    if(fail_calloc_bytes && count*size==fail_calloc_bytes) {
+        fail_calloc_bytes=0;failures++;return NULL;
+    }
+    return calloc(count,size);
+}
+#define malloc case_malloc
+#define calloc case_calloc
+#include "portable_stage_derived.c"
+#undef calloc
+#undef malloc
 int main(int argc,char **argv) {
     if(argc!=5)return 2;unsigned stage=(unsigned)strtoul(argv[3],NULL,10);
     JgrDisc *disc=NULL;char error[192];
     if((!strcmp(argv[4],"mips") || !strcmp(argv[4],"love-mips")) && jgr_disc_open(&disc,argv[1],error,sizeof error)){fprintf(stderr,"%s\n",error);return 3;}
     FILE *jgs=fopen(argv[2],"rb");if(!jgs){jgr_disc_close(disc);return 4;}
-    int result;
+    int result,low_memory=0;
+    if(!strcmp(argv[4],"no-geometry-cache")) {
+        unsigned char header[48];
+        if(fread(header,1,sizeof header,jgs)!=sizeof header)return 8;
+        fail_malloc_bytes=der_word(header+44)-der_word(header+36);low_memory=1;
+    } else if(!strcmp(argv[4],"reclaim-geometry-cache")) {
+        fail_calloc_bytes=VIS_MAX_PATCHES*sizeof(VPatch);low_memory=1;
+    }
     if(!strcmp(argv[4],"mips"))result=jgr_stage_mips(disc,jgs,stage,stdout);
     else if(!strcmp(argv[4],"love-mips"))result=jgr_love_city_mips(disc,jgs,stdout);
     else {char path[2048];snprintf(path,sizeof path,"%s",argv[2]);size_t n=strlen(path);if(n<4)return 6;memcpy(path+n-3,"jrs",4);FILE *jrs=fopen(path,"rb");if(!jrs)return 7;result=jgr_stage_visibility(jgs,jrs,stage,stdout);fclose(jrs);}
-    fclose(jgs);jgr_disc_close(disc);return result ? 5:fflush(stdout)!=0;
+    fclose(jgs);jgr_disc_close(disc);if(low_memory && failures!=1)return 9;return result ? 5:fflush(stdout)!=0;
 }
 '''
 class DerivedTests(unittest.TestCase):
@@ -37,7 +65,7 @@ class DerivedTests(unittest.TestCase):
         cls.work=Path(cls.temp.name);harness=cls.work/'harness.c';harness.write_text(HARNESS)
         cls.exe=cls.work/'derived'
         subprocess.run(['cc','-std=c99','-D_XOPEN_SOURCE=700','-O2','-ffp-contract=off','-Wall','-Wextra','-Werror',
-            '-I'+str(ROOT/'psp/src'),str(harness),str(ROOT/'psp/src/portable_stage_derived.c'),
+            '-I'+str(ROOT/'psp/src'),str(harness),
             str(ROOT/'psp/src/portable_disc.c'),str(ROOT/'psp/src/portable_indexed.c'),str(ROOT/'psp/src/portable_convert.c'),'-lm','-o',str(cls.exe)],check=True)
     @classmethod
     def tearDownClass(cls):cls.temp.cleanup()
@@ -67,8 +95,8 @@ class DerivedTests(unittest.TestCase):
             struct.pack_into('<4H3fHHfI',jrs,48,0,1,1,int(alias),0,0,0,0,(10 if moving==10 else 9) if moving else 1,160,0)
         source=self.work/'synthetic.jgs';source.write_bytes(data);source.with_suffix('.jrs').write_bytes(jrs)
         return source
-    def visibility(self,path,good=True):
-        result=subprocess.run([str(self.exe),'unused',str(path),'1','visibility'],capture_output=True,timeout=5)
+    def visibility(self,path,good=True,mode='visibility'):
+        result=subprocess.run([str(self.exe),'unused',str(path),'1',mode],capture_output=True,timeout=5)
         if good:self.assertEqual(result.returncode,0,result.stderr.decode())
         else:
             self.assertEqual(result.returncode,5,result.stderr.decode())
@@ -90,6 +118,14 @@ class DerivedTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I',self.visibility(self.fixture(islands)),8)[0],0)
         # Repeated overlapping triangles are non-manifold, never a blocker.
         self.assertEqual(struct.unpack_from('<I',self.visibility(self.fixture(quad+quad)),8)[0],0)
+    def test_visibility_streams_after_optional_and_required_allocation_failures(self):
+        quad=[((0,0,0),(100,0,0),(100,0,100)),((0,0,0),(100,0,100),(0,0,100))]
+        source=self.fixture(quad,alias=True)
+        expected=self.visibility(source)
+        for mode in ('no-geometry-cache','reclaim-geometry-cache'):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.visibility(source,mode=mode),expected)
+
     def test_verified_lod_pair_shares_one_blocker(self):
         quad=[((0,0,0),(100,0,0),(100,0,100)),((0,0,0),(100,0,100),(0,0,100))]
         data=self.visibility(self.fixture(quad,alias=True))

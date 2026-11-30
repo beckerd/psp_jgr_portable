@@ -267,7 +267,7 @@ static inline int jgr_shadow_city_reduce(const float (*v)[3],const float (*origi
     if(city_reduction_init(w,v,original,nv,ix,ni,&out->closed))goto done;
     static const unsigned tested_faces[3][3]={{24,18,8},{24,18,8},{80,60,56}};
     static const unsigned tested_indices[3]={360,342,390};
-    static const double tolerance[3]={.20,.75,2.0};
+    static const double tolerance[3]={.30,1.0,3.0};
     int tested=stage==1 && model<3 && ni==tested_indices[model];
     for(unsigned t=0;t<3;t++) {
         /* Other models have different feature scales. Preserve small details

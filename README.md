@@ -103,7 +103,7 @@ power connected during setup.
 
 After successful setup you can remove the GDI and tracks. Keep the generated
 `data` folder. Interrupted setup can resume verified work; repairs may need the
-original image again. Setup details and errors are written to
+original image again. Setup errors are written to
 `data/log/setup.log`. Progress percentages count work items, not remaining time.
 
 ## Saves
@@ -135,8 +135,7 @@ directly into the game. To check a damaged installation, remove only
 | L | Spray / recenter the camera |
 | R | Boost |
 | Start | Pause / menu action |
-| Select (tap) | Open the save prompt in the graffiti paint and lettering tools, or act as Start elsewhere in release builds |
-| Hold Select for 3 seconds | Show or hide FPS and runtime information |
+| Select | Open the save prompt in the graffiti paint and lettering tools, or act as Start elsewhere in release builds |
 
 ## Building from source
 

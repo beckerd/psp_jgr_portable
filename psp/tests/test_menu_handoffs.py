@@ -31,6 +31,7 @@ static float dt=1.f/30.f;
 #define gfx_mode2d() ((void)0)
 #define gfx_quad(...) ((void)0)
 #define gfx_end() ((void)0)
+#define playback_display_tick(now) ((void)0)
 #define runtime_log(...) ((void)0)
 #define dump_shot(...) ((void)0)
 static int font_real_wide_ready(void){return ready;}

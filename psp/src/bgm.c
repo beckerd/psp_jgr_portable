@@ -1,6 +1,7 @@
 /* Music sequencer data transcribed from 1ST_READ.BIN (2026-09-02): ADX name table 0x8c1d5bc4 (211 names) and the song table
    0x8c1dab74 (190 entries {node*, kind, 0}; node = {adx index, next*}; a chain either ends or loops back to node `loop`).
    Selector bgm_pick = FUN_8c02d61c (stage BGM start, called from FUN_8c02e204); FUN_8c02d3ec(n) plays entry n. */
+#include "game_trace.h"
 #include "bgm.h"
 
 #if JGR_PORTABLE_ASSETS
@@ -816,7 +817,7 @@ void bgm_play(int entry)
     stream_begin_change(); /* old decoder cannot advance the new sequence */
     audio_music_entry(entry);
     cur_entry = entry; cur_node = 0; snprintf(bgm_path, sizeof bgm_path, "adx/%s.ADX", BGM_NAME[BGM_TABLE[entry].seq[0]]);
-    printf("bgm: entry %d -> %s\n", entry, bgm_path);
+    JGR_GAME_TRACE("bgm: entry %d -> %s\n", entry, bgm_path);
     stream_set_chain(BGM_TABLE[entry].kind==2 || BGM_TABLE[entry].kind==4 ? STREAM_FILE:STREAM_CHAIN, bgm_next_file);
     stream_set_file(bgm_path);
 }

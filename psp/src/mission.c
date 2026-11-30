@@ -49,7 +49,20 @@ int mission_result_pose(const MissionState *M,int area,float position[3],int32_t
     for(int j=0;j<3;j++) {unsigned word=rd(M,p+j*4);memcpy(position+j,&word,4);angles[j]=rdi(M,a+j*4);}
     return 1;
 }
-static void logev(MissionState *M, const char *s) { printf("ev: %s\n", s); memmove(M->log[1], M->log[0], sizeof M->log - sizeof M->log[0]); snprintf(M->log[0], 40, "%s", s); if (M->nlog < 6) M->nlog++; }
+#include "diagnostics.h"
+#if JGR_RUNTIME_REPORTS
+#include <stdarg.h>
+static void logev(MissionState *m,const char *format,...)
+{
+    va_list args;
+    memmove(m->log[1],m->log[0],sizeof m->log-sizeof m->log[0]);
+    va_start(args,format);vsnprintf(m->log[0],sizeof m->log[0],format,args);va_end(args);
+    printf("ev: %s\n",m->log[0]);
+    if(m->nlog<6)m->nlog++;
+}
+#else
+#define logev(...) ((void)0)
+#endif
 
 int missions_read(const char *path, MissionRec *out, int max)
 {
@@ -295,7 +308,6 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
     for (int n = 0; n < 128; n++, ev += 32) {
         int code = rdi(M, ev); if (code == 0) break;
         int a1 = rdi(M, ev + 4), a2 = rdi(M, ev + 8), a3 = rdi(M, ev + 12);
-        char b[40];
         switch (code) {
         case 0x11: ev_clear(M); logev(M, "EV11 MISSION CLEAR"); break;
         case 0x12: ev_fail(M); logev(M, "EV12 MISSION FAIL"); break;
@@ -315,9 +327,9 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
         case 0x26: M->rival_cur = a1; break;                                        /* Selector only: source 059fec resolves set +20 table[a1] into 2c55a8; descriptor consumer still unported. */
         case 0xe: case 0x1c:
             if(code==0xe){M->scene_request=a1;if(!scene_supported(a1) && !scene_dialogue_mode(a1) && !scene_bespoke_supported(a1))show_event(M,a1);}else M->scene_preload=a1;
-            snprintf(b,40,"EV%X %s",code,a1>=0&&a1<112 ? EVENT_NAMES[a1]:"?");logev(M,b);break;
+            logev(M,"EV%X %s",code,a1>=0&&a1<112 ? EVENT_NAMES[a1]:"?");break;
         case 0x10: mission_message_event(M,ev);break;
-        case 0xf: snprintf(b, 40, "EV0F DEMO %08X", a1); logev(M, b); break;        /* FUN_8c018e7c: scripted demo playback (task 0x1f) */
+        case 0xf: logev(M,"EV0F DEMO %08X", a1); break;        /* FUN_8c018e7c: scripted demo playback (task 0x1f) */
         case 6: if (M->ped_zone) M->ped_zone(M->ctx, a1, a2, 1); else if (M->ped_list) M->ped_list(M->npcs, a1, 1); break;                /* FUN_8c05a038: spawn pedestrian list a1 (zone gating a2 vs the current zone not ported: spawned immediately) */
         case 7: if (M->ped_zone) M->ped_zone(M->ctx, a1, a2, 0); else if (M->ped_list) M->ped_list(M->npcs, a1, 0); break;                /* FUN_8c05a0e8: remove pedestrian list a1 */
         case 9:
@@ -327,7 +339,7 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
                 if(handle)wr(M,ev+28,handle);
             }
             break;
-        case 2: case 3: group_event_spawn(M,ev); snprintf(b,40,"EV%X GROUP %d",code,a1);logev(M,b);break;
+        case 2: case 3: group_event_spawn(M,ev); logev(M,"EV%X GROUP %d",code,a1);break;
         case 1: case 4: case 5: group_event_control(M,(unsigned)a1,code);break;
         case 0x13: group_events_delete_all(M);break;
         case 0xa: case 0xb:path_event_control(M,(unsigned)a1,code);break;
@@ -337,7 +349,7 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
                 int handle=M->rival_spawn(M->ctx,a1,a2,ev);
                 if(handle>0){wr(M,ev+16,(unsigned)handle);wr(M,ev+12,0);}
             }
-            snprintf(b,40,"EVC RIVAL slot %d tbl %d",a1,a2);logev(M,b);break;
+            logev(M,"EVC RIVAL slot %d tbl %d",a1,a2);break;
         case 0xd: /* 069b54: a1 is the ORIGINAL event address, not a slot. */
             if(inimg(M,(unsigned)a1+16) && rd(M,a1)==0xc && rd(M,a1+16)) {
                 if(M->rival_delete)M->rival_delete(M->ctx,(unsigned)a1);
@@ -345,21 +357,21 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
             }
             break;
         case 0x17: case 0x18: case 0x1d: case 0x1e: { int a4 = rdi(M, ev + 16); if (M->police) M->police(M->ctx, code, a1, a2, a3, a4); if (code == 0x17 || code == 0x1d) M->police_level = code == 0x17 ? 0 : a4; else M->police_level = -1;
-            snprintf(b, 40, code == 0x17 || code == 0x1d ? "EV%X ALERT OBJ %d,%d,%d" : "EV%X ALERT OFF", code, a1, a2, a3); logev(M, b); break; }   /* FUN_8c0d0474 / FUN_8c0da1dc: the police alert object (task 0x5a: FUN_8c049b9c) placed at the event's position with level 0 / a4; FUN_8c0d04e8 / FUN_8c0da280 remove it */
-        case 0x21: if (M->wave) M->wave(M->ctx, 2000 + a1); snprintf(b, 40, "EV21 POLICE WAVE %d", a1); logev(M, b); break;   /* 0dd540: arrival list indexed by manager route segment */
+            logev(M,code == 0x17 || code == 0x1d ? "EV%X ALERT OBJ %d,%d,%d" : "EV%X ALERT OFF", code, a1, a2, a3); break; }   /* FUN_8c0d0474 / FUN_8c0da1dc: the police alert object (task 0x5a: FUN_8c049b9c) placed at the event's position with level 0 / a4; FUN_8c0d04e8 / FUN_8c0da280 remove it */
+        case 0x21: if (M->wave) M->wave(M->ctx, 2000 + a1); logev(M,"EV21 POLICE WAVE %d", a1); break;   /* 0dd540: arrival list indexed by manager route segment */
         case 0x1f: /* 0dd4b8: invalid/missing routes leave the current route and latches alone. */
             if(M->police_route && M->police_route(M->ctx,a1)) {
                 reset_police_routes(M);M->police_armed=0;wr(M,ev+8,1);
             }
-            snprintf(b,40,"EV1F POLICE %d",a1);logev(M,b);break;
+            logev(M,"EV1F POLICE %d",a1);break;
         case 0x20: /* 0dd510: clearing does not change 1cf658. */
             if(M->police_route && M->police_route(M->ctx,-1))reset_police_routes(M);
             logev(M,"EV20 POLICE CLEAR");break;
         case 0x27: case 0x28: case 0x29:
             if(M->train)M->train(M->ctx,code,(unsigned)a1,(unsigned)a2,(unsigned)a3);
             break;
-        case 0x2a: case 0x2b: snprintf(b, 40, "EV%X TASK", code); logev(M, b); break;                    /* tasks 0x8ac / 0xa03 */
-        default: snprintf(b, 40, "EV%X ?", code); logev(M, b); break;
+        case 0x2a: case 0x2b: logev(M,"EV%X TASK", code); break;                    /* tasks 0x8ac / 0xa03 */
+        default: logev(M,"EV%X ?", code); break;
         }
         if(M->phase==MISSION_PHASE_EXIT)return;
     }

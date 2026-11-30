@@ -61,7 +61,7 @@ class PortableAssets(unittest.TestCase):
         implementation.write_text('unsigned portable_test_cancel_on_chunk,portable_test_crc_chunks;\n'
                                   'static size_t read_chunk(void *p,size_t size,size_t count,FILE *f){\n'
                                   ' size_t got=fread(p,size,count,f);\n'
-                                  ' if(portable_test_cancel_on_chunk && size==1 && got==4096 && ++portable_test_crc_chunks==1)\n'
+                                  ' if(portable_test_cancel_on_chunk && size==1 && got>=4096 && ++portable_test_crc_chunks==1)\n'
                                   '  portable_assets_setup_request_exit();\n'
                                   ' return got;}\n'
                                   '#define fread read_chunk\n'
@@ -359,14 +359,17 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
  strcpy(r->file,"grf/s00.bin");
  if(progress)progress(r,user);portable_assets_setup_tick();
  expect_line(136,"Graphics and level data");expect_line(176,"31 / 1892 files checked");
- r->phase=JGR_INSTALL_PHASE_CONVERT;r->phase_current=2;r->phase_total=6;
- r->total=1894;r->reused=1888;r->written=2;r->completed_bytes=122022606u;
+ r->phase=JGR_INSTALL_PHASE_CONVERT;r->phase_current=0;r->phase_total=6;
+ r->reused=upgrade_case?1888:0;r->total=r->reused+6;
+ if(progress)progress(r,user);expect_line(216,"0% complete");
+ r->written=r->phase_current=2;r->completed_bytes=122022606u;
  strcpy(r->file,"adx/DRA_SLA.ADX");if(progress)progress(r,user);
  expect_line(136,"Music and voices");expect_line(160,upgrade_case?"Updating game assets":"Preparing game assets");
  expect_line(176,upgrade_case?"2 / 6 files updated":"2 / 6 files prepared");
- expect_line(216,"1888 existing files reused");
+ expect_line(216,"33% complete");
+ r->written=r->phase_current=6;
  strcpy(r->file,"staffroute07_pose.bin");if(progress)progress(r,user);
- expect_line(136,"Demonstrations and credits");
+ expect_line(136,"Demonstrations and credits");expect_line(216,"100% complete");
  r->status=JGR_INSTALL_IO;strcpy(r->file,"fixture.bin");
  strcpy(r->detail,"fixture allocation failed: 18874368 bytes");
  if(failure_case){
@@ -387,7 +390,7 @@ void portable_test_error_screen(void)
 ''')
         library=Path(self.build.name)/'device_failure.so'
         command=['cc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',
-                 '-DJGR_PORTABLE_ASSETS=1','-DJGR_DEVICE_SETUP=1','-D__PSP__=1',
+                 '-DJGR_PORTABLE_ASSETS=1','-DJGR_DEVICE_SETUP=1','-DJGR_RUNTIME_REPORTS=1','-D__PSP__=1',
                  f'-DJGR_PORTABLE_IDENTITY_HEADER="{Path(self.build.name)/"identity.h"}"',
                  '-include','psp/src/portable_assets.h','-Ipsp/src',
                  '-Ipsp/tests/portable_assets_stubs','-Ipsp/tests/stubs',
@@ -420,7 +423,7 @@ void portable_test_error_screen(void)
         self.assertGreater(C.c_int.in_dll(device,'heartbeat_inside').value,0)
         self.assertEqual(C.c_int.in_dll(device,'heartbeat_outside').value,0)
         device.portable_test_error_screen()
-        self.assertEqual(C.c_int.in_dll(device,'screen_checks').value,15)
+        self.assertEqual(C.c_int.in_dll(device,'screen_checks').value,17)
         self.assertEqual(C.c_int.in_dll(device,'screen_failures').value,0)
         screen=(C.c_uint*(512*274)).in_dll(device,'portable_test_screen')
         before=list(screen)
@@ -469,7 +472,7 @@ void portable_test_error_screen(void)
         self.assertTrue(error.action.endswith(b'data folder and disc files.'))
         self.assertEqual(C.c_int.in_dll(device,'screen_failures').value,0)
         log=Path('data/log/setup.log').read_text()
-        self.assertIn('phase=Updating game assets current=2 total=6',log)
+        self.assertIn('phase=Updating game assets current=0 total=6',log)
         self.assertIn('detail=Place the supported GDI and its tracks beside EBOOT.PBP',log)
         # A subsequent fresh attempt must not keep the previous upgrade error.
         C.c_int.in_dll(device,'upgrade_case').value=0
@@ -518,7 +521,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
 ''')
         library=Path(self.build.name)/'setup_lifecycle.so'
         subprocess.run(['cc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',
-            '-DJGR_PORTABLE_ASSETS=1','-DJGR_DEVICE_SETUP=1','-DJGR_SETUP_ME=1','-DJGR_SETUP_CRASH=1','-D__PSP__=1',
+            '-DJGR_PORTABLE_ASSETS=1','-DJGR_DEVICE_SETUP=1','-DJGR_RUNTIME_REPORTS=1','-DJGR_SETUP_ME=1','-DJGR_SETUP_CRASH=1','-D__PSP__=1',
             f'-DJGR_PORTABLE_IDENTITY_HEADER="{Path(self.build.name)/"identity.h"}"',
             '-include','psp/src/portable_assets.h','-Ipsp/src','-Ipsp/tests/portable_assets_stubs',
             '-Ipsp/tests/stubs','psp/tests/portable_assets_psp_bridge.c',str(bridge),'-o',str(library)],cwd=ROOT,check=True)

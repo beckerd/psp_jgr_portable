@@ -234,8 +234,11 @@ int stage_render_load(Stage *s,const char *path)
     source_render.radius[1]=header.stage==1 ? 1750.f:header.stage==2 ? 1000.f:2000.f;
     source_render.center[2]=header.stage==3 ? 400.f:header.stage>=5 ? 150.f:110.f;
     source_render.radius[2]=header.stage==3 ? 600.f:header.stage>=5 ? 200.f:header.stage==2 ? 300.f:120.f;
-    if(header.stage==2 && header.near_objects==1051)
-        printf("WATER_SURFACE load=%d bytes=66624\n",stage_water_load(s,path));
+    if(header.stage==2 && header.near_objects==1051) {
+        int water_error=stage_water_load(s,path);
+        JGR_GAME_TRACE("WATER_SURFACE load=%d bytes=66624\n",water_error);
+        (void)water_error;
+    }
     if(stage_mips.owner==s)stage_mips.grind_bank=header.stage==6;
     stage_prepare_shibuya_window(s,header.key);
     stage_sampler_prepare(s,header.stage,header.key);

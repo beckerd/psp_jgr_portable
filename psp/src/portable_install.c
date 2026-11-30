@@ -63,10 +63,10 @@
 #define PLAN_MAX_FILES 20000u
 #define PATH_MAXIMUM 768
 #define COPY_BYTES (128u*1024u)
-/* Mission records and source tables patch their headers before completion.
- * Keep those bounded outputs in RAM so seeks and checksum verification never
- * reopen the stick. The extra byte accommodates fmemopen's trailing NUL. */
+/* Both paths accommodate fmemopen's trailing NUL. Mission and table
+ * conversions already reserve a larger window for patching headers. */
 #define SMALL_OUTPUT_BYTES (256u*1024u)
+#define SMALL_RESOURCE_BYTES (64u*1024u)
 /* Strict C99 host builds can hide this POSIX declaration. The supported host
  * libraries and PSP newlib all provide this same interface. */
 extern FILE *fmemopen(void *,size_t,const char *);
@@ -546,7 +546,13 @@ static FILE *small_output_open(const Recipe *r,unsigned char **buffer)
 #ifdef JGR_INSTALL_TESTING
     if(small_disabled)return NULL;
 #endif
-    if(!((r->op>=10 && r->op<=18) || r->op==20) || r->bytes>SMALL_OUTPUT_BYTES)return NULL;
+    unsigned limit=0;
+    if((r->op>=10 && r->op<=18) || r->op==20)limit=SMALL_OUTPUT_BYTES;
+    else if(r->op==JGR_INSTALL_LIST2D ||
+            (r->op>=JGR_RESOURCE_RESULT_CAMERA && r->op<=JGR_RESOURCE_SPOTS) ||
+            (r->op>=JGR_RESOURCE_PRACTICE_LIST && r->op<=JGR_RESOURCE_LARGE_GRAFFITI) ||
+            r->op==85 || r->op==87)limit=SMALL_RESOURCE_BYTES;
+    if(!limit || r->bytes>limit)return NULL;
     int saved=errno;
     unsigned char *data=calloc((size_t)r->bytes+1,1);
     FILE *file=data?fmemopen(data,(size_t)r->bytes+1,"w+b"):NULL;
@@ -762,7 +768,7 @@ static int audio_drain(Installer *s)
         fail(s,JGR_INSTALL_IO,"Audio copy batch ended before completion");
     audio_release(s);return s->result->status;
 }
-static int audio_prepare(Installer *s,unsigned count)
+static int audio_prepare(Installer *s,unsigned count,unsigned first,unsigned end)
 {
 #ifdef JGR_INSTALL_TESTING
     if(audio_disabled)return 0;
@@ -774,8 +780,8 @@ static int audio_prepare(Installer *s,unsigned count)
     s->audio_destinations=calloc(count,sizeof *s->audio_destinations);
     s->audio_pending=calloc((s->result->total+7)/8,1);
     if(!s->audio_tasks || !s->audio_destinations || !s->audio_pending)goto fallback;
-    if(fseek(s->plan,PLAN_HEADER,SEEK_SET)){status=fail(s,JGR_INSTALL_IO,NULL);goto done;}
-    for(unsigned i=0;i<s->result->total;i++){
+    if(fseek(s->plan,PLAN_HEADER+first*PLAN_RECORD,SEEK_SET)){status=fail(s,JGR_INSTALL_IO,NULL);goto done;}
+    for(unsigned i=first;i<end;i++){
         Recipe r;unsigned char raw[PLAN_RECORD];
         if(read_recipe(s,&r,raw)){status=fail(s,JGR_INSTALL_PLAN,NULL);goto done;}
         if(r.op!=JGR_INSTALL_COPY || strncmp(r.name,"adx/",4) ||
@@ -880,6 +886,21 @@ static FILE *dependency(Installer *s,const char *name)
 }
 static int replay_progress(unsigned long long instructions,void *user){(void)instructions;return notify(user)==0;}
 static FILE *table_dependency(void *user,const char *name){return dependency(user,name);}
+
+/* PSP newlib uses 1 KiB reads by default. These two converters can read a
+ * resident source range sequentially when their working heap fits. Leave the
+ * normal short buffer for their low-memory, seek-heavy streaming paths. */
+static void buffer_resident_input(FILE *file,size_t required_heap)
+{
+#ifdef __PSP__
+    const unsigned bytes=32768;
+    if(file && jgr_scratch_heap_available()>=required_heap+bytes)
+        (void)setvbuf(file,NULL,_IOFBF,bytes);
+#else
+    (void)file;(void)required_heap;
+#endif
+}
+
 static FILE *setup_output(const char *name)
 {
     struct stat st;int exists=info(name,&st);
@@ -960,7 +981,7 @@ static int city_pair(Installer *s,const Recipe *r,FILE *out)
     if(bad)errno=failure_errno;
     return bad;
 }
-static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE *out)
+static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE *out,JgrModelOutputDigest *digest)
 {
     Recipe light;unsigned index=0;FILE *lighting=NULL;char temporary[PATH_MAXIMUM]={0},target[PATH_MAXIMUM];
     /* The shared cast already visits the source normals and materials. Save
@@ -974,7 +995,7 @@ static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE
         if(n<0 || (size_t)n>=sizeof temporary)return -1;
         lighting=setup_output(temporary);if(!lighting)return -1;
     }
-    int bad=jgr_models_convert_with_lighting(s->disc,s->plan,r->arg[0],r->arg[1],directory,out,lighting);
+    int bad=jgr_models_convert_checked(s->disc,s->plan,r->arg[0],r->arg[1],directory,out,lighting,digest);
     if(bad)snprintf(s->result->detail,sizeof s->result->detail,"%s",jgr_models_error());
     if(lighting){
         int saved_errno=errno;
@@ -993,7 +1014,7 @@ static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE
     }
     return bad;
 }
-typedef struct {Installer *installer;const Recipe *recipe;unsigned *crc;int verified;} CheckedCopy;
+typedef struct {Installer *installer;const Recipe *recipe;unsigned *crc;int verified,check_size;} CheckedCopy;
 static int copy_checked(FILE *source,FILE *out,void *user)
 {
     CheckedCopy *copy=user;
@@ -1055,9 +1076,9 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
     if(r->op==94)return jgr_grind_signs(s->disc,out);
     if(r->op==89){
         char directory[PATH_MAXIMUM];if(path(s,directory,"data/cache",""))return -1;
-        /* Keep ordinary input buffering for the roster's random-read fallback.
-         * A large stdio buffer amplifies seek-driven rereads on PSP newlib. */
         FILE *chars=dependency(s,r->source),*lighting=dependency(s,"playerlight.bin");int bad=-1;
+        /* Up to 8 MiB of roster input plus the converter's 8 MiB reserve. */
+        buffer_resident_input(chars,16u*1024u*1024u);
         if(chars&&lighting)bad=jgr_roster_convert(chars,lighting,directory,out);
         if(chars&&fclose(chars))bad=-1;
         if(lighting&&fclose(lighting))bad=-1;
@@ -1079,7 +1100,11 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
         else if(r->op==61)status=jgr_stage_mips(s->disc,jgs,r->arg[0],out);
         else {
             char name[32];snprintf(name,sizeof name,"stage%u.jrs",r->arg[0]);jrs=dependency(s,name);
-            if(jrs)status=jgr_stage_visibility(jgs,jrs,r->arg[0],out);
+            if(jrs){
+                /* Up to 3 MiB of geometry, object tables and the 8 MiB reserve. */
+                buffer_resident_input(jgs,12u*1024u*1024u);
+                status=jgr_stage_visibility(jgs,jrs,r->arg[0],out);
+            }
         }
         if(jrs && fclose(jrs))status=-1;
         if(fclose(jgs))status=-1;
@@ -1092,8 +1117,14 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
     if(r->op==30) {
         char directory[PATH_MAXIMUM];long saved=ftell(s->plan);
         if(saved<0 || path(s,directory,"data/cache",""))return -1;
-        int bad=model_convert(s,r,directory,out);
+        JgrModelOutputDigest digest={0};
+        int bad=model_convert(s,r,directory,out,&digest);
         if(fseek(s->plan,saved,SEEK_SET))bad=-1;
+        if(!bad && digest.bytes){
+            if(digest.bytes!=r->bytes || digest.crc32!=word(r->hash))
+                return fail(s,JGR_INSTALL_CHECKSUM,"Generated model differs from this build's expected data");
+            *copied_crc=digest.crc32;copy->check_size=1;
+        }
         return bad;
     }
     if(r->op==81) {
@@ -1229,7 +1260,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
     if(phase(&s,JGR_INSTALL_PHASE_SCAN,0,result->total)){status=result->status;goto done;}
     OutputSpace outputs={0};
     unsigned first[CONVERSION_PHASES]={0},end[CONVERSION_PHASES]={0};
-    unsigned needed=0,audio_needed=0;uint64_t work_bytes=0,texture_cache_bytes=0;
+    unsigned needed=0,audio_needed=0,first_audio=0,end_audio=0;uint64_t work_bytes=0,texture_cache_bytes=0;
     for(unsigned i=0;i<result->total;i++) {
         Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
         if(read_recipe(&s,&r,raw) || path(&s,target,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
@@ -1257,7 +1288,10 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             unsigned phase=conversion_phase(&r);
             if(!end[phase])first[phase]=i;
             end[phase]=i+1;
-            if(r.op==JGR_INSTALL_COPY && !strncmp(r.name,"adx/",4))audio_needed++;
+            if(r.op==JGR_INSTALL_COPY && !strncmp(r.name,"adx/",4)){
+                if(!audio_needed)first_audio=i;
+                end_audio=i+1;audio_needed++;
+            }
             if(r.op==30)texture_cache_bytes=JGR_MODEL_TEXTURE_CACHE_DISK_BYTES;
             if(r.op==91 && work_bytes<REPLAY_SCRATCH_BYTES)work_bytes=REPLAY_SCRATCH_BYTES;
             if((r.op==30 || r.op==60 || r.op==89) && (uint64_t)r.bytes*3>work_bytes)work_bytes=(uint64_t)r.bytes*3;
@@ -1304,7 +1338,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         if(path(&s,table_cache,"data/cache","")){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
         jgr_table_city_cache_begin(s.disc,table_cache,table_dependency,&s);
         uint64_t parallel_required=reserve+outputs.parallel_growth+outputs.audio_overlap+outputs.foreground_overlap;
-        if(free_bytes>=parallel_required && audio_prepare(&s,audio_needed)){status=result->status;goto done;}
+        if(free_bytes>=parallel_required && audio_prepare(&s,audio_needed,first_audio,end_audio)){status=result->status;goto done;}
         /* Catalog/manifest order stays canonical. Generated sidecars run in
            a second pass so their JGS/JRS dependencies are published first.
            Geometry-bound tables follow, then the isolated replay phase, then
@@ -1374,6 +1408,12 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             if(!out)out=new_asset_output(temporary);
             if(!out){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             if(s.output_buffer)(void)setvbuf(out,(char *)s.output_buffer,_IOFBF,COPY_BYTES);
+#ifdef __PSP__
+            /* City records, display atlases and other large outputs benefit
+             * from batching on the Memory Stick. Let stdio own this smaller
+             * buffer so fclose releases it before the next conversion. */
+            else if(!small_buffer && r.bytes>=64u*1024u)(void)setvbuf(out,NULL,_IOFBF,16u*1024u);
+#endif
             JgrCopyProgress before={0},after={0};int audio_was_running=s.audio_worker!=NULL;
             if(s.audio_worker){
                 if(r.op==81){jgr_copy_worker_pause(s.audio_worker,1);jgr_copy_worker_wait_paused(s.audio_worker);}
@@ -1387,7 +1427,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             release_report_log(r.name,(unsigned)strlen(r.name));
 #endif
             errno=0;
-            CheckedCopy copy={&s,&r,&s.checksums[i],0};
+            CheckedCopy copy={&s,&r,&s.checksums[i],0,0};
             int bad=generate(&s,&r,out,&copy);
             int write_errno=errno;const char *write_step="conversion";
             if(s.work)s.work->convert_us+=(uint32_t)(copy_clock()-work_started);
@@ -1445,7 +1485,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
              * above. No extra temporary stat is needed; final verification
              * still checks each published size/type. Other outputs retain
              * their existing size or completed-file checksum validation. */
-            int valid=(small_verified || copy.verified || r.op==JGR_INSTALL_COPY) ? 1:r.op==81 ?
+            int valid=(small_verified || copy.verified || r.op==JGR_INSTALL_COPY) ? 1:(copy.check_size || r.op==81) ?
                 !info(temporary,&st) && S_ISREG(st.st_mode) && (uint64_t)st.st_size==r.bytes:
                 verified(&s,temporary,&r,&s.checksums[i]);
             if(s.work)s.work->verify_us+=(uint32_t)(copy_clock()-work_started);

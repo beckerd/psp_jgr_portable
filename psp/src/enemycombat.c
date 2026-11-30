@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "enemycombat.h"
 #include "gang_cost.h"
 #include "player_body.h"
@@ -394,7 +395,7 @@ int enemycombat_prepare_flames(EnemyCombatWorld *w)
     if(!w->flame_attempted) {
         w->flame_attempted=1;w->flame_error=chars_load(&w->flame_models,"eventflare.jgc");
         if(!w->flame_error && w->flame_models.h->n_chars!=16){chars_free(&w->flame_models);w->flame_error=-2;}
-        printf("ENEMY_HAND_FLAMES load=%d\n",w->flame_error);
+        JGR_GAME_TRACE("ENEMY_HAND_FLAMES load=%d\n",w->flame_error);
     }
     return !w->flame_error;
 }
@@ -607,7 +608,7 @@ static int ensure_taban_texture(EnemyCombatWorld *w)
     if(!w->taban_attempted) {
         w->taban_attempted=1;w->taban_error=tex2d_load(&w->taban_texture,"tabanfx.bin");
         if(!w->taban_error && w->taban_texture.n!=1){tex2d_free(&w->taban_texture);w->taban_error=-2;}
-        printf("TABAN_FX load=%d textures=%d\n",w->taban_error,w->taban_texture.n);
+        JGR_GAME_TRACE("TABAN_FX load=%d textures=%d\n",w->taban_error,w->taban_texture.n);
     }
     return !w->taban_error;
 }
@@ -635,7 +636,7 @@ static int ensure_warning_models(EnemyCombatWorld *w)
     if(!w->warning_attempted) {
         w->warning_attempted=1;w->warning_error=chars_load(&w->warning_models,"enemywarning.jgc");
         if(!w->warning_error && w->warning_models.h->n_chars!=1){chars_free(&w->warning_models);w->warning_error=-2;}
-        printf("ENEMY_WARNING load=%d\n",w->warning_error);
+        JGR_GAME_TRACE("ENEMY_WARNING load=%d\n",w->warning_error);
     }
     return !w->warning_error;
 }

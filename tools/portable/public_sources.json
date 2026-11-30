@@ -14,9 +14,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "7bb47daac9f67ef2f52cf428111340f02368693ce4945f4b6b4433c9355cc21e",
-      "review": "Project overview, installation steps, build requirements, and development links.",
-      "bytes": 8070
+      "sha256": "cc440ee734f82b49cd42e085f531181744937288fcfb5d4a964fc64eaf67eabc",
+      "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -56,7 +55,6 @@
     {
       "path": "decompile/tools/audit_wall_shadows.py",
       "review": "Screens installed city triangles and shadow volumes for near-coplanar wall contacts. Contains an independently implemented geometric intersection test and no mesh data.",
-      "bytes": 13330,
       "sha256": "6dfef16b2b9d3be83dadfb5cfffaf5e21abe9e7681167dbefd23e5260c1cb4c3"
     },
     {
@@ -91,7 +89,6 @@
     },
     {
       "path": "decompile/tools/benten_surface_offsets.py",
-      "bytes": 6941,
       "sha256": "1c419910ab5bc439d615faea37d78036c1f369b958dd4d5a29c4be5141791580",
       "review": "Certifies the Benten window and wall layers against the prepared city geometry before generating load-time offsets."
     },
@@ -147,7 +144,7 @@
     },
     {
       "path": "decompile/tools/city_opening_assets.py",
-      "sha256": "8060709506da88d1513ca1ab6240617399ce3bbc4eb6378126c0e77e9351f444",
+      "sha256": "bd7275756a575639722675dd380f310c033c1eeff2253569f3fe2ea3c9f252f9",
       "review": "Extracts Benten passage gates and Bantam doors and breakable windows."
     },
     {
@@ -433,8 +430,7 @@
     {
       "path": "decompile/tools/jgc_convert.py",
       "sha256": "409dddf43bfb320ee0504d5e283c97087270af839f8a2d4b063452fd8a013d80",
-      "review": "Converts character source banks to JGC2 meshes, skeletons, motion keys, and textures.",
-      "bytes": 23175
+      "review": "Converts character source banks to JGC2 meshes, skeletons, motion keys, and textures."
     },
     {
       "path": "decompile/tools/jgc_lod.py",
@@ -458,7 +454,7 @@
     },
     {
       "path": "decompile/tools/jgs_convert.py",
-      "sha256": "fa646a2e6456ef2bdb90bcf7bbd0c1adfb185832cc93360afa1f630a9a29c2dd",
+      "sha256": "e7c26407df1b278b333614c84c75f008841192df423d715934db2dbf3f55986e",
       "review": "Converts stage geometry, placements, materials, and textures to JGS1 banks."
     },
     {
@@ -474,8 +470,7 @@
     {
       "path": "decompile/tools/jgs_font.py",
       "sha256": "d70048bbe20c50a8be113b7d9d5f6b587a881c1703bd432f1bac06515f85dfda",
-      "review": "Converts font textures while preserving transparent, white, and black texels.",
-      "bytes": 1535
+      "review": "Converts font textures while preserving transparent, white, and black texels."
     },
     {
       "path": "decompile/tools/jgs_graph.py",
@@ -525,8 +520,7 @@
     {
       "path": "decompile/tools/jgs_tex2d.py",
       "sha256": "20f16f8e22dfb7e1821967b8d9ffc6747a452652d81850e040cec36c3946f688",
-      "review": "Converts PVR texture packs to the TEX1 format.",
-      "bytes": 1132
+      "review": "Converts PVR texture packs to the TEX1 format."
     },
     {
       "path": "decompile/tools/jgs_waves.py",
@@ -565,7 +559,7 @@
     },
     {
       "path": "decompile/tools/kogane_roof_assets.py",
-      "sha256": "7e00c6a74cbbe4267bef5dd992e7a0806d4078d0c5bf52486ec4e548e5febe09",
+      "sha256": "d18261b1554dba423faef8d29df14d15f23f94e2d13cc271158bae5df11f4c2a",
       "review": "Extracts Kogane roof and house models and placements."
     },
     {
@@ -575,7 +569,7 @@
     },
     {
       "path": "decompile/tools/kogane_tunnel_materials.py",
-      "sha256": "a7d1fa02c15e521d2eef7fd34fa571040e00622709a6bd521dca342e2fac6d65",
+      "sha256": "09fe94e76deb0e057f9dd7c1313aa49689999f3cf65f79895af63102530dd0f9",
       "review": "Applies the source alpha-material setting to Kogane tunnel-floor geometry."
     },
     {
@@ -621,8 +615,7 @@
     {
       "path": "decompile/tools/mission_chain.py",
       "sha256": "84dc036564eb361dac693fdfef91ea3171636673aae6ce050310d76cc3798f4a",
-      "review": "Traverses linked mission records in loaded source images.",
-      "bytes": 1379
+      "review": "Traverses linked mission records in loaded source images."
     },
     {
       "path": "decompile/tools/movie_assets.py",
@@ -631,7 +624,7 @@
     },
     {
       "path": "decompile/tools/ninjalib.py",
-      "sha256": "8b7c4e1302040716341c40d8e85030aa263285fdeb7ecf55afceac42c2cce90b",
+      "sha256": "79cc035fcc9d247c04c6c35551b5d7d5d18ccb181c207430ab4c2588ee32a7ef",
       "review": "Ninja chunk-model parser and JGS1 serializer with float32-based subdivision edge ranking."
     },
     {
@@ -921,7 +914,7 @@
     },
     {
       "path": "decompile/tools/street_prop_render_assets.py",
-      "sha256": "7d1f1c1d3337b4c5771e1cf48fff202d4e04a6a3ca45a1e2c0fcadd0ad022aae",
+      "sha256": "c0c4ae43f4fd405ed304bd31e441ecdf7a1d9aacc8b0b1b3a4e4507f9bce4a43",
       "review": "Adds source-selected knockable meshes to city rendering banks."
     },
     {
@@ -981,9 +974,8 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "0cdfd00a25a9ff81166916b48dc6c273631c5af769617e69106905275328b89b",
-      "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper.",
-      "bytes": 10864
+      "sha256": "bbbadf0d94549d0f7afc909012eb0845ae4afbc9814ed946c269fcb81aa2faf4",
+      "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper."
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -992,7 +984,7 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "47314e472b0da4ffe5bd62f236b0e62628178233ec2a11d51edb8f609c93818a",
+      "sha256": "8c35da037725ab2db09486578c65889d371d50f579c85c8e41cefa5100ffd5f7",
       "review": "Runtime audio mixing and streaming code. Diagnostic builds measure music peaks and count nonzero frames."
     },
     {
@@ -1027,13 +1019,12 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "2e82c71fc5dd378b127c9d40fc923878530d93d7ff36e6a580890cb02d36ad79",
-      "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration.",
-      "bytes": 24643
+      "sha256": "a1f920bf9d3e0339795f230844ae09264fbc4c5a93e6af48f0864e040fb7d77a",
+      "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration."
     },
     {
       "path": "psp/src/gfx.h",
-      "sha256": "e94b8d5dbdee6eef2aa35477469d15030ae2842ba15f978adef72a58170fbe33",
+      "sha256": "f7508a7342d4c68936f6b540b360e5df44b3097fa1ca2e3bf1e6e171da540cfb",
       "review": "Graphics API, including title-only smoothing setup and tile boundaries."
     },
     {
@@ -1048,9 +1039,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "a6fa93286a02029450df2258d8c3b1b3e60378b4aa6ee1744c9b79642e8a2964",
-      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data.",
-      "bytes": 610194
+      "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84",
+      "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
       "path": "psp/src/me_handoff.h",
@@ -1089,51 +1079,43 @@
     },
     {
       "path": "psp/src/shadow_city_mesh.inc",
-      "bytes": 3193,
       "review": "Loads and validates the three prepared per-model city shadow tiers and applies the No. 540 fence correction before rendering.",
       "sha256": "b409cc377ac6dd0ec07b89848c3bdafb0ba12dd38eb30f69b2c54b4b1dda0bf6"
     },
     {
       "path": "psp/src/shadow_receiver_depth.h",
-      "bytes": 3112,
       "review": "Checks conservative receiver depth and projected range bounds before omitting a closed city volume.",
       "sha256": "86aba97e8534127e4ecadca74350f2767bdd451f3f39445d0c514afa460e48fa"
     },
     {
       "path": "psp/src/shadow_wall_faces.inc",
       "review": "Identifies affected draw batches, triangle ranges and caster placements. All vertex positions and shading are read or computed from the installed game data.",
-      "bytes": 1483,
       "sha256": "3fdfe37d107e62b9ed6ee80579c302e818f93df57a116ded6949da0f8f4f7dfc"
     },
     {
       "path": "psp/src/shadow_wall_sections.c",
       "review": "Computes convex shadowed regions and signed placement winding from installed geometry at level load.",
-      "bytes": 25690,
       "sha256": "5ed1d20b8f63380ddb9806245a7a48fb77b693fe9dae20a53f8d2f8e9e29530f"
     },
     {
       "path": "psp/src/shadow_wall_sections.h",
       "review": "Declares the runtime receiver partition and signed winding records.",
-      "bytes": 1460,
       "sha256": "f1537799f27e474c94955cd9479031011b2f1881552df531b6ac2f9e467ab6ac"
     },
     {
       "path": "psp/src/shadow_wall_stage.c",
       "review": "Binds affected receiver faces, gates draws by the active stage and caster visibility, and replays their computed winding using the city depth geometry.",
-      "bytes": 16069,
       "sha256": "063ebf0f84d82e0ddcf18c7483eb0d2761aaba96fda219286e952f7afbd478e3"
     },
     {
       "path": "psp/src/shadow_wall_stage.h",
       "review": "Declares the stage receiver load, frame binding and release interfaces.",
-      "bytes": 348,
       "sha256": "b2ad44bd6ddca61530eec3cc939b6418bfea2edc190f05afa983b8988103ac42"
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "676e11336cecbb72d14b832536b6b47bd92e33980c281833265277b12e1dd238",
-      "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload.",
-      "bytes": 148372
+      "sha256": "664e3a617587b77a5175da8e06527af3d75338fb7cc9a715b6fb0231ec34fc2b",
+      "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
     {
       "path": "psp/src/stage_parked_shadows.inc",
@@ -1143,8 +1125,7 @@
     {
       "path": "psp/src/stage_sign_offset_data.inc",
       "sha256": "3a280b6e76dda14ed4202234cae7f35b51c7cc678e8a3c61353ab22f30f1aaca",
-      "review": "Five city geometry fingerprints identify 1,594 certified surface records, including 1,073 in Benten. Each record locates an existing quad and its shared storage, material flags and optional layer offset.",
-      "bytes": 40732
+      "review": "Five city geometry fingerprints identify 1,594 certified surface records, including 1,073 in Benten. Each record locates an existing quad and its shared storage, material flags and optional layer offset."
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -1173,7 +1154,6 @@
     },
     {
       "path": "psp/tests/actor_render.c",
-      "bytes": 18776,
       "sha256": "7514c31ece13fa203d6d035bda7d4db8653d7f577b2c44ac80c3a23f48f5b749",
       "review": "Host regression comparing actor transform output and graphics command state."
     },
@@ -1184,7 +1164,7 @@
     },
     {
       "path": "psp/tests/audio_me_transport_test.inc",
-      "sha256": "9b55ec51efeb74347a96ba93e83b5523c9909544c26011b75c953a7dab1be185",
+      "sha256": "cd3bf51d088d32b42268d3be9d5ee1c32eb90b15a7267f37628d9a29251e0d31",
       "review": "Deterministic host transport executing the real mixer worker with an interleaving hook before reply publication; tests memory ownership and commits, not ME hardware or timing."
     },
     {
@@ -1214,30 +1194,27 @@
     },
     {
       "path": "psp/tests/char_storage_pages.c",
-      "bytes": 2866,
       "sha256": "6b5b3ba9f37b3d659d8582dd00d9a6b85f05dce4a3345949106d69b1cc962049",
       "review": "Synthetic model-bank allocation test generated from counters and byte patterns. Exercises batch boundaries and selected model rows under fragmented memory."
     },
     {
       "path": "psp/tests/city_blend_modes.c",
-      "bytes": 2350,
       "sha256": "cfe783a50875d6367f1bbe546306809d2530f9f47f0c4ee96a8517220f0f85ad",
       "review": "Host regression checking blend factors for the prepared city geometry, with no embedded mesh or texture data."
     },
     {
       "path": "psp/tests/city_chain_ge.c",
-      "bytes": 8331,
       "sha256": "03393e881c6badf9f52b231c13e8c76439898a160cca08b120b10d4ad671ef73",
       "review": "Host regression decoding batched city graphics commands."
     },
     {
       "path": "psp/tests/citytags_offset.c",
-      "sha256": "97eef5bfd2fc67dbca316451a47c6a236191021eda1d22d11243fb5e030bcfbb",
+      "sha256": "86ec2c9bcf594809ade5dd16ce87bab8576dbca58faea16fa683e3e705fd96a7",
       "review": "Actual external Shibuya stage/graffiti-bank regression harness: load-time bus and bridge-poster paint separation, preserved paint-to-poster and layer gaps, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
     },
     {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
-      "sha256": "618a27b9abeb7f81a64feb85caaae7c3a837a354c1c67c1e694bf5e9ec9c269e",
+      "sha256": "81d106c3cbb902f61a653d0568c862900e7952421234861830cf9e1d2dccdbad",
       "review": "Host enemy-audio selection, cache, failure and lifetime assertions; loads supplied prepared tables at runtime instead of embedding game data."
     },
     {
@@ -1248,8 +1225,7 @@
     {
       "path": "psp/tests/fps_summary.c",
       "sha256": "105caafd6414be1f2638f119d538b551ee16f3929d3a2d686ec033f321cb974b",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 14931
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/gameplay_audio_preload_sanitize.c",
@@ -1263,13 +1239,11 @@
     },
     {
       "path": "psp/tests/graffiti_render.c",
-      "bytes": 17995,
       "sha256": "1423db575d48b1f1c948c4fa10dcb6f2770a2a27a7c42ec497fa84faeb7aeee6",
       "review": "Host regression exercising graffiti rendering with prepared wall data."
     },
     {
       "path": "psp/tests/grind_components.c",
-      "bytes": 8265,
       "sha256": "ae18020a7a41d04f7667fd5fe8e13160e8b4c6ceaeb3ae2dcf9588cd790e0a81",
       "review": "Host regression exercising prepared Grind street objects and animation clocks."
     },
@@ -1281,8 +1255,7 @@
     {
       "path": "psp/tests/level_shadow_gpu.c",
       "sha256": "4cdc8b25c00768f9e37107c3a3cacaceadad44dafdc927dc5cdc7a38ade174e5",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 10457
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/level_shadow_reference.inc",
@@ -1292,12 +1265,10 @@
     {
       "path": "psp/tests/level_shadows.c",
       "sha256": "f8151882f5063560572a266b915066b000eec1be002e634406c041eb08843bee",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 51323
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/list2d_loader.c",
-      "bytes": 5903,
       "sha256": "d24cdecdb4c0003f1504cd85f128bc5c4e4ef8110ea896bf38f6dd2b563721bb",
       "review": "Host checks for 2D sprite decoding, draw orientation and texture state."
     },
@@ -1308,7 +1279,7 @@
     },
     {
       "path": "psp/tests/message_async_sanitize.c",
-      "sha256": "674d2684ff31c58c6a2f819f4101156229ec39c5b0a205ed60ed860d69d0f5a4",
+      "sha256": "79063e5bc5b3ed33b0943d9ea689adfd8f34082e8a7e6d1c5cf92b83267e9a85",
       "review": "Synthetic ADX worker/cancellation/ownership tests with authored unity-gain lookup values; no game payload."
     },
     {
@@ -1318,13 +1289,11 @@
     },
     {
       "path": "psp/tests/model_blend_layers.c",
-      "bytes": 2346,
       "sha256": "abd9979875bfd46e28fcfe5c167622421e981075068e7667ca9e6f5e17d748e4",
       "review": "Host regression checking source-derived opaque and emissive draw state for prepared actor and train models."
     },
     {
       "path": "psp/tests/model_texture_wrap.c",
-      "bytes": 3554,
       "sha256": "9440b14e311e7cd8bbf270c183e4b24c6dda17b0b236fdaf2dddfe204b296a12",
       "review": "Host regression checking sampler axes selected on locally prepared character and traffic models."
     },
@@ -1340,24 +1309,21 @@
     },
     {
       "path": "psp/tests/pause_map_progress.c",
-      "sha256": "63ac7993d2f0321f5d9501571623981080339970a0e280d52f54f321050bbc2f",
+      "sha256": "c91b72e44523297ccbf44817ed760a076985b548b65d9e2a90c8f40fefef71dc",
       "review": "Synthetic source-only pause-map progression harness with inert rendering storage; exercises production selection and objective visibility."
     },
     {
       "path": "psp/tests/pedestrian_queue.c",
-      "bytes": 17519,
       "sha256": "f9d04b05d068ea36e3bd914797616911572577e5e4f4b9bc6adb50dc5bb21cae",
       "review": "Media Engine scheduler regression for cooperative jobs and cache publication."
     },
     {
       "path": "psp/tests/pedestrian_render.c",
-      "bytes": 12417,
       "sha256": "953baea393d8070bd4631097a22ff65545ac1cdd212e083df02773cc1a324642",
       "review": "Host regression comparing pedestrian transforms, textures and graphics commands."
     },
     {
       "path": "psp/tests/placed_object_wrap.c",
-      "bytes": 3202,
       "sha256": "578aa1b6909ef1c6130e58330006ed34c388dc1c51b9c8ec48237f72f386d4b6",
       "review": "Host regression checking texture addressing and blend state in direct and batched object draws."
     },
@@ -1388,7 +1354,7 @@
     },
     {
       "path": "psp/tests/portable_assets_psp_bridge.c",
-      "sha256": "e717dfeedfb0e06a7f8f7fe385b75daf46b5639252a09348db48794a53bcb7cc",
+      "sha256": "c890fa9163b9423f9a180bf3a38f026a354fb7068f2a0a37d3510fb5ab133f2b",
       "review": "PSP-path and system-call bridge for portable asset loader tests."
     },
     {
@@ -1468,7 +1434,7 @@
     },
     {
       "path": "psp/tests/shadow_capture_reference.inc",
-      "sha256": "41b4c96b16cd836f65cb2fb671e4dc48fc3a02b463fc4a27bf40a70c94ed9ff9",
+      "sha256": "373b1092bb88884e720435b143c5643840f6dd088ee32f48cc16d11faab4c31b",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1478,7 +1444,6 @@
     },
     {
       "path": "psp/tests/shadow_clip.c",
-      "bytes": 4641,
       "review": "Compares perspective shadow clip codes, clipping output and geometry work against the full reference equations.",
       "sha256": "0db0fd3680e7e3d8b4f0320e9961a16ce99ee67d932e6855ce9ca177f46056c5"
     },
@@ -1494,49 +1459,41 @@
     },
     {
       "path": "psp/tests/skate_trail_sampler.c",
-      "bytes": 1653,
       "sha256": "3a91d7d5b9a210e865999609ae5398d6a3304df9313dbb0efd3fe0b05c27df33",
       "review": "Host regression checking clamped trail tile selection and UV range using constructed textures."
     },
     {
       "path": "psp/tests/sky_render.c",
-      "bytes": 8457,
       "sha256": "bd454ba0bc70e6df481f76c1d714f39f2e1b3116931dbc9b38591dfef8890d22",
       "review": "Regression comparing Media Engine sky geometry with CPU reference rendering."
     },
     {
       "path": "psp/tests/sky_transport.c",
-      "bytes": 6980,
       "sha256": "770da044368674114260775f3bdccdc355085f4346df28cbcceac9be3e4c5206",
       "review": "Regression for sky job publication, deadlines and output ownership."
     },
     {
       "path": "psp/tests/spray_bubble_binding.c",
-      "bytes": 2426,
       "sha256": "31a5d5cdc8992677357f64e8c8fe0e2f279595b1d5582f1ab67913f4610fd2a3",
       "review": "Host draw regression checks the graffiti bubble against user-prepared mesh and texture sizes. Includes no original artwork."
     },
     {
       "path": "psp/tests/stage_city_plan.c",
-      "bytes": 8831,
       "review": "Checks city draw-plan reuse, clipping and exact visible geometry on prepared banks.",
       "sha256": "f5ac695f84e225a43baab2c199280f1b7c4214b325a758c8edd191d14d9cd3a8"
     },
     {
       "path": "psp/tests/stage_city_sampler.c",
-      "bytes": 8948,
       "sha256": "aba530879f6e993b03e333a3191d8a046b830f4cd434950229065ff9ae7a57c9",
       "review": "Host regression checking per-city sampler state across all batches using local prepared banks."
     },
     {
       "path": "psp/tests/stage_screen_cached.c",
-      "bytes": 3632,
       "sha256": "b251866b81a3ad555111d92eb5e8f27807bd5670c87f91c1ccaa20227af2db8f",
       "review": "Host regression checking city rendering using cached graphics commands."
     },
     {
       "path": "psp/tests/stage_shelter_uv.c",
-      "bytes": 5629,
       "sha256": "b53d5c77f893a03dbac0f09016d0c7183e1cb9ca18258d5c20ecd16a7a91907c",
       "review": "Host regression verifies the shelter roof on locally prepared geometry and its mipmaps. Contains no texture or model data."
     },
@@ -1578,8 +1535,7 @@
     {
       "path": "psp/tests/test_asset_formats.py",
       "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d",
-      "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail.",
-      "bytes": 15805
+      "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail."
     },
     {
       "path": "psp/tests/test_benten_overhangs.py",
@@ -1588,13 +1544,12 @@
     },
     {
       "path": "psp/tests/test_city_material_order.py",
-      "bytes": 836,
       "sha256": "1670101abba56b795cb83cb947e9c12f19451b84dbce49457fc2cc1f44341497",
       "review": "Test driver for ordered material, blend, and palette state in all five cities."
     },
     {
       "path": "psp/tests/test_citytags_offset.py",
-      "sha256": "4f7c13410382cdfc1f15f1bf1ce24c554fa0a5e5b4c4fb4a19074c0661a7c0b0",
+      "sha256": "91d6af1d51a771d0f0fc175c3d51355b1a7ab2110b61e7cbb318aa0114a4309f",
       "review": "Builds and runs bus/poster-paint host regression with ASan/UBSan against user-prepared stage and graffiti banks."
     },
     {
@@ -1604,7 +1559,6 @@
     },
     {
       "path": "psp/tests/test_effect_dash_history.py",
-      "bytes": 4182,
       "sha256": "e426c69e11b4a083b6810ee8489510cdde756cf00880e94d565c25b335192adb",
       "review": "Host regression driver for game effect geometry and trail sampling."
     },
@@ -1631,14 +1585,12 @@
     {
       "path": "psp/tests/test_grind_view_trials.py",
       "sha256": "f985bc58006a938eb54c2fd98df6680768ae03f74ed94aea1598b12c9d60ca4f",
-      "bytes": 17823,
       "review": "Checks the Grind Square diagnostic switches and paired camera trials."
     },
     {
       "path": "psp/tests/test_level_shadows.py",
       "sha256": "9294f0ea3da29c1368002caaf8ee92adb0de94d75056367fad8cfddb0b09c72c",
-      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload.",
-      "bytes": 26411
+      "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
       "path": "psp/tests/test_me_handoff.py",
@@ -1667,12 +1619,11 @@
     },
     {
       "path": "psp/tests/test_pause_map.py",
-      "sha256": "90ca600506b3c395ecbec9df2dd82daf0928696c43606652f5cb83f4e730085f",
+      "sha256": "71eea5cb354d5e31c4dd2c6cab5a5da1269c0cf7befd35ac4321be9b8050828f",
       "review": "Sanitizer-backed host tests for cleared sections, local-map re-entry, retry, and objective filtering in multi-section missions."
     },
     {
       "path": "psp/tests/test_pedestrian_me.py",
-      "bytes": 4840,
       "sha256": "35589843234d3c89276800475e0e944d945f9d99def8e1e780eb3222bd088dd1",
       "review": "Host regression driver for model textures, pedestrians and Media Engine rendering."
     },
@@ -1693,7 +1644,7 @@
     },
     {
       "path": "psp/tests/test_portable_assets.py",
-      "sha256": "c89d615fd26fdc38b311b2d3f76f874e3e9c6714e2fd7106f2e55fcee35dac6f",
+      "sha256": "b221ca5bfc7bea317b9b48fe9287ea07d62957bac30d216ec6ad51c0dbcd849b",
       "review": "Tests portable asset validation, startup, path routing, external saves, metadata preservation, and firmware-service failures or missing hash outputs."
     },
     {
@@ -1703,9 +1654,8 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "579075ac87f5525d86855a57dfd27807cdd0c5a64d10e93197a2f15daa4f86cd",
-      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload.",
-      "bytes": 33845
+      "sha256": "109cf2953e54bc73e4e9438b52856332f5f528236fd3ac05bc06fee013d20d88",
+      "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -1725,7 +1675,6 @@
     {
       "path": "psp/tests/test_shadow_wall_sections.py",
       "review": "Checks wall partitions and signed winding using host-generated fixture geometry.",
-      "bytes": 12092,
       "sha256": "a55135aa66f7e3cf586f944ef00fee629dfd3ccebef652fd8b432204d94f557e"
     },
     {
@@ -1760,7 +1709,7 @@
     },
     {
       "path": "psp/tests/test_traffic_preload.py",
-      "sha256": "8bab04efd6b4fcf83ab03c3461219d33833839f0747740494f7a7bff67e00d11",
+      "sha256": "fc7acb81d40a1862737acaa57522e753a185efcdc0d79f49e080c559751fb574",
       "review": "Tests traffic resource preparation with synthetic failures and retries while checking level callbacks."
     },
     {
@@ -1770,7 +1719,6 @@
     },
     {
       "path": "psp/tests/title_logo_render.c",
-      "bytes": 6817,
       "sha256": "318cff8552a80e0b4b9d081e40ff0699671431d3975a7aeec2ddb43f344575a4",
       "review": "Title drawing and coverage regression exercising locally prepared logo geometry."
     },
@@ -1791,7 +1739,7 @@
     },
     {
       "path": "psp/tools/crashprx/Makefile",
-      "sha256": "26ea5d1151bd26890039833509a929bbd45c5f05cde64dafc36676f7d09109c2",
+      "sha256": "ed617541daa3e100e9b39b7d8f991c49b82370f199ceeb1a49a7246e9e8f6aa0",
       "review": "Build rules for the PSP crash-handler kernel module."
     },
     {
@@ -1806,7 +1754,7 @@
     },
     {
       "path": "psp/tools/crashprx/main.c",
-      "sha256": "49fdb8f8fdf8029ec73116c0ea6fb0fcee31abbcffc175602d374283aa29ab05",
+      "sha256": "89ddfabc018412cd74e66a6516347170d6632dd5f4c051f23c3daf11b0961015",
       "review": "PSP kernel exception handler and crash-report output."
     },
     {
@@ -1842,18 +1790,16 @@
     {
       "path": "tools/analyze_savings_probe.py",
       "review": "Diagnostic component removal and validation; algorithms and metadata only, no game payload.",
-      "bytes": 32802,
       "sha256": "a4b4ad6e4989f8baa415c2f5722c6d475081f8f25e08b8321cfa29fe13b06c40"
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "abc25729a0894d5ec1bdeb47e7efc05a45e553370e8143e4b2e5393d0c3bf3c9",
-      "review": "Asset preparation, source export, build, packaging, and validation instructions.",
-      "bytes": 35115
+      "sha256": "5ffd06126a1112e5e3f105fd80bc8959a1d50fbeeb6690098f30e00b55cd1722",
+      "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "c92d155cf5ea1f009c84a1509d4a666a62263989c46b7368ae2f56096b79bd78",
+      "sha256": "456530c53abb87dd1709e7f5f5618cec3bb73dcdfff5d6222ac356c50e57586c",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1863,21 +1809,18 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "f9d716439388e0037cb3c2d67ae56299d1269f1deeff96528a3db853ee7cf8a8",
-      "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy.",
-      "bytes": 355461
+      "sha256": "4087f37fcd984ee20a64bbb5c91e752483b0a33a3f85581bd22b58aeafaf440e",
+      "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
       "review": "All-level original agent-car placement audit and bounded runtime preparation. No converted game payload.",
-      "bytes": 7745,
       "sha256": "6d2ca06b34c7b92a320b138db4938e3961257cb499bb013193272aa47bd04239"
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "32ab31e96956364a00a78a52860b4aaeb8a1ba77e202624e9b8be7e064bdb537",
-      "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries.",
-      "bytes": 18787
+      "sha256": "60265e44a82e974f1f090f579a4ed57b6256bfde891c502b923d20e6384a46b1",
+      "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries."
     },
     {
       "path": "tools/portable/browser/README.md",
@@ -1901,7 +1844,7 @@
     },
     {
       "path": "tools/portable/browser/filesystem.js",
-      "sha256": "780231135648f5618cdb50f4678527e9f5a09816c47c631e13cd3d42c10f3e47",
+      "sha256": "868e2aad66761d69d2c322fd210e3584d0263b7edd7869075c15486eade29cc1",
       "review": "Browser filesystem adapter for the selected release directory, with scoped reads, writes, and handle management."
     },
     {
@@ -1932,8 +1875,7 @@
     {
       "path": "tools/portable/browser/prepare.c",
       "sha256": "878f5c3b9f8571512dc83cbec953b98c3931d440091698bb494944aec7c286d2",
-      "review": "Browser conversion entry points with recipe validation, completion ordering, optional warning generation, and error cleanup.",
-      "bytes": 9574
+      "review": "Browser conversion entry points with recipe validation, completion ordering, optional warning generation, and error cleanup."
     },
     {
       "path": "tools/portable/browser/prepare.html",
@@ -1962,7 +1904,7 @@
     },
     {
       "path": "tools/portable/browser/test_filesystem.mjs",
-      "sha256": "513d87762fb9bb663a829bef552fb9b128be3abc75d38a9258e18da2d4157ba3",
+      "sha256": "fb6f764736467cacc3f320ba3cf78af81d904de9ba76333b5daea33eb9ab1ecc",
       "review": "Browser tests for filesystem operations, errors, handle lifetimes, and cancellation."
     },
     {
@@ -2012,7 +1954,7 @@
     },
     {
       "path": "tools/portable/build_device_setup.py",
-      "sha256": "b1cd6dc70aa52b8d03bba75620632333c43021b0a581626b0d9569d84ed224d1",
+      "sha256": "67197b6fe1a63d3791481079d0945a01f8ce847d2f5470ffda2a20450e0384e0",
       "review": "Builds the temporary converter with explicit module exports and packages the game in DATA.PSP; no disc data."
     },
     {
@@ -2027,7 +1969,7 @@
     },
     {
       "path": "tools/portable/bundle.py",
-      "sha256": "88a3f363cc3bb15bfdae9b20898f931990ed4e57678370945cfcdf14a47864ac",
+      "sha256": "4c2d7f3caf79ce32631fbfa58ed1f08d017069cdbd8dd71fa05522d4a7724fe3",
       "review": "Packages and validates the game, helper modules, recipe, and notices in the setup bundle."
     },
     {
@@ -2058,7 +2000,6 @@
     {
       "path": "tools/portable/deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "bytes": 16210,
       "sha256": "50dd614cfec6d31054a6918b7da250fad14b3cb1b555a07abef79d70c58c896c"
     },
     {
@@ -2094,68 +2035,57 @@
     {
       "path": "tools/portable/grind_city.txt",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 2677,
       "sha256": "c92622088be360e87740dcdd91700f55fee890593adb4bc370d90d2206870393"
     },
     {
       "path": "tools/portable/grind_far_atlas.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 4416,
       "sha256": "53e440073f7546e21997c142e97a781be85374811b97e2057edf95d68b3c325c"
     },
     {
       "path": "tools/portable/grind_far_surfaces.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 18257,
       "sha256": "e0ea67659b62d2e0598f115ab821600da87bc403cde8f62173418cd269f1cb16"
     },
     {
       "path": "tools/portable/grind_lighting.txt",
       "review": "Documents stationary Grind Square lighting conversion, source equation, validation scope, and runtime cost; no original mesh or texture payload.",
-      "sha256": "214896f3b1bd45218794b07fb2b7a3302e98bb077a507e77a4244cf5fa9e1e9f",
-      "bytes": 4484
+      "sha256": "214896f3b1bd45218794b07fb2b7a3302e98bb077a507e77a4244cf5fa9e1e9f"
     },
     {
       "path": "tools/portable/grind_opaque_materials.py",
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
-      "bytes": 5740,
       "sha256": "75f347465c4caabdda22597c13cdc039b8589706e2ba0ee587b69312cae6c01d"
     },
     {
       "path": "tools/portable/grind_opaque_shells.py",
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
-      "bytes": 8679,
       "sha256": "68315a5dfa7460d670a5fff0cc957f9eac7459cd2569640508e29c3ef0561e04"
     },
     {
       "path": "tools/portable/grind_sign_atlas.py",
       "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
-      "bytes": 3191,
       "sha256": "e5b70655bb4f1bc5bc209bf44a3353a811be1e93718604ea1826e2739102e4a0"
     },
     {
       "path": "tools/portable/grind_sign_optimize.py",
       "review": "Computer-only far-sign geometry and material preparation; algorithms and synthetic checks, no original game data.",
-      "bytes": 8968,
       "sha256": "9af341c916190318018fe4fb59e1a2d472b1eb2f43d7009dc639535476e1fc72"
     },
     {
       "path": "tools/portable/grind_signs.txt",
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
-      "bytes": 13499,
       "sha256": "8f5ba2265010ece5e42f630a45bd6a11cfb4161f46edfe35cf3cf553d457332d"
     },
     {
       "path": "tools/portable/grind_window_shading.py",
       "review": "Offline distant-window shading and synthetic regression fixtures. No embedded game assets.",
-      "bytes": 3916,
       "sha256": "5fc9c7dcf43cb9d2634d2a71a7c1d36a6dd6336b6577a05baa88b48dc9ad4ff3"
     },
     {
       "path": "tools/portable/install_plan.py",
       "sha256": "fd7693c9c72b62bca338090d0ae34e3d72e031121e6e3b83b2c3aef159fbd0fe",
-      "review": "Generates on-device conversion instructions, output identities, and coverage reports.",
-      "bytes": 12471
+      "review": "Generates on-device conversion instructions, output identities, and coverage reports."
     },
     {
       "path": "tools/portable/install_probe.c",
@@ -2169,19 +2099,18 @@
     },
     {
       "path": "tools/portable/legacy_jgc_convert.py",
-      "sha256": "1dea6943017dce4be16344129dd3a288a740207c57f76f003fd1d9f4734f3e2b",
+      "sha256": "01a3a4b62ccdac946247253c1ac4a8ed2b6e727fda706543fdbc8783821b5aa7",
       "review": "Converts character models, bone-local meshes, skeletons, and motion keys to the JGC1 format."
     },
     {
       "path": "tools/portable/legacy_ninjalib.py",
-      "sha256": "b770215b87e29ed6ab53688bd2959f7e21585774f410a4dfcf07ef21625bfbc7",
+      "sha256": "421d82bd5a340fb3357badd57ebdb0ab76a784213a80e305295c50c87c4ff406",
       "review": "Ninja chunk-model parser and JGS1 serializer with float32-based subdivision edge ranking."
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "8db84dac238a2e396b204c5bcd981040edf755b63f061e7a6921b326c21a6562",
-      "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload.",
-      "bytes": 23403
+      "sha256": "179de3f54222c0b5c49d6863ed231d313aeb82cef8b3e37aeea1860b9cf562d9",
+      "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -2196,14 +2125,12 @@
     {
       "path": "tools/portable/mission_sets.json",
       "sha256": "8635f93c5a71cca20a4899457e49dc6a905a66541d8b3393843dc1c3e8938bf9",
-      "review": "Mission-set file inventory and its structural validation metadata.",
-      "bytes": 71825
+      "review": "Mission-set file inventory and its structural validation metadata."
     },
     {
       "path": "tools/portable/model_jobs.json",
       "sha256": "4a1fe973832d283ef1e9afea90e8a20d7a09a14cc5ef8efeefdf0d33f7cddb24",
-      "review": "Model conversion jobs with source readers, parser options, and preview placement.",
-      "bytes": 685592
+      "review": "Model conversion jobs with source readers, parser options, and preview placement."
     },
     {
       "path": "tools/portable/model_lighting.py",
@@ -2213,8 +2140,7 @@
     {
       "path": "tools/portable/model_recipes.py",
       "sha256": "aeb4474b49d23e3a7848b6e1bfbe744498c5c47012ce0b2a1ea31462a7d32048",
-      "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings.",
-      "bytes": 44256
+      "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings."
     },
     {
       "path": "tools/portable/native_bank_test.py",
@@ -2228,9 +2154,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "3c3d9b03c3e3c3e21c5acec9305ca09260557026655bdecc7b582f6d8db7a911",
-      "review": "Native replay output identities, generator source fingerprints, and compatibility-review records.",
-      "bytes": 49614
+      "sha256": "7b3734fc67319e648ee32e1efa5eab8afbab465521a5c7046ff0fe85652a414f",
+      "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -2284,7 +2209,7 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "7688ea1f07905b1693b18c2ae7932facd48c1d28cd2786417e30b4917454d82d",
+      "sha256": "5e1f294706c002251c1057b5f61064d9506ccf58892cf52e808c39d4b8608e3a",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
@@ -2305,32 +2230,27 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "bytes": 5577,
       "sha256": "c812b9048badbd353798d8947ad737ee217f196b0c21df51a2ff4286eaecde08"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 20645,
       "sha256": "4c81f63370fbeb60760bc3ca8ae32ddf1434e939c342497000c569318d1c149f"
     },
     {
       "path": "tools/portable/prepare_grind_far_signs.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 12003,
       "sha256": "1a8b7853d9a8c76a96896fc134d1bd040a1c746252f9669b9fc04c02496dad5e"
     },
     {
       "path": "tools/portable/prepare_grind_signs.py",
       "review": "Computer-only sign preparation, render equivalence validation and optional prepared-cache deployment; algorithms and synthetic checks, no original game data.",
-      "bytes": 2118,
       "sha256": "a89c3ff39794ceba522fb5f56654c9cc083f4674a440e198daab3c4be5538936"
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "41c2f88c35dac7d07394f25159feade792b04a5b6b9818f1f8834972c3dd233a",
-      "review": "Hash-bound source inventory and dispositions of content-review findings.",
-      "bytes": 336423
+      "sha256": "69bbd0ec573383ef6835b319e7bb03464a6c1d30df47bdfa3b9064e0068dcf2a",
+      "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
       "path": "tools/portable/public_review.py",
@@ -2340,8 +2260,7 @@
     {
       "path": "tools/portable/raw_assets.json",
       "sha256": "a069b6ec8a5d6ea8aa36c4f71074553382cdaf382fe88bb9edf632b77c821f87",
-      "review": "Source and destination mappings for assets copied without conversion.",
-      "bytes": 37418
+      "review": "Source and destination mappings for assets copied without conversion."
     },
     {
       "path": "tools/portable/reference_sources.json",
@@ -2516,8 +2435,7 @@
     {
       "path": "tools/portable/resource_recipes.py",
       "sha256": "c14fa861fe558bbd55bb4db47c9dbaa63fb5f0128a7f058623e18f149a2ba86e",
-      "review": "Source coordinates and format selections for native resource conversion.",
-      "bytes": 1690
+      "review": "Source coordinates and format selections for native resource conversion."
     },
     {
       "path": "tools/portable/retained_data_review.json",
@@ -2531,7 +2449,7 @@
     },
     {
       "path": "tools/portable/run_install_probe.py",
-      "sha256": "6c5f03fecc0f667ed3bc85d49c5aae18d22bc1b74994379da88a634092468ac8",
+      "sha256": "d00a367603c26d8cb707137e62a89c2e6aa4bac547c660165d8b1803b768f96b",
       "review": "Runs selected native conversion jobs and checks a subsequent boot without the disc."
     },
     {
@@ -2552,8 +2470,7 @@
     {
       "path": "tools/portable/scene_recipes.py",
       "sha256": "c5508436a1603e1162f0c43ef4369e404c131948904dfa349689e93def932a2c",
-      "review": "Source locations for native scene archives, text, and staff cards.",
-      "bytes": 427
+      "review": "Source locations for native scene archives, text, and staff cards."
     },
     {
       "path": "tools/portable/sdk_screen.mjs",
@@ -2582,7 +2499,7 @@
     },
     {
       "path": "tools/portable/source_check.py",
-      "sha256": "412cfa70004799c5b847d79ebdd1d5cf5686200871a3c2209b83ef4a0ceef3b9",
+      "sha256": "4988b369ecfcc578a4a1ebf6baadc5ea3fbe5211c8441a7977a42e28e60e37e9",
       "review": "Creates and validates a source snapshot against the reviewed inventory and generated identity metadata."
     },
     {
@@ -2607,9 +2524,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "dca93ad8ab02aae0a69d270fe49e81bbba2b978777b8cbaaa9d1e46a8aa0ee5c",
-      "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities.",
-      "bytes": 555955
+      "sha256": "04cb81166c6b3644339ddd4ad5e1ac11bd986fded5e270588b9d1067900038e8",
+      "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -2688,7 +2604,7 @@
     },
     {
       "path": "tools/portable/stage_compat.py",
-      "sha256": "3d20e3765cb0ccaa5732a0b3483417776a7a2f3892c70d4833a304160fba348d",
+      "sha256": "c2fb1b061a7273b774445f7996f33bf6027abf3f92f3f575dd46af8a8ca1737e",
       "review": "Preserves the required Kogane geometry packing order."
     },
     {
@@ -2698,7 +2614,6 @@
     },
     {
       "path": "tools/portable/stage_ownership.py",
-      "bytes": 966,
       "sha256": "c29ac71e17df5cd835d0a61e0a056ab635df9164d42f3dae44fa8e40233488f8",
       "review": "Reads city placement metadata and validates the optional Grind Square building depth trailer."
     },
@@ -2724,9 +2639,8 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "692eb7818df989587007c43b50ba7e4997fef2cc35a2f569e449873014857433",
-      "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects.",
-      "bytes": 15049
+      "sha256": "bc8315cff13bb9a5cd575e682f8708391042c6e48af16afcfa6d5100dc5c0ce4",
+      "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects."
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
@@ -2736,8 +2650,7 @@
     {
       "path": "tools/portable/test_browser_entry.py",
       "sha256": "71aa03dda3635147bc8f71f4c202a92639ec7471a2443151a75669c7493cb8f4",
-      "review": "Tests browser conversion transactions, completion-marker ordering, optional warning failures and repair, cancellation, and save preservation.",
-      "bytes": 14572
+      "review": "Tests browser conversion transactions, completion-marker ordering, optional warning failures and repair, cancellation, and save preservation."
     },
     {
       "path": "tools/portable/test_bubble_convert.py",
@@ -2746,7 +2659,7 @@
     },
     {
       "path": "tools/portable/test_bundle.py",
-      "sha256": "9848eddaeec8b6cb819ea3672519dc75ba66d5b0467ed5ae1dc1dca554501bee",
+      "sha256": "72422e796b136d610f27ca344686396e7e8567d515ecf87805696e6bb514e7e1",
       "review": "Tests bundle corruption, role validation, cache repair, and streamed reading with synthetic modules."
     },
     {
@@ -2772,7 +2685,6 @@
     {
       "path": "tools/portable/test_deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "bytes": 12319,
       "sha256": "5f4e8f0d82b0d362d6273a66165d31fe350af1932c6a353a2c662fbc73d88a7c"
     },
     {
@@ -2793,8 +2705,7 @@
     {
       "path": "tools/portable/test_far_detail.py",
       "review": "Distant prop preparation, bounded geometry reduction and validation; source extraction metadata and algorithms, no game payload.",
-      "bytes": 4279,
-      "sha256": "0ff85c18c2680ffe072f6c110452090fb5ce4fce21c4332bbad4df32c66eff68"
+      "sha256": "b35e83e5f00104154c67355b0597ae29d3f868752200f768c922a7992790525a"
     },
     {
       "path": "tools/portable/test_graffiti_convert.py",
@@ -2804,7 +2715,6 @@
     {
       "path": "tools/portable/test_grind_city.py",
       "review": "Prepared Grind city windows, source material flags and synthetic coverage/mip checks; no original game data.",
-      "bytes": 7397,
       "sha256": "23da344d2ac029044cb9fd96abdb5663b47e80b3dc0bce0e926c115e78cda197"
     },
     {
@@ -2815,60 +2725,51 @@
     {
       "path": "tools/portable/test_grind_far_assets.py",
       "review": "Computer-only far geometry and texture preparation, bounded cache readers and validation; no embedded game assets.",
-      "bytes": 32981,
       "sha256": "c323f2bd574ac288d3b3d9ac23cfc928d4bf47ae4761f19a31067eb2486e6ce6"
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
-      "sha256": "a0595ade4ae6acc377d4a1164587fd843fc2790ba320f005215ff7bce5c52356",
-      "bytes": 14049
+      "sha256": "a0595ade4ae6acc377d4a1164587fd843fc2790ba320f005215ff7bce5c52356"
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
-      "bytes": 2669,
       "sha256": "5e32ed59ee0b7963c32142e252a4d99766420d07e7bcbbda9981c37f67f16f26"
     },
     {
       "path": "tools/portable/test_grind_opaque_shells.py",
       "review": "Computer-side distant building material and geometry preparation and synthetic regression fixtures. No embedded game art.",
-      "bytes": 3485,
       "sha256": "37a67071f5b7ac490fcebd73cc21df5dae6f564adabcbff253d9aa8df7f53a58"
     },
     {
       "path": "tools/portable/test_grind_prop_mips.py",
-      "bytes": 5446,
       "sha256": "330e6d0f2488daa777ac153a6ee49144ccd876531b90d3954fce68cb29651c8e",
       "review": "Checks each prepared Grind Square model mip against textures on the user-supplied Dreamcast disc."
     },
     {
       "path": "tools/portable/test_grind_sign_optimize.py",
       "review": "Computer-only far-sign geometry and material preparation; algorithms and synthetic checks, no original game data.",
-      "bytes": 3083,
       "sha256": "06ec1b9ce6600dc6ae922c930451f914501dbe953e7fab5613d83abbb0c3ebcd"
     },
     {
       "path": "tools/portable/test_grind_sign_runs.py",
       "review": "Computer-side prepared rendering optimization and validation; no embedded game assets.",
-      "bytes": 6072,
       "sha256": "f4d1d317b3168f0a87e60d53fcccec740b8b0ac0d0c886c1333cf2ae51e30f2c"
     },
     {
       "path": "tools/portable/test_grind_signs.py",
       "review": "Original Grind Square sign restoration: source selectors, bounded conversion, runtime animation and validation; no converted game payload.",
-      "bytes": 8733,
       "sha256": "e4abc6fce102533812d2895e0eadb74529780d20f53eb1e4c2c26b0f7cf98818"
     },
     {
       "path": "tools/portable/test_grind_window_shading.py",
       "review": "Offline distant-window shading and synthetic regression fixtures. No embedded game assets.",
-      "bytes": 1842,
       "sha256": "65af467047635889573f4fe7a8a4408b4934be1c0ed3ede493a177531db21325"
     },
     {
       "path": "tools/portable/test_indexed.py",
-      "sha256": "9e0144e8a5cdc3187a643c4a29ce81cf2af65e05f7a1ce420c1304a3f83bdc7b",
+      "sha256": "45be1da9e08c57786261730cbb3c214c5ed96abc6ed5d1ca4f2106581a799a5c",
       "review": "Compares native texture encoding with the pinned desktop encoder using synthetic images."
     },
     {
@@ -2903,7 +2804,7 @@
     },
     {
       "path": "tools/portable/test_model_intern.py",
-      "sha256": "eeb868a6bf824900c1e73d4811ba98af5f05f9d93c65ac0bf62c233772b7e4cc",
+      "sha256": "714a9b93e51820b744be975afb951a00d693bb93004ce026c5199715cd2a1896",
       "review": "Tests exact model interning under forced hash collisions, alignment, texture distinctions, source bounds, and transform validation."
     },
     {
@@ -2913,9 +2814,8 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "b1de86bc8ed0cec00e4c7cf2cfc7d33eaaecc62c04fe7bbe219dfc74a698d691",
-      "review": "Tests model recipe metadata and optional complete native-GDI conversion parity.",
-      "bytes": 19896
+      "sha256": "36e9dd6b48373675664ea3c22085f51fd6a39fb382fe3b063ce15ea6c50ed389",
+      "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -2944,7 +2844,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "ae84eefc7075f8b8a13973b0cbf41ed1fc75c7a93f58f8529cd1458cc931497d",
+      "sha256": "eb4ad6b758e50a2c882b83f15835f54a6d7ebb4bce3a9a1a222757ef541cdf99",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {
@@ -2954,7 +2854,7 @@
     },
     {
       "path": "tools/portable/test_native_pose_endpoints.py",
-      "sha256": "6b6fbd7920d88da835739d1ffcb3f1e333ab5eac29df720dfe1829ac8f89c6e7",
+      "sha256": "6a2f1ddd8b291171ad7c5c5ad4f6b88bf95fa4dd6b72f9b021358cb092c5360c",
       "review": "Compares endpoint-pruned native poses with the gameplay pose-tree evaluation."
     },
     {
@@ -2969,7 +2869,7 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "sha256": "73f4f64cd70bd7a4202673c7c8ab5d64e2961f6264d7778d4571216a545c03d6",
+      "sha256": "549286be679164226b6149f007dc3957fc2e0d2cd010f3433fdbc749d990d0be",
       "review": "Tests manifest identity and starter EBOOT packaging boundaries with synthetic modules and recipes."
     },
     {
@@ -2980,7 +2880,6 @@
     {
       "path": "tools/portable/test_police_benz.py",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "bytes": 6816,
       "sha256": "519a71cfbc197e6ed616ffad8dbf126073d0f54c607432e6d035171b447e9711"
     },
     {
@@ -3035,7 +2934,7 @@
     },
     {
       "path": "tools/portable/test_scratch.py",
-      "sha256": "496f2458c4073e5a928fb20e124fff8f29fa31f7ccef6d104477f8ec8a8a63ff",
+      "sha256": "30c82a4db2b996eb20df6368431fcdc7f2f5c0ddfff4865f80bf9a6e9fbf186a",
       "review": "Tests scratch streams in RAM and on disk, descriptor limits, and nested ownership."
     },
     {
@@ -3045,7 +2944,7 @@
     },
     {
       "path": "tools/portable/test_setup_launcher.py",
-      "sha256": "76c76987cef52f00cc757f5ee46767daf9031c6646b642efd8815a6f75d5a0f2",
+      "sha256": "8289b9e3e56035e9225687f1d3de470c1221eb895274bf6308fdc8c5cedfbf2d",
       "review": "Synthetic converter module lifecycle tests covering worker fences, callback cleanup, heap release, failures and cancellation."
     },
     {
@@ -3065,30 +2964,28 @@
     },
     {
       "path": "tools/portable/test_source_check.py",
-      "sha256": "1d5f0edc980fbea14db03ed3e8d9f3f95911a57e4de83bca2dda0d7221bfc56c",
+      "sha256": "87a96f6eb94ea655d7d589dfdd8096ba64f9a7ac243ecf59d8fc00dc6f4237fc",
       "review": "Tests reviewed source snapshots, generated identity validation, symlink rejection, and exclusion of history and build outputs."
     },
     {
       "path": "tools/portable/test_stage_convert.py",
       "sha256": "7d55cfbe3d3eda08dac6d132d63b832d078b86957269d739cfb2de8f70900284",
-      "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons.",
-      "bytes": 12430
+      "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons."
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "sha256": "01d5e1e72ce9a3212276c59229aea17cb8337fc127566a0971ae6b5775e09b31",
+      "sha256": "114b8f4af218319211b47388bdad8f1427f1f57a3e95dc9aee257f40e8ce0010",
       "review": "Tests derived stage sidecars, with optional converted JGS fixtures."
     },
     {
       "path": "tools/portable/test_stage_failure.py",
-      "sha256": "c453d5fd0f162d22ff8bb4b93a9fcf7cd762a1686fb3f9ce52b55506c646e372",
+      "sha256": "882d6dc97cad81c035c3e9c7bc19cadca8889642222e4648c983cdc44437b007",
       "review": "Tests preservation of the first city-conversion failure context."
     },
     {
       "path": "tools/portable/test_stage_mips.py",
       "sha256": "7fcb42cab0403d3d86ad907e5b808aaccc64e442c73165664364537870d87907",
-      "review": "Tests source mipmap selection and session source fingerprints.",
-      "bytes": 16709
+      "review": "Tests source mipmap selection and session source fingerprints."
     },
     {
       "path": "tools/portable/test_stage_pack.py",
@@ -3127,7 +3024,7 @@
     },
     {
       "path": "tools/portable/test_startup_module.py",
-      "sha256": "bd7860f7c932d28795a24f3a13a7c3c0eeafbead0817743d1b16b09ce0e6f588",
+      "sha256": "9cf2c0cb7101b87f9599d64f13083c343a528a33d164c83bbc1ead0469d1e5ce",
       "review": "Synthetic host tests for pre-libc startup selection, converter integrity and module failure cleanup; no original asset data."
     },
     {
@@ -3142,12 +3039,12 @@
     },
     {
       "path": "tools/portable/test_tables_cached.py",
-      "sha256": "3964b22e180b680d881fabf8adfe0a56114660971d786d9a37424fc5dc8b9470",
+      "sha256": "bc124132bdf94d01990e3d165f491c29ad3140ee615d72da00e524a323e990eb",
       "review": "Checks table bindings against generated geometry fixtures and their catalog identities."
     },
     {
       "path": "tools/portable/test_texture_binding.py",
-      "sha256": "fcb4356b6092bf63d3cdbd54de03c62b3bf6ea01578e1d24999dc6c5fdd2d52e",
+      "sha256": "4fb730e3ab5a8131243e24624a5fed6316f6820c85e275f61fbe79e3274d05f8",
       "review": "Tests source-backed converter texture bindings with synthetic fixtures."
     },
     {
@@ -3157,7 +3054,7 @@
     },
     {
       "path": "tools/portable/test_texture_pipeline.py",
-      "sha256": "c5aaee7305f75f3d63b7673dd465153f9670151cfb7b8ff5d833874d3fa5fcef",
+      "sha256": "e1a7e7188025fefdfc680addf2d1dcdd8d8c405e5ec933c660209d456d0faee9",
       "review": "Tests asynchronous texture conversion, fallback, ownership, and output ordering."
     },
     {
@@ -3172,7 +3069,7 @@
     },
     {
       "path": "tools/portable/tests/test_native_disc.py",
-      "sha256": "84203c1c1536288a10e5d028aad8f6e83fcf37dd0de6cd9bf728bb189f111c10",
+      "sha256": "71f99ebc2b3ac3ee8988f37ffb445698af92ca97ed63042dd133df6a8dda7474",
       "review": "Tests native disc readers with synthetic sectors and optional source-disc comparisons."
     },
     {
@@ -3193,14 +3090,12 @@
     {
       "path": "tools/portable/world_recipes.py",
       "sha256": "147823cb6611737ae37cc56a6b7ad716abbf40e20dd848494c74564b5d709d6c",
-      "review": "Native world-conversion recipes with source coordinates and file identities.",
-      "bytes": 6550
+      "review": "Native world-conversion recipes with source coordinates and file identities."
     },
     {
       "path": "tools/portable/world_test.py",
       "sha256": "0a38a958fd27e8b698f3a97434751c157285065073788b160bc62989bb7354cf",
-      "review": "Tests native world serialization bounds and optional disc-backed parity.",
-      "bytes": 16768
+      "review": "Tests native world serialization bounds and optional disc-backed parity."
     },
     {
       "path": "psp/tests/test_enemy_vehicle_detail.py",
@@ -3254,7 +3149,7 @@
     },
     {
       "path": "psp/tests/movie_graffiti.c",
-      "sha256": "65d5c2e34b69e2a2bdbc4f8ddef26fc778d5e1afd9572a39dd44747a4be92e16",
+      "sha256": "29d9e395ffb2d2c20d500dcc3f6d6294f921b88133d06571317474af4150b9f4",
       "review": "Regression coverage for garage graffiti and its release packaging."
     },
     {
@@ -3326,6 +3221,851 @@
       "path": "psp/tools/jpegprx/main.c",
       "sha256": "38673142cbca9396d47876c6b85b11a3b284442ae509cb1a1f86bea27b124612",
       "review": "Build or implementation of the on-demand graffiti JPEG importer."
+    },
+    {
+      "path": "psp/tests/audio_me_retry.c",
+      "sha256": "cd73c7b9f1205544f893984b789e2eb532324e53c5ba1c996b89111088ef32a1",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/audio_stream_ring.c",
+      "sha256": "88056214cd154faacb4bb67dad8435d193244075b2c5478a84e805d01a01b87c",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/stage_material_order.c",
+      "sha256": "9fd06ed3c400688be4934b65d609351864d1b52c4cfc34c85b6a8d1b18600dcc",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/stream_loop.c",
+      "sha256": "893e1b90a987c9c20cbd0dc69fcc03555439524695800e27c58861481746badc",
+      "review": "Disc-backed ADX loop and resume parity for the CPU and Media Engine."
+    },
+    {
+      "path": "psp/tests/test_city_mesh_reduce.py",
+      "sha256": "022d1b5c71196cf589eb05a83fc6db34f3e8c22c430d920c51a2cf632d76fcb6",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_menu_handoffs.py",
+      "sha256": "96cdd3bdd1a014743d7ea3a0d83478673da2aed493cf642d99e83ceb44280d95",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_music_stream_loops.py",
+      "sha256": "79ade954f6312ae199266f56a3611c9ca53fb517852d55c867340a7696dcb6b7",
+      "review": "Disc-backed ADX loop and resume parity for the CPU and Media Engine."
+    },
+    {
+      "path": "psp/tests/test_native_mesh.py",
+      "sha256": "a8c88005fc1c32de734d7d29393102f3f203efa8b4d337aa4d46600e5d77a032",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_runtime_optimizations.py",
+      "sha256": "a5e9bb16a3e3b8ae095f663cb4c0c29ffb1aa507f00986458df0d911900cdac9",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/tests/test_water_mesh.py",
+      "sha256": "08daa97d049ac34cc5a5dd14cba35996c6085c286a9b2027781c78afe35a5b49",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "c221a5219d64900701ff35ad6ec92b000dd76203ef9f315ba28004eb6e26a19a",
+      "review": "Release archive exclusion for private local audit output."
+    },
+    {
+      "path": "decompile/tools/city_mesh_audit.py",
+      "sha256": "8a84cbef943d687014b6a73b61469c74563493cf5e88445b2434f3c37678ae21",
+      "review": "Port city mesh audit tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "decompile/tools/graffiti_backing_review.json",
+      "sha256": "59c4515ef9a144a5414e767916a8907e55891a08ad2f36b03ef6e9d122927a37",
+      "review": "Measured PSP polygon clearance and adjudicated overlap candidates; batch selectors and corrections only."
+    },
+    {
+      "path": "decompile/tools/native_mesh_reference.py",
+      "sha256": "d3cd73ab2c9db13656d00be96a80741bc70b7816a29443bb14a94bad67c0a192",
+      "review": "Port native mesh reference tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "decompile/tools/stage_surface_depth_assets.py",
+      "sha256": "de075ec169b531d3e1b46c7eef35144ef73eacad12b940d8816ae1da4f68b818",
+      "review": "Port stage surface depth assets tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "psp/tests/actor_transport.c",
+      "sha256": "d8c95f1cfdf10e827be39f42c76091ce60e8977ca35d78f6e7a436a92b048b22",
+      "review": "Host regression or reference implementation for actor transport. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/arrow_center.c",
+      "sha256": "a8d3faeb9d95240c61b05bd933225006357e11968b0e463430e40e9625b71f9c",
+      "review": "Host regression or reference implementation for arrow center. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/arrow_early.c",
+      "sha256": "6d182e559e196709aed19ab018c89848a4c223cd3b99b151c43c235acaa83521",
+      "review": "Host regression or reference implementation for arrow early. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/arrow_early_ge.c",
+      "sha256": "5f0c281da70aa0969641d753b8de581f81db0ea771cb63752ac0699659d295f7",
+      "review": "Host regression or reference implementation for arrow early ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/audio_decode_wait.c",
+      "sha256": "3583eba68aa2457fce7a138a8020aebf48870bd80b6209faed1d1ab71b6d34c4",
+      "review": "Host regression or reference implementation for audio decode wait. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_hunt.c",
+      "sha256": "977522f4c7e04a97942f98097f3f93413fb21d5c6dfe541daa3ae793b701de8d",
+      "review": "Host regression or reference implementation for city hunt. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_hunt_runtime.c",
+      "sha256": "5e9ac1acd19f827dc70f89a1788cfb93d4e9df066f42bc4c6422421a7b22ce16",
+      "review": "Host regression or reference implementation for city hunt runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_hypotheses_runtime.c",
+      "sha256": "24f086fcee8a73cd367be154889cd612dda940044393e608e81f629f42e2e124",
+      "review": "Host regression or reference implementation for city hypotheses runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_mesh_ge_probe.c",
+      "sha256": "e10ce142fd6232aef9aa3c4064eae34e25e37b8920d5ec68e070c7953b0c29ef",
+      "review": "Host regression or reference implementation for city mesh ge probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_motion_ge.c",
+      "sha256": "529ae45ef8856d08a9afcf51a89951aeeff42aff345529bf0980bfcb3c1e1b96",
+      "review": "Host regression or reference implementation for city motion ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_partial_cache_probe.c",
+      "sha256": "05c28503dcd9c29552130e47ce9adf952089b18a75312435b0aa733243b055e4",
+      "review": "Host regression or reference implementation for city partial cache probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_plan_cache.c",
+      "sha256": "911ecea6cbd6db03013c326ade1079331e0a6a579364e85c066fb3b6c02e1664",
+      "review": "Host regression or reference implementation for city plan cache. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_prepare_ge.c",
+      "sha256": "4d2a975ce2a34e06647ad599f34f9e8864f95143eaa22a191d4e735e04cae5ee",
+      "review": "Host regression or reference implementation for city prepare ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/city_submission_runtime.c",
+      "sha256": "5a402e037cc550b08ccc3b6321229b78209c29cb1d3c56994ed16585193977f2",
+      "review": "Host regression or reference implementation for city submission runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/citytags_surface_dump.c",
+      "sha256": "d5be039ab5bc88b2d4cb8d5c80ee2d7b8afbfa9196cc4f2621ced067f99fc979",
+      "review": "Host regression or reference implementation for citytags surface dump. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/clip_boxes.c",
+      "sha256": "417568bbcf83fe66d3957caaa7c234f6dba8e3e994d7b764c29eb7af7a6056aa",
+      "review": "Host regression or reference implementation for clip boxes. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/collision_any.c",
+      "sha256": "a9d4e077aaaa51cf667057ab156648e901952a422d18c04600279c4e4253dffc",
+      "review": "Host regression or reference implementation for collision any. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/distance_views.inc",
+      "sha256": "0809e0a525b8dcec184e6a5065d2be1cb0c8039d4063f02c0bcd24402d551f20",
+      "review": "Host regression or reference implementation for distance views. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/effect_dash_history.c",
+      "sha256": "5511aff60a2da729e6b76ceb91b97b738d6332de200b54df0983bb81c189389a",
+      "review": "Host regression or reference implementation for effect dash history. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/effects_preparation.c",
+      "sha256": "2321ff2dba1e8e58fa22b3696781d7e734a6a23d78800b3d136353e3b7903c97",
+      "review": "Host regression or reference implementation for effects preparation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/effects_reference.inc",
+      "sha256": "562e3bba98fdb302e27f5ade6d5ca784fb9bbd396f06d344e487d347c3c68ae7",
+      "review": "Host regression or reference implementation for effects reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/garage_cel.c",
+      "sha256": "d21d429701ca10da4dc0b029b4d540957964c66c07847e847412152722fb7c10",
+      "review": "Host regression or reference implementation for garage cel. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/geometry_ge_probe.c",
+      "sha256": "b8c24ee8398a28c608252e308b9f9ed13d255c27533d515c011a40c98cf2f374",
+      "review": "Host regression or reference implementation for geometry ge probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/gfx_probe.c",
+      "sha256": "24974fee6220c256528ea6cb3c0155f669c0dab651ac30415a2a61d1b6163d50",
+      "review": "Host regression or reference implementation for gfx probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/gpu_focus_runtime.c",
+      "sha256": "22a7ad2fe3dc17a482af90459aced40f8c96c6ab886585b4b09d914222fb472c",
+      "review": "Host regression or reference implementation for gpu focus runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/gpu_replay.c",
+      "sha256": "02ff311c1c0c73deb0f64c99dcb8dccbd032b1823088ce6bf3cd7674acb6da07",
+      "review": "Host regression or reference implementation for gpu replay. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/gpu_replay_submit.c",
+      "sha256": "6d9a85fc92710933fcd5e671d9893d3c8c1bbcc66bc85379ab1be5cccb89790d",
+      "review": "Host regression or reference implementation for gpu replay submit. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/graffiti_bounds.c",
+      "sha256": "0574264ac72edd521e24478af328b0a16bb0ce9cfa5a41dc3ca37b228d46fa72",
+      "review": "Host regression or reference implementation for graffiti bounds. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/grind_sign_cost.c",
+      "sha256": "9ca8f911b7bb7dc21273cd10f64e551f6bd945ab238bb26d5bf943caf6b5b133",
+      "review": "Host regression or reference implementation for grind sign cost. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/grind_signs_optimized.c",
+      "sha256": "4dc45a3b4411b15a14d5f0b2dede18ea40abae08cc5bcd5e3118d5475a03c522",
+      "review": "Host regression or reference implementation for grind signs optimized. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/heap_budget.c",
+      "sha256": "0f363812b3f9ab34c6f9d9679c6fee6633d388992ef7838d7cef2a03a9bc80f1",
+      "review": "Host regression or reference implementation for heap budget. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/isolation_runtime.c",
+      "sha256": "b1193c20f3114f460c0c383dfc69d7427136f7db067646f3f91cfb0c91503469",
+      "review": "Host regression or reference implementation for isolation runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/kogane_batch.c",
+      "sha256": "b1ae9be44eb674174e76f52e9ad68021958a7f8678e03a4a1add7346cc1c983c",
+      "review": "Host regression or reference implementation for kogane batch. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/kogane_bounds.c",
+      "sha256": "2d1e2d203cde36d2ddd0ed61f1084b58d240b589e884c995c62fe9608401f986",
+      "review": "Host regression or reference implementation for kogane bounds. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/kogane_cadence.c",
+      "sha256": "c082c616d5c74d2fb4ee5d52550b74b7be3bf632e2f4aefe8e00eb246b280439",
+      "review": "Host regression or reference implementation for kogane cadence. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/kogane_draw_reference.inc",
+      "sha256": "49da3ad53a92bef461ea5f567951f9faacd608f4b7b45a6e02c7e73a55a0289a",
+      "review": "Host regression or reference implementation for kogane draw reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/kogane_prepared.c",
+      "sha256": "5bb138af5552683e4b2661591fc520ff7dc05e8c24314bb88ee61e62adad458e",
+      "review": "Host regression or reference implementation for kogane prepared. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/material_classify.c",
+      "sha256": "4d26eaf1d68780554e59b48064f2f018ee4a858254b2332045e15f546017e969",
+      "review": "Host regression or reference implementation for material classify. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/material_classify_ge.c",
+      "sha256": "376cde2f7e992598eb2163a9d39c0822b46a5acc560bafd4693811a54c723e34",
+      "review": "Host regression or reference implementation for material classify ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/material_resident_ge.c",
+      "sha256": "354efeb8ffad42aea52c3d96274390ec1f832b1c1444a843fb1241d8e990078a",
+      "review": "Host regression or reference implementation for material resident ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/material_state.c",
+      "sha256": "0f53dbf401e351af79162420cbb9fe565b5e5ee389d34ff0f6ec2241512eb69a",
+      "review": "Host regression or reference implementation for material state. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/material_state_reference.inc",
+      "sha256": "10c5493e5ade9c69eff663097bb764b735c40e234b941082767d378867433a61",
+      "review": "Host regression or reference implementation for material state reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/mesh_ge_probe.c",
+      "sha256": "876afd1a146eeed2a6d8bac2f934640d49eff5d576e8c9602813e54c60e52c2a",
+      "review": "Host regression or reference implementation for mesh ge probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/patcar_animation.c",
+      "sha256": "8d0697f41138252b32bb7202a854be1946575fe46d4114cba30b4b934e686282",
+      "review": "Host regression or reference implementation for patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_occlusion.c",
+      "sha256": "42dd85b7ae479e0820b800c3a753a98b4f84113ea7aa42c5be1cfc8175685442",
+      "review": "Host regression or reference implementation for pedestrian occlusion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_packing.c",
+      "sha256": "a4c200cb412948b2c40236d331687a6c56b52bf3d2446c7137564fea14a2be6b",
+      "review": "Host regression or reference implementation for pedestrian packing. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_pipeline.c",
+      "sha256": "1ddb5317cc66efa68e39cfb74d69f582aa5805febc9ac7fde298623e0a392b63",
+      "review": "Host regression or reference implementation for pedestrian pipeline. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_scheduler.c",
+      "sha256": "7726b393d546f3a1ca31e5dc2e57d4c68b694cf37b028de430ca97648481f6e8",
+      "review": "Host regression or reference implementation for pedestrian scheduler. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_state.c",
+      "sha256": "4f7ef7f0012280d0c8d21ca5f8ec0950a533ebec188c690a9c8c2729f8424307",
+      "review": "Host regression or reference implementation for pedestrian state. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_ticks.c",
+      "sha256": "72874ce2e925fc67d4f1764640c771f35b12cc6622f705010267e7358ab53f07",
+      "review": "Host regression or reference implementation for pedestrian ticks. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pedestrian_transport.c",
+      "sha256": "9b948605dc9e3aa2cfed275597630865e0fbd9d6fe8712a84bcd0ad28b643943",
+      "review": "Host regression or reference implementation for pedestrian transport. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_float.c",
+      "sha256": "f35938a206beae870b55db5bdff64281a8da7db57c4934426ea2dd33a2177afe",
+      "review": "Host regression or reference implementation for performance float. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_float_reference.inc",
+      "sha256": "ed2e416945c2beff271edb5c2bbd5f5d620beb96d05a9c7d1696709eea3eaefe",
+      "review": "Host regression or reference implementation for performance float reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_ge.c",
+      "sha256": "0a4cebf1c00850661262ca00af15ebf4ecea45141d4a56fa66b3b949910ae971",
+      "review": "Host regression or reference implementation for performance ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_ped_cache.c",
+      "sha256": "bb7e123db671ebb131341c1febbb02bac3a8a565733ac62050431b9887e52d8c",
+      "review": "Host regression or reference implementation for performance ped cache. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_pose.c",
+      "sha256": "6cfa070c2fb02156e9b381da797f2434f42b369620c53a8a74165c48dc189779",
+      "review": "Host regression or reference implementation for performance pose. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/performance_reference.inc",
+      "sha256": "085ad2b0476685a6725d872525864648db2b18ae76f0570e36a6410799adb847",
+      "review": "Host regression or reference implementation for performance reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pickup_reference.inc",
+      "sha256": "6b0bd073dd292c1b331848792e870acf7bf2179ca74563d57761e17a283c3355",
+      "review": "Host regression or reference implementation for pickup reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/player_body_scope.c",
+      "sha256": "3b2bca13cbafb5291e5d7904c47aacdf9b9878d93b9a9ba6c25dabcf124af232",
+      "review": "Host regression or reference implementation for player body scope. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/portable_assets_stubs/pspdisplay.h",
+      "sha256": "386e16b8d412c64cb75309a0f04ce090b744470251718d63e981f8a666595cac",
+      "review": "Host regression or reference implementation for pspdisplay. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/pose_transport.c",
+      "sha256": "f6cfaffdb4651735af53959bb8392665056d7bee8cb0621bc5d4b9568b83e185",
+      "review": "Host regression or reference implementation for pose transport. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/prop_bounds_ge.c",
+      "sha256": "f5876a4b01d4435aef2d1bb92cae50f735cf2a7fe655c6e1d56d9b83a0ea2844",
+      "review": "Host regression or reference implementation for prop bounds ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/prop_bounds_reference.inc",
+      "sha256": "117aa60148ad2123ec4cb0cd450c5d9a25d0b9f0edfa6edaba6ea382c6914a93",
+      "review": "Host regression or reference implementation for prop bounds reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/render_batch_record.h",
+      "sha256": "45d8b60ef4381c1af74848e789dfbf7f8fc2ba12a6712ed2d31b83250eac1611",
+      "review": "Host regression or reference implementation for render batch record. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/render_capture.c",
+      "sha256": "e609d7c64578c02d642390759efd13678ef4029b9aa4b0e109813bc119a53e07",
+      "review": "Host regression or reference implementation for render capture. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/render_isolation.c",
+      "sha256": "cd5af9116d93e3ae8c28b6fedea28018080d0ad6b754a30afb97ab44dfb09199",
+      "review": "Host regression or reference implementation for render isolation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/rival_actor.c",
+      "sha256": "a1627ccefe12943543e9c616406ff4ab4403635657bf5ad70e273442c9f0ccf5",
+      "review": "Host regression or reference implementation for rival actor. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/rival_probe.c",
+      "sha256": "a262474c8e7588ec90288ec6021509c9da5a6cf47c997002abb0615e1b3b5909",
+      "review": "Host regression or reference implementation for rival probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/rival_runtime.c",
+      "sha256": "e56166720e6d61984a7de9eaf1f14790d57c6eb3d8524dbc79e71e95fb99dc1b",
+      "review": "Host regression or reference implementation for rival runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/scalar_transform_profile.c",
+      "sha256": "befd4f96e06eb95bfe2d25e0afc63769e8acee14bc6462fdb2d2782d14d828c2",
+      "review": "Host regression or reference implementation for scalar transform profile. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/shadow_clip_checks.inc",
+      "sha256": "c7b1ff5be61e15fdb8817150e3ce4f3dc3f80ca7003c06004027f0bf2335bfe2",
+      "review": "Host regression or reference implementation for shadow clip checks. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/shadow_clip_reference.inc",
+      "sha256": "1c247b90eed80a4d2a9f687559490378687c15e17f0c1fefd9e3006075da689e",
+      "review": "Host regression or reference implementation for shadow clip reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/skyclip_reference.inc",
+      "sha256": "20e1ab10f697f03e6a298448ca19d1471f4f8dbb77db38382e02bb1c801f94a1",
+      "review": "Host regression or reference implementation for skyclip reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/skyclip_work.c",
+      "sha256": "aa99ad76067a3b1aeb53062fe56f3ae851d63fb9dc2350f6250ddfaf8863c4ca",
+      "review": "Host regression or reference implementation for skyclip work. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_city_hunt.c",
+      "sha256": "0e0b64cd029803e4111fa5da47e6b2a1a31c3bb353598f5dcbf71718c4210614",
+      "review": "Host regression or reference implementation for stage city hunt. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_clip_rejection.c",
+      "sha256": "c2bba8424f813e5fd12f8a032cd381f55980f6ec79daa9893b5acfe529776fce",
+      "review": "Host regression or reference implementation for stage clip rejection. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_current_motion.c",
+      "sha256": "a0091370be661c709a9b27207bcd335795be65eb30fedb8d680fbc4269bd789f",
+      "review": "Host regression or reference implementation for stage current motion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_finalize_check.inc",
+      "sha256": "aaadde9e4b0160dcaf721aff1b655c7944b13f24ddd7a9d613528c69380c8716",
+      "review": "Host regression or reference implementation for stage finalize check. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_finalize_reference.inc",
+      "sha256": "3d8ad98dd766db780ce30f636be136a9b9ba5b5541e80d44d10b2b74b081fba1",
+      "review": "Host regression or reference implementation for stage finalize reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_frustum.c",
+      "sha256": "a661a21cf17f5dc3fcf2844df9e55e2427b057302148b4ade96b7b063ea94540",
+      "review": "Host regression or reference implementation for stage frustum. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_graffiti_lod.c",
+      "sha256": "9f356895debbe780c1fab6d61739fff9d495bc6e9df18daf59c1a0b0d7edab3a",
+      "review": "Host regression or reference implementation for stage graffiti lod. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_kogane_windows.c",
+      "sha256": "2691b6676d29672a0805315811d4c1668c4adf2e63270f8b123008f54c86318b",
+      "review": "Host regression or reference implementation for stage kogane windows. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_mesh_audit.c",
+      "sha256": "373d040bcbcf78265c38fd78ab1c2f9f754afa76dd2170768550d2467795fd97",
+      "review": "Host regression or reference implementation for stage mesh audit. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_mesh_reduce.c",
+      "sha256": "cd7aed2baba063d21894483850f8ea953fd5ca2ed1d260d9bfde8a56589f6e42",
+      "review": "Host regression or reference implementation for stage mesh reduce. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_native_mesh.c",
+      "sha256": "e67b1dfc93f54fc35258482a5539a5e825874afade81719fba35b71e7c6a2e68",
+      "review": "Host regression or reference implementation for stage native mesh. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_native_mesh_all.c",
+      "sha256": "5c1e00972b5f00df4a1472d479bfe72001495bff7ad966e7c84259f72d91659a",
+      "review": "Host regression or reference implementation for stage native mesh all. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_occlusion.c",
+      "sha256": "94b380c2cd40ae4a08a87965cf0ab64ea0dc61e920e9d414c3d82da18be99838",
+      "review": "Host regression or reference implementation for stage occlusion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_occlusion_reference.inc",
+      "sha256": "734071fe459380b7c84d6ec11f53f6c869265256da1d65b9c75b3df4ed7cc02c",
+      "review": "Host regression or reference implementation for stage occlusion reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_palette_commands.c",
+      "sha256": "0abb518630bfdc742e1884fc5caf7bf380ff962b7a1c6f3d649054a95fc40219",
+      "review": "Host regression or reference implementation for stage palette commands. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_partial.c",
+      "sha256": "f21819455df774800b5822f170a09394fb92f1c1ed718950c947d13ec35ca70f",
+      "review": "Host regression or reference implementation for stage partial. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_partial_motion.c",
+      "sha256": "56bedbc3192786eace2e6a43e2406fba6e2d700b1864f6f2024c58ca55c41d47",
+      "review": "Host regression or reference implementation for stage partial motion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_point_cache.c",
+      "sha256": "6e6343fa0c9c30c69b9f4691b31f8aa51876e1680f5c130dc840bd419026f459",
+      "review": "Host regression or reference implementation for stage point cache. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_prepare.c",
+      "sha256": "86649d3c76b89df6ab4d4d4f5896931f0f40020d4cf6f078abd9a02cfc90e12e",
+      "review": "Host regression or reference implementation for stage prepare. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_prepare_reference.inc",
+      "sha256": "f2d62d33558da342d36930ea07bf0f45405ac5a1c68d9b0c87c2d6e0435a928e",
+      "review": "Host regression or reference implementation for stage prepare reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_prepare_reuse.c",
+      "sha256": "eb43f4db5db6e898f33a4896c5240922a8f75253102ad527809c9ae73352c2d6",
+      "review": "Host regression or reference implementation for stage prepare reuse. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_savings.c",
+      "sha256": "aa405f216197d0e68a80f1423ecf4fac95e7dc15d277ae16032eed33ad2e0f8d",
+      "review": "Host regression or reference implementation for stage savings. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_texture_ge.c",
+      "sha256": "d545ece79be73c1ea21f37f376fffa4520813160a3752c1429e559d2edd65e53",
+      "review": "Host regression or reference implementation for stage texture ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/stage_water_mesh.c",
+      "sha256": "3d5258b79bc05db2bebeeb724408073be70b19b0eed9f41072eb2e82a654e09a",
+      "review": "Host regression or reference implementation for stage water mesh. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_authored_mesh.py",
+      "sha256": "0df7a54a80456dd98889abaa5b120916f0b710135a84f3675f414b24a19ab9de",
+      "review": "Host regression or reference implementation for test authored mesh. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_capture_runtime.py",
+      "sha256": "45486857deb6d057fc2660ae335cf418ab18136d7ebae2eb25688e3a63c7a8ad",
+      "review": "Host regression or reference implementation for test capture runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_city_partial.py",
+      "sha256": "8a8fc7c696be31c3db8a1b7cdc1c0ae088795a744a3a3dd480ec4b5c47960527",
+      "review": "Host regression or reference implementation for test city partial. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_city_plan.py",
+      "sha256": "95c2492af71600a1947de8032bfdc6267b59f7740bee59d2a016271f92698ddf",
+      "review": "Host regression or reference implementation for test city plan. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_city_plan_cache.py",
+      "sha256": "8b4a9c0ba8ba6e9bdf706127618b310cf92bc4d7837086d98a9bf153b472eb71",
+      "review": "Host regression or reference implementation for test city plan cache. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_city_prepare_reuse.py",
+      "sha256": "08293dc8cb5b474c80b9ea3abd4b51cbc4d0e7f245b81fc3ecb58dd9d84c41c0",
+      "review": "Host regression or reference implementation for test city prepare reuse. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_clip_boxes.py",
+      "sha256": "db29d1d6f280e4d4c752f49116d1027140626ded8095b6bba6d3a70423469bb9",
+      "review": "Host regression or reference implementation for test clip boxes. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_cpu_work.py",
+      "sha256": "4c06cd558cd487a2b059ddc929608ac0489b888777c9904da598542cb9dfb18c",
+      "review": "Host regression or reference implementation for test cpu work. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_garage_render_list.py",
+      "sha256": "9b66cf8124969b8d3d72e4f9597b3ded7be17422577848c50040aeff551894f1",
+      "review": "Host regression or reference implementation for test garage render list. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_ge_retained_list.py",
+      "sha256": "9f707c80d21872cb5d6886c19c0705883d5d403039a31643a8acdecebeea97b6",
+      "review": "Host regression or reference implementation for test ge retained list. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_ge_schedule.py",
+      "sha256": "e2d7fcc154a60119f9a193c1ef6bb2f8ecc41a7fc9ea5cff04ceb6109c02bc0f",
+      "review": "Host regression or reference implementation for test ge schedule. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_geometry_probe.py",
+      "sha256": "d9f89bc68466632099f1acb1a9196b76c43a7703cf86b60c69a52319f4abe644",
+      "review": "Host regression or reference implementation for test geometry probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_gpu_replay.py",
+      "sha256": "a9966eebe4f78342aa11aa202023bacdfd4d711c9e023ad65037f4fcc6cc7c73",
+      "review": "Host regression or reference implementation for test gpu replay. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_graffiti_backing_audit.py",
+      "sha256": "71a229ec33c5cbc5f3419ac1b2f3c929b0fc65fef92bf1efbfe8429b0a357d59",
+      "review": "Host regression or reference implementation for test graffiti backing audit. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_graffiti_render.py",
+      "sha256": "8334e610125c2e8eb9f6da98f5fe2f55c5f72d4f3226dda0a54ccc2aa5eff588",
+      "review": "Host regression or reference implementation for test graffiti render. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_heap_budget.py",
+      "sha256": "ff8cd6a4334045e47196a0294fd599ef609690f59b0457879238f7176c34b169",
+      "review": "Host regression or reference implementation for test heap budget. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_patcar_animation.py",
+      "sha256": "e401aaec085e3bc05310f1edb19672a2ab556f6b71a2ff2f909cee05662296d0",
+      "review": "Host regression or reference implementation for test patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_player_body_scope.py",
+      "sha256": "52f07fdfe5decc17a85f55bd81c1361e5917a8cef4a3780c4762ef58cf1d00d7",
+      "review": "Host regression or reference implementation for test player body scope. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_player_world_draw.py",
+      "sha256": "d411dde2ee5c2be805e909696df91723042a8a50167c66f51c409b9385bb583a",
+      "review": "Host regression or reference implementation for test player world draw. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_render_isolation.py",
+      "sha256": "7a9369802eecb47d128eb2cdc1651ffc254bd9b4461faa4c4250a53b43655535",
+      "review": "Host regression or reference implementation for test render isolation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_savings_probe.py",
+      "sha256": "3c2e907ee14c358890200047423185b7c69526272387bfdded658d1090f971c7",
+      "review": "Host regression or reference implementation for test savings probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_sky_me.py",
+      "sha256": "f2cd14e4c3526e430e451f1ebc14ea23abd0c738bcc11254d294d9f846d3cb6e",
+      "review": "Host regression or reference implementation for test sky me. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_surface_depth.py",
+      "sha256": "155242cc56040f3d9d034f4a5f0ae2a57366f25c486169e9367a1084e561b235",
+      "review": "Host regression or reference implementation for test surface depth. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_traffic_me.py",
+      "sha256": "73ad6c5bc2b3aa8268be12989328b41cfa411ca64eb50fa9ab45a29b398ee91a",
+      "review": "Host regression or reference implementation for test traffic me. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_vehicle_contacts.py",
+      "sha256": "c161226177247d4db0b17227a423dd1770053c72ab0e68d91bb41a03f633cb3a",
+      "review": "Host regression or reference implementation for test vehicle contacts. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_view_capture.py",
+      "sha256": "93b5b4b20925f17e35f69c39eab738bf059b86ac33c7e9773345bf26ab000ba4",
+      "review": "Host regression or reference implementation for test view capture. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_view_probe.py",
+      "sha256": "ac72560cdac6efedd849c2e882efd2682c074bbe939dea16a5bad0aa219571c1",
+      "review": "Host regression or reference implementation for test view probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/test_workload_probe.py",
+      "sha256": "7009dbdeac443539208956100d0202929f7a7a90932c96ae66b94fb573bd4b2d",
+      "review": "Host regression or reference implementation for test workload probe. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/traffic_me.c",
+      "sha256": "cb04d0b2f2940ef380a463f5be0e313ee32f19c4110ea1f0a77d01760ab44001",
+      "review": "Host regression or reference implementation for traffic me. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/traffic_render_bypass.c",
+      "sha256": "f1f85f553a267b9057d0bcd6e2542aee60b6f34381185552209ed40ee048dcdc",
+      "review": "Host regression or reference implementation for traffic render bypass. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/traffic_render_reuse.c",
+      "sha256": "a982d587825e28b85e7a7149784b20a5456b2b7a5215c1e25938ac7597304962",
+      "review": "Host regression or reference implementation for traffic render reuse. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/traffic_runtime.c",
+      "sha256": "daf0f1119a2c26cce760d53405e28c20be5047571190d396ccd3d317c034f352",
+      "review": "Host regression or reference implementation for traffic runtime. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/vehicle_contacts.c",
+      "sha256": "cc73d4b3a1ad5c4b22e72824e288677b80e3fd966a0e8467bd662bd0acf86e00",
+      "review": "Host regression or reference implementation for vehicle contacts. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/view_capture.c",
+      "sha256": "170d8a98cb0156bafeb91ef2c46f9149ef42a8218c59108d8deb79e97f82ba8f",
+      "review": "Host regression or reference implementation for view capture. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/visual_pipeline.c",
+      "sha256": "d2dab158a849069fcd0197db31973cf9900b2dd1fdb4153d7fc43b74e7d4f2a3",
+      "review": "Host regression or reference implementation for visual pipeline. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_contacts.c",
+      "sha256": "8c45b22ae15d3eaabbf2730ce0f904e78a47e66352067d5b7b4a0a1ebc1eadc3",
+      "review": "Host regression or reference implementation for world contacts. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_contacts_reference.inc",
+      "sha256": "c24de3d086e4f1fb0f423121869244a8340f12c956672361b7c7a580ce92662a",
+      "review": "Host regression or reference implementation for world contacts reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_pose.c",
+      "sha256": "2d4a42b3dc3aa28630e4197f253692854046bee620caa5cc91cc8b51a23fe1ff",
+      "review": "Host regression or reference implementation for world pose. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_pose_reference.inc",
+      "sha256": "fe606d964509be0aaf82f1a3d59720b4f36f86c2019194482ea0cbddd17a6e13",
+      "review": "Host regression or reference implementation for world pose reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_resolution_ge.c",
+      "sha256": "d9943f8989bf2872276d438afa0cd655e590766d87c1fc902ba026a4a361fe1a",
+      "review": "Host regression or reference implementation for world resolution ge. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tools/crashprx/exports.c",
+      "sha256": "21d324d5625e7dbe4e33571d11a6394bad9138a64184aaf74df1b58d981b8243",
+      "review": "Optional developer crash reporter module exports and profiling source."
+    },
+    {
+      "path": "psp/tools/crashprx/profile.inc",
+      "sha256": "1c08b42805279c0bee5030c6cdb79c4f32512186841347d0dc76a9bf5d9403d7",
+      "review": "Optional developer crash reporter module exports and profiling source."
+    },
+    {
+      "path": "tools/analyze_ge_schedule.py",
+      "sha256": "02ceac13ec37fc44b71de18c0a5d81be1ca68b9db3cfc8d76e96410c8ee22898",
+      "review": "Port analyze ge schedule tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/analyze_geometry_probe.py",
+      "sha256": "8540ce929cb67b21eebae272fd535ef49b3bf3261f3c6bad1c8201979625a2c0",
+      "review": "Port analyze geometry probe tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/compare_city_views.py",
+      "sha256": "da382510d17b8fd110b4b98da0d6b4eea9167ff07027a0ae0bf816dd09a5afdf",
+      "review": "Port compare city views tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_city_hunt.py",
+      "sha256": "d4444b7aff32e37bac243aacbfdac2e669debcc2c1b76c50f9bb9fa560017977",
+      "review": "Port analyze city hunt tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_frame_deadlines.py",
+      "sha256": "4aa62f070e44f29e3e228921a77c26e6098ce63343471be4b8e7bb459560003d",
+      "review": "Port analyze frame deadlines tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_gpu_focus.py",
+      "sha256": "84e21c17f7e0f7354d3e2fb32b47771275fd090bd084b1a42fce91c86770246f",
+      "review": "Port analyze gpu focus tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_gpu_replay.py",
+      "sha256": "bcc9d5f1220e8fd1dfe38d8d8c61f5e8b02f29c12d2bcf6c109fd69a1c1c57ae",
+      "review": "Port analyze gpu replay tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_render_isolation.py",
+      "sha256": "3f9f85ca855da88324ac8ade23586e053ad68ba7b1a4b1542ac65e7bfd4d90e9",
+      "review": "Port analyze render isolation tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_rivals.py",
+      "sha256": "68297becd475547f06056bbd6c54c872e8eb2d7d94251355563b24a037b450f9",
+      "review": "Port analyze rivals tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_traffic.py",
+      "sha256": "c9ce51d1fd5a22150738b0e686db51a1f062628dd95981191bbdd1c94a2c6bfd",
+      "review": "Port analyze traffic tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/analyze_view_capture.py",
+      "sha256": "8666bc07086c3d83902268fc06980fa98fbfd1777afc5b3a1e48f9d704e3d0b2",
+      "review": "Port analyze view capture tool: analysis or extraction code; original inputs and generated outputs remain external."
+    },
+    {
+      "path": "tools/portable/test_analyze_frame_deadlines.py",
+      "sha256": "991d292eba24b0243f9d3a187a5a8d935152c650ff5eb42fb43b44c0a1a45082",
+      "review": "Host regression or reference implementation for test analyze frame deadlines. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "tools/portable/test_analyze_render_isolation.py",
+      "sha256": "6968abfb699bc48dfa398bb39e3f289ef79a03774f92a44e6ce9dc44ed9a64cf",
+      "review": "Host regression or reference implementation for test analyze render isolation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "tools/portable/test_analyze_view_capture.py",
+      "sha256": "61a5344806050bcb94d035c8ffca8403a93353f091c9d5c3d97f425700397599",
+      "review": "Host regression or reference implementation for test analyze view capture. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     }
   ]
 }

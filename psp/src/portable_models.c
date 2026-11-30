@@ -34,7 +34,11 @@ typedef struct {
     JgrDisc *disc;const JgrDiscFile *file;uint32_t base,window_start;
     unsigned window_size;unsigned char window[4096];
 } Reader;
-typedef struct {unsigned texture,flags,corners;uint16_t source_wraps;unsigned char uv_divisors,equivalent_u,equivalent_v;} Group;
+typedef struct {
+    unsigned flags,corners;
+    uint16_t texture,source_wraps; /* 65535 denotes an untextured material. */
+    unsigned char uv_divisors,equivalent_u,equivalent_v;
+} Group;
 typedef struct {unsigned index;int u,v;unsigned divisor;} Corner;
 typedef struct {
     double u,v,p[3],n[3];uint32_t color,diffuse;
@@ -578,10 +582,19 @@ done:free(a.lod);free(a.groups);free(a.vertices);free(a.indices);free(a.hash);re
  * the PSP heap. */
 static int file_read(FILE *f,uint32_t at,void *data,unsigned size)
 {return fseek(f,(long)at,SEEK_SET) || fread(data,1,size,f)!=size?-1:0;}
-static int file_copy(FILE *src,FILE *out,uint32_t at,uint32_t size)
+static int model_output_write(FILE *out,const void *data,unsigned bytes,JgrModelOutputDigest *digest)
+{
+    if(fwrite(data,1,bytes,out)!=bytes)return -1;
+    if(digest){
+        if(bytes>UINT32_MAX-digest->bytes)return -1;
+        digest->bytes+=bytes;digest->crc32=jgr_crc32_add(digest->crc32,data,bytes);
+    }
+    return 0;
+}
+static int file_copy(FILE *src,FILE *out,uint32_t at,uint32_t size,JgrModelOutputDigest *digest)
 {
     unsigned char b[4096];if(fseek(src,(long)at,SEEK_SET))return -1;
-    while(size){unsigned n=size<sizeof b?size:sizeof b;if(fread(b,1,n,src)!=n || fwrite(b,1,n,out)!=n)return -1;size-=n;}return 0;
+    while(size){unsigned n=size<sizeof b?size:sizeof b;if(fread(b,1,n,src)!=n || model_output_write(out,b,n,digest))return -1;size-=n;}return 0;
 }
 static int file_pad(FILE *f)
 {long at=ftell(f);unsigned char zero[16]={0};if(at<0)return -1;unsigned n=(unsigned)(-at)&15;return fwrite(zero,1,n,f)==n?0:-1;}
@@ -595,7 +608,7 @@ typedef struct {FILE *file;const unsigned char *data;uint32_t size;} CompactSour
 static int compact_read(CompactSource *s,uint32_t at,void *data,unsigned size)
 {if(s->data){if(at>s->size || size>s->size-at)return -1;memcpy(data,s->data+at,size);return 0;}return file_read(s->file,at,data,size);}
 static int compact_copy(CompactSource *s,FILE *out,uint32_t at,uint32_t size)
-{if(s->data){if(at>s->size || size>s->size-at)return -1;return fwrite(s->data+at,1,size,out)==size?0:-1;}return file_copy(s->file,out,at,size);}
+{if(s->data){if(at>s->size || size>s->size-at)return -1;return fwrite(s->data+at,1,size,out)==size?0:-1;}return file_copy(s->file,out,at,size,NULL);}
 static int compact_equal(CompactSource *s,uint32_t a,uint32_t b,unsigned size)
 {if(s->data){if(a>s->size || size>s->size-a || b>s->size || size>s->size-b)return -1;return !memcmp(s->data+a,s->data+b,size);}return file_equal(s->file,a,b,size);}
 int jgr_model_compact(FILE *source,FILE *output,int mesh_only)
@@ -686,6 +699,8 @@ typedef struct {uint64_t source;uint32_t size,alignment,output;} SourceKey;
 typedef struct ReuseRow ReuseRow;
 struct JgrJgcBuild {
     JgrDisc *disc;FILE *section[10];JgrModelCache *cache;
+    const char *finish_step;
+    unsigned finish_item;
     const JgrJgcCharacter *current;
     unsigned legacy,failed,stride,nchars,nbones,nbatches,nvertices,nindices,nmotions;
     unsigned char used[JGC_MAX_TEXTURES];unsigned bone_start;
@@ -995,6 +1010,14 @@ int jgr_jgc_keep_texture(JgrJgcBuild *b,unsigned index)
 int jgr_jgc_next_texture(const JgrJgcBuild *b,unsigned start)
 {if(!b)return -1;for(unsigned i=start;i<JGC_MAX_TEXTURES;i++)if(b->used[i])return (int)i;return -1;}
 int jgr_jgc_finish(JgrJgcBuild *b,FILE *out,JgrJgcTextureEmit texture,void *user)
+{return jgr_jgc_finish_checked(b,out,texture,user,NULL);}
+const char *jgr_jgc_finish_error(const JgrJgcBuild *b,unsigned *item)
+{
+    *item=b->finish_item;
+    return b->finish_step;
+}
+int jgr_jgc_finish_checked(JgrJgcBuild *b,FILE *out,JgrJgcTextureEmit texture,void *user,
+                           JgrModelOutputDigest *digest)
 {
     uint32_t size[10],offset[9];uint16_t *mapping=NULL;unsigned char *alpha=NULL,record[68];unsigned textures=0;int result=-1;
     if(!b || !out || b->failed || !b->nchars)return -1;
@@ -1004,10 +1027,14 @@ int jgr_jgc_finish(JgrJgcBuild *b,FILE *out,JgrJgcTextureEmit texture,void *user
     reuse_free(b);jgr_model_cache_free(b->cache);b->cache=NULL;
     free(b->keys);b->keys=NULL;free(b->key_hash);b->key_hash=NULL;
     free(b->source_keys);b->source_keys=NULL;
+    b->finish_step="allocate texture mapping";
     mapping=calloc(JGC_MAX_TEXTURES,sizeof *mapping);alpha=calloc(JGC_MAX_TEXTURES,1);if(!mapping || !alpha)goto done;
     for(unsigned i=0;i<JGC_MAX_TEXTURES;i++)if(b->used[i]){
         JgrJgcTexture t={0};uint32_t bytes;
-        if(!texture || texture(i,b->section[8],&t,user) || (t.flags&~1) || !t.width ||
+        b->finish_step=NULL; /* The texture converter records its own failure. */
+        if(!texture || texture(i,b->section[8],&t,user))goto done;
+        b->finish_step="finish texture record";b->finish_item=i;
+        if((t.flags&~1) || !t.width ||
            !t.height || t.width>1024 || t.height>1024 || position(b->section[8],&bytes))goto done;
         if(t.mip_layout){
             unsigned required=model_mip_chain_bytes(t.width,t.height,t.mip_layout);
@@ -1017,30 +1044,44 @@ int jgr_jgc_finish(JgrJgcBuild *b,FILE *out,JgrJgcTextureEmit texture,void *user
         if(append_bytes(b->section[5],record,16))goto done;
         textures++;
     }
-    for(unsigned i=0;i<10;i++)if(position(b->section[i],size+i))goto done;
+    b->finish_step="measure model section";
+    for(unsigned i=0;i<10;i++){b->finish_item=i;if(position(b->section[i],size+i))goto done;}
     if(size[6]>UINT32_MAX-size[9])goto done;
     size[6]+=size[9];uint32_t at=80;
     for(unsigned i=0;i<9;i++){offset[i]=at;if(size[i]>UINT32_MAX-at-15)goto done;at=(at+size[i]+15)&~15u;}
     memcpy(record,b->legacy?"JGC1":b->stride==40?"JGC3":"JGC2",4);
     uint32_t counts[]={b->nchars,b->nbones,b->nbatches,b->nvertices,b->nindices,textures,b->nmotions};for(unsigned i=0;i<7;i++)w32(record+4+4*i,counts[i]);for(unsigned i=0;i<9;i++)w32(record+32+4*i,offset[i]);
-    if(fseek(out,0,SEEK_SET) || append_bytes(out,record,68))goto done;
+    if(digest)*digest=(JgrModelOutputDigest){0,UINT32_MAX};
+    b->finish_step="write model header";b->finish_item=0;
+    if(fseek(out,0,SEEK_SET) || model_output_write(out,record,68,digest))goto done;
     for(unsigned section=0;section<9;section++){
-        if(align_file(out,16))goto done;
+        b->finish_step="assemble model section";b->finish_item=section;
+        uint32_t pos;const unsigned char zero[16]={0};
+        if(position(out,&pos) || model_output_write(out,zero,(-pos)&15u,digest))goto done;
         if(section==2){for(unsigned i=0;i<b->nbatches;i++){
             if(file_read(b->section[2],i*16,record,16))goto done;
             unsigned original=u16(record+12),index=original==65535?0:mapping[original],flags=u16(record+14);
             if(original!=65535 && alpha[index])flags|=1;
-            w16(record+12,index);w16(record+14,flags);if(append_bytes(out,record,16))goto done;
+            w16(record+12,index);w16(record+14,flags);if(model_output_write(out,record,16,digest))goto done;
         }}else if(section==5){for(unsigned i=0;i<textures;i++){
             if(file_read(b->section[5],i*16,record,16))goto done;
-            w32(record+8,u32(record+8)+offset[8]);w32(record+12,u32(record+12)+offset[8]);if(append_bytes(out,record,16))goto done;
+            w32(record+8,u32(record+8)+offset[8]);w32(record+12,u32(record+12)+offset[8]);if(model_output_write(out,record,16,digest))goto done;
         }}else if(section==6){for(unsigned i=0;i<b->nmotions;i++){
             if(file_read(b->section[6],i*8,record,8))goto done;
-            w32(record+4,u32(record+4)+offset[6]+b->nmotions*8);if(append_bytes(out,record,8))goto done;
-        }if(file_copy(b->section[9],out,0,size[9]))goto done;
-        }else if(file_copy(b->section[section],out,0,size[section]))goto done;
-    }if(fflush(out))goto done;result=0;
-done:free(mapping);free(alpha);return result;
+            w32(record+4,u32(record+4)+offset[6]+b->nmotions*8);if(model_output_write(out,record,8,digest))goto done;
+        }if(file_copy(b->section[9],out,0,size[9],digest))goto done;
+        }else if(file_copy(b->section[section],out,0,size[section],digest))goto done;
+    }
+    b->finish_step="flush assembled model";b->finish_item=0;
+    if(fflush(out))goto done;
+    if(digest)digest->crc32^=UINT32_MAX;
+    result=0;b->finish_step=NULL;
+done:{
+        int saved=errno;
+        free(mapping);free(alpha);
+        errno=saved;
+    }
+    return result;
 }
 
 int jgr_jgc_resolve_play(JgrDisc *disc,const JgrDiscFile *source,const JgrDiscFile *textures,unsigned lod,unsigned texture_base,uint16_t map[512],JgrJgcCharacter *c)

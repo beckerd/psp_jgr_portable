@@ -47,6 +47,7 @@ typedef struct Scratch {
 
 #define SCRATCH_PAGE_BYTES 4096u
 #define SCRATCH_PAGE_COUNT 16u
+#define SCRATCH_WRITE_BYTES (64u*1024u)
 typedef struct {
     Scratch *owner;
     size_t at,count;
@@ -206,7 +207,28 @@ static size_t disk_read(Scratch *s,FILE *file,void *data,size_t count)
 }
 static int disk_write(Scratch *s,FILE *file,const void *data,size_t count)
 {
-    size_t n=fwrite(data,1,count,file);s->disk_position+=n;return n==count?0:-1;
+    const unsigned char *source=data;
+    int saved=errno,retried=0;
+    while(count){
+        size_t block=count<SCRATCH_WRITE_BYTES?count:SCRATCH_WRITE_BYTES;
+        while(block){
+            errno=0;
+            size_t n=fwrite(source,1,block,file);
+            source+=n;count-=n;block-=n;s->disk_position+=n;
+            if(!block && !ferror(file))break;
+            /* PSP newlib can report a short transfer with no errno. On this
+             * private regular file the accepted prefix has an exact offset.
+             * Retry its suffix once; leave real media errors intact. */
+            if(!block || errno || retried)goto failed;
+            retried=1;clearerr(file);
+            if(fseek(file,(long)s->disk_position,SEEK_SET))goto failed;
+        }
+    }
+    errno=saved;return 0;
+failed:
+    if(!errno)errno=EIO;
+    s->disk_position=SIZE_MAX;
+    return -1;
 }
 static int spill(Scratch *s)
 {

@@ -10,8 +10,22 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def legacy_city_fixture(case, name, assets, sources=(), defines=()):
+    directory = os.environ.get('JGR_TEST_LEGACY_ASSETS') or os.environ.get('JGR_TEST_ASSETS')
+    if not directory:
+        case.skipTest('Set JGR_TEST_LEGACY_ASSETS to the split-geometry city banks')
+    # Current banks already carry Dreamcast topology. Their no-op path has
+    # separate coverage in test_authored_mesh.
+    if not os.environ.get('JGR_TEST_LEGACY_ASSETS'):
+        with (Path(directory) / assets[0]).open('rb') as bank:
+            bank.seek(72)
+            if bank.read(4) == b'JGA1':
+                case.skipTest('Split-geometry fixture requires JGR_TEST_LEGACY_ASSETS')
+    return RenderBatchingTests.fixture(case, name, assets, sources, defines, directory)
+
+
 class RenderBatchingTests(unittest.TestCase):
-    def fixture(self, name, assets, sources=(), defines=()):
+    def fixture(self, name, assets, sources=(), defines=(), directory=None):
         with tempfile.TemporaryDirectory(prefix='jgr-render-batching-') as tmp:
             tmp = Path(tmp)
             stub = (ROOT / 'psp/tests/render_stubs/pspgu.h').read_text()
@@ -31,12 +45,13 @@ class RenderBatchingTests(unittest.TestCase):
             if name == 'stage_grind_tour_poses':
                 tour = (ROOT / 'psp/src/grind_tour.c').read_text()
                 player = (ROOT / 'psp/src/player.c').read_text()
+                frustum = main.index('static void frustum_planes(')
                 pieces = [
                     tour[tour.index('static const GrindTourView views[]'):tour.index('static const unsigned modes[]')].replace('views[]','tour_poses[]'),
                     player[player.index('static float bam_sin('):player.index('/* Shared PSP ROM access')],
                     player[player.index('float player_camera_focal('):player.index('static int dc_yaw(',player.index('float player_camera_focal('))],
                     main[main.index('static void m_identity('):main.index('static void m_lookat(')],
-                    main[main.index('static void frustum_planes('):main.index('static void dump_shot(')],
+                    main[frustum:main.index('\n}', frustum)+2],
                 ]
                 (tmp / 'tour_poses.inc').write_text('\n'.join(pieces))
             if name == 'stage_distance':
@@ -233,7 +248,7 @@ static void *native_test_calloc(size_t count,size_t bytes)
                        *sources, *defines, '-lm', '-o', str(exe)]
             built = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            directory = os.environ.get('JGR_TEST_ASSETS')
+            directory = directory or os.environ.get('JGR_TEST_ASSETS')
             args = [str(Path(directory) / n) for n in assets] if directory else []
             ran = subprocess.run([str(exe), *args], cwd=ROOT, capture_output=True, text=True, timeout=240 if name == 'stage_native_mesh_all' else 120)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)

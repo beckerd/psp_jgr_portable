@@ -76,12 +76,12 @@ static uint32_t reference_color(const Vertex *v,const JgrModelOptions *o,unsigne
  if(v->flags&2)transform(normal,o->light_matrix?o->light_matrix:o->matrix,normal,1);
  memcpy(legacy_normal,normal,sizeof normal);
  if(o->baked_light&&o->owner>=0&&o->cache_vertices&&(v->flags&2))memcpy(normal,v->wn,sizeof normal);
- if(!o->palette_mix)return shade(v,normal,diffuse,o,flags);
+ if(!o->palette_mix)return shade(v,normal,diffuse,o,flags,0);
  JgrModelOptions legacy=*o,baked=*o;legacy.baked_light=NULL;baked.toon=1;
- uint32_t old=shade(v,legacy_normal,diffuse,&legacy,flags),color=old;
+ uint32_t old=shade(v,legacy_normal,diffuse,&legacy,flags,0),color=old;
  if(!(flags&1)){
-  uint32_t corrected=shade(v,normal,diffuse,&baked,flags);legacy.light=0;
-  uint32_t unlit=shade(v,legacy_normal,diffuse,&legacy,flags);color=old&0xff000000u;
+  uint32_t corrected=shade(v,normal,diffuse,&baked,flags,0);legacy.light=0;
+  uint32_t unlit=shade(v,legacy_normal,diffuse,&legacy,flags,0);color=old&0xff000000u;
   for(unsigned shift=0;shift<24;shift+=8){
    double a=(old>>shift)&255,b=(corrected>>shift)&255;
    unsigned mixed=(unsigned)(a+(b-a)*0.5+0.5);
@@ -107,8 +107,8 @@ void normal_test(void){
   JgrModelCache cache={&v,1,1};Group groups[1];uint32_t hash[128]={0};
   Assembly a;memset(&a,0,sizeof a);a.cache=&cache;a.options=&o;a.groups=groups;a.collect=1;a.hash=hash;a.hash_mask=127;
   Corner c[3]={{0,0,0,1},{0,0,0,1},{0,0,0,1}};uint32_t diffuse=0xffe0b080;
-  assert(!triangle(&a,65535,alpha,diffuse,c));a.collect=0;
-  unsigned before=sqrt_calls;assert(!triangle(&a,65535,alpha,diffuse,c));unsigned actual_calls=sqrt_calls-before;
+  assert(!triangle(&a,65535,alpha,diffuse,c,0));a.collect=0;
+  unsigned before=sqrt_calls;assert(!triangle(&a,65535,alpha,diffuse,c,0));unsigned actual_calls=sqrt_calls-before;
   before=sqrt_calls;uint32_t expected=reference_color(&v,&o,alpha,diffuse);unsigned reference_calls=sqrt_calls-before;
   int uses=lit&&!source&&!colored&&(!baked||!alpha||mix);
   assert(actual_calls==reference_calls-(uses?0:1));

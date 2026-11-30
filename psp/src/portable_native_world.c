@@ -41,8 +41,15 @@ done:if(fclose(f)){free(data);data=NULL;}return data;
 }
 int jgr_native_graffiti_load(const JgrNativeConfig *c,Graffiti *g,unsigned stage)
 {
-    char name[64],path[1024];snprintf(name,sizeof name,"spots%u.bin",stage);
-    return jgr_native_asset_path(c,name,path,sizeof path) || graffiti_load(g,path,"") ? -1:0;
+    char name[64];snprintf(name,sizeof name,"spots%u.bin",stage);
+    FILE *file=c && c->dependency?c->dependency(c->dependency_user,name):NULL;
+    if(!file)return jgr_native_error(c,"Native replay dependency is unavailable");
+#ifdef __PSP__
+    /* Each spot has several short records. Reuse the verified stream and
+       fetch multiple records per Memory Stick read. */
+    (void)setvbuf(file,NULL,_IOFBF,8192);
+#endif
+    return graffiti_load_spots(g,file) ? -1:0;
 }
 void jgr_native_graffiti_free(Graffiti *g)
 {

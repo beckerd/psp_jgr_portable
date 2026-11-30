@@ -272,13 +272,26 @@ static int manifest_entry(FILE *f,char name[JGR_PORTABLE_NAME_MAX],unsigned *byt
     if(!strncmp(p,"data/",5) || category(p)!=PATH_ASSET)return -1;
     memcpy(name,p,strlen(p)+1);*crc=value;return 0;
 }
-static int crc_file(FILE *f,uint32_t *out,unsigned *bytes,unsigned limit)
+static int crc_file(FILE *f,uint32_t *out,unsigned *bytes,unsigned limit,char *bulk)
 {
-    unsigned char buffer[4096];size_t n;uint32_t crc=0xffffffffu;unsigned total=0;
-    while(!setup_exit_requested && (n=fread(buffer,1,sizeof buffer,f))!=0) {
-        setup_power_tick();
+    char local[4096],*buffer=bulk?bulk:local;
+    size_t capacity=bulk?VERIFY_READ_BYTES:sizeof local;
+    uint32_t crc=0xffffffffu;unsigned total=0;
+    while(!setup_exit_requested) {
+        /* Include the EOF check in the last read, including for short files. */
+        size_t request=capacity;
+        if(limit-total<capacity)request=(size_t)(limit-total)+1;
+        size_t n=fread(buffer,1,request,f);
         if(n>limit-total)return PORTABLE_ASSETS_IO;
-        total+=(unsigned)n;crc=crc_update(crc,buffer,n);
+        for(size_t offset=0;offset<n;offset+=sizeof local) {
+            if(setup_exit_requested)return PORTABLE_ASSETS_CANCELLED;
+            size_t count=n-offset;
+            if(count>sizeof local)count=sizeof local;
+            setup_power_tick();
+            crc=crc_update(crc,buffer+offset,count);
+        }
+        total+=(unsigned)n;
+        if(n<request)break;
     }
     if(setup_exit_requested)return PORTABLE_ASSETS_CANCELLED;
     if(ferror(f))return PORTABLE_ASSETS_IO;
@@ -336,13 +349,12 @@ static int verify_manifest(FILE *f,PortableAssetsResult *r,uint32_t *metadata,
         {
             FILE *asset=fopen(path,"rb");uint32_t actual;unsigned total;
             if(!asset)return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
-            /* Read large files from the card in bulk. crc_file still checks
-             * HOME and power between 4 KiB chunks of that buffer. */
-            int bulk=read_buffer && bytes>=VERIFY_READ_BYTES;
-            if(setvbuf(asset,bulk?read_buffer:NULL,bulk?_IOFBF:_IONBF,bulk?VERIFY_READ_BYTES:0)){
+            /* Read directly into the shared verification buffer. The CRC
+             * loop still services HOME and power between 4 KiB chunks. */
+            if(setvbuf(asset,NULL,_IONBF,0)){
                 fclose(asset);return failure(r,PORTABLE_ASSETS_IO,name);
             }
-            int status=crc_file(asset,&actual,&total,bytes);
+            int status=crc_file(asset,&actual,&total,bytes,read_buffer);
             if(fclose(asset) && !status)status=PORTABLE_ASSETS_IO;
             if(status)return failure(r,status,name);
             if(total!=bytes)return failure(r,PORTABLE_ASSETS_SIZE,name);
@@ -430,7 +442,7 @@ static int assets_init(PortableAssetsResult *r,
     uint32_t crc=0,metadata=0;unsigned bytes=0;
     int result=manifest_header(f,r);
     if(!result) {
-        int status=fseek(f,0,SEEK_SET)?PORTABLE_ASSETS_IO:crc_file(f,&crc,&bytes,MAX_MANIFEST_BYTES);
+        int status=fseek(f,0,SEEK_SET)?PORTABLE_ASSETS_IO:crc_file(f,&crc,&bytes,MAX_MANIFEST_BYTES,NULL);
         if(status)result=failure(r,status,MANIFEST_NAME);
     }
     if(!result)setup_beta1_upgrade=setup_is_beta1_upgrade(crc);
@@ -513,12 +525,17 @@ static unsigned screen_elapsed(void)
 {return (unsigned)((sceKernelGetSystemTimeWide()-screen_started)/1000000u);}
 static void screen_log(const char *phase,const char *file,unsigned current,unsigned total,int force)
 {
+#if JGR_RUNTIME_REPORTS
     unsigned now=sceKernelGetSystemTimeLow();
     if(!force && !strcmp(screen_log_phase,phase) && now-screen_log_tick<15000000u)return;
     screen_log_tick=now;snprintf(screen_log_phase,sizeof screen_log_phase,"%s",phase);
     FILE *log=fopen("data/log/setup.log","a");
     if(log){fprintf(log,"SETUP_PHASE elapsed=%u phase=%s current=%u total=%u file=%s\n",
         screen_elapsed(),phase,current,total,file?file:"");fclose(log);}
+#else
+    (void)file;(void)current;(void)total;
+    if(force)snprintf(screen_log_phase,sizeof screen_log_phase,"%s",phase);
+#endif
 }
 static unsigned screen_word(const unsigned char *p)
 {return (unsigned)p[0]|((unsigned)p[1]<<8)|((unsigned)p[2]<<16)|((unsigned)p[3]<<24);}
@@ -608,7 +625,7 @@ static const char *screen_content_label(const char *file)
     return "Graphics and level data";
 }
 static void screen_operation(const char *phase,const char *file,unsigned current,unsigned total,
-                             const char *unit,const char *label,const char *summary)
+                             const char *unit,const char *label,int preparing_assets)
 {
     unsigned now=sceKernelGetSystemTimeLow();
     int changed=strcmp(screen_log_phase,phase)!=0;
@@ -622,7 +639,7 @@ static void screen_operation(const char *phase,const char *file,unsigned current
     if(total)snprintf(count,sizeof count,"%u / %u %s",current,total,unit);
     else snprintf(count,sizeof count,"Working...");
     screen_text(176,count);screen_bar(pct);
-    if(summary)snprintf(count,sizeof count,"%s",summary);
+    if(total && preparing_assets)snprintf(count,sizeof count,"%u%% complete",pct);
     else if(total)snprintf(count,sizeof count,"%u%% of %s",pct,unit);
     else snprintf(count,sizeof count,"This step has no time estimate.");
     screen_text(216,count);
@@ -675,7 +692,7 @@ static void screen_progress(unsigned current,unsigned total,const char *name)
     setup_power_tick();
     screen_operation(screen_asset_result && !screen_asset_result->full_verification?
         "Checking installed file sizes":"Verifying installed assets",name,current,total,"files",
-        screen_content_label(name),NULL);
+        screen_content_label(name),0);
 }
 #if JGR_BUNDLED_RUNTIME
 static void screen_bundle_progress(unsigned current,unsigned total,const char *name,void *user)
@@ -683,7 +700,7 @@ static void screen_bundle_progress(unsigned current,unsigned total,const char *n
     (void)user;setup_power_tick();
     const char *phase=name && (!strncmp(name,"Extracting",10) || !strncmp(name,"Verifying extracted",19))?
         "Preparing application":"Checking application";
-    screen_operation(phase,name,(current+1023)/1024,(total+1023)/1024,"KB",NULL,NULL);
+    screen_operation(phase,name,(current+1023)/1024,(total+1023)/1024,"KB",NULL,0);
 }
 #endif
 static void screen_error(const char *message)
@@ -712,6 +729,7 @@ static void screen_error(const char *message)
     screen_text(248,"Press START to return to the XMB.");
 }
 #if JGR_DEVICE_SETUP
+#if JGR_RUNTIME_REPORTS
 static void screen_worker_log(const JgrInstallResult *r,int force)
 {
     static unsigned tick;
@@ -794,6 +812,10 @@ static void screen_copy_log(const JgrInstallResult *r,int force)
     }
     logged_bytes=c->bytes;tick=now;
 }
+#else
+#define screen_worker_log(...) ((void)0)
+#define screen_copy_log(...) ((void)0)
+#endif
 static int screen_install_progress(const JgrInstallResult *r,void *user)
 {
     (void)user;
@@ -806,16 +828,12 @@ static int screen_install_progress(const JgrInstallResult *r,void *user)
         "Preparing game assets","Verifying prepared assets","Finishing installation","Installation complete"};
     const char *phase=r->phase<sizeof phases/sizeof *phases?phases[r->phase]:"Preparing game assets";
     int converting=r->phase==JGR_INSTALL_PHASE_CONVERT;
-    char summary[64];
-    if(converting){
-        if(setup_beta1_upgrade)phase="Updating game assets";
-        snprintf(summary,sizeof summary,"%u existing files reused",r->reused);
-    }
+    if(converting && setup_beta1_upgrade)phase="Updating game assets";
     const char *label=(converting || r->phase==JGR_INSTALL_PHASE_SCAN ||
                       r->phase==JGR_INSTALL_PHASE_VERIFY)?screen_content_label(r->file):NULL;
     screen_operation(phase,r->file,r->phase_current,r->phase_total,
                      converting?(setup_beta1_upgrade?"files updated":"files prepared"):"files checked",label,
-                     converting?summary:NULL);
+                     converting);
     return 1;
 }
 static void screen_install_error(int status)

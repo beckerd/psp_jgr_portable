@@ -80,7 +80,7 @@ def check_release_config(config, actual, game_prx=b''):
         if key in definitions and definitions[key] != value:
             raise ValueError('Conflicting release configuration: ' + key)
         definitions[key] = value
-    required = dict(JGR_DIAGNOSTICS='0', JGR_FPS_LOGGING='0', JGR_VIEW_CAPTURE='0',
+    required = dict(JGR_RUNTIME_REPORTS='0', JGR_DIAGNOSTICS='0', JGR_FPS_LOGGING='0', JGR_VIEW_CAPTURE='0',
                     JGR_PORTABLE_ASSETS='1', JGR_DEVICE_SETUP='0', JGR_BUNDLED_RUNTIME='1')
     if any(definitions.get(key) != value for key, value in required.items()):
         raise ValueError('Release requires diagnostics/FPS/capture off and the complete portable runtime')
@@ -91,13 +91,21 @@ def check_release_config(config, actual, game_prx=b''):
                 'geometry_probe_', 'ge_schedule_', 'shadow_cost_', 'vfpu_profile_', 'grind_tour_', 'frame_cost_')
     collectors = {'grind_work', 'grind_me_work', 'grind_render_stats', 'chars_grind_me_profile',
                   'chars_grind_me_cpu_draw', 'grind_props_info'}
+    prefixes += ('release_report_', 'runtime_log_', 'hang_', 'crash_init', 'crash_shutdown', 'fps_observe_player',
+                 'fps_sampling_shibuya', 'fps_take_motion_pacing', 'fps_record_shadow_submission')
     linked = sorted(name for name in actual if name.startswith(prefixes) or name in collectors)
     if active or linked:
         raise ValueError('Development instrumentation in release: flags=' + repr(active) + '; symbols=' + repr(linked))
+    if any(marker in game_prx for marker in (b'RELEASE_REPORT version=', b'GUM_FRAME_PACING', b'jgr_log_prev.txt',
+                                             b'ME POSE TIMING UNAVAILABLE', b'BENCHMARK THIS VIEW', b'RENDER BENCHMARK - START',
+                                             b'jgr_me_log.txt', b'shot_passage_%d.raw', b'shot_water_%u.raw',
+                                             b'SCENE event sound id=', b'GRIND_SIGNS placements=', b'WORLD_REQUEST bank=',
+                                             b'SPIKE_STAGE_STATE', b'police: level %d flags')):
+        raise ValueError('Runtime diagnostics in the release game')
     if b'GRIND_TEST mission=' in game_prx:
         raise ValueError('Release boots directly into the Grind Square test mission')
     return dict(passed=True, compiler_settings=definitions, development_instrumentation_symbols=[],
-                optional_select_overlay=True, crash_reporting=True)
+                optional_select_overlay=False, crash_reporting=False)
 
 
 def check_storage(expected, actual):
@@ -149,7 +157,9 @@ def validate_split_metadata(row):
               'game_prx_sha256', 'me_elf_sha256', 'crash_elf_sha256',
               'bundle_sha256', 'recipe_sha256', 'notice_sha256', 'receipt_sha256'}
     roles = row.get('bundle_roles') if isinstance(row, dict) else None
-    if roles == [1, 2, 3, 4, 5, 6]:
+    if roles == [1, 3, 4, 5, 6]:
+        hashes.remove('crash_elf_sha256')
+    if roles in ([1, 2, 3, 4, 5, 6], [1, 3, 4, 5, 6]):
         hashes.add('jpeg_elf_sha256')
     counts = {'setup_dependency_files', 'game_dependency_files', 'setup_source_files'}
     keys = hashes | counts | {'schema', 'bundle_roles', 'game_importer_symbols', 'setup_game_asset_symbols'}
@@ -160,7 +170,7 @@ def validate_split_metadata(row):
     if (not isinstance(row, dict) or set(row) != keys or type(version) is not int or version not in (1, 2)
             or any(not isinstance(row[k], str) or not re.fullmatch('[0-9a-f]{64}', row[k]) for k in hashes)
             or any(type(row[k]) is not int or row[k] < 1 for k in counts)
-            or roles not in ([1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6])
+            or roles not in ([1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [1, 3, 4, 5, 6])
             or row['game_importer_symbols'] != [] or row['setup_game_asset_symbols'] != []):
         raise ValueError('Invalid split executable audit metadata')
     if version == 2 and any(type(row[k]) is not int or row[k] < 0 for k in native_counts):
@@ -230,31 +240,31 @@ def audit_split(build, nm, prxgen, expected, actual, private, game_dependencies)
             or replay_writers.isdisjoint(setup_actual)):
         raise ValueError('Missing setup converter/replay implementation')
     count = check_dependencies(list(setup.glob('*.d')), private)
-    entries = []
-    for i in range(len(bundle['entries'])):
-        _, offset, size, _ = BUNDLE_ENTRY.unpack_from(packed, BUNDLE_HEADER.size + i * BUNDLE_ENTRY.size)
-        entries.append(packed[offset:offset + size])
-    paths = (build / 'jgr_me.prx', build / 'jgr_crash.prx', build / 'runtime-notices.txt', build / 'install.recipe', setup / 'jgrsetup.prx')
-    if len(entries) == 6:
-        paths += (build / 'jgr_jpeg.prx',)
-    for path, data in zip(paths, entries):
-        if digest(path) != hashlib.sha256(data).hexdigest():
-            raise ValueError('Bundled role differs from local build artifact: ' + path.name)
+    entries = {}
+    hashes = {}
+    paths = {1:build/'jgr_me.prx', 2:build/'jgr_crash.prx', 3:build/'runtime-notices.txt',
+             4:build/'install.recipe', 5:setup/'jgrsetup.prx', 6:build/'jgr_jpeg.prx'}
+    for i, entry in enumerate(bundle['entries']):
+        role, offset, size, _ = BUNDLE_ENTRY.unpack_from(packed, BUNDLE_HEADER.size + i * BUNDLE_ENTRY.size)
+        entries[role] = packed[offset:offset + size]
+        path = paths[role]
+        if digest(path) != entry['sha256'] or path.read_bytes() != entries[role]:
+            raise ValueError('Bundled payload differs from built file: ' + path.name)
+        hashes[role] = entry['sha256']
     if digest(build / 'jgrview.prx') != hashlib.sha256(payload).hexdigest():
         raise ValueError('EBOOT executable differs from the game PRX')
     if digest(build / 'portable_helpers.psar') != bundle['sha256']:
         raise ValueError('Packaged PSAR differs from built runtime bundle')
-    # Recreate each module to bind the audited unstripped ELF to the exact
-    # executable bytes shipped in DATA.PSP or the corresponding PSAR role.
-    modules = ((build / 'jgrview.elf', payload), (setup / 'jgrsetup.elf', entries[4]),
-               (build / 'tools/meprx/jgr_me.elf', entries[0]), (build / 'tools/crashprx/jgr_crash.elf', entries[1]))
-    jpeg_metadata = {}
-    if len(entries) == 6:
-        jpeg_elf = build / 'tools/jpegprx/jgr_jpeg.elf'
-        modules += ((jpeg_elf, entries[5]),)
-        jpeg_metadata['jpeg_elf_sha256'] = digest(jpeg_elf)
-        if {'jpeg_start_decompress', 'jgr_picture_decode'}.intersection(actual):
-            raise ValueError('Game contains the on-demand JPEG decoder')
+    modules = [(build/'jgrview.elf', payload), (setup/'jgrsetup.elf', entries[5]),
+               (build/'tools/meprx/jgr_me.elf', entries[1])]
+    if 6 in entries and {'jpeg_start_decompress', 'jgr_picture_decode'}.intersection(actual):
+        raise ValueError('Game contains the on-demand JPEG decoder')
+    helper_metadata = {}
+    for role, elf, key in ((2,'tools/crashprx/jgr_crash.elf','crash_elf_sha256'),
+                           (6,'tools/jpegprx/jgr_jpeg.elf','jpeg_elf_sha256')):
+        if role in entries:
+            modules.append((build/elf, entries[role]))
+            helper_metadata[key] = digest(build/elf)
     with tempfile.TemporaryDirectory(prefix='jgr-build-audit-') as temporary:
         output = Path(temporary) / 'audit.prx'
         for elf, data in modules:
@@ -267,11 +277,11 @@ def audit_split(build, nm, prxgen, expected, actual, private, game_dependencies)
     return validate_split_metadata(dict(schema=2 if table_sources else 1, setup_elf_sha256=digest(setup / 'jgrsetup.elf'),
         setup_prx_sha256=digest(setup / 'jgrsetup.prx'), setup_makefile_sha256=digest(setup / 'Makefile'),
         game_prx_sha256=digest(build / 'jgrview.prx'), me_elf_sha256=digest(build / 'tools/meprx/jgr_me.elf'),
-        crash_elf_sha256=digest(build / 'tools/crashprx/jgr_crash.elf'), bundle_sha256=bundle['sha256'],
-        recipe_sha256=bundle['entries'][3]['sha256'], notice_sha256=bundle['entries'][2]['sha256'],
+        bundle_sha256=bundle['sha256'],
+        recipe_sha256=hashes[4], notice_sha256=hashes[3],
         receipt_sha256=receipt_hash, setup_dependency_files=count, game_dependency_files=game_dependencies,
         setup_source_files=len(wanted), bundle_roles=[entry['role'] for entry in bundle['entries']],
-        game_importer_symbols=[], setup_game_asset_symbols=[], **native_metadata, **jpeg_metadata))
+        game_importer_symbols=[], setup_game_asset_symbols=[], **native_metadata, **helper_metadata))
 
 
 def audit(build, nm, prxgen=None, release=False):
@@ -298,6 +308,8 @@ def audit(build, nm, prxgen=None, release=False):
     if split_build(build):
         prxgen = prxgen or str(Path(nm).with_name('psp-prxgen'))
         split = audit_split(build, nm, prxgen, expected, actual, private, count)
+        if release and split['bundle_roles'] != [1, 3, 4, 5, 6]:
+            raise ValueError('Retail must include the ME, notice, recipe, converter and JPEG roles only')
         count += split['setup_dependency_files']
     report = dict(schema=1, passed=True, elf_sha256=digest(elf), eboot_sha256=digest(build/'EBOOT.PBP'),
                 external_asset_symbols=len(expected), external_asset_bytes=payload_bytes,

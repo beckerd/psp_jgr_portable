@@ -101,17 +101,21 @@ static int music_class=-1;
 #if JGR_AUDIO_ME
 #define reverb (audio_reverb_storage.cpu)
 static unsigned reverb_reset_request,reverb_reset_seen;
+#if JGR_RUNTIME_REPORTS
 static AudioMeProfile me_report;
+#endif
 #else
 static SourceReverb reverb;
 #endif
 static int reverb_enabled,reverb_input;
 /* The main thread may read/reset statistics while the callback yields for
    ME. Publish only completed callbacks; keep its in-progress timers private. */
+#if JGR_RUNTIME_REPORTS
 static AudioProfile mixer_profile,mixer_accum;
 #ifdef __PSP__
 static unsigned mixer_detail_cursor;
 static int mixer_detail_active;
+#endif
 #endif
 static unsigned audio_vblank;
 static volatile int audio_suspended,audio_exiting;
@@ -120,6 +124,7 @@ static volatile unsigned audio_resume_generation;
 static int audio_callback_active; /* guarded by scene_lock, including ME wait */
 static void lock_scene(void){if(scene_lock>=0)sceKernelWaitSema(scene_lock,1,0);}
 static void unlock_scene(void){if(scene_lock>=0)sceKernelSignalSema(scene_lock,1);}
+#if JGR_RUNTIME_REPORTS
 void audio_profile_read(AudioProfile *out)
 {
     lock_scene();*out=mixer_accum;
@@ -136,6 +141,7 @@ static void audio_retire_profile(void)
     MAX(max_us);MAX(max_lock_us);MAX(max_gap_us);
 #undef MAX
 }
+#endif
 #endif
 void audio_reverb_enable(int enabled)
 {
@@ -172,6 +178,7 @@ void audio_note_exit(void)
     me_note_exit();
 #endif
 }
+#if JGR_RUNTIME_REPORTS
 void audio_me_profile_read(AudioMeProfile *out)
 {
     lock_scene();
@@ -217,6 +224,7 @@ static void audio_me_retire_profile(void)
     me_report.wait_us+=p.wait_us;me_report.submit_us+=p.submit_us;me_report.polls+=p.polls;
     if(p.max_wait_us>me_report.max_wait_us)me_report.max_wait_us=p.max_wait_us;
 }
+#endif
 #endif
 static void audio_reverb_feed(const OsbVoice *voice,int sample,unsigned tl)
 {
@@ -734,11 +742,14 @@ static float music_gain;
 static int music_paused;
 static float music_volume=1.f;
 static float speech_volume=1.f;
+#if JGR_RUNTIME_REPORTS
 static unsigned music_frames,music_nonzero,music_underruns,music_input_peak;
+#endif
 static unsigned audio_read_music(short (*pcm)[2],unsigned frames)
 {
     if(music_paused)return 0;
     unsigned missing,read=stream_read_pcm(pcm,frames,&missing);
+#if JGR_RUNTIME_REPORTS
     if(music_gain>0.f) {
 #if JGR_DIAGNOSTICS
         unsigned peak=music_input_peak,nonzero=0;
@@ -753,8 +764,10 @@ static unsigned audio_read_music(short (*pcm)[2],unsigned frames)
 #endif
         music_frames+=read;music_underruns+=missing;
     }
+#endif
     return read;
 }
+#if JGR_RUNTIME_REPORTS
 void audio_music_profile(MusicProfile *out)
 {
     lock_scene();
@@ -763,6 +776,7 @@ void audio_music_profile(MusicProfile *out)
     music_frames=music_nonzero=music_underruns=music_input_peak=0;
     unlock_scene();
 }
+#endif
 static void audio_mix_refresh(void)
 {
     int bgm,speech;unsigned send,total,gain[2];
@@ -857,14 +871,14 @@ static void audio_service_to_vblank(unsigned now)
 static void __attribute__((noinline)) audio_finish_block(short *out,const float dry[][2],const int *sends,unsigned count,int enabled)
 {
     int wet[AUDIO_MIX_BLOCK_FRAMES][2];
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     unsigned started=mixer_detail_active ? JGR_PROFILE_CLOCK():0;
 #endif
     /* Separate the DSP and output loops to time them without a timer call
        per sample. The wet stream is independent of dry/output processing. */
     if(enabled)for(unsigned i=0;i<count;i++)
         source_reverb_next(&reverb,sends[i],wet[i]);
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     if(mixer_detail_active) {
         unsigned now=JGR_PROFILE_CLOCK();
         mixer_profile.reverb_us+=now-started;started=now;
@@ -882,7 +896,7 @@ static void __attribute__((noinline)) audio_finish_block(short *out,const float 
         out[i*2]=(short)(int)(L*28000.f);
         out[i*2+1]=(short)(int)(R*28000.f);
     }
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     if(mixer_detail_active)mixer_profile.output_us+=JGR_PROFILE_CLOCK()-started;
 #endif
 }
@@ -990,7 +1004,7 @@ static int audio_finish_reverb(short *out,unsigned count,const AudioOsbMix *mix,
     unsigned output_done=JGR_PROFILE_CLOCK();
     lock_scene();
     if(result>=0)reverb_reset_seen=reset_serial;
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     if(mixer_detail_active){mixer_profile.reverb_us+=wet_done-started;mixer_profile.output_us+=output_done-wet_done;}
 #else
     (void)started;(void)wet_done;(void)output_done;
@@ -1022,12 +1036,15 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
     if(audio_suspended || audio_exiting){memset(out,0,length*2*sizeof *out);return;}
 
 #ifdef __PSP__
+#if JGR_RUNTIME_REPORTS
     static unsigned previous_callback;
-    if(audio_resume_clock) {
-        audio_resume_clock=0;previous_callback=0;audio_vblank=sceDisplayGetVcount();
-    }
+    if(audio_resume_clock)previous_callback=0;
+#endif
+    if(audio_resume_clock){audio_resume_clock=0;audio_vblank=sceDisplayGetVcount();}
+#if JGR_RUNTIME_REPORTS
     unsigned entered=JGR_PROFILE_CLOCK(),gap=previous_callback ? entered-previous_callback:0;
     previous_callback=entered;
+#endif
 #endif
     lock_scene();
     if(audio_suspended || audio_exiting){unlock_scene();memset(out,0,length*2*sizeof *out);return;}
@@ -1037,7 +1054,7 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
     audio_me_retry_mix(length);
     audio_decode_enable(audio_me_full_mixer());
 #endif
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     mixer_profile=(AudioProfile){0};
     unsigned mixer_start=JGR_PROFILE_CLOCK();
     unsigned waited=mixer_start-entered;mixer_profile.lock_us+=waited;
@@ -1050,7 +1067,11 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
        Do not reset the sampling phase when the main thread reads stats. */
     mixer_detail_active=JGR_DIAGNOSTICS && (mixer_detail_cursor++&31u)==0;
     unsigned parts_before=mixer_profile.reverb_us+mixer_profile.output_us+mixer_profile.service_us+mixer_profile.worker_us;
+#endif
+#ifdef __PSP__
     audio_service_to_vblank(sceDisplayGetVcount());
+#endif
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     if(mixer_detail_active)mixer_profile.service_us+=JGR_PROFILE_CLOCK()-mixer_start;
 #endif
     AudioOsbMix osb_mix[AUDIO_OSB_MIX_MAX];unsigned osb_count=audio_collect_osb(osb_mix);
@@ -1088,7 +1109,9 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
             }
         }
     }
+#if JGR_RUNTIME_REPORTS
     audio_me_retire_profile();
+#endif
 #else
     for(i=0;i<length;i+=AUDIO_MIX_BLOCK_FRAMES) {
         unsigned count=length-i;if(count>AUDIO_MIX_BLOCK_FRAMES)count=AUDIO_MIX_BLOCK_FRAMES;
@@ -1097,7 +1120,7 @@ static void audio_cb(void *buf, unsigned int length, void *userdata)
     }
 #endif
 
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     unsigned elapsed=JGR_PROFILE_CLOCK()-mixer_start;
     mixer_profile.callbacks++;mixer_profile.total_us+=elapsed;
     if(elapsed>mixer_profile.max_us)mixer_profile.max_us=elapsed;
@@ -1116,7 +1139,10 @@ void audio_init(const char *music)
 {
     scene_lock=sceKernelCreateSema("scene_sound",0,1,1,0);
 #if JGR_AUDIO_ME
-    audio_me_init();audio_me_retire_profile();
+    audio_me_init();
+#if JGR_RUNTIME_REPORTS
+    audio_me_retire_profile();
+#endif
 #endif
 #ifdef __PSP__
     audio_vblank=sceDisplayGetVcount();

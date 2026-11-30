@@ -127,8 +127,7 @@ static int bundle_index(FILE *file,uint32_t *index_crc,BundleIndex *index)
        fseek(file,(long)psar_offset,SEEK_SET) || fread(header,1,sizeof header,file)!=sizeof header)
         return PORTABLE_BUNDLE_FORMAT;
     entry_count=word(header+12);*index_crc=word(header+20);
-    if(memcmp(header,"JGRBND2\0",8) || word(header+8)!=2 ||
-       (entry_count!=PORTABLE_BUNDLE_CONVERTER && entry_count!=PORTABLE_BUNDLE_JPEG) ||
+    if(memcmp(header,"JGRBND2\0",8) || !portable_bundle_layout(word(header+8),entry_count) ||
        word(header+16)!=total)return PORTABLE_BUNDLE_FORMAT;
     if(fread(table,ENTRY_BYTES,entry_count,file)!=entry_count)return PORTABLE_BUNDLE_IO;
     if((crc_update(0xffffffffu,table,entry_count*ENTRY_BYTES)^0xffffffffu)!=*index_crc)
@@ -138,7 +137,7 @@ static int bundle_index(FILE *file,uint32_t *index_crc,BundleIndex *index)
         const unsigned char *p=table+i*ENTRY_BYTES;BundleEntry *e=&entries[i];
         *e=(BundleEntry){word(p),word(p+4),word(p+8),word(p+12)};
         static const uint32_t limits[]={MAX_MODULE,MAX_MODULE,MAX_NOTICE,MAX_RECIPE,MAX_CONVERTER,PORTABLE_BUNDLE_MAX_JPEG_BYTES};
-        if(e->role!=i+1 || e->offset!=cursor || !e->bytes || e->bytes>limits[i] ||
+        if(e->role!=portable_bundle_entry_role(word(header+8),i) || e->offset!=cursor || !e->bytes || e->bytes>limits[e->role-1] ||
            cursor>total || e->bytes>total-cursor)return PORTABLE_BUNDLE_FORMAT;
         cursor+=e->bytes;
     }
@@ -157,7 +156,7 @@ static int bundle_verify(FILE *file,BundleProgress *progress)
         if(e->role!=PORTABLE_BUNDLE_NOTICE && e->role!=PORTABLE_BUNDLE_RECIPE &&
            (result=module_header(file,e->bytes))!=0)return result;
         if(fseek(file,(long)(psar_offset+e->offset),SEEK_SET))return PORTABLE_BUNDLE_IO;
-        progress_begin(progress,"Checking bundled",names[i],e->bytes);
+        progress_begin(progress,"Checking bundled",names[entries[i].role-1],e->bytes);
         if((result=checksum(file,e->bytes,e->crc,progress))!=0)return result;
     }
     return 0;
@@ -219,15 +218,15 @@ static int extract(FILE *source,unsigned index,PortableBundleResult *result,Bund
 {
     char path[PORTABLE_BUNDLE_PATH_MAX],temporary[PORTABLE_BUNDLE_PATH_MAX];
     BundleEntry *entry=&entries[index];
-    if(join(path,sizeof path,cache,names[index]))return PORTABLE_BUNDLE_PATH;
-    if(cached(path,entry,progress,"Checking cached",names[index])){result->reused++;return 0;}
+    if(join(path,sizeof path,cache,names[entry->role-1]))return PORTABLE_BUNDLE_PATH;
+    if(cached(path,entry,progress,"Checking cached",names[entry->role-1])){result->reused++;return 0;}
     int n=snprintf(temporary,sizeof temporary,"%s.tmp",path);
     if(n<0 || (size_t)n>=sizeof temporary)return PORTABLE_BUNDLE_PATH;
     if(remove(temporary) && errno!=ENOENT)return PORTABLE_BUNDLE_IO;
     if(fseek(source,(long)(psar_offset+entry->offset),SEEK_SET))return PORTABLE_BUNDLE_IO;
     FILE *file=bulk_open(temporary,"wb");if(!file)return PORTABLE_BUNDLE_IO;
     unsigned char block[TRANSFER_BYTES];uint32_t remaining=entry->bytes,crc=0xffffffffu;int failed=0;
-    progress_begin(progress,"Extracting",names[index],entry->bytes);
+    progress_begin(progress,"Extracting",names[entry->role-1],entry->bytes);
     while(remaining) {
         size_t size=remaining<sizeof block ? remaining:sizeof block;
         if(fread(block,1,size,source)!=size || fwrite(block,1,size,file)!=size){failed=1;break;}
@@ -236,7 +235,7 @@ static int extract(FILE *source,unsigned index,PortableBundleResult *result,Bund
     }
     if((crc^0xffffffffu)!=entry->crc || fflush(file))failed=1;
     if(fclose(file))failed=1;
-    if(!failed && !cached(temporary,entry,progress,"Verifying extracted",names[index]))failed=1;
+    if(!failed && !cached(temporary,entry,progress,"Verifying extracted",names[entry->role-1]))failed=1;
     if(!failed && rename(temporary,path)) {
         /* PSP FAT cannot replace a file. Only a known-invalid cache entry is
            removed here; an interruption is repaired from EBOOT next boot. */
@@ -288,7 +287,7 @@ int portable_bundle_try_cached(const char *application_root,PortableBundleResult
     if(!status)status=existing_directory(cache);
     if(!status && !receipt_matches(&index))status=PORTABLE_BUNDLE_MISSING;
     for(unsigned i=0;i<entry_count && !status;i++) {
-        struct stat info;status=join(path,sizeof path,cache,names[i]);
+        struct stat info;status=join(path,sizeof path,cache,names[entries[i].role-1]);
         if(!status && (!regular(path,&info) || info.st_size!=(long)entries[i].bytes))
             status=PORTABLE_BUNDLE_MISSING;
     }
@@ -333,17 +332,22 @@ int portable_bundle_prepare_progress(const char *application_root,PortableBundle
 }
 int portable_bundle_prepare(const char *application_root,PortableBundleResult *result)
 {return portable_bundle_prepare_progress(application_root,result,NULL,NULL);}
+static BundleEntry *find_entry(unsigned role)
+{
+    if(ready)for(unsigned i=0;i<entry_count;i++)if(entries[i].role==role)return &entries[i];
+    return NULL;
+}
 int portable_bundle_path(unsigned role,char *out,size_t capacity)
 {
-    if(!out || !capacity || !ready || role<1 || role>entry_count)return PORTABLE_BUNDLE_MISSING;
+    if(!out || !capacity || !find_entry(role))return PORTABLE_BUNDLE_MISSING;
     return join(out,capacity,cache,names[role-1]);
 }
 int portable_bundle_open_entry(unsigned role,PortableBundleStream *stream)
 {
     if(!stream)return PORTABLE_BUNDLE_IO;
     memset(stream,0,sizeof *stream);
-    if(!ready || role<1 || role>entry_count)return PORTABLE_BUNDLE_MISSING;
-    BundleEntry *entry=&entries[role-1];FILE *file=bulk_open(executable,"rb");
+    BundleEntry *entry=find_entry(role);if(!entry)return PORTABLE_BUNDLE_MISSING;
+    FILE *file=bulk_open(executable,"rb");
     if(!file)return PORTABLE_BUNDLE_IO;
     if(fseek(file,(long)(psar_offset+entry->offset),SEEK_SET)){fclose(file);return PORTABLE_BUNDLE_IO;}
     stream->file=file;stream->remaining=entry->bytes;stream->crc=0xffffffffu;stream->expected_crc=entry->crc;

@@ -1,6 +1,9 @@
 /* Conservative certified opaque coverage, rebuilt from generated JGS/JRS.
  * Plane islands are kept together as in the tested shipping recipe. */
 #define VIS_BYTES (144u*1024u)
+#ifndef VIS_GEOMETRY_CACHE_BYTES
+#define VIS_GEOMETRY_CACHE_BYTES (3u*1024u*1024u)
+#endif
 #define VIS_MAX_TRIANGLES 65536u
 #define VIS_MAX_PATCHES 16384u
 typedef struct {double p[3];} VPoint;
@@ -97,6 +100,36 @@ static int vis_load(Visibility *v,FILE *jgs,FILE *jrs,unsigned stage)
     for(unsigned i=0;i<d->no;i++)if(v->objects[i].owner<=records && moving[v->objects[i].owner] && !v->objects[i].moving){free(moving);return -1;}
     free(moving);return 0;
 }
+/* Bounds, the ordered fingerprint, and occluder certification visit the same
+ * two tables in batch order. Keep their bytes together through those passes.
+ * Textures begin at op and are never included. */
+static int vis_cache_geometry(Derived *d)
+{
+    uint32_t bytes=d->op-d->ov;
+    if(!bytes || bytes>VIS_GEOMETRY_CACHE_BYTES)return 0;
+#ifdef __PSP__
+    if(jgr_scratch_heap_available()<8u*1024u*1024u+bytes)return 0;
+#endif
+    unsigned char *geometry=malloc(bytes);
+    if(!geometry)return 0;
+    if(der_read(d,d->ov,geometry,bytes)){free(geometry);return -1;}
+    d->geometry=geometry;
+    return 0;
+}
+static void vis_drop_geometry(Derived *d)
+{
+    free(d->geometry);d->geometry=NULL;
+}
+/* Required workspace takes priority over the optional source copy. */
+static void *vis_workspace(Visibility *v,size_t bytes,int clear)
+{
+    void *space=clear ? calloc(1,bytes):malloc(bytes);
+    if(!space && v->d.geometry) {
+        vis_drop_geometry(&v->d);
+        space=clear ? calloc(1,bytes):malloc(bytes);
+    }
+    return space;
+}
 static int vis_batch(Visibility *v,const VObject *object,const VBatch *batch,VPoint *points,unsigned short *indices)
 {
     unsigned char block[24*256];Derived *d=&v->d;
@@ -122,7 +155,7 @@ static int vis_batch(Visibility *v,const VObject *object,const VBatch *batch,VPo
 static int vis_boxes(Visibility *v,unsigned char *boxes)
 {
     unsigned max_vertices=1;for(unsigned i=0;i<v->d.nb;i++)if(v->batches[i].nv>max_vertices)max_vertices=v->batches[i].nv;
-    VPoint *points=malloc(max_vertices*sizeof *points);if(!points)return -1;
+    VPoint *points=vis_workspace(v,max_vertices*sizeof *points,0);if(!points)return -1;
     for(unsigned i=0;i<v->d.no;i++) {
         VObject *o=v->objects+i;double low[3]={0},high[3]={0};unsigned count=0;
         for(unsigned j=o->first;j<o->first+o->count;j++) {
@@ -150,8 +183,8 @@ static int vis_certificate(Visibility *v,unsigned owner,const VTriangle *triangl
     unsigned triangle_count=0;for(unsigned i=first;i!=UINT_MAX;i=triangles[i].next)if(++triangle_count>VIS_MAX_TRIANGLES)return -1;
     unsigned vertices_limit=triangle_count*3,edge_limit=triangle_count*3,slots=16;
     while(slots<vertices_limit*2)slots*=2;
-    VVertex *vertices=calloc(vertices_limit,sizeof *vertices);VEdge *edges=calloc(edge_limit,sizeof *edges);
-    unsigned *vertex_hash=calloc(slots,sizeof *vertex_hash),*edge_hash=calloc(slots,sizeof *edge_hash),*order=malloc(vertices_limit*sizeof *order),*keep=malloc(vertices_limit*sizeof *keep);
+    VVertex *vertices=vis_workspace(v,vertices_limit*sizeof *vertices,1);VEdge *edges=vis_workspace(v,edge_limit*sizeof *edges,1);
+    unsigned *vertex_hash=vis_workspace(v,slots*sizeof *vertex_hash,1),*edge_hash=vis_workspace(v,slots*sizeof *edge_hash,1),*order=vis_workspace(v,vertices_limit*sizeof *order,0),*keep=vis_workspace(v,vertices_limit*sizeof *keep,0);
     int result=0;unsigned nv=0,ne=0;double area=0;
     if(!vertices || !edges || !vertex_hash || !edge_hash || !order || !keep){result=-1;goto done;}
     const VTriangle *initial=triangles+first;VPoint normal=vcross(vsub(initial->p[1],initial->p[0]),vsub(initial->p[2],initial->p[0]));normal=vdivide(normal,vlength(normal));double distance=-vdot(normal,initial->p[0]);
@@ -218,7 +251,7 @@ static int vis_certificate(Visibility *v,unsigned owner,const VTriangle *triangl
 }
 static int vis_patches(Visibility *v)
 {
-    v->patches=calloc(VIS_MAX_PATCHES,sizeof *v->patches);if(!v->patches)return -1;
+    v->patches=vis_workspace(v,VIS_MAX_PATCHES*sizeof *v->patches,1);if(!v->patches)return -1;
     for(unsigned owner=0;owner<v->d.no;owner++) {
         VObject *o=v->objects+owner;if(o->flags&1 || o->moving)continue;
         unsigned maximum=0,mv=1,mi=1;
@@ -227,10 +260,10 @@ static int vis_patches(Visibility *v)
         }
         if(!maximum)continue;
         if(maximum>VIS_MAX_TRIANGLES)return -1;
-        VTriangle *triangles=malloc(maximum*sizeof *triangles);VPlane *planes=malloc(maximum*sizeof *planes);
-        VPoint *points=malloc(mv*sizeof *points);unsigned short *indices=malloc(mi*sizeof *indices);unsigned slots=16;
+        VTriangle *triangles=vis_workspace(v,maximum*sizeof *triangles,0);VPlane *planes=vis_workspace(v,maximum*sizeof *planes,0);
+        VPoint *points=vis_workspace(v,mv*sizeof *points,0);unsigned short *indices=vis_workspace(v,mi*sizeof *indices,0);unsigned slots=16;
         while(slots<maximum*2)slots*=2;
-        unsigned *lookup=calloc(slots,sizeof *lookup),nt=0,np=0;int result=-1;
+        unsigned *lookup=vis_workspace(v,slots*sizeof *lookup,1),nt=0,np=0;int result=-1;
         if(!triangles || !planes || !points || !indices || !lookup)goto object_done;
         for(unsigned i=o->first;i<o->first+o->count;i++) {
             VBatch *b=v->batches+i;if(b->flags&1)continue;if(vis_batch(v,o,b,points,indices))goto object_done;
@@ -422,7 +455,7 @@ int jgr_stage_visibility(FILE *jgs,FILE *jrs,unsigned stage,FILE *out)
     unsigned maximum=stage==1 ? 629:stage==2 ? 402:stage==3 ? 635:stage==5 ? 1024:stage==6 ? 749:0;
     if(!out || !maximum || vis_load(&v,jgs,jrs,stage))goto done;
     Derived *d=&v.d;boxes=malloc(d->no*24);groups=malloc(d->no*20);ids=malloc(d->no*sizeof *ids);members=malloc(d->no*sizeof *members);selected=calloc(1024,sizeof *selected);
-    if(!boxes || !groups || !ids || !members || !selected || vis_boxes(&v,boxes))goto done;
+    if(!boxes || !groups || !ids || !members || !selected || vis_cache_geometry(d) || vis_boxes(&v,boxes))goto done;
     uint32_t fingerprint=d->key;
     for(unsigned i=0;i<d->nb;i++) {
         VBatch *b=v.batches+i;if(der_hash(d,d->ov+b->vo*24,b->nv*24,NULL,&fingerprint) || der_hash(d,d->oi+b->io*2,b->ni*2,NULL,&fingerprint))goto done;
@@ -440,13 +473,14 @@ int jgr_stage_visibility(FILE *jgs,FILE *jrs,unsigned stage,FILE *out)
     if(!nx || !nz || nx>1024 || nz>1024 || (uint64_t)nx*nz*128>VIS_BYTES)goto done;
     unsigned fixed=36+d->no*28+nx*nz*128+grouping.count*20+d->no*2;if(fixed>=VIS_BYTES)goto done;
     unsigned capacity=(VIS_BYTES-fixed)/80;if(capacity>1024)capacity=1024;if(capacity>maximum)capacity=maximum;if(!capacity || vis_patches(&v))goto done;
+    vis_drop_geometry(d);
     unsigned count=vis_select(&v,selected,capacity);if(count==UINT_MAX)goto done;
     if(der_write(out,"JVO5",4) || der_put(out,d->no) || der_put(out,count) || der_put(out,fingerprint) || der_put(out,(uint32_t)gx) || der_put(out,(uint32_t)gz) || der_put(out,nx) || der_put(out,nz) || der_put(out,grouping.count) || der_write(out,boxes,d->no*24))goto done;
     for(unsigned i=0;i<count;i++)if(der_write(out,selected[i].record,80))goto done;
     if(vis_grid(out,selected,count,gx,gz,nx,nz) || der_write(out,groups,grouping.count*20))goto done;
     for(unsigned i=0;i<d->no;i++){unsigned char p[2]={(unsigned char)members[i],(unsigned char)(members[i]>>8)};if(der_write(out,p,2))goto done;}
     result=0;
- done:free(v.objects);free(v.batches);free(v.matrices);free(v.patches);free(v.spheres);free(boxes);free(groups);free(ids);free(members);free(selected);return result;
+ done:vis_drop_geometry(&v.d);free(v.objects);free(v.batches);free(v.matrices);free(v.patches);free(v.spheres);free(boxes);free(groups);free(ids);free(members);free(selected);return result;
 }
 static void vis_free(Visibility *v){free(v->objects);free(v->batches);free(v->matrices);free(v->patches);free(v->spheres);}
 static int ped_bank(Visibility *v,unsigned kind,unsigned char out[28])

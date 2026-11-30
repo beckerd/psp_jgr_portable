@@ -249,9 +249,9 @@ class ModelRecipes(unittest.TestCase):
         run = subprocess.run([self.driver, 'spill', plan, os.environ['JGR_TEST_GDI'], missing, output],
                              capture_output=True, text=True)
         self.assertEqual(run.returncode, 8)
-        # Scratch files open on their first write. The forced spill fails
-        # during conversion, and cleanup must preserve that original stage.
-        self.assertRegex(run.stderr, r'Model conversion: encode texture \(item [0-9]+, errno [1-9][0-9]*\)')
+        # The spill fails while the finished character table is copied into
+        # the output. The last encoded texture has already succeeded.
+        self.assertRegex(run.stderr, r'Model conversion: assemble model section \(item 0, errno [1-9][0-9]*\)')
         self.assertTrue((missing/'jgc-setup-00.tmp').is_dir())
         catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
         size=next(r['bytes'] for r in catalog['files'] if r['path']=='bantam_openings.jgc')

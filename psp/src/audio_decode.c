@@ -1,6 +1,7 @@
 #include <pspkernel.h>
 #include <string.h>
 #include "audio_decode.h"
+#include "diagnostics.h"
 
 /* The stream reader owns the file and its unpublished ring slot until the
    request returns. Only the callback on the same CPU borrows those pointers.
@@ -14,7 +15,9 @@ static struct {
 enum { IDLE,QUEUED,TAKEN,DONE };
 static int state,enabled;
 static SceUID completion=-1;
+#if JGR_RUNTIME_REPORTS
 static unsigned completed,cancelled,blocks_completed;
+#endif
 
 void audio_decode_init(void)
 {
@@ -70,11 +73,16 @@ int audio_decode_request(const unsigned char *p,unsigned blocks,int channels,int
     if(request.serial==serial) {
         if(state==DONE) {
             memcpy(hist,request.history,sizeof request.history);
-            completed++;blocks_completed+=blocks;result=1;
+            result=1;
+#if JGR_RUNTIME_REPORTS
+            completed++;blocks_completed+=blocks;
+#endif
         }
         state=IDLE;request.input=NULL;request.output=NULL;
     }
+#if JGR_RUNTIME_REPORTS
     if(!result)cancelled++;
+#endif
     sceKernelCpuResumeIntr(key);
     return result;
 }
@@ -105,8 +113,10 @@ void audio_decode_retire(const StreamDecodeJob *job)
     if(wake>=0)sceKernelSignalSema(wake,1);
 }
 
+#if JGR_RUNTIME_REPORTS
 void audio_decode_profile(unsigned out[3])
 {
     unsigned key=sceKernelCpuSuspendIntr();out[0]=completed;out[1]=blocks_completed;out[2]=cancelled;
     completed=blocks_completed=cancelled=0;sceKernelCpuResumeIntr(key);
 }
+#endif

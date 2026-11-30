@@ -77,6 +77,7 @@ static unsigned present_vblank;
 static unsigned view_last_swap, view_next_logic_start;
 static int view_swap_valid, view_logic_valid;
 #endif
+#if JGR_RUNTIME_REPORTS
 static FpsPlayerPosition motion_scene,motion_pending,motion_presented;
 static FpsMissionPacing motion_pacing;
 static unsigned motion_presentations,motion_sample_start,motion_submit_us;
@@ -99,6 +100,7 @@ void fps_take_motion_pacing(FpsMissionPacing counts)
     motion_scene.mission=motion_pending.mission=motion_presented.mission=0;
     motion_sample_armed=0;sampled_shadows.valid=0;
 }
+#endif
 static void *draw_buffer;
 unsigned gfx_draw_buffer_offset(void){return (unsigned)(uintptr_t)draw_buffer;}
 static unsigned title_target;
@@ -156,7 +158,9 @@ void gfx_frame_start(unsigned now)
     view_logic_valid=1;
 #endif
     begin_prepared=0;
+#if JGR_RUNTIME_REPORTS
     motion_scene.mission=0;
+#endif
 #if JGR_GE_SCHEDULE_PROBE
     schedule_player_open=0;ge_schedule_logic_begin();
 #endif
@@ -179,7 +183,9 @@ void gfx_note_resume(unsigned now)
        its resource pins, but do not count sleep as a slow rendered frame
        or wait against a VBlank count from before suspend. */
     present_started=0;begin_prepared=0;
+#if JGR_RUNTIME_REPORTS
     motion_scene.mission=motion_pending.mission=motion_presented.mission=0;
+#endif
 #if JGR_DIAGNOSTICS
     last_present=0;pending_frame_start=now;
     frame_start=logic_start=0;profile=(GfxProfile){0};
@@ -313,7 +319,11 @@ void gfx_wait_idle(void)
 {
     if(!pending_present)return;
     unsigned phase=hang_mark(HANG_GE_WAIT);
+#if JGR_RUNTIME_REPORTS
     int measure_motion=motion_sample_armed && motion_pending.mission;
+#else
+    int measure_motion=0;
+#endif
 #if JGR_VIEW_DIAGNOSTIC
     unsigned view_refreshes=0;
 #endif
@@ -345,6 +355,7 @@ void gfx_wait_idle(void)
         display_us=sceKernelGetSystemTimeLow()-resources_done;
         if(present_started)refreshes=now-present_vblank;
 #endif
+#if JGR_RUNTIME_REPORTS
         if(motion_pending.mission) {
             FpsMotionPacing *p=present_started ?
                 fps_motion_interval(motion_pacing,motion_presented,motion_pending,now-present_vblank):NULL;
@@ -361,11 +372,17 @@ void gfx_wait_idle(void)
             }
             motion_presented=motion_pending;
         } else motion_presented.mission=0;
+#endif
 #if JGR_VIEW_DIAGNOSTIC
         if (present_started && view_swap_valid) view_refreshes=now-present_vblank;
 #endif
         present_vblank=now;present_started=1;
-    } else {present_started=0;motion_presented.mission=0;}
+    } else {
+        present_started=0;
+#if JGR_RUNTIME_REPORTS
+        motion_presented.mission=0;
+#endif
+    }
     draw_buffer=sceGuSwapBuffers();
 #if JGR_VIEW_DIAGNOSTIC
     unsigned swapped=sceKernelGetSystemTimeLow();
@@ -377,9 +394,11 @@ void gfx_wait_idle(void)
     view_swap_valid=pending_vsync;
     view_logic_valid=0;
 #endif
+#if JGR_RUNTIME_REPORTS
     sampled_shadows.valid=0;
     motion_sample_armed=motion_pending.mission && !(motion_presentations++&7u);
     if(motion_sample_armed)motion_sample_start=sceKernelGetSystemTimeLow();
+#endif
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING || JGR_FPS_SUMMARY
     unsigned end=sceKernelGetSystemTimeLow();
 #if JGR_DIAGNOSTICS || JGR_FPS_LOGGING
@@ -448,7 +467,7 @@ void gfx_begin(void)
     replay_begin_list();
 }
 
-void gfx_begin_room(void)
+void gfx_begin_split_list(enum GfxSceneList kind)
 {
     gfx_begin(); /* fences the previous GE list before borrowing its tail */
     stage_forget_commands();
@@ -456,7 +475,7 @@ void gfx_begin_room(void)
 #ifdef JGR_TEST_ROOM_LIST_LIMIT
     if(JGR_TEST_ROOM_LIST_LIMIT<list_capacity)list_capacity=JGR_TEST_ROOM_LIST_LIMIT;
 #endif
-    gfx_room_list_active=1;
+    gfx_room_list_active=kind;
 }
 
 void gfx_room_reserve(unsigned bytes)
@@ -510,11 +529,13 @@ void gfx_end_vsync(int enabled)
 #if JGR_VIEW_DIAGNOSTIC
     view_probe_submit();
 #endif
+#if JGR_RUNTIME_REPORTS
     if(motion_scene.mission && enabled) {
         motion_pending=motion_scene;
         if(motion_sample_armed)motion_submit_us=sceKernelGetSystemTimeLow()-motion_sample_start;
     } else motion_pending.mission=0;
     motion_scene.mission=0;
+#endif
     fps_profile_submit();
 #if JGR_GE_SCHEDULE_PROBE
     ge_schedule_submit();

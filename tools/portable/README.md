@@ -98,8 +98,8 @@ opaque material ordering and palette upload trimming alongside the existing
 prop, visibility and rendering caches. These settings no longer require a
 private `JGR_EXTRA_CFLAGS` command. Explicit `-DJGR_...=0` flags can still select
 reference paths for testing. World rendering remains native 480x272; diagnostic
-probes and detailed timing remain off by default. Startup records the effective
-settings in `RENDER_OPTIMIZATIONS` in `data/log/jgr_log.txt`.
+probes and detailed timing remain off by default. Reporting builds record the
+effective settings in `RENDER_OPTIMIZATIONS` in `data/log/jgr_log.txt`.
 
 City loading also reverses converter subdivision for 2,398 source-verified
 objects across the five city banks, plus nine Grind Square light strips.
@@ -108,7 +108,7 @@ animation, graffiti offsets or the moving-camera guard clipper. Reconstruction
 runs once during loading, reuses owned geometry storage (including fragmented
 pages), and protects shared vertex/index ranges. Unexpected geometry is left
 intact; each streamed object commits only after its whole result validates.
-`NATIVE_STREAM` and `LIGHT_MESH` record completion at load time. Existing
+Reporting builds record completion in `NATIVE_STREAM` and `LIGHT_MESH` at load time. Existing
 prepared data works without conversion; Kogane's separate eight-triangle
 water restoration remains enabled.
 
@@ -125,8 +125,9 @@ with locally extracted game data:
 ```sh
 python3 decompile/tools/native_mesh_reference.py --source /path/to/extracted \
   --assets /path/to/data/assets --out build/native-reference
-JGR_TEST_ASSETS=/path/to/data/assets JGR_NATIVE_REFERENCE=build/native-reference \
-  python3 -m unittest psp.tests.test_native_mesh psp.tests.test_water_mesh
+JGR_TEST_ASSETS=/path/to/current/data/assets JGR_TEST_LEGACY_ASSETS=/path/to/split/data/assets \
+  JGR_NATIVE_REFERENCE=build/native-reference \
+  python3 -m unittest psp.tests.test_authored_mesh psp.tests.test_native_mesh psp.tests.test_water_mesh
 ```
 
 These check source positions, UVs and winding, intentional sign offsets,
@@ -162,7 +163,7 @@ unknown readings are preserved. Setup and game logs record before/after values
 and setter results only at these lifecycle points. These are Sony API reports,
 not frequency measurements; firmware PLL overrides may still report 333 MHz.
 
-The version 2 application bundle uses asset layout 2. Use the matching
+The version 3 application bundle uses asset layout 2. Use the matching
 `Prepare 1.0.2.html` for a fresh installation. Updating an existing installation
 to shared character animations requires the new `chars_roster.bin` and its
 matching manifest. Both the desktop and PSP converters build this archive from
@@ -174,8 +175,8 @@ characters into their resident motion bank. The normal pose sampler reads those
 arrays directly throughout gameplay.
 
 The game's static storage remains resident while the converter runs.
-`data/log/startup-module.log` records module results and free memory before
-loading and after unloading. To check an already prepared installation,
+Reporting builds record module results and free memory before loading and
+after unloading in `data/log/startup-module.log`. To check an already prepared installation,
 remove only `data/cache/assets.checked`; setup will recheck its assets before
 entering the game. A subsequent launch should skip the converter.
 
@@ -291,13 +292,10 @@ by at least 1.5 FPS over both adjacent normal blocks and each pass averages
 at least 29 FPS with at least 15 of 16 frames presented in two refreshes.
 Disabling a whole component measures its potential contribution in that view.
 
-The default build also disables those diagnostics. Holding Select for three
-seconds still toggles the optional FPS/status overlay; it is closed by default.
-Normal release builds keep lightweight RAM-only crash context and startup/error
-reporting. Allocator surveys and log flushing happen at safe points, not during
-active play. Detailed per-frame timers, gang sampling, benchmark banners and
-fixture-file triggers are disabled. Grind sign work counters compile out too;
-ME scheduling, prepared caches and rendering optimizations remain enabled.
+The default game gives Select its ordinary menu or editor action. Performance
+overlays, runtime log files, crash reporting, background monitoring and timing
+collectors are available in dedicated development builds. The release keeps
+the setup progress screen, actionable error messages and the game's save UI.
 Incomplete converter recipes are rejected. Do not enable `JGR_TEST_FIXTURES`
 in releases. A release build and its caches can be prepared/deployed locally;
 these checks do not publish a release or approve distributing game assets.
@@ -421,7 +419,7 @@ below are inside the game folder; the save directory is outside it.
 | `ms0:/PSP/SAVEDATA/JGR_PORTABLE/` | Player saves and backups on the Memory Stick |
 | `data/cache/` | Installation marker, bundled modules and startup cache |
 | `data/setup/` | Optional locally prepared startup/setup artwork |
-| `data/log/` | Setup and runtime reports |
+| `data/log/` | Setup errors and opt-in development reports |
 
 A launch from internal storage uses `ef0:/PSP/SAVEDATA/JGR_PORTABLE/` instead.
 The save files are `jgr_story.sav` and its `.bak` recovery copy; a `.tmp`

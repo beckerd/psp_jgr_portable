@@ -223,17 +223,20 @@ class StarterTests(unittest.TestCase):
         self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), self.data)
         self.assertFalse(result['public_distribution'])
 
-    def test_starter_preserves_sixth_role(self):
+    def test_starter_preserves_jpeg_with_or_without_crash_reporter(self):
         import bundle
         module = self.build / 'module.prx'
-        packed, report = bundle.build(module, module, self.build / 'notice.txt',
-                                      self.build / 'recipe', module, jpeg=module)
-        data = self.data[:108] + packed
-        (self.build / 'EBOOT.PBP').write_bytes(data)
-        (self.build / '.setup/build-receipt.json').write_text(json.dumps({
-            'eboot_sha256': hashlib.sha256(data).hexdigest(), 'bundle': report}))
-        self.package()
-        self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), data)
+        for crash in (None, module):
+            with self.subTest(crash=bool(crash)):
+                packed, report = bundle.build(module, crash, self.build / 'notice.txt',
+                                              self.build / 'recipe', module, jpeg=module)
+                data = self.data[:108] + packed
+                (self.build / 'EBOOT.PBP').write_bytes(data)
+                (self.build / '.setup/build-receipt.json').write_text(json.dumps({
+                    'eboot_sha256': hashlib.sha256(data).hexdigest(), 'bundle': report}))
+                self.destination = self.root / ('development' if crash else 'retail')
+                self.package()
+                self.assertEqual((self.destination / 'EBOOT.PBP').read_bytes(), data)
 
     def test_incomplete_or_stale_recipe_never_staged(self):
         for plan, complete in ((self.plan, False), (self.plan + b'x', True)):

@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "charanim_scope.h"
 #include <string.h>
 #include "charpose.h"
@@ -322,7 +323,7 @@ int garage_cast_assets_load(Chars *bank)
        to the game immediately, even on departure with a pending ticket. */
     int err=chars_load_sections(bank,"garage.jgc");if(err)return err;
     err=garage_shadow_load(&resident_shadows,"garageshadow.bin");
-    if(err){chars_free(bank);printf("GARAGE shadow asset load failed: %d\n",err);}
+    if(err){chars_free(bank);JGR_GAME_TRACE("GARAGE shadow asset load failed: %d\n",err);}
     else {
         sceKernelDcacheWritebackRange(bank->base,bank->h->off_verts);
         if(bank->motion_data)sceKernelDcacheWritebackRange(bank->motion_data,bank->h->off_pix-bank->h->off_motions);
@@ -442,7 +443,7 @@ void garage_room_draw_pass(Chars *bank,float frame,int pass,const float planes[6
            animates a few parts. Same lighting, guard codes and clipping. */
         unsigned vertices=0,bones=chars_static_bones(bank,0,0,room_static_bones,&vertices);
         int result=chars_static_cache_prepare(bank,room_static_bones,vertices);
-        printf("GARAGE_ROOM_CACHE static_bones=%u vertices=%u bytes=%u result=%d\n",bones,vertices,vertices*36u,result);
+        JGR_GAME_TRACE("GARAGE_ROOM_CACHE static_bones=%u vertices=%u bytes=%u result=%d\n",bones,vertices,vertices*36u,result);
         room_cache_bank=bank;
     }
     chars_static_cache_scope(1);

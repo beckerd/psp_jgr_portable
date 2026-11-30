@@ -41,14 +41,33 @@ static int cbinding(Cached *c,const JgrTableSection *sections,unsigned count,uns
     if(no>65535||sectors>65535||records>65535||!cspan(oo,no,32,jgs_size)||!cspan(32,sectors,16,jrs_size)||!cspan(32+sectors*16,records,32,jrs_size))goto done;
     const JgrTableSection *s=sections+(doors?4:0);unsigned stride=doors?36:64,id_offset=doors?0:4,obj_offset=doors?4:32;
     if(s->size%stride)goto done;
-    for(unsigned i=0;i<s->size/stride;i++){
-        unsigned char *out=data+s->offset+i*stride;unsigned key=cw(out+id_offset),found=0;
-        for(unsigned j=0;j<records;j++){
-            unsigned char row[32];if(cr(jrs,32+sectors*16+j*32,row,32))goto done;
-            if(cw(row+28)!=key)continue;
-            unsigned object=ch(row),objects=ch(row+2);if(found++||objects!=1||object>=no||cr(jgs,oo+object*32,out+obj_offset,32))goto done;cp(out+id_offset,object);
+    /* Scan the ownership file once. The geometry field is filled below, so
+       its first word can hold a match while the source placement key stays intact. */
+    unsigned placements=s->size/stride;
+    for(unsigned i=0;i<placements;i++)cp(data+s->offset+i*stride+obj_offset,UINT32_MAX);
+    if(placements && fseek(jrs,32+sectors*16,SEEK_SET))goto done;
+    unsigned char rows[32][32];
+    for(unsigned at=0;placements && at<records;){
+        unsigned batch=records-at;
+        if(batch>32)batch=32;
+        if(fread(rows,sizeof rows[0],batch,jrs)!=batch)goto done;
+        for(unsigned j=0;j<batch;j++){
+            unsigned key=cw(rows[j]+28);
+            for(unsigned i=0;i<placements;i++){
+                unsigned char *out=data+s->offset+i*stride;
+                if(cw(out+id_offset)!=key)continue;
+                unsigned object=ch(rows[j]);
+                if(cw(out+obj_offset)!=UINT32_MAX || ch(rows[j]+2)!=1 || object>=no)goto done;
+                cp(out+obj_offset,object);
+            }
         }
-        if(found!=1)goto done;
+        at+=batch;
+    }
+    for(unsigned i=0;i<placements;i++){
+        unsigned char *out=data+s->offset+i*stride;
+        unsigned object=cw(out+obj_offset);
+        if(object==UINT32_MAX || cr(jgs,oo+object*32,out+obj_offset,32))goto done;
+        cp(out+id_offset,object);
     }
     /* The source generator orders door geometry by source root, then placement;
        source placement arrays instead run by sector. Restore geometry order. */

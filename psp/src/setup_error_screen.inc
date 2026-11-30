@@ -15,7 +15,6 @@ static void setup_error_screen(int status,const JgrSetupError *error)
             "EBOOT.PBP again from the matching release.\n\n");
     }
     pspDebugScreenPrintf("Error code: %08x\n"
-        "Details: data/log/setup.log\n"
-        "         data/log/startup-module.log\n\n"
+        "\n"
         "Press START to return to the XMB.\n",(unsigned)status);
 }

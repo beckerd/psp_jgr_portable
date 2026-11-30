@@ -38,6 +38,11 @@ int jgr_models_convert(JgrDisc *,FILE *plan,uint32_t offset,uint32_t bytes,
  * accepted when lighting_output is non-NULL. */
 int jgr_models_convert_with_lighting(JgrDisc *,FILE *plan,uint32_t offset,uint32_t bytes,
                        const char *temporary_directory,FILE *output,FILE *lighting_output);
+/* Reports a digest only when the sequential JGC assembly writes the final
+ * output directly. Other successful conversions return digest.bytes == 0. */
+int jgr_models_convert_checked(JgrDisc *,FILE *plan,uint32_t offset,uint32_t bytes,
+                       const char *temporary_directory,FILE *output,FILE *lighting_output,
+                       JgrModelOutputDigest *digest);
 /* Last conversion failure; empty after a successful conversion. */
 const char *jgr_models_error(void);
 #endif

@@ -31,8 +31,10 @@ static void record_cache(void *ptr,unsigned bytes)
 {if(ptr==mix_sequences)sequence_cache_bytes+=bytes;}
 void me_init(void){transport_online=1;}
 int me_available(void){return transport_online;}
+#if JGR_RUNTIME_REPORTS
 void me_boot_log(const char *event,int a,int b){(void)event;(void)a;(void)b;}
 void me_boot_log_flush(void){}
+#endif
 int me_begin(int (*fn)(int),int arg)
 {
     (void)arg;assert(transport_online);active_fault=0;
@@ -113,7 +115,9 @@ static void wait_for_retry(int resized)
     if(!resized)assert(mix_sequences==sequences);
     assert(mix_job->input.sequences==mix_sequences &&
            mix_job->output.sequences==mix_sequences+mix_job->input.sequence_count);
+#if JGR_RUNTIME_REPORTS
     assert(audio_me_status()==AUDIO_ME_FULL);
+#endif
 }
 static void prepare(void)
 {
@@ -216,7 +220,9 @@ int main(int argc,char **argv)
             assert(mix_submissions==before && !mix_sequences && !profile.mix_retry_attempts);
         } else {
             assert(profile.mix_fail_kind==2 && profile.mix_runtime_timeouts==1 && mix_retry_frames==44100);
+#if JGR_RUNTIME_REPORTS
             assert(audio_me_status()==AUDIO_ME_RETRY);
+#endif
             if(!strcmp(test,"suspend")) {
                 unsigned remaining=mix_retry_frames;
                 callback();remaining=mix_retry_frames;transport_online=0;resume_requested=1;
@@ -238,9 +244,11 @@ int main(int argc,char **argv)
                 assert(profile.mix_runtime_timeouts==5 && profile.mix_retry_attempts==5 && profile.mix_retry_successes==5);
                 for(unsigned i=0;i<87;i++)callback();assert(!mix_retry_shift);
                 fault=1;callback();assert(mix_retry_frames==44100);wait_for_retry(0);
+#if JGR_RUNTIME_REPORTS
                 /* Reading interval statistics must not reset recovery history. */
                 AudioMeProfile a,b;audio_me_profile_read(&a);audio_me_profile_read(&b);
                 assert(a.mix_retry_attempts==6 && a.mix_retry_successes==6 && b.mix_retry_successes==6);
+#endif
             }
         }
     }

@@ -1,5 +1,6 @@
 #ifndef GRAFFITI_H
 #define GRAFFITI_H
+#include <stdio.h>
 #include "stage.h"
 #include "spray.h"
 #include "spray_hud.h"
@@ -53,6 +54,8 @@ enum {SPRAY_SOUND_SMALL,SPRAY_SOUND_EMPTY,SPRAY_SOUND_CUE,SPRAY_SOUND_FINAL,
       SPRAY_SOUND_SYSTEM=16}; /* + original SYS_SE program, never a PLAY RNG draw */
 enum { GRAFFITI_DEFER=1, GRAFFITI_TAG=2, GRAFFITI_FINISH=4, GRAFFITI_RIVAL_FINISH=8 };
 int  graffiti_load(Graffiti *g, const char *spots_path, const char *tags_path);
+/* Consumes and closes the stream, including on malformed input. */
+int  graffiti_load_spots(Graffiti *g, FILE *file);
 int  graffiti_load_cans(Graffiti *g, const char *path);   /* CAN3 paint/health and optional SL01 souls */
 int  graffiti_cans_select(Graffiti *g,unsigned set,unsigned areas);
 void graffiti_cans_reset(Graffiti *g,int capacity,int initially_full);

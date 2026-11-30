@@ -233,5 +233,7 @@ void gang_spawn_rocket(Gang *g,int kind,const float (*wp)[3],const float *speed,
 static void rocket_tick(Gang *g,const float *p)
 {
     rocket_leader_tick(g,p);rocket_attack_orders(g,p);rocket_place_members(g);
-    if(g->state!=g->log_state){printf("rocket%d: state %d->%d wp %d/%d flags %x x%d\n",g->kind,g->log_state,g->state,g->wpi,g->nwp,g->flags,g->nmem);g->log_state=g->state;}
+#if JGR_RUNTIME_REPORTS
+    if(g->state!=g->log_state){JGR_GAME_TRACE("rocket%d: state %d->%d wp %d/%d flags %x x%d\n",g->kind,g->log_state,g->state,g->wpi,g->nwp,g->flags,g->nmem);g->log_state=g->state;}
+#endif
 }

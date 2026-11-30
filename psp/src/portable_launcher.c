@@ -29,8 +29,12 @@ static volatile int clock_resumed;
 static void setup_clock(const char *phase)
 {
     JgrClockResult clock=jgr_clock_apply_defaults();
+#if JGR_RUNTIME_REPORTS
     FILE *log=fopen("data/log/setup.log","a");
     if(log){fprintf(log,JGR_CLOCK_LOG_FORMAT,JGR_CLOCK_LOG_ARGS(phase,clock));fclose(log);}
+#else
+    (void)phase;(void)clock;
+#endif
 }
 static SceUID setup_thread=-1;
 static int exit_callback=-1,power_callback=-1,power_slot=-1;
@@ -89,7 +93,9 @@ static int run_setup(SceSize size,void *argument)
     /* Never unload code while the ME, exception handler or callback thread
      * can still enter it. A failed fence retains the module and its heap. */
     while(!jgr_setup_me_shutdown()){scePowerTick(0);sceKernelDelayThread(50000);}
+#if JGR_SETUP_CRASH
     while(crash_shutdown()<0){scePowerTick(0);sceKernelDelayThread(50000);}
+#endif
     callbacks_running=0;
     if(thread>=0){sceKernelWaitThreadEnd(thread,NULL);sceKernelDeleteThread(thread);}
     *args->me_handoff=jgr_setup_me_handoff();

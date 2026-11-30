@@ -12,7 +12,8 @@ enum { RELEASE_QUERY_UNKNOWN, RELEASE_QUERY_RESULT_REUSE, RELEASE_QUERY_CACHED_S
 enum { RELEASE_PROP_MOTION=1, RELEASE_PROP_CONTACT, RELEASE_PROP_DRAW, RELEASE_PROP_RESET };
 typedef int (*ReleaseReportWriter)(int,const void *,unsigned);
 
-#if defined(__PSP__) || defined(JGR_RELEASE_REPORT_HOST_TEST)
+#include "diagnostics.h"
+#if (defined(__PSP__) && JGR_RUNTIME_REPORTS) || defined(JGR_RELEASE_REPORT_HOST_TEST)
 void release_report_log(const void *data,unsigned bytes);
 void release_report_event(unsigned kind,unsigned a,unsigned b,unsigned c);
 void release_report_memory(unsigned frame,unsigned heap,unsigned system,unsigned largest,int stack_free);

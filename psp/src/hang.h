@@ -7,7 +7,8 @@ enum {HANG_FRAME=1,HANG_RESUME,HANG_PROFILE,HANG_LOG_IO,HANG_INPUT,
       HANG_PLAYER_WORLD,HANG_PLAYER_SIM,HANG_PLAYER_CONTACTS,HANG_PLAYER_CAMERA,
       HANG_STREET_PROP_CONTACTS,
       HANG_LOGIC=0x100,HANG_DRAW=0x200};
-#if defined(__PSP__) || defined(JGR_HANG_HOST_TEST)
+#include "diagnostics.h"
+#if (defined(__PSP__) && JGR_RUNTIME_REPORTS) || defined(JGR_HANG_HOST_TEST)
 typedef struct {
     unsigned serial,phase,frame,stage,state,armed,sleeping,power_epoch;
     unsigned capture_bytes,capture_total;
@@ -28,6 +29,7 @@ void hang_power(int sleeping);
 int hang_init(void);
 void hang_shutdown(void);
 #else
+static inline void hang_power(int sleeping){(void)sleeping;}
 static inline void hang_player_context(unsigned t,int z,int m,const float p[3])
 {(void)t;(void)z;(void)m;(void)p;}
 static inline unsigned hang_mark(unsigned phase){(void)phase;return 0;}

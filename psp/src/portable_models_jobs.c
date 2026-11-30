@@ -408,13 +408,17 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
         if(p[0] && p[2]<p[1])goto done;
         if(p[5]){
             if(p[4]!=tail || p[5]>(bytes-tail)/4)goto done;
-            for(unsigned k=0;k<p[5];k++){if(read_plan(plan,offset+tail+4*k,address,4) || !word(address) || word(address)<(row[384]?p[6]:p[1]))goto done;}
+            if(fseek(plan,(long)(offset+tail),SEEK_SET))goto done;
+            for(unsigned k=0;k<p[5];k++){
+                if(fread(address,1,4,plan)!=4 || !word(address) || word(address)<(row[384]?p[6]:p[1]))goto done;
+            }
             tail+=p[5]*4;
         }else if(p[4])goto done;
         if(p[19]){
             if(p[18]!=tail || p[19]>(bytes-tail)/8)goto done;
+            if(fseek(plan,(long)(offset+tail),SEEK_SET))goto done;
             for(unsigned k=0;k<p[19];k++){
-                if(read_plan(plan,offset+tail+k*8,address,8))goto done;
+                if(fread(address,1,8,plan)!=8)goto done;
                 unsigned index=word(address),maximum=word(address+4);
                 if(index>=MAX_TEXTURES || maximum<16 || maximum>512 || (maximum&(maximum-1)) || (cap_seen[index/32]&(1u<<(index&31))))goto done;
                 cap_seen[index/32]|=1u<<(index&31);
@@ -722,6 +726,7 @@ static PreparedTexture *prepare_texture(Textures *all,unsigned index)
 static int emit_texture_impl(unsigned index,FILE *pixels,JgrJgcTexture *record,void *opaque)
 {
     Textures *all=opaque;PreparedTexture *p=all->prepared;all->prepared=NULL;
+    model_step("prepare texture",index);
     if(p && p->index!=index){prepared_free(p);p=NULL;}
     if(texture_quarantine){prepared_free(p);return -1;}
     if(texture_worker_disabled || !jgr_setup_me_available()){
@@ -730,6 +735,7 @@ static int emit_texture_impl(unsigned index,FILE *pixels,JgrJgcTexture *record,v
     if(!p)p=prepare_texture(all,index);
     if(!p)return emit_texture_cpu(index,pixels,record,opaque);
     if(p->cached) {
+        model_step("write cached texture",index);
         MODEL_STATISTICS(model_statistics.cache_hits++);
         int result=texture_cache_write(pixels,record,&p->key,p->image,p->flags);
         prepared_free(p);return result;
@@ -747,6 +753,7 @@ static int emit_texture_impl(unsigned index,FILE *pixels,JgrJgcTexture *record,v
          * ME independently quantizes the preceding, immutable whole image. */
         int next=jgr_jgc_next_texture(all->build,index+1);
         if(next>=0)all->prepared=prepare_texture(all,(unsigned)next);
+        model_step("wait for texture worker",index);
         uint64_t wait_start=model_clock();int status=jgr_setup_me_wait(10000000u,&result);
         MODEL_STATISTICS(model_statistics.wait_us+=model_clock()-wait_start);
         if(status==JGR_SETUP_ME_PENDING){texture_quarantine=job;return -1;}
@@ -756,14 +763,19 @@ static int emit_texture_impl(unsigned index,FILE *pixels,JgrJgcTexture *record,v
             else texture_worker_verified=1;
         }
     }
-    if(!started || result)result=jgr_texture_job_retry(job);
+    if(!started || result){model_step("retry texture on CPU",index);result=jgr_texture_job_retry(job);}
     const unsigned char *data=NULL;unsigned flags=0;
     if(!result)result=jgr_texture_job_result(job,&data,&flags);
-    if(!result){
-        result=texture_cache_write(pixels,record,&key,data,flags);
-        if(!result){texture_disk_store(all->disc,&key,raw_crc,data,flags);unsigned bytes=1024+key.width*key.height;unsigned char *copy=texture_cache_allocate(all->disc,bytes);
-            if(copy){memcpy(copy,data,bytes);texture_cache_store(&key,copy,bytes,flags);}}
+    if(result){
+        /* The worker is retired and no bytes have been written. A CPU retry
+         * inside the job still competed with its arena and the next image. */
+        jgr_texture_job_destroy(job);prepared_free(all->prepared);all->prepared=NULL;
+        return emit_texture_cpu(index,pixels,record,opaque);
     }
+    model_step("write encoded texture",index);
+    result=texture_cache_write(pixels,record,&key,data,flags);
+    if(!result){texture_disk_store(all->disc,&key,raw_crc,data,flags);unsigned bytes=1024+key.width*key.height;unsigned char *copy=texture_cache_allocate(all->disc,bytes);
+        if(copy){memcpy(copy,data,bytes);texture_cache_store(&key,copy,bytes,flags);}}
     jgr_texture_job_destroy(job);return result;
 }
 #else
@@ -812,8 +824,9 @@ static int write_lighting(FILE *vertices,FILE *records,unsigned characters,FILE 
 }
 int jgr_models_convert(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t bytes,const char *directory,FILE *output)
 {return jgr_models_convert_with_lighting(disc,plan,offset,bytes,directory,output,NULL);}
-static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t bytes,const char *directory,FILE *output,FILE *lighting_output)
+static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t bytes,const char *directory,FILE *output,FILE *lighting_output,JgrModelOutputDigest *digest)
 {
+    if(digest)*digest=(JgrModelOutputDigest){0};
     uint64_t started=model_clock(),part_started=0;int pack_started=0;
     FILE *sections[13]={0};JgrModelLight light;JgrJgcBuild *build=NULL;Textures textures;unsigned char header[32],row[ROW_BYTES];char name[1024];uint32_t *motions=NULL;int result=-1;
     JgrScratchPool *scratch=NULL;
@@ -845,7 +858,11 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         model_step("read model recipe",i);
         if(read_plan(plan,offset+32+i*ROW_BYTES,row,ROW_BYTES))goto done;
         uint32_t p[20];for(unsigned k=0;k<20;k++)p[k]=word(row+PARAM_AT+4*k);
-        for(unsigned k=0;k<p[19];k++){unsigned char cap[8];if(read_plan(plan,offset+p[18]+k*8,cap,8))goto done;textures.caps[word(cap)]=(uint16_t)word(cap+4);}
+        if(p[19] && fseek(plan,(long)(offset+p[18]),SEEK_SET))goto done;
+        for(unsigned k=0;k<p[19];k++){
+            unsigned char cap[8];if(fread(cap,1,sizeof cap,plan)!=sizeof cap)goto done;
+            textures.caps[word(cap)]=(uint16_t)word(cap+4);
+        }
         model_step("read model source",i);
         if(jgr_disc_source(disc,(const char*)row,&c.source))goto done;
         model_step("preload geometry source",i);
@@ -876,7 +893,15 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         if(!p[0]){if(jgr_jgc_resolve_play(disc,&c.source,&tb->source,p[2],tb->first,map,&c))goto done;}
         else{
             if(row[384]){if(jgr_disc_source(disc,(const char*)row+384,&c.motion_source))goto done;c.motion_base=p[6];}
-            if(p[5]){motions=malloc(p[5]*sizeof *motions);if(!motions)goto done;for(unsigned k=0;k<p[5];k++){unsigned char data[4];if(read_plan(plan,offset+p[4]+4*k,data,4))goto done;motions[k]=word(data);}c.motion_headers=motions;}
+            if(p[5]){
+                motions=malloc(p[5]*sizeof *motions);
+                if(!motions || fseek(plan,(long)(offset+p[4]),SEEK_SET))goto done;
+                for(unsigned k=0;k<p[5];k++){
+                    unsigned char data[4];if(fread(data,1,sizeof data,plan)!=sizeof data)goto done;
+                    motions[k]=word(data);
+                }
+                c.motion_headers=motions;
+            }
             if(c.motion_count>p[5])c.motion_count=p[5];
         }
         model_step("bind textures",i);
@@ -902,9 +927,15 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
     if(lighting_output && write_lighting(sections[3],sections[11],word(header+16),lighting_output))goto done;
     if(word(header+24)&2)for(unsigned i=0;i<textures.total;i++)if(jgr_jgc_keep_texture(build,i))goto done;
     model_step("finish model",0);textures.build=build;
-    part_started=model_clock();int finished=jgr_jgc_finish(build,(streams==11 || (word(header+24)&16384))?sections[10]:output,emit_texture,&textures);
+    FILE *bank=(streams==11 || (word(header+24)&16384))?sections[10]:output;
+    part_started=model_clock();int finished=jgr_jgc_finish_checked(build,bank,emit_texture,&textures,bank==output?digest:NULL);
     MODEL_STATISTICS(model_statistics.finish_us+=model_clock()-part_started);
-    if(finished)goto done;
+    if(finished){
+        unsigned item;
+        const char *step=jgr_jgc_finish_error(build,&item);
+        if(step){model_stage=step;model_item=item;}
+        goto done;
+    }
     model_step("verify texture caps",0);
     for(unsigned i=0;i<MAX_TEXTURES;i++)if(textures.caps[i] && !textures.used_caps[i])goto done;
     model_step("pack model",0);
@@ -950,9 +981,12 @@ done:MODEL_STATISTICS(if(pack_started)model_statistics.pack_us+=model_clock()-pa
     return result;
 }
 int jgr_models_convert_with_lighting(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t bytes,const char *directory,FILE *output,FILE *lighting_output)
+{return jgr_models_convert_checked(disc,plan,offset,bytes,directory,output,lighting_output,NULL);}
+int jgr_models_convert_checked(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t bytes,const char *directory,
+                               FILE *output,FILE *lighting_output,JgrModelOutputDigest *digest)
 {
     long initial=output?ftell(output):-1,lighting_initial=lighting_output?ftell(lighting_output):0;
-    int result=models_convert_impl(disc,plan,offset,bytes,directory,output,lighting_output);
+    int result=models_convert_impl(disc,plan,offset,bytes,directory,output,lighting_output,digest);
 #if JGR_SETUP_ME
     if(texture_quarantine)return result;
 #endif
@@ -965,7 +999,7 @@ int jgr_models_convert_with_lighting(JgrDisc *disc,FILE *plan,uint32_t offset,ui
         clearerr(output);if(lighting_output)clearerr(lighting_output);
         if(fseek(output,initial,SEEK_SET) || (lighting_output && fseek(lighting_output,lighting_initial,SEEK_SET))){model_failure(errno);return -1;}
         int suppressed=model_source_suppressed;model_source_suppressed=1;
-        result=models_convert_impl(disc,plan,offset,bytes,directory,output,lighting_output);
+        result=models_convert_impl(disc,plan,offset,bytes,directory,output,lighting_output,digest);
         model_source_suppressed=suppressed;
     }
     return result;

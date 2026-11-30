@@ -148,7 +148,7 @@ static void load_ped_native(Chars *c,const char *path)
         ped_native_bank=c;ped_native_bytes=(unsigned)length;ped_native_status=2;
     }
     fclose(f);
-    printf("PED_NATIVE_BANK path=%s status=%u bytes=%u\n",sidecar,ped_native_status,ped_native_bytes);
+    JGR_GAME_TRACE("PED_NATIVE_BANK path=%s status=%u bytes=%u\n",sidecar,ped_native_status,ped_native_bytes);
 }
 static unsigned ped_native_align(unsigned bytes){return (bytes+15)&~15u;}
 static int ped_native_group_visible(const PedNativeGroup *g)

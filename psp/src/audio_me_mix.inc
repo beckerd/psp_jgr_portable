@@ -118,7 +118,7 @@ static int audio_finish_me(short *out,unsigned count,const AudioOsbMix *mix,unsi
        quarantined. Neither next callback nor a scene free can reuse them. */
     if(!audio_me_quarantined()){audio_mix_pending=0;audio_memory_release();}
     if(!audio_suspended && !audio_me_owns_state())audio_me_release_idle_mix();
-#ifdef __PSP__
+#if defined(__PSP__) && JGR_RUNTIME_REPORTS
     if(mixer_detail_active)mixer_profile.worker_us+=done-started;
 #else
     (void)started;(void)done;

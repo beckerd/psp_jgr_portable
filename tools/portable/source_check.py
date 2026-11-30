@@ -17,6 +17,9 @@ import tempfile
 import public_review
 
 ROOT = Path(__file__).resolve().parents[2]
+# This local diagnostic dump contains decoded placements. The release uses the
+# caller's disc. Keep the file out of source snapshots and Git tag archives.
+PRIVATE_RESEARCH = frozenset({'sign-inventory.json'})
 
 
 def git(args, *, cwd=None):
@@ -87,6 +90,8 @@ def capture(root, identity=None):
     if not isinstance(policy, dict):
         raise ValueError('Invalid public review policy')
     rows = public_review.file_rows(policy.get('reviewed_files', []))
+    if rows.keys() & PRIVATE_RESEARCH:
+        raise ValueError('Private research file listed in public sources')
     if not rows or rows.keys() & public_review.EXCLUDED_METADATA:
         raise ValueError('Empty or self-referential reviewed source inventory')
     admitted = set(rows) | public_review.POLICY_FILES
@@ -103,7 +108,7 @@ def capture(root, identity=None):
             row = rows[name]
             if len(data) != row['bytes'] or hashlib.sha256(data).hexdigest() != row['sha256']:
                 raise ValueError('Reviewed source changed: ' + name)
-    extras = source_candidates(root) - admitted
+    extras = source_candidates(root) - admitted - PRIVATE_RESEARCH
     if extras:
         raise ValueError('Unreviewed tracked or nonignored files:\n' + '\n'.join(sorted(extras)))
     return files

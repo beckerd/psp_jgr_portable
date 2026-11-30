@@ -93,8 +93,8 @@ Both asset preparers generate cityshadowlod1.bin, cityshadowlod2.bin and
 cityshadowlod5.bin from the stage's installed modifier volumes. Every model
 has near, middle and distant index lists. Identical tiers share storage. The
 preparer welds identical positions and contracts edges while keeping winding,
-connected components and irregular boundaries. Surface tolerances are 0.20,
-0.75 and 2.0 world units from near to far. The first two Shibuya models use
+connected components and irregular boundaries. Surface tolerances are 0.30,
+1.00 and 3.0 world units from near to far. The first two Shibuya models use
 24, 18 and 8 triangles, and the third uses 80, 60 and 56. The No. 540 fence
 uses its corrected cap coordinates and tighter 0.05-unit limit.
 

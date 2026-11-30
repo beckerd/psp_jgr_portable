@@ -115,13 +115,13 @@ def with_artwork(data, icon0=None, pic1=None):
     return data[:8] + struct.pack('<8I', *offsets) + b''.join(sections), artwork
 
 
-def build_module(psp, sdk):
+def build_module(psp, sdk, reports=False):
     if psp.is_symlink():raise ValueError('Setup sources must not be linked')
     psp=psp.resolve()
     folder=psp/'.setup';folder.mkdir(exist_ok=True)
     if folder.is_symlink():raise ValueError('Setup build directory must not be linked')
     unit_names, source_names, table_sources = setup_sources(psp)
-    sources=[psp/'src'/name for name in unit_names]
+    sources=[psp/'src'/name for name in unit_names if reports or name not in ('crash.c','release_report.c')]
     if not sources or not any(p.name=='portable_launcher.c' for p in sources):
         raise ValueError('Missing setup launcher source')
     inputs=[]
@@ -140,7 +140,7 @@ CFLAGS = -O2 -G0 -std=gnu99 -Wall -Wextra -ffp-contract=off -MMD -MP
 CFLAGS += -fstack-usage -Werror=frame-larger-than=24576
 CFLAGS += -ffunction-sections -fdata-sections -DJGR_DIAGNOSTICS=0
 CFLAGS += -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=1 -DJGR_SETUP_ME=1 -DJGR_BUNDLED_RUNTIME=1
-CFLAGS += -DJGR_SETUP_CRASH=1
+CFLAGS += -DJGR_SETUP_CRASH='''+str(int(reports))+''' -DJGR_RUNTIME_REPORTS='''+str(int(reports))+'''
 CFLAGS += -include portable_assets.h
 LDFLAGS += -Wl,--gc-sections,--undefined=__library_exports -nostartfiles
 LIBS = -lm -lpsppower
@@ -206,9 +206,10 @@ if __name__=='__main__':
     p.add_argument('--icon0',type=artwork_argument,default=DEFAULT_ICON0,help='144x80 XMB icon (default: project ICON0)')
     p.add_argument('--pic1',type=artwork_argument,default=DEFAULT_PIC1,help='480x272 XMB background (default: project PIC1)')
     p.add_argument('--module-only',action='store_true')
+    p.add_argument('--reports',action='store_true',help='Enable developer reports in the setup module')
     a=p.parse_args()
     try:
-        if a.module_only:build_module(a.psp,a.pspdev.resolve())
+        if a.module_only:build_module(a.psp,a.pspdev.resolve(),a.reports)
         elif a.bundle and a.out:build(a.psp,a.bundle,a.out,a.pspdev.resolve(),a.icon0,a.pic1)
         else:p.error('--bundle and --out are required for packaging')
     except (OSError,ValueError,subprocess.CalledProcessError) as error:p.exit(1,str(error)+'\n')

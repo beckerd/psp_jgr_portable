@@ -62,6 +62,7 @@ static int receipt_matches(const char *root)
     for(unsigned i=prefix;i<prefix+8;i++)if(!((actual[i]>='0' && actual[i]<='9') || (actual[i]>='a' && actual[i]<='f')))return 0;
     return 1;
 }
+#if JGR_RUNTIME_REPORTS
 static void trace(const char *root,const char *event,int result)
 {
     char file[JGR_SETUP_ROOT_BYTES+80],text[160],device[5];
@@ -73,6 +74,9 @@ static void trace(const char *root,const char *event,int result)
     if(fd>=0){(void)write_all(fd,text,(unsigned)(p-text));sceIoClose(fd);}
     memcpy(device,root,4);device[4]=0;sceIoSync(device,0);
 }
+#else
+#define trace(...) ((void)0)
+#endif
 static int extract_converter(const char *root,char *output,size_t capacity)
 {
     char executable[JGR_SETUP_ROOT_BYTES+80],temporary[JGR_SETUP_ROOT_BYTES+80];
@@ -90,20 +94,22 @@ static int extract_converter(const char *root,char *output,size_t capacity)
     unsigned psar=word(pbp+36),total=(unsigned)size-psar;
     if(total<sizeof header || sceIoLseek(input,psar,PSP_SEEK_SET)<0 || read_all(input,header,sizeof header))goto done;
     unsigned count=word(header+12);
-    if(memcmp(header,"JGRBND2\0",8) || word(header+8)!=2 || word(header+16)!=total ||
-       (count!=PORTABLE_BUNDLE_CONVERTER && count!=PORTABLE_BUNDLE_JPEG))goto done;
+    if(memcmp(header,"JGRBND2\0",8) || !portable_bundle_layout(word(header+8),count) || word(header+16)!=total)goto done;
     unsigned table_bytes=count*16,cursor=sizeof header+table_bytes;
     if(cursor>total || read_all(input,table,table_bytes) ||
        (jgr_crc32_add(0xffffffffu,table,table_bytes)^0xffffffffu)!=word(header+20))goto done;
     static const unsigned limits[]={256*1024,256*1024,128*1024,4*1024*1024,8*1024*1024,PORTABLE_BUNDLE_MAX_JPEG_BYTES};
+    const unsigned char *converter=NULL;
     for(unsigned i=0;i<count;i++){
+        unsigned role=portable_bundle_entry_role(word(header+8),i);
         const unsigned char *entry=table+16*i;unsigned bytes=word(entry+8);
-        if(word(entry)!=i+1 || word(entry+4)!=cursor || !bytes || bytes>limits[i] || cursor>total || bytes>total-cursor)goto done;
+        if(role==PORTABLE_BUNDLE_CONVERTER)converter=entry;
+        if(word(entry)!=role || word(entry+4)!=cursor || !bytes || bytes>limits[role-1] || cursor>total || bytes>total-cursor)goto done;
         cursor+=bytes;
     }
-    if(cursor!=total)goto done;
-    unsigned bytes=word(table+72),crc=0xffffffffu;
-    if(bytes<52 || sceIoLseek(input,psar+word(table+68),PSP_SEEK_SET)<0)goto done;
+    if(cursor!=total || !converter)goto done;
+    unsigned bytes=word(converter+8),crc=0xffffffffu;
+    if(bytes<52 || sceIoLseek(input,psar+word(converter+4),PSP_SEEK_SET)<0)goto done;
     target=sceIoOpen(temporary,PSP_O_WRONLY|PSP_O_CREAT|PSP_O_TRUNC,0777);if(target<0)goto done;
     unsigned left=bytes;
     while(left){
@@ -115,7 +121,7 @@ static int extract_converter(const char *root,char *output,size_t capacity)
         if(write_all(target,block,n))goto done;
         left-=n;scePowerTick(0);
     }
-    if((crc^0xffffffffu)!=word(table+76))goto done;
+    if((crc^0xffffffffu)!=word(converter+12))goto done;
     status=sceIoClose(target);target=-1;if(status<0)goto done;
     /* The filename belongs only to this loader; every load verifies fresh
      * bytes from EBOOT, never a cached or partially written module. */

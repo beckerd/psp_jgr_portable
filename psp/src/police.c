@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +47,7 @@ void police_reset(Police *P) { P->flags = 0; P->trig = 0; P->cnt = P->cnt2 = 0; 
 void police_route(Police *P, int idx)
 {
     if (idx < 0 || idx >= P->nrec || P->rec[idx].npts == 0) { P->route = 0; P->flags &= ~2; P->seg = -1; police_level_set(P, 5); return; }
-    P->route = &P->rec[idx]; printf("police: route %d (%d pts %d segs)\n", idx, P->route->npts, P->route->nsegs);
+    P->route = &P->rec[idx]; JGR_GAME_TRACE("police: route %d (%d pts %d segs)\n", idx, P->route->npts, P->route->nsegs);
 }
 
 /* FUN_8c0d8080: the nearest reporting NPC of the tick wins (distance below the running minimum, reset to 10000 each tick) */
@@ -240,5 +241,7 @@ void police_tick(Police *P, float px, float py, float pz)
         }
     }
     if(P->level>=0)police_hud_tick(P->level,&P->lmotion,&P->lstate,&P->lframe,&P->arrow_frame);
-    if (P->level != P->log_level || (P->flags & 3) != P->log_flags) { P->log_flags = P->flags & 3; printf("police: level %d flags %x seg %d sp %d attack %d marker %.0f,%.0f,%.0f stack %d,%d,%d\n", P->level, P->flags, P->seg, P->sp, P->attack, P->marker[0], P->marker[1], P->marker[2], P->stack[0], P->stack[1], P->stack[2]); P->log_level = P->level; }
+#if JGR_RUNTIME_REPORTS
+    if (P->level != P->log_level || (P->flags & 3) != P->log_flags) { P->log_flags = P->flags & 3; JGR_GAME_TRACE("police: level %d flags %x seg %d sp %d attack %d marker %.0f,%.0f,%.0f stack %d,%d,%d\n", P->level, P->flags, P->seg, P->sp, P->attack, P->marker[0], P->marker[1], P->marker[2], P->stack[0], P->stack[1], P->stack[2]); P->log_level = P->level; }
+#endif
 }

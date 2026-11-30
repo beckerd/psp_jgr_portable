@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -77,6 +78,25 @@ class CachedTables(unittest.TestCase):
         if not gdi:self.skipTest('Set JGR_TEST_GDI to verify supported-disc conversion')
         proc=subprocess.run([str(self.exe),gdi,'source_data_shibuya_gate_data.jsd',str(self.folder),str(self.folder)],capture_output=True)
         self.assertNotEqual(proc.returncode,0);self.assertEqual(proc.stdout,b'')
+    def test_placement_requires_exactly_one_owner(self):
+        gdi=os.environ.get('JGR_TEST_GDI')
+        if not gdi:self.skipTest('Set JGR_TEST_GDI to verify supported-disc conversion')
+        assets=Path(os.environ.get('JGR_TEST_ASSETS',ROOT/'psp'))
+        owners=(assets/'stage1.jrs').read_bytes()
+        sectors,records=struct.unpack_from('<II',owners,8)
+        start=32+sectors*16
+        with tempfile.TemporaryDirectory() as directory:
+            folder=Path(directory)
+            (folder/'stage1.jgs').write_bytes((assets/'stage1.jgs').read_bytes())
+            for repeat in (0,2):
+                damaged=bytearray(owners[:start])+owners[start:]*repeat
+                struct.pack_into('<I',damaged,12,records*repeat)
+                (folder/'stage1.jrs').write_bytes(damaged)
+                for name in ('source_data_shibuya_gate_data.jsd','source_data_ptr_shibuya_door_data.jsd'):
+                    with self.subTest(records=records*repeat,name=name):
+                        proc=subprocess.run([self.exe,gdi,name,folder,folder],capture_output=True)
+                        self.assertEqual(proc.returncode,4)
+                        self.assertEqual(proc.stdout,b'')
     def test_city_capture_reuses_exact_tables_before_object_bank_exists(self):
         self.city_capture_modes(('reuse',))
     def test_city_capture_is_scoped_to_disc_and_session_and_failure_falls_back(self):

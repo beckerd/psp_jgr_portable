@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "diagnostics.h"
 #include "geometry_probe.h"
 #include "ge_schedule_probe.h"
@@ -749,7 +750,7 @@ static int read_stage_texture_parts(Stage *s,SceUID fd,const JgsHeader *h,unsign
         }
     }
     if(pin_memory)texture_owner=s;
-    if(mip_plan.bytes)printf("STAGE_MIPS textures=%u resident_bytes=%u source_bytes=%u pinned_bytes=%u\n",stage_mips.count,stage_mips.bytes,mip_plan.bytes,texture_bytes);
+    if(mip_plan.bytes)JGR_GAME_TRACE("STAGE_MIPS textures=%u resident_bytes=%u source_bytes=%u pinned_bytes=%u\n",stage_mips.count,stage_mips.bytes,mip_plan.bytes,texture_bytes);
 done:
     stage_mip_close(&mip_plan);return result;
 }
@@ -859,7 +860,7 @@ static int stage_load_internal(Stage *s,const char *path,int separate_textures,S
             allocated|=1u<<best;
             if(lengths[best] && !(parts[best]=memalign(64,(lengths[best]+63)&~63u))) {
                 for(unsigned j=0;j<4;j++)free(parts[j]);
-                printf("STAGE_ALLOC separate_textures section=%u bytes=%u\n",best,lengths[best]);
+                JGR_GAME_TRACE("STAGE_ALLOC separate_textures section=%u bytes=%u\n",best,lengths[best]);
                 result=read_stage_textures_separately(s,fd,&header,(unsigned)size,budget,path);
                 goto loaded;
             }
@@ -871,7 +872,7 @@ loaded:
     if(result==-2) {
         forget_textures(s);release_stage_data(s);
         result=read_stage_geometry_pages(s,fd,&header,(unsigned)size,budget,path);
-        printf("STAGE_ALLOC geometry_pages result=%d batches=%u\n",result,header.n_batch);
+        JGR_GAME_TRACE("STAGE_ALLOC geometry_pages result=%d batches=%u\n",result,header.n_batch);
     }
     if(result)goto failed;
     sceIoClose(fd);
@@ -903,7 +904,7 @@ loaded:
     stage_ped_proxy_bind(s);
     int shadows=stage_offset_parked_shadows(s,path);
     if(shadows && stage_ped_proxy_kind(s)==2)stage_bind_shibuya_bus_shadow(s);
-    if(shadows)printf("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
+    if(shadows)JGR_GAME_TRACE("PARKED_SHADOWS offset=%.3f models=%d\n",STAGE_PARKED_SHADOW_LIFT,shadows);
     if(s->h->n_obj==47 && s->h->n_batch==47 && s->h->n_tex==2 &&
        stage_geometry_fingerprint(s)==GRIND_LIGHT_GEOMETRY_ID){grind_light_owner=s;stage_load_light_centers(s);}
     stage_prepare_object_passes(s);prepare_batch_bounds(s);

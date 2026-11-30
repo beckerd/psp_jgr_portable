@@ -1,3 +1,4 @@
+#include "game_trace.h"
 #include "charanim_scope.h"
 #include "sceneplay.h"
 #include "font.h"
@@ -85,17 +86,17 @@ static int begin(ScenePlay *p,int id,int character,int preload,int final_route,i
     } else if(scene_supported(id) || recruitment || (generic && (primary_cues || recruit_cues))) {
         p->audio_error=audio_load_scene_cues(character,primary_cues,recruit_cues);
         if(!p->audio_error)p->audio_loaded=1;
-        else printf("SCENE audio banks unavailable, id=%d character=%d error=%d cues=%08x/%08x\n",id,character,p->audio_error,(unsigned)primary_cues,(unsigned)recruit_cues);
+        else JGR_GAME_TRACE("SCENE audio banks unavailable, id=%d character=%d error=%d cues=%08x/%08x\n",id,character,p->audio_error,(unsigned)primary_cues,(unsigned)recruit_cues);
     } else if(generic) {
         /* Scenes without a primary voice do not need its PLAY sound bank. */
     } else if(id==103) {
         p->audio_error=audio_load_final_voice();
         if(!p->audio_error)p->object_audio_loaded=1;
-        else printf("SCENE 103: original Goji ADX voice unavailable (%d)\n",p->audio_error);
+        else JGR_GAME_TRACE("SCENE 103: original Goji ADX voice unavailable (%d)\n",p->audio_error);
     } else {
         p->audio_error=audio_load_final_objects();
         if(!p->audio_error)p->object_bank_loaded=1;
-        printf("SCENE 90: original SOSB/SMSB banks loaded=%d; refs 3/4/6 enabled, explosion ref 1 unrecovered\n",p->object_bank_loaded);
+        JGR_GAME_TRACE("SCENE 90: original SOSB/SMSB banks loaded=%d; refs 3/4/6 enabled, explosion ref 1 unrecovered\n",p->object_bank_loaded);
     }
     const char *bank=id==4 ? "scene0092.jgc":id==7 ? "scene0100.jgc":id==97 ? "scene5056.jgc":id==90 ? "scene3025.jgc":id==103 ? "scene6198.jgc":NULL;
     int err=0;
@@ -170,7 +171,7 @@ static int begin(ScenePlay *p,int id,int character,int preload,int final_route,i
     }
     scene_tick(&p->vm);if(p->vm.error){sceneplay_free(p);return -30;}
     if(!preload)scene_play(&p->vm);
-    printf("SCENE begin id=%d flags=%x phase=%d source_bytes=%u page_bytes=%u pages=%u\n",id,(unsigned)rec[1],p->vm.phase,(unsigned)rec[4],SCENE_PAGE_SIZE,((unsigned)rec[4]+SCENE_PAGE_SIZE-1)>>SCENE_PAGE_SHIFT);
+    JGR_GAME_TRACE("SCENE begin id=%d flags=%x phase=%d source_bytes=%u page_bytes=%u pages=%u\n",id,(unsigned)rec[1],p->vm.phase,(unsigned)rec[4],SCENE_PAGE_SIZE,((unsigned)rec[4]+SCENE_PAGE_SIZE-1)>>SCENE_PAGE_SHIFT);
     return 1;
 }
 int sceneplay_begin(ScenePlay *p,int id,int character,int preload)
@@ -222,7 +223,7 @@ static void scene_event_audio_tick(ScenePlay *p,const SceneCamera *camera)
             int err=0;if(active)err=audio_event_voice(slot,kind,bank,ref);else audio_event_stop(slot);
             if(err)p->audio_error=err;
             *prior=serial;*was_active=active;
-            printf("SCENE event sound id=%d clock=%.0f slot=%u kind=%x bank=%u ref=%u active=%d status=%d\n",p->vm.id,p->vm.clock,slot,kind,bank,ref,active,err);
+            JGR_GAME_TRACE("SCENE event sound id=%d clock=%.0f slot=%u kind=%x bank=%u ref=%u active=%d status=%d\n",p->vm.id,p->vm.clock,slot,kind,bank,ref,active,err);
         }
         const EventAudioCue *c=active?audio_event_cue(slot):NULL;
         if(c && camera->active) {
@@ -260,19 +261,19 @@ int sceneplay_tick(ScenePlay *p,Player *player,float dt)
         p->remainder-=1.f/30.f;scene_tick(&p->vm);
         if(!listener.active)listener=p->vm.camera;
         if(p->event_audio_loaded)scene_event_audio_tick(p,&listener);
-        if(p->vm.error){if(p->audio_loaded)audio_scene_voice(-1);if(p->recruit_audio_loaded)audio_recruit_voice(-1);if(p->object_audio_loaded)audio_final_voice(-1);if(p->object_bank_loaded)for(unsigned i=0;i<30;i++)audio_final_object(i,-1);printf("SCENE unsupported pc=%08x\n",(unsigned)p->vm.pc);return 0;}
+        if(p->vm.error){if(p->audio_loaded)audio_scene_voice(-1);if(p->recruit_audio_loaded)audio_recruit_voice(-1);if(p->object_audio_loaded)audio_final_voice(-1);if(p->object_bank_loaded)for(unsigned i=0;i<30;i++)audio_final_object(i,-1);JGR_GAME_TRACE("SCENE unsupported pc=%08x\n",(unsigned)p->vm.pc);return 0;}
         if(p->audio_loaded && (p->vm.voice_serial!=p->voice_serial || (p->vm.voice_ref<0 && p->voice_ref>=0))) {
             int err=audio_scene_voice(p->vm.voice_ref);
             if(err)p->audio_error=err;
             p->voice_serial=p->vm.voice_serial;p->voice_ref=p->vm.voice_ref;
-            printf("SCENE sound clock=%.0f ref=%d remaining=%d status=%d\n",p->vm.clock,p->vm.voice_ref,p->vm.voice_remaining,err);
+            JGR_GAME_TRACE("SCENE sound clock=%.0f ref=%d remaining=%d status=%d\n",p->vm.clock,p->vm.voice_ref,p->vm.voice_remaining,err);
         }
         if(p->recruit_audio_loaded) {
             const SceneRecruit *r=&p->vm.recruit;
             if(r->voice_serial!=p->recruit_voice_serial || (r->voice_ref<0 && p->recruit_voice_ref>=0)) {
                 int err=audio_recruit_voice(r->voice_ref);if(err)p->audio_error=err;
                 p->recruit_voice_serial=r->voice_serial;p->recruit_voice_ref=r->voice_ref;
-                printf("SCENE recruit sound clock=%.0f ref=%d status=%d\n",p->vm.clock,r->voice_ref,err);
+                JGR_GAME_TRACE("SCENE recruit sound clock=%.0f ref=%d status=%d\n",p->vm.clock,r->voice_ref,err);
             }
         }
         if(p->object_audio_loaded) {
@@ -297,7 +298,7 @@ int sceneplay_tick(ScenePlay *p,Player *player,float dt)
                 int err=audio_final_voice(active ? o->voice_ref:-1);
                 if(err)p->audio_error=err;
                 p->object_voice_serial=o->voice_serial;p->object_voice_active=active;
-                printf("SCENE object sound id=%d clock=%.0f slot=0 ref=%d remaining=%d status=%d\n",p->vm.id,p->vm.clock,active ? o->voice_ref:-1,o->voice_remaining,err);
+                JGR_GAME_TRACE("SCENE object sound id=%d clock=%.0f slot=0 ref=%d remaining=%d status=%d\n",p->vm.id,p->vm.clock,active ? o->voice_ref:-1,o->voice_remaining,err);
             }
         }
         if(p->object_bank_loaded)for(unsigned slot=0;slot<30;slot++) {
@@ -323,7 +324,7 @@ int sceneplay_tick(ScenePlay *p,Player *player,float dt)
                 int err=audio_final_object(slot,active ? o->voice_ref:-1);
                 if(err)p->audio_error=err;
                 p->object_serial[slot]=o->voice_serial;p->object_active[slot]=active;
-                printf("SCENE object sound id=%d clock=%.0f slot=%u ref=%d remaining=%d status=%d\n",p->vm.id,p->vm.clock,slot,active ? o->voice_ref:-1,o->voice_remaining,err);
+                JGR_GAME_TRACE("SCENE object sound id=%d clock=%.0f slot=%u ref=%d remaining=%d status=%d\n",p->vm.id,p->vm.clock,slot,active ? o->voice_ref:-1,o->voice_remaining,err);
             }
         }
     }
@@ -334,7 +335,7 @@ int sceneplay_tick(ScenePlay *p,Player *player,float dt)
             player->cam_yaw=atan2f(player->x-player->cam_ex,player->z-player->cam_ez);player->cam_init=1;
         }
         p->transferred=1;
-        printf("SCENE handoff id=%d clock=%.0f pos=%.9g,%.9g,%.9g yaw=%.9g eye=%.9g,%.9g,%.9g\n",p->vm.id,p->vm.clock,player->x,player->y,player->z,player->yaw,p->vm.result_camera.pos[0],p->vm.result_camera.pos[1],p->vm.result_camera.pos[2]);
+        JGR_GAME_TRACE("SCENE handoff id=%d clock=%.0f pos=%.9g,%.9g,%.9g yaw=%.9g eye=%.9g,%.9g,%.9g\n",p->vm.id,p->vm.clock,player->x,player->y,player->z,player->yaw,p->vm.result_camera.pos[0],p->vm.result_camera.pos[1],p->vm.result_camera.pos[2]);
     }
     return 1; /* freeze gameplay on the transfer tick, too */
 }
@@ -370,7 +371,7 @@ void sceneplay_draw(ScenePlay *p,Chars *skaters,Chars *skate_effects)
             for(unsigned bone=0;bone<ch->nbones;bone++) {
                 chars_sample_pose(&p->actors,ch,-1,0,bone,poses+bone);
                 if(!scene_sample_njs(s,o->njs_motion,a->frame,bone,(o->flags&2)!=0,poses+bone)) {
-                    printf("SCENE NJS unsupported model=%u bone=%u frame=%g\n",model,bone,a->frame);s->error=1;return;
+                    JGR_GAME_TRACE("SCENE NJS unsupported model=%u bone=%u frame=%g\n",model,bone,a->frame);s->error=1;return;
                 }
             }
             player_scene_matrix(a->pos,a->angle,a->scale,m);

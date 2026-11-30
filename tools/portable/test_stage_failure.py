@@ -59,7 +59,7 @@ int original(const char *gdi,const char *folder,unsigned mode){
  FILE *raw=tmpfile(),*owners=tmpfile(),*keys=tmpfile();if(!raw||!owners||!keys)return -3;
  caller_keys=keys;caller_keys_closed=0;fail_file=mode==1?owners:mode==2?keys:NULL;fail_close=mode==1||mode==3;
  fail_allocation=mode==4?2:0;
- int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL);int error_number=errno;
+ int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL,NULL);int error_number=errno;
  fail_file=NULL;fail_close=0;if(caller_keys_closed)return -7;if(fseek(keys,0,SEEK_END))return -8;fclose(raw);fclose(owners);fclose(keys);caller_keys=NULL;jgr_disc_close(disc);errno=error_number;return result;
 }
 
@@ -68,7 +68,7 @@ int bank(const char *gdi,const char *folder,const char *raw_path,const char *own
  JgrDisc *disc=NULL;char error[256];if(jgr_disc_open(&disc,gdi,error,sizeof error))return -2;
  FILE *raw=fopen(raw_path,"w+b"),*owners=fopen(owners_path,"w+b"),*keys=key_path?fopen(key_path,"w+b"):NULL;if(!raw||!owners||(key_path&&!keys))return -3;
  caller_keys=keys;caller_keys_closed=0;scratch_opens=0;fail_file=NULL;fail_close=0;
- int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL);
+ int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL,NULL);
  if(caller_keys_closed)return -7;if(keys&&fseek(keys,0,SEEK_END))return -8;
  fclose(raw);fclose(owners);if(keys)fclose(keys);caller_keys=NULL;jgr_disc_close(disc);return result;
 }

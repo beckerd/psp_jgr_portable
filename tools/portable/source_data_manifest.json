@@ -37,7 +37,7 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "47314e472b0da4ffe5bd62f236b0e62628178233ec2a11d51edb8f609c93818a",
+      "sha256": "8c35da037725ab2db09486578c65889d371d50f579c85c8e41cefa5100ffd5f7",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -79,7 +79,7 @@
     },
     {
       "path": "psp/src/audio_decode.c",
-      "sha256": "57546259038973f34370b278c4b95ece2181c7054111ff133630d47ea0973e2a",
+      "sha256": "4fba5600de348699a89a0c78a32efe7def9ad51d04e71c32654bfede7be8f71f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -121,7 +121,7 @@
     },
     {
       "path": "psp/src/audio_me.c",
-      "sha256": "7358d7ac3d44619ce819e6c3c53dd8c8d2868855b68d5b9e558499e6237af9ee",
+      "sha256": "fa96470afc2713b1292577df9edb8272f0678116b41c1a0c507e59fd7e7c4a83",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -133,7 +133,7 @@
     },
     {
       "path": "psp/src/audio_me_mix.inc",
-      "sha256": "328b632db221512a13ed1bc13d3eb733603e41ac7d123b20cc5793ffd3310e96",
+      "sha256": "1aabb5edd527b517159472e07580d803d41c44bcee1f4ed9c133e830ce371f29",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -424,7 +424,7 @@
     },
     {
       "path": "psp/src/burning_combat.inc",
-      "sha256": "41db835953b90f064c199011e4571e1c75e7550a5f15540ff4503129abf6c5a6",
+      "sha256": "4b0f3c909f9124b56e45633ea80692726500a7c431434e71c54d6d80bb1495a5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -577,7 +577,7 @@
       "path": "psp/src/char_grind_static.inc",
       "kind": "portable_implementation",
       "review": "Prepared world-geometry format, runtime bounds/material submission and desktop-only source transforms; no game payload.",
-      "sha256": "b0b0a81a0c0f90cdf8dfaeca4b5f3af55b41c991f6182eb6d936d3fa0a4c06f7"
+      "sha256": "a8615b0a6f8d47a41df6eb7e4a6d83ec4d0e016b174ad929f613f670c4dd0746"
     },
     {
       "path": "psp/src/char_lod.inc",
@@ -617,7 +617,7 @@
     },
     {
       "path": "psp/src/char_ped_shared.inc",
-      "sha256": "5b7067c101c666647da756b63ffe4354932c8122fabc420930b4e1ad5f10ee97",
+      "sha256": "22d77cd7cdf2a5fc11552a88268adfb639fa4f9b9df4598e6ef82a9f05451c44",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -671,7 +671,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "8cc3f89b0f1dc4c2459de6d1a1e609d8b9d09763070d48d3cb4064d81f57e31b",
+      "sha256": "301650a8f3a386bcf2d5e188d413339cb53dbbb08108ed63361861acef41dd15",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -904,7 +904,7 @@
     },
     {
       "path": "psp/src/diagnostics.h",
-      "sha256": "a367dad4ab9d3ab117380d8ee9593d06db680119537f6aa20a698c461d002523",
+      "sha256": "e52e4b07fea7c480d0af879303bf87ee217e0d13b88e1d51116c69c5bc9af2d8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1616,7 +1616,7 @@
     },
     {
       "path": "psp/src/fps_counter.h",
-      "sha256": "5443beabae15932d0e76c5e1b1f584b05d28728d4b1f19001b94159ec090a1e9",
+      "sha256": "b7c03fd956bef0b3ba75df04ddb962d1dfa126226d91fae3bf6fec70efcffb9e",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1858,7 +1858,7 @@
     },
     {
       "path": "psp/src/garage_cast.c",
-      "sha256": "530a1c63c283c805e857e327c76eba88e253d386d8455a0a8527160282602f9f",
+      "sha256": "a2b922a9ef5f2889346b253491da36e4f461b277360ad84bc839bf95682531d6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2167,25 +2167,25 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "2e82c71fc5dd378b127c9d40fc923878530d93d7ff36e6a580890cb02d36ad79",
+      "sha256": "a1f920bf9d3e0339795f230844ae09264fbc4c5a93e6af48f0864e040fb7d77a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gfx.h",
-      "sha256": "e94b8d5dbdee6eef2aa35477469d15030ae2842ba15f978adef72a58170fbe33",
+      "sha256": "f7508a7342d4c68936f6b540b360e5df44b3097fa1ca2e3bf1e6e171da540cfb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti.c",
-      "sha256": "d12359108558fa49e1a586b5593ac03bb933a02a54bfccf4f0562e2884c78a0b",
+      "sha256": "b157a858bcb8010f72c2c30f49844e32869570ef3e15110bcc80e540bb6a5786",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/graffiti.h",
-      "sha256": "dc1ee35bf7f6d30d1fa3c1e6040d4528102ae757e4efab02fb943e87e5978467",
+      "sha256": "27c5ea4a79b691c473541a1108a9ae1d829ab4dff6bdfeb18f21b65384c735b5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2261,7 +2261,7 @@
     },
     {
       "path": "psp/src/grind_props.c",
-      "sha256": "38304a51414067548457c288dd33468a0c0b690c1c740879d3bf06e3a4cb2568",
+      "sha256": "497ca1ef13c6833188d441e6ad62cb7f85068efd09c5da543c1f5fee23c2c9f6",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2333,7 +2333,7 @@
     },
     {
       "path": "psp/src/hang.h",
-      "sha256": "fd8ca3f4ae82c0b4903bd97472ca10f1888f487d677ab0be6927283d3f286adc",
+      "sha256": "e345ec8e5dfabc906ec63806e590548c42246c8af618245ff3c3abb91a5247a3",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2805,13 +2805,13 @@
     },
     {
       "path": "psp/src/me.c",
-      "sha256": "25ee2c204d9455f57b1437535cfbc2204aed07caf4639c0fc250b28cfaf6fd11",
+      "sha256": "0e03c4fa7017bbd7d7f8760c187a2ca56b672b59e7aeccd23ba36e4d063d6290",
       "kind": "portable_implementation",
       "review": "Media Engine queue/module interface and bundled helper selection; consumes one-shot setup retirement receipt before starting the gameplay helper."
     },
     {
       "path": "psp/src/me.h",
-      "sha256": "fd881611ba3b7ffa005e3149010b81b3267f59cda7b88df194100b39b6c6d6bc",
+      "sha256": "f546f1a88e1b73328e5f5460141397e7a9c2506ad2aec15fcfd901f59a75b355",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3763,7 +3763,7 @@
     },
     {
       "path": "psp/src/police.c",
-      "sha256": "c4c0c4e1b0f3e2d9957951e2f445f0f1df61bece94a44070ece7e33860b1c032",
+      "sha256": "7c8b260661cc9dec53a897241d13523c8def307dc9f1b6b2f40e57e3bc072f93",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3876,13 +3876,13 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "3c1e79616a1e79e89470674ca5f235a2a03d3cb051fcdaeebc23022ccc4b7293",
+      "sha256": "8a3693996df1dbb53915374df867745b5585e842358e5747103c55f525e3929d",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.c",
-      "sha256": "29e1d9849cfc04420d939227a64faf1df167a30648f47c298df4b8dd9dd6dcce",
+      "sha256": "3c6160d4cbe3576778ef2dfe5b259cf0e3758f698b32bdd52b7b39882f45bc08",
       "kind": "portable_implementation",
       "review": "Asset validation, cache manifest/path routing, optional local background, setup progress/power/error handling and conditional installer invocation. PSP save I/O uses only the launching device's PSP/SAVEDATA/JGR_PORTABLE directory; conversion does not create save directories. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -3906,13 +3906,13 @@
     },
     {
       "path": "psp/src/portable_bundle.c",
-      "sha256": "36555923ac67044dac02ccdcf3706dd528888491c620e98131de30a76a417293",
+      "sha256": "cfbd11d908ce82b9f08a7c41139ef2e7f3cbaf5002761ed9b369a1cca4296657",
       "kind": "portable_implementation",
       "review": "Bounded project module, legal notice and recipe bundle reader with cached extraction and optional JPEG decoder."
     },
     {
       "path": "psp/src/portable_bundle.h",
-      "sha256": "c77db3a0fdaeaa43afab75f36d1116d9b7899c3d8f5fa9328026669d00c6606d",
+      "sha256": "ca5675ef59899a9cc2825a68b8694df15db3359cd0f25c23d0873685d9812f65",
       "kind": "portable_implementation",
       "review": "Version-2 five-role project-code bundle ABI with bounded paths and converter-module role."
     },
@@ -4020,7 +4020,7 @@
     },
     {
       "path": "psp/src/portable_indexed.c",
-      "sha256": "0dd30db9a852e1e9a4bcb9c642bfe8827897dd2da6dab6d84166bfebff9a1a16",
+      "sha256": "f1efbb52bd9e24c400ea74d444d929a572bfc8b6f72ef1fe9626d77561639a9b",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4038,7 +4038,7 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "e6c4305caecfd702701a6e04a480b2c470ff1a238764dbd9f63fe4a9efb81b94",
+      "sha256": "ba833eba5b2235c92f13a4e27f4fd7a7bd89c94d8f44f72e253e3cf0e9e0bdb7",
       "kind": "portable_implementation",
       "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4050,14 +4050,14 @@
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "sha256": "fcac0e2010a1f7c9b603b0c76e5ad5db977877a2832e9b79524c38c9fe2fe21b",
+      "sha256": "90956344b1df791167541d9239038d1a88d8b380d8b34adfa8dc8d9161a121d7",
       "kind": "portable_implementation",
       "review": "Synchronous converter entry, callback/helper retirement and heap release; publishes scalar ME receipt after teardown and uses shared lifecycle clock policy."
     },
     {
       "path": "psp/src/portable_mesh_lod.h",
       "kind": "portable_implementation",
-      "sha256": "fd60c6318c1ecb397fc266a0998a998494b7af95db91219f87377459b64d70d7",
+      "sha256": "31aec071a48776368454dc6b7e872fdfa4402bb90dd2a6f733563a86ff2c2aad",
       "review": "Bounded offline geometry reduction and exact owner-local rendering preparation reuse. Algorithms only; no embedded mesh, texture or animation payload."
     },
     {
@@ -4116,13 +4116,13 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "sha256": "55437cb10af809c0240f5de657c7a0ea65edd8d1ed48d0a58c67eefbe8524075",
+      "sha256": "e3da3cce09f12757aac40807c93b00ece96993ca4ad4523798d7527954b6d721",
       "kind": "portable_implementation",
       "review": "Bounded mesh/model/animation conversion using source-address/layout metadata and immutable-source key memoization. Reads geometry, keys, textures and matrices from user inputs. Edge ranking uses emitted float32 coordinates for cross-platform tessellation. All 351 JGC model outputs remain byte-identical; city output changes require separate catalog validation."
     },
     {
       "path": "psp/src/portable_models.h",
-      "sha256": "d3903dd6043fb03983fbe4f5d8ea7d6e0a1419431b24f5d6a4b6778b5cb041d1",
+      "sha256": "c6c58578a64bfb09f270b551422048f42bcd0c13f4a97e30bd79f2a4db99b15a",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4140,13 +4140,13 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "e3c398ceffe89a820e7e917818c7d67011320008521fb64490a8b985fa162d12",
+      "sha256": "a7a0a019e8fe9b0c2ab281fbe98669e6ee6fa95eb8dc911a9ff1e81fc706eaa7",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_models_jobs.h",
-      "sha256": "b9e8b5f34b2931279fbf1564d4108de3a849d890b061b1333834202897d857fc",
+      "sha256": "737dc6f2d346108d8264f3faed3c4b2ca889c3fdbb7ab7a93b8842cb9b43f7bf",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4291,7 +4291,7 @@
     {
       "path": "psp/src/portable_native_support.c",
       "kind": "portable_implementation",
-      "sha256": "84bc74400fd032f41b4af8370e20c05e1012e54d408ebcbc03492a12f749fa0c",
+      "sha256": "5ccb1d8a08e66c2673a2387b869708642d178f602ff516e31ed4a93678899b95",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4321,7 +4321,7 @@
     {
       "path": "psp/src/portable_native_world.c",
       "kind": "portable_implementation",
-      "sha256": "44a7e0bba6b68d6ddae96d960be375064e01fe57636a1202150a2c3c1b6f7d5e",
+      "sha256": "0c121623efb1673328f1ac3f4d15d088d2264b25e108dec25b5692481a9880df",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4572,7 +4572,7 @@
     },
     {
       "path": "psp/src/portable_scratch.c",
-      "sha256": "4296ccf728fde765e55722516e55fe3f568b80d7457b093387a23d6c984a185d",
+      "sha256": "1e8b20ce4a93c8952f63507f800b499b955b7e4fd918e29caa36d864db5d2801",
       "review": "Authored bounded temporary RAM streams and shared spill-file cache for setup conversion. Contents originate from supplied inputs at runtime; no captured or original payload is embedded.",
       "kind": "portable_implementation"
     },
@@ -4604,7 +4604,7 @@
       "path": "psp/src/portable_shadow_city_reduce.h",
       "kind": "portable_implementation",
       "review": "Asset-preparation mesh reduction with topology, winding, boundary, surface displacement and fence constraints.",
-      "sha256": "a3bd46d327fe050ac5e09e1648547abff9b098b4f81fefce97e7f0106458f7f6"
+      "sha256": "a15df83038839ffce05844f94a497455d6210201f85819add5a3208a832d2592"
     },
     {
       "path": "psp/src/portable_shadow_data.h",
@@ -4638,7 +4638,7 @@
     },
     {
       "path": "psp/src/portable_stage_derived.c",
-      "sha256": "de52016fb19225441bbc7fc298105a084247e62265ea35e19b7e82ea7a0cf5f4",
+      "sha256": "fc5e6b2d954ca3d769434d580bc30ad6b8e1830be1749fe615a49f764d719621",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4686,7 +4686,7 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "sha256": "26c0dbfdf405f3f1a017ceb12c9e42aeb9123177b7373d366577280382a89da0",
+      "sha256": "acfa940d1ce6c4dc9f77e760e27355772d7116ff7f28f435b592a7c401e228ba",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4734,7 +4734,7 @@
     },
     {
       "path": "psp/src/portable_tables_cached.c",
-      "sha256": "d8768ea922aac1adfdddadd3475e233a0b55eaedf1120a895156958174e9ad71",
+      "sha256": "5c6e0c297b05f41a1a32641d22aa8ea87da0dedd783f5f0e00cac9b373935719",
       "kind": "portable_implementation",
       "review": "Bounded native runtime-data reader/serializer. Original values, local asset bindings and source records are read from verified user inputs; retained semantic selectors, field offsets and port calibration are documented native code. No embedded original value arrays."
     },
@@ -5044,7 +5044,7 @@
     },
     {
       "path": "psp/src/release_report.h",
-      "sha256": "920280a07f842b8a1c5a7fb000d4d00ef2068aa15c389e03baa47e0d28ef140a",
+      "sha256": "bff9231da4cacc7e259f0bcfe36c7b40bccaefa3ada0affd103a6faa6c32cbc5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5240,7 +5240,7 @@
     },
     {
       "path": "psp/src/rocket_flight.inc",
-      "sha256": "a18aaba96646f57bf05d6c69fae4f29fc3be4a865728ca1491d3e41626a8e582",
+      "sha256": "9261c6870ed1c8a45c20e4d2ec22ae7ed137fb42296db2a1f541bfd80110c403",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8346,7 +8346,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "676e11336cecbb72d14b832536b6b47bd92e33980c281833265277b12e1dd238",
+      "sha256": "664e3a617587b77a5175da8e06527af3d75338fb7cc9a715b6fb0231ec34fc2b",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8682,7 +8682,7 @@
     },
     {
       "path": "psp/src/startup_module.c",
-      "sha256": "2b4a2a459e3ef198a7dda6df2f4efa3fa4d39b8d747cb40eabe2ebadcad28ad6",
+      "sha256": "c7487b9173f10b9bfeb48b7bdf115608993c5804a8b90664a463321838968a9a",
       "kind": "portable_implementation",
       "review": "Pre-libc asset receipt check, verified converter extraction/load/stop/unload and one-shot resident ME handoff; SDK calls and project metadata only."
     },
@@ -8824,7 +8824,7 @@
     },
     {
       "path": "psp/src/stream.c",
-      "sha256": "d75d0a9c541ef8932b39069d8032471f3fa505779bbb8395a6b607bb38d6da8d",
+      "sha256": "2e488ba82e2bc12e55e49137c3bd0017133997630c1534638b5cde95e409672a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9138,7 +9138,7 @@
     },
     {
       "path": "psp/src/world_audio.inc",
-      "sha256": "3342ebd93e343885d8d267d1a6692452098a9cdbd8e6dd40c5991cc4ace4b77c",
+      "sha256": "0462895def24b5182ea591d8fb5ce141f30e398bdf1eb2c9c4946e03b2a91a8a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9440,7 +9440,7 @@
       "path": "psp/src/grind_ad_mips.inc",
       "kind": "portable_implementation",
       "review": "Prepares generated sign levels and loads validated lower actor texture levels from a disc-derived cache.",
-      "sha256": "0e51731e340700edfe461de1b4ccec3dfbefe523bf91dc64c45267a0267c6d21"
+      "sha256": "24aa3c983a14c7315ba9877b638cf741ac4715d3858492ac30ede389bbd47f11"
     },
     {
       "path": "psp/src/grind_light_centers.h",
@@ -9633,6 +9633,510 @@
       "sha256": "7dffb2be2f4a5ee1b168abc1d4731ffaeb2a88cd90bd1359d565a7a02d03df11",
       "kind": "portable_implementation",
       "review": "Graffiti Soul pickup visibility and rigid animated quad rendering."
+    },
+    {
+      "path": "psp/src/game_trace.h",
+      "sha256": "d2e7d2d3c4c2a1b8bfade9dfdcee8468862d11635d1690a48b5fee54948863fb",
+      "kind": "portable_implementation",
+      "review": "Compile-time development tracing, disabled in production gameplay."
+    },
+    {
+      "path": "psp/src/ge_schedule_probe.h",
+      "sha256": "90ddf752ef98314cde4b023305c340a49b08ab9c0b58770e5b474ba615f6319a",
+      "kind": "portable_implementation",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/src/setup_error_screen.inc",
+      "sha256": "88506d363f1f7c3be2ebc72f5f91d43fd6fd5f9209889e96694a31fe2cff8704",
+      "kind": "portable_implementation",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/src/stage_native_mesh_all.inc",
+      "sha256": "34df598a6b3e4ccd11231bd3d68d6ca2ff9ca1b411951be66bd10b6c46dc4dd1",
+      "kind": "portable_implementation",
+      "review": "Regression coverage for garage graffiti and its release packaging."
+    },
+    {
+      "path": "psp/src/char_arrow_center.inc",
+      "sha256": "ee42dd99337553ab8812011ebf06be11019c86476a426294f5e62277c7662e7b",
+      "kind": "portable_implementation",
+      "review": "PSP char arrow center implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_arrow_early.inc",
+      "sha256": "deec0a83492731e1fab47b23ac68e7e911598553722e2e89121e7063169f5418",
+      "kind": "portable_implementation",
+      "review": "PSP char arrow early implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_bind_geometry.inc",
+      "sha256": "e94c6f75f9c60165555d66cf55d6a5a75e307eaa053cdfecc07037a002ca8afa",
+      "kind": "portable_implementation",
+      "review": "PSP char bind geometry implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_material_clip.inc",
+      "sha256": "b1d9674e248ff90551f52f7cd57a442c596711a2ebed8fea8f944de66b593003",
+      "kind": "portable_implementation",
+      "review": "PSP char material clip implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_me_pipeline.inc",
+      "sha256": "75234c11451e1922915f96944e83f76f57984c1dcbbad87871f3029a598ed55f",
+      "kind": "portable_implementation",
+      "review": "PSP char me pipeline implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_ped_repack.inc",
+      "sha256": "ecfe8aaf923aee9614274a1cc23e8028664b6a3971d90b12639c84b16283d2d0",
+      "kind": "portable_implementation",
+      "review": "PSP char ped repack implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_prop_work.inc",
+      "sha256": "7060eb9a753c6031e1e67a0ca21f115500d9f35d59e200b20c6a62afc370af0f",
+      "kind": "portable_implementation",
+      "review": "PSP char prop work implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/char_traffic_local.inc",
+      "sha256": "b81a46900213cb98bcba38347bdc914c2ff9b3feb3046176c9cb594f516c18bc",
+      "kind": "portable_implementation",
+      "review": "PSP char traffic local implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/city_hunt.h",
+      "sha256": "7bdf845badbd9f836906f267ef35102f8d2af146cc57f149e4f91f63b4712178",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/city_hunt_runtime.inc",
+      "sha256": "0f7827e513f40108d80a5767d4a9757230205f4c93b4f96aba09682b298a9f16",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/city_mesh_reduce.h",
+      "sha256": "f6e0a0dba961d417ca8e695fb004e046e8b59d2aacf174edf0772f152c822cdb",
+      "kind": "portable_implementation",
+      "review": "PSP city mesh reduce implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/city_submission.h",
+      "sha256": "219714ef71339d992d8e15ed7e664f51cafaf551e332a85aa40f06afef34e890",
+      "kind": "portable_implementation",
+      "review": "Port diagnostic submission-mode enumeration and comparison selectors."
+    },
+    {
+      "path": "psp/src/citytags_backing_offsets.inc",
+      "sha256": "f6cc312498468ecab3917b770d576c091f3fcc7fc4ec323616f9cb86e0336d74",
+      "kind": "portable_implementation",
+      "review": "PSP depth-conflict calibration. Per-batch indices select converter-generated geometry and apply measured offsets, without vertex or texture payload."
+    },
+    {
+      "path": "psp/src/citytags_cache.inc",
+      "sha256": "c533162448ade4c15befa0f3b48dcb89180b70d98051bf6bf2f527ef0924b7ee",
+      "kind": "portable_implementation",
+      "review": "PSP citytags cache implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/clip_box_math.h",
+      "sha256": "c4fd22e540609696546c2b246f0978bcb29a6171c6d5131d745813107207892d",
+      "kind": "portable_implementation",
+      "review": "PSP clip box math implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/collision_read.h",
+      "sha256": "5be730fdc870ed2d00d8ba9fb5db724dec3ef5f90f000258cc61e1708f00bec9",
+      "kind": "portable_implementation",
+      "review": "PSP collision read implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/collision_world.h",
+      "sha256": "cab637f58c4ad278241030f5264620b2e341dacf2c1eba8f961997c656cd21df",
+      "kind": "portable_implementation",
+      "review": "PSP collision world implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/float_bits.h",
+      "sha256": "9d9fd30e36c1490f0601a9d63ea7d1f90f8ac3e62647edf4149088bfb6688044",
+      "kind": "portable_implementation",
+      "review": "Portable float bit operations; implementation only."
+    },
+    {
+      "path": "psp/src/fps_player_detail.h",
+      "sha256": "453b36aca4c9a99242beaf28dd2482d05b5e2d9b02b5803afdcff26ed7f2304e",
+      "kind": "portable_implementation",
+      "review": "Names of PSP player profiling scopes."
+    },
+    {
+      "path": "psp/src/fps_player_scope.h",
+      "sha256": "f9ca4532a54a7a4f3dbc5e4c5e0f849ba28e971500c9c56464833ff74e15909b",
+      "kind": "portable_implementation",
+      "review": "PSP fps player scope implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/fps_render_detail.h",
+      "sha256": "3462397c3c6eecef018c09fe2fc4a1890148fdf820cde81735c57144ac785cef",
+      "kind": "portable_implementation",
+      "review": "PSP fps render detail implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/garage_render_list.h",
+      "sha256": "13bf91896900ab00face4e9119c38f49f330b2ac7dd449cf268c3b6923188a05",
+      "kind": "portable_implementation",
+      "review": "PSP garage render list implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/ge_retained_list.h",
+      "sha256": "e76d916fdb8153b6823c8f2aaabd3c75f5b8eb866b5ba5c966444cc2fa46b4e0",
+      "kind": "portable_implementation",
+      "review": "PSP ge retained list implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/ge_schedule_probe.c",
+      "sha256": "3b0cdea19950d1d06db29a4accc46c569334fcf544d6576f0b63ee34d1590109",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/geometry_probe.c",
+      "sha256": "a4a282d9cc0a09f0f9c87df3ab9cb25bc4255512007a99f1962425dfdc684eb5",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/geometry_probe.h",
+      "sha256": "980f58567d3add20214f04cc0031cd1d8ab9d96a112a9398e6138501343b9e15",
+      "kind": "portable_implementation",
+      "review": "API for optional renderer instrumentation."
+    },
+    {
+      "path": "psp/src/geometry_probe_shared.h",
+      "sha256": "79b67998b4e5731bb7cb1bd3413ae3cc1291236e1e24f93ccd5f27fdee238318",
+      "kind": "portable_implementation",
+      "review": "Shared counters for the PSP geometry diagnostic."
+    },
+    {
+      "path": "psp/src/gfx_buffer.h",
+      "sha256": "311169019e88463986312119d944cb34ca6bdd2e1b7dfd0ccfaf89ff9b293d72",
+      "kind": "portable_implementation",
+      "review": "PSP framebuffer dimensions, offsets and colour representation."
+    },
+    {
+      "path": "psp/src/gfx_probe.inc",
+      "sha256": "83dc7ff7b10fbc394496dc90dc76cb102f6ee012abf0a2a350bef15b98b5df04",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/gfx_replay.inc",
+      "sha256": "4d10343ab0fa49c9fbb477e7ce80f9052296889c6fe9c69a8659cc5743a4b22e",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/gpu_focus.h",
+      "sha256": "ab0b215f074c948210365bd163c55f448ec0040efb8cd79f99c964104ff36561",
+      "kind": "portable_implementation",
+      "review": "Compile-time gate and API for optional GPU measurements."
+    },
+    {
+      "path": "psp/src/gpu_replay.h",
+      "sha256": "2152bd595172e921483d724f903c97839e1f1b8734896aacd77479848974d5e5",
+      "kind": "portable_implementation",
+      "review": "PSP graphics-list replay instrumentation API."
+    },
+    {
+      "path": "psp/src/gpu_replay_runtime.inc",
+      "sha256": "fd62c218fa04da192ca063ee18495360454ef19257032b6a1a54ce33804ae324",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/graffiti_render.h",
+      "sha256": "6004baa575c173a05acc3d7d8cf937b248219b1ef9df81868659cef432214e9c",
+      "kind": "portable_implementation",
+      "review": "PSP graffiti render implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/heap_budget.c",
+      "sha256": "961986b2930ca4d7fddd1bff650bae3ea251492f47cb1b21eaa191be5c16612f",
+      "kind": "portable_implementation",
+      "review": "PSP heap budget implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/heap_budget.h",
+      "sha256": "9a0c1d05ba4fda974204da83a75bc40309dd79ec98823669db3e4f1c8025b782",
+      "kind": "portable_implementation",
+      "review": "PSP heap budget implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/isolation_runtime.inc",
+      "sha256": "a292b3f7c4342854231e72f8c4372614087791a8c812883e17b9c95f29c9883e",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/kogane_window_mesh.h",
+      "sha256": "963df5c989f68f8e92cce179aa8b91dbcb72fa1eb6fcebeb4ed74635cbf7ae8a",
+      "kind": "portable_implementation",
+      "review": "PSP kogane window mesh implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/native_mesh_merge.h",
+      "sha256": "21fa2c5fa6ef4e16ed5a87990e7b8fb17066ecf15272aba7eea788c3bcbc28a1",
+      "kind": "portable_implementation",
+      "review": "PSP native mesh merge implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/npc_me.h",
+      "sha256": "ab14cb50c6f3992cc59b057059875b71856cc89babb68be0c8b7ed57d61f7e8c",
+      "kind": "portable_implementation",
+      "review": "PSP npc me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/npc_pedestrian.inc",
+      "sha256": "fd96cc2757dc287ee6cc84002c30a0be4d62ed92c6a690a74d3836ab8b71eb1e",
+      "kind": "portable_implementation",
+      "review": "PSP npc pedestrian implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/npc_pedestrian_ticks.inc",
+      "sha256": "aba6423ac463e62c55631cb724d1994c112ffcad10233a8d49c460b62b745b75",
+      "kind": "portable_implementation",
+      "review": "PSP npc pedestrian ticks implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/object_graffiti_bounds.h",
+      "sha256": "d50af8de02d7e07acbd11a6b6ee9f9fa34d7ceff7fa8ec67babd3c319fd90b2a",
+      "kind": "portable_implementation",
+      "review": "PSP object graffiti bounds implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/patcar_animation.h",
+      "sha256": "20227ae92076be80d0eb3b92b5bedc03c9f96d5838db494f45ed8c3b5c6de16b",
+      "kind": "portable_implementation",
+      "review": "Police-car motion selection, non-looping turn ranges and frame clamping; actual motion and skeleton data are supplied externally."
+    },
+    {
+      "path": "psp/src/pathplayer_profile.h",
+      "sha256": "12618732eb0b4a667a1edbd7e8db9971837ae37297cc3353c54617a4c76b7fbd",
+      "kind": "portable_implementation",
+      "review": "No-op and development interface for measuring path traffic."
+    },
+    {
+      "path": "psp/src/pedestrian_me.c",
+      "sha256": "6e9a544f4747ad23d1b0ca7b4020932ea9a36e71520d9fbf8aa7ac8d2137ffef",
+      "kind": "portable_implementation",
+      "review": "PSP pedestrian me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/pedestrian_me.h",
+      "sha256": "c0ff5a80987ca763f89a7e01de2df3edb2a7965fa142b28470acd7764b96279d",
+      "kind": "portable_implementation",
+      "review": "PSP pedestrian me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/pedestrian_memory.h",
+      "sha256": "1a4d6780d5f1b57cc1fb1647e86791f5834313718819893b0931e663cafaaa69",
+      "kind": "portable_implementation",
+      "review": "PSP pedestrian memory implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/portable_setup_error.inc",
+      "sha256": "d00c7e502a4a9eab7caa6a83f7b23720972c6fc2ba3aa83c41a9a01d86030171",
+      "kind": "portable_implementation",
+      "review": "Installer error translation and recovery messages authored for the PSP port."
+    },
+    {
+      "path": "psp/src/prop_cadence.h",
+      "sha256": "f6ce606cf65d75e5f54d4ab4bcb45d26626076dea60b15197c1b099cea6e9e35",
+      "kind": "portable_implementation",
+      "review": "PSP prop cadence implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/render_isolation.h",
+      "sha256": "73202a370c3d55aa021668a69225289214f30bb3866afbe00c6c1f2596a2882b",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/rival_probe.c",
+      "sha256": "1579d050820f54d003b8820bc82348bf8f52be75f691f6db28f929b21932f38e",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/rival_probe.h",
+      "sha256": "d97271a29c35c8e66d924fab5f3321d5de59d5976f5e3e8d90a3dd8ca9abbae2",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/setup_error.h",
+      "sha256": "ad4f3966ddb8526f802ee7b03b54bbc38474bf3dc7edac89145daf280870ccbe",
+      "kind": "portable_implementation",
+      "review": "Owned error-message ABI for passing setup failure details to the startup module."
+    },
+    {
+      "path": "psp/src/shadow_receiver_extend.h",
+      "sha256": "c7052cedf224f4ae3a2f5cd97e3bf0565ef3709039c8c26a0db684e3b7cffc66",
+      "kind": "portable_implementation",
+      "review": "PSP shadow receiver extend implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/shadow_receiver_mask.inc",
+      "sha256": "13afb434a0cfeeb593d15401e51abbb682a023a745c5a70a8a4b0ab6f372f82d",
+      "kind": "portable_implementation",
+      "review": "PSP shadow receiver mask implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/sky_render_job.c",
+      "sha256": "bab210d9d88affd3f75c497ccd779b19e690534b2f9979216fe8c4f0dd923644",
+      "kind": "portable_implementation",
+      "review": "PSP sky render job implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/sky_render_job.h",
+      "sha256": "1de5228ad4b20a9a55d8377e6debd2bac54ddb0dc13780d7a6ff6edb9ad08d7f",
+      "kind": "portable_implementation",
+      "review": "PSP sky render job implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_city_hunt.inc",
+      "sha256": "c088f9578b5bde0616604349c98908277d4f72d25d53ab54a1913db0bf57219b",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/stage_city_submission.inc",
+      "sha256": "95d9659ce55750ba5cbb91b02c899d21e494b6d9854983a244f3302af23913c9",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/stage_distance.inc",
+      "sha256": "48cd9fd7e1167953011a2cad11d028c738e5b1f662de93c6de44625654768683",
+      "kind": "portable_implementation",
+      "review": "PSP stage distance implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_frustum.inc",
+      "sha256": "a5854c959bdd210a0e1bed644cb28e783ce1544c16d2eb1069befa3e2110e21e",
+      "kind": "portable_implementation",
+      "review": "PSP stage frustum implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_gpu_focus.inc",
+      "sha256": "04575aff033b3a54a1169297438c11a79317d8d996bebf22d4457e09da1fe2af",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/stage_mesh_reduce.inc",
+      "sha256": "0b41a074593e5839d85a9d45ef8dd72d04fb3e51b01ba0c2f1fd9ab31a6aaa4d",
+      "kind": "portable_implementation",
+      "review": "PSP stage mesh reduce implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_native_lights.inc",
+      "sha256": "0916be96e0820bab7d5d6a2c7ef37904768af6f3c66250d8368c74586c90a899",
+      "kind": "portable_implementation",
+      "review": "PSP geometry reconstruction selectors: object IDs, source offsets, expected batch and triangle counts. Vertex payloads are supplied by prepared assets."
+    },
+    {
+      "path": "psp/src/stage_native_mesh.inc",
+      "sha256": "cbf23d57bc08e5d7fb6ecd21012e25d1595ea363fac6b1f88fa651f8c6fc9a1b",
+      "kind": "portable_implementation",
+      "review": "PSP stage native mesh implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_native_mesh_more.inc",
+      "sha256": "052c6b5189524c664e9e99115d766f8b2fed053029bb036aac25852502e645b2",
+      "kind": "portable_implementation",
+      "review": "PSP geometry reconstruction selectors: object IDs, source offsets, expected batch and triangle counts. Vertex payloads are supplied by prepared assets."
+    },
+    {
+      "path": "psp/src/stage_native_mesh_targets.inc",
+      "sha256": "1a1c59c0d1414fd0d9fa54d1897b67523bd2473030e23da651f9be5e2cb8d326",
+      "kind": "portable_implementation",
+      "review": "PSP geometry reconstruction selectors: object IDs, source offsets, expected batch and triangle counts. Vertex payloads are supplied by prepared assets."
+    },
+    {
+      "path": "psp/src/stage_plane_proof.h",
+      "sha256": "b37140571d213632233c1a3d2abb0d9579705b9b579b514128d57c797ef41eb8",
+      "kind": "portable_implementation",
+      "review": "PSP stage plane proof implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_point_cache.inc",
+      "sha256": "a11d4c6a13a2161d34cd2219a3fc9ad17079f4df1b3140fb412b4181a1fee545",
+      "kind": "portable_implementation",
+      "review": "PSP stage point cache implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/stage_water_mesh.inc",
+      "sha256": "322325205a42c9816ae945e005d50812ff014a99f80fe522a974a6e27b6e398d",
+      "kind": "portable_implementation",
+      "review": "PSP stage water mesh implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/traffic_draw_profile.h",
+      "sha256": "b8b72e5b0c902b167d6ae94d5052e640842b404e8a7ca8195f6cbc171ad16635",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/traffic_job.c",
+      "sha256": "9027e7f76c93f7bcb921de353c34a6ebe351e597a33b3ed836c27409821a6b20",
+      "kind": "portable_implementation",
+      "review": "PSP traffic job implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/traffic_job.h",
+      "sha256": "c3e7099d17b99c6a7b63011068ca7438b1c457e7ccd9563bc28e30eecf60de95",
+      "kind": "portable_implementation",
+      "review": "PSP traffic job implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/traffic_me.c",
+      "sha256": "5a6307e377e51f351ccee0e25ad3c2747dbc12e9de21d234c858bb9651aa4fca",
+      "kind": "portable_implementation",
+      "review": "PSP traffic me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/traffic_me.h",
+      "sha256": "54a8fc3cf5f6c3117af2f2e80211b57769fe149db162cd0f3e3aee6a84e5c71e",
+      "kind": "portable_implementation",
+      "review": "PSP traffic me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
+    },
+    {
+      "path": "psp/src/view_capture.h",
+      "sha256": "f6b3189f10cad07c26d6ba2282ceac867e8b094a08e0ff66c8ecf1411aca1bbd",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/view_modes.h",
+      "sha256": "2aba84fcd3ef75c183c1b8cc8e1dee1387878d8f198465c3a429e5bb6024c2ac",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/view_probe.c",
+      "sha256": "190dc2ece4ac5a31a63114592770dd7a52af632a01ff23c227dceb240fe710ce",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
+    },
+    {
+      "path": "psp/src/view_probe.h",
+      "sha256": "a20cef8f911ae9d080c5e575ec821a2358b5681f096c6e73744ac504d4d7cfb5",
+      "kind": "portable_implementation",
+      "review": "Developer-only PSP measurement, capture, and comparison logic; source only, captured observations are external."
     }
   ]
 }

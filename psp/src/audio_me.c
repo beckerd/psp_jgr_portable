@@ -92,7 +92,9 @@ void audio_me_init(void)
         }
         /* Startup work was not audible playback. Keep its verification
            status/duration, retire its transport costs before callbacks. */
+#if JGR_RUNTIME_REPORTS
         MeProfile ignored;me_profile_read(&ignored);profile.jobs=profile.samples=0;
+#endif
     }
 finished:
     /* Startup events are a single bounded write, never callback-time I/O. */
@@ -141,7 +143,10 @@ int audio_me_process(const int *sends,int (*wet)[2],unsigned count,int reset)
         return audio_me_force_cpu() ? 0:-1;
     }
 #endif
-    bank^=1;profile.jobs++;profile.samples+=count;
+    bank^=1;
+#if JGR_RUNTIME_REPORTS
+    profile.jobs++;profile.samples+=count;
+#endif
     if(count)sceKernelDcacheInvalidateRange(wet,(count*sizeof *wet+63u)&~63u);
     return 1;
 }
@@ -208,7 +213,10 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
         int reply=me_result();
         if(!submitted && waited && reply==(int)(0x4d49584au^serial^count)) {
 #endif
-            bank^=1;profile.jobs++;profile.samples+=count;
+            bank^=1;
+#if JGR_RUNTIME_REPORTS
+            profile.jobs++;profile.samples+=count;
+#endif
             if(mix_retry_trial){profile.mix_retry_successes++;mix_retry_trial=0;}
             /* Do not erase backoff after just one lucky callback. Two
                seconds of successful full mixing establish stability. */
@@ -262,6 +270,7 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
     return 0;
 }
 int audio_me_mix(unsigned count,int reset){return audio_me_mix_limit(count,reset,18000u);}
+#if JGR_RUNTIME_REPORTS
 void audio_me_collect(AudioMeProfile *out)
 {
     MeProfile transport;me_profile_read(&transport);
@@ -277,6 +286,7 @@ void audio_me_collect(AudioMeProfile *out)
     out->max_wait_us=transport.max_wait_us;out->submit_us=transport.submit_us;out->polls=transport.polls;
     profile.jobs=profile.samples=profile.fallbacks=0;
 }
+#endif
 static int verify_worker(void)
 {
     unsigned state_bytes=(sizeof(SourceReverb)+63u)&~63u;

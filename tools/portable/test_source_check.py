@@ -69,6 +69,21 @@ class SourceCheck(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'build/track.bin'):
             source_check.check(self.root)
 
+    def test_private_sign_inventory_stays_local_even_if_tracked(self):
+        self.git('init', '--quiet', '--template=')
+        self.write('sign-inventory.json', '[{"position": [1,2,3]}]')
+        self.git('add', 'sign-inventory.json')
+        out = self.base / 'checked'
+        self.assertTrue(source_check.check(self.root, out)['passed'])
+        self.assertFalse((out / 'sign-inventory.json').exists())
+        policy = json.loads((self.root / public_review.POLICY_PATH).read_text())
+        data = (self.root / 'sign-inventory.json').read_bytes()
+        policy['reviewed_files'].append(dict(path='sign-inventory.json', bytes=len(data),
+            sha256=hashlib.sha256(data).hexdigest()))
+        self.write(public_review.POLICY_PATH, json.dumps(policy))
+        with self.assertRaisesRegex(ValueError, 'Private research'):
+            source_check.check(self.root)
+
     def test_unreviewed_text_asset_and_nested_ignore_are_rejected(self):
         for name in ('unexpected.c', 'track.bin', 'secret/.gitignore'):
             with self.subTest(name=name):
