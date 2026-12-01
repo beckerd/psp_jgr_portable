@@ -7,30 +7,6 @@
 #undef remove
 #undef rename
 #include "portable_copy_worker.h"
-#ifdef __EMSCRIPTEN__
-/* The browser converter already runs off the UI thread. Its filesystem awaits
- * browser file operations in that one Worker, so the optional PSP/host
- * copying thread is unavailable. A failed create explicitly selects the
- * installer's existing serial copy path; conversion and checks stay shared. */
-#include <errno.h>
-#include <stdio.h>
-JgrCopyWorker *jgr_copy_worker_create(const JgrDisc *disc,const JgrCopyTask *tasks,
-    unsigned count,int start_paused,char *error,size_t error_size)
-{
-    (void)disc;(void)tasks;(void)count;(void)start_paused;
-    if(error && error_size)snprintf(error,error_size,"Browser copying runs in the converter worker");
-    errno=ENOSYS;return NULL;
-}
-int jgr_copy_worker_progress(JgrCopyWorker *w,JgrCopyProgress *out)
-{(void)w;(void)out;return -1;}
-int jgr_copy_worker_result(JgrCopyWorker *w,unsigned i,JgrCopyCompletion *out)
-{(void)w;(void)i;(void)out;return -1;}
-void jgr_copy_worker_pause(JgrCopyWorker *w,int paused){(void)w;(void)paused;}
-int jgr_copy_worker_wait_paused(JgrCopyWorker *w){(void)w;return -1;}
-void jgr_copy_worker_cancel(JgrCopyWorker *w){(void)w;}
-int jgr_copy_worker_wait(JgrCopyWorker *w){(void)w;return -1;}
-void jgr_copy_worker_destroy(JgrCopyWorker *w){(void)w;}
-#else
 #include "portable_crc32.h"
 #include <errno.h>
 #include <stdio.h>
@@ -255,4 +231,3 @@ void jgr_copy_worker_destroy(JgrCopyWorker *w)
 #endif
     jgr_disc_close(w->disc);free(w->results);free(w->buffer);free(w->output_buffer);free(w);
 }
-#endif

@@ -729,7 +729,7 @@ static uint64_t replaceable_bytes(const char *target,int64_t listed_size)
     struct stat st;
     if(info(target,&st) || !S_ISREG(st.st_mode) || st.st_size<0)return 0;
     uint64_t existing=(uint64_t)st.st_size;
-#if !defined(__PSP__) && !defined(__EMSCRIPTEN__)
+#ifndef __PSP__
     if(st.st_nlink!=1 || st.st_blocks<0)return 0;
     uint64_t allocated=(uint64_t)st.st_blocks*512;
     if(allocated<existing)existing=allocated;
@@ -773,17 +773,7 @@ static void account_output(OutputSpace *space,const Recipe *r,const char *existi
 
 static int available_space(Installer *s,uint64_t *free_bytes)
 {
-#ifdef __EMSCRIPTEN__
-    /* File System Access does not expose the selected volume's free space.
-     * A -1 answer explicitly skips preflight; checked write/close calls must
-     * still fail the transaction if that volume fills. Sandboxed backends
-     * with a meaningful measured quota may supply their remaining bytes. */
-    extern double jgr_browser_available_bytes(void);
-    (void)s;double available=jgr_browser_available_bytes();
-    if(available==-1.){*free_bytes=UINT64_MAX;return 0;}
-    if(!(available>=0.) || available>9007199254740991.)return -1;
-    *free_bytes=(uint64_t)available;
-#elif defined(__PSP__)
+#ifdef __PSP__
     char device[8];const char *colon=strchr(s->root,':');
     if(!colon || colon-s->root>6)return -1;
     size_t n=(size_t)(colon-s->root)+1;memcpy(device,s->root,n);device[n]=0;
@@ -1073,12 +1063,7 @@ static FILE *setup_output(const char *name)
  * exclusively so the card needs one open and a late collision is harmless. */
 static FILE *new_asset_output(char *temporary)
 {
-#ifdef __EMSCRIPTEN__
-    /* The browser's FILE bridge supports ordinary stdio modes. */
-    FILE *file=setup_output(temporary);
-#else
     FILE *file=fopen(temporary,"w+bx");
-#endif
     if(!file)temporary[0]=0;
     return file;
 }
@@ -1461,11 +1446,6 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
 static int manifest_io_failure(Installer *s,const char *operation)
 {
     const char *reason=errno?strerror(errno):"I/O failure";
-#ifdef __EMSCRIPTEN__
-    extern const char *jgr_browser_last_io_error(void);
-    const char *browser_reason=jgr_browser_last_io_error();
-    if(*browser_reason)reason=browser_reason;
-#endif
     char detail[sizeof s->result->detail];
     snprintf(detail,sizeof detail,"%s: %s",operation,reason);
     return fail(s,JGR_INSTALL_IO,detail);

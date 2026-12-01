@@ -22,7 +22,7 @@
 extern FILE *funopen(const void *,int (*)(void *,char *,int),
     int (*)(void *,const char *,int),fpos_t (*)(void *,fpos_t,int),int (*)(void *));
 #endif
-#if defined(__linux__) || defined(__EMSCRIPTEN__)
+#ifdef __linux__
 #include <sys/types.h>
 /* Keep the cookie ABI available when a force-included portability header has
  * already included stdio before this file can set feature-test macros. */
@@ -693,17 +693,12 @@ const void *jgr_scratch_view(JgrScratchPool *pool,FILE *file,size_t *size)
 }
 void jgr_scratch_unview(JgrScratchPool *pool,FILE *file)
 {Scratch *s=find_stream(pool,file);if(s && s->views)s->views--;}
-#if defined(__linux__) || defined(__EMSCRIPTEN__)
+#ifdef __linux__
 static ssize_t cookie_read(void *s,char *p,size_t n){return scratch_read(s,p,n>INT_MAX?INT_MAX:(int)n);}
 static ssize_t cookie_write(void *s,const char *p,size_t n)
 {
     int result=scratch_write(s,p,n>INT_MAX?INT_MAX:(int)n);
-#ifdef __EMSCRIPTEN__
-    /* Musl marks a cookie stream failed only for a negative write result. */
-    return result;
-#else
     return result<0?0:result;
-#endif
 }
 static int cookie_seek(void *s,int64_t *offset,int whence)
 {int64_t result=scratch_seek(s,*offset,whence);if(result<0)return -1;*offset=result;return 0;}
@@ -716,7 +711,7 @@ FILE *jgr_scratch_open(JgrScratchPool *pool,const char *path)
     if(!pool || !path || !*path || strlen(path)>1023){errno=EINVAL;return NULL;}
     Scratch *s=calloc(1,sizeof *s+strlen(path)+1);if(!s)return NULL;
     s->pool=pool;strcpy(s->path,path);
-#if defined(__linux__) || defined(__EMSCRIPTEN__)
+#ifdef __linux__
     JgrCookieFunctions functions={cookie_read,cookie_write,cookie_seek,scratch_close};
     FILE *file=jgr_cookie_open(s,"w+",functions);
 #else

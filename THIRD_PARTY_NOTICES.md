@@ -54,34 +54,25 @@ contributions, reconstructed code and third-party components.
   adds a Lua fast-forward control for local reference captures. It is a patch
   to Flycast distributed under GPL-2.0-or-later; the
   [GPL v2 license](tools/portable/notices/Flycast-GPL-2.0.txt) accompanies it.
-- The browser preparer includes compatible Newlib math routines and
-  Emscripten/Musl runtime code, as well as shared converter components described
-  above. Their component notices are displayed in the page's **Licenses &
-  source** disclosure and retained in its matching source archive.
-  [Browser notices](tools/portable/browser/THIRD_PARTY_NOTICES.txt),
-  [math provenance](tools/portable/browser/math-source.json) and
-  [toolchain provenance](tools/portable/browser/third-party-source.json)
-  identify these inputs. Preserve each component's notices and applicable terms.
 - External PSPSDK, Flycast, Pillow and NumPy build/conversion dependencies
   retain their own licenses. Their tool executables are not bundled.
 
 ## GPL build scope
 
-The GPL tables are compiled through `psp/src/portable_hardware.c` into both
-conversion programs. GPL scope is not confined to the two `.inc` files:
+The GPL tables are compiled through `psp/src/portable_hardware.c` into the
+conversion program. GPL scope is not confined to the two `.inc` files:
 
 | Build component | Scope |
 | --- | --- |
 | PSP converter (`.setup/jgrsetup.elf`, bundled as `setup.prx`) | Contains the GPL tables, converter, native replay and linked game routines. The game loads this module temporarily for preparation. |
-| Browser WebAssembly converter (embedded in `prepare.html`) | One combined program built from the shared installer sources and browser support code. |
 | Game executable (`jgrview.prx`, EBOOT's `DATA.PSP`) and helper PRXs | The game does not directly compile the GPL tables, but loads the converter in the same process. The module boundary is not a claim of exemption from GPL requirements. |
 
-The build boundaries are defined by `psp/Makefile`,
-`tools/portable/build_device_setup.py` and `tools/portable/browser/build.py`.
-Each combined conversion program must meet the GPL's whole-program terms when
+The build boundaries are defined by `psp/Makefile` and
+`tools/portable/build_device_setup.py`.
+The combined conversion program must meet the GPL's whole-program terms when
 distributed. Corresponding source includes all of its linked modules, headers
 and build scripts, not just the tables. Include the exact matching source ZIP
-with both `EBOOT.PBP` and `prepare.html`, even when distributing either alone.
+with `EBOOT.PBP`.
 
 The generated `source_data_player_fsca.jsd` copies the GPL-covered FSCA table;
 `source_data_smsb_tables.jsd` combines derived AICA timing tables with MANATEE

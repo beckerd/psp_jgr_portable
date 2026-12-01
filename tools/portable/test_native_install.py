@@ -1989,8 +1989,8 @@ int jgr_setup_me_wait(unsigned timeout_us,int *result)
                 self.assertEqual(hashlib.sha256(data).hexdigest(),expected[name]['sha256'])
 
 class SubFolderInstall(unittest.TestCase):
-    """The installer as the PSP and the browser build it: prepared assets lie
-    in sub-folders of data/assets. The other classes build the one that keeps
+    """The installer as the PSP builds it: prepared assets lie in sub-folders
+    of data/assets. The other classes build the one that keeps
     a plain folder on a computer."""
     flags=['-DJGR_ASSET_BUCKETED=1']
     setUpClass=classmethod(NativeInstall.setUpClass.__func__)

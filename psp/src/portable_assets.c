@@ -1312,8 +1312,7 @@ int portable_assets_bootstrap(void)
              * physically fence and unload before any executable handoff. */
             if(!jgr_setup_me_shutdown()){
                 jgr_setup_error_set(&setup_error,PORTABLE_ASSETS_IO,"Setup worker could not stop",
-                    NULL,NULL,"Restart the PSP and retry. If this continues, use the matching "
-                    "Prepare HTML on a computer and copy its generated data folder beside EBOOT.PBP.");
+                    NULL,NULL,"Restart the PSP and retry. If this continues, share data/log/setup.log.");
                 screen_worker_log(&installation,1);
                 screen_error("Waiting for the setup worker to stop");
                 screen_background_free();return PORTABLE_ASSETS_IO;
@@ -1346,7 +1345,7 @@ int portable_assets_bootstrap(void)
     if(status<0){
         jgr_setup_error_set(&setup_error,status,portable_assets_error(status),NULL,result.file,
             "Restart JGR to check and repair the game data. If preparation keeps failing, "
-            "use the matching Prepare HTML on a computer, then copy the generated data folder beside EBOOT.PBP.");
+            "share data/log/setup.log.");
         screen_error(portable_assets_error(status));
     }
     else {

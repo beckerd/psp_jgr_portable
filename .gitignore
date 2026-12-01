@@ -8,7 +8,6 @@
 /ROM/
 /assets/
 /data/
-/emsdk/
 /pspdev/
 /.venv/
 /venv/
@@ -54,7 +53,6 @@
 *.pbp
 *.SFO
 *.sfo
-*.wasm
 *.psar
 *.sav
 *.sav.bak

@@ -76,7 +76,7 @@ int portable_assets_resolve(char out[JGR_PORTABLE_PATH_MAX],const char *name,
  * tools and tests there read and write: JGR_ASSET_BUCKETED is 0 in such a
  * build, and the names below data/assets are the asset names themselves. */
 #ifndef JGR_ASSET_BUCKETED
-#if defined(__PSP__) || defined(__EMSCRIPTEN__)
+#ifdef __PSP__
 #define JGR_ASSET_BUCKETED 1
 #else
 #define JGR_ASSET_BUCKETED 0

@@ -3878,17 +3878,17 @@
       "path": "psp/src/portable_asset_identity.h",
       "sha256": "4e903bef8c7f1973566150a3cce510589e419e68785aa1d60ebac5998e974300",
       "kind": "portable_implementation",
-      "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
+      "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.c",
-      "sha256": "ca953a76572f5bdacc1dd06a2cd547ba00877b218ed1d98c41e0d349072e6cc5",
+      "sha256": "ad2c7276c1dbd38ff23c4fda9d92571b5ed16ceb3e4a2c8f7a8eb03e01711a17",
       "kind": "portable_implementation",
-      "review": "Asset validation, cache manifest/path routing, optional local background, setup progress/power/error handling and conditional installer invocation. PSP save I/O uses only the launching device's PSP/SAVEDATA/JGR_PORTABLE directory; conversion does not create save directories. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
+      "review": "Asset validation, cache manifest/path routing, optional local background, setup progress/power/error handling and conditional installer invocation. PSP save I/O uses only the launching device's PSP/SAVEDATA/JGR_PORTABLE directory; conversion does not create save directories. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.h",
-      "sha256": "6b74eb06371ed375900abf01e54bfd865ec34a308078c457dd10add5437a05a1",
+      "sha256": "7378b7a08c8ded6f0e685674c4b9ffbe5020450035343d778d35e6ae03549614",
       "kind": "portable_implementation",
       "review": "Native portable file-routing and setup interfaces; split installer/runtime compile switches and application-directory handoff contract."
     },
@@ -3930,7 +3930,7 @@
     },
     {
       "path": "psp/src/portable_copy_worker.c",
-      "sha256": "19c2e2247f357a88d1485f8eb470de71a1f3afd392ab0bbeb3520e7c451dc8a9",
+      "sha256": "c8207258aaa098cd3a0652726bd7858e6042668dc45118b8893b22aaefe3cedc",
       "kind": "portable_implementation",
       "review": "Setup copy worker/interface: immutable source extents, independent validated disc cursor, bounded buffers, CRC/SHA checks, pause/cancel/join and temporary output."
     },
@@ -4038,9 +4038,9 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "11623a622ea588c5e4383f63492bfde02fe3c75ea42745a2bff0dff793bf8acd",
+      "sha256": "83deaf7aaadbe618fe673a7552be54984f3b3c8f37728dcbeada842183a444a0",
       "kind": "portable_implementation",
-      "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
+      "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_install.h",
@@ -4572,7 +4572,7 @@
     },
     {
       "path": "psp/src/portable_scratch.c",
-      "sha256": "482b7a21adcabd6625d861392e178e307664e4f9ee500b23f1b1302214be221f",
+      "sha256": "b9c8260cbea60992b393b30b9f7a672abbee01da70df82e2a7681c820e49194d",
       "review": "Authored bounded temporary RAM streams and shared spill-file cache for setup conversion. Contents originate from supplied inputs at runtime; no captured or original payload is embedded.",
       "kind": "portable_implementation"
     },
@@ -4724,18 +4724,18 @@
       "path": "psp/src/portable_startup_cache.c",
       "sha256": "7d46ba2cecdeeaa7551f72c6791fff7dbe814b4d7ab32b43f7cfc8a031a8cc8b",
       "kind": "portable_implementation",
-      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
+      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging and pointer-offset arithmetic."
     },
     {
       "path": "psp/src/portable_startup_cache.h",
       "sha256": "f9b9d9f473f94b11d3177fc80971d33c930a66ea146f1c09f126051b25ef1926",
       "kind": "portable_implementation",
-      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
+      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging and pointer-offset arithmetic."
     },
     {
       "path": "psp/src/portable_startup_warning.c",
       "kind": "portable_implementation",
-      "sha256": "38bfa240eb54328ccb792a6bae0c3a8a4330597d9bdcee4492ba18e9247f7743",
+      "sha256": "b68853ace3b7fe578be595aa4fe5938ff635ad9eb32fc2f982b7a1772036ec5e",
       "review": "Startup-warning converter: bounded GBIX/PVRT parsing, PVR decode, integer bilinear crop/resample, RGB565 JBG CRC validation and atomic publication. Uses real stat for directory/output checks. Preserves 4:3 as 360x270 at (60,1) on black 480x272. Validated with production forced-include flags, pre-existing output directories, independent reference pixels and black-padding assertions."
     },
     {
@@ -8050,13 +8050,13 @@
       "path": "psp/src/source_data_startup.c",
       "sha256": "7cd995ce22d934ef3692c320c995ee353a24546959f1c2d862e16c21a03c989c",
       "kind": "portable_implementation",
-      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
+      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging and pointer-offset arithmetic."
     },
     {
       "path": "psp/src/source_data_startup.h",
       "sha256": "54f18d057848e4574dde6a205a2800635c9ef4ef5f6e122b7c05c663e9b6d559",
       "kind": "portable_implementation",
-      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
+      "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging and pointer-offset arithmetic."
     },
     {
       "path": "psp/src/source_data_startup_registry.inc",
@@ -9972,7 +9972,7 @@
     },
     {
       "path": "psp/src/portable_setup_error.inc",
-      "sha256": "d00c7e502a4a9eab7caa6a83f7b23720972c6fc2ba3aa83c41a9a01d86030171",
+      "sha256": "092407cd352d8fe9f1269a6cae08d126f7ea03ee1463874c365bbcd0f04ed90e",
       "kind": "portable_implementation",
       "review": "Installer error translation and recovery messages authored for the PSP port."
     },

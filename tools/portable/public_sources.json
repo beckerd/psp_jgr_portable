@@ -4,22 +4,22 @@
   "files": [
     {
       "path": ".gitignore",
-      "sha256": "a0032b2c51aeb0b63d04172dc00d5247c23555a022510f998af1cc96cbb02876",
+      "sha256": "0cc5254d54270bacf909dd99cf797ddd0f1b49f384c42ea09ff26d43ddd54900",
       "review": "Ignore rules for local game inputs, generated assets, build outputs, and development files."
     },
     {
       "path": "LICENSE",
-      "sha256": "4fc44a8a08e259e552233c569656349743a0bee2e76f23243855ce787e8712da",
+      "sha256": "49530c3d7134bbc4473a0f1285ba9ec10fd2008562e81f8b556acdf747c7d1f0",
       "review": "Scoped MIT grant for independently authored software and documentation; no third-party trademark rights granted; third-party terms and GPL build scope retained."
     },
     {
       "path": "README.md",
-      "sha256": "cc440ee734f82b49cd42e085f531181744937288fcfb5d4a964fc64eaf67eabc",
+      "sha256": "fad8eadce1c60080d8e5e89b00a076ab40473c3fa7ae0fc62c6390f699814de8",
       "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "ddfefb1ac240a18f3a81bc00b1907605ffe1896ac1a7919707dafb7c1c632ad8",
+      "sha256": "61e0da2c10eac1ec323abfc5606b9a3ad5a73e163ba306b396c7a098dcb34593",
       "review": "Central provenance, attribution, and license information for the project."
     },
     {
@@ -1644,7 +1644,7 @@
     },
     {
       "path": "psp/tests/test_portable_assets.py",
-      "sha256": "206fa42246bfbda1d44318384065a15375e39b3f8e35a28144401af310b9cfa8",
+      "sha256": "ddf67d91337908eae9bf7695ff5c3cecd69f5348ab5c0161d68d005bacb6e2be",
       "review": "Tests portable asset validation, startup, path routing, external saves, metadata preservation, and firmware-service failures or missing hash outputs."
     },
     {
@@ -1794,12 +1794,12 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "18ab85b47d0c10d28233d6746485110ad7caa65a34c304612ce4f79c5ab9c620",
+      "sha256": "4d23cfef16fc996d539fe634d35e33226b89df7442a99623f3d499c9c82842df",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "456530c53abb87dd1709e7f5f5618cec3bb73dcdfff5d6222ac356c50e57586c",
+      "sha256": "492552ab11f15cd8e8c87c832c7bd99ef3eeaaaa9900fada3e7995d1f0162edd",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1821,136 +1821,6 @@
       "path": "tools/portable/audit_build.py",
       "sha256": "60265e44a82e974f1f090f579a4ed57b6256bfde891c502b923d20e6384a46b1",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries."
-    },
-    {
-      "path": "tools/portable/browser/README.md",
-      "sha256": "893b877054a100220b9924cc6d856ed3d0239e8950af841ac22800e291a0fec6",
-      "review": "Offline browser preparation, supported browsers, build requirements, matching-source packaging, and validation instructions."
-    },
-    {
-      "path": "tools/portable/browser/THIRD_PARTY_NOTICES.txt",
-      "sha256": "19ebe8327fb484b7b29026cd7825a1f2e061a9555e3922a04cd9547b4ac976a1",
-      "review": "Copyright and license notices for the browser toolchain and compatibility math."
-    },
-    {
-      "path": "tools/portable/browser/background.js",
-      "sha256": "85857f14fd2fb542c6bf3ede492bf3aed528f71a9b38f09c20372f92cfaecf54",
-      "review": "Extracts EBOOT artwork and encodes the optional PSP setup background."
-    },
-    {
-      "path": "tools/portable/browser/build.py",
-      "sha256": "7c6a0d8289c1c422d7f5a05b6f05682a8b4d765f657410c5f7385a9a5c74f11d",
-      "review": "Compiles the WebAssembly converter and assembles the offline HTML, visible notices, matching-source archive, and build receipt."
-    },
-    {
-      "path": "tools/portable/browser/filesystem.js",
-      "sha256": "868e2aad66761d69d2c322fd210e3584d0263b7edd7869075c15486eade29cc1",
-      "review": "Browser filesystem adapter for the selected release directory, with scoped reads, writes, and handle management."
-    },
-    {
-      "path": "tools/portable/browser/io.c",
-      "sha256": "0eaa3d9e271024f3b5afd1ae07400b36aa222c5b7ab150f547e36c4bad745f98",
-      "review": "C stdio and POSIX descriptor adapters for asynchronous browser filesystem operations."
-    },
-    {
-      "path": "tools/portable/browser/math-source.json",
-      "sha256": "f92af32af646f5997e740be208e71fecaf9ee609c21e65a69d95aff4f56eb229",
-      "review": "Source revisions and file identities for the browser's PSP-compatible trigonometric functions."
-    },
-    {
-      "path": "tools/portable/browser/math.c",
-      "sha256": "b1cb9db4215bd079e449ffa5f3257a4670a11e1f1738ee16f2d1705908a7975b",
-      "review": "PSP-compatible sine and cosine functions used to expand recorded controller inputs."
-    },
-    {
-      "path": "tools/portable/browser/notices.py",
-      "sha256": "b81526021f48ce90060369c49c2ce34053f063576e48b6c8716f13fc621cc473",
-      "review": "Aggregates exact license texts and renders escaped, visible HTML with the matching-source archive link."
-    },
-    {
-      "path": "tools/portable/browser/page.js",
-      "sha256": "d8fc5e49bbb37e466ca9b91d0044462ad115c5553055be79af7466f3fd3473db",
-      "review": "Browser eligibility, folder selection, source-file validation, progress, cancellation, and result UI."
-    },
-    {
-      "path": "tools/portable/browser/prepare.c",
-      "sha256": "878f5c3b9f8571512dc83cbec953b98c3931d440091698bb494944aec7c286d2",
-      "review": "Browser conversion entry points with recipe validation, completion ordering, optional warning generation, and error cleanup."
-    },
-    {
-      "path": "tools/portable/browser/prepare.html",
-      "sha256": "e841f06491268313ec5e8b64656450ee78223a44c0be166b6c196f309bd7a60f",
-      "review": "Offline preparer page structure, controls, decorative artwork, and static license disclosure."
-    },
-    {
-      "path": "tools/portable/browser/provenance.py",
-      "sha256": "64b7fc9b5137a317759d7e36dd142a7aca6e65a5a6d3bbbb055831d5482cf4c4",
-      "review": "Checks browser compiler dependencies and external-asset symbols against the reviewed source snapshot."
-    },
-    {
-      "path": "tools/portable/browser/source_bundle.py",
-      "sha256": "11557c9e0fb0b4de99e2ddeb0de7a9791706b1416919437e4fbd49ddeaf7abcc",
-      "review": "Creates a deterministic reviewed-source ZIP and binds compiler inputs and cache fingerprints to its source bytes."
-    },
-    {
-      "path": "tools/portable/browser/style.css",
-      "sha256": "79d58d5183aee468fca3685d540070ec77d205f9a32155003109dcea49053027",
-      "review": "Layout, colors, typography, focus states, and responsive styling for the offline preparer."
-    },
-    {
-      "path": "tools/portable/browser/test_browser.mjs",
-      "sha256": "701e35f5e921d42a646bdd64db786a753e4c328c913e69422bb8db41667a09b0",
-      "review": "Isolated Chrome conversion harness comparing expected outputs and optional synthetic save sentinels."
-    },
-    {
-      "path": "tools/portable/browser/test_filesystem.mjs",
-      "sha256": "fb6f764736467cacc3f320ba3cf78af81d904de9ba76333b5daea33eb9ab1ecc",
-      "review": "Browser tests for filesystem operations, errors, handle lifetimes, and cancellation."
-    },
-    {
-      "path": "tools/portable/browser/tests/io_probe.c",
-      "sha256": "29fb8c7acc69f11461ef4fff27a5e3f28651378930bb9aa9bb9abfd6de9aaccd",
-      "review": "C probe for browser stdio and descriptor bridge behavior."
-    },
-    {
-      "path": "tools/portable/browser/tests/io_probe.mjs",
-      "sha256": "f656d4f74f5e889eb82ac0aef560c2a9d7c8f7bba944b66e993fad0498045395",
-      "review": "JavaScript harness for the compiled browser I/O probe."
-    },
-    {
-      "path": "tools/portable/browser/tests/run_io_probe.py",
-      "sha256": "d31fdbdf52440c88583e264318a616abe620eee2a2b6c047eb15f3ba640b493a",
-      "review": "Builds and runs the WebAssembly filesystem bridge probe."
-    },
-    {
-      "path": "tools/portable/browser/tests/run_pointer_probe.py",
-      "sha256": "5b64ff642e13fc27f09922fcfecb81756096faf97e39c05a178019f47eabbb8a",
-      "review": "Builds and runs WebAssembly source-address arithmetic checks."
-    },
-    {
-      "path": "tools/portable/browser/tests/test_notices.py",
-      "sha256": "a9bab60ec43ab63316c57e32f3fba422ff43e6101f3ecdcfda020bf24320848b",
-      "review": "Tests complete notice preservation, input hashes, HTML escaping, and required template markers."
-    },
-    {
-      "path": "tools/portable/browser/tests/test_provenance.py",
-      "sha256": "82e43c01082d7e881d65a843d03d7f5db3b5bf029b4cd2f4baad3bd5697f14b7",
-      "review": "Tests WebAssembly data-section parsing, zero-initialized asset storage, and dependency-path validation."
-    },
-    {
-      "path": "tools/portable/browser/tests/test_source_bundle.py",
-      "sha256": "b9be8838f13624a26418360355a5cca6976c12517cbcdef9c40b4798332adbec",
-      "review": "Tests deterministic source archives, inventory boundaries, compiler-input bindings, and cache invalidation despite unchanged timestamps."
-    },
-    {
-      "path": "tools/portable/browser/third-party-source.json",
-      "sha256": "e8339fd3cb8bd461545f21571ff18fe10dcd6beed14ba7670de7dc1f040e9bef",
-      "review": "Pinned toolchain and upstream source identities for the embedded browser notices."
-    },
-    {
-      "path": "tools/portable/browser/worker.js",
-      "sha256": "63c0a8f1175c3d37e276c097d05324508f516f2dfe09314a9462cb623013bce6",
-      "review": "Runs conversion in a browser worker and handles filesystem setup, progress, cancellation, and completion."
     },
     {
       "path": "tools/portable/build_device_setup.py",
@@ -2109,7 +1979,7 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "179de3f54222c0b5c49d6863ed231d313aeb82cef8b3e37aeea1860b9cf562d9",
+      "sha256": "792dba05cafe1686c79fe5165cff4b58c5c8bd8b5eb4e40654beed112ddc298f",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
     },
     {
@@ -2154,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "4262a05b3fecd1b3fe579c15d6d2d47623da5ae8c61a09431c2252265e8e49e3",
+      "sha256": "58062403ec5b0df0a620b1468037122221940c266a72a2dd98cc246d741c072f",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2164,7 +2034,7 @@
     },
     {
       "path": "tools/portable/notices/Flycast-hardware.txt",
-      "sha256": "0290b1bc77ebab874ee1079bf16bc89cab86103e49c48ceefcab5a896d924faa",
+      "sha256": "ebc8c3ac18d8599f495a15b29a6d417f4e6316cdc0e10b635ec2496f58bec321",
       "review": "Source attribution and license information for Flycast-derived hardware components."
     },
     {
@@ -2249,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "e6be40d937eb2536736a1962ec123df3fad1e57b465b9019feded3ca91dd84c7",
+      "sha256": "c9b9d3cb6783eff396e3df675cdffb2e28c895b8b524138c30ea460792d1b746",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2524,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "b8e9c9f56415a0cb6ed91c98f753bae0efda3e0a0b8b89049c067aaa00998ed2",
+      "sha256": "9f6be8d383c45879f123eeeaae451ab44ef210679e1158dee4424ca05622cac9",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2646,11 +2516,6 @@
       "path": "tools/portable/test_baked_light_inputs.py",
       "sha256": "b186df5bc8cd3415e02ebb163187f5dc977fc39485f9a6e80367eed72c64037a",
       "review": "Tests lighting conversion input validation with synthetic records."
-    },
-    {
-      "path": "tools/portable/test_browser_entry.py",
-      "sha256": "71aa03dda3635147bc8f71f4c202a92639ec7471a2443151a75669c7493cb8f4",
-      "review": "Tests browser conversion transactions, completion-marker ordering, optional warning failures and repair, cancellation, and save preservation."
     },
     {
       "path": "tools/portable/test_bubble_convert.py",
@@ -2844,7 +2709,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "b4d9c0fb0e8ed80231ccf4c4327e09db0bfa6110de50499e526b7ac52b1fd67f",
+      "sha256": "c5625fabf3076d2c2e7b733bd043ab356547c3865d2bfdb28a90c0ac9cd6c488",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {

@@ -89,7 +89,7 @@ also lets it drop zero terms from its six clipping-plane tests. Both paths
 retain float32 arithmetic. When the main CPU prepares the city synchronously,
 its VFPU transforms three vertex coordinates together.
 
-Both asset preparers generate cityshadowlod1.bin, cityshadowlod2.bin and
+Asset preparation generates cityshadowlod1.bin, cityshadowlod2.bin and
 cityshadowlod5.bin from the stage's installed modifier volumes. Every model
 has near, middle and distant index lists. Identical tiers share storage. The
 preparer welds identical positions and contracts edges while keeping winding,
@@ -102,7 +102,7 @@ Gameplay requires the prepared bank before starting a populated stage. The
 CPU and Media Engine select from the same three meshes. The close tier also
 covers cameras cutting the far plane. The original positions supply the
 shared vertex pool, and the original faces supply wall receiver sections.
-Mesh reduction runs during installation or desktop preparation.
+Mesh reduction runs during installation.
 
 When the camera is stationary, the renderer classifies one retained city
 shadow range per frame. Faces with a known winding go only to the matching

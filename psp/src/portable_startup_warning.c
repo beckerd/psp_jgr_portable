@@ -97,8 +97,8 @@ static unsigned char *image(JgrDisc *disc)
      * (0,0)..(160/256,120/256): the upper-left 640x480 of the 1024 image.
      * Preserve its 4:3 aspect at exactly 360x270, with 60 black columns on
      * either side and one black row above and below. Exact rational sample
-     * centers and one rounded integer bilinear sum keep native PSP and
-     * browser output identical, without float modes or stretched artwork. */
+     * centers and one rounded integer bilinear sum give the same image on
+     * the PSP and on a computer, without float modes or stretched artwork. */
     const unsigned dx=2*DISPLAY_WIDTH,dy=2*DISPLAY_HEIGHT,denom=dx*dy;
     for(unsigned y=0;y<DISPLAY_HEIGHT;y++){
         unsigned yn=(2*y+1)*CROP_HEIGHT-DISPLAY_HEIGHT;

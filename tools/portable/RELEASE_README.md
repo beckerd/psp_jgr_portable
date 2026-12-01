@@ -12,73 +12,54 @@ included. You must prepare the game data from your own supported copy.
 - Jet Grind Radio for Dreamcast, **USA MK-51058, V1.005**, in GDI format,
   with every track file referenced by the GDI. Other regions, revisions,
   CHD, and CDI are not supported by this release.
-- Desktop **Google Chrome** for the recommended computer preparation method.
-- Enough space on your computer and PSP for approximately 1 GB of prepared
-  data, in addition to your original disc image on the computer.
+- Enough space on the PSP's storage for your disc image and approximately
+  1 GB of prepared data.
 
-This package contains only `README.md`, `Prepare @VERSION@.html`, `LICENSES.txt`
-and `EBOOT.PBP`. Keep this EBOOT and preparer together; do not mix them
-with files from another release. For source, use GitHub's **Source code (zip)** or **Source code (tar.gz)**
+This package contains only `README.md`, `LICENSES.txt` and `EBOOT.PBP`.
+For source, use GitHub's **Source code (zip)** or **Source code (tar.gz)**
 on the [release page](https://github.com/beckerd/psp_jgr_portable/releases/tag/@VERSION@).
 Source is not needed to prepare assets or play.
 
 ## Preparing data for this version
 
 Delete the game's existing `data` folder and prepare fresh data with this
-release's matching `EBOOT.PBP` and Prepare HTML, using your supported GDI and
-all its tracks. The new preparer writes the original city triangles directly,
-so levels no longer reconstruct those meshes while loading.
+release's `EBOOT.PBP`, using your supported GDI and all its tracks. The new
+preparer writes the original city triangles directly, so levels no longer
+reconstruct those meshes while loading.
 
 Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
-`data` folder. Follow either preparation method below, then copy the new
-`EBOOT.PBP` and freshly prepared `data` folder to the PSP.
+`data` folder.
 
-## Recommended: prepare on your computer
+## Prepare on the PSP
 
-1. Extract `JGR_PORTABLE-@VERSION@.zip` to a folder on your computer. Don't run files
-   from inside the ZIP.
-2. Add your own copy of Jet Grind Radio. A Dreamcast game copy in GDI format
+The game prepares its data on the PSP the first time it starts.
+
+1. Extract `JGR_PORTABLE-@VERSION@.zip` to a folder on your computer.
+2. Connect your PSP by USB or insert its memory card into your computer.
+   Inside `PSP/GAME`, create a folder named `JGR_PORTABLE` and copy
+   `EBOOT.PBP` into it.
+3. Add your own copy of Jet Grind Radio. A Dreamcast game copy in GDI format
    consists of several files: a small file ending in `.gdi` and track files
    usually ending in `.bin`. Copy the `.gdi` file and all its track files into
    the same folder as `EBOOT.PBP`. Don't rename them or mix files from different
    copies of the game.
-3. Open `Prepare @VERSION@.html` in Google Chrome on your computer.
-4. Click **Choose folder** and select the folder where you placed everything.
-   Allow Chrome to read and save files in that folder when prompted. The page
-   will tell you if anything is missing.
-5. Click **Prepare Assets**. Leave the page open until it reports success.
-   This creates a folder named `data` containing everything the PSP needs.
-   All preparation happens on your computer; your game files aren't uploaded.
-6. Copy the prepared game to your PSP. Connect your PSP by USB or insert its
-   memory card into your computer. Inside `PSP/GAME`, create a folder named
-   `JGR_PORTABLE`. Copy `EBOOT.PBP` and the entire `data` folder into it:
 
    ```text
    PSP/
      GAME/
        JGR_PORTABLE/
          EBOOT.PBP
-         data/
+         your .gdi file and all its track files
    ```
 
-7. Safely eject your PSP or memory card, then launch **JGR Portable** from the
-   PSP's Game menu.
+4. Safely eject your PSP or memory card, connect external power, then launch
+   **JGR Portable** from the PSP's Game menu.
 
-You do not need the GDI, track files, or `Prepare @VERSION@.html` on the PSP after
-computer preparation. Conversion and copying times depend on your computer
-and storage. macOS with Chrome has been tested; Windows and Linux coverage
-is still pending.
-
-## Alternative: prepare on the PSP
-
-Copy `EBOOT.PBP`, the GDI, and all referenced tracks into
-`PSP/GAME/JGR_PORTABLE/`. Connect external power and launch the game.
-The first launch prepares and verifies the data before starting gameplay.
-
-This method is considerably slower; a previous hardware test took about an
-hour, and timing varies. Interrupted preparation can resume verified work.
-Keep the original disc files available until preparation succeeds. Then you
-may remove them; keep `EBOOT.PBP` and the generated `data` folder.
+The first launch prepares and verifies the data before starting gameplay. A
+hardware test took about half an hour, and timing varies. Interrupted
+preparation can resume verified work. Keep the original disc files available
+until preparation succeeds. Then you may remove them; keep `EBOOT.PBP` and the
+generated `data` folder.
 
 ## Saves
 
@@ -128,11 +109,9 @@ Use `make` instead of `gmake` where GNU make is installed as `make`. Copy the
 built `EBOOT.PBP` to `PSP/GAME/JGR_PORTABLE/` with your supported GDI and all
 its tracks, then follow **Prepare on the PSP** above.
 
-For release packaging with the XMB artwork, install Pillow **11.3.0**.
-Building the optional browser preparer also requires Emscripten **6.0.12**;
-build it from the same checkout as the EBOOT. The
-[build guide](https://github.com/beckerd/psp_jgr_portable/blob/main/tools/portable/README.md) covers artwork packaging, source and
-binary checks, and building `Prepare @VERSION@.html`.
+For release packaging with the XMB artwork, install Pillow **11.3.0**. The
+[build guide](https://github.com/beckerd/psp_jgr_portable/blob/main/tools/portable/README.md) covers artwork packaging and
+source and binary checks.
 
 ## Garage graffiti
 
@@ -160,11 +139,9 @@ After import, the saved tag works even if you remove the original JPEG. Copy the
 
 - Performance varies by level and scene. Testing does not yet cover every
   PSP model and firmware combination.
-- If preparation lists a missing track, check its filename against the GDI,
-  put it in the selected folder, and choose **Try again**.
-- If Chrome cannot write files, grant folder access and check available disk
-  space. Avoid changing or moving the folder while preparation is running.
-- For preparation failures on PSP, the error screen identifies the problem and
+- If preparation reports a missing track, check its filename against the GDI,
+  copy it beside `EBOOT.PBP`, and restart the game.
+- For preparation failures, the error screen identifies the problem and
   gives recovery instructions, including unsupported disc revisions, missing
   tracks, and missing source files during a Beta2 update. For more detail, check
   `data/log/setup.log` in the game folder.
@@ -175,9 +152,8 @@ After import, the saved tag works even if you remove the original JPEG. Copy the
 When reporting a problem, include the PSP model, firmware, mission/menu,
 what happened, and any available logs.
 
-Project and third-party terms are included in `LICENSES.txt` and in the
-preparer's **Licenses & source** disclosure. The preparer links to the
-[release tag source](https://github.com/beckerd/psp_jgr_portable/archive/refs/tags/@VERSION@.zip). Asset preparation itself still works offline.
+Project and third-party terms are included in `LICENSES.txt`. The matching
+source is the [release tag source](https://github.com/beckerd/psp_jgr_portable/archive/refs/tags/@VERSION@.zip).
 
 ## Trademarks and affiliation
 

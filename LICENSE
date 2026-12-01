@@ -3,16 +3,10 @@ to their respective portions; this is not a blanket license for the repository.
 
 1. Original project contributions — MIT License
 
-The MIT License below covers independently authored contributions by David
-Becker to this project, to the extent he holds the copyright. This includes
-original implementations, tools, build and test infrastructure, and
-documentation. In files containing work from multiple sources, including
-reconstructed implementations, this grant covers only those original
-contributions. Third-party material retains its own terms as described below.
+The MIT License below covers independently authored contributions to this project, to the extent he holds the copyright. This includes original implementations, tools, build and test infrastructure, and documentation. In files containing work from multiple sources, including reconstructed implementations, this grant covers only those original contributions. Third-party material retains its own terms as described below.
 
 This license grants no rights to third-party trademarks.
 
-Copyright (c) 2026 David Becker
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -53,8 +47,8 @@ the MIT License. Its upstream license is retained in
 tools/portable/notices/libmecore-2.0.1.txt.
 
 The Flycast/reicast hardware tables are licensed under GPL-2.0-or-later. They
-are linked into the PSP installer and the browser WebAssembly converter.
-Distributing either combined program requires compliance with the GPL for the
+are linked into the PSP installer.
+Distributing that combined program requires compliance with the GPL for the
 program as a whole, including complete corresponding source for its linked
 modules and build scripts. Original contributions retain the compatible MIT
 grant above. That grant does not establish rights in third-party material.

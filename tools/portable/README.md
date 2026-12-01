@@ -1,11 +1,9 @@
 # Build and asset preparation
 
-This repository builds the PSP application and an optional browser asset
-preparer. Both use the same C converters and versioned asset identities.
-Building either artifact requires no game image, extracted assets or emulator.
+This repository builds the PSP application, which includes the on-device asset
+preparer. Building it requires no game image, extracted assets or emulator.
 
 For installation, start with the [project README](../../README.md).
-The [browser guide](browser/README.md) explains the desktop preparation flow.
 
 ## Repository and releases
 
@@ -13,8 +11,8 @@ The Git repository contains source, build tools, documentation and packaging
 inputs. Build a checkout or GitHub's automatic source download using the steps
 below. Compiled packages are distributed through GitHub Releases.
 
-A game release ZIP contains only `README.md`, `Prepare 1.0.2.html`, `LICENSES.txt`
-and `EBOOT.PBP`. Use GitHub's automatic source downloads for the matching release tag; do not
+A game release ZIP contains only `README.md`, `LICENSES.txt` and `EBOOT.PBP`.
+Use GitHub's automatic source downloads for the matching release tag; do not
 upload another source archive. Users still prepare the game assets from their own supported disc
 image before playing. Keep local builds and release packages under ignored
 `build/`; publish packages as release attachments.
@@ -25,10 +23,7 @@ image before playing. Keep local builds and release packages under ignored
 - Git, GNU Make and a PSP toolchain on `PATH`. The checked toolchain uses PSP GCC
   **15.2.0**, PSPSDK and its PSP libraries and packaging tools. Building the
   graffiti import helper also requires the toolchain's `stb_image.h`.
-- Emscripten **6.0.12**, only when building `prepare.html`. The browser build
-  deliberately rejects other versions.
-- A C compiler for host C tests; Node **22+** and desktop Google Chrome for
-  browser tests.
+- A C compiler for host C tests.
 
 The standard PSP build includes the project artwork and uses Python's standard
 library. Install Pillow **11.3.0** to package custom XMB images.
@@ -52,9 +47,8 @@ export PATH="$PSPDEV/bin:$PATH"
 ```
 
 This must make `psp-config`, `psp-gcc`, `psp-nm`, `psp-prxgen` and
-the other SDK tools available. Install and activate Emscripten 6.0.12 separately.
-Ensure `python3 --version` reports at least 3.10 on that same `PATH`: Emscripten also starts Python subprocesses, so
-invoking the first command through a newer Python alone is insufficient.
+the other SDK tools available. Ensure `python3 --version` reports at least
+3.10 on that same `PATH`: the build starts its Python tools through it.
 Toolchains are not part of this repository.
 
 Run the commands below from the repository root. On systems where GNU Make is
@@ -69,7 +63,7 @@ building and sign atlases, including their 512-pixel pages. Smaller packed
 items must not lose detail merely because their shared page is large.
 Standalone 512x128 graffiti images use a 256-pixel width cap while keeping
 all 128 source rows and their original on-screen proportions. Resizing is
-performed during preparation on the computer.
+performed during preparation.
 Movie and ending preflight, loading and external texture binding use the
 same runtime dimensions from `graffiti_texture_size.h`: 128x128 for small
 art and 256x128 for medium and large art. Large-art validation must therefore
@@ -163,11 +157,10 @@ unknown readings are preserved. Setup and game logs record before/after values
 and setter results only at these lifecycle points. These are Sony API reports,
 not frequency measurements; firmware PLL overrides may still report 333 MHz.
 
-The version 3 application bundle uses asset layout 3. Use the matching
-`Prepare 1.0.2.html` for a fresh installation. Updating an existing installation
-to shared character animations requires the new `chars_roster.bin` and its
-matching manifest. Both the desktop and PSP converters build this archive from
-`chars_compact.jgc` and `playerlight.bin`.
+The version 3 application bundle uses asset layout 3. Updating an existing
+installation to shared character animations requires the new `chars_roster.bin`
+and its matching manifest. Setup builds this archive from `chars_compact.jgc`
+and `playerlight.bin`.
 
 The roster stores one copy of each identical animation key sequence and bone
 channel table. At level entry the game reads the ranges used by the selected
@@ -215,9 +208,9 @@ the entire installation again. An interrupted update leaves the record absent;
 rerun with a new backup directory after resolving the reported error. If a
 `.desktop-tmp` file remains, remove only that named temporary before retrying.
 
-Explicit verification uses one size/checksum pass. After conversion, both the
-PSP and browser preparers reuse the installer's checksum and final-size checks
-when committing completion, instead of scanning the files again. Normal boots
+Explicit verification uses one size/checksum pass. After conversion, setup
+reuses the installer's checksum and final-size checks when committing
+completion, instead of scanning the files again. Normal boots
 use the existing completion fast path without walking the asset directory.
 
 Packaging requires a new destination and refuses to overwrite an existing one.
@@ -313,52 +306,26 @@ zero-initialized and that compiler dependencies do not include excluded
 original data. It also binds the audited game, installer and helpers to the
 packaged executable. Run it after building and before changing the sources.
 
-## Build the browser preparer
-
-Build the PSP executable first: that generates the asset identity shared with
-the browser converter. Then run:
+## Package a release
 
 ```sh
-python3 tools/portable/browser/build.py \
-  --emcc /path/to/emsdk/upstream/emscripten/emcc.py \
-  --source-url https://github.com/beckerd/psp_jgr_portable/archive/refs/tags/1.0.2.zip \
-  --psp psp --out build/browser/preparer
-cp build/browser/preparer/prepare.html \
-  "build/release/JGR_PORTABLE/Prepare 1.0.2.html"
 sed 's/@VERSION@/1.0.2/g' tools/portable/RELEASE_README.md \
   > build/release/JGR_PORTABLE/README.md
 ```
 
-The game folder now contains `EBOOT.PBP`, `Prepare 1.0.2.html` and `README.md`.
+The game folder now contains `EBOOT.PBP` and `README.md`.
 Use [RELEASE_README.md](RELEASE_README.md) as the installation README for
 every release, replacing `@VERSION@` with that release's version as shown
-above. Add the complete `LICENSES.txt`, and ZIP only those four files.
+above. Add the complete `LICENSES.txt`, and ZIP only those three files.
 Keep any checksum file outside the game ZIP.
 
-Set `--source-url` to GitHub's automatic source download for the release tag
-that contains the exact source used to build both converters. Do not upload a
-duplicate source attachment. Use a fresh browser output directory for each
-release. The preparer's **Licenses & source** disclosure links to that tag's
-source and includes the full project and component notices without JavaScript.
-
-Distribute the emitted HTML, not `tools/portable/browser/prepare.html`, which
-is a source template. The HTML includes its worker and WebAssembly converter;
-its user does not need Python, a compiler or a server.
-
-For an offline distribution, omit `--source-url`. The build then emits a
-local matching source ZIP with a checksum, which must stay beside the HTML.
-The source snapshot excludes Git history, SDKs, compiled outputs and game data.
-Source is not needed on the PSP.
+The matching source is GitHub's automatic source download for the release tag
+that contains the exact source used to build the EBOOT. Do not upload a
+duplicate source attachment. Source is not needed on the PSP.
 
 The [project license](../../LICENSE) describes MIT coverage.
 [Third-party notices](../../THIRD_PARTY_NOTICES.md#gpl-build-scope) describe the
-GPL scope of both converters.
-
-Keep the HTML and EBOOT from the same build together. The preparer checks the
-selected executable's asset identity and instructions before conversion.
-Browser compilation writes a `build.json` receipt recording the sources,
-compiler and artifact hashes; a successful build alone is not a conversion
-or gameplay test.
+GPL scope of the converter.
 
 ## What is generated
 
@@ -425,8 +392,8 @@ An installation keeps its prepared assets in 32 sub-folders of
 `data/assets/`, `00` to `1f`, chosen by a hash of each file's name; names that
 already contain a folder (`adx/`, `grf/`) and the manifest stay where they
 were. A folder with 1,900 long names is slow to search on a Memory Stick, and
-every open by name pays for it. This is asset layout 3. Setup on the PSP, the
-browser preparer and `deploy_prepared.py` write it, and the game reads nothing
+every open by name pays for it. This is asset layout 3. Setup on the PSP and
+`deploy_prepared.py` write it, and the game reads nothing
 else. Data prepared for an earlier layout is not recognised: setup prepares
 everything again and neither uses nor removes the old files, so delete the
 game's `data` folder before the first start of this build. On a computer,
@@ -437,16 +404,14 @@ prepared assets stay in one plain folder under their own names
 A launch from internal storage uses `ef0:/PSP/SAVEDATA/JGR_PORTABLE/` instead.
 The save files are `jgr_story.sav` and its `.bak` recovery copy; a `.tmp`
 file is used while writing. Back up the save directory on the same storage
-device as the game. Host and browser conversion tools do not create or manage
+device as the game. Host conversion tools do not create or manage
 save directories.
 
 The optional `data/setup/startup-warning.jbg` comes from the user's disc. It
 preserves the original 4:3 image, centered at 360×270 on a black 480×272 screen.
 Missing or invalid artwork does not prevent launch. It is not embedded in the
-executable, HTML or source repository. ICON0 and PIC1 are XMB artwork created
+executable or source repository. ICON0 and PIC1 are XMB artwork created
 by the maintainer for this project. The PSP build embeds both images from `icon/`.
-The browser can derive the setup background from the packaged PIC1 image;
-the original startup warning still comes from the user's disc.
 
 Later launches trust a matching completed-installation marker and do not scan
 the entire asset pack or reopen the disc. An explicit repair invalidates the
@@ -461,7 +426,6 @@ These focused checks use synthetic inputs and do not need a game image:
 python3 -m unittest discover -s tools/portable -p 'test_bundle.py'
 python3 -m unittest discover -s tools/portable -p 'test_package.py'
 python3 -m unittest discover -s tools/portable -p 'test_startup_warning.py'
-python3 -m unittest discover -s tools/portable/browser/tests -p 'test_*.py'
 ```
 
 For the complete host regression suites, use the Python environment containing
@@ -471,7 +435,6 @@ the pinned requirements and a host C compiler:
 python3 -m unittest discover -s tools/portable -p '*test*.py'
 python3 -m unittest discover -s tools/portable/tests -p 'test_*.py'
 python3 -m unittest discover -s psp/tests -p 'test_*.py'
-python3 -m unittest discover -s tools/portable/browser/tests -p 'test_*.py'
 ```
 
 The first pattern includes both `test_*.py` and `*_test.py`. Set `PSP_CC` to
@@ -485,19 +448,9 @@ radio tests use synthetic ADX data and need no game assets. Host ME transport
 tests execute the production mixer with controlled reply timing; they do not
 validate physical Media Engine execution or performance.
 
-The browser filesystem tests use an isolated Chrome profile and temporary
-browser storage:
-
-```sh
-node tools/portable/browser/test_filesystem.mjs \
-  --chrome /path/to/chrome --out build/browser/filesystem-test
-```
-
-See the [browser guide](browser/README.md#validation) for full conversion
-comparison using an explicitly supplied disc and expected installation.
-Before releasing converter changes, compare every generated asset, exercise
-the external-folder browser flow, and test startup and gameplay on the PSP.
-Emulator timing is not a measurement of physical PSP performance.
+Before releasing converter changes, compare every generated asset and test
+startup and gameplay on the PSP. Emulator timing is not a measurement of
+physical PSP performance.
 
 ## Contributor boundaries
 

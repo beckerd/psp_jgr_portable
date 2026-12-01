@@ -37,8 +37,7 @@ static void setup_install_error(int status,const JgrInstallResult *r)
                 detail="Your Beta1 data needs some updated files for Beta2. "
                        "Existing valid files will be reused. Your saved progress is kept.";
                 action="Put your Jet Grind Radio USA (MK-51058, V1.005) GDI and all its tracks "
-                       "beside EBOOT.PBP, then restart. Or use Beta2's matching Prepare HTML "
-                       "on a computer with your existing data folder and disc files.";
+                       "beside EBOOT.PBP, then restart.";
             }
         } else if(strstr(r->detail,"GDI track") || strstr(r->detail,"data track")) {
             title="Missing or invalid disc track";
@@ -51,18 +50,17 @@ static void setup_install_error(int status,const JgrInstallResult *r)
                "your GDI and tracks. Restart JGR to resume; completed setup files are kept.";
     } else if(status==JGR_INSTALL_PLAN || status==JGR_INSTALL_INCOMPLETE) {
         title="Application package needs replacing";
-        action="Copy EBOOT.PBP from a complete JGR release again, then restart. "
-               "Use the matching Prepare HTML if preparing assets on a computer.";
+        action="Copy EBOOT.PBP from a complete JGR release again, then restart.";
     } else if(status==JGR_INSTALL_CHECKSUM) {
         title="Prepared game data failed verification";
         action="Check your source GDI and tracks, and recopy incomplete files. "
                "Check the Memory Stick, then restart JGR to retry preparation.";
     } else if(status==JGR_INSTALL_IO && !strncmp(detail,"Model conversion:",17)) {
         action="Restart JGR to resume with your completed files. If it stops at the same "
-               "step again, share data/log/setup.log or use the matching Prepare HTML on a computer.";
+               "step again, share data/log/setup.log.";
     } else if(status==JGR_INSTALL_IO) {
         action="Check free space and that the Memory Stick is writable. Restart JGR to retry. "
-               "If it fails again, share data/log/setup.log, or use the matching Prepare HTML on a computer.";
+               "If it fails again, share data/log/setup.log.";
     }
     jgr_setup_error_set(&setup_error,status,title,detail,r->file,action);
 }

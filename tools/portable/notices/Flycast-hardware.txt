@@ -15,12 +15,12 @@ Input file hashes and lengths are recorded in reference_sources.json.
 These describe SH-4/AICA hardware, not Jet Grind Radio assets. They retain
 the upstream license; they are not independently authored game data.
 
-portable_hardware.c links these tables into the PSP installer (EBOOT DATA.PSP)
-and the browser WebAssembly converter. GPL obligations apply to each combined
+portable_hardware.c links these tables into the PSP installer (EBOOT DATA.PSP).
+GPL obligations apply to that combined
 program, including the native replay and game routines linked into it, not
 only these tables. Distribution requires GPL-compliant availability of complete
 corresponding source, including headers and build scripts. The project's
-release layout supplies the exact matching source ZIP alongside either binary.
+release layout supplies the exact matching source ZIP alongside the binary.
 Keep the full GPL text and the component copyright notices.
 
 The generated source_data_player_fsca.jsd copies the FSCA table; the AICA timing
