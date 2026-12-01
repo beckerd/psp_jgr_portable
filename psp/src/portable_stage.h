@@ -31,7 +31,7 @@ typedef struct {
  int error;
  int64_t source_offset,output_offset;
  int source_error,output_error;
- unsigned heap_free,kernel_free,kernel_max_free;
+ unsigned heap_free,heap_largest,kernel_free,kernel_max_free;
 } JgrStageFailure;
 void jgr_stage_failure(JgrStageFailure *);
 /* Internal coarse phase scopes shared by city postprocessing helpers. */

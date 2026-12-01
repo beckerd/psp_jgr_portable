@@ -30,6 +30,7 @@
 #include "portable_models_jobs.h"
 #include "portable_stage.h"
 #include "portable_replay_session.h"
+#include "portable_setup_report.h"
 #endif
 #if JGR_DEVICE_SETUP && JGR_SETUP_ME
 #include "portable_setup_me.h"
@@ -136,6 +137,13 @@ static int prefixed_path(char out[JGR_PORTABLE_PATH_MAX],const char *prefix,
     memcpy(out,app_root,app_root_length);out[app_root_length]='/';
     memcpy(out+start,prefix,p);memcpy(out+start+p,name,n+1);return 0;
 }
+/* An asset is kept in its sub-folder of data/assets: JGR_ASSET_BUCKETED. */
+static int asset_path(char out[JGR_PORTABLE_PATH_MAX],const char *name)
+{
+    char prefix[16]="data/assets/";
+    jgr_asset_bucket_prefix(prefix+12,name);
+    return prefixed_path(out,prefix,name);
+}
 enum { PATH_ASSET,PATH_LOG,PATH_CACHE,PATH_SAVE };
 static int category(const char *name)
 {
@@ -179,7 +187,7 @@ int portable_assets_resolve(char out[JGR_PORTABLE_PATH_MAX],const char *name,
         errno=EACCES;return -1;
 #endif
     }
-    return prefixed_path(out,prefix[kind],name);
+    return kind==PATH_ASSET ? asset_path(out,name):prefixed_path(out,prefix[kind],name);
 }
 FILE *portable_assets_fopen(const char *name,const char *mode)
 {
@@ -342,7 +350,7 @@ static int verify_manifest(FILE *f,PortableAssetsResult *r,uint32_t *metadata,
         unsigned bytes,crc;struct stat info;
         if(setup_exit_requested)return failure(r,PORTABLE_ASSETS_CANCELLED,NULL);
         if(manifest_entry(f,name,&bytes,&crc)<0)return failure(r,PORTABLE_ASSETS_INVALID_MANIFEST,MANIFEST_NAME);
-        if(prefixed_path(path,"data/assets/",name)<0)return failure(r,PORTABLE_ASSETS_PATH,name);
+        if(asset_path(path,name)<0)return failure(r,PORTABLE_ASSETS_PATH,name);
         if(stat(path,&info)<0 || !S_ISREG(info.st_mode))return failure(r,PORTABLE_ASSETS_MISSING_FILE,name);
         if(info.st_size<0 || (uint64_t)info.st_size!=bytes)return failure(r,PORTABLE_ASSETS_SIZE,name);
         stamp=metadata_add(stamp,&info,name);
@@ -497,9 +505,11 @@ const char *portable_assets_error(int status)
     }
 }
 #ifdef __PSP__
-/* Setup uses the SDK font over optional local artwork. Normal startup uses
-   the separately prepared original warning without overlays. Neither image
-   is embedded in the executable or requires disc access during boot. */
+/* Setup draws the SDK font, plain rectangles and the project's wordmark over
+   optional local artwork. Normal startup uses the separately prepared
+   original warning without overlays. Neither of those two pictures is
+   embedded in the executable or requires disc access during boot; the
+   wordmark is the project's own lettering and is spelled out below. */
 #define SETUP_WIDTH 480
 #define SETUP_HEIGHT GFX_BUFFER_HEIGHT
 #define SETUP_STRIDE GFX_BUFFER_WIDTH
@@ -513,6 +523,44 @@ const char *portable_assets_error(int status)
 #define JGR_PORTABLE_SCREEN_ALLOC malloc
 #define JGR_PORTABLE_SCREEN_FREE free
 #endif
+/* One panel holds everything that changes. The SDK glyphs are 5 pixels wide,
+   so text advances 6 and 69 columns fit between the panel's margins. */
+enum {
+    PANEL_LEFT=16,PANEL_TOP=52,PANEL_RIGHT=464,PANEL_BOTTOM=260,
+    TEXT_LEFT=32,TEXT_RIGHT=448,TEXT_PITCH=6,TEXT_COLUMNS=(TEXT_RIGHT-TEXT_LEFT)/TEXT_PITCH,
+    STAGE_TOP=62,STAGE_PITCH=140,STAGE_WIDTH=136,
+    /* Builds without the stage strip of device setup centre the rows instead. */
+    ROW_TOP=JGR_DEVICE_SETUP?88:80,
+    BAR_TOP=ROW_TOP+92,BAR_BOTTOM=BAR_TOP+16,BAR_WIDTH=TEXT_RIGHT-TEXT_LEFT,
+    RULE_TOP=232,BEAT_LEFT=326,BEAT_TOP=237,BEAT_BOTTOM=249,
+    PANEL_DROP=4,BAND_SHIFT=7
+};
+/* The colours of the game's cover: its purple field, the yellow and the
+   greens of the logo, the amber and orange of the skater, cream, and the
+   near-black of the outlines. Text that matters less takes a tint of the
+   purple. 0xAABBGGRR, as the 8888 setup framebuffer stores it. */
+#define INK_CREAM 0xffbdecf5u
+#define INK_SOFT 0xffeab4c8u
+#define INK_DIM 0xffd07a9au
+#define INK_YELLOW 0xff0ddfecu
+#define INK_AMBER 0xff199ff1u
+#define INK_GREEN 0xff37d84du
+#define INK_LIME 0xff35c8a6u
+#define INK_HOT 0xff0c69f6u
+#define INK_BLACK 0xff000000u
+#define BACKDROP 0xff9a2560u
+#define BACKDROP_BAND 0xffa82b6au
+#define PANEL_SHADOW 0xff340f20u
+#define PANEL_FILL 0xff240b16u
+#define PANEL_EDGE 0xffbf3d7du
+#define BAR_TRACK 0xff802150u
+/* Lines whose text changes while setup runs, and where each one sits. */
+enum {ROW_TITLE,ROW_NOTE,ROW_NOTE2,ROW_PHASE,ROW_LABEL,ROW_COUNT,ROW_SHARE,ROW_STATUS,ROW_CLOCK,ROWS};
+static const struct {short x,y;unsigned char columns,scale;} screen_rows[ROWS]={
+    {TEXT_LEFT,ROW_TOP,TEXT_COLUMNS,1},{TEXT_LEFT,ROW_TOP+12,TEXT_COLUMNS,1},{TEXT_LEFT,ROW_TOP+24,TEXT_COLUMNS,1},
+    {TEXT_LEFT,ROW_TOP+44,TEXT_COLUMNS/2,2},{TEXT_LEFT,ROW_TOP+68,TEXT_COLUMNS,1},
+    {TEXT_LEFT,BAR_BOTTOM+8,TEXT_COLUMNS-31,1},{TEXT_RIGHT-31*TEXT_PITCH,BAR_BOTTOM+8,31,1},
+    {TEXT_LEFT,242,46,1},{TEXT_RIGHT-16*TEXT_PITCH,242,16,1}};
 extern unsigned char msx[]; /* libpspdebug's 8x8 font */
 static uint16_t *screen_background;
 static volatile unsigned screen_active;
@@ -521,6 +569,30 @@ static const PortableAssetsResult *screen_asset_result;
 static uint64_t screen_started;
 static unsigned screen_tick,screen_log_tick;
 static char screen_log_phase[80];
+/* What each row shows now, so that a redraw stores only the cells that differ.
+   ROW_CLOCK and the beat meter belong to the callback thread while setup is
+   active; the setup thread owns every other pixel and resets these only
+   while the callback thread is idle. The count, the share and the bar change
+   hands during a conversion: see screen_live. */
+static char screen_shown[ROWS][TEXT_COLUMNS];
+static uint32_t screen_ink[ROWS];
+static int screen_bar_fill,screen_stage_shown,screen_advice_top;
+static uint32_t screen_bar_color;
+static unsigned screen_clock_shown,screen_beat_shown,screen_reports_seen;
+static volatile unsigned screen_reports;
+/* A conversion as it was last reported, so that the callback thread can keep
+   the count, the bar and the share moving until the next report: see
+   screen_live_draw. The setup thread fills this in and draws these rows
+   itself only while `on` is clear. The callback thread has the higher
+   priority and never waits while it draws, so it runs between two of the
+   setup thread's instructions: it finds all of a report here or none. */
+static struct {
+    volatile unsigned on;
+    unsigned files,total,copied_files,drawn_files;
+    const volatile unsigned *copier;
+    const char *unit;
+} screen_live;
+static void screen_live_draw(int all);
 static unsigned screen_elapsed(void)
 {return (unsigned)((sceKernelGetSystemTimeWide()-screen_started)/1000000u);}
 static void screen_log(const char *phase,const char *file,unsigned current,unsigned total,int force)
@@ -574,45 +646,152 @@ static uint32_t screen_background_pixel(uint16_t pixel)
     r=((r<<3)|(r>>2))*3/5;g=((g<<2)|(g>>4))*3/5;b=((b<<3)|(b>>2))*3/5;
     return 0xff000000u|(b<<16)|(g<<8)|r;
 }
-static void screen_band(int top,int bottom)
+/* The colour behind everything drawn at one pixel. The panel shows artwork
+   at a quarter of the surrounding brightness under a trace of the panel's
+   own violet, so text keeps its contrast over any picture. Without artwork
+   the panel is flat and the field around it is the cover's purple in two
+   tones, banded on the slant of the heading's stripes. */
+static uint32_t screen_backdrop(int x,int y,int panel)
 {
-    for(int y=top;y<bottom;y++)for(int x=0;x<SETUP_WIDTH;x++)
-        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=screen_background ?
-            screen_background_pixel(screen_background[y*SETUP_WIDTH+x]):0xff101010u;
+    if(!screen_background)return panel?PANEL_FILL:((3*x+y)>>BAND_SHIFT)&1?BACKDROP_BAND:BACKDROP;
+    uint32_t color=screen_background_pixel(screen_background[y*SETUP_WIDTH+x]);
+    return panel?0xff000000u|(((color>>2)&0x3f3f3fu)+0x1c0812u):color;
 }
-static void screen_glyph(int x,int y,unsigned char ch,int scale,uint32_t color,int italic)
+static void screen_restore(int left,int top,int right,int bottom,int panel)
+{
+    for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)
+        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=screen_backdrop(x,y,panel);
+}
+static void screen_fill(int left,int top,int right,int bottom,uint32_t color)
+{
+    for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)
+        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=color;
+}
+/* The heading is the project's wordmark, reduced to the screen's pixels from
+   its logo artwork: "JGR" in spiked capitals with "portable" beside it, each
+   letter yellow inside a black and then a lime outline, so that it reads on
+   any artwork. One character is one pixel: '.' leaves the backdrop, 'k' is
+   black, 'g' lime and 'y' yellow. */
+enum {LOGO_LEFT=16,LOGO_TOP=2,LOGO_WIDTH=202,LOGO_HEIGHT=48};
+static const char screen_wordmark_rows[LOGO_HEIGHT][LOGO_WIDTH+1]={
+"..............................gg..........................................................................................................................................................................",
+"............................gggg..........................................................................................................................................................................",
+"..........................gggkgg..........................................................................................................................................................................",
+"........................gggkkkg...........................................................................................................................................................................",
+"......................gggkkkkkg...........................................................................................................................................................................",
+".....................ggkkkkkkgg.....................gggggggg..............................................................................................................................................",
+"...................gggkkkkykkgg.................gg.ggkkkkgggggggg.........................................................................................................................................",
+".................gggkkkkyyykkg...............gggggggkkkkkkkkkkkgggg.......................................................................................................................................",
+"...............gggkkkkyyyykkkg............ggggkkgggkkkkyykkkkkkkkkg.......................................................................................................................................",
+"..............ggkkkkyyyyyykkkg.........ggggkkkkkgkkkkyyyyyyyyykkkkgg......................................................................................................................................",
+"............gggkkkkyyyyyyykkgg.......gggkkkkkkkgkkkkyyyyyyyyyyyykkkg......................................................................................................................................",
+"..........gggkkkkyyyyyyyyykkgg....ggggkkkkkkykkkkkyyyyyyyyyyyyyyykkgg.....................................................................................................................................",
+"..........ggkkkyyyyyyyyyyykkg..ggggkkkkkkyyyykkkkyyyyyyyyyyyyyyyykkkg.....................................................................................................................................",
+"...........gkkkyyyyyyyyyykkkggggkkkkkkyyyyyykkkkyyyyyyyyyyyyyyyyyykkgg....................................................................................................................................",
+"...........ggkkyyyyyyyyyykkgggkkkkkkyyyyyyyykkkyyyyyyyykkkkyyyyyyykkgg....................................................................................................................................",
+"............gkkkyyyyyyyyykkkkkkkkyyyyyyyyyyykkkkyyyyyykkkkkyyyyyyykkkg....................................................................................................................................",
+"............ggkkyyyyyyyyykkkkkkkyyyyyyyyyyykkkkkkyyyyykkkkkyyyyyyykkkgg...................................................................................................................................",
+".............gkkyyyyyyyyykkkkkyyyyyyyyyyyyykkkkkkyyyyykkkkkyyyyyykkkgg....................................................................................................................................",
+".............ggkkyyyyyyyykkkkkyyyyyyyykkkykkkkkkkyyyyykkyyyyyyyykkkgg.....................................................................................................................................",
+".............ggkkkkyyyyyykkkkkyyyyykkkkkkkkkkkkkkyyyyyyyyyyyyyykkkgg......................................................................................................................................",
+"..............gkkkkyyyyyykkkkyyyyykkkkkkkkkkkkkkyyyyyyyyyyyyyykkkgg.......................................................................................................................................",
+"..............ggkkkyyyyyykkkkyyyyykkkkkkkkkkkkkkyyyyyyyyyykkkkkkkg........................................................................................................................................",
+"..............ggkkkyyyyyykkkkyyyykkkkkkkkkkyyykkyyyyyyyyyyykkkkkgg........................................................................................................................................",
+"...........ggggkkkkyyyyyyykkyyyyykkkkkkyyyyyyykyyyyyyyyyyyyykkkkkggg......................................................................................................................................",
+"........ggggkkkkkkkyyyyyyykkyyyyykkkyyyyyyyyykkyyyyyykyyyyyyyykkkkkgg.....................................................................................................................................",
+"......ggggkkkkkkkkkyyyyyyykkyyyyykkyyyyyyyyyykkyyyyyykkyyyyyyyyykkkkggg...................................................................................................................................",
+"....gggkkkkkkyykkkkyyyyyyykkyyyykkkkkkkyyyyykkkyyyyyykkkyyyyyyyyykkkkggg..................................................................................................................................",
+".ggggkkkkkkyyyykkkkyyyyyyykkyyyykkkkkkkyyyyykkyyyyyyykkkyyyyyyyyyyykkkkgg.................................................................................................................................",
+".ggkkkkkyyyyyykkkkkyyyyyyykkyyyykkkkyyyyyyyykkyyyyyyykkkkyyyyyyyyyyykkkkggg...............................................................................................................................",
+".ggkkkkyyyyyyykkkkkyyyyyyykkyyykkyyyyyyyyyykkkyyyyyyykkkkkyyyyyyyyyykkkkkkgg..............................................................................................................................",
+".ggkkkkyyyyyyykkkkyyyyyyyykkyyyyyyyyyyyyyyykkyyyyyyyykkkkkkyyyyyyykkkkkkkkkgg........................................................gggggggggg.................ggggggggg........gggggggg.................",
+"..ggkkkkyyyyyyykkyyyyyyyykkkyyyyyyyyyyyyyyykkyyyyyyyykkgkkkyyyyyyyykkkkkggggggg......................................................gkkkkkkkkg.................gkkkkkkkg........gkkkkkkg.................",
+"...ggkkkyyyyyyyyyyyyyyyykkkkyyyyyyyyyyyyyykkkyyyyyyykkkggkkkyyyyyyyyykkkgggg.........................................................gkkyyyykkg.................gkkyyykkg.......ggkyyykkgg................",
+"...ggkkkkyyyyyyyyyyyyyykkkkyyyyyyyyyyyyyyykkyyyyyykkkkkggkkkkyyyyyyyyykkkgg.......gggggggggggggggg.gggggggggggggggggggggggggggggggggggkkyyyykkgggggggggggggggggggkkyyyykgggggggggkkyyyykkgggggggggggggggg.",
+"...ggkkkyyyyyyyyyyyyyykkkkkyyyyyyyyyykkkkykkyyyykkkkkkggggkkkyyyyyyyyyykkkgg.....ggkkkkkkkkkkkkkkgggkkkkkkkkkkkkkggkkkkkkkkkkkkkkkkkkkkyyyyykkkkggkkkkkkkkkkkkkggkkyyyykkkkkkkkggkkyyyykkgkkkkkkkkkkkkkkgg",
+"...gkkkkyyyyyyyyyyyyykkkkkkyyyyyyyykkkkkkkkkyykkkkkgggg..ggkkkkyyyyyyyyykkkgg....gkkyyyyyyyyyyyykkgkkkyyyyyyyyyykkgkkyyyyyyyyyyyyykkkyyyyyyyyyykkkkyyyyyyyyyykkkkkyyyyyyyyyyyykkgkyyyyykkkkkyyyyyyyyyykkkg",
+"..ggkkkyyyyyyyyyyyyykkkgkkyyyyyyykkkkkggkkkkkkkkkggg......gkkkkkkkyyyyyyyykkgg..ggkkyyyyyyyyyyyyykkkyyyyyyyyyyyyykkkkyyyyyyyyyyyyykkyyyyyyyyyyykkkyyyyyyyyyyyykkkkyyyyyyyyyyyyykkkyyyykkkkyyyyyyyyyyyyykkg",
+"..gkkkkykkyyyyyyyyykkkggkkyyyykkkkkkggggkkkkkkkggg........ggkkkkkkkkyyyyyyykkgg.gkkyyyyyyyyyyyyyykkkyyyyyyyyyyyyykkkkyyyyyyyyyyyykkkyyyyyyyyyykkkkyyyyyyyyyyyykkkyyyyyyyyyyyyyykkkyyyykkkkyyyyyyyyyyyyyykg",
+".ggkkkkkkkkyyyyyyykkkgggkkyykkkkkkggg..gkkkkkggg...........gggggkkkkkkkyyyyykkgggkkyyyyyykkkyyyyykkyyyyykkkkkyyyykkkyyyyykkkkkyyykkkkyyyykkkkkkkkkkyyyyyyyyyyykkkyyyyykkkkyyyyykkyyyykkkkyyyyyyyyyyyyyykkg",
+".gkkkkkkkkkkkkyyykkkggggkkkkkkkgggg...ggkkkggg................gggggkkkkkyyyyykkgkkyyyyykkkkkyyyykkkyyyykkkkkyyyyykkkyyyykkggkkkkkkgkkyyyykkgggkkyyyyyyyyyyyyyykkyyyyykkkkkyyyykkkyyyykkkkyyyyyyyyyyyykkkgg",
+"ggkkkkkkkkkkkkkkkkkgg.gkkkkkkggg......ggkggg...................gggkkkkkkyyyykkggkkyyyyyyyyyyyyyykkyyyyykkkkkyyyykkkyyyykkggggkkkggkkyyyyykkkkkkyyyyykkkkkyyyykkkyyyyyyyyyyyyyykkyyyyykkkyyyyykkkkkkkkkkgg.",
+"ggkkkkgggggggkkkkkgg..gkkkkggg........gggg....................gggggkkkkkkkyyykgkkyyyyyyyyyyyyyykkkyyyyyyyyyyyyyykkkyyyykkg..ggggggkkyyyyyyyykkkyyyyyyyyyyyyyykkkyyyyyyyyyyyyykkkyyyykkgkyyyyyyyyyyyykkgg..",
+"ggggggg....gggggkgg...gkkggg.....................................ggggggkkkkkkggkkyyyyyyyyyyyyyykkkkyyyyyyyyyyykkkkyyyyykgg.......gkyyyyyyyyykkkkyyyyyyyyyyyykkkyyyyyyyyyyyyyykkyyyyyykgkkyyyyyyyyyyykkg...",
+"gggg...........ggg....gggg...........................................ggggggkkgkkyyyyykkkkkkkkkkkgkkkkkkkkkkkkkkkgkkkkkkkg........gkkkkkkkkkkkgkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgkkkkkkkkkkkkkkkg...",
+"..........................................................................ggggkkyyyykkkkkkkkkkkgggkkkkkkkkkkkkgggkkkkkkgg........gkkkkkkkkkkgggkkkkkkkkkkkkkkgkkkkkkkkkkkkkkkggkkkkkkkgggkkkkkkkkkkkkgg...",
+".............................................................................gkyyyykkggggggggggg.gggggggggggggg.gggggggg.........gggggggggggg.ggggggggggggggggggggggggggggggggggggggggg.gggggggggggggg....",
+".............................................................................gkkkkkkkg....................................................................................................................",
+".............................................................................ggggggggg....................................................................................................................",
+};
+static void screen_wordmark(void)
+{
+    for(int y=0;y<LOGO_HEIGHT;y++)for(int x=0;x<LOGO_WIDTH;x++) {
+        char ink=screen_wordmark_rows[y][x];
+        if(ink!='.')JGR_PORTABLE_SCREEN_VRAM[(LOGO_TOP+y)*SETUP_STRIDE+LOGO_LEFT+x]=
+            ink=='y'?INK_YELLOW:ink=='g'?INK_LIME:INK_BLACK;
+    }
+}
+/* A character and what lies behind it in one pass: a line that changes never
+   shows an emptied band first. */
+static void screen_cell(int x,int y,unsigned char ch,int scale,uint32_t color,int panel)
 {
     for(int row=0;row<8;row++) {
         unsigned bits=msx[ch*8+row];
-        int shear=italic ? (7-row)*scale/4:0;
-        for(int col=0;col<8;col++)if(bits&(0x80u>>col))
-            for(int sy=0;sy<scale;sy++)for(int sx=0;sx<scale;sx++) {
-                int px=x+col*scale+sx+shear,py=y+row*scale+sy;
-                if(px>=0 && px<SETUP_WIDTH && py>=0 && py<SETUP_HEIGHT)
-                    JGR_PORTABLE_SCREEN_VRAM[py*SETUP_STRIDE+px]=color;
-            }
+        for(int sy=0;sy<scale;sy++)for(int col=0;col<TEXT_PITCH;col++)for(int sx=0;sx<scale;sx++) {
+            int px=x+col*scale+sx,py=y+row*scale+sy;
+            JGR_PORTABLE_SCREEN_VRAM[py*SETUP_STRIDE+px]=bits&(0x80u>>col)?color:screen_backdrop(px,py,panel);
+        }
     }
 }
-static void screen_center(int y,const char *text,int scale,uint32_t color,int italic)
+/* Draws exactly `columns` cells, cutting longer text. With `shown`, the text
+   those cells already hold, only cells whose character differs are stored.
+   Only printable ASCII fits the 6-pixel advance; other bytes become '?'. */
+static void screen_line(int x,int y,const char *text,int columns,int scale,uint32_t color,char *shown)
 {
-    int x=(SETUP_WIDTH-8*scale*(int)strlen(text))/2;
-    for(;*text;text++,x+=8*scale) {
-        screen_glyph(x+scale,y+scale,(unsigned char)*text,scale,0xff000000u,italic);
-        screen_glyph(x,y,(unsigned char)*text,scale,color,italic);
+    for(int i=0;i<columns;i++,x+=TEXT_PITCH*scale) {
+        char ch=*text?*text++:' ';
+        if(ch<32 || ch>126)ch='?';
+        if(shown && shown[i]==ch)continue;
+        if(shown)shown[i]=ch;
+        screen_cell(x,y,(unsigned char)ch,scale,color,1);
     }
 }
-static void screen_text(int y,const char *text)
-{screen_center(y,text,1,0xffffffffu,0);}
-static void screen_bar(unsigned percent);
-/* This row belongs only to the callback thread while setup is active. Main
-   thread progress drawing stops at row232; no debug-font cursor is shared. */
+static void screen_row(int row,const char *text,uint32_t color)
+{
+    /* A new colour repaints the characters already there, not the blanks. */
+    if(screen_ink[row]!=color)for(int i=0;i<TEXT_COLUMNS;i++)if(screen_shown[row][i]!=' ')screen_shown[row][i]=0;
+    screen_ink[row]=color;
+    screen_line(screen_rows[row].x,screen_rows[row].y,text,screen_rows[row].columns,
+                screen_rows[row].scale,color,screen_shown[row]);
+}
+/* Callback thread only: the clock, a meter that moves while the PSP is
+   running and rises while the installer is reporting progress, and between
+   two reports of a conversion its count, bar and share. Nothing is stored
+   unless what it shows has changed; no file I/O, no formatted output on
+   this thread's small stack. */
 void portable_assets_setup_tick(void)
 {
+    static const unsigned char beats[8][5]={{2,5,3,4,1},{4,3,5,2,3},{3,1,4,5,2},{5,4,2,3,4},
+                                            {1,3,5,2,5},{3,5,1,4,2},{4,2,3,1,5},{2,4,5,3,1}};
     if(!screen_active)return;
-    unsigned seconds=screen_elapsed();char text[64];
-    screen_band(232,245);
-    snprintf(text,sizeof text,"Elapsed %02u:%02u:%02u",seconds/3600,(seconds/60)%60,seconds%60);
-    screen_text(234,text);
+    unsigned seconds=screen_elapsed(),beat=sceKernelGetSystemTimeLow()/250000u;
+    if(seconds!=screen_clock_shown) {
+        char text[]="Elapsed 00:00:00";
+        unsigned h=seconds/3600,m=seconds/60%60,s=seconds%60;
+        text[8]=(char)('0'+h/10%10);text[9]=(char)('0'+h%10);text[11]=(char)('0'+m/10);
+        text[12]=(char)('0'+m%10);text[14]=(char)('0'+s/10);text[15]=(char)('0'+s%10);
+        screen_row(ROW_CLOCK,text,INK_SOFT);screen_clock_shown=seconds;
+    }
+    if(beat!=screen_beat_shown) {
+        unsigned reports=screen_reports,busy=reports!=screen_reports_seen;
+        for(int i=0;i<5;i++) {
+            int level=beats[beat&7][i],top=BEAT_BOTTOM-(busy?level*2+2:level/2+1);
+            for(int y=BEAT_TOP;y<BEAT_BOTTOM;y++)for(int x=BEAT_LEFT+i*4;x<BEAT_LEFT+i*4+3;x++)
+                JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=y<top?screen_backdrop(x,y,1):INK_GREEN;
+        }
+        screen_reports_seen=reports;screen_beat_shown=beat;
+    }
+    if(screen_live.on)screen_live_draw(0);
 }
 static const char *screen_content_label(const char *file)
 {
@@ -624,40 +803,133 @@ static const char *screen_content_label(const char *file)
         return "Demonstrations and credits";
     return "Graphics and level data";
 }
+/* Only the columns between the previous fill and the new one are stored. */
+static void screen_bar(unsigned current,unsigned total,uint32_t color)
+{
+    int fill=total?(int)((uint64_t)(current<total?current:total)*BAR_WIDTH/total):0;
+    int same=color==screen_bar_color && screen_bar_fill>=0;
+    int from=!same?0:fill<screen_bar_fill?fill:screen_bar_fill;
+    int to=screen_bar_fill<0?BAR_WIDTH:fill>screen_bar_fill?fill:screen_bar_fill;
+    for(int y=BAR_TOP;y<BAR_BOTTOM;y++)for(int x=from;x<to;x++)
+        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+TEXT_LEFT+x]=x>=fill?BAR_TRACK:(x+y)&8?color:color-((color>>3)&0x1f1f1fu);
+    screen_bar_fill=fill;screen_bar_color=color;
+}
+static char *screen_digits(char *out,unsigned value)
+{
+    char reversed[10];int n=0;
+    do reversed[n++]=(char)('0'+value%10);while(value/=10);
+    while(n)*out++=reversed[--n];
+    return out;
+}
+static char *screen_text(char *out,const char *text)
+{while(*text)*out++=*text++;return out;}
+/* The count, the bar and the share of a conversion, all three of files:
+   those last reported and those the audio copier has finished since, each
+   of them written and checked. Nothing here is an estimate. Either thread,
+   see screen_live; digits are placed by hand because the callback thread
+   has no stack for formatted output. With `all`, the rows are stored even
+   if this routine drew the same count last. */
+static void screen_live_draw(int all)
+{
+    unsigned files=screen_live.files,total=screen_live.total;
+    if(screen_live.copier) {
+        unsigned copied=*screen_live.copier;
+        if(copied>screen_live.copied_files)files+=copied-screen_live.copied_files;
+    }
+    if(files>total)files=total;
+    if(!all && files==screen_live.drawn_files)return;
+    screen_live.drawn_files=files;
+    screen_bar(files,total,INK_YELLOW);
+    char text[72],right[32],*end=screen_digits(text,files);
+    end=screen_text(end," / ");end=screen_digits(end,total);*end++=' ';end=screen_text(end,screen_live.unit);*end=0;
+    screen_row(ROW_COUNT,text,INK_CREAM);
+    end=screen_digits(text,(unsigned)((uint64_t)files*100/total));end=screen_text(end,"% complete");
+    memset(right,' ',31);memcpy(right+31-(end-text),text,(size_t)(end-text));right[31]=0;
+    screen_row(ROW_SHARE,right,INK_SOFT);
+}
+/* Right-aligned beside the count. */
+static void screen_share(const char *text)
+{
+    char right[32];
+    snprintf(right,sizeof right,"%31.31s",text);
+    screen_row(ROW_SHARE,right,INK_SOFT);
+}
+static void screen_heading(const char *title,const char *note,const char *note2)
+{
+    screen_row(ROW_TITLE,title,INK_YELLOW);
+    screen_row(ROW_NOTE,note,INK_SOFT);screen_row(ROW_NOTE2,note2,INK_SOFT);
+}
+#if JGR_DEVICE_SETUP
+/* Check, convert, finish: where the whole installation stands. The steps
+   are not equal in length and promise no time. */
+static void screen_stage(int stage)
+{
+    static const char *const names[]={"1 CHECK","2 CONVERT","3 FINISH"};
+    if(stage==screen_stage_shown)return;
+    screen_stage_shown=stage;
+    for(int i=0;i<3;i++) {
+        int x=TEXT_LEFT+i*STAGE_PITCH;
+        uint32_t color=i<stage?INK_GREEN:i==stage?INK_YELLOW:INK_DIM;
+        screen_line(x,STAGE_TOP,names[i],STAGE_WIDTH/TEXT_PITCH,1,color,NULL);
+        screen_fill(x,STAGE_TOP+11,x+STAGE_WIDTH,STAGE_TOP+15,i<=stage?color:BAR_TRACK);
+    }
+}
+#else
+#define screen_stage(stage) ((void)0)
+#endif
 static void screen_operation(const char *phase,const char *file,unsigned current,unsigned total,
                              const char *unit,const char *label,int preparing_assets)
 {
     unsigned now=sceKernelGetSystemTimeLow();
     int changed=strcmp(screen_log_phase,phase)!=0;
     screen_log(phase,file,current,total,changed);
+    screen_reports++;
     if(!changed && now-screen_tick<250000u && (!total || current!=total))return;
     screen_tick=now;
-    char count[64];unsigned pct=total?(unsigned)((uint64_t)current*100/total):0;
-    screen_band(128,232);
-    if(label)screen_text(136,label);
-    screen_text(160,phase);
-    if(total)snprintf(count,sizeof count,"%u / %u %s",current,total,unit);
-    else snprintf(count,sizeof count,"Working...");
-    screen_text(176,count);screen_bar(pct);
-    if(total && preparing_assets)snprintf(count,sizeof count,"%u%% complete",pct);
-    else if(total)snprintf(count,sizeof count,"%u%% of %s",pct,unit);
-    else snprintf(count,sizeof count,"This step has no time estimate.");
-    screen_text(216,count);
+    char text[72];unsigned pct=total?(unsigned)((uint64_t)current*100/total):0;
+    screen_row(ROW_PHASE,phase,INK_CREAM);
+    /* What kind of data is in hand, where the step knows. Names of files are
+       for the setup log and the error page, not for this screen. */
+    screen_row(ROW_LABEL,label?label:"",INK_SOFT);
+    /* A conversion's count, bar and share are drawn here as the callback
+       thread draws them until the next report. */
+    if(total && preparing_assets){screen_live_draw(1);return;}
+    if(total)snprintf(text,sizeof text,"%u / %u %s",current,total,unit);
+    else snprintf(text,sizeof text,"Working...");
+    screen_row(ROW_COUNT,text,INK_CREAM);screen_bar(current,total,INK_YELLOW);
+    if(total)snprintf(text,sizeof text,"%u%% of %s",pct,unit);
+    else snprintf(text,sizeof text,"This step has no time estimate.");
+    screen_share(text);
 }
-static void screen_begin(void)
+/* Paints the whole screen once; afterwards only rows, the bar and the
+   stage strip change. `accent` marks the panel: yellow at work, orange on error. */
+static void screen_begin(uint32_t accent)
 {
+    static const uint32_t stripes[]={INK_GREEN,INK_YELLOW,INK_AMBER};
     pspDebugScreenInit();
     pspDebugScreenEnableBackColor(0);
-    screen_band(0,SETUP_HEIGHT);
-    screen_center(14,"JGR",5,0xffffffffu,0);
-    screen_center(58,"PORTABLE",2,0xffb0b0b0u,1);
-}
-static void screen_bar(unsigned percent)
-{
-    if(percent>100)percent=100;
-    int fill=60+(int)(360*percent/100);
-    for(int y=196;y<208;y++)for(int x=60;x<420;x++)
-        JGR_PORTABLE_SCREEN_VRAM[y*SETUP_STRIDE+x]=x<fill ? 0xff00d6ffu:0xff404040u;
+    screen_restore(0,0,SETUP_WIDTH,PANEL_TOP,0);screen_restore(0,PANEL_BOTTOM,SETUP_WIDTH,SETUP_HEIGHT,0);
+    screen_restore(0,PANEL_TOP,PANEL_LEFT,PANEL_BOTTOM,0);screen_restore(PANEL_RIGHT,PANEL_TOP,SETUP_WIDTH,PANEL_BOTTOM,0);
+    screen_restore(PANEL_LEFT,PANEL_TOP,PANEL_RIGHT,PANEL_BOTTOM,1);
+    /* The panel throws a hard shadow to its right and below. */
+    if(!screen_background) {
+        screen_fill(PANEL_RIGHT,PANEL_TOP+PANEL_DROP,PANEL_RIGHT+PANEL_DROP,PANEL_BOTTOM+PANEL_DROP,PANEL_SHADOW);
+        screen_fill(PANEL_LEFT+PANEL_DROP,PANEL_BOTTOM,PANEL_RIGHT,PANEL_BOTTOM+PANEL_DROP,PANEL_SHADOW);
+    }
+    screen_fill(PANEL_LEFT,PANEL_TOP,PANEL_RIGHT,PANEL_TOP+3,accent);
+    screen_fill(PANEL_LEFT,PANEL_BOTTOM-1,PANEL_RIGHT,PANEL_BOTTOM,PANEL_EDGE);
+    screen_fill(PANEL_LEFT,PANEL_TOP+3,PANEL_LEFT+1,PANEL_BOTTOM,PANEL_EDGE);
+    screen_fill(PANEL_RIGHT-1,PANEL_TOP+3,PANEL_RIGHT,PANEL_BOTTOM,PANEL_EDGE);
+    screen_fill(TEXT_LEFT,RULE_TOP,TEXT_RIGHT,RULE_TOP+1,PANEL_EDGE);
+    screen_wordmark();
+    /* Three slanted stripes balance the heading: their dark rims first. */
+    for(int i=0;i<6;i++)for(int rim=i<3?2:0,y=14-rim;y<42+rim;y++) {
+        int x=PANEL_RIGHT-46+i%3*14+(42-y)/3;
+        screen_fill(x-rim,y,x+9+rim,y+1,i<3?INK_BLACK:stripes[i-3]);
+    }
+    memset(screen_shown,' ',sizeof screen_shown);memset(screen_ink,0,sizeof screen_ink);
+    screen_bar_fill=screen_stage_shown=-1;screen_clock_shown=screen_beat_shown=~0u;
+    screen_live.on=0;
 }
 void portable_assets_show_startup(void)
 {
@@ -703,30 +975,60 @@ static void screen_bundle_progress(unsigned current,unsigned total,const char *n
     screen_operation(phase,name,(current+1023)/1024,(total+1023)/1024,"KB",NULL,0);
 }
 #endif
+/* Breaks at spaces; a word longer than the line is cut at the margin, and
+   text beyond the last permitted line ends in "...". Returns the next y. */
+static int screen_wrap(int y,const char *text,int lines,uint32_t color)
+{
+    char line[TEXT_COLUMNS+1];
+    while(lines-- && *text) {
+        int length=(int)strlen(text),take=length;
+        if(length>TEXT_COLUMNS) {
+            take=TEXT_COLUMNS;
+            while(take && text[take]!=' ')take--;
+            if(!take)take=TEXT_COLUMNS;
+        }
+        memcpy(line,text,(size_t)take);line[take]=0;
+        if(!lines && take<length)memcpy(line+(take>TEXT_COLUMNS-3?TEXT_COLUMNS-3:take),"...",4);
+        screen_line(TEXT_LEFT,y,line,TEXT_COLUMNS,1,color,NULL);
+        for(text+=take;*text==' ';text++){}
+        y+=12;
+    }
+    return y;
+}
+/* Four lines of advice close the error page; a caller may replace any. */
+static void screen_advice(int slot,const char *text)
+{screen_line(TEXT_LEFT,screen_advice_top+slot*12+(slot>1)*4,text,TEXT_COLUMNS,1,INK_SOFT,NULL);}
 static void screen_error(const char *message)
 {
+    char file[TEXT_COLUMNS+1];size_t length=strlen(setup_error.file);
     screen_active=0;
-    screen_begin();
-    screen_text(96,"ASSET SETUP REQUIRED");
-    screen_text(120,message);
-    screen_text(136,"Details saved in the setup log.");
+    screen_begin(INK_HOT);
+    screen_line(TEXT_LEFT,64,"ASSET SETUP REQUIRED",TEXT_COLUMNS/2,2,INK_HOT,NULL);
+    int y=screen_wrap(88,message,2,INK_CREAM);
+    /* The recorded cause and file, where the failing step supplied them. */
+    if(setup_error.detail[0] && strcmp(setup_error.detail,message))y=screen_wrap(y+4,setup_error.detail,3,INK_SOFT);
+    if(length) {
+        snprintf(file,sizeof file,"File: %s%s",length>63?"...":"",setup_error.file+(length>63?length-60:0));
+        y=screen_wrap(y,file,1,INK_DIM);
+    }
+    screen_advice_top=screen_wrap(y+4,"Details saved in the setup log.",1,INK_SOFT)+4;
 #if JGR_DEVICE_SETUP
-    screen_text(160,"Place your supported GDI and its tracks");
-    screen_text(176,"in the same folder as EBOOT.PBP.");
-    screen_text(200,"Completed setup files are retained.");
-    screen_text(216,"Restart to continue asset preparation.");
+    screen_advice(0,"Place your supported GDI and its tracks");
+    screen_advice(1,"in the same folder as EBOOT.PBP.");
+    screen_advice(2,"Completed setup files are retained.");
+    screen_advice(3,"Restart to continue asset preparation.");
 #elif JGR_BUNDLED_RUNTIME
-    screen_text(160,"Start EBOOT.PBP to check and repair");
-    screen_text(176,"the installed game data automatically.");
-    screen_text(200,"Completed setup files are retained.");
-    screen_text(216,"Your save files are kept separately.");
+    screen_advice(0,"Start EBOOT.PBP to check and repair");
+    screen_advice(1,"the installed game data automatically.");
+    screen_advice(2,"Completed setup files are retained.");
+    screen_advice(3,"Your save files are kept separately.");
 #else
-    screen_text(160,"Prepare assets on your computer using");
-    screen_text(176,"your own compatible game disc.");
-    screen_text(200,"Copy data/assets beside EBOOT.PBP.");
-    screen_text(216,"See the portable setup README.");
+    screen_advice(0,"Prepare assets on your computer using");
+    screen_advice(1,"your own compatible game disc.");
+    screen_advice(2,"Copy data/assets beside EBOOT.PBP.");
+    screen_advice(3,"See the portable setup README.");
 #endif
-    screen_text(248,"Press START to return to the XMB.");
+    screen_row(ROW_STATUS,"Press START to return to the XMB.",INK_CREAM);
 }
 #if JGR_DEVICE_SETUP
 #if JGR_RUNTIME_REPORTS
@@ -816,9 +1118,17 @@ static void screen_copy_log(const JgrInstallResult *r,int force)
 #define screen_worker_log(...) ((void)0)
 #define screen_copy_log(...) ((void)0)
 #endif
+/* Setup thread, with screen_live.on clear: what the installer reports now. */
+static void screen_live_report(const JgrInstallResult *r,const char *unit)
+{
+    screen_live.unit=unit;screen_live.files=r->phase_current;screen_live.total=r->phase_total;
+    screen_live.copier=r->copier;screen_live.copied_files=r->copier_files;
+}
 static int screen_install_progress(const JgrInstallResult *r,void *user)
 {
     (void)user;
+    /* From here until this report is drawn the rows are the setup thread's. */
+    screen_live.on=0;
     setup_power_tick();
     screen_copy_log(r,0);
     screen_worker_log(r,0);
@@ -831,28 +1141,29 @@ static int screen_install_progress(const JgrInstallResult *r,void *user)
     if(converting && setup_beta1_upgrade)phase="Updating game assets";
     const char *label=(converting || r->phase==JGR_INSTALL_PHASE_SCAN ||
                       r->phase==JGR_INSTALL_PHASE_VERIFY)?screen_content_label(r->file):NULL;
-    screen_operation(phase,r->file,r->phase_current,r->phase_total,
-                     converting?(setup_beta1_upgrade?"files updated":"files prepared"):"files checked",label,
-                     converting);
+    screen_stage(r->phase<JGR_INSTALL_PHASE_CONVERT?0:converting?1:2);
+    const char *unit=converting?(setup_beta1_upgrade?"files updated":"files prepared"):"files checked";
+    if(converting)screen_live_report(r,unit);
+    screen_operation(phase,r->file,r->phase_current,r->phase_total,unit,label,converting);
+    screen_live.on=converting && r->phase_total;
     return 1;
 }
 static void screen_install_error(int status)
 {
     screen_error(jgr_install_error(status));
     if(status==JGR_INSTALL_DISC)return;
-    screen_band(150,193);
     if(status==JGR_INSTALL_SPACE) {
-        screen_text(160,"Free up space on your Memory Stick,");
-        screen_text(176,"then restart to continue setup.");
+        screen_advice(0,"Free up space on your Memory Stick,");
+        screen_advice(1,"then restart to continue setup.");
     } else if(status==JGR_INSTALL_PLAN || status==JGR_INSTALL_INCOMPLETE) {
-        screen_text(160,"Replace EBOOT.PBP with the latest build,");
-        screen_text(176,"then restart to continue setup.");
+        screen_advice(0,"Replace EBOOT.PBP with the latest build,");
+        screen_advice(1,"then restart to continue setup.");
     } else if(status==JGR_INSTALL_CHECKSUM) {
-        screen_text(160,"Check your disc image and Memory Stick,");
-        screen_text(176,"then restart to retry setup.");
+        screen_advice(0,"Check your disc image and Memory Stick,");
+        screen_advice(1,"then restart to retry setup.");
     } else {
-        screen_text(160,"Check your Memory Stick and restart.");
-        screen_text(176,"If setup fails again, share the setup log.");
+        screen_advice(0,"Check your Memory Stick and restart.");
+        screen_advice(1,"If setup fails again, share the setup log.");
     }
 }
 #endif
@@ -865,10 +1176,10 @@ void portable_assets_data_error(void)
     screen_background_load();
     screen_error("Generated game data is invalid");
     if(invalidate_failed){
-        screen_band(150,232);
-        screen_text(160,"Could not reset asset verification.");
-        screen_text(176,"Delete data/cache/assets.checked");
-        screen_text(200,"then restart to check and repair.");
+        screen_advice(0,"Could not reset asset verification.");
+        screen_advice(1,"Delete data/cache/assets.checked");
+        screen_advice(2,"then restart to check and repair.");
+        screen_advice(3,"");
     }
     screen_background_free();
 #else
@@ -913,9 +1224,8 @@ int portable_assets_bootstrap(void)
                             portable_bundle_error(bundle_status));fclose(log);}
             screen_background_load();
             screen_error("The application could not be prepared");
-            screen_band(150,193);
-            screen_text(160,"Replace EBOOT.PBP with the latest build,");
-            screen_text(176,"then restart to continue setup.");
+            screen_advice(0,"Replace EBOOT.PBP with the latest build,");
+            screen_advice(1,"then restart to continue setup.");
             screen_background_free();
 #endif
             return PORTABLE_ASSETS_IO;
@@ -926,15 +1236,15 @@ int portable_assets_bootstrap(void)
     }
 #ifdef __PSP__
     screen_background_load();
-    screen_begin();
+    screen_begin(INK_YELLOW);
     screen_started=sceKernelGetSystemTimeWide();screen_tick=screen_log_tick=0;screen_log_phase[0]=0;
     screen_active=1;
-    screen_text(96,"Checking your installed game data");
-    screen_text(112,"Setup time depends on the current step.");
-    screen_text(160,"Checking installed assets");
-    screen_bar(0);
-    screen_text(216,"0%");
-    screen_text(248,"Keep the Memory Stick inserted.");
+    screen_stage(0);
+    screen_heading("Checking your installed game data","Setup time depends on the current step.","");
+    screen_row(ROW_PHASE,"Checking installed assets",INK_CREAM);
+    screen_bar(0,1,INK_YELLOW);
+    screen_share("0%");
+    screen_row(ROW_STATUS,"Keep the Memory Stick inserted.",INK_AMBER);
     screen_asset_result=&result;
 #if JGR_DEVICE_SETUP
     JgrInstallPrefix checked;
@@ -953,9 +1263,8 @@ int portable_assets_bootstrap(void)
         setup_bundle_error(bundle_status);
         screen_log(portable_bundle_error(bundle_status),"EBOOT.PBP",0,0,1);
         screen_error("The application could not be prepared");
-        screen_band(150,193);
-        screen_text(160,"Replace EBOOT.PBP with the latest build,");
-        screen_text(176,"then restart to continue setup.");
+        screen_advice(0,"Replace EBOOT.PBP with the latest build,");
+        screen_advice(1,"then restart to continue setup.");
         screen_background_free();return PORTABLE_ASSETS_IO;
     }
     if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}
@@ -980,16 +1289,11 @@ int portable_assets_bootstrap(void)
             screen_background_free();return PORTABLE_ASSETS_IO;
         }
         char recipe[JGR_PORTABLE_PATH_MAX];JgrInstallResult installation;
-        screen_band(88,128);
         if(setup_beta1_upgrade){
-            screen_text(88,"Updating game data for Beta2");
-            screen_text(104,"Your existing files will be reused where possible.");
-            screen_text(120,"Your saved progress will be kept.");
+            screen_heading("Updating game data for Beta2","Your existing files will be reused where possible.",
+                           "Your saved progress will be kept.");
             screen_log("Beta1 to Beta2 upgrade",MANIFEST_NAME,0,0,1);
-        } else {
-            screen_text(96,"Preparing game data");
-            screen_text(112,"File progress is not a time estimate.");
-        }
+        } else screen_heading("Preparing game data","File progress is not a time estimate.","");
         int install_status=portable_bundle_path(PORTABLE_BUNDLE_RECIPE,recipe,sizeof recipe);
         if(!install_status){
 #if JGR_SETUP_ME
@@ -1000,6 +1304,8 @@ int portable_assets_bootstrap(void)
             screen_worker_log(NULL,1);
 #endif
             install_status=jgr_install_run_after_check(app_root,recipe,NULL,0,screen_install_progress,NULL,&installation,&checked);
+            /* However it ended, the rows are the setup thread's again. */
+            screen_live.on=0;
             screen_copy_log(&installation,1);
 #if JGR_SETUP_ME
             /* Installer has drained its CPU worker. The ME transport must
@@ -1017,12 +1323,18 @@ int portable_assets_bootstrap(void)
         }
         else {memset(&installation,0,sizeof installation);install_status=JGR_INSTALL_PLAN;}
         if(setup_exit_requested){screen_background_free();return PORTABLE_ASSETS_CANCELLED;}
+        /* Every run leaves its outcome in the log: a failure with what the
+         * card refused, and either way where the time went. */
+        char log_path[JGR_PORTABLE_PATH_MAX];
+        if(!app_path(log_path,"data/log/setup.log")){
+            FILE *log=fopen(log_path,"a");
+            if(log){
+                if(install_status<0)fprintf(log,"SETUP status=%d file=%s detail=%s\n",install_status,installation.file,installation.detail);
+                jgr_setup_report(log,install_status,&installation,screen_elapsed());fclose(log);
+            }
+        }
         if(install_status<0) {
             setup_install_error(install_status,&installation);
-            char log_path[JGR_PORTABLE_PATH_MAX];
-            if(!app_path(log_path,"data/log/setup.log")){
-                FILE *log=fopen(log_path,"a");if(log){fprintf(log,"SETUP status=%d file=%s detail=%s\n",install_status,installation.file,installation.detail);fclose(log);}
-            }
             screen_install_error(install_status);
             screen_background_free();return PORTABLE_ASSETS_IO;
         }
@@ -1039,10 +1351,11 @@ int portable_assets_bootstrap(void)
     }
     else {
         screen_log("Assets ready",NULL,result.files,result.files,1);
-        screen_band(150,232);
-        screen_text(160,"Assets ready");
-        screen_bar(100);
-        screen_text(216,"100%");
+        screen_stage(3);
+        screen_row(ROW_PHASE,"Assets ready",INK_GREEN);
+        screen_row(ROW_LABEL,"",INK_SOFT);screen_row(ROW_COUNT,"",INK_CREAM);
+        screen_bar(1,1,INK_GREEN);
+        screen_share("100%");
     }
     /* Setup pixels already reside in VRAM. Release the temporary 255KiB
        image on both success and failure, before any game loaders run. */

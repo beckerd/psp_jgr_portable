@@ -16,6 +16,7 @@
 #include "portable_setup_me.h"
 #endif
 #include "portable_scratch.h"
+#include "portable_setup_io.h"
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@
 #include <sys/stat.h>
 #ifdef __PSP__
 #include <pspkernel.h>
+#include <malloc.h>
 #else
 #include <sys/time.h>
 #endif
@@ -82,7 +84,14 @@ static int model_source_prepare(ModelSource *source,JgrScratchPool *scratch,JgrD
     size_t slack=JGR_DISC_SEQUENTIAL_CAPACITY-JGR_DISC_SEQUENTIAL_BYTES;
     size_t capacity=(size_t)file->size+slack;
     if(jgr_scratch_heap_available()<MODEL_SOURCE_HEADROOM+capacity)return 0;
-    int saved=errno;source->data=malloc(capacity);errno=saved;
+    /* Aligned, so that the image is read into it in whole blocks. */
+    int saved=errno;
+#ifdef __PSP__
+    source->data=memalign(64,capacity);
+#else
+    source->data=malloc(capacity);
+#endif
+    errno=saved;
     if(!source->data)return 0;
     for(uint32_t at=0;at<file->size;){
         unsigned n=file->size-at;if(n>JGR_DISC_SEQUENTIAL_BYTES)n=JGR_DISC_SEQUENTIAL_BYTES;
@@ -188,8 +197,9 @@ static void texture_cache_drop(unsigned i)
 }
 void jgr_models_cache_clear(void)
 {for(unsigned i=0;i<TEXTURE_CACHE_ENTRIES;i++)texture_cache_drop(i);texture_cache.clock=0;}
+static void scan_cache_end(void);
 void jgr_models_cache_end(void)
-{jgr_models_cache_clear();texture_disk_end();texture_cache.disc=NULL;jgr_indexed_cache_end();}
+{jgr_models_cache_clear();texture_disk_end();scan_cache_end();texture_cache.disc=NULL;jgr_indexed_cache_end();}
 void jgr_models_cache_begin(JgrDisc *disc)
 {jgr_models_cache_end();texture_cache.disc=disc;jgr_indexed_cache_begin();}
 static int texture_cache_evict(void)
@@ -275,9 +285,16 @@ static int texture_info(const char *path,struct stat *st)
     return lstat(path,st);
 #endif
 }
+/* The cache file is optional and costs one descriptor for the whole model
+ * phase. Leave it out where the device allows too few for the job itself:
+ * the recipe, disc, output, lighting companion, spill file and one path call. */
+#define TEXTURE_DISK_FILES 7
+static int texture_disk_barred;
 static void texture_disk_open(JgrDisc *disc,const char *directory)
 {
     if(texture_disk.attempted || texture_cache.disc!=disc)return;
+    JgrSetupIoState io;jgr_setup_io_state(&io);
+    if(texture_disk_barred || (io.limit && io.limit<TEXTURE_DISK_FILES)){texture_disk.attempted=1;return;}
     int saved=errno;struct stat st;texture_disk.attempted=1;
     int n=snprintf(texture_disk.path,sizeof texture_disk.path,"%s/%s",directory,JGR_MODEL_TEXTURE_CACHE_FILE);
     if(n<0 || (size_t)n>=sizeof texture_disk.path || texture_info(directory,&st) || !S_ISDIR(st.st_mode))goto fail;
@@ -287,7 +304,11 @@ static void texture_disk_open(JgrDisc *disc,const char *directory)
     if(jgr_scratch_heap_available()<TEXTURE_CACHE_HEADROOM+budget)goto fail;
     texture_disk.entries=calloc(DISK_TEXTURE_ENTRIES,sizeof *texture_disk.entries);
     texture_disk.slots=calloc(DISK_TEXTURE_SLOTS,sizeof *texture_disk.slots);
+#ifdef __PSP__
+    texture_disk.buffer=memalign(64,DISK_TEXTURE_BUFFER);
+#else
     texture_disk.buffer=malloc(DISK_TEXTURE_BUFFER);
+#endif
     if(!texture_disk.entries || !texture_disk.slots || !texture_disk.buffer)goto fail;
     texture_disk.file=fopen(texture_disk.path,"w+b");if(!texture_disk.file)goto fail;
     texture_disk.owned=1;
@@ -309,19 +330,35 @@ static int texture_same_encoding(const TextureKey *a,const TextureKey *b)
         a->source_height==b->source_height && a->width==b->width && a->height==b->height &&
         a->white==b->white && a->format==b->format && a->type==b->type;
 }
+/* The disc reader answers a request of this size or less with one read of
+ * the card; a caller that asks for a few KiB at a time pays a card read for
+ * every 16 KiB it walks through. Optional: the small buffer always works. */
+#define MODEL_READ_BYTES (112u*1024u)
+static unsigned char *model_read_buffer(unsigned wanted,unsigned char *small,unsigned small_bytes,unsigned *capacity)
+{
+    *capacity=small_bytes;
+    if(wanted<=small_bytes)return small;
+    if(wanted>MODEL_READ_BYTES)wanted=MODEL_READ_BYTES;
+    if(jgr_scratch_heap_available()<TEXTURE_CACHE_HEADROOM+wanted)return small;
+    int saved=errno;unsigned char *large=malloc(wanted);errno=saved;
+    if(!large)return small;
+    *capacity=wanted;return large;
+}
 /* The current payload is already in memory. Read only the candidate source
  * for exact collision rejection, with no retained copy of source pixels. */
 static int texture_same_payload(JgrDisc *disc,const TextureKey *a,const TextureKey *b,const unsigned char *raw)
 {
     if(a->source_offset==b->source_offset && a->payload_at==b->payload_at)return 1;
-    JgrDiscFile source={b->source_offset,b->source_size};unsigned char block[8192];
-    for(unsigned at=0;at<a->payload_size;) {
-        unsigned n=a->payload_size-at;if(n>sizeof block)n=sizeof block;
-        if(jgr_disc_read(disc,&source,b->payload_at+at,block,n))return -1;
-        if(memcmp(block,raw+at,n))return 0;
+    JgrDiscFile source={b->source_offset,b->source_size};unsigned char small[8192];unsigned capacity;int same=1;
+    unsigned char *block=model_read_buffer(a->payload_size,small,sizeof small,&capacity);
+    for(unsigned at=0;same>0 && at<a->payload_size;) {
+        unsigned n=a->payload_size-at;if(n>capacity)n=capacity;
+        if(jgr_disc_read(disc,&source,b->payload_at+at,block,n))same=-1;
+        else if(memcmp(block,raw+at,n))same=0;
         at+=n;
     }
-    return 1;
+    if(block!=small)free(block);
+    return same;
 }
 static unsigned char *texture_disk_find(JgrDisc *disc,const TextureKey *key,const unsigned char *raw,uint32_t crc,unsigned *flags)
 {
@@ -429,16 +466,61 @@ done:if(fseek(plan,saved,SEEK_SET))result=-1;return result;
 }
 int jgr_model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes)
 {return model_recipe_validate(plan,offset,bytes,NULL);}
+/* Where a bank's textures begin is a property of its bytes on the open disc,
+ * and one bank serves many model files, and every row of some. Keep each
+ * scan for as long as the model scope lasts: a later request copies the
+ * offsets instead of reading the whole bank again. Optional throughout: a
+ * full table, or one that could not be allocated, leaves the scan. */
+#define SCAN_CACHE_BANKS 160u
+#define SCAN_CACHE_OFFSETS 16384u
+typedef struct {uint64_t offset;uint32_t size,first,count;} ScannedBank;
+static struct {JgrDisc *disc;ScannedBank *banks;uint32_t *offsets;unsigned count,used;int attempted;} scan_cache;
+static void scan_cache_end(void)
+{free(scan_cache.banks);memset(&scan_cache,0,sizeof scan_cache);}
+static const ScannedBank *scan_cache_find(JgrDisc *disc,const JgrDiscFile *file)
+{
+    if(!scan_cache.banks || scan_cache.disc!=disc || texture_cache.disc!=disc)return NULL;
+    for(unsigned i=0;i<scan_cache.count;i++)
+        if(scan_cache.banks[i].offset==file->offset && scan_cache.banks[i].size==file->size)return scan_cache.banks+i;
+    return NULL;
+}
+static void scan_cache_store(JgrDisc *disc,const JgrDiscFile *file,const uint32_t *offsets,unsigned count)
+{
+    if(!disc || texture_cache.disc!=disc)return;
+    if(scan_cache.disc!=disc)scan_cache_end();
+    if(!scan_cache.banks){
+        size_t bytes=SCAN_CACHE_BANKS*sizeof *scan_cache.banks+SCAN_CACHE_OFFSETS*sizeof *scan_cache.offsets;
+        if(scan_cache.attempted || jgr_scratch_heap_available()<TEXTURE_CACHE_HEADROOM+bytes){scan_cache.attempted=1;return;}
+        int saved=errno;scan_cache.attempted=1;scan_cache.banks=malloc(bytes);errno=saved;
+        if(!scan_cache.banks)return;
+        scan_cache.offsets=(uint32_t *)(scan_cache.banks+SCAN_CACHE_BANKS);scan_cache.disc=disc;
+    }
+    if(scan_cache.count==SCAN_CACHE_BANKS || count>SCAN_CACHE_OFFSETS-scan_cache.used)return;
+    ScannedBank *bank=scan_cache.banks+scan_cache.count++;
+    bank->offset=file->offset;bank->size=file->size;bank->first=scan_cache.used;bank->count=count;
+    memcpy(scan_cache.offsets+scan_cache.used,offsets,count*sizeof *offsets);scan_cache.used+=count;
+}
 static int scan_textures(JgrDisc *disc,const JgrDiscFile *file,uint32_t **result,unsigned *count)
 {
-    unsigned char buffer[4096];uint32_t *offsets=malloc(MAX_TEXTURES*sizeof *offsets);unsigned n=0;uint32_t at=0;
+    unsigned char small[4096],*buffer=small;uint32_t *offsets=malloc(MAX_TEXTURES*sizeof *offsets);unsigned n=0,capacity=sizeof small;uint32_t at=0;
     if(!offsets)return -1;
-    while(at<file->size && file->size-at>=4){unsigned size=file->size-at;if(size>sizeof buffer)size=sizeof buffer;
+    const ScannedBank *known=scan_cache_find(disc,file);
+    if(known){
+        memcpy(offsets,scan_cache.offsets+known->first,known->count*sizeof *offsets);
+        *result=offsets;*count=known->count;return 0;
+    }
+    /* The positions tested do not depend on how the bank is cut into
+       requests: each one resumes at the first position the last left. */
+    buffer=model_read_buffer(file->size,small,sizeof small,&capacity);
+    while(at<file->size && file->size-at>=4){unsigned size=file->size-at;if(size>capacity)size=capacity;
         if(jgr_disc_read(disc,file,at,buffer,size))goto fail;
         unsigned i=0;while(i+4<=size){if(!memcmp(buffer+i,"GBIX",4)){if(n>=MAX_TEXTURES || at+i>file->size-8)goto fail;offsets[n++]=at+i;i+=8;}else i++;}
         at+=i;
-    }if(!n)goto fail;*result=offsets;*count=n;return 0;
-fail:free(offsets);return -1;
+    }if(!n)goto fail;
+    if(buffer!=small)free(buffer);
+    scan_cache_store(disc,file,offsets,n);
+    *result=offsets;*count=n;return 0;
+fail:if(buffer!=small)free(buffer);free(offsets);return -1;
 }
 static int source_read(JgrDisc *d,const JgrDiscFile *f,uint32_t base,uint32_t address,void *out,unsigned n)
 {if(address<base || address-base>f->size || n>f->size-(address-base))return -1;return jgr_disc_read(d,f,address-base,out,n);}
@@ -964,7 +1046,8 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
     }
     result=0;
 done:MODEL_STATISTICS(if(pack_started)model_statistics.pack_us+=model_clock()-part_started);
-    if(result)model_failure(errno);
+    /* Both setup threads share errno. A scratch failure kept its own. */
+    if(result)model_failure(scratch && scratch->failure?scratch->failure_error:errno);
     model_source_release(&source_view);
 #if JGR_SETUP_ME
     prepared_free(textures.prepared);
@@ -994,8 +1077,13 @@ int jgr_models_convert_checked(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
      * allocation failure. Each failed attempt has released its working set;
      * rewind the caller's private streams and retry once without any cache.
      * A partial first attempt writes only a prefix of the same final bank. */
-    if(result && model_failure_error==ENOMEM && (texture_cache.bytes || texture_disk.file || model_source_used) && initial>=0 && lighting_initial>=0) {
-        jgr_models_cache_clear();texture_disk_disable();texture_cache.disc=NULL;jgr_indexed_cache_end();
+    int memory=model_failure_error==ENOMEM && (texture_cache.bytes || texture_disk.file || model_source_used);
+    /* Likewise the cache file's descriptor: a job the device refused a file
+     * gets one more attempt without it, and later jobs do not reopen it. */
+    int descriptors=model_failure_error==EMFILE && texture_disk.file;
+    if(result && (memory || descriptors) && initial>=0 && lighting_initial>=0) {
+        if(descriptors)texture_disk_barred=1;
+        jgr_models_cache_clear();texture_disk_disable();scan_cache_end();texture_cache.disc=NULL;jgr_indexed_cache_end();
         clearerr(output);if(lighting_output)clearerr(lighting_output);
         if(fseek(output,initial,SEEK_SET) || (lighting_output && fseek(lighting_output,lighting_initial,SEEK_SET))){model_failure(errno);return -1;}
         int suppressed=model_source_suppressed;model_source_suppressed=1;

@@ -44,6 +44,7 @@ static void stage_failed(unsigned stage,unsigned step,unsigned section,FILE *sou
  if(output){stage_failure.output_error=ferror(output);stage_failure.output_offset=ftell(output);}
 #ifdef __PSP__
  stage_failure.heap_free=(unsigned)jgr_scratch_heap_available();
+ stage_failure.heap_largest=(unsigned)jgr_scratch_heap_largest();
  stage_failure.kernel_free=sceKernelTotalFreeMemSize();
  stage_failure.kernel_max_free=sceKernelMaxFreeMemSize();
 #endif
@@ -781,11 +782,21 @@ static int convert_stage(JgrDisc *disc,unsigned stage,const char *directory,FILE
  for(unsigned i=0;i<3;i++){s.low[i]=1e9;s.high[i]=-1e9;}
  snprintf(source,sizeof source,"decompile/afs/STAGE%u/000_st%udat.bin",stage,stage);
  if(jgr_disc_source(disc,source,&s.source)||jgr_disc_find(disc,"1ST_READ.BIN",&s.exe)||s.source.size>8*1024*1024||s.exe.size>4*1024*1024)goto done;
- s.code=malloc(s.exe.size);s.data=malloc(s.source.size);s.packs=calloc(128,sizeof *s.packs);s.lists=calloc(MAX_LIST,sizeof *s.lists);s.nodes=calloc(MAX_NODE,sizeof *s.nodes);s.used=calloc(MAX_TEX+1,1);s.remap=malloc((MAX_TEX+1)*2);s.tex=calloc(MAX_TEX+1,sizeof *s.tex);s.model=jgr_model_cache_create();
- if(!s.code||!s.data||!s.packs||!s.lists||!s.nodes||!s.used||!s.remap||!s.tex||!s.model){
-  errno=ENOMEM;
-  stage_failed(stage,JGR_STAGE_FAILURE_WORK_MEMORY,0,NULL,NULL);
-  goto done;
+ /* Both images are needed whole, a few megabytes each, while streams of
+  * the calling step stay open. What those hold only to save card calls
+  * goes back to the heap first, so that it cannot sit between the two. If
+  * they still do not fit, the streams wait on the card instead. */
+ jgr_scratch_settle();
+ for(unsigned attempt=0;;attempt++){
+  s.code=malloc(s.exe.size);s.data=malloc(s.source.size);s.packs=calloc(128,sizeof *s.packs);s.lists=calloc(MAX_LIST,sizeof *s.lists);s.nodes=calloc(MAX_NODE,sizeof *s.nodes);s.used=calloc(MAX_TEX+1,1);s.remap=malloc((MAX_TEX+1)*2);s.tex=calloc(MAX_TEX+1,sizeof *s.tex);s.model=jgr_model_cache_create();
+  if(s.code&&s.data&&s.packs&&s.lists&&s.nodes&&s.used&&s.remap&&s.tex&&s.model)break;
+  jgr_model_cache_free(s.model);free(s.code);free(s.data);free(s.packs);free(s.lists);free(s.nodes);free(s.used);free(s.remap);free(s.tex);
+  s.model=NULL;s.code=s.data=NULL;s.packs=NULL;s.lists=NULL;s.nodes=NULL;s.used=NULL;s.remap=NULL;s.tex=NULL;
+  if(attempt || !jgr_scratch_relieve()){
+   errno=ENOMEM;
+   stage_failed(stage,JGR_STAGE_FAILURE_WORK_MEMORY,0,NULL,NULL);
+   goto done;
+  }
  }
  memset(s.remap,255,(MAX_TEX+1)*2);
  if(jgr_disc_read(disc,&s.exe,0,s.code,s.exe.size)||jgr_disc_read(disc,&s.source,0,s.data,s.source.size)||textures(&s))goto done;

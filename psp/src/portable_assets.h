@@ -65,6 +65,43 @@ const char *portable_assets_error(int status);
 int portable_assets_resolve(char out[JGR_PORTABLE_PATH_MAX],const char *name,
                             int writing);
 
+/* The Memory Stick driver walks a folder entry by entry for every file it is
+ * asked to open or create there, and the game has 1,600 prepared files with
+ * no folder of their own. An installation spreads those over numbered
+ * sub-folders of `data/assets`, chosen by name: `data/assets/1b/font.bin`.
+ * Names that carry a folder (adx/..., grf/...) and the manifest stay where
+ * they are. This is asset layout 3: an installation of an earlier layout has
+ * another manifest and is prepared again, not read.
+ * A computer keeps prepared files in one plain folder, which is what the
+ * tools and tests there read and write: JGR_ASSET_BUCKETED is 0 in such a
+ * build, and the names below data/assets are the asset names themselves. */
+#ifndef JGR_ASSET_BUCKETED
+#if defined(__PSP__) || defined(__EMSCRIPTEN__)
+#define JGR_ASSET_BUCKETED 1
+#else
+#define JGR_ASSET_BUCKETED 0
+#endif
+#endif
+#define JGR_ASSET_BUCKETS 32u
+static inline unsigned jgr_asset_bucket(const char *name)
+{
+    unsigned hash=2166136261u;
+    for(;*name;name++)hash=((hash^(unsigned char)*name)*16777619u)&0xffffffffu;
+    return (hash^(hash>>16))&(JGR_ASSET_BUCKETS-1u);
+}
+/* "1b/" for a name kept in a sub-folder; nothing for one with a folder of
+ * its own (adx/..., grf/...), or where prepared files share one plain
+ * folder. Returns the length written. */
+static inline unsigned jgr_asset_bucket_prefix(char out[4],const char *name)
+{
+    out[0]=0;
+    if(!JGR_ASSET_BUCKETED)return 0;
+    for(const char *p=name;*p;p++)if(*p=='/')return 0;
+    unsigned bucket=jgr_asset_bucket(name);
+    out[0]="0123456789abcdef"[bucket>>4];out[1]="0123456789abcdef"[bucket&15u];out[2]='/';out[3]=0;
+    return 3;
+}
+
 #if JGR_PORTABLE_ASSETS
 /* Include real declarations before function-like macros; `struct stat` is not
    rewritten. This header is force-included only for the portable target. */

@@ -18,10 +18,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef __PSP__
+#include <malloc.h>
+#endif
 
 #define DISC_CACHE_WAYS 8u
 #define DISC_CACHE_SECTORS 8u
 #define DISC_CACHE_BYTES (DISC_CACHE_SECTORS*2352u)
+/* The Memory Stick is read in whole 512-byte blocks into 64-byte aligned
+ * memory: see read_blocks. A way's storage and the bulk buffer have room for
+ * the blocks that a request begins and ends in. */
+#define DISC_BLOCK 512u
+#define DISC_WAY_BYTES (DISC_CACHE_BYTES+2u*DISC_BLOCK)
+#define DISC_BULK_BYTES (DISC_CACHE_WAYS*DISC_CACHE_BYTES+2u*DISC_BLOCK)
 #define DISC_PATH_BYTES 1024u
 #define DISC_DIRECTORY_MAX (16u * 1024u * 1024u)
 #define DISC_DIRECTORY_DEPTH 32u
@@ -45,7 +54,7 @@ typedef struct {
 struct JgrDisc {
     FILE *stream;
     JgrDiscView *view;
-    uint64_t stream_position;
+    uint64_t stream_position,track_bytes,kept_stop;
     uint32_t lba, sectors, sector_size, track_offset;
     uint32_t cached_first[DISC_CACHE_WAYS],cached_count[DISC_CACHE_WAYS],age[DISC_CACHE_WAYS],clock;
     JgrDiscFile root;
@@ -60,8 +69,26 @@ struct JgrDisc {
     JgrDiscViewStats view_stats;
 #endif
     char error[192];
-    unsigned char cache[DISC_CACHE_WAYS][DISC_CACHE_BYTES];
+    /* Sector pages. page[k] is where way k's first sector lies: in the way's
+     * own storage, or in the bulk buffer after a read that filled several
+     * ways at once. Both are allocated when first read into. */
+    unsigned char *ways,*bulk,*page[DISC_CACHE_WAYS];
+    void *ways_memory,*bulk_memory;
+    int bulk_refused;
+    /* The last whole block of the previous read, which ended at kept_stop. */
+    unsigned char kept[DISC_BLOCK];
 };
+/* 64-byte aligned memory; *memory is what free() takes back. */
+static unsigned char *block_memory(size_t bytes,void **memory)
+{
+#ifdef __PSP__
+    *memory=memalign(64,bytes);
+    return *memory;
+#else
+    *memory=malloc(bytes+63u);
+    return *memory?(unsigned char *)(((uintptr_t)*memory+63u)&~(uintptr_t)63u):NULL;
+#endif
+}
 
 static uint32_t le32(const unsigned char *p)
 {return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;}
@@ -171,7 +198,8 @@ int jgr_disc_clone(JgrDisc **out,const JgrDisc *source,char *error,size_t error_
     copy->lba=source->lba;copy->sectors=source->sectors;
     copy->sector_size=source->sector_size;copy->track_offset=source->track_offset;
     copy->root=source->root;copy->track_identity=source->track_identity;strcpy(copy->track_path,source->track_path);
-    copy->stream_position=UINT64_MAX;*out=copy;return 0;
+    copy->track_bytes=source->track_bytes;
+    copy->stream_position=copy->kept_stop=UINT64_MAX;*out=copy;return 0;
 bad:
     if(error && error_size)snprintf(error,error_size,"%s",why);
     jgr_disc_close(copy);return -1;
@@ -182,6 +210,7 @@ void jgr_disc_close(JgrDisc *d)
         while(d->view){JgrDiscView *v=d->view;d->view=v->previous;memset(v,0,sizeof *v);}
         for(unsigned i=0;i<DISC_AFS_CACHE_WAYS;i++)free(d->archives[i].rows);
         if(d->stream)fclose(d->stream);
+        free(d->ways_memory);free(d->bulk_memory);
         free(d);
     }
 }
@@ -233,7 +262,8 @@ static int equal_name(const char *a,const char *b)
 static int read_stream(JgrDisc *d,uint64_t physical,void *out,size_t size)
 {
 #ifdef JGR_DISC_TESTING
-    d->read_stats.physical_reads++;d->read_stats.physical_bytes+=size;
+    d->read_stats.device_reads++;d->read_stats.device_bytes+=size;
+    if(physical%DISC_BLOCK || size%DISC_BLOCK || (uintptr_t)out%64u)d->read_stats.unaligned_reads++;
 #endif
     if(physical>INT32_MAX ||
        (physical!=d->stream_position && fseek(d->stream,(long)physical,SEEK_SET)) ||
@@ -244,10 +274,44 @@ static int read_stream(JgrDisc *d,uint64_t physical,void *out,size_t size)
     d->stream_position=physical+size;
     return 0;
 }
-static int read_physical(JgrDisc *d,uint32_t first,uint32_t count,void *out)
+/* What a caller asked of the track, whatever is read to supply it. */
+static void count_request(JgrDisc *d,size_t size)
 {
-    return read_stream(d,(uint64_t)d->track_offset+(uint64_t)first*d->sector_size,
-                       out,(size_t)count*d->sector_size);
+#ifdef JGR_DISC_TESTING
+    d->read_stats.physical_reads++;d->read_stats.physical_bytes+=size;
+#else
+    (void)d;(void)size;
+#endif
+}
+/* A raw sector is 2352 bytes, so nothing this reader asks for begins or ends
+ * on one of the Memory Stick's 512-byte blocks, and the PSP then reads at
+ * less than half its speed. Read the whole blocks around the request and say
+ * where the request begins in them. `space` holds `capacity` bytes; without
+ * 64-byte alignment or the room, the request is read as it stands, to the
+ * start of `space`. The block that a request shares with the end of the one
+ * before it is kept, so that consecutive requests still read the track front
+ * to back without a seek. The track never changes while it is open.
+ * Returns where the request's first byte lies, or NULL. */
+static unsigned char *read_blocks(JgrDisc *d,uint64_t physical,size_t size,unsigned char *space,size_t capacity)
+{
+    unsigned head=(unsigned)(physical%DISC_BLOCK);
+    uint64_t start=physical-head,stop=physical+size;
+    count_request(d,size);
+    if(stop%DISC_BLOCK)stop+=DISC_BLOCK-stop%DISC_BLOCK;
+    if(stop>d->track_bytes)stop=d->track_bytes;
+    if(!size || (uintptr_t)space%64u || stop<physical+size || stop-start>capacity)
+        return read_stream(d,physical,space,size)?NULL:space;
+    size_t total=(size_t)(stop-start),have=0;
+    if(total>=DISC_BLOCK && d->kept_stop==start+DISC_BLOCK){memcpy(space,d->kept,DISC_BLOCK);have=DISC_BLOCK;}
+    if(total>have && read_stream(d,start+have,space+have,total-have))return NULL;
+    if(total>=DISC_BLOCK && !(stop%DISC_BLOCK)){memcpy(d->kept,space+total-DISC_BLOCK,DISC_BLOCK);d->kept_stop=stop;}
+    else d->kept_stop=UINT64_MAX;
+    return space+head;
+}
+static unsigned char *read_physical(JgrDisc *d,uint32_t first,uint32_t count,unsigned char *space,size_t capacity)
+{
+    return read_blocks(d,(uint64_t)d->track_offset+(uint64_t)first*d->sector_size,
+                       (size_t)count*d->sector_size,space,capacity);
 }
 static int raw_sector_valid(JgrDisc *d,const unsigned char *raw)
 {
@@ -276,24 +340,38 @@ static int read_logical(JgrDisc *d,uint64_t offset,void *destination,size_t size
         if(slot==DISC_CACHE_WAYS) {
             uint32_t first=sector&~(DISC_CACHE_SECTORS-1u);
             uint32_t count=DISC_CACHE_SECTORS;
-            if(size>=DISC_CACHE_SECTORS*2048u) {
+            unsigned char *data;
+            int bulk=size>=DISC_CACHE_SECTORS*2048u;
+            if(!d->ways && !(d->ways=block_memory((size_t)DISC_CACHE_WAYS*DISC_WAY_BYTES,&d->ways_memory)))
+                return fail(d,"Not enough memory for disc reader");
+            /* Without the bulk buffer the same bytes arrive a way at a time. */
+            if(bulk && !d->bulk && !d->bulk_refused && !(d->bulk=block_memory(DISC_BULK_BYTES,&d->bulk_memory)))
+                d->bulk_refused=1;
+            if(bulk && d->bulk) {
                 /* Bulk copies fill adjacent cache ways in one Memory Stick
-                 * read, using the same bounded storage as random geometry
-                 * reads. Every consumed raw sector is still checked below.
-                 * Cooked sectors are moved to each way's fixed raw stride. */
+                 * read, into a buffer of the same bound as the ways' own
+                 * storage. Every consumed raw sector is still checked below. */
                 uint64_t needed=((offset-(uint64_t)first*2048)+size+2047)/2048;
                 count=needed>DISC_CACHE_WAYS*DISC_CACHE_SECTORS ?
                     DISC_CACHE_WAYS*DISC_CACHE_SECTORS:(uint32_t)needed;
                 count=(count+DISC_CACHE_SECTORS-1u)&~(DISC_CACHE_SECTORS-1u);
                 if(count>d->sectors-first)count=d->sectors-first;
                 unsigned ways=(count+DISC_CACHE_SECTORS-1u)/DISC_CACHE_SECTORS;
+                /* A way this read does not fill keeps its page: one that an
+                 * earlier bulk read left in the buffer moves to its own
+                 * storage before the buffer is read into again. */
+                for(unsigned k=ways;k<DISC_CACHE_WAYS;k++)
+                    if(d->cached_count[k] && d->page[k]>=d->bulk && d->page[k]<d->bulk+DISC_BULK_BYTES) {
+                        unsigned char *own=d->ways+(size_t)k*DISC_WAY_BYTES;
+                        memcpy(own,d->page[k],(size_t)d->cached_count[k]*d->sector_size);d->page[k]=own;
+                    }
                 for(unsigned k=0;k<ways;k++)d->cached_count[k]=0;
-                if(read_physical(d,first,count,d->cache))return -1;
+                data=read_physical(d,first,count,d->bulk,DISC_BULK_BYTES);
+                if(!data)return -1;
                 for(unsigned k=ways;k--;) {
                     unsigned start=k*DISC_CACHE_SECTORS,available=count-start;
                     if(available>DISC_CACHE_SECTORS)available=DISC_CACHE_SECTORS;
-                    if(d->sector_size!=2352)
-                        memmove(d->cache[k],(unsigned char *)d->cache+start*d->sector_size,available*d->sector_size);
+                    d->page[k]=data+(size_t)start*d->sector_size;
                     d->cached_first[k]=first+start;d->cached_count[k]=available;touch_cache(d,k);
                 }
                 slot=0;
@@ -301,12 +379,13 @@ static int read_logical(JgrDisc *d,uint64_t offset,void *destination,size_t size
                 slot=0;for(unsigned k=1;k<DISC_CACHE_WAYS;k++)if(d->age[k]<d->age[slot])slot=k;
                 if(count>d->sectors-first)count=d->sectors-first;
                 d->cached_count[slot]=0;
-                if(read_physical(d,first,count,d->cache[slot]))return -1;
-                d->cached_first[slot]=first;d->cached_count[slot]=count;
+                data=read_physical(d,first,count,d->ways+(size_t)slot*DISC_WAY_BYTES,DISC_WAY_BYTES);
+                if(!data)return -1;
+                d->page[slot]=data;d->cached_first[slot]=first;d->cached_count[slot]=count;
             }
         }
         touch_cache(d,slot);
-        raw=d->cache[slot]+(sector-d->cached_first[slot])*d->sector_size;
+        raw=d->page[slot]+(sector-d->cached_first[slot])*d->sector_size;
         if(d->sector_size==2352) {
             if(raw_sector_valid(d,raw))return -1;
             raw+=16;
@@ -363,6 +442,7 @@ int jgr_disc_read_sequential(JgrDisc *d,const JgrDiscFile *file,uint32_t offset,
 #ifdef JGR_DISC_TESTING
         d->read_stats.sequential_reads++;
 #endif
+        count_request(d,size);
         return read_stream(d,(uint64_t)d->track_offset+absolute,buffer,size);
     }
     uint32_t first=(uint32_t)(absolute/2048),within=(uint32_t)(absolute%2048);
@@ -372,8 +452,10 @@ int jgr_disc_read_sequential(JgrDisc *d,const JgrDiscFile *file,uint32_t offset,
 #ifdef JGR_DISC_TESTING
     d->read_stats.sequential_reads++;
 #endif
-    if(read_physical(d,first,count,buffer))return -1;
-    unsigned char *raw=(unsigned char *)buffer,*out=raw;
+    /* With room for them in an aligned workspace, the whole blocks around
+     * the sectors are read and the sectors begin a little way into it. */
+    unsigned char *raw=read_physical(d,first,count,(unsigned char *)buffer,capacity),*out=(unsigned char *)buffer;
+    if(!raw)return -1;
     /* Validate before compaction can overwrite headers from earlier sectors.
      * Only sectors contributing requested payload bytes are read/validated. */
     for(uint32_t i=0;i<count;i++)if(raw_sector_valid(d,raw+(size_t)i*2352))return -1;
@@ -675,6 +757,7 @@ static int open_disc(JgrDisc **out,const char *gdi,char *error,size_t error_size
     if(!out || !gdi || strlen(gdi)>=sizeof base){if(error && error_size)snprintf(error,error_size,"Invalid GDI path");return -1;}
     d=(JgrDisc *)calloc(1,sizeof *d);
     if(!d){if(error && error_size)snprintf(error,error_size,"Not enough memory for disc reader");return -1;}
+    d->kept_stop=UINT64_MAX;
     strcpy(base,gdi);{char *end=strrchr(base,'/');if(end)end[1]=0;else base[0]=0;}
     input=fopen(gdi,"rb");if(!input){fail(d,"Cannot open GDI");goto done;}
     if(line(input,buffer,sizeof buffer)!=1){fail(d,"Missing GDI track count");goto done;}
@@ -699,6 +782,7 @@ static int open_disc(JgrDisc **out,const char *gdi,char *error,size_t error_size
         if(kind==4 && lba>=45000) {
             chosen++;strcpy(selected,path);d->lba=lba;d->sector_size=sector;
             d->track_offset=offset;d->sectors=(uint32_t)((st.st_size-offset)/sector);
+            d->track_bytes=(uint64_t)st.st_size;
         }
     }
     if(line(input,buffer,sizeof buffer)!=0 || chosen!=1){fail(d,"Expected one high-density track and exact track count");goto done;}
@@ -706,7 +790,7 @@ static int open_disc(JgrDisc **out,const char *gdi,char *error,size_t error_size
     d->stream=fopen(selected,"rb");if(!d->stream){fail(d,"Cannot open data track");goto done;}
     strcpy(d->track_path,selected);
     if(fstat(fileno(d->stream),&d->track_identity)){fail(d,"Cannot identify opened data track");goto done;}
-    /* The reader already batches physical sectors in its own 147 KiB cache.
+    /* The reader already batches physical sectors in its own pages.
      * Avoid newlib's small buffer and read-ahead seeks on the Memory Stick. */
     (void)setvbuf(d->stream,NULL,_IONBF,0);
     if(read_logical(d,0,boot,sizeof boot) || read_logical(d,16*2048,pvd,sizeof pvd))goto done;

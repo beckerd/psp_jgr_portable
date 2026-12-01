@@ -36,6 +36,28 @@ typedef struct {
 } JgrInstallWorkGroup;
 typedef struct {JgrInstallWorkGroup city,replay;} JgrInstallWorkStats;
 void jgr_install_work_stats(JgrInstallWorkStats *);
+/* The same counters for one recipe operation, and the wall time of each
+ * installer phase. Collected in device setup builds for the setup log. */
+#define JGR_INSTALL_OPERATIONS 97u
+int jgr_install_operation_stats(unsigned operation,JgrInstallWorkGroup *);
+/* File calls made while an operation's conversions ran: their time, count
+ * and bytes, with bytes read from the disc image apart. Audio copied beside
+ * a conversion by the worker thread is charged to that conversion. */
+typedef struct {uint64_t microseconds,read_bytes,write_bytes,source_bytes;uint32_t calls;} JgrInstallWorkIo;
+int jgr_install_operation_io(unsigned operation,JgrInstallWorkIo *);
+void jgr_install_phase_stats(uint64_t microseconds[JGR_INSTALL_PHASE_DONE+1]);
+/* Visibility files (operation 62): processor time preparing a city, ranking
+ * it and waiting for the Media Engine, how many were ranked by the slower
+ * scan for want of memory, and what became of the rankings lent to the
+ * worker. stopped names why lending ended: 1 an earlier run ended while the
+ * worker ranked, 2 it did not finish or left its workspace changed, 3 it did
+ * not confirm stopping, 4 the processor had to wait too long for it, 5 its
+ * rows were wrong. */
+typedef struct {
+    uint64_t prepare_us,rank_us,wait_us;
+    unsigned files,scanned,lent,accepted,rejected,ahead;
+    int stopped;
+} JgrInstallVisibilityStats;
 typedef struct {
     int status;
     unsigned total,available,written,reused,missing;
@@ -46,6 +68,13 @@ typedef struct {
     unsigned phase,phase_current,phase_total;
     JgrInstallCopyStats copy;
     JgrInstallPipelineStats pipeline;
+    JgrInstallVisibilityStats visibility;
+    /* While the audio copier runs, `copier` is its own count of the files it
+     * has finished (jgr_copy_worker_live), of which `written` already holds
+     * copier_files: a display on another thread can count the others before
+     * the installer does. NULL when no copier runs. */
+    const volatile unsigned *copier;
+    unsigned copier_files;
 } JgrInstallResult;
 /* Return nonzero to continue. Callback runs between bounded chunks. */
 typedef int (*JgrInstallProgress)(const JgrInstallResult *,void *);

@@ -1,5 +1,6 @@
 /* Restore the lower VQ images from the supported disc into each existing
    PSP base palette. All work is done once during asset preparation. */
+#include "portable_assets.h"
 #undef fopen /* installer passes the complete path to the verified bank */
 #define GRIND_SOURCE_CONVERTER
 #include "grind_source_mips.h"
@@ -29,8 +30,9 @@ static const GrindMipSource grind_mip_sources[GRIND_SOURCE_MIP_COUNT]={
 
 static int grind_mip_palette(const GrindMipSource *s,const char *assets,IndexedArtPalette *map)
 {
-    char path[1024];
-    if(snprintf(path,sizeof path,"%s/%s",assets,s->bank)>=(int)sizeof path)return -1;
+    char path[1024],bucket[4];
+    jgr_asset_bucket_prefix(bucket,s->bank);
+    if(snprintf(path,sizeof path,"%s/%s%s",assets,bucket,s->bank)>=(int)sizeof path)return -1;
     FILE *file=fopen(path,"rb");
     if(!file)return -1;
     int result=-1;

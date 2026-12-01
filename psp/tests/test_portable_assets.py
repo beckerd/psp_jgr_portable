@@ -2,6 +2,7 @@
 import ctypes as C
 import os
 from pathlib import Path
+import re
 import subprocess
 import struct
 import tempfile
@@ -9,13 +10,33 @@ import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def wordmark():
+    """The heading's lettering as the source spells it: where it sits, and
+    one character for each pixel."""
+    text=(ROOT/'psp/src/portable_assets.c').read_text()
+    place={name:int(value) for name,value in re.findall(r'\b(LOGO_(?:LEFT|TOP|WIDTH|HEIGHT))=(\d+)',text)}
+    body=text.split('screen_wordmark_rows[LOGO_HEIGHT][LOGO_WIDTH+1]={',1)[1].split('};',1)[0]
+    return place,re.findall(r'"([^"]*)"',body)
 DATA = {'font.bin': b'F' * 8193, 'grf/s00.bin': b'G' * 177, 'music1.adx': b'M' * 513}
 SILENT_COUNTERS = ('asset_stats', 'asset_opens', 'manifest_opens', 'background_opens',
                    'file_writes', 'directory_writes', 'debug_calls', 'background_alloc_calls')
 
 
+def installed(name, root=''):
+    """Where an installation keeps an asset: the folder its name carries, or
+    else the sub-folder of data/assets its name selects (JGR_ASSET_BUCKETED)."""
+    if '/' in name:
+        return Path(root) / 'data/assets' / name
+    value = 2166136261
+    for byte in name.encode():
+        value = ((value ^ byte) * 16777619) & 0xffffffff
+    return Path(root) / 'data/assets' / ('%02x' % ((value ^ (value >> 16)) & 31)) / name
+
+
 def manifest(data=DATA):
-    rows = ['JGR_ASSETS 1', 'layout 2', f'count {len(data)}']
+    rows = ['JGR_ASSETS 1', 'layout 3', f'count {len(data)}']
     rows += [f'{len(value)} {zlib.crc32(value):08x} {name}' for name, value in sorted(data.items())]
     return ('\n'.join(rows) + '\n').encode('ascii')
 
@@ -34,7 +55,7 @@ class PortableAssets(unittest.TestCase):
         cls.build = tempfile.TemporaryDirectory(prefix='jgr-portable-build-')
         build = Path(cls.build.name)
         identity = build / 'identity.h'
-        identity.write_text(f'#define JGR_ASSET_LAYOUT_VERSION 2u\n'
+        identity.write_text(f'#define JGR_ASSET_LAYOUT_VERSION 3u\n'
                             f'#define JGR_ASSET_MANIFEST_CRC32 0x{zlib.crc32(manifest()):08x}u\n'
                             f'#define JGR_ASSET_FILE_COUNT {len(DATA)}u\n'
                             '#include <stddef.h>\n'
@@ -142,7 +163,7 @@ class PortableAssets(unittest.TestCase):
         self.assertEqual(self.background_live.value,0)
         os.chdir(self.directory.name)
         for name, data in DATA.items():
-            path = Path('data/assets') / name
+            path = installed(name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         Path('data/assets/assets-manifest.txt').write_bytes(manifest())
@@ -182,6 +203,26 @@ class PortableAssets(unittest.TestCase):
         self.assertEqual((result.status, result.full_verification, result.cache_written), (0, 0, 0))
         self.assertEqual((self.asset_stats.value,self.asset_opens.value),(0,0))
         self.assertEqual(before, {p: p.stat().st_mtime_ns for p in before})
+
+    def test_assets_are_read_from_their_sub_folders_and_nowhere_else(self):
+        # A name with a folder of its own stays in it, the manifest stays in
+        # data/assets, and every other file lies in the sub-folder its name
+        # selects.
+        self.assertEqual(installed('grf/s00.bin'), Path('data/assets/grf/s00.bin'))
+        self.assertEqual(sorted(p.name for p in Path('data/assets').iterdir() if p.is_file()), ['assets-manifest.txt'])
+        self.assertEqual(self.init().status, 0)
+        for name in DATA:
+            resolved = C.create_string_buffer(768)
+            self.assertEqual(self.lib.portable_assets_resolve(resolved, name.encode(), 0), 0)
+            self.assertEqual(resolved.value, str(Path.cwd() / installed(name)).encode())
+            self.assertEqual(self.lib.portable_test_read(name.encode()), DATA[name][0])
+        # A file that an earlier asset layout kept in data/assets itself is
+        # not this installation's: the check reports its asset missing.
+        Path('data/cache/assets.checked').unlink()
+        installed('music1.adx').rename(Path('data/assets/music1.adx'))
+        result = self.init()
+        self.assertEqual((result.status, result.file), (-5, b'music1.adx'))
+        self.assertFalse(Path('data/cache/assets.checked').exists())
 
     def test_bootstrap_trusts_completed_install_without_payload_io(self):
         self.assertEqual(self.init().status,0)
@@ -313,34 +354,90 @@ void jgr_models_stats(JgrModelsStats *out){memset(out,0,sizeof *out);out->jobs=7
 void jgr_stage_stats(JgrStageStats *s){memset(s,0,sizeof *s);s->jobs=2;s->completed=1;s->geometry_us=2345;}
 void jgr_replay_stats(JgrReplayStats *s){memset(s,0,sizeof *s);s->jobs=3;s->outputs=4;s->reused_outputs=1;s->generation_us=3456;strcpy(s->output,"demo.bin");}
 void jgr_install_work_stats(JgrInstallWorkStats *s){memset(s,0,sizeof *s);s->city.verify_us=4567;s->replay.publish_us=5678;}
+void jgr_setup_report(FILE *log,int status,const JgrInstallResult *r,unsigned seconds)
+{(void)log;(void)status;(void)r;(void)seconds;}
 #include "portable_bundle.h"
 #include <string.h>
 extern unsigned portable_test_screen[];
 extern unsigned char msx[];
-int heartbeat_inside,heartbeat_outside,screen_checks,screen_failures;
+int heartbeat_inside,heartbeat_outside,screen_checks,screen_failures,live_checks,live_failures;
+static void expect_live(int holds){live_checks++;if(!holds)live_failures++;}
 int failure_case,upgrade_case;
 int portable_test_upgrade_identity(unsigned crc){return setup_is_beta1_upgrade(crc);}
-static void test_font(void)
-{memset(msx,0,256*8);for(unsigned ch=1;ch<256;ch++)if(ch!=32)msx[ch*8]=(unsigned char)ch;}
-static void expect_line(unsigned y,const char *text)
-{unsigned pixels[480];for(unsigned x=0;x<480;x++)pixels[x]=0xff101010u;
- unsigned left=(480-8*(unsigned)strlen(text))/2;
- for(unsigned i=0;text[i];i++)for(unsigned bit=0;bit<8;bit++)
-   if(text[i]!=32 && ((unsigned char)text[i]&(0x80u>>bit)))pixels[left+i*8+bit]=0xffffffffu;
+/* Setup text advances six pixels, so the fixture font spells each character
+   code over two glyph rows: its upper six bits, then its lower two. A line
+   repaints only the characters that changed, so the font is in place before
+   the first screen is drawn. */
+void test_font(void)
+{memset(msx,0,256*8);for(unsigned ch=1;ch<256;ch++)if(ch!=32){
+   msx[ch*8]=(unsigned char)(ch&0xfcu);msx[ch*8+1]=(unsigned char)((ch&3u)<<6);}}
+enum {CREAM=0xffbdecf5u,SOFT=0xffeab4c8u,DIM=0xffd07a9au,YELLOW=0xff0ddfecu,HOT=0xff0c69f6u,
+      FIELD=0xff9a2560u,BAND=0xffa82b6au,SHADOW=0xff340f20u,FILL=0xff240b16u,EDGE=0xffbf3d7du,
+      TITLE_Y=88,NOTE_Y=100,NOTE2_Y=112,PHASE_Y=132,LABEL_Y=156,BAR_Y=180,COUNT_Y=204,RULE_Y=232};
+static unsigned expected[4][480];
+/* One scanline without text: the banded field, the panel's edges and fill,
+   and the shadow the panel throws to its right. */
+static void expect_blank(unsigned *line,unsigned y)
+{for(unsigned x=0;x<480;x++)
+   line[x]=x>=16 && x<464?(x==16 || x==463?EDGE:FILL):
+           x>=464 && x<468 && y>=56 && y<264?SHADOW:((3*x+y)>>7)&1?BAND:FIELD;}
+/* Whole scanlines: open backdrop, the panel's edges and fill, then the text. */
+static void expect_text(unsigned x,const char *text,unsigned scale,unsigned color)
+{for(unsigned i=0;text && text[i];i++)for(unsigned row=0;row<2;row++){
+   unsigned bits=text[i]==32?0:row?((unsigned char)text[i]&3u)<<6:(unsigned char)text[i]&0xfcu;
+   for(unsigned col=0;col<6;col++)if(bits&(0x80u>>col))
+     for(unsigned sy=0;sy<scale;sy++)for(unsigned sx=0;sx<scale;sx++)
+       expected[row*scale+sy][x+(i*6+col)*scale+sx]=color;}}
+static void expect_lines(unsigned y,unsigned scale,const char *left,unsigned left_color,
+                         const char *right,unsigned right_color)
+{for(unsigned r=0;r<4;r++)expect_blank(expected[r],y+r);
+ expect_text(32,left,scale,left_color);
+ if(right)expect_text(448-6*(unsigned)strlen(right),right,1,right_color);
  screen_checks++;
- if(memcmp(pixels,portable_test_screen+(y+1)*512,sizeof pixels))screen_failures++;}
+ for(unsigned r=0;r<2*scale;r++)
+   if(memcmp(expected[r],portable_test_screen+(y+r+1)*512,sizeof expected[r])){screen_failures++;break;}}
+static void expect_line(unsigned y,const char *text,unsigned color)
+{expect_lines(y,1,text,color,NULL,0);}
+static void expect_phase(const char *text)
+{expect_lines(PHASE_Y,2,text,CREAM,NULL,0);}
+/* The count and its share stand on one line, left and right of the bar. */
+static void expect_count(const char *count,const char *share)
+{expect_lines(COUNT_Y,1,count,CREAM,share,SOFT);}
+/* The bar is of files: `files` of `total` along its 416 pixels, on every
+   one of its sixteen lines; what is not filled is the track. */
+static void expect_bar(unsigned files,unsigned total)
+{unsigned fill=files*416u/total;
+ screen_checks++;
+ for(unsigned y=BAR_Y;y<BAR_Y+16;y++)for(unsigned x=0;x<416;x++)
+   if((portable_test_screen[(y+1)*512+32+x]==0xff802150u)!=(x>=fill)){screen_failures++;return;}}
+/* No name of a file is drawn while setup works: between the stage strip and
+   the rule, every scanline outside the heading, the phase, the category, the
+   bar and the count is empty. The fixture font marks any character on the
+   first two scanlines of its line. */
+static void expect_no_other_text(void)
+{static const unsigned char used[][2]={{TITLE_Y,2},{NOTE_Y,2},{NOTE2_Y,2},{PHASE_Y,4},{LABEL_Y,2},{BAR_Y,16},{COUNT_Y,2}};
+ screen_checks++;
+ for(unsigned y=80;y<RULE_Y;y++){
+   unsigned skip=0;
+   for(unsigned i=0;i<sizeof used/sizeof *used;i++)if(y>=used[i][0] && y<(unsigned)used[i][0]+used[i][1])skip=1;
+   if(skip)continue;
+   expect_blank(expected[0],y);
+   if(memcmp(expected[0],portable_test_screen+(y+1)*512,sizeof expected[0])){screen_failures++;return;}}}
 int portable_bundle_prepare(const char *root,PortableBundleResult *r)
 {(void)root;memset(r,0,sizeof *r);return 0;}
 int portable_bundle_try_cached(const char *root,PortableBundleResult *r)
 {(void)root;memset(r,0,sizeof *r);return PORTABLE_BUNDLE_MISSING;}
 int portable_bundle_prepare_progress(const char *root,PortableBundleResult *r,PortableBundleProgress p,void *u)
 {static unsigned before[512*274];test_font();if(p)p(1024,2048,"Checking bundled game.prx",u);
- expect_line(136,"");expect_line(160,"Checking application");
+ expect_line(LABEL_Y,"",SOFT);expect_no_other_text();
+ expect_phase("Checking application");expect_count("1 / 2 KB","50% of KB");
  memcpy(before,portable_test_screen,sizeof before);memset(msx,255,256*8);portable_assets_setup_tick();
+ /* The callback thread owns the meter and the clock, right of the status line. */
  for(unsigned i=0;i<512*274;i++)if(before[i]!=portable_test_screen[i]){
-   unsigned y=i/512,x=i%512;if(y>=233 && y<246 && x<480)heartbeat_inside++;else heartbeat_outside++;}
+   unsigned y=i/512,x=i%512;if(y>=238 && y<251 && x>=326 && x<448)heartbeat_inside++;else heartbeat_outside++;}
  test_font();if(p)p(1024,2048,"Extracting game.prx",u);
- expect_line(136,"");expect_line(160,"Preparing application");
+ expect_line(LABEL_Y,"",SOFT);expect_no_other_text();
+ expect_phase("Preparing application");
  setup_beta1_upgrade=upgrade_case;
  return portable_bundle_prepare(root,r);}
 int portable_bundle_path(unsigned role,char *p,size_t size)
@@ -351,25 +448,49 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
  JgrInstallProgress progress,void *user,JgrInstallResult *r,const JgrInstallPrefix *prefix)
 {(void)root;(void)plan;(void)disc;(void)partial;(void)prefix;memset(r,0,sizeof *r);
  if(upgrade_case){
-   expect_line(88,"Updating game data for Beta2");
-   expect_line(104,"Your existing files will be reused where possible.");
-   expect_line(120,"Your saved progress will be kept.");
+   expect_line(TITLE_Y,"Updating game data for Beta2",YELLOW);
+   expect_line(NOTE_Y,"Your existing files will be reused where possible.",SOFT);
+   expect_line(NOTE2_Y,"Your saved progress will be kept.",SOFT);
  }
  r->phase=JGR_INSTALL_PHASE_SCAN;r->phase_current=31;r->phase_total=1892;
  strcpy(r->file,"grf/s00.bin");
  if(progress)progress(r,user);portable_assets_setup_tick();
- expect_line(136,"Graphics and level data");expect_line(176,"31 / 1892 files checked");
+ expect_line(LABEL_Y,"Graphics and level data",SOFT);expect_no_other_text();
+ expect_count("31 / 1892 files checked","1% of files checked");
  r->phase=JGR_INSTALL_PHASE_CONVERT;r->phase_current=0;r->phase_total=6;
  r->reused=upgrade_case?1888:0;r->total=r->reused+6;
- if(progress)progress(r,user);expect_line(216,"0% complete");
+ if(progress)progress(r,user);expect_count(upgrade_case?"0 / 6 files updated":"0 / 6 files prepared","0% complete");
  r->written=r->phase_current=2;r->completed_bytes=122022606u;
  strcpy(r->file,"adx/DRA_SLA.ADX");if(progress)progress(r,user);
- expect_line(136,"Music and voices");expect_line(160,upgrade_case?"Updating game assets":"Preparing game assets");
- expect_line(176,upgrade_case?"2 / 6 files updated":"2 / 6 files prepared");
- expect_line(216,"33% complete");
+ expect_line(LABEL_Y,"Music and voices",SOFT);expect_no_other_text();
+ expect_phase(upgrade_case?"Updating game assets":"Preparing game assets");
+ expect_count(upgrade_case?"2 / 6 files updated":"2 / 6 files prepared","33% complete");
+ /* Until the installer's next report the callback thread counts the files
+    the audio copier has finished since. The count, the bar and the share
+    are of files and of nothing else: two more files move all three. */
+ {static volatile unsigned copier;static unsigned before[512*274];unsigned moved=0;
+ r->copier=&copier;r->copier_files=1;copier=1;if(progress)progress(r,user);
+ expect_count(upgrade_case?"2 / 6 files updated":"2 / 6 files prepared","33% complete");expect_bar(2,6);
+ copier=3;portable_assets_setup_tick();
+ expect_count(upgrade_case?"4 / 6 files updated":"4 / 6 files prepared","66% complete");expect_bar(4,6);
+ expect_no_other_text();expect_live(screen_live.on==1);
+ /* The report that counts them changes nothing on the screen, and neither
+    does time: without a newly finished file only the meter and the clock
+    are stored. */
+ r->written=r->phase_current=4;r->copier_files=3;if(progress)progress(r,user);
+ expect_count(upgrade_case?"4 / 6 files updated":"4 / 6 files prepared","66% complete");
+ memcpy(before,portable_test_screen,sizeof before);
+ for(int i=0;i<40;i++)portable_assets_setup_tick();
+ for(unsigned i=0;i<512*274;i++)if(before[i]!=portable_test_screen[i]){
+   unsigned y=i/512,x=i%512;if(!(y>=238 && y<251 && x>=326 && x<448))moved++;}
+ expect_live(!moved);
+ /* A copier that is gone adds nothing, whatever its counter says. */
+ r->copier=NULL;copier=5;if(progress)progress(r,user);portable_assets_setup_tick();
+ expect_count(upgrade_case?"4 / 6 files updated":"4 / 6 files prepared","66% complete");expect_bar(4,6);}
  r->written=r->phase_current=6;
  strcpy(r->file,"staffroute07_pose.bin");if(progress)progress(r,user);
- expect_line(136,"Demonstrations and credits");expect_line(216,"100% complete");
+ expect_line(LABEL_Y,"Demonstrations and credits",SOFT);
+ expect_count(upgrade_case?"6 / 6 files updated":"6 / 6 files prepared","100% complete");
  r->status=JGR_INSTALL_IO;strcpy(r->file,"fixture.bin");
  strcpy(r->detail,"fixture allocation failed: 18874368 bytes");
  if(failure_case){
@@ -382,11 +503,20 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
      "Invalid conversion recipe","Unsupported ISO9660 volume"};
    r->status=codes[failure_case];strcpy(r->detail,details[failure_case]);
  }
- if(progress)progress(r,user);expect_line(136,"Graphics and level data");return r->status;}
+ if(progress)progress(r,user);expect_line(LABEL_Y,"Graphics and level data",SOFT);
+ expect_no_other_text();return r->status;}
+int portable_test_live_on(void){return (int)screen_live.on;}
 void portable_test_error_screen(void)
-{expect_line(136,"Details saved in the setup log.");
- expect_line(160,"Check your Memory Stick and restart.");
- expect_line(176,"If setup fails again, share the setup log.");}
+{expect_lines(64,2,"ASSET SETUP REQUIRED",HOT,NULL,0);
+ expect_line(88,"setup failed",CREAM);
+ expect_line(104,"fixture allocation failed: 18874368 bytes",SOFT);
+ expect_line(116,"File: fixture.bin",DIM);
+ expect_line(132,"Details saved in the setup log.",SOFT);
+ expect_line(148,"Check your Memory Stick and restart.",SOFT);
+ expect_line(160,"If setup fails again, share the setup log.",SOFT);
+ expect_line(176,"Completed setup files are retained.",SOFT);
+ expect_line(188,"Restart to continue asset preparation.",SOFT);
+ expect_line(242,"Press START to return to the XMB.",CREAM);}
 ''')
         library=Path(self.build.name)/'device_failure.so'
         command=['cc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',
@@ -398,6 +528,7 @@ void portable_test_error_screen(void)
                  str(bridge),'-o',str(library)]
         subprocess.run(command,cwd=ROOT,check=True)
         device=C.CDLL(str(library))
+        device.test_font()
         Path('data/assets/assets-manifest.txt').unlink()
         self.assertLess(device.portable_assets_bootstrap(),0)
         log=Path('data/log/setup.log').read_text()
@@ -423,8 +554,10 @@ void portable_test_error_screen(void)
         self.assertGreater(C.c_int.in_dll(device,'heartbeat_inside').value,0)
         self.assertEqual(C.c_int.in_dll(device,'heartbeat_outside').value,0)
         device.portable_test_error_screen()
-        self.assertEqual(C.c_int.in_dll(device,'screen_checks').value,17)
+        self.assertEqual(C.c_int.in_dll(device,'screen_checks').value,37)
         self.assertEqual(C.c_int.in_dll(device,'screen_failures').value,0)
+        self.assertEqual((C.c_int.in_dll(device,'live_checks').value,C.c_int.in_dll(device,'live_failures').value),(2,0))
+        self.assertEqual(device.portable_test_live_on(),0,'The rows are the setup thread\'s again once the installer returns')
         screen=(C.c_uint*(512*274)).in_dll(device,'portable_test_screen')
         before=list(screen)
         device.portable_assets_setup_tick()
@@ -508,6 +641,8 @@ void jgr_models_stats(JgrModelsStats *s){memset(s,0,sizeof *s);}
 void jgr_stage_stats(JgrStageStats *s){memset(s,0,sizeof *s);}
 void jgr_replay_stats(JgrReplayStats *s){memset(s,0,sizeof *s);}
 void jgr_install_work_stats(JgrInstallWorkStats *s){memset(s,0,sizeof *s);}
+void jgr_setup_report(FILE *log,int status,const JgrInstallResult *r,unsigned seconds)
+{(void)log;(void)status;(void)r;(void)seconds;}
 const char *jgr_install_error(int s){(void)s;return "fixture failure";}
 unsigned checked_before_install,last_mismatch;
 int jgr_install_run_after_check(const char *root,const char *plan,const char *disc,int partial,
@@ -556,7 +691,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
                     for name in ('asset_stats','asset_opens','manifest_opens','directory_writes'):
                         self.assertEqual(C.c_uint.in_dll(lib,'portable_test_'+name).value,0,name)
         seal.unlink()
-        late=Path('data/assets/music1.adx')
+        late=installed('music1.adx')
         late.write_bytes(b'x'*len(DATA['music1.adx']))
         lib.lifecycle_reset(0)
         self.assertLess(lib.portable_assets_bootstrap(),0)
@@ -608,7 +743,8 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
     def test_wrong_format_layout_identity_and_missing_records_are_rejected(self):
         original = manifest()
         for data, expected in [(original.replace(b'JGR_ASSETS 1', b'JGR_ASSETS 2'), -3),
-                               (original.replace(b'layout 2', b'layout 1'), -3),
+                               # The manifest of an installation in the earlier layout.
+                               (original.replace(b'layout 3', b'layout 2'), -3),
                                (original.replace(b'count 3', b'count 2'), -4),
                                (original[:-1], -4),
                                (original + b'extra\n', -4),
@@ -619,7 +755,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
                 self.assertEqual(self.lib.portable_test_read(b'font.bin'), -1)
 
     def test_missing_truncated_and_same_size_corruption(self):
-        path = Path('data/assets/music1.adx')
+        path = installed('music1.adx')
         for change, expected in [(None, -5), (b'x', -6), (b'x' * len(DATA['music1.adx']), -7)]:
             with self.subTest(expected=expected):
                 if change is None:
@@ -635,9 +771,11 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
         self.assertEqual(self.init().status, 0)
         seal = Path('data/cache/assets.checked')
         good = seal.read_bytes()
+        self.assertIn(b' 3 3 ', good)
         for invalid in [b'', good[:-1], good + b'extra',good[:-9]+b'zzzzzzzz\n',
                         good[:-9]+b'0000000\n',good[:-9]+b'000000000\n',
-                        good.replace(b' 2 3 ',b' 1 3 '),good.replace(b' 2 3 ',b' 2 4 '),
+                        # The seal of an installation in the earlier layout, and a wrong count.
+                        good.replace(b' 3 3 ',b' 2 3 '),good.replace(b' 3 3 ',b' 3 4 '),
                         good.replace(b'JGR_CHECKED 1', b'JGR_CHECKED 2'),
                         good.replace(f'{zlib.crc32(manifest()):08x}'.encode(), b'00000000')]:
             with self.subTest(invalid=invalid):
@@ -650,7 +788,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
 
     def test_explicit_reverify_detects_same_size_corruption(self):
         self.assertEqual(self.init().status, 0)
-        path = Path('data/assets/music1.adx')
+        path = installed('music1.adx')
         old_time = path.stat().st_mtime
         path.write_bytes(b'x' * len(DATA['music1.adx']))
         os.utime(path, (old_time + 4, old_time + 4))  # exceeds FAT timestamp resolution
@@ -663,7 +801,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
 
     def test_required_data_error_invalidates_seal_and_repairs_missing_or_resized_asset(self):
         self.assertEqual(self.init().status, 0)
-        path = Path('data/assets/music1.adx')
+        path = installed('music1.adx')
         path.unlink()
         self.assertEqual(self.init().status,0)
         self.lib.portable_assets_data_error()
@@ -686,7 +824,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
         self.assertEqual(self.lib.portable_test_write(b'font.bin', b'wrong'), -1)
         self.assertEqual(self.lib.portable_test_remove(b'font.bin'), -1)
         self.assertEqual(self.lib.portable_test_rename(b'font.bin', b'data/cache/font.bin'), -1)
-        self.assertEqual(Path('data/assets/font.bin').read_bytes(), DATA['font.bin'])
+        self.assertEqual(installed('font.bin').read_bytes(), DATA['font.bin'])
 
     def test_log_cache_paths_and_saves_require_psp_device(self):
         self.assertEqual(self.init().status, 0)
@@ -719,7 +857,7 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
         # cwd on the host; the getcwd seam supplies PSP spellings to runtime.
         app = Path(f'{device}:/PSP/GAME/{folder}')
         for name, data in DATA.items():
-            path = app / 'data/assets' / name
+            path = installed(name, app)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         (app / 'data/assets/assets-manifest.txt').write_bytes(manifest())
@@ -1092,12 +1230,18 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
                 if cached:
                     self.assertTrue(all(p==0x12345678 for p in self.screen))
                 else:
-                    for row in range(196, 208):
-                        self.assertEqual(list(self.screen[(row + 1) * 512 + 60:(row + 1) * 512 + 420]),
-                                         [0xff00d6ff] * 360)
+                    # The completed bar spans the panel's text width in green,
+                    # shaded in diagonal bands; nothing beside it is filled.
+                    for row in range(172, 188):
+                        self.assertEqual(list(self.screen[(row + 1) * 512 + 32:(row + 1) * 512 + 448]),
+                                         [0xff37d84d if (x + row) & 8 else 0xff31bd44 for x in range(416)])
+                        self.assertEqual(self.screen[(row + 1) * 512 + 31], 0xff240b16)
+                        self.assertEqual(self.screen[(row + 1) * 512 + 448], 0xff240b16)
+                    for row in (171, 188):
+                        self.assertEqual(list(self.screen[(row + 1) * 512 + 31:(row + 1) * 512 + 449]), [0xff240b16] * 418)
 
     def test_setup_error_screens_stay_inside_framebuffer_and_block_boot(self):
-        for path in ('data/assets/music1.adx', 'data/assets/assets-manifest.txt'):
+        for path in (str(installed('music1.adx')), 'data/assets/assets-manifest.txt'):
             with self.subTest(path=path):
                 self.screen[:] = [0x12345678] * len(self.screen)
                 Path(path).unlink()
@@ -1116,9 +1260,58 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
         path=Path('data/setup')/name;path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(data)
 
-    def assert_background_pixels(self,color):
+    def test_wordmark_keeps_its_outline_inside_the_heading_band(self):
+        place,rows=wordmark()
+        self.assertEqual(place,{'LOGO_LEFT':16,'LOGO_TOP':2,'LOGO_WIDTH':202,'LOGO_HEIGHT':48})
+        self.assertEqual(len(rows),place['LOGO_HEIGHT'])
+        self.assertEqual({len(row) for row in rows},{place['LOGO_WIDTH']})
+        self.assertEqual(set(''.join(rows)),set('.kgy'))
+        # Its box is tight, ends above the panel and stays clear of the stripes.
+        self.assertTrue(rows[0].strip('.') and rows[-1].strip('.'))
+        self.assertTrue(any(row[0]!='.' for row in rows) and any(row[-1]!='.' for row in rows))
+        self.assertLessEqual(place['LOGO_TOP']+place['LOGO_HEIGHT'],52)
+        self.assertLess(place['LOGO_LEFT']+place['LOGO_WIDTH'],410)
+        # Yellow and black never meet the backdrop: lime runs around both,
+        # which keeps the lettering legible over any artwork.
+        for y,row in enumerate(rows):
+            for x,cell in enumerate(row):
+                if cell in 'yk':
+                    for dy in (-1,0,1):
+                        for dx in (-1,0,1):
+                            self.assertTrue(0<=y+dy<len(rows) and 0<=x+dx<len(row),(x,y))
+                            self.assertNotEqual(rows[y+dy][x+dx],'.',(x,y))
+
+    def assert_background_pixels(self,color=None):
+        # Without a picture the open backdrop is the cover's purple in two
+        # tones, banded on a slant, and the panel throws a shadow to its
+        # right and below.
         for x,y in ((0,0),(479,271),(10,160),(10,202),(10,220)):
-            self.assertEqual(self.screen[(y+1)*512+x],color,(x,y))
+            field=(0xffa82b6a if ((3*x+y)>>7)&1 else 0xff9a2560) if color is None else color
+            self.assertEqual(self.screen[(y+1)*512+x],field,(x,y))
+        for x,y in ((465,160),(240,261)):
+            shadow=0xff340f20 if color is None else color
+            self.assertEqual(self.screen[(y+1)*512+x],shadow,(x,y))
+        # The heading band holds the wordmark and, left of the stripes,
+        # nothing else: every pixel there is the lettering's ink or the
+        # backdrop behind it.
+        place,rows=wordmark()
+        ink={'k':0xff000000,'g':0xff35c8a6,'y':0xff0ddfec}
+        for y in range(52):
+            line=[]
+            for x in range(410):
+                inside=0<=y-place['LOGO_TOP']<len(rows) and 0<=x-place['LOGO_LEFT']<len(rows[0])
+                cell=rows[y-place['LOGO_TOP']][x-place['LOGO_LEFT']] if inside else '.'
+                field=(0xffa82b6a if ((3*x+y)>>7)&1 else 0xff9a2560) if color is None else color
+                line.append(ink.get(cell,field))
+            self.assertEqual(list(self.screen[(y+1)*512:(y+1)*512+410]),line,y)
+        # Inside the panel the same picture shows at a quarter of that
+        # brightness under a tint; without a picture the panel is flat. The
+        # probes are the blank first column of a text cell on a line that
+        # setup has rewritten, the gap above the rule, and the panel's last
+        # row inside its border.
+        panel=0xff240b16 if color is None else 0xff000000|(((color>>2)&0x3f3f3f)+0x1c0812)
+        for x,y in ((32,148),(40,228),(240,257)):
+            self.assertEqual(self.screen[(y+1)*512+x],panel,(x,y))
 
     def assert_startup_pixels(self,source,guards=True):
         pixel_type=C.c_uint16 if self.color_16bit else C.c_uint32
@@ -1251,14 +1444,14 @@ int jgr_install_run_after_check(const char *root,const char *plan,const char *di
                 if seal.exists():seal.unlink()
                 self.write_background(data)
                 self.assertEqual(self.lib.portable_assets_bootstrap(),0)
-                self.assert_background_pixels(0xff101010)
+                self.assert_background_pixels()
                 self.assertEqual(self.background_live.value,0)
 
     def test_optional_background_allocation_failure_uses_plain_screen(self):
         self.write_background(self.background())
         self.background_fail_alloc.value=1
         self.assertEqual(self.lib.portable_assets_bootstrap(),0)
-        self.assert_background_pixels(0xff101010)
+        self.assert_background_pixels()
         self.assertEqual(self.background_live.value,0)
 
 

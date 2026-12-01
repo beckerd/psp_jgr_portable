@@ -15,8 +15,10 @@ class SmokeBackgroundTests(unittest.TestCase):
         (self.source / 'EBOOT.PBP').write_bytes(b'synthetic bundled executable')
         assets = self.source / 'data/assets'
         assets.mkdir(parents=True)
-        (assets / 'test.bin').write_bytes(b'synthetic asset')
-        (assets / 'assets-manifest.txt').write_text('JGR_ASSETS 1\nlayout 2\ncount 1\n15 00000000 test.bin\n')
+        # An installation: the asset lies in the sub-folder its name selects.
+        (assets / '0f').mkdir()
+        (assets / '0f/test.bin').write_bytes(b'synthetic asset')
+        (assets / 'assets-manifest.txt').write_text('JGR_ASSETS 1\nlayout 3\ncount 1\n15 00000000 test.bin\n')
 
     def test_background_is_optional(self):
         destination = self.root / 'no-background'

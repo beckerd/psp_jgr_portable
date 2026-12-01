@@ -14,7 +14,8 @@ class Failure(C.Structure):
     _fields_ = [('stage', C.c_uint), ('step', C.c_uint), ('section', C.c_uint),
                 ('error', C.c_int), ('source_offset', C.c_int64), ('output_offset', C.c_int64),
                 ('source_error', C.c_int), ('output_error', C.c_int),
-                ('heap_free', C.c_uint), ('kernel_free', C.c_uint), ('kernel_max_free', C.c_uint)]
+                ('heap_free', C.c_uint), ('heap_largest', C.c_uint),
+                ('kernel_free', C.c_uint), ('kernel_max_free', C.c_uint)]
 
 
 BRIDGE = r'''
@@ -24,9 +25,10 @@ BRIDGE = r'''
 #include "portable_scratch.h"
 static unsigned scratch_opens;
 static FILE *counted_open(JgrScratchPool *pool,const char *path){scratch_opens++;return jgr_scratch_open(pool,path);}
-static unsigned fail_allocation;
+#include <string.h>
+static unsigned fail_allocation,fail_again;
 static void *stage_malloc(size_t n){
- if(fail_allocation && !--fail_allocation){errno=ENOENT;return NULL;}
+ if(fail_allocation && !--fail_allocation){fail_allocation=fail_again;fail_again=0;errno=ENOENT;return NULL;}
  return malloc(n);
 }
 static FILE *fail_file,*caller_keys;static unsigned fail_close,caller_keys_closed;static unsigned clocks;
@@ -58,8 +60,27 @@ int original(const char *gdi,const char *folder,unsigned mode){
  JgrDisc *disc=NULL;char error[256];if(jgr_disc_open(&disc,gdi,error,sizeof error))return -2;
  FILE *raw=tmpfile(),*owners=tmpfile(),*keys=tmpfile();if(!raw||!owners||!keys)return -3;
  caller_keys=keys;caller_keys_closed=0;fail_file=mode==1?owners:mode==2?keys:NULL;fail_close=mode==1||mode==3;
- fail_allocation=mode==4?2:0;
+ /* Modes 5 and 6: a stream of the calling step is resident. The second
+    allocation fails once, or again when it is retried. */
+ fail_allocation=mode>=4?2:0;fail_again=mode==6?3:0;
+ JgrScratchPool *pool=NULL;FILE *held=NULL;static unsigned char pattern[100000],back[100000];
+ if(mode>=5){
+  char name[1024];snprintf(name,sizeof name,"%s/held.tmp",folder);
+  for(unsigned i=0;i<sizeof pattern;i++)pattern[i]=(unsigned char)(i*31u+(i>>8));
+  pool=jgr_scratch_begin();held=pool?jgr_scratch_open(pool,name):NULL;
+  size_t bytes=0;
+  if(!held||fwrite(pattern,1,sizeof pattern,held)!=sizeof pattern||!jgr_scratch_view(pool,held,&bytes))return -9;
+  jgr_scratch_unview(pool,held);
+ }
  int result=convert_stage(disc,2,folder,raw,2,owners,NULL,0,keys,NULL,NULL);int error_number=errno;
+ fail_allocation=fail_again=0;
+ if(held){
+  /* Relief moved the stream to the card; nothing of it was lost. */
+  size_t bytes=0;errno=0;
+  if(jgr_scratch_view(pool,held,&bytes))return -10;
+  if(fseek(held,0,SEEK_SET)||fread(back,1,sizeof back,held)!=sizeof back||memcmp(back,pattern,sizeof back))return -11;
+  if(jgr_scratch_discard(pool,held)||jgr_scratch_end())return -12;
+ }
  fail_file=NULL;fail_close=0;if(caller_keys_closed)return -7;if(fseek(keys,0,SEEK_END))return -8;fclose(raw);fclose(owners);fclose(keys);caller_keys=NULL;jgr_disc_close(disc);errno=error_number;return result;
 }
 
@@ -144,8 +165,13 @@ class StageFailure(unittest.TestCase):
         if not gdi:
             self.skipTest('Original source disc not supplied')
         lib = self.libs[1]
+        # One failed allocation is not final while a stream of the calling
+        # step can wait on the card instead: the conversion completes.
+        with self.subTest(mode=5):
+            self.assertEqual(lib.original(os.fsencode(gdi), os.fsencode(self.work), 5), 0)
+            self.assertFalse(list(self.work.glob('*.tmp')))
         for mode, step, error in ((1, 2, errno.EIO), (2, 11, errno.EIO), (3, 4, errno.ENOSPC),
-                                  (4, 13, errno.ENOMEM)):
+                                  (4, 13, errno.ENOMEM), (6, 13, errno.ENOMEM)):
             with self.subTest(mode=mode):
                 self.assertEqual(lib.original(os.fsencode(gdi), os.fsencode(self.work), mode), -1)
                 self.assertEqual(C.get_errno(), error)

@@ -29,6 +29,14 @@ NATIVE_CORE = ('collide.c', 'ctrl.c', 'pathworld.c', 'pathobject.c', 'pathcoll.c
                'source_data_pointers.c', 'source_data_io.c')
 
 
+# portable_setup_io.c stands in for these calls, including the C library's use
+# of them: PSP firmware limits the descriptors one device may have open, and
+# the C library's fstat (_fstat) asks the card for a file's status by name.
+SETUP_IO_CALLS = ('sceIoOpen', 'sceIoClose', 'sceIoRead', 'sceIoWrite', 'sceIoLseek',
+                  'sceIoRemove', 'sceIoMkdir', 'sceIoRename', 'sceIoDopen', 'sceIoDread',
+                  'sceIoDclose', 'sceIoGetstat', '_fstat')
+
+
 def setup_sources(psp):
     """Exact setup translation units and their local include closure.
 
@@ -143,6 +151,7 @@ CFLAGS += -DJGR_PORTABLE_ASSETS=1 -DJGR_DEVICE_SETUP=1 -DJGR_SETUP_ME=1 -DJGR_BU
 CFLAGS += -DJGR_SETUP_CRASH='''+str(int(reports))+''' -DJGR_RUNTIME_REPORTS='''+str(int(reports))+'''
 CFLAGS += -include portable_assets.h
 LDFLAGS += -Wl,--gc-sections,--undefined=__library_exports -nostartfiles
+LDFLAGS += -Wl,'''+','.join('--wrap='+name for name in SETUP_IO_CALLS)+'''
 LIBS = -lm -lpsppower
 PRX_EXPORTS = exports.exp
 BUILD_PRX = 1

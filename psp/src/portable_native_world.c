@@ -1,6 +1,7 @@
 /* Setup-only world context for native recorded-input performances. All
  * authored values and geometry come from verified user-generated assets. */
 #include "portable_native_world.h"
+#include "portable_assets.h"
 #include "portable_world_convert.h"
 #include "portable_native_player.h"
 #include "portable_native_objects.h"
@@ -25,7 +26,9 @@ int jgr_native_asset_path(const JgrNativeConfig *c,const char *name,char *path,s
     if(!c || !c->asset_directory || !c->dependency || !native_name(name))return jgr_native_error(c,"Invalid native replay asset name");
     FILE *verified=c->dependency(c->dependency_user,name);if(!verified)return jgr_native_error(c,"Native replay dependency is unavailable");
     if(fclose(verified))return jgr_native_error(c,"Native replay dependency could not be closed");
-    int n=snprintf(path,size,"%s/%s",c->asset_directory,name);
+    char bucket[4];
+    jgr_asset_bucket_prefix(bucket,name);
+    int n=snprintf(path,size,"%s/%s%s",c->asset_directory,bucket,name);
     return n<0 || (size_t)n>=size ? jgr_native_error(c,"Native replay asset path is too long"):0;
 }
 void *jgr_native_asset_read(const JgrNativeConfig *c,const char *name,size_t *size,size_t maximum)

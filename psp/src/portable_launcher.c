@@ -81,7 +81,8 @@ static int run_setup(SceSize size,void *argument)
         setup_clock("setup");
         sceCtrlSetSamplingCycle(0);sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
         callbacks_running=1;
-        thread=sceKernelCreateThread("setup callbacks",callbacks,0x11,4096,PSP_THREAD_ATTR_USER,NULL);
+        /* The thread also draws the rows that move between two reports. */
+        thread=sceKernelCreateThread("setup callbacks",callbacks,0x11,8192,PSP_THREAD_ATTR_USER,NULL);
         status=thread<0?thread:sceKernelStartThread(thread,0,NULL);
         if(status<0){if(thread>=0)sceKernelDeleteThread(thread);thread=-1;}
         else {

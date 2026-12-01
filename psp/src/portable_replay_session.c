@@ -308,6 +308,8 @@ static int run_native_job(JgrReplaySession *s,unsigned index)
  if(job->selection.kind==PORTABLE_REPLAY_STAFF && !s->staff_ready){
   if(s->staff_stream){fclose(s->staff_stream);s->staff_stream=NULL;}
   s->staff_stream=temporary(s,7);
+  /* Every character's credits job reads this megabyte from start to end. */
+  if(s->staff_stream)setvbuf(s->staff_stream,NULL,_IOFBF,32768);
   if(!s->staff_stream || !jgr_native_staff_record(&config,s->staff_stream))
    return s->error[0]?-1:error(s,"Native credits common generation failed");
   s->staff_ready=1;
@@ -376,6 +378,7 @@ static int run_job_impl(JgrReplaySession *s,unsigned index)
  if(s->staff)portable_replay_bootstrap_frame_observer(s->boot,jgr_replay_staff_frame,s->staff);
  if(staff_record){
   s->staff_stream=temporary(s,7);
+  if(s->staff_stream)setvbuf(s->staff_stream,NULL,_IOFBF,32768);
   if(!s->staff_stream||!portable_replay_bootstrap_staff_record(s->boot,s->staff_stream))return error(s,"Cannot record common credits inputs");
  }
  jgr_replay_stats_stage(JGR_REPLAY_GENERATION);

@@ -18,7 +18,7 @@ class Task(C.Structure):
     _fields_ = [('source', File), ('temporary', C.c_char_p), ('bytes', C.c_uint32),
                 ('crc32', C.c_uint32), ('tag', C.c_uint32)]
 class Completion(C.Structure):
-    _fields_ = [('status', C.c_int), ('system_error', C.c_int), ('tag', C.c_uint32),
+    _fields_ = [('status', C.c_int), ('system_error', C.c_int), ('created', C.c_int), ('tag', C.c_uint32),
                 ('crc32', C.c_uint32), ('chunks', C.c_uint32), ('bytes', C.c_uint64),
                 ('read_us', C.c_uint64), ('write_us', C.c_uint64), ('hash_us', C.c_uint64),
                 ('detail', C.c_char * 160)]
@@ -120,9 +120,18 @@ size_t copy_test_fwrite(const void *p,size_t size,size_t count,FILE *f){
                 self.assertEqual(self.finish(worker),0);self.assertEqual(self.progress(worker).completed,5)
                 for i,path in enumerate(paths):
                     self.assertEqual(path.read_bytes(),self.payload)
-                    r=self.result(worker,i);self.assertEqual((r.status,r.tag,r.bytes,r.crc32,r.chunks),(0,100+i,len(self.payload),zlib.crc32(self.payload),9))
+                    r=self.result(worker,i);self.assertEqual((r.status,r.tag,r.bytes,r.crc32,r.chunks,r.created),(0,100+i,len(self.payload),zlib.crc32(self.payload),9,1))
                 self.lib.jgr_copy_worker_destroy(worker);self.workers.remove(worker)
                 self.lib.jgr_disc_close(disc);self.discs.remove(disc)
+                # The worker creates each output itself and refuses a name that is taken.
+                for path in paths:path.unlink()
+    def test_existing_output_name_is_refused_and_left_untouched(self):
+        disc=self.disc();tasks,paths=self.tasks(2);paths[0].write_bytes(b'someone else')
+        worker=self.worker(disc,tasks);self.assertEqual(self.finish(worker),-1)
+        result=self.result(worker,0);self.assertEqual((result.status,result.created),(-1,0))
+        self.assertEqual(paths[0].read_bytes(),b'someone else');self.assertFalse(paths[1].exists())
+        self.lib.jgr_copy_worker_destroy(worker);self.workers.remove(worker)
+        self.lib.jgr_disc_close(disc);self.discs.remove(disc);paths[0].unlink()
     def test_parent_source_reads_can_run_while_copy_worker_advances(self):
         disc=self.disc();tasks,paths=self.tasks(8);self.lib.copy_test_options(1000,0);worker=self.worker(disc,tasks)
         output=C.create_string_buffer(9001)

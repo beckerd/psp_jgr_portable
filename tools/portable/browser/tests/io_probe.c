@@ -77,9 +77,15 @@ int main(void)
     for(unsigned i=0;i<8192;i+=97){assert(!fseek(f,(long)i,SEEK_SET));assert(fgetc(f)==(int)(i&255));}
     assert(!jgr_scratch_discard(&pool,f)&&!pool.streams&&!pool.allocated);
     errno=0;assert(stat("data/cache/spill.bin",&st)==-1&&errno==ENOENT);
-    jgr_scratch_init(&pool,0);f=jgr_scratch_open(&pool,"/game/data/cache/full.bin");assert(f);
+    /* Spilled streams share one file beside their private paths; the stream's
+     * own name is never created. The harness reports a full disk for every
+     * write below data/full. */
+    errno=0;assert(stat("data/cache/" JGR_SCRATCH_SPILL_FILE,&st)==-1&&errno==ENOENT);
+    assert(!mkdir("data/full",0777));
+    jgr_scratch_init(&pool,0);f=jgr_scratch_open(&pool,"/game/data/full/full.bin");assert(f);
     assert(fputs("scratch disk full",f)>=0);errno=0;
     assert(fflush(f)==EOF&&ferror(f)&&errno==ENOSPC);
     (void)jgr_scratch_discard(&pool,f);assert(!pool.streams&&!pool.allocated);
+    errno=0;assert(stat("data/full/" JGR_SCRATCH_SPILL_FILE,&st)==-1&&errno==ENOENT);
     puts("Browser stdio and scratch Asyncify probe passed");return 0;
 }

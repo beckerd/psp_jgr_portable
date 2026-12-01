@@ -16,7 +16,8 @@ import zlib
 import re
 import struct
 
-LAYOUT_VERSION = 2
+LAYOUT_VERSION = 3
+ASSET_FOLDERS = 32
 MANIFEST_NAME = 'assets-manifest.txt'
 EXECUTABLES = {'EBOOT.PBP', 'jgr_me.prx'}
 NON_ASSETS = EXECUTABLES | {'jgr_crash.prx', 'jgr_jpeg.prx', 'crash_handler_license.txt'}
@@ -30,6 +31,22 @@ def safe_name(name):
             len(name) >= 192 or not re.fullmatch(r'[A-Za-z0-9_./-]+', name)):
         raise ValueError('Unsafe asset path: ' + repr(name))
     return name
+
+
+def asset_location(name):
+    """Where an installation keeps a prepared asset, below data/assets.
+
+    Asset layout 3 spreads the files that have no folder of their own over
+    numbered sub-folders, chosen by name; psp/src/portable_assets.h has the
+    reason and the same rule in C. A plain folder of prepared files on a
+    computer, such as --assets, holds them under the names themselves.
+    """
+    if '/' in name:
+        return name
+    value = 2166136261
+    for byte in name.encode('ascii'):
+        value = ((value ^ byte) * 16777619) & 0xffffffff
+    return '%02x/%s' % ((value ^ (value >> 16)) & (ASSET_FOLDERS - 1), name)
 
 
 def checksums(path):
@@ -182,7 +199,7 @@ def install_image(build, assets, catalog, destination, setup_background=None):
             paths.append(('jgr_crash.prx', build / 'jgr_crash.prx'))
         if (build / 'jgr_jpeg.prx').is_file():
             paths.append(('jgr_jpeg.prx', build / 'jgr_jpeg.prx'))
-        paths += [('data/assets/' + row['path'], assets / safe_name(row['path'])) for row in catalog['files']]
+        paths += [('data/assets/' + asset_location(row['path']), assets / safe_name(row['path'])) for row in catalog['files']]
         paths.append(('data/assets/' + MANIFEST_NAME, assets / MANIFEST_NAME))
         license_path = build / 'crash_handler_license.txt'
         if not license_path.is_file():
@@ -197,7 +214,7 @@ def install_image(build, assets, catalog, destination, setup_background=None):
                 raise ValueError('Installation copy mismatch: ' + name)
             rows.append({'path': name, 'bytes': size, 'sha256': sha})
         for row in catalog['files']:
-            size, sha, _ = checksums(temporary / 'data/assets' / row['path'])
+            size, sha, _ = checksums(temporary / 'data/assets' / asset_location(row['path']))
             if (size, sha) != (row['bytes'], row['sha256']):
                 raise ValueError('Installation asset mismatch: ' + row['path'])
         for name in ('log', 'cache'):

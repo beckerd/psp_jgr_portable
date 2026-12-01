@@ -3876,19 +3876,19 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "8a3693996df1dbb53915374df867745b5585e842358e5747103c55f525e3929d",
+      "sha256": "4e903bef8c7f1973566150a3cce510589e419e68785aa1d60ebac5998e974300",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.c",
-      "sha256": "3c6160d4cbe3576778ef2dfe5b259cf0e3758f698b32bdd52b7b39882f45bc08",
+      "sha256": "ca953a76572f5bdacc1dd06a2cd547ba00877b218ed1d98c41e0d349072e6cc5",
       "kind": "portable_implementation",
       "review": "Asset validation, cache manifest/path routing, optional local background, setup progress/power/error handling and conditional installer invocation. PSP save I/O uses only the launching device's PSP/SAVEDATA/JGR_PORTABLE directory; conversion does not create save directories. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_assets.h",
-      "sha256": "a1b4df54c83e96df1222e49ee7a5dd8b72452ea28272b05d846227a2fcc145ca",
+      "sha256": "6b74eb06371ed375900abf01e54bfd865ec34a308078c457dd10add5437a05a1",
       "kind": "portable_implementation",
       "review": "Native portable file-routing and setup interfaces; split installer/runtime compile switches and application-directory handoff contract."
     },
@@ -3930,13 +3930,13 @@
     },
     {
       "path": "psp/src/portable_copy_worker.c",
-      "sha256": "60e382e239b5e2ddfa4d040e31a6433072da699fd42435e7b8d53b0a64fadd11",
+      "sha256": "19c2e2247f357a88d1485f8eb470de71a1f3afd392ab0bbeb3520e7c451dc8a9",
       "kind": "portable_implementation",
       "review": "Setup copy worker/interface: immutable source extents, independent validated disc cursor, bounded buffers, CRC/SHA checks, pause/cancel/join and temporary output."
     },
     {
       "path": "psp/src/portable_copy_worker.h",
-      "sha256": "ce8996c009f8cbaec0f2ef6fed71453d004b2ac559e16e3aca86f30de0029473",
+      "sha256": "b6bbedca23f7c7725dddf592cdbfd699e4d28af3bad93ef0bc0b804025865bb7",
       "kind": "portable_implementation",
       "review": "Setup copy worker/interface: immutable source extents, independent validated disc cursor, bounded buffers, CRC/SHA checks, pause/cancel/join and temporary output."
     },
@@ -3948,13 +3948,13 @@
     },
     {
       "path": "psp/src/portable_disc.c",
-      "sha256": "5e9c1c8b9bf8fe0cf8661a9eea7b8472936e4c26ec9aa3a1d44bfab3460fbd94",
+      "sha256": "cbe4efc707d0629969f080bbaf05cbcf130cb4026ebfdcdb4720bc29a8c03aa8",
       "kind": "portable_implementation",
       "review": "Bundle/filesystem/disc installation infrastructure: format tags, checksums, source hashes and installation recipes. Reads user-supplied disc or generated cache inputs."
     },
     {
       "path": "psp/src/portable_disc.h",
-      "sha256": "d763179a6aa8e666289d8942c4b864ac1f96dc3924a28f0c3d2bf0f6b12e826e",
+      "sha256": "a1bfc7fcb60749f4479f4370af55a1aa0bb0d3c2694bf7e97eba7888432b7710",
       "kind": "portable_implementation",
       "review": "Bundle/filesystem/disc installation infrastructure: format tags, checksums, source hashes and installation recipes. Reads user-supplied disc or generated cache inputs."
     },
@@ -4038,19 +4038,19 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "ba833eba5b2235c92f13a4e27f4fd7a7bd89c94d8f44f72e253e3cf0e9e0bdb7",
+      "sha256": "11623a622ea588c5e4383f63492bfde02fe3c75ea42745a2bff0dff793bf8acd",
       "kind": "portable_implementation",
       "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Browser-safe manifest filename and layout 2; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
     {
       "path": "psp/src/portable_install.h",
-      "sha256": "5add6a5a2ad59c16f20cde0be0da694e1e561c9c54013c192e3fe03089caae4f",
+      "sha256": "5351112099710df0d8a6848a7b25007bea639b1619baf5326919350f2b04930b",
       "kind": "portable_implementation",
       "review": "Bundle/filesystem/disc installation infrastructure: format tags, checksums, source hashes and installation recipes. Reads user-supplied disc or generated cache inputs."
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "sha256": "90956344b1df791167541d9239038d1a88d8b380d8b34adfa8dc8d9161a121d7",
+      "sha256": "fcb6e74e06a81c10c771c8778a180ca56f019d2127669259b5a474b0a01916ca",
       "kind": "portable_implementation",
       "review": "Synchronous converter entry, callback/helper retirement and heap release; publishes scalar ME receipt after teardown and uses shared lifecycle clock policy."
     },
@@ -4116,7 +4116,7 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "sha256": "e3da3cce09f12757aac40807c93b00ece96993ca4ad4523798d7527954b6d721",
+      "sha256": "0c26c5922bb636a906d740c65b58fc4d817797384ab027675ea2c9e64ae80cc5",
       "kind": "portable_implementation",
       "review": "Bounded mesh/model/animation conversion using source-address/layout metadata and immutable-source key memoization. Reads geometry, keys, textures and matrices from user inputs. Edge ranking uses emitted float32 coordinates for cross-platform tessellation. All 351 JGC model outputs remain byte-identical; city output changes require separate catalog validation."
     },
@@ -4140,7 +4140,7 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "a7a0a019e8fe9b0c2ab281fbe98669e6ee6fa95eb8dc911a9ff1e81fc706eaa7",
+      "sha256": "e496554c355880c8b76d4ad662c53f296c0f0431a31d848bb52bdb55a0ea1da1",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4321,7 +4321,7 @@
     {
       "path": "psp/src/portable_native_world.c",
       "kind": "portable_implementation",
-      "sha256": "0c121623efb1673328f1ac3f4d15d088d2264b25e108dec25b5692481a9880df",
+      "sha256": "f81dbf42fedfc0d41a9ad7fd153f7082e4020cb747af9250aa9bdd905fe56bb7",
       "review": "Setup replay simulation, typed animation-event recording, compression, bounds checks and source-address recipes. Reads movement tables, coefficients, controller records, placements, model identities, collision geometry and animation keys from verified disc/generated dependencies."
     },
     {
@@ -4476,7 +4476,7 @@
     },
     {
       "path": "psp/src/portable_replay_session.c",
-      "sha256": "2ae47e4425e152ec2e48f4ce4e9116c5934253ca6add509f23f5d1cc1486ebe3",
+      "sha256": "c27acb658e24a91981790edbfa26623dc5c139c1620e5dcec6a6ad5ecb2f7ea5",
       "kind": "portable_implementation",
       "review": "Disc replay orchestration with opt-in native demo/credits/gang/race simulation and bounded temporary serialization. Native credits share a generated world stream across cast animation evaluations. Character/model bindings come from PLAY headers. The native profile uses the interpreter for title playback; collision scratch is reused within the live session."
     },
@@ -4572,15 +4572,27 @@
     },
     {
       "path": "psp/src/portable_scratch.c",
-      "sha256": "1e8b20ce4a93c8952f63507f800b499b955b7e4fd918e29caa36d864db5d2801",
+      "sha256": "482b7a21adcabd6625d861392e178e307664e4f9ee500b23f1b1302214be221f",
       "review": "Authored bounded temporary RAM streams and shared spill-file cache for setup conversion. Contents originate from supplied inputs at runtime; no captured or original payload is embedded.",
       "kind": "portable_implementation"
     },
     {
       "path": "psp/src/portable_scratch.h",
-      "sha256": "c48b393c4c52c6ee30cfb8ce3af3cf9779648e0c5e7c1205a258c2265e2515e0",
+      "sha256": "42fb459ae3b377e786bcb23ec0c69d456af9a2a1c9c1f05a56aaf811cc7d4a8f",
       "review": "Authored setup scratch stream interfaces, memory budget and bounded spill-handle state; no game data.",
       "kind": "portable_implementation"
+    },
+    {
+      "path": "psp/src/portable_setup_io.c",
+      "sha256": "d496131a8eb54dbafe934b3a445b97f836698365020aa5d8609d92303019adf7",
+      "kind": "portable_implementation",
+      "review": "Authored Memory Stick access layer for first-launch setup on the PSP. Stands in for the firmware file calls of the converter, parks idle files when the firmware refuses another descriptor, reads read-only files in cached blocks and counts calls, bytes and time for the setup log. Contains no game data."
+    },
+    {
+      "path": "psp/src/portable_setup_io.h",
+      "sha256": "1f52fe7314c93d528558c0bc82139a0604c9f090018d9e5ccfa4e939bb856a49",
+      "kind": "portable_implementation",
+      "review": "Declares the setup file-access state, totals and limits that the setup log reports; no game data."
     },
     {
       "path": "psp/src/portable_setup_me.c",
@@ -4593,6 +4605,18 @@
       "sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e",
       "kind": "portable_implementation",
       "review": "Setup-only ME transport interface, cache/fence contract and scalar helper retirement receipt."
+    },
+    {
+      "path": "psp/src/portable_setup_report.c",
+      "sha256": "e2f2d92102ddb3340e86ca7f2f8067cd81c11481a1a0d14aa52eaf3ab720f111",
+      "kind": "portable_implementation",
+      "review": "Appends the outcome of an installer run to the setup log: descriptor use, calls spared, time by phase, recipe operation and kind of file call, scratch and heap state. Contains no game data."
+    },
+    {
+      "path": "psp/src/portable_setup_report.h",
+      "sha256": "86985b0ea3b2f07f51017d19326db17daf1560244dcd39e2e365e891cc2e5120",
+      "kind": "portable_implementation",
+      "review": "Declares the setup report interface."
     },
     {
       "path": "psp/src/portable_shadow_city_bake.h",
@@ -4626,13 +4650,13 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "sha256": "69632a61f623d6a62df88a41b98ed324fbf417a47911e29566d614f9cb588644",
+      "sha256": "5bd4489b914d883c398a586049f10f8f8cc065bf345962dcb37b3c87dcbe7a83",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files. Audited Kogane and Benten wire/pole families now apply source-record scale and Z/Y/X rotation, including distant draws. Geometry remains generated from the user disc; no coordinates or meshes are embedded."
     },
     {
       "path": "psp/src/portable_stage.h",
-      "sha256": "b528170f25206ab0b9c141823b4eb5dc6324bd7e2bd5b43b40ac91dd4b43e45f",
+      "sha256": "acaec97709b3f15caaa3a4b6ee9df3c6535f8f162f043895ae819c9f8ee2b255",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4644,7 +4668,7 @@
     },
     {
       "path": "psp/src/portable_stage_derived.h",
-      "sha256": "b470044304a117a57a4c57843562bb1bf9303830330d9d764aa79703afd44106",
+      "sha256": "62b516990759be3c7224fa25934abea1648976a00bcb5e485d90e8a13b15a9b7",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4686,7 +4710,7 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "sha256": "acfa940d1ce6c4dc9f77e760e27355772d7116ff7f28f435b592a7c401e228ba",
+      "sha256": "0dd5d56ba61b847864367111fdf8cbfde976fb263639ff5089c83b3457a096ae",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -4698,7 +4722,7 @@
     },
     {
       "path": "psp/src/portable_startup_cache.c",
-      "sha256": "57726118ac8521f6846add7ec12465c0ea2be111110cf33f6820c8a83341b86c",
+      "sha256": "7d46ba2cecdeeaa7551f72c6791fff7dbe814b4d7ab32b43f7cfc8a031a8cc8b",
       "kind": "portable_implementation",
       "review": "Startup I/O, CRC, resource scheduling, bounded Media Engine self-test/logging, browser adapters and pointer-offset arithmetic."
     },
@@ -9458,7 +9482,7 @@
       "path": "psp/src/portable_grind_mips.inc",
       "kind": "portable_implementation",
       "review": "Reads original VQ lower images from the supplied disc, maps them into the verified installed palette and writes a checksummed cache. Contains source selectors and file-format rules.",
-      "sha256": "88a3a1c008af73fb3671bf22beea4dbcc7b6315d8d946986139a4ae48d8cf14d"
+      "sha256": "ea58c5690068e30634f5ee42de76b9e3430ddd4baa20146f8b90880adbde595f"
     },
     {
       "path": "psp/src/set_object_render.h",

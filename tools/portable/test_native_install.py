@@ -19,6 +19,8 @@ class CopyStats(C.Structure):
     _fields_=[(name,C.c_uint64) for name in ('bytes','read_us','write_us','hash_us','callback_us','publish_us')]+[(name,C.c_uint) for name in ('files','chunks','bulk_chunks','max_chunk')]
 class PipelineStats(C.Structure):
     _fields_=[("drain_us",C.c_uint64)]+[(name,C.c_uint) for name in ("queued","published","overlapped_jobs")]
+class VisibilityStats(C.Structure):
+    _fields_=[(name,C.c_uint64) for name in ('prepare_us','rank_us','wait_us')]+[(name,C.c_uint) for name in ('files','scanned','lent','accepted','rejected','ahead')]+[('stopped',C.c_int)]
 class WorkGroup(C.Structure):
     _fields_=[(name,C.c_uint64) for name in ('convert_us','flush_us','verify_us','publish_us','bytes')]+[(name,C.c_uint) for name in ('started','completed','failed')]
 class WorkStats(C.Structure):
@@ -39,13 +41,21 @@ class Result(C.Structure):
               ('written',C.c_uint),('reused',C.c_uint),('missing',C.c_uint),
               ('completed_bytes',C.c_uint64),('required_bytes',C.c_uint64),
               ('file',C.c_char*192),('detail',C.c_char*192),
-              ('phase',C.c_uint),('phase_current',C.c_uint),('phase_total',C.c_uint),('copy',CopyStats),('pipeline',PipelineStats)]
+              ('phase',C.c_uint),('phase_current',C.c_uint),('phase_total',C.c_uint),('copy',CopyStats),('pipeline',PipelineStats),
+              ('visibility',VisibilityStats),
+              ('copier',C.POINTER(C.c_uint)),('copier_files',C.c_uint)]
+def bucket(name):
+    """The sub-folder of data/assets that holds a name (JGR_ASSET_BUCKETED)."""
+    value=2166136261
+    for byte in name.encode():value=((value^byte)*16777619)&0xffffffff
+    return '%02x'%((value^(value>>16))&31)
 CALLBACK=C.CFUNCTYPE(C.c_int,C.POINTER(Result),C.c_void_p)
 
 def catalog(files):
     return {'files':[{'path':k,'bytes':len(v),'sha256':hashlib.sha256(v).hexdigest(),'crc32':zlib.crc32(v)} for k,v in files.items()]}
 
 class NativeInstall(unittest.TestCase):
+    flags=[]    # more compiler options for the installer under test
     @classmethod
     def setUpClass(cls):
         cls.build=tempfile.TemporaryDirectory(prefix='jgr-native-install-build-')
@@ -70,33 +80,54 @@ unsigned test_model_cache_hits(void){JgrModelsStats s;jgr_models_stats(&s);retur
 static long long capacity_budget=-1;
 static unsigned capacity_calls;
 static unsigned stat_calls,watched_target_stats,watched_target_removes,watched_closed,watched_closed_stats;
+static unsigned staged_outputs,renamed_outputs;
 static char watched_path[1024];
 static FILE *watched_file;
+static int watched_output;
 static unsigned long long watched_read_bytes,watched_write_bytes;
 static unsigned watched_read_calls,watched_write_calls;
 static unsigned watched_failure,watched_failure_hits;
+/* An output is written under its own name, so the watched path is at once the
+   stream that is written, the name that is examined or removed, and what a
+   scan or a consumer reads back. watched_output tells the stream that writes
+   the file from one that only reads a file already there. */
 void test_watch_io(const char *path) {
- LOCK();snprintf(watched_path,sizeof watched_path,"%s",path);watched_file=NULL;
+ LOCK();snprintf(watched_path,sizeof watched_path,"%s",path);watched_file=NULL;watched_output=0;
  watched_target_stats=watched_target_removes=watched_closed=watched_closed_stats=0;
  watched_read_bytes=watched_write_bytes=0;watched_read_calls=watched_write_calls=0;UNLOCK();
 }
+/* 1 write, 2 flush, 3 close of the first stream on the watched path that makes
+   the call; 4 close of the stream writing it, which a scan's earlier read of a
+   file already there does not use up. */
 void test_fail_output(unsigned kind){LOCK();watched_failure=kind;watched_failure_hits=0;UNLOCK();}
 unsigned test_output_failure_hits(void){LOCK();unsigned v=watched_failure_hits;UNLOCK();return v;}
 unsigned long long test_read_bytes(void){LOCK();unsigned long long v=watched_read_bytes;UNLOCK();return v;}
 unsigned long long test_write_bytes(void){LOCK();unsigned long long v=watched_write_bytes;UNLOCK();return v;}
 unsigned test_read_calls(void){LOCK();unsigned v=watched_read_calls;UNLOCK();return v;}
 unsigned test_write_calls(void){LOCK();unsigned v=watched_write_calls;UNLOCK();return v;}
+/* Staging names remain only as leftovers of older builds for cleanup to
+   delete. Nothing may open one in data/assets, and the manifest is the one
+   file there that is still renamed into place. */
+static int staged_name(const char *path){
+ size_t n=strlen(path),suffix=sizeof ".setup-tmp"-1;
+ return n>suffix && !strcmp(path+n-suffix,".setup-tmp") && strstr(path,"/data/assets/");
+}
+void test_reset_staging(void){LOCK();staged_outputs=renamed_outputs=0;UNLOCK();}
+unsigned test_staged_outputs(void){LOCK();unsigned v=staged_outputs;UNLOCK();return v;}
+unsigned test_renamed_outputs(void){LOCK();unsigned v=renamed_outputs;UNLOCK();return v;}
 FILE *fopen(const char *path,const char *mode) {
  FILE *(*system_fopen)(const char *,const char *)=dlsym(RTLD_NEXT,"fopen");
  FILE *file=system_fopen?system_fopen(path,mode):NULL;
- LOCK();if(file&&!strcmp(path,watched_path))watched_file=file;UNLOCK();
+ LOCK();if(staged_name(path))staged_outputs++;
+ if(file&&!strcmp(path,watched_path)){watched_file=file;watched_output=mode[0]!='r'||strchr(mode,'+');}UNLOCK();
  return file;
 }
 int fclose(FILE *file) {
  int (*system_fclose)(FILE *)=dlsym(RTLD_NEXT,"fclose");
- LOCK();int fail=file==watched_file && watched_failure==3 && !watched_failure_hits;
+ LOCK();int fail=file==watched_file && !watched_failure_hits &&
+  (watched_failure==3 || (watched_failure==4 && watched_output));
  if(fail)watched_failure_hits++;
- if(file==watched_file){watched_file=NULL;watched_closed=1;}UNLOCK();
+ if(file==watched_file){watched_file=NULL;if(watched_output)watched_closed=1;}UNLOCK();
  int result=system_fclose?system_fclose(file):EOF;
  if(fail){errno=EIO;return EOF;}
  return result;
@@ -126,10 +157,9 @@ size_t fwrite(const void *data,size_t size,size_t count,FILE *file) {
 }
 void test_reset_stat_calls(void){LOCK();stat_calls=0;UNLOCK();}
 unsigned test_stat_calls(void){LOCK();unsigned v=stat_calls;UNLOCK();return v;}
-static int watched_target(const char *path){
- size_t n=strlen(watched_path),suffix=sizeof ".setup-tmp"-1;
- return n>suffix && strlen(path)==n-suffix && !memcmp(path,watched_path,n-suffix) && !strcmp(watched_path+n-suffix,".setup-tmp");
-}
+static int watched_target(const char *path){return *watched_path && !strcmp(path,watched_path);}
+/* Every stat or remove that names the watched path, and of those stats the
+   ones made once the stream that wrote the file had been closed. */
 unsigned test_target_stats(void){LOCK();unsigned n=watched_target_stats;UNLOCK();return n;}
 unsigned test_target_removes(void){LOCK();unsigned n=watched_target_removes;UNLOCK();return n;}
 unsigned test_closed_stats(void){LOCK();unsigned n=watched_closed_stats;UNLOCK();return n;}
@@ -141,9 +171,18 @@ int remove(const char *path){
 int lstat(const char *path,struct stat *out) {
  int (*system_lstat)(const char *,struct stat *)=dlsym(RTLD_NEXT,"lstat");
  LOCK();stat_calls++;
- if(watched_target(path))watched_target_stats++;
- if(watched_closed && !strcmp(path,watched_path))watched_closed_stats++;
+ if(watched_target(path)){watched_target_stats++;if(watched_closed)watched_closed_stats++;}
  UNLOCK();return system_lstat?system_lstat(path,out):-1;
+}
+/* The audio worker is the one thread this library starts. Refused, the same
+   files are left to the installer to copy in order. */
+static unsigned worker_refused,workers_refused;
+void test_refuse_worker(int refuse){LOCK();worker_refused=!!refuse;workers_refused=0;UNLOCK();}
+unsigned test_workers_refused(void){LOCK();unsigned n=workers_refused;UNLOCK();return n;}
+int pthread_create(pthread_t *thread,const pthread_attr_t *attributes,void *(*entry)(void *),void *argument) {
+ int (*system_create)(pthread_t *,const pthread_attr_t *,void *(*)(void *),void *)=dlsym(RTLD_NEXT,"pthread_create");
+ LOCK();int refuse=worker_refused;if(refuse)workers_refused++;UNLOCK();
+ return refuse || !system_create?EAGAIN:system_create(thread,attributes,entry,argument);
 }
 void test_capacity_budget(long long bytes){LOCK();capacity_budget=bytes;capacity_calls=0;UNLOCK();}
 unsigned test_capacity_calls(void){LOCK();unsigned v=capacity_calls;UNLOCK();return v;}
@@ -167,6 +206,7 @@ int statvfs(const char *root,struct statvfs *out) {
 int rename(const char *from,const char *to) {
  char path[1024];const char *slash=strrchr(from,'/'),*name=strrchr(to,'/');
  size_t directory=slash?(size_t)(slash-from+1):0;
+ LOCK();if(strstr(from,"/data/assets/") && strcmp(slash?slash+1:from,".assets-manifest.tmp"))renamed_outputs++;UNLOCK();
  if(directory+strlen(name?name+1:to)>=sizeof path)return -1;
  memcpy(path,from,directory);strcpy(path+directory,name?name+1:to);
  return renameat(AT_FDCWD,from,AT_FDCWD,path);
@@ -210,11 +250,38 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
  }
  free(s.recipe_keys);if(fclose(s.plan))result=-4;return result;
 }
+unsigned test_result_bytes(void){return (unsigned)sizeof(JgrInstallResult);}
+#if defined(JGR_STAGE_RANK_ME) && JGR_STAGE_RANK_ME
+/* A stand-in for the Media Engine: a lent ranking runs when it is waited
+ * for. Fault 1: its rows are wrong. 2: it does not finish and is stopped.
+ * 5: it does not finish and stopping it cannot be confirmed. */
+#include "portable_setup_me.h"
+static int worker_fault,worker_busy,worker_off;static unsigned worker_jobs;
+static JgrSetupMeWorker worker_function;static intptr_t worker_argument;static JgrSetupMeRange worker_range;
+void test_worker(int fault){worker_fault=fault;worker_busy=worker_off=0;worker_jobs=0;}
+unsigned test_worker_jobs(void){return worker_jobs;}
+int jgr_setup_me_available(void){return !worker_off;}
+int jgr_setup_me_submit(JgrSetupMeWorker worker,intptr_t argument,const JgrSetupMeRange *ranges,unsigned count)
+{
+    if(worker_off || worker_busy || count!=1)return 0;
+    worker_function=worker;worker_argument=argument;worker_range=*ranges;worker_busy=1;worker_jobs++;return 1;
+}
+int jgr_setup_me_wait(unsigned timeout_us,int *result)
+{
+    (void)timeout_us;if(!worker_busy)return JGR_SETUP_ME_CANCELLED;
+    if(worker_fault==5){worker_off=1;return JGR_SETUP_ME_PENDING;}
+    worker_busy=0;
+    if(worker_fault==2){worker_off=1;return JGR_SETUP_ME_CANCELLED;}
+    *result=worker_function(worker_argument);
+    if(worker_fault==1){unsigned char *block=worker_range.address;uint32_t rows;memcpy(&rows,block+48,4);block[rows+5]^=1;}
+    return JGR_SETUP_ME_COMPLETE;
+}
+#endif
 ''')
         sources=['portable_startup_cache','portable_startup_warning','portable_copy_worker','portable_disc','portable_convert','portable_resources','portable_misc','portable_shadow_proxy_bake','portable_hardware','portable_mission_convert','portable_tables','portable_tables_cached','portable_mission_cast','portable_scene_convert','portable_graffiti_convert','portable_grind_convert','portable_roster_convert','portable_bubble','portable_people_convert',
                  'portable_models','portable_models_jobs','portable_models_colors','portable_models_pack','portable_scratch','portable_indexed','portable_world_convert','portable_stage','portable_stage_pack','portable_stage_derived','portable_stage_props']
         sources.extend(p.stem for p in sorted((ROOT/'psp/src').glob('portable_replay*.c')))
-        command=['cc','-shared','-pthread','-fPIC','-O2','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off','-DJGR_INSTALL_TESTING','-DJGR_DISC_TESTING','-DJGR_MODELS_STATS=1','-DJGR_INSTALL_WORK_STATS=1','-Ipsp/src',str(bridge)]
+        command=['cc','-shared','-pthread','-fPIC','-O2','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off','-DJGR_INSTALL_TESTING','-DJGR_DISC_TESTING','-DJGR_MODELS_STATS=1','-DJGR_INSTALL_WORK_STATS=1',*cls.flags,'-Ipsp/src',str(bridge)]
         command += ['psp/src/'+s+'.c' for s in sources]+['-lm','-o',str(path/'native.so')]
         subprocess.run(command,cwd=ROOT,check=True)
         cls.lib=C.CDLL(str(path/'native.so'))
@@ -231,6 +298,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         cls.lib.jgr_install_test_bulk_disabled.argtypes=[C.c_int]
         cls.lib.jgr_install_test_audio_disabled.argtypes=[C.c_int]
         cls.lib.jgr_install_test_small_disabled.argtypes=[C.c_int]
+        if '-DJGR_STAGE_RANK_ME=1' in cls.flags:cls.lib.test_worker.argtypes=[C.c_int]
         cls.lib.test_recipe_lookups.argtypes=[C.c_char_p,C.POINTER(C.c_char_p),C.c_uint,C.c_int,
                                              C.POINTER(C.c_uint),C.POINTER(C.c_uint)]
     @classmethod
@@ -240,11 +308,19 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.lib.test_capacity_budget(-1)
         self.lib.test_watch_io(b'')
         self.lib.test_fail_output(0)
+        self.lib.test_refuse_worker(0)
+        self.lib.test_reset_staging()
         self.lib.jgr_install_test_bulk_disabled(0)
         self.lib.jgr_install_test_audio_disabled(0)
         self.lib.jgr_install_test_small_disabled(0)
         self.lib.test_fixture_disc(0)
-    def tearDown(self):self.temp.cleanup()
+    def tearDown(self):
+        try:
+            # Whatever a case installs, repairs, fails or cancels: each output is
+            # created under its final name, and only the manifest is renamed.
+            self.assertEqual(self.lib.test_staged_outputs(),0,'An output was staged as <name>.setup-tmp')
+            self.assertEqual(self.lib.test_renamed_outputs(),0,'An output was renamed into place')
+        finally:self.temp.cleanup()
     def plan(self,files,raw=None):
         p=self.root/'install.recipe'
         metadata=catalog(files)
@@ -259,6 +335,20 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
     def cached(self,files):
         for name,data in files.items():
             p=self.root/'data/assets'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+    def held(self,path):
+        # What a name holds: the bytes of a file, or None when there is no file.
+        return path.read_bytes() if path.is_file() else None
+    def before_verification(self,seen):
+        # Final verification examines every output once. Record what the watched
+        # name had cost until then: (stats in all, stats after it was written).
+        def progress(pointer,user):
+            if pointer.contents.phase==6 and not seen:
+                seen.append((self.lib.test_target_stats(),self.lib.test_closed_stats()))
+            return 1
+        return CALLBACK(progress)
+    def test_result_mirror_is_the_size_of_the_installers_result(self):
+        # The installer clears and fills the caller's whole structure.
+        self.assertEqual(C.sizeof(Result),self.lib.test_result_bytes())
     def test_repair_reuses_only_the_matching_manifest_prefix(self):
         healthy={'a.bin':b'already checked','b.bin':b'also checked'}
         files={**healthy,'c.bin':b'still needs checking'}
@@ -280,7 +370,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.cached({'c.bin':files['c.bin'],'a.bin':b'truncated'})
         self.assertEqual(self.install(plan,prefix=prefix).status,-3)
 
-    def test_checked_copy_has_no_temp_reread_and_rejects_wrong_crc(self):
+    def test_checked_copy_is_not_reread_and_a_wrong_crc_leaves_no_file(self):
         from tools.portable.tests.test_native_disc import fixture
         supplied,_=fixture(self.root,raw=True)
         self.lib.test_fixture_disc(1)
@@ -293,11 +383,13 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
             plan=self.root/'install.recipe'
             plan.write_bytes(make_plan(catalog(files),{},{'copy.jgc':(93,'base.jgc',(0,0,0,0))})[0])
             target=self.root/'data/assets/copy.jgc'
-            self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+            self.lib.test_watch_io(os.fsencode(target))
             result=self.install(plan,disc=supplied)
             self.assertEqual(result.status,0 if correct else -4,result.detail.decode())
-            self.assertEqual(self.lib.test_read_bytes(),0)
-            self.assertEqual(target.exists(),correct)
+            # Either way the copy went to the output's own name and was hashed
+            # on the way; the one that does not match is taken away again.
+            self.assertEqual((self.lib.test_write_bytes(),self.lib.test_read_bytes()),(len(data),0))
+            self.assertEqual((result.written,target.exists()),(int(correct),correct))
             self.assertEqual((target.parent/'assets-manifest.txt').exists(),correct)
         self.root=base
     def test_conclusive_crc_failure_is_read_once_and_io_error_can_retry(self):
@@ -362,23 +454,95 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual(reads[6]-reads[4],2*440)  # Audio queue and conversion each visit the missing record.
         self.assertEqual((self.root/'data/assets'/missing).read_bytes(),data)
 
-    def test_staging_collision_after_cleanup_preserves_the_existing_file(self):
+    def test_late_file_under_a_fresh_output_name_fails_the_run_and_is_left_untouched(self):
         from tools.portable.tests.test_native_disc import fixture
         supplied,data=fixture(self.root,raw=True)
         self.lib.test_fixture_disc(1)
         plan=self.plan({'copy.bin':data},{'copy.bin':'decompile/extracted/BIG.BIN'})
         target=self.root/'data/assets/copy.bin'
-        temporary=target.with_name('copy.bin.setup-tmp')
+        self.lib.test_watch_io(os.fsencode(target));late=[]
         @CALLBACK
         def collide(result,_):
-            if result.contents.phase==5 and not temporary.exists():temporary.write_bytes(b'late writer')
+            # The scan has found the name absent; the output is created after this.
+            if result.contents.phase==5 and not late:
+                late.append(True);target.write_bytes(b'late writer')
             return 1
-        self.assertEqual(self.install(plan,disc=supplied,callback=collide).status,-1)
-        self.assertEqual(temporary.read_bytes(),b'late writer')
-        self.assertFalse(target.exists())
+        result=self.install(plan,disc=supplied,callback=collide)
+        self.assertEqual((result.status,result.written),(-1,0),result.detail.decode())
+        self.assertEqual(self.held(target),b'late writer')
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_target_removes()),(0,0))
         self.assertFalse((target.parent/'assets-manifest.txt').exists())
-        self.assertEqual(self.install(plan,disc=supplied).status,0)
+        # To the next run it is a file that fails its check, and is replaced.
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,1,0),result.detail.decode())
         self.assertEqual(target.read_bytes(),data)
+    def test_late_file_under_a_queued_audio_name_fails_the_run_and_is_left_untouched(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        plan=self.plan({'adx/voice.adx':data},{'adx/voice.adx':'decompile/extracted/BIG.BIN'})
+        target=self.root/'data/assets/adx/voice.adx'
+        self.lib.test_watch_io(os.fsencode(target));late=[]
+        @CALLBACK
+        def collide(result,_):
+            # The scan has found the name absent; the copy is queued after this.
+            if result.contents.phase==4 and not late:
+                late.append(True);target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(b'late writer')
+            return 1
+        result=self.install(plan,disc=supplied,callback=collide)
+        self.assertEqual(result.pipeline.queued,1)
+        self.assertEqual((result.status,result.written),(-1,0),result.detail.decode())
+        self.assertEqual(self.held(target),b'late writer')
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_target_removes()),(0,0))
+        self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
+    def test_outputs_are_created_under_their_own_names_without_staging_or_rename(self):
+        from tools.portable.tests.test_native_disc import fixture
+        base=self.root;source=base/'disc';source.mkdir()
+        supplied,data=fixture(source,raw=True)
+        self.lib.test_fixture_disc(1)
+        files={'adx/voice.adx':data,'copy.bin':data}
+        for name in files:
+            with self.subTest(name=name):
+                self.root=base/name.replace('/','-');self.root.mkdir()
+                plan=self.plan(files,dict.fromkeys(files,'decompile/extracted/BIG.BIN'))
+                assets=self.root/'data/assets'
+                # What an interrupted older build left behind is still cleared away.
+                self.cached({stale+'.setup-tmp':b'interrupted' for stale in files})
+                self.lib.test_watch_io(os.fsencode(assets/name));staged=[]
+                def progress(pointer,user):
+                    if pointer.contents.phase>=2:staged.extend(assets.rglob('*.setup-tmp'))
+                    return 1
+                result=self.install(plan,disc=supplied,callback=CALLBACK(progress))
+                self.assertEqual((result.status,result.written,result.pipeline.queued),(0,2,1),result.detail.decode())
+                self.assertEqual(staged,[])
+                self.assertEqual((self.lib.test_staged_outputs(),self.lib.test_renamed_outputs()),(0,0))
+                self.assertEqual((self.lib.test_write_bytes(),self.lib.test_read_bytes()),(len(data),0))
+                self.assertEqual(sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file()),
+                                 ['adx/voice.adx','assets-manifest.txt','copy.bin'])
+                for item in files:self.assertEqual((assets/item).read_bytes(),data)
+        self.root=base
+    def test_partly_written_outputs_of_an_interrupted_run_are_hashed_and_replaced(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        names=('adx/a.adx','adx/b.adx','adx/c.adx','copy.bin','kept.bin','later.bin')
+        plan=self.plan(dict.fromkeys(names,data),dict.fromkeys(names,'decompile/extracted/BIG.BIN'))
+        # A run cut off while writing leaves its unfinished file under the final
+        # name: already the full size with the rest not yet written, or short.
+        # No manifest vouches for any of them, whole or not.
+        cut=data[:50000];unwritten=cut+bytes(len(data)-len(cut))
+        self.cached({'adx/a.adx':unwritten,'adx/b.adx':data,'adx/c.adx':cut,'copy.bin':unwritten,'kept.bin':data,'later.bin':cut})
+        whole=[self.root/'data/assets'/name for name in ('adx/b.adx','kept.bin')]
+        stamps=[path.stat().st_mtime_ns for path in whole]
+        self.lib.test_watch_io(os.fsencode(whole[0]))
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,4,2),result.detail.decode())
+        self.assertEqual(result.pipeline.queued,2)
+        for name in names:self.assertEqual((self.root/'data/assets'/name).read_bytes(),data)
+        # A whole file is hashed and then left exactly as it was, also where it
+        # lies between two audio files that are queued to be written again.
+        self.assertEqual((self.lib.test_read_bytes(),self.lib.test_write_bytes(),self.lib.test_target_removes()),(len(data),0,0))
+        self.assertEqual([path.stat().st_mtime_ns for path in whole],stamps)
     def test_disc_discovery_ignores_hidden_files(self):
         cases=[
             (['Game (USA).gdi'],0,'Game (USA).gdi'),
@@ -427,7 +591,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.cached(files);p=self.plan(files)
         result=self.install(p)
         self.assertEqual(result.status,0);self.assertEqual(result.reused,2);self.assertEqual(result.written,0)
-        expected='JGR_ASSETS 1\nlayout 2\ncount 2\n'+''.join(f'{len(v)} {zlib.crc32(v):08x} {k}\n' for k,v in sorted(files.items()))
+        expected='JGR_ASSETS 1\nlayout 3\ncount 2\n'+''.join(f'{len(v)} {zlib.crc32(v):08x} {k}\n' for k,v in sorted(files.items()))
         self.assertEqual((self.root/'data/assets/assets-manifest.txt').read_text(),expected)
         # Repeat after the source has been removed: only generated files matter.
         self.assertEqual(self.install(p).status,0)
@@ -454,13 +618,17 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
             entry=disc.entry('JETRADIO/BOUT_F.ADX');original=disc.extent(entry.lba,entry.size)
         source={'audio.bin':'decompile/extracted/JETRADIO/BOUT_F.ADX'}
         p=self.plan({'audio.bin':bytes([original[0]^1])+original[1:]},raw=source)
+        asset=self.root/'data/assets/audio.bin'
+        self.lib.test_watch_io(os.fsencode(asset))
         self.assertEqual(self.install(p,disc=supplied).status,-4)
-        self.assertFalse((self.root/'data/assets/audio.bin').exists())
+        # Every byte reached the output's own name before its hash was refused.
+        self.assertEqual(self.lib.test_write_bytes(),len(original))
+        self.assertFalse(asset.exists())
         p=self.plan({'audio.bin':original},raw=source)
-        self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin.setup-tmp'))
+        self.lib.test_watch_io(os.fsencode(asset))
         self.assertEqual(self.install(p,disc=supplied).status,0)
         self.assertEqual(self.lib.test_read_bytes(),0)
-        asset=self.root/'data/assets/audio.bin';asset.write_bytes(b'x'+original[1:])
+        asset.write_bytes(b'x'+original[1:])
         result=self.install(p,disc=supplied)
         self.assertEqual((result.status,result.written,result.reused),(0,1,0))
         self.assertEqual(asset.read_bytes(),original)
@@ -480,11 +648,12 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 files={f'adx/audio{i}.adx':original for i in range(3)}
                 p=self.plan(files,{name:'decompile/extracted/JETRADIO/BOUT_F.ADX' for name in files})
                 self.lib.jgr_install_test_audio_disabled(disabled)
-                watched=self.root/'data/assets/adx/audio0.adx.setup-tmp'
+                watched=self.root/'data/assets/adx/audio0.adx'
                 self.lib.test_watch_io(os.fsencode(watched))
-                phases=[];released=[]
+                phases=[];released=[];copier=[]
                 def progress(pointer,user):
                     r=pointer.contents
+                    if r.phase==5 and r.copier:copier.append((r.copier_files,r.copier[0],r.written))
                     if r.pipeline.published:phases.append(r.phase)
                     if r.pipeline.queued and r.pipeline.published==r.pipeline.queued:
                         released.append(self.lib.jgr_install_test_audio_live())
@@ -495,10 +664,23 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 expected_count=0 if disabled else 3
                 self.assertEqual((result.pipeline.queued,result.pipeline.published),(expected_count,expected_count))
                 self.assertEqual((result.copy.files,result.copy.bytes),(3,3*len(original)))
+                # For a display on another thread: while the audio copier runs,
+                # its own count of finished files is reported with how many of
+                # them the installer has counted; it is never behind that, and
+                # it is gone with the worker.
+                self.assertFalse(result.copier,'No counter of a worker that is gone')
+                if disabled:
+                    self.assertFalse(copier);self.assertEqual(result.copier_files,0)
+                else:
+                    self.assertTrue(copier,'The audio copier was reported while it ran')
+                    for counted,live,written in copier:
+                        self.assertLessEqual(counted,live);self.assertLessEqual(live,3)
+                        self.assertEqual(counted,written)
+                    self.assertEqual(result.copier_files,3)
                 self.assertEqual(self.lib.test_read_bytes(),0)
                 self.assertEqual(self.lib.test_write_bytes(),len(original))
                 for name in files:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
-                expected='JGR_ASSETS 1\nlayout 2\ncount 3\n'+''.join(
+                expected='JGR_ASSETS 1\nlayout 3\ncount 3\n'+''.join(
                     f'{len(data)} {zlib.crc32(data):08x} {name}\n' for name,data in sorted(files.items()))
                 self.assertEqual((self.root/'data/assets/assets-manifest.txt').read_text(),expected)
                 if not disabled:
@@ -506,38 +688,69 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     self.assertTrue(released,'Completed workers were observed before final return')
                     self.assertEqual(set(released),{0},'Completed audio no longer pins buffers through later phases')
         self.root=base
-    def test_fresh_copy_publication_avoids_redundant_metadata_and_repair_keeps_checks(self):
+    def test_serial_copy_after_a_refused_audio_worker_neither_stats_nor_removes_absent_names(self):
+        supplied,original=self.audio_fixture();base=self.root
+        files={f'adx/audio{i}.adx':original for i in range(3)}
+        outcomes={}
+        # The worker is optional. Whether it was never asked for or could not be
+        # started after its files were queued, the installer copies them itself.
+        for serial in ('disabled','refused'):
+            with self.subTest(serial=serial):
+                self.root=base/serial;self.root.mkdir()
+                p=self.plan(files,{name:'decompile/extracted/JETRADIO/BOUT_F.ADX' for name in files})
+                self.lib.jgr_install_test_audio_disabled(serial=='disabled')
+                self.lib.test_refuse_worker(serial=='refused')
+                watched=self.root/'data/assets/adx/audio1.adx'
+                self.lib.test_watch_io(os.fsencode(watched));converted=[]
+                result=self.install(p,disc=supplied,callback=self.before_verification(converted))
+                self.assertEqual(self.lib.test_workers_refused(),int(serial=='refused'))
+                self.assertEqual((result.status,result.written,result.reused),(0,3,0),result.detail.decode())
+                self.assertEqual((result.pipeline.queued,result.pipeline.published),(0,0))
+                self.assertEqual((result.copy.files,result.copy.bytes),(3,3*len(original)))
+                for name in files:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
+                outcomes[serial]=(self.lib.test_write_bytes(),self.lib.test_read_bytes(),
+                                  (self.root/'data/assets/assets-manifest.txt').read_bytes())
+                # The scan proved each name absent. Nothing has created one since.
+                self.assertEqual((converted[0],self.lib.test_target_stats(),self.lib.test_target_removes()),((0,0),1,0),
+                                 'A name proven absent is created without a stat or a removal')
+        self.root=base
+        self.assertEqual(outcomes.get('refused'),outcomes.get('disabled'))
+    def test_fresh_copy_avoids_redundant_metadata_and_repair_keeps_checks(self):
         supplied,original=self.audio_fixture();base=self.root
         for worker in (False,True):
-            with self.subTest(worker=worker):
-                self.root=base/str(worker);self.root.mkdir()
-                name='adx/voice.adx' if worker else 'voice.bin'
-                target=self.root/'data/assets'/name
-                plan=self.plan({name:original},{name:'decompile/extracted/JETRADIO/BOUT_F.ADX'})
-                watch=os.fsencode(str(target)+'.setup-tmp')
-                self.lib.test_watch_io(watch)
-                result=self.install(plan,disc=supplied)
+            self.root=base/str(worker);self.root.mkdir()
+            name='adx/voice.adx' if worker else 'voice.bin'
+            target=self.root/'data/assets'/name
+            plan=self.plan({name:original},{name:'decompile/extracted/JETRADIO/BOUT_F.ADX'})
+            watch=os.fsencode(target)
+            with self.subTest(worker=worker,target='absent'):
+                self.lib.test_watch_io(watch);converted=[]
+                result=self.install(plan,disc=supplied,callback=self.before_verification(converted))
                 self.assertEqual((result.status,result.written,result.reused),(0,1,0),result.detail.decode())
                 self.assertEqual(target.read_bytes(),original)
-                self.assertEqual(self.lib.test_target_stats(),1,'Only final published-size verification remains')
                 self.assertEqual(self.lib.test_target_removes(),0,'Fresh absent targets need no removal')
-                self.assertEqual(self.lib.test_closed_stats(),0,'Successful streamed output needs no temporary stat')
                 self.assertEqual(self.lib.test_read_bytes(),0,'Copies remain hash-while-write')
+                # Until final verification: (stats in all, stats once written).
+                self.assertEqual(converted[0][1],0,'Successful streamed output needs no stat once written')
+                self.assertEqual((converted[0][0],self.lib.test_target_stats()),(0,1),
+                                 'Only final size verification remains')
+            with self.subTest(worker=worker,target='corrupt'):
                 target.write_bytes(b'x'+original[1:])
-                self.lib.test_watch_io(watch)
-                result=self.install(plan,disc=supplied)
+                self.lib.test_watch_io(watch);converted=[]
+                result=self.install(plan,disc=supplied,callback=self.before_verification(converted))
                 self.assertEqual((result.status,result.written,result.reused),(0,1,0),result.detail.decode())
                 self.assertEqual(target.read_bytes(),original)
                 self.assertGreaterEqual(self.lib.test_target_stats(),2,'Repair rehash and final verification remain')
-                self.assertEqual(self.lib.test_target_removes(),1,'Existing corrupt target is explicitly replaced')
-                self.assertEqual(self.lib.test_closed_stats(),0)
+                self.assertEqual(self.lib.test_target_removes(),1,'Existing corrupt target is removed, once, to be replaced')
+                self.assertEqual(self.lib.test_read_bytes(),len(original),'Only the corrupt file is read, to hash it')
+                self.assertEqual((converted[0][1],self.lib.test_closed_stats()),(0,1),'Its replacement needs no stat either')
         self.root=base
     def test_missing_copy_in_large_unknown_directory_keeps_conservative_checks(self):
         supplied,original=self.audio_fixture()
         directory=self.root/'data/assets';directory.mkdir(parents=True)
         for i in range(4097):(directory/f'unknown{i:04}.tmp').touch()
         plan=self.plan({'voice.bin':original},{'voice.bin':'decompile/extracted/JETRADIO/BOUT_F.ADX'})
-        self.lib.test_watch_io(os.fsencode(directory/'voice.bin.setup-tmp'))
+        self.lib.test_watch_io(os.fsencode(directory/'voice.bin'))
         result=self.install(plan,disc=supplied)
         self.assertEqual(result.status,0,result.detail.decode())
         self.assertGreaterEqual(self.lib.test_target_stats(),3)
@@ -568,10 +781,11 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
                     if damage=='directory':self.assertEqual((target/'keep').read_text(),'keep')
         self.root=base
-    def test_fresh_foreground_rename_failure_preserves_directory_and_no_manifest(self):
+    def test_late_directory_under_a_fresh_foreground_name_is_preserved_and_no_manifest(self):
         supplied,original=self.audio_fixture()
         target=self.root/'data/assets/voice.bin'
         plan=self.plan({'voice.bin':original},{'voice.bin':'decompile/extracted/JETRADIO/BOUT_F.ADX'})
+        self.lib.test_watch_io(os.fsencode(target))
         def progress(pointer,user):
             if pointer.contents.phase==4 and not target.exists():
                 target.mkdir();(target/'keep').write_text('keep')
@@ -580,34 +794,69 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual(result.status,-1,result.detail.decode())
         self.assertEqual(result.written,0)
         self.assertEqual((target/'keep').read_text(),'keep')
+        self.assertEqual(self.lib.test_target_removes(),0,'A name this run did not create is not removed')
         self.assertFalse((self.root/'data/assets/voice.bin.setup-tmp').exists())
         self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
-    def test_background_audio_errors_do_not_publish_bad_or_later_files(self):
+    def test_background_audio_errors_leave_no_bad_or_later_files(self):
         supplied,original=self.audio_fixture();base=self.root
-        for failure in ('crc','write','flush','close','publish'):
+        for failure in ('crc','write','flush','close','directory'):
             with self.subTest(failure=failure):
                 self.root=base/failure;self.root.mkdir()
                 bad=bytes([original[0]^1])+original[1:]
                 files={'adx/a.adx':bad if failure=='crc' else original,'adx/b.adx':original}
                 p=self.plan(files,{name:'decompile/extracted/JETRADIO/BOUT_F.ADX' for name in files})
                 target=self.root/'data/assets/adx/a.adx'
-                self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(target))
                 kind={'write':1,'flush':2,'close':3}.get(failure,0)
                 self.lib.test_fail_output(kind)
                 def progress(pointer,user):
-                    if failure=='publish' and pointer.contents.phase==4 and not target.exists():
+                    # Something else takes the name after the scan found it absent.
+                    if failure=='directory' and pointer.contents.phase==4 and not target.exists():
                         target.mkdir(parents=True);(target/'preserve').write_text('existing contents')
                     return 1
                 result=self.install(p,disc=supplied,callback=CALLBACK(progress))
                 self.assertEqual(result.status,-4 if failure=='crc' else -1,result.detail.decode())
                 self.assertEqual(result.pipeline.queued,2)
-                self.assertEqual(result.pipeline.published,0)
+                self.assertEqual((result.pipeline.published,result.written),(0,0))
                 self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
                 self.assertFalse((self.root/'data/assets/adx/b.adx').exists())
                 self.assertFalse(list((self.root/'data/assets').rglob('*.setup-tmp')))
-                if failure=='publish':self.assertEqual((target/'preserve').read_text(),'existing contents')
-                else:self.assertFalse(target.exists())
-                if kind:self.assertEqual(self.lib.test_output_failure_hits(),1)
+                if failure=='directory':self.assertEqual((target/'preserve').read_text(),'existing contents')
+                else:
+                    # The worker wrote under the file's own name. What it left is gone.
+                    self.assertGreater(self.lib.test_write_bytes(),0)
+                    self.assertFalse(target.exists())
+                if kind:
+                    self.assertEqual(self.lib.test_output_failure_hits(),1)
+                    self.lib.test_fail_output(0)
+                    result=self.install(p,disc=supplied)
+                    self.assertEqual((result.status,result.written),(0,2),result.detail.decode())
+                    for name in files:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
+        self.root=base
+    def test_failed_audio_batch_removes_only_what_its_worker_created(self):
+        supplied,original=self.audio_fixture();base=self.root
+        bad=bytes([original[0]^1])+original[1:]
+        for late in (False,True):
+            with self.subTest(late=late):
+                self.root=base/str(late);self.root.mkdir()
+                files={'adx/a.adx':bad,'adx/b.adx':original}
+                p=self.plan(files,{name:'decompile/extracted/JETRADIO/BOUT_F.ADX' for name in files})
+                first,second=(self.root/'data/assets'/name for name in files)
+                self.lib.test_watch_io(os.fsencode(second))
+                taken=[]
+                def progress(pointer,user):
+                    # Something else takes the second name after the scan found it absent.
+                    if late and pointer.contents.phase==4 and not taken:
+                        taken.append(True);second.parent.mkdir(parents=True,exist_ok=True);second.write_bytes(b'late writer')
+                    return 1
+                result=self.install(p,disc=supplied,callback=CALLBACK(progress))
+                # The first copy fails its checksum, which ends the batch before
+                # the worker has opened the second name.
+                self.assertEqual((result.status,result.file),(-4,b'adx/a.adx'),result.detail.decode())
+                self.assertEqual((result.pipeline.queued,result.written,self.lib.test_write_bytes()),(2,0,0))
+                self.assertFalse(first.exists())
+                self.assertEqual(self.held(second),b'late writer' if late else None)
+                self.assertEqual(self.lib.test_target_removes(),0,'A name this run did not create is not removed')
         self.root=base
     def test_background_audio_cancellation_retains_only_completed_verified_files(self):
         supplied,original=self.audio_fixture()
@@ -618,6 +867,8 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual(result.status,-7,result.detail.decode())
         self.assertGreater(result.pipeline.published,0)
         self.assertEqual(result.written,result.pipeline.published)
+        # The audio being written when the run was cancelled lay under its own
+        # name and has gone again. What is there was counted, and is whole.
         actual=list((self.root/'data/assets/adx').glob('*.adx'))
         self.assertEqual(len(actual),result.written)
         for item in actual:self.assertEqual(item.read_bytes(),original)
@@ -732,7 +983,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.lib.test_capacity_budget(required-1)
         self.assertEqual(self.install(p).status,-5)
 
-    def test_tight_card_repairs_serially_with_one_temporary(self):
+    def test_tight_card_repairs_serially_with_room_for_one_output(self):
         from tools.portable.tests.test_native_disc import fixture
         disc,original=fixture(self.root)
         self.lib.test_fixture_disc(1)
@@ -741,6 +992,9 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         plan=self.plan(files,dict.fromkeys(names,'decompile/extracted/BIG.BIN'))
         damaged=bytes([original[0]^1])+original[1:]
         self.cached(dict.fromkeys(names,damaged))
+        # The reserve is reckoned as if a replacement stood beside the file it
+        # replaces: one output's worth however many are repaired. Each damaged
+        # file now goes before its replacement is written, which needs less.
         required=4*1024*1024+len(original)+32768
         self.lib.test_capacity_budget(required-1)
         result=self.install(plan,disc=disc)
@@ -750,7 +1004,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual((result.status,result.written,result.pipeline.queued),(0,8,0),result.detail.decode())
         for name in names:self.assertEqual((self.root/'data/assets'/name).read_bytes(),original)
 
-    def test_cast_repair_reserves_both_simultaneous_temporaries(self):
+    def test_cast_repair_reserves_room_for_both_simultaneous_outputs(self):
         catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
         rows=[r for r in catalog['files'] if r['path'] in ('chars.jgc','playerlight.bin')]
         plan=self.root/'install.recipe'
@@ -764,15 +1018,15 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.lib.test_capacity_budget(required)
         self.assertEqual(self.install(plan).status,-3,'There is sufficient space to request the disc')
 
-    def test_space_tracks_partial_files_and_the_order_of_publication(self):
+    def test_space_tracks_partial_files_and_the_order_of_replacement(self):
         from tools.portable.tests.test_native_disc import fixture
         disc,original=fixture(self.root)
         self.lib.test_fixture_disc(1)
         files=dict.fromkeys(('a.bin','b.bin','c.bin'),original)
         plan=self.plan(files,dict.fromkeys(files,'decompile/extracted/BIG.BIN'))
         self.cached({'a.bin':bytes([original[0]^1])+original[1:],'b.bin':original[:20000]})
-        # The same-size first replacement frees its staging space before the
-        # short file grows and the missing file is written.
+        # The same-size first replacement is complete, and needs no more room,
+        # before the short file grows and the missing file is written.
         required=4*1024*1024+2*(len(original)+32768)-20000
         self.lib.test_capacity_budget(required)
         result=self.install(plan,disc=disc)
@@ -791,7 +1045,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         result=self.install(plan,disc=disc)
         self.assertEqual((result.status,result.required_bytes,result.written),(0,required,3))
 
-    def test_crc_cutscene_stream_is_verified_without_reread_and_publishes_atomically(self):
+    def test_crc_cutscene_stream_is_verified_without_reread_and_failures_leave_no_file(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
         row=next(r for r in json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files'] if r['path']=='cutscene_sources.bin')
@@ -804,7 +1058,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 p=self.root/'install.recipe'
                 p.write_bytes(make_plan({'files':[expected]}, {}, conversion_recipes())[0])
                 target=self.root/'data/assets/cutscene_sources.bin'
-                self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(target))
                 self.lib.test_fail_output(failure if failure<4 else 0)
                 result=self.install(p,disc=supplied)
                 self.assertEqual(self.lib.test_read_bytes(),0)
@@ -812,12 +1066,18 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     self.assertEqual(result.status,0,result.detail.decode())
                     self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
                     self.assertEqual(self.lib.test_write_bytes(),row['bytes'])
+                    self.assertEqual(self.lib.test_target_removes(),0)
                 else:
                     self.assertEqual(result.status,-4 if failure==4 else -1,result.detail.decode())
+                    self.assertEqual(result.written,0)
                     self.assertFalse(target.exists())
                     self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
                     self.assertFalse(Path(str(target)+'.setup-tmp').exists())
+                    # The stream that failed, or whose bytes did not match, was the
+                    # file's own. One removal took away what it had written.
                     if failure<4:self.assertEqual(self.lib.test_output_failure_hits(),1)
+                    else:self.assertEqual(self.lib.test_write_bytes(),row['bytes'])
+                    self.assertEqual(self.lib.test_target_removes(),1)
         self.root=base
 
     def test_real_model_siblings_derive_exact_outputs_from_verified_bases(self):
@@ -849,36 +1109,48 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     if not valid:row['crc32']^=1
                     plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
                     target=self.root/'data/assets'/name
-                    self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
-                    result=self.install(plan,disc=supplied)
+                    self.lib.test_watch_io(os.fsencode(target));converted=[]
+                    result=self.install(plan,disc=supplied,callback=self.before_verification(converted))
                     self.assertEqual(self.lib.test_read_bytes(),row['bytes'] if readback else 0)
                     self.assertEqual(result.status,0 if valid else -4,result.detail.decode())
                     if valid:
                         self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
-                        self.assertGreater(self.lib.test_closed_stats(),0)  # Closed file size is checked.
+                        # Closed file size is checked: once by conversion, and
+                        # once more by final verification.
+                        self.assertEqual(converted,[(1,1)])
+                        self.assertEqual((self.lib.test_target_stats(),self.lib.test_closed_stats()),(2,2))
                     else:
-                        self.assertFalse(target.exists())
+                        self.assertEqual((result.written,target.exists()),(0,False))
                         self.assertFalse((target.parent/'assets-manifest.txt').exists())
         self.root=base
 
-    def test_sequential_model_write_errors_preserve_previous_file(self):
+    def test_sequential_model_write_errors_leave_neither_previous_nor_partial_file(self):
         supplied,rows,recipes=self.small_fixture();base=self.root;name='tagarrows.jgc'
-        for failure in (1,2,3):
+        # 4: the close of the stream writing the file. The scan reads the
+        # previous file through the same name and closes that stream first.
+        for failure,kind in (('write',1),('flush',2),('close',4)):
             with self.subTest(failure=failure):
-                self.root=base/str(failure);self.root.mkdir()
+                self.root=base/failure;self.root.mkdir()
                 row=rows[name];plan=self.root/'install.recipe'
                 plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
                 old=b'x'*row['bytes'];self.cached({name:old})
                 target=self.root/'data/assets'/name
-                self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
-                self.lib.test_fail_output(failure)
+                self.lib.test_watch_io(os.fsencode(target))
+                self.lib.test_fail_output(kind)
                 result=self.install(plan,disc=supplied)
                 self.assertEqual(self.lib.test_output_failure_hits(),1)
-                self.assertLess(result.status,0)
-                self.assertEqual((result.written,target.read_bytes()),(0,old))
+                self.assertEqual(result.status,-1,result.detail.decode())
+                # The previous file was hashed, found wrong and removed before its
+                # replacement was begun; the failure removed that in turn. A file
+                # is trusted for its hash alone, so keeping either gains nothing.
+                self.assertEqual((result.written,self.held(target)),(0,None))
+                self.assertEqual((self.lib.test_read_bytes(),self.lib.test_target_removes()),(len(old),2))
                 self.assertFalse(Path(str(target)+'.setup-tmp').exists())
                 self.assertFalse((target.parent/'assets-manifest.txt').exists())
                 self.lib.test_fail_output(0)
+                result=self.install(plan,disc=supplied)
+                self.assertEqual((result.status,result.written,result.reused),(0,1,0),result.detail.decode())
+                self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
         self.root=base
 
     def small_fixture(self):
@@ -899,11 +1171,15 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
                     target=self.root/'data/assets'/name
                     self.lib.jgr_install_test_small_disabled(disabled)
-                    self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                    self.lib.test_watch_io(os.fsencode(target))
                     result=self.install(plan,disc=supplied)
                     self.assertEqual((result.status,result.written),(0,1),result.detail.decode())
                     self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
                     self.assertEqual(self.lib.test_read_bytes(),row['bytes'] if disabled else 0)
+                    # Checked in memory, the output is created once its bytes are
+                    # known good and is not looked at before final verification.
+                    # Streamed to the card, it is sized and read back once.
+                    self.assertEqual((self.lib.test_target_stats(),self.lib.test_target_removes()),(1+disabled,0))
                     if not disabled:
                         self.assertEqual(self.lib.test_write_bytes(),row['bytes'])
                         self.assertEqual(self.lib.test_write_calls(),1)
@@ -914,7 +1190,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
         self.root=base
 
-    def test_small_output_faults_and_wrong_size_never_publish(self):
+    def test_small_output_faults_and_wrong_size_leave_no_file(self):
         supplied,rows,recipes=self.small_fixture();base=self.root;name='set18_cans.bin'
         for failure in ('write','flush','close','checksum','short','long'):
             with self.subTest(failure=failure):
@@ -924,7 +1200,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 if failure=='long':row['bytes']+=1
                 plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
                 target=self.root/'data/assets'/name
-                self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(target))
                 kind={'write':1,'flush':2,'close':3}.get(failure,0)
                 self.lib.test_fail_output(kind)
                 result=self.install(plan,disc=supplied)
@@ -934,10 +1210,63 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 self.assertFalse(Path(str(target)+'.setup-tmp').exists())
                 self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
                 self.assertEqual(self.lib.test_read_bytes(),0)
-                if kind:self.assertEqual(self.lib.test_output_failure_hits(),1)
-                else:self.assertEqual(self.lib.test_write_bytes(),0)
+                if kind:
+                    # The fault struck the file's own stream; one removal took
+                    # away what it had written, and the name is free again.
+                    self.assertEqual((self.lib.test_output_failure_hits(),self.lib.test_target_removes()),(1,1))
+                    self.lib.test_fail_output(0)
+                    result=self.install(plan,disc=supplied)
+                    self.assertEqual((result.status,result.written),(0,1),result.detail.decode())
+                    self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),row['sha256'])
+                else:
+                    # Refused while still in memory, the bytes never reach the card.
+                    self.assertEqual(self.lib.test_write_bytes(),0)
                 self.lib.test_fail_output(0)
         self.root=base
+
+    def test_small_output_refused_before_its_file_is_created_removes_nothing(self):
+        supplied,rows,recipes=self.small_fixture();base=self.root;name='set18_cans.bin'
+        for failure in ('checksum','cancel'):
+            for late in (False,True):
+                with self.subTest(failure=failure,late=late):
+                    self.root=base/f'{failure}-{late}';self.root.mkdir();row=dict(rows[name])
+                    if failure=='checksum':row['crc32']^=1
+                    plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[row]}, {},recipes)[0])
+                    target=self.root/'data/assets'/name;self.lib.test_watch_io(os.fsencode(target))
+                    calls=0
+                    def progress(pointer,user):
+                        nonlocal calls
+                        r=pointer.contents
+                        if r.phase==5 and r.file.decode()==name:
+                            calls+=1
+                            # Something else takes the name after the scan found it absent.
+                            if late and calls==1:target.write_bytes(b'late writer')
+                            if failure=='cancel' and calls==2:return 0
+                        return 1
+                    result=self.install(plan,disc=supplied,callback=CALLBACK(progress))
+                    self.assertEqual(result.status,-4 if failure=='checksum' else -7,result.detail.decode())
+                    # The output was still in memory. This run put nothing under
+                    # the name, so nothing there is its own to remove.
+                    self.assertEqual((result.written,self.lib.test_write_bytes()),(0,0))
+                    self.assertEqual(self.held(target),b'late writer' if late else None)
+                    self.assertEqual(self.lib.test_target_removes(),0,'A name this run did not create is not removed')
+        self.root=base
+
+    def test_late_file_under_a_small_output_name_fails_the_run_and_is_left_untouched(self):
+        supplied,rows,recipes=self.small_fixture();name='set18_cans.bin'
+        plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[rows[name]]}, {},recipes)[0])
+        target=self.root/'data/assets'/name;self.lib.test_watch_io(os.fsencode(target));late=[]
+        def progress(pointer,user):
+            # The scan has found the name absent; the checked bytes are written after this.
+            if pointer.contents.phase==5 and not late:
+                late.append(True);target.write_bytes(b'late writer')
+            return 1
+        result=self.install(plan,disc=supplied,callback=CALLBACK(progress))
+        self.assertEqual((result.status,result.written),(-1,0),result.detail.decode())
+        self.assertEqual(result.detail.decode(),f'Asset open failed (operation {recipes[name][0]}, errno {errno.EEXIST})')
+        self.assertEqual(self.held(target),b'late writer')
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_target_removes()),(0,0))
+        self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
 
     def test_all_small_standalone_outputs_match_catalog_in_ram(self):
         supplied,rows,recipes=self.small_fixture()
@@ -954,10 +1283,10 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
             self.assertEqual(len(data),row['bytes'],row['path'])
             self.assertEqual(hashlib.sha256(data).hexdigest(),row['sha256'],row['path'])
 
-    def test_small_output_cancellation_before_disk_write_does_not_publish(self):
+    def test_small_output_cancellation_before_disk_write_creates_no_file(self):
         supplied,rows,recipes=self.small_fixture();name='set18_cans.bin'
         plan=self.root/'install.recipe';plan.write_bytes(make_plan({'files':[rows[name]]}, {},recipes)[0])
-        target=self.root/'data/assets'/name;self.lib.test_watch_io(os.fsencode(str(target)+'.setup-tmp'))
+        target=self.root/'data/assets'/name;self.lib.test_watch_io(os.fsencode(target))
         calls=0
         def progress(pointer,user):
             nonlocal calls
@@ -968,8 +1297,11 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
             return 1
         result=self.install(plan,disc=supplied,callback=CALLBACK(progress))
         self.assertEqual(result.status,-7,result.detail.decode())
-        self.assertEqual(self.lib.test_write_bytes(),0)
+        self.assertEqual((result.written,self.lib.test_write_bytes()),(0,0))
         self.assertFalse(target.exists());self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written),(0,1),result.detail.decode())
+        self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(),rows[name]['sha256'])
 
     def dependency_copy_plan(self,data):
         files={name:data for name in ('base.jgc','copy-a.jgc','copy-b.jgc')}
@@ -1018,18 +1350,43 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 self.assertFalse((source.parent/'assets-manifest.txt').exists())
                 if source.is_dir():source.rmdir()
                 (source.parent/'copy-a.jgc').unlink()
-    def test_cast_lighting_mismatch_does_not_publish_either_new_output(self):
+    def test_cast_lighting_mismatch_leaves_neither_new_output(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
         metadata=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
         metadata['files']=[r for r in metadata['files'] if r['path'] in {'chars.jgc','playerlight.bin'}]
         for row in metadata['files']:
-            if row['path']=='playerlight.bin':row['crc32']^=1
+            if row['path']=='playerlight.bin':row['crc32']^=1;size=row['bytes']
         p=self.root/'install.recipe';p.write_bytes(make_plan(metadata,{},conversion_recipes())[0])
+        lighting=self.root/'data/assets/playerlight.bin'
+        self.lib.test_watch_io(os.fsencode(lighting))
         result=self.install(p,disc=supplied)
         self.assertEqual(result.status,-4,result.detail.decode())
         self.assertIn(b'cast lighting',result.detail)
+        # The lighting was written beside the cast under its own name and read
+        # back for its hash. Refused, it went again: its one removal.
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_read_bytes()),(size,size))
+        self.assertEqual((result.written,self.lib.test_target_removes()),(0,1))
         for name in ('chars.jgc','playerlight.bin','assets-manifest.txt','chars.jgc.setup-tmp','playerlight.bin.setup-tmp'):
+            self.assertFalse((self.root/'data/assets'/name).exists(),name)
+    def test_late_file_under_the_cast_lighting_name_fails_the_run_and_is_left_untouched(self):
+        supplied=os.environ.get('JGR_TEST_GDI')
+        if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
+        metadata=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+        metadata['files']=[r for r in metadata['files'] if r['path'] in {'chars.jgc','playerlight.bin'}]
+        p=self.root/'install.recipe';p.write_bytes(make_plan(metadata,{},conversion_recipes())[0])
+        lighting=self.root/'data/assets/playerlight.bin'
+        self.lib.test_watch_io(os.fsencode(lighting));late=[]
+        def progress(pointer,user):
+            # The scan has found the name absent; the cast conversion creates it after this.
+            if pointer.contents.phase==5 and not late:
+                late.append(True);lighting.write_bytes(b'late writer')
+            return 1
+        result=self.install(p,disc=supplied,callback=CALLBACK(progress))
+        self.assertEqual((result.status,result.written),(-1,0),result.detail.decode())
+        self.assertEqual(self.held(lighting),b'late writer')
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_target_removes()),(0,0))
+        for name in ('chars.jgc','assets-manifest.txt'):
             self.assertFalse((self.root/'data/assets'/name).exists(),name)
     def test_cast_and_lighting_are_published_from_one_geometry_pass(self):
         supplied=os.environ.get('JGR_TEST_GDI')
@@ -1206,14 +1563,14 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         self.assertEqual(self.lib.test_read_calls(),(len(cached)+131071)//131072)
         self.assertEqual((self.root/'data/assets/z_copied.bin').read_bytes(),original)
         (self.root/'data/assets/z_copied.bin').unlink()
-        self.lib.test_watch_io(os.fsencode(self.root/'data/assets/z_copied.bin.setup-tmp'))
+        self.lib.test_watch_io(os.fsencode(self.root/'data/assets/z_copied.bin'))
         result=self.install(plan,disc=supplied)
         self.assertEqual(result.status,0,result.detail.decode())
         chunks=(len(original)+1048575)//1048576
         self.assertEqual((self.lib.test_write_bytes(),self.lib.test_read_bytes()),(len(original),0))
         self.assertEqual((self.lib.test_write_calls(),self.lib.test_read_calls()),(chunks,0))
         self.assertEqual((self.root/'data/assets/z_copied.bin').read_bytes(),original)
-        expected='JGR_ASSETS 1\nlayout 2\ncount 2\n'+''.join(
+        expected='JGR_ASSETS 1\nlayout 3\ncount 2\n'+''.join(
             f'{len(content)} {zlib.crc32(content):08x} {name}\n' for name,content in sorted(files.items()))
         self.assertEqual((self.root/'data/assets/assets-manifest.txt').read_text(),expected)
     def test_same_size_change_after_hash_is_accepted_only_for_current_invocation(self):
@@ -1268,7 +1625,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                     self.assertEqual(result.file,name.encode())
                     self.assertEqual(changed,[True])
                     self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
-    def test_raw_copy_rejects_wrong_source_digest_and_extent_before_publication(self):
+    def test_raw_copy_rejects_wrong_source_digest_and_extent_and_leaves_no_file(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
         from disc import Disc
@@ -1278,12 +1635,16 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         for content,expected_status in ((wrong_digest,-4),(original+b'extra',-1)):
             with self.subTest(expected_status=expected_status):
                 plan=self.plan({'audio.bin':content},raw={'audio.bin':'decompile/extracted/JETRADIO/BOUT_F.ADX'})
-                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin'))
                 result=self.install(plan,disc=supplied)
                 self.assertEqual(result.status,expected_status,result.detail.decode())
                 self.assertEqual(result.written,0)
                 self.assertEqual(self.lib.test_read_bytes(),0)
-                if expected_status==-1:self.assertEqual(self.lib.test_write_bytes(),0)
+                # A wrong extent is refused before a byte is written, a wrong
+                # digest once every byte is under the output's own name. Either
+                # way one removal clears what this run created there.
+                self.assertEqual(self.lib.test_write_bytes(),0 if expected_status==-1 else len(original))
+                self.assertEqual(self.lib.test_target_removes(),1)
                 self.assertFalse((self.root/'data/assets/audio.bin').exists())
                 self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
     def test_bulk_copy_and_low_memory_fallback_keep_output_identity(self):
@@ -1299,7 +1660,7 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 output.unlink(missing_ok=True)
                 self.lib.jgr_install_test_bulk_disabled(int(fallback))
                 plan=self.plan({'audio.bin':original},raw={'audio.bin':'decompile/extracted/JETRADIO/YEL_SAW1.ADX'})
-                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin'))
                 result=self.install(plan,disc=supplied)
                 self.assertEqual(result.status,0,result.detail.decode())
                 self.assertEqual(output.read_bytes(),original)
@@ -1316,13 +1677,14 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 self.assertGreater(result.copy.read_us,0)
                 self.assertGreater(result.copy.hash_us,0)
 
-    def test_bulk_copy_cancellation_discards_only_unpublished_output(self):
+    def test_bulk_copy_cancellation_discards_the_partly_written_output(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
         from disc import Disc
         with Disc(Path(supplied)) as disc:
             entry=disc.entry('JETRADIO/YEL_SAW1.ADX');original=disc.extent(entry.lba,entry.size)
         plan=self.plan({'audio.bin':original},raw={'audio.bin':'decompile/extracted/JETRADIO/YEL_SAW1.ADX'})
+        self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin'))
         seen=[]
         def cancel(pointer,user):
             if pointer.contents.copy.chunks:
@@ -1332,13 +1694,15 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         result=self.install(plan,disc=supplied,callback=CALLBACK(cancel))
         self.assertEqual(result.status,-7)
         self.assertEqual(seen,[1024*1024])
-        self.assertEqual(result.copy.files,0)
+        self.assertEqual((result.copy.files,result.written),(0,0))
+        # The first chunk was already under the output's own name.
+        self.assertEqual((self.lib.test_write_bytes(),self.lib.test_target_removes()),(1024*1024,1))
         for name in ('audio.bin','audio.bin.setup-tmp','assets-manifest.txt'):
             self.assertFalse((self.root/'data/assets'/name).exists())
         result=self.install(plan,disc=supplied)
         self.assertEqual(result.status,0,result.detail.decode())
         self.assertEqual((self.root/'data/assets/audio.bin').read_bytes(),original)
-    def test_raw_copy_write_flush_and_close_errors_never_publish(self):
+    def test_raw_copy_write_flush_and_close_errors_leave_no_file(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
         from disc import Disc
@@ -1347,17 +1711,20 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
         plan=self.plan({'audio.bin':original},raw={'audio.bin':'decompile/extracted/JETRADIO/BOUT_F.ADX'})
         for kind in (1,2,3):
             with self.subTest(operation=('write','flush','close')[kind-1]):
-                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin.setup-tmp'))
+                self.lib.test_watch_io(os.fsencode(self.root/'data/assets/audio.bin'))
                 self.lib.test_fail_output(kind)
                 result=self.install(plan,disc=supplied)
                 self.assertEqual(self.lib.test_output_failure_hits(),1)
                 self.assertEqual(result.status,-1,result.detail.decode())
                 self.assertEqual(result.detail.decode(),
                     f"Asset {('conversion','flush','close')[kind-1]} failed (operation 1, errno {errno.EIO})")
-                self.assertEqual(result.written,0)
+                self.assertEqual((result.written,self.lib.test_target_removes()),(0,1))
                 self.assertFalse((self.root/'data/assets/audio.bin').exists())
                 self.assertFalse((self.root/'data/assets/assets-manifest.txt').exists())
                 self.lib.test_fail_output(0)
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written),(0,1),result.detail.decode())
+        self.assertEqual((self.root/'data/assets/audio.bin').read_bytes(),original)
     def test_real_city_chain_sidecars_and_interrupted_pair_repair(self):
         supplied=os.environ.get('JGR_TEST_GDI')
         if not supplied:self.skipTest('Set JGR_TEST_GDI to test your supported original disc')
@@ -1621,4 +1988,142 @@ int test_recipe_lookups(const char *plan,const char **names,unsigned count,int f
                 data=output.read_bytes();self.assertEqual(len(data),expected[name]['bytes'])
                 self.assertEqual(hashlib.sha256(data).hexdigest(),expected[name]['sha256'])
 
+class SubFolderInstall(unittest.TestCase):
+    """The installer as the PSP and the browser build it: prepared assets lie
+    in sub-folders of data/assets. The other classes build the one that keeps
+    a plain folder on a computer."""
+    flags=['-DJGR_ASSET_BUCKETED=1']
+    setUpClass=classmethod(NativeInstall.setUpClass.__func__)
+    tearDownClass=classmethod(NativeInstall.tearDownClass.__func__)
+    setUp=NativeInstall.setUp;tearDown=NativeInstall.tearDown
+    plan=NativeInstall.plan;install=NativeInstall.install;cached=NativeInstall.cached
+    def source(self):
+        from tools.portable.tests.test_native_disc import fixture
+        supplied,data=fixture(self.root,raw=True)
+        self.lib.test_fixture_disc(1)
+        names=('adx/voice.adx','copy.bin','kept.bin','later.bin','music1.adx')
+        plan=self.plan(dict.fromkeys(names,data),dict.fromkeys(names,'decompile/extracted/BIG.BIN'))
+        return supplied,data,names,plan
+    def where(self,name):
+        return self.root/'data/assets'/(name if '/' in name else f'{bucket(name)}/{name}')
+    def files(self):
+        assets=self.root/'data/assets'
+        return sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file())
+    def test_new_installation_keeps_its_files_in_sub_folders(self):
+        supplied,data,names,plan=self.source()
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,5,0),result.detail.decode())
+        assets=self.root/'data/assets'
+        # Names with a folder of their own stay in it; the manifest stays put.
+        self.assertEqual(self.where('adx/voice.adx'),assets/'adx/voice.adx')
+        self.assertEqual(self.files(),sorted(['assets-manifest.txt']+[self.where(name).relative_to(assets).as_posix() for name in names]))
+        self.assertEqual(sorted(p.name for p in assets.iterdir() if p.is_dir()),sorted(['adx']+['%02x'%n for n in range(32)]))
+        for name in names:self.assertEqual(self.where(name).read_bytes(),data)
+        self.assertGreater(len({self.where(name).parent for name in names}),2)
+        # The next run finds every file where it was put.
+        self.lib.test_watch_io(os.fsencode(self.where('copy.bin')))
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,0,5),result.detail.decode())
+        self.assertEqual((self.lib.test_read_bytes(),self.lib.test_write_bytes()),(len(data),0))
+    def test_interrupted_installation_with_sub_folders_is_resumed_in_them(self):
+        supplied,data,names,plan=self.source()
+        (self.root/'data/assets').mkdir(parents=True)
+        for name,held in (('kept.bin',data),('later.bin',data[:50000]),('adx/voice.adx',data[:50000]+bytes(len(data)-50000))):
+            self.where(name).parent.mkdir(exist_ok=True);self.where(name).write_bytes(held)
+        stamp=self.where('kept.bin').stat().st_mtime_ns
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,4,1),result.detail.decode())
+        for name in names:self.assertEqual(self.where(name).read_bytes(),data)
+        self.assertEqual(self.where('kept.bin').stat().st_mtime_ns,stamp)
+        self.assertEqual(len(self.files()),len(names)+1)
+    def test_files_an_earlier_layout_left_in_the_asset_folder_are_not_this_installations(self):
+        supplied,data,names,plan=self.source()
+        # A build before asset layout 3 kept every file in data/assets itself.
+        # Whole or cut off, such a file is neither used nor touched. A name
+        # with a folder of its own lies where it always did and is used.
+        old={'kept.bin':data,'later.bin':data[:50000],'adx/voice.adx':data}
+        self.cached(old)
+        assets=self.root/'data/assets'
+        stamps={name:(assets/name).stat().st_mtime_ns for name in old}
+        result=self.install(plan,disc=supplied)
+        self.assertEqual((result.status,result.written,result.reused),(0,4,1),result.detail.decode())
+        for name in names:self.assertEqual(self.where(name).read_bytes(),data)
+        for name,held in old.items():
+            self.assertEqual(((assets/name).read_bytes(),(assets/name).stat().st_mtime_ns),(held,stamps[name]))
+        self.assertEqual(self.files(),sorted(['assets-manifest.txt','kept.bin','later.bin']+
+                                             [self.where(name).relative_to(assets).as_posix() for name in names]))
+    def test_file_under_a_sub_folders_name_stops_the_installation(self):
+        supplied,data,names,plan=self.source()
+        marker=self.root/'data/assets/00';marker.parent.mkdir(parents=True);marker.write_bytes(b'not a folder')
+        result=self.install(plan,disc=supplied)
+        self.assertNotEqual(result.status,0)
+        self.assertEqual(result.written,0)
+        self.assertEqual(marker.read_bytes(),b'not a folder')
+        self.assertEqual(self.files(),['00'])
+@unittest.skipUnless(os.environ.get('JGR_TEST_GDI') and os.environ.get('JGR_TEST_ASSETS'),'Original disc and reviewed city fixtures not configured')
+class LentRankingInstall(unittest.TestCase):
+    """Visibility rows with their ranking lent to a stand-in for the Media Engine."""
+    flags=['-DJGR_STAGE_RANK_ME=1']
+    setUpClass=classmethod(NativeInstall.setUpClass.__func__)
+    tearDownClass=classmethod(NativeInstall.tearDownClass.__func__)
+    setUp=NativeInstall.setUp;tearDown=NativeInstall.tearDown
+    install=NativeInstall.install;cached=NativeInstall.cached
+    MARKER='data/cache/setup-rank.try'
+    def city(self,stages=(5,6)):
+        # The cities' geometry is already prepared; only visibility is made.
+        assets=Path(os.environ['JGR_TEST_ASSETS']);conversions={}
+        for stage in stages:
+            source=f'decompile/afs/STAGE{stage}/000_st{stage}dat.bin'
+            for suffix,op in (('jgs',63),('jrs',64)):
+                conversions[f'stage{stage}.{suffix}']=(op,source,(stage,0,0,0))
+        derived={name:recipe for name,recipe in derived_recipes(conversions).items() if name.endswith('.jvo')}
+        self.cached({name:(assets/name).read_bytes() for name in conversions})
+        conversions.update(derived)
+        expected=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+        expected['files']=[r for r in expected['files'] if r['path'] in conversions]
+        self.assertEqual(len(expected['files']),3*len(stages))
+        data,_=make_plan(expected,{},conversions=conversions)
+        plan=self.root/'install.recipe';plan.write_bytes(data)
+        return plan,{name:(assets/name).read_bytes() for name in derived}
+    def counters(self,result):
+        v=result.visibility
+        return (v.files,v.lent,v.accepted,v.rejected,v.ahead,v.scanned,v.stopped)
+    def test_lent_rankings_are_checked_before_use_and_a_bad_worker_is_not_asked_again(self):
+        base=self.root
+        # files, lent, accepted, rejected, prepared ahead, scanned, why lending stopped
+        for fault,expected,marked in ((0,(2,2,2,0,1,0,0),False),(1,(2,1,0,1,1,0,5),True),
+                                      (2,(2,1,0,0,1,0,2),True),(5,(2,1,0,0,1,1,3),True)):
+            with self.subTest(fault=fault):
+                self.root=base/f'fault{fault}';self.root.mkdir()
+                plan,wanted=self.city()
+                self.lib.test_worker(fault)
+                result=self.install(plan,disc=os.environ['JGR_TEST_GDI'])
+                self.assertEqual((result.status,result.written,result.reused),(0,2,4),(result.file.decode(),result.detail.decode()))
+                self.assertEqual(self.counters(result),expected)
+                self.assertEqual(self.lib.test_worker_jobs(),expected[1])
+                # Whatever became of the worker, the files are the expected ones.
+                for name,data in wanted.items():self.assertEqual((self.root/'data/assets'/name).read_bytes(),data)
+                self.assertEqual((self.root/self.MARKER).exists(),marked)
+                # The next run asks a worker only where the last one left no mark.
+                (self.root/'data/assets/stage6.jvo').unlink()
+                self.lib.test_worker(0)
+                result=self.install(plan,disc=os.environ['JGR_TEST_GDI'])
+                self.assertEqual((result.status,result.written,result.reused),(0,1,5),result.detail.decode())
+                self.assertEqual(self.counters(result),(1,0,0,0,0,0,1) if marked else (1,1,1,0,0,0,0))
+                self.assertEqual((self.root/'data/assets/stage6.jvo').read_bytes(),wanted['stage6.jvo'])
+                self.assertEqual((self.root/self.MARKER).exists(),marked)
+        self.root=base
+    def test_city_prepared_ahead_is_given_up_when_its_row_does_not_come(self):
+        # Stage 6 is prepared while stage 5 ranks; cancelling before its row
+        # must stop the worker and leave no half-made file or mark.
+        plan,wanted=self.city()
+        self.lib.test_worker(0)
+        def progress(pointer,user):
+            return 0 if pointer.contents.phase==5 and pointer.contents.file==b'stage6.jvo' else 1
+        result=self.install(plan,disc=os.environ['JGR_TEST_GDI'],callback=CALLBACK(progress))
+        self.assertNotEqual(result.status,0)
+        self.assertEqual(self.counters(result)[:5],(1,2,1,0,1))
+        self.assertEqual((self.root/'data/assets/stage5.jvo').read_bytes(),wanted['stage5.jvo'])
+        self.assertFalse((self.root/'data/assets/stage6.jvo').exists())
+        self.assertFalse((self.root/self.MARKER).exists())
 if __name__=='__main__':unittest.main()

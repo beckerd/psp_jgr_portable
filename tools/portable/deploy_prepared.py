@@ -19,7 +19,7 @@ import zlib
 
 import bundle
 from install_plan import HEADER, RECORD, MAGIC
-from package import asset_manifest, grind_city_input_crc32, GRIND_CITY_FILES, LAYOUT_VERSION, MANIFEST_NAME
+from package import asset_location, asset_manifest, grind_city_input_crc32, GRIND_CITY_FILES, LAYOUT_VERSION, MANIFEST_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -245,7 +245,7 @@ def deploy(assets, eboot, target, rows, backup, registry, progress=print, verify
     if report['assets_reused']:
         progress(f'Reusing {report["assets_reused"]} assets from completed pack; {len(pending)} to verify/update')
     for i, row in enumerate(sorted(pending, key=lambda r: r['path'])):
-        relative = 'data/assets/' + row['path']
+        relative = 'data/assets/' + asset_location(row['path'])
         expected = row['bytes'], row['sha256']
         found = file_identity(destination(target, relative))
         if found:

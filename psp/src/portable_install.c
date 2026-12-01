@@ -28,6 +28,7 @@
 #include "portable_startup_cache.h"
 #include "portable_startup_warning.h"
 #include "portable_scratch.h"
+#include "portable_setup_io.h"
 #include "portable_world_convert.h"
 #include "portable_stage.h"
 #include "portable_stage_derived.h"
@@ -79,6 +80,7 @@ typedef struct {Recipe recipe;unsigned index;} RecipeMemo;
 #define RECIPE_MEMOS 8u
 typedef struct {
     char name[256];
+    unsigned char folder;   /* 0: the indexed directory itself; b+1: its sub-folder b */
 #ifdef __PSP__
     int64_t size;
 #endif
@@ -99,8 +101,12 @@ typedef struct {
     unsigned char *audio_pending;unsigned audio_count,audio_published;
     unsigned manifest_crc,appendix_offset,appendix_bytes,native_replay;char root[512];
     DirectoryIndex assets_directory,directory;
+    /* The city prepared ahead of its row, and whether the Media Engine may
+     * rank: 0 not asked yet, 1 yes, -1 no more in this run. */
+    JgrStageVisibility *visibility;unsigned visibility_stage;int visibility_worker;
     char created_parent[PATH_MAXIMUM];
     JgrInstallWorkGroup *work;
+    int io_noted;
     RecipeKey *recipe_keys;unsigned recipe_key_count;
     RecipeMemo recipe_memos[RECIPE_MEMOS];unsigned recipe_memo_count,recipe_memo_next;
 } Installer;
@@ -108,16 +114,55 @@ typedef struct {
 #ifndef JGR_INSTALL_WORK_STATS
 #define JGR_INSTALL_WORK_STATS JGR_DEVICE_SETUP
 #endif
-static JgrInstallWorkStats install_work;
+/* One group per recipe operation, so a setup log can show where a whole
+ * installation spent its time. The city and replay families are their sums. */
+static JgrInstallWorkGroup install_work[JGR_INSTALL_OPERATIONS];
+static JgrInstallWorkIo install_io[JGR_INSTALL_OPERATIONS];
+static uint64_t install_phase_us[JGR_INSTALL_PHASE_DONE+1];
+static unsigned install_phase_now;
+static uint32_t install_phase_started;
+static void work_add(JgrInstallWorkGroup *to,const JgrInstallWorkGroup *from)
+{
+    to->convert_us+=from->convert_us;to->flush_us+=from->flush_us;to->verify_us+=from->verify_us;
+    to->publish_us+=from->publish_us;to->bytes+=from->bytes;
+    to->started+=from->started;to->completed+=from->completed;to->failed+=from->failed;
+}
 void jgr_install_work_stats(JgrInstallWorkStats *out)
-{if(out)*out=install_work;}
+{
+    if(!out)return;
+    memset(out,0,sizeof *out);
+    for(unsigned op=0;op<JGR_INSTALL_OPERATIONS;op++){
+        if(op==91)work_add(&out->replay,install_work+op);
+        else if(op==50 || (op>=60 && op<=64) || op==71)work_add(&out->city,install_work+op);
+    }
+}
+int jgr_install_operation_stats(unsigned op,JgrInstallWorkGroup *out)
+{
+    if(op>=JGR_INSTALL_OPERATIONS || !out)return -1;
+    *out=install_work[op];return 0;
+}
+int jgr_install_operation_io(unsigned op,JgrInstallWorkIo *out)
+{
+    if(op>=JGR_INSTALL_OPERATIONS || !out)return -1;
+    *out=install_io[op];return 0;
+}
+static void work_io(unsigned op,const JgrSetupIoTotals *before)
+{
+    JgrSetupIoTotals now;jgr_setup_io_totals(&now);
+    if(op>=JGR_INSTALL_OPERATIONS)return;
+    JgrInstallWorkIo *io=install_io+op;
+    io->microseconds+=now.microseconds-before->microseconds;io->calls+=now.calls-before->calls;
+    io->read_bytes+=now.read_bytes-before->read_bytes;io->write_bytes+=now.write_bytes-before->write_bytes;
+    io->source_bytes+=now.source_bytes-before->source_bytes;
+}
+void jgr_install_phase_stats(uint64_t microseconds[JGR_INSTALL_PHASE_DONE+1])
+{memcpy(microseconds,install_phase_us,sizeof install_phase_us);}
 static JgrInstallWorkGroup *work_begin(unsigned op)
 {
 #if JGR_INSTALL_WORK_STATS
-    JgrInstallWorkGroup *w=op==91?&install_work.replay:
-        (op==50 || (op>=60 && op<=64) || op==71)?&install_work.city:NULL;
-    if(w)w->started++;
-    return w;
+    if(op>=JGR_INSTALL_OPERATIONS)return NULL;
+    install_work[op].started++;
+    return install_work+op;
 #else
     (void)op;return NULL;
 #endif
@@ -170,10 +215,26 @@ static uint32_t word(const unsigned char *p)
 {return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static uint32_t crc_add(uint32_t c,const void *data,size_t n)
 {return jgr_crc32_add(c,data,n);}
+/* A converter's own text often ends at an errno. Add what the card refused
+ * and which scratch step failed, as far as the detail field has room. */
+static void io_note(JgrInstallResult *result)
+{
+    JgrSetupIoState io;JgrScratchState scratch;char note[160];int n=0;
+    jgr_setup_io_state(&io);jgr_scratch_state(&scratch);
+    if(scratch.failure)n=snprintf(note,sizeof note,"; scratch: %s",scratch.failure);
+    if(io.result==(int)0x80020320 && n>=0 && (size_t)n<sizeof note)
+        snprintf(note+n,sizeof note-(size_t)n,"; too many open files: %s %s refused, limit %d",io.operation,io.name,io.limit);
+    else if(io.result && n>=0 && (size_t)n<sizeof note)
+        snprintf(note+n,sizeof note-(size_t)n,"; %s %s failed with %08x",io.operation,io.name,(unsigned)io.result);
+    else if(!n)return;
+    size_t used=strlen(result->detail);
+    snprintf(result->detail+used,sizeof result->detail-used,"%s",note);
+}
 static int fail(Installer *s,int code,const char *detail)
 {
     s->result->status=code;
     if(detail)snprintf(s->result->detail,sizeof s->result->detail,"%s",detail);
+    if(code==JGR_INSTALL_IO && !s->io_noted){s->io_noted=1;io_note(s->result);}
     return code;
 }
 static int audio_poll(Installer *s);
@@ -192,13 +253,32 @@ static int notify(Installer *s)
     }
     return !s->progress || s->progress(s->result,s->user)?0:fail(s,JGR_INSTALL_CANCELLED,NULL);
 }
+/* Wall time of each installer phase, switched where the phase changes. */
+static void phase_clock(unsigned value)
+{
+#if JGR_INSTALL_WORK_STATS
+    uint32_t now=copy_clock();
+    if(install_phase_now<=JGR_INSTALL_PHASE_DONE)install_phase_us[install_phase_now]+=(uint32_t)(now-install_phase_started);
+    install_phase_now=value;install_phase_started=now;
+#else
+    (void)value;
+#endif
+}
 static int phase(Installer *s,unsigned value,unsigned current,unsigned total)
 {
+    phase_clock(value);
     s->result->phase=value;s->result->phase_current=current;s->result->phase_total=total;
     return notify(s);
 }
 static int path(Installer *s,char *out,const char *prefix,const char *name)
 {int n=snprintf(out,PATH_MAXIMUM,"%s/%s%s",s->root,prefix,name);return n>0 && n<PATH_MAXIMUM?0:-1;}
+/* Where an asset of this installation lives: see JGR_ASSET_BUCKETED. */
+static int asset_path(Installer *s,char *out,const char *name)
+{
+    char bucket[4];
+    jgr_asset_bucket_prefix(bucket,name);
+    int n=snprintf(out,PATH_MAXIMUM,"%s/data/assets/%s%s",s->root,bucket,name);return n>0 && n<PATH_MAXIMUM?0:-1;
+}
 static int info(const char *p,struct stat *st)
 {
 #ifdef __PSP__
@@ -238,6 +318,9 @@ static int parents(Installer *s,const char *prefix,const char *name)
     memcpy(s->created_parent,p,parent_length);s->created_parent[parent_length]=0;
     return 0;
 }
+/* The sub-folders are made once, before the first asset: see layout_prepare. */
+static int asset_parents(Installer *s,const char *name)
+{return JGR_ASSET_BUCKETED && !strchr(name,'/')?0:parents(s,"data/assets/",name);}
 static int safe(const char *p,int empty)
 {
     if(!*p)return empty;
@@ -293,14 +376,75 @@ static int name_compare(const char *a,const char *b)
     }
 }
 static int name_order(const void *a,const void *b)
-{return name_compare(((const DirectoryName *)a)->name,((const DirectoryName *)b)->name);}
+{
+    const DirectoryName *x=a,*y=b;int order=name_compare(x->name,y->name);
+    return order?order:(int)x->folder-(int)y->folder;
+}
 static void directory_index_clear(DirectoryIndex *index)
 {free(index->names);memset(index,0,sizeof *index);}
 static void directories_clear(Installer *s)
 {directory_index_clear(&s->assets_directory);directory_index_clear(&s->directory);}
+/* Add one directory's entries to an index. A directory that cannot be listed
+ * in full leaves the index in its fallback state. */
+static void index_directory(Installer *s,DirectoryIndex *index,const char *directory_path,unsigned folder)
+{
+#ifdef __PSP__
+    SceUID dir=sceIoDopen(directory_path);
+    if(dir<0){index->fallback=1;return;}
+#else
+    DIR *dir=opendir(directory_path);
+    if(!dir){index->fallback=1;return;}
+#endif
+    for(;;) {
+#ifdef __PSP__
+        SceIoDirent entry={0};
+        int read=sceIoDread(dir,&entry);
+        if(read<=0){if(read<0)index->fallback=1;break;}
+        const char *name=entry.d_name;
+#else
+        errno=0;struct dirent *entry=readdir(dir);
+        if(!entry){if(errno)index->fallback=1;break;}
+        const char *name=entry->d_name;
+#endif
+        if(!strcmp(name,".") || !strcmp(name,".."))continue;
+        size_t n=strlen(name);
+        if(n>=sizeof index->names[0].name || index->count==4096){index->fallback=1;break;}
+        if(index->count==index->capacity) {
+            unsigned capacity=index->capacity?index->capacity*2:64;
+            DirectoryName *names=realloc(index->names,capacity*sizeof *names);
+            if(!names){index->fallback=1;break;}
+            index->names=names;index->capacity=capacity;
+        }
+        DirectoryName *saved=&index->names[index->count++];
+        memcpy(saved->name,name,n+1);saved->folder=(unsigned char)folder;
+#ifdef __PSP__
+        saved->size=FIO_S_ISREG(entry.d_stat.st_mode)?entry.d_stat.st_size:-1;
+#endif
+        if(!(index->count&127) && notify(s))break;
+    }
+#ifdef __PSP__
+    if(sceIoDclose(dir)<0)index->fallback=1;
+#else
+    if(closedir(dir))index->fallback=1;
+#endif
+}
+/* "/data/assets/1b" names sub-folder 27 of the asset directory. */
+static int asset_folder(const char *relative,unsigned *folder)
+{
+    static const char digits[]="0123456789abcdef";
+    if(strncmp(relative,"/data/assets/",13) || strlen(relative)!=15)return 0;
+    const char *high=strchr(digits,relative[13]),*low=strchr(digits,relative[14]);
+    if(!high || !low)return 0;
+    unsigned value=(unsigned)(high-digits)*16+(unsigned)(low-digits);
+    if(value>=JGR_ASSET_BUCKETS)return 0;
+    *folder=value+1;return 1;
+}
 /* Index only directories named by validated recipes, never recurse through
  * arbitrary card contents. Validate each parent before opening it so a host
- * symlink cannot redirect cleanup. Unknown directory entries are untouched. */
+ * symlink cannot redirect cleanup. Unknown directory entries are untouched.
+ * The asset directory is indexed with all of its sub-folders at once:
+ * consecutive recipes land in unrelated sub-folders, and listing one of them
+ * per recipe would cost a card walk each time. */
 static int indexed_presence(Installer *s,const char *p,int64_t *size)
 {
     const char *slash=strrchr(p,'/');
@@ -310,9 +454,13 @@ static int indexed_presence(Installer *s,const char *p,int64_t *size)
     memcpy(directory_path,p,length);directory_path[length]=0;
     /* Recipe order returns to the asset root after each nested directory.
      * Cleanup also alternates between the root and city scratch files. */
-    size_t root_length=strlen(s->root);
-    DirectoryIndex *index=length>=root_length && !strcmp(directory_path+root_length,"/data/assets")?
-        &s->assets_directory:&s->directory;
+    size_t root_length=strlen(s->root);unsigned folder=0;
+    const char *relative=length>=root_length?directory_path+root_length:"";
+    DirectoryIndex *index=&s->directory;
+    if(!strcmp(relative,"/data/assets"))index=&s->assets_directory;
+    else if(JGR_ASSET_BUCKETED && asset_folder(relative,&folder)){
+        index=&s->assets_directory;length-=3;directory_path[length]=0;
+    }
     if(strcmp(index->path,directory_path)) {
         directory_index_clear(index);memcpy(index->path,directory_path,length+1);
         struct stat st;
@@ -322,45 +470,16 @@ static int indexed_presence(Installer *s,const char *p,int64_t *size)
             if(!S_ISDIR(st.st_mode))return -1;
             if(!saved)break;
         }
-#ifdef __PSP__
-        SceUID dir=sceIoDopen(directory_path);
-        if(dir<0){index->fallback=1;return 1;}
-#else
-        DIR *dir=opendir(directory_path);
-        if(!dir){index->fallback=1;return 1;}
-#endif
-        for(;;) {
-#ifdef __PSP__
-            SceIoDirent entry={0};
-            int read=sceIoDread(dir,&entry);
-            if(read<=0){if(read<0)index->fallback=1;break;}
-            const char *name=entry.d_name;
-#else
-            errno=0;struct dirent *entry=readdir(dir);
-            if(!entry){if(errno)index->fallback=1;break;}
-            const char *name=entry->d_name;
-#endif
-            if(!strcmp(name,".") || !strcmp(name,".."))continue;
-            size_t n=strlen(name);
-            if(n>=sizeof index->names[0].name || index->count==4096){index->fallback=1;break;}
-            if(index->count==index->capacity) {
-                unsigned capacity=index->capacity?index->capacity*2:64;
-                DirectoryName *names=realloc(index->names,capacity*sizeof *names);
-                if(!names){index->fallback=1;break;}
-                index->names=names;index->capacity=capacity;
+        index_directory(s,index,directory_path,0);
+        if(JGR_ASSET_BUCKETED && index==&s->assets_directory)
+            for(unsigned b=0;b<JGR_ASSET_BUCKETS && !index->fallback && !s->result->status;b++) {
+                char sub[PATH_MAXIMUM];
+                int n=snprintf(sub,sizeof sub,"%s/%c%c",directory_path,"0123456789abcdef"[b>>4],"0123456789abcdef"[b&15u]);
+                if(n<0 || (size_t)n>=sizeof sub)return -1;
+                if(info(sub,&st)){if(errno==ENOENT)continue;return -1;}
+                if(!S_ISDIR(st.st_mode))return -1;
+                index_directory(s,index,sub,b+1);
             }
-            DirectoryName *saved=&index->names[index->count++];
-            memcpy(saved->name,name,n+1);
-#ifdef __PSP__
-            saved->size=FIO_S_ISREG(entry.d_stat.st_mode)?entry.d_stat.st_size:-1;
-#endif
-            if(!(index->count&127) && notify(s))break;
-        }
-#ifdef __PSP__
-        if(sceIoDclose(dir)<0)index->fallback=1;
-#else
-        if(closedir(dir))index->fallback=1;
-#endif
         if(s->result->status)return -1;
         if(index->fallback){free(index->names);index->names=NULL;index->count=index->capacity=0;}
         else if(index->count)qsort(index->names,index->count,sizeof *index->names,name_order);
@@ -368,6 +487,7 @@ static int indexed_presence(Installer *s,const char *p,int64_t *size)
     if(index->fallback)return 1;
     unsigned low=0,high=index->count;
     while(low<high){unsigned mid=low+(high-low)/2;int order=name_compare(index->names[mid].name,slash+1);
+        if(!order)order=(int)index->names[mid].folder-(int)folder;
         if(order<0)low=mid+1;else if(order>0)high=mid;
         else {
 #ifdef __PSP__
@@ -405,7 +525,8 @@ static int reclaim_scratch(Installer *s)
         {"tunnel-setup-%u.tmp",2}
     };
     static const char *const single[]={"jgs-city-raw.tmp","jgs-city-keys.tmp",
-        "tunnel-table.tmp","mission-cast-table.tmp","city-table-capture.tmp",JGR_MODEL_TEXTURE_CACHE_FILE};
+        "tunnel-table.tmp","mission-cast-table.tmp","city-table-capture.tmp",JGR_MODEL_TEXTURE_CACHE_FILE,
+        JGR_SCRATCH_SPILL_FILE};
     char name[224];
     if(discard_scratch(s,"data/assets/",".assets-manifest.tmp"))return -1;
     for(unsigned i=0;i<sizeof series/sizeof *series;i++)for(unsigned j=0;j<series[i].count;j++) {
@@ -426,6 +547,18 @@ static int reclaim_scratch(Installer *s)
         if((!(i&31) || i+1==s->result->total) && notify(s))return -1;
     }
     return fseek(s->plan,PLAN_HEADER,SEEK_SET)?-1:0;
+}
+/* The sub-folders of data/assets (JGR_ASSET_BUCKETED) are made once, before
+ * the first asset. Files that an earlier build left in data/assets itself
+ * are not this installation's: they are neither read nor removed. */
+static int layout_prepare(Installer *s)
+{
+    char p[PATH_MAXIMUM];
+    for(unsigned b=0;JGR_ASSET_BUCKETED && b<JGR_ASSET_BUCKETS;b++) {
+        char name[3]={"0123456789abcdef"[b>>4],"0123456789abcdef"[b&15u],0};
+        if(path(s,p,"data/assets/",name) || directory(p))return -1;
+    }
+    return 0;
 }
 static int validate(Installer *s,const JgrInstallPrefix *previous_check,unsigned *checked_files)
 {
@@ -685,10 +818,14 @@ static int locate_disc(Installer *s,char *out)
  * keep their ordinary verification and replacement checks. */
 static int known_absent(const Installer *s,unsigned index)
 {return !!(s->absent_files[index/8]&(1u<<(index%8)));}
-static int publish_asset(Installer *s,unsigned index,const char *temporary,const char *target)
+/* An output is written under its own name. A rename in data/assets costs the
+ * card more than creating the file did (a PSP measured 164 ms for each of
+ * 1,932), and staging buys no safety here: a file is trusted only once its
+ * bytes were hashed, by this run or, after an interruption, by the next run's
+ * scan. Whatever holds the name goes first; from then on the name is in use. */
+static int claim_asset(Installer *s,unsigned index,const char *target)
 {
     if(!known_absent(s,index) && remove(target) && errno!=ENOENT)return -1;
-    if(rename(temporary,target))return -1;
     s->absent_files[index/8]&=(unsigned char)~(1u<<(index%8));
     return 0;
 }
@@ -697,12 +834,19 @@ static int publish_asset(Installer *s,unsigned index,const char *temporary,const
 static void audio_release(Installer *s)
 {
     if(s->audio_worker){
+        unsigned char created[(JGR_COPY_WORKER_MAX_TASKS+7)/8]={0};
+        jgr_copy_worker_cancel(s->audio_worker);(void)jgr_copy_worker_wait(s->audio_worker);
+        for(unsigned n=s->audio_published;n<s->audio_count;n++){
+            JgrCopyCompletion done;
+            if(jgr_copy_worker_result(s->audio_worker,n,&done)==1 && done.created)created[n/8]|=(unsigned char)(1u<<(n%8));
+        }
         jgr_copy_worker_destroy(s->audio_worker);s->audio_worker=NULL;
+        s->result->copier=NULL;
 #ifdef JGR_INSTALL_TESTING
         audio_live=0;
 #endif
         for(unsigned n=s->audio_published;n<s->audio_count;n++)
-            remove(s->audio_destinations[n].temporary);
+            if(created[n/8]&(1u<<(n%8)))remove(s->audio_destinations[n].temporary);
     }
     free(s->audio_tasks);free(s->audio_destinations);free(s->audio_pending);
     s->audio_tasks=NULL;s->audio_destinations=NULL;s->audio_pending=NULL;
@@ -720,11 +864,9 @@ static int audio_poll(Installer *s)
             return fail(s,done.status==JGR_COPY_CHECKSUM?JGR_INSTALL_CHECKSUM:
                 done.status==JGR_COPY_CANCELLED?JGR_INSTALL_CANCELLED:JGR_INSTALL_IO,done.detail);
         }
-        char target[PATH_MAXIMUM];uint32_t started=copy_clock();
+        uint32_t started=copy_clock();
         JgrCopyTask *task=&s->audio_tasks[n];
-        if(path(s,target,"data/assets/",s->audio_destinations[n].name) ||
-           done.bytes!=task->bytes ||
-           publish_asset(s,task->tag,task->temporary,target)){
+        if(done.bytes!=task->bytes){
             strcpy(s->result->file,s->audio_destinations[n].name);
             return fail(s,JGR_INSTALL_IO,"Cannot publish prepared audio");
         }
@@ -736,6 +878,7 @@ static int audio_poll(Installer *s)
         s->checksums[task->tag]=done.crc32;
         s->verified_files[task->tag/8]|=(unsigned char)(1u<<(task->tag%8));
         s->audio_pending[task->tag/8]&=(unsigned char)~(1u<<(task->tag%8));
+        s->result->copier_files++;
         s->result->written++;s->result->completed_bytes+=task->bytes;
         s->result->pipeline.published++;s->audio_published++;
     }
@@ -792,11 +935,13 @@ static int audio_prepare(Installer *s,unsigned count,unsigned first,unsigned end
         if(jgr_disc_source(s->disc,r.source,&task->source) || task->source.size!=r.bytes){
             strcpy(s->result->file,r.name);status=fail(s,JGR_INSTALL_DISC,"Invalid audio source extent");goto done;
         }
-        if(parents(s,"data/assets/",r.name) || path(s,target,"data/assets/",r.name)){
+        if(asset_parents(s,r.name) || asset_path(s,target,r.name)){
             status=fail(s,JGR_INSTALL_IO,NULL);goto done;
         }
-        int length=snprintf(destination->temporary,sizeof destination->temporary,"%s.setup-tmp",target);
-        if(length<0 || (size_t)length>=sizeof destination->temporary){status=fail(s,JGR_INSTALL_IO,NULL);goto done;}
+        /* The worker writes the file under its own name, as every output
+           is; what held that name goes now, on the installer's thread. */
+        if(strlen(target)>=sizeof destination->temporary || claim_asset(s,i,target)){status=fail(s,JGR_INSTALL_IO,NULL);goto done;}
+        strcpy(destination->temporary,target);
         strcpy(destination->name,r.name);task->temporary=destination->temporary;
         task->bytes=r.bytes;task->tag=i;task->crc32=word(r.hash);
         s->audio_pending[i/8]|=(unsigned char)(1u<<(i%8));s->audio_count++;
@@ -815,8 +960,10 @@ static int audio_prepare(Installer *s,unsigned count,unsigned first,unsigned end
     if(!reserve)goto fallback;
     free(reserve);
 #endif
+    s->result->copier_files=0;s->result->copier=&jgr_copy_worker_live;
     s->result->pipeline.queued=count;goto done;
 fallback:
+    for(unsigned n=0;n<s->audio_count;n++){unsigned tag=s->audio_tasks[n].tag;s->absent_files[tag/8]|=(unsigned char)(1u<<(tag%8));}
     audio_release(s);
 done:
     if(fseek(s->plan,saved,SEEK_SET))status=fail(s,JGR_INSTALL_IO,NULL);
@@ -866,13 +1013,27 @@ static int find_recipe(Installer *s,const char *name,Recipe *found,unsigned *ind
 static FILE *dependency(Installer *s,const char *name)
 {
     Recipe r;char target[PATH_MAXIMUM];unsigned index;struct stat st;
-    if(find_recipe(s,name,&r,&index) || path(s,target,"data/assets/",name))return NULL;
+    if(find_recipe(s,name,&r,&index) || asset_path(s,target,name))return NULL;
     unsigned char mask=(unsigned char)(1u<<(index%8));
     if(s->audio_pending && (s->audio_pending[index/8]&mask) && audio_drain(s))return NULL;
     /* Reuse only this invocation's successful hash. Every dependency open
      * still checks the file's type and length. Repair starts with an empty
      * bitmap and hashes existing files again; same-size changes after that
      * hash have the same accepted trade-off as final verification below. */
+#ifdef __PSP__
+    /* An open file answers for its own type and length. Asking by name
+     * first would have the card search the folder twice. */
+    FILE *opened=fopen(target,"rb");
+    if(!opened || fstat(fileno(opened),&st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size!=r.bytes){
+        if(opened)fclose(opened);
+        s->verified_files[index/8]&=(unsigned char)~mask;return NULL;
+    }
+    if(!(s->verified_files[index/8]&mask)){
+        if(!verified(s,target,&r,&s->checksums[index])){fclose(opened);return NULL;}
+        s->verified_files[index/8]|=mask;
+    }
+    return opened;
+#else
     if(info(target,&st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size!=r.bytes) {
         s->verified_files[index/8]&=(unsigned char)~mask;return NULL;
     }
@@ -883,6 +1044,7 @@ static FILE *dependency(Installer *s,const char *name)
     FILE *file=fopen(target,"rb");
     if(!file)s->verified_files[index/8]&=(unsigned char)~mask;
     return file;
+#endif
 }
 static int replay_progress(unsigned long long instructions,void *user){(void)instructions;return notify(user)==0;}
 static FILE *table_dependency(void *user,const char *name){return dependency(user,name);}
@@ -955,7 +1117,8 @@ static int city_pair(Installer *s,const Recipe *r,FILE *out)
         JgrStageFailure failure;jgr_stage_failure(&failure);
         if(failure.stage==stage && failure.step==JGR_STAGE_FAILURE_WORK_MEMORY)
             snprintf(s->result->detail,sizeof s->result->detail,
-                "Out of memory preparing city stage %u (heap free %u bytes)",stage,failure.heap_free);
+                "Out of memory preparing city stage %u (heap free %u bytes, largest block %u)",
+                stage,failure.heap_free,failure.heap_largest);
         else if(failure.step && failure.stage==stage)
             snprintf(s->result->detail,sizeof s->result->detail,
                 "City stage=%u step=%u sec=%u errno=%d src=%lld dst=%lld io=%d/%d hf=%u kf=%u km=%u",
@@ -990,10 +1153,10 @@ static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE
         light.op==30 && !(s->verified_files[index/8]&(1u<<(index%8)));
     if(companion){
         s->verified_files[index/8]&=(unsigned char)~(1u<<(index%8));
-        if(parents(s,"data/assets/",light.name) || path(s,target,"data/assets/",light.name))return -1;
-        int n=snprintf(temporary,sizeof temporary,"%s.setup-tmp",target);
-        if(n<0 || (size_t)n>=sizeof temporary)return -1;
-        lighting=setup_output(temporary);if(!lighting)return -1;
+        if(asset_parents(s,light.name) || asset_path(s,target,light.name) ||
+           claim_asset(s,index,target))return -1;
+        strcpy(temporary,target);
+        lighting=new_asset_output(temporary);if(!lighting)return -1;
     }
     int bad=jgr_models_convert_checked(s->disc,s->plan,r->arg[0],r->arg[1],directory,out,lighting,digest);
     if(bad)snprintf(s->result->detail,sizeof s->result->detail,"%s",jgr_models_error());
@@ -1006,13 +1169,137 @@ static int model_convert(Installer *s,const Recipe *r,const char *directory,FILE
                 fail(s,JGR_INSTALL_CHECKSUM,"Generated cast lighting differs from expected data");
             bad=-1;
         }
-        if(!bad && publish_asset(s,index,temporary,target)){saved_errno=errno;bad=-1;}
         if(!bad){s->verified_files[index/8]|=(unsigned char)(1u<<(index%8));
             s->result->written++;s->result->completed_bytes+=light.bytes;}
         else remove(temporary);
         errno=saved_errno;
     }
     return bad;
+}
+/* Visibility (operation 62) is prepared and then ranked, see
+ * portable_stage_derived.h. While the Media Engine ranks one city the
+ * processor prepares the next, and that one's ranking runs beside the rows
+ * that follow, so every row is still written whole and in the plan's order.
+ * The worker's rows are used only when the finished file is the expected
+ * one; anything else is ranked again here. A marker file is on the card
+ * while the worker ranks. It stays when the run dies in that time, when the
+ * worker does not finish or stop, and when its rows are wrong; no later run
+ * asks the worker again. */
+/* A city ranks in under twenty seconds on the processor. The worker has
+ * had at least as long before the wait begins: it is given up after
+ * forty-five more, and not asked again in this run after twenty. */
+#define VISIBILITY_WAIT_US 45000000u
+#define VISIBILITY_SLOW_US 20000000u
+#define VISIBILITY_MARKER "setup-rank.try"
+static void visibility_stop(Installer *s,int why)
+{s->visibility_worker=-1;if(!s->result->visibility.stopped)s->result->visibility.stopped=why;}
+static void visibility_lend(Installer *s,JgrStageVisibility *v)
+{
+    char marker[PATH_MAXIMUM];struct stat st;
+    if(s->visibility_worker<0 || !jgr_stage_visibility_lendable(v) || path(s,marker,"data/cache/",VISIBILITY_MARKER))return;
+    if(!s->visibility_worker) {
+        if(!info(marker,&st)){visibility_stop(s,1);return;}
+        s->visibility_worker=1;
+    }
+    FILE *file=fopen(marker,"wb");
+    if(!file)return;
+    if(fclose(file) || !jgr_stage_visibility_lend(v)){remove(marker);return;}
+    s->result->visibility.lent++;
+}
+static void visibility_unmark(Installer *s)
+{char marker[PATH_MAXIMUM];if(!path(s,marker,"data/cache/",VISIBILITY_MARKER))remove(marker);}
+/* Wait for the worker. 1: its rows are in place, still to be checked. */
+static int visibility_collect(Installer *s,JgrStageVisibility *v)
+{
+    uint32_t started=copy_clock();
+    int state=jgr_stage_visibility_collect(v,VISIBILITY_WAIT_US);
+    uint32_t waited=(uint32_t)(copy_clock()-started);
+    s->result->visibility.wait_us+=waited;
+    if(state<=0){visibility_stop(s,state<0 ? 3:2);return 0;}
+    if(waited>VISIBILITY_SLOW_US)visibility_stop(s,4);
+    return 1;
+}
+static JgrStageVisibility *visibility_prepare(Installer *s,const Recipe *r)
+{
+    char name[32];snprintf(name,sizeof name,"stage%u.jrs",r->arg[0]);
+    FILE *jgs=dependency(s,r->source),*jrs=jgs ? dependency(s,name):NULL;JgrStageVisibility *v=NULL;
+    uint32_t started=copy_clock();
+    if(jrs) {
+        /* Up to 3 MiB of geometry, object tables and the 8 MiB reserve. */
+        jgr_scratch_heap_prove();
+        buffer_resident_input(jgs,12u*1024u*1024u);
+        v=jgr_stage_visibility_prepare(jgs,jrs,r->arg[0]);
+    }
+    if(jrs && fclose(jrs)){jgr_stage_visibility_free(v);v=NULL;}
+    if(jgs && fclose(jgs)){jgr_stage_visibility_free(v);v=NULL;}
+    s->result->visibility.prepare_us+=(uint32_t)(copy_clock()-started);
+    return v;
+}
+/* The next visibility row after the one being converted that still needs
+ * its file. 1 found, 0 none, -1 the plan can no longer be read in order. */
+static int visibility_next(Installer *s,Recipe *next)
+{
+    long saved=ftell(s->plan);int found=0;
+    if(saved<(long)PLAN_HEADER)return -1;
+    for(unsigned i=(unsigned)((saved-(long)PLAN_HEADER)/(long)PLAN_RECORD);i<s->result->total && !found;i++) {
+        unsigned char raw[PLAN_RECORD];
+        if(read_recipe(s,next,raw))break;
+        found=next->op==62 && !(s->verified_files[i/8]&(1u<<(i%8)));
+    }
+    return fseek(s->plan,saved,SEEK_SET) ? -1:found;
+}
+/* Give up a city prepared for a row that did not come. */
+static void visibility_drop(Installer *s,int wait)
+{
+    if(!s->visibility)return;
+    if(jgr_stage_visibility_lent(s->visibility)) {
+        /* Finished or stopped for certain: the worker itself was in order. */
+        if(wait){if(visibility_collect(s,s->visibility))visibility_unmark(s);}
+        else if(jgr_stage_visibility_collect(s->visibility,0)>=0)visibility_unmark(s);
+        else visibility_stop(s,3);
+    }
+    jgr_stage_visibility_free(s->visibility);s->visibility=NULL;
+}
+static int visibility_convert(Installer *s,const Recipe *r,FILE *out)
+{
+    JgrStageVisibility *v=s->visibility;Recipe next;int written=0;
+    if(v && s->visibility_stage==r->arg[0])s->visibility=NULL;
+    else {
+        visibility_drop(s,1);
+        if(!(v=visibility_prepare(s,r)))return -1;
+        visibility_lend(s,v);
+    }
+    s->result->visibility.files++;
+    if(jgr_stage_visibility_lent(v)) {
+        int more=visibility_next(s,&next);
+        if(more<0){jgr_stage_visibility_free(v);return -1;}
+        if(more && (s->visibility=visibility_prepare(s,&next))){s->visibility_stage=next.arg[0];s->result->visibility.ahead++;}
+        size_t bytes=jgr_stage_visibility_bytes(v);
+        if(visibility_collect(s,v)) {
+            unsigned char *image=bytes==r->bytes ? malloc(bytes):NULL;
+            int built=image && !jgr_stage_visibility_image(v,image,bytes);
+            if(built && (crc_add(0xffffffffu,image,bytes)^0xffffffffu)!=word(r->hash)) {
+                /* The marker stays: no later run asks this worker either. */
+                s->result->visibility.rejected++;visibility_stop(s,5);
+            } else {
+                /* The expected file, or nothing known against the worker. */
+                visibility_unmark(s);
+                if(built){written=fwrite(image,1,bytes,out)==bytes ? 1:-1;s->result->visibility.accepted++;}
+            }
+            free(image);
+        }
+        /* Rows that were not checked are not used either. */
+        if(!written)jgr_stage_visibility_redo(v);
+    }
+    if(!written) {
+        uint32_t started=copy_clock();
+        written=jgr_stage_visibility_write(v,out) ? -1:1;
+        s->result->visibility.rank_us+=(uint32_t)(copy_clock()-started);
+    }
+    if(!jgr_stage_visibility_fast(v))s->result->visibility.scanned++;
+    jgr_stage_visibility_free(v);
+    if(written>0 && s->visibility)visibility_lend(s,s->visibility);
+    return written>0 ? 0:-1;
 }
 typedef struct {Installer *installer;const Recipe *recipe;unsigned *crc;int verified,check_size;} CheckedCopy;
 static int copy_checked(FILE *source,FILE *out,void *user)
@@ -1093,20 +1380,12 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
         return jgr_convert_table_cached(s->disc,r->name,directory,table_dependency,s,out);
     }
     if(r->op==50)return jgr_world_convert(s->disc,r->name,out);
-    if(r->op==61 || r->op==62 || r->op==96) {
-        FILE *jgs=dependency(s,r->source),*jrs=NULL;int status=-1;
+    if(r->op==62)return visibility_convert(s,r,out);
+    if(r->op==61 || r->op==96) {
+        FILE *jgs=dependency(s,r->source);int status=-1;
         if(!jgs)return -1;
         if(r->op==96)status=jgr_love_city_mips(s->disc,jgs,out);
-        else if(r->op==61)status=jgr_stage_mips(s->disc,jgs,r->arg[0],out);
-        else {
-            char name[32];snprintf(name,sizeof name,"stage%u.jrs",r->arg[0]);jrs=dependency(s,name);
-            if(jrs){
-                /* Up to 3 MiB of geometry, object tables and the 8 MiB reserve. */
-                buffer_resident_input(jgs,12u*1024u*1024u);
-                status=jgr_stage_visibility(jgs,jrs,r->arg[0],out);
-            }
-        }
-        if(jrs && fclose(jrs))status=-1;
+        else status=jgr_stage_mips(s->disc,jgs,r->arg[0],out);
         if(fclose(jgs))status=-1;
         return status;
     }
@@ -1226,17 +1505,41 @@ static int publish(Installer *s,const char *temporary)
     if(rename(temporary,target))return manifest_io_failure(s,"Cannot publish manifest");
     return 0;
 }
+/* PSP's C library keeps the records of its streams four to a block, takes a
+ * new block from wherever the heap has room when a job first has that many
+ * streams open, and never returns one. A block that lands between two large
+ * buffers splits that space for the rest of setup. Have the blocks every job
+ * needs made now, at the bottom of the heap. */
+#ifdef __PSP__
+#define STREAM_RESERVE 48u
+static int reserved_read(void *cookie,char *data,int bytes){(void)cookie;(void)data;(void)bytes;return 0;}
+static void reserve_streams(void)
+{
+    FILE *stream[STREAM_RESERVE];unsigned count=0;int saved=errno;
+    while(count<STREAM_RESERVE && (stream[count]=funopen(stream,reserved_read,NULL,NULL,NULL))!=NULL)count++;
+    while(count)fclose(stream[--count]);
+    errno=saved;
+}
+#else
+static void reserve_streams(void){}
+#endif
 int jgr_install_run_after_check(const char *root,const char *plan_path,const char *gdi,
                     int allow_incomplete,JgrInstallProgress progress,void *user,JgrInstallResult *result,
                     const JgrInstallPrefix *prefix)
 {
     if(!result)return JGR_INSTALL_IO;
-    memset(&install_work,0,sizeof install_work);
+    memset(install_work,0,sizeof install_work);memset(install_io,0,sizeof install_io);
+    memset(install_phase_us,0,sizeof install_phase_us);
+    install_phase_now=JGR_INSTALL_PHASE_PLAN;install_phase_started=copy_clock();
     jgr_stage_stats_reset();jgr_replay_stats_reset();
     memset(result,0,sizeof *result);Installer s;memset(&s,0,sizeof s);s.result=result;s.progress=progress;s.user=user;
     if(!root || !*root || strlen(root)>=sizeof s.root || !plan_path)return fail(&s,JGR_INSTALL_IO,"Invalid application path");
     strcpy(s.root,root);while(strlen(s.root)>1 && s.root[strlen(s.root)-1]=='/')s.root[strlen(s.root)-1]=0;
     s.plan=fopen(plan_path,"rb");if(!s.plan)return fail(&s,JGR_INSTALL_PLAN,"Missing conversion instructions");
+    /* The recipe is the first file setup holds. Measure here how many more
+     * this Memory Stick driver allows before any job depends on them. */
+    jgr_setup_io_begin(plan_path);
+    reserve_streams();
     char temporary[PATH_MAXIMUM]={0};int status=0;
     if(phase(&s,JGR_INSTALL_PHASE_PLAN,0,0)){status=result->status;goto done;}
     unsigned checked_files=0;
@@ -1257,13 +1560,14 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
     if(phase(&s,JGR_INSTALL_PHASE_CLEANUP,0,result->total)){status=result->status;goto done;}
     if(reclaim_scratch(&s)){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_IO,"Unsafe or unreadable setup scratch file");goto done;}
     directories_clear(&s);
+    if(layout_prepare(&s)){status=result->status==JGR_INSTALL_CANCELLED?result->status:fail(&s,JGR_INSTALL_IO,"Cannot create setup directories");goto done;}
     if(phase(&s,JGR_INSTALL_PHASE_SCAN,0,result->total)){status=result->status;goto done;}
     OutputSpace outputs={0};
     unsigned first[CONVERSION_PHASES]={0},end[CONVERSION_PHASES]={0};
     unsigned needed=0,audio_needed=0,first_audio=0,end_audio=0;uint64_t work_bytes=0,texture_cache_bytes=0;
     for(unsigned i=0;i<result->total;i++) {
         Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
-        if(read_recipe(&s,&r,raw) || path(&s,target,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
+        if(read_recipe(&s,&r,raw) || asset_path(&s,target,r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
         strcpy(result->file,r.name);
         int64_t listed_size;
         int present=indexed_presence(&s,target,&listed_size);
@@ -1338,11 +1642,16 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         if(path(&s,table_cache,"data/cache","")){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
         jgr_table_city_cache_begin(s.disc,table_cache,table_dependency,&s);
         uint64_t parallel_required=reserve+outputs.parallel_growth+outputs.audio_overlap+outputs.foreground_overlap;
-        if(free_bytes>=parallel_required && audio_prepare(&s,audio_needed,first_audio,end_audio)){status=result->status;goto done;}
+        /* The audio worker holds its own disc and output descriptors. Where
+         * the device allows too few, the same files are copied in order. */
+        JgrSetupIoState io;jgr_setup_io_state(&io);
+        int parallel_files=!io.limit || io.limit>=JGR_SETUP_IO_PARALLEL_FILES;
+        if(free_bytes>=parallel_required && parallel_files && audio_prepare(&s,audio_needed,first_audio,end_audio)){status=result->status;goto done;}
         /* Catalog/manifest order stays canonical. Generated sidecars run in
            a second pass so their JGS/JRS dependencies are published first.
            Geometry-bound tables follow, then the isolated replay phase, then
            mission casts that depend on the completed title replay. */
+        phase_clock(JGR_INSTALL_PHASE_CONVERT);
         for(unsigned phase=0;phase<CONVERSION_PHASES;phase++) {
         if(jgr_scratch_setup_phase(phase)){status=fail(&s,JGR_INSTALL_IO,"Cannot switch setup scratch budget");goto done;}
         if(phase==0){
@@ -1357,7 +1666,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         if(end[phase] && fseek(s.plan,PLAN_HEADER+first[phase]*PLAN_RECORD,SEEK_SET)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
         for(unsigned i=first[phase];i<end[phase];i++) {
             Recipe r;unsigned char raw[PLAN_RECORD];char target[PATH_MAXIMUM];
-            if(read_recipe(&s,&r,raw) || path(&s,target,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
+            if(read_recipe(&s,&r,raw) || asset_path(&s,target,r.name)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
             if(!r.op || conversion_phase(&r)!=phase)continue;
             if(s.audio_pending && (s.audio_pending[i/8]&(1u<<(i%8))))continue;
             strcpy(result->file,r.name);
@@ -1376,11 +1685,11 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             if(r.op==60 && audio_drain(&s)){status=result->status;goto done;}
             /* Never carry a dependency's verification through regeneration. */
             s.verified_files[i/8]&=(unsigned char)~(1u<<(i%8));
-            if(parents(&s,"data/assets/",r.name)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
-            /* sceIoRename changes a basename within its source directory;
-               staging beside the destination also makes publishing atomic. */
-            int temporary_length=snprintf(temporary,sizeof temporary,"%s.setup-tmp",target);
-            if(temporary_length<0 || (size_t)temporary_length>=sizeof temporary){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
+            if(asset_parents(&s,r.name)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
+            /* `temporary` names the file this row is writing, so that a
+               failure removes it: the output itself, under its own name. */
+            temporary[0]=0;
+            if(claim_asset(&s,i,target)){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             struct stat st;
             /* City and other converters allocate large working sets outside
              * scratch: release the optional index, file and pixels first.
@@ -1401,11 +1710,15 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
              * this buffer before other jobs. Allocation
              * failure keeps ordinary stdio buffering and identical output. */
             if(r.op==JGR_INSTALL_COPY || r.op==81 || r.op==30 || r.op==89 || r.op==91 || r.op==93) {
+#ifdef __PSP__
+                if(!s.output_buffer)s.output_buffer=memalign(64,COPY_BYTES);
+#else
                 if(!s.output_buffer)s.output_buffer=malloc(COPY_BYTES);
+#endif
             } else {free(s.output_buffer);s.output_buffer=NULL;}
             unsigned char *small_buffer=NULL;
             FILE *out=small_output_open(&r,&small_buffer);
-            if(!out)out=new_asset_output(temporary);
+            if(!out){strcpy(temporary,target);out=new_asset_output(temporary);}
             if(!out){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
             if(s.output_buffer)(void)setvbuf(out,(char *)s.output_buffer,_IOFBF,COPY_BYTES);
 #ifdef __PSP__
@@ -1425,6 +1738,11 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             /* In-memory fault context only. The periodic stick log may name
              * an earlier file when a converter faults between checkpoints. */
             release_report_log(r.name,(unsigned)strlen(r.name));
+#endif
+            jgr_setup_io_mark();jgr_scratch_mark();
+            JgrSetupIoTotals io_before;jgr_setup_io_totals(&io_before);
+#ifdef JGR_SETUP_IO_TRACE
+            {extern void jgr_setup_io_job(unsigned);jgr_setup_io_job(r.op);}
 #endif
             errno=0;
             CheckedCopy copy={&s,&r,&s.checksums[i],0,0};
@@ -1448,14 +1766,14 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
             if(fclose(out)){if(!bad){write_errno=errno;write_step="close";}bad=1;}
             if(small_buffer && !bad) {
                 /* Check the final bytes, including every patched header,
-                 * before creating a real temporary file. As with raw copies,
+                 * before creating the file on the card. As with raw copies,
                  * successful exact writes/flush/close replace a disk reread. */
                 if(!small_output_verified(&r,small_buffer,small_size,&s.checksums[i])) {
                     free(small_buffer);
                     status=fail(&s,JGR_INSTALL_CHECKSUM,"Generated file differs from this build's expected data");goto done;
                 }
                 if(notify(&s)){free(small_buffer);status=result->status;goto done;}
-                FILE *file=new_asset_output(temporary);
+                strcpy(temporary,target);FILE *file=new_asset_output(temporary);
                 if(!file){write_errno=errno;write_step="open";bad=1;}
                 else {
                     if(setvbuf(file,NULL,_IONBF,0)){write_errno=errno;write_step="buffer";bad=1;}
@@ -1490,20 +1808,20 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
                 verified(&s,temporary,&r,&s.checksums[i]);
             if(s.work)s.work->verify_us+=(uint32_t)(copy_clock()-work_started);
             if(!valid){status=fail(&s,result->status?result->status:JGR_INSTALL_CHECKSUM,"Generated file differs from this build's expected data");goto done;}
-            work_started=s.work?copy_clock():0;
-            int publish_failed=publish_asset(&s,i,temporary,target);
-            if(s.work)s.work->publish_us+=(uint32_t)(copy_clock()-work_started);
-            if(publish_failed){status=fail(&s,JGR_INSTALL_IO,NULL);goto done;}
+            /* Written in place and checked: nothing is left to publish, and
+               a later failure must leave this file alone. */
+            temporary[0]=0;
             if(r.op==JGR_INSTALL_COPY){result->copy.publish_us+=(uint32_t)(copy_clock()-copy_finished);result->copy.files++;}
             s.verified_files[i/8]|=(unsigned char)(1u<<(i%8));
             result->written++;result->completed_bytes+=r.bytes;
             if(s.work){s.work->completed++;s.work->bytes+=r.bytes;s.work=NULL;}
+            work_io(r.op,&io_before);
             if(notify(&s)){status=result->status;goto done;}
         }
         free(s.output_buffer);s.output_buffer=NULL;
         copy_buffer_release(&s);
         if(phase==0){jgr_models_cache_end();if(audio_drain(&s)){status=result->status;goto done;}}
-        if(phase==1){jgr_stage_texture_capture(NULL,NULL,NULL);jgr_stage_mips_cache_end();}
+        if(phase==1){jgr_stage_texture_capture(NULL,NULL,NULL);jgr_stage_mips_cache_end();visibility_drop(&s,1);}
         if(phase==2)jgr_table_city_cache_end();
         if(phase==3){jgr_replay_session_destroy(s.replay);s.replay=NULL;}
         }
@@ -1519,7 +1837,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         if(read_recipe(&s,&r,raw)){status=fail(&s,JGR_INSTALL_PLAN,NULL);goto done;}
         strcpy(result->file,r.name);
         int valid=0;
-        if(!path(&s,target,"data/assets/",r.name)){
+        if(!asset_path(&s,target,r.name)){
             if(s.verified_files[i/8]&(1u<<(i%8))){
                 int64_t listed_size=-1;
 #ifdef __PSP__
@@ -1559,7 +1877,9 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
     else status=publish(&s,temporary);
     if(!status){result->phase=JGR_INSTALL_PHASE_DONE;result->phase_current=result->phase_total=1;if(notify(&s))status=result->status;}
 done:
+    phase_clock(JGR_INSTALL_PHASE_DONE);
     if(s.work)s.work->failed++;
+    visibility_drop(&s,0);
     jgr_stage_texture_capture(NULL,NULL,NULL);
     jgr_stage_mips_cache_end();
     jgr_table_city_cache_end();

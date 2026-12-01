@@ -15,6 +15,7 @@ import subprocess
 import time
 from PIL import Image
 from install_plan import make_plan,conversion_recipes
+from package import asset_location
 
 ROOT=Path(__file__).resolve().parents[2]
 def boot(emulator,root,game,label,timeout):
@@ -69,7 +70,7 @@ def run(args):
     first=boot(args.emulator.resolve(),root,game,'first',args.timeout)
     assert first['status']==0,first
     for row in catalog['files']:
-        generated=game/'data/assets'/row['path'];assert generated.stat().st_size==row['bytes'],row['path']
+        generated=game/'data/assets'/asset_location(row['path']);assert generated.stat().st_size==row['bytes'],row['path']
         assert hashlib.sha256(generated.read_bytes()).hexdigest()==row['sha256'],row['path']
     assert first['indexed']==0 and (game/'texture-output.bin').read_bytes()==expected
     for link in links:link.unlink()  # Local symlinks only; source media untouched.

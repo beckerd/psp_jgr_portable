@@ -101,19 +101,12 @@ static int failure(JgrCopyCompletion *r,int status,const char *detail)
 }
 static void copy_task(JgrCopyWorker *w,const JgrCopyTask *task,JgrCopyCompletion *r)
 {
-    FILE *out=NULL;struct stat st;uint32_t crc=0xffffffffu;
+    FILE *out=NULL;uint32_t crc=0xffffffffu;
     memset(r,0,sizeof *r);r->tag=task->tag;
     if(checkpoint(w)){failure(r,JGR_COPY_CANCELLED,"Audio copy cancelled");return;}
-#ifdef __PSP__
-    int exists=stat(task->temporary,&st);
-#else
-    int exists=lstat(task->temporary,&st);
-#endif
-    if((!exists && !S_ISREG(st.st_mode)) || (exists && errno!=ENOENT)){
-        failure(r,JGR_COPY_IO,"Unsafe or unreadable audio temporary file");return;
-    }
-    out=fopen(task->temporary,"w+b");
+    out=fopen(task->temporary,"w+bx");
     if(!out){failure(r,JGR_COPY_IO,"Cannot open audio temporary file");return;}
+    r->created=1;
     if(setvbuf(out,(char *)w->output_buffer,_IOFBF,OUTPUT_BUFFER_BYTES)){
         failure(r,JGR_COPY_IO,"Cannot buffer audio output");goto done;
     }
@@ -143,12 +136,14 @@ done:
         r->write_us+=clock_us()-started;
     }
 }
+volatile unsigned jgr_copy_worker_live;
 static void run(JgrCopyWorker *w)
 {
     for(unsigned i=0;i<w->count;i++){
         JgrCopyCompletion result;copy_task(w,w->tasks+i,&result);
         lock(w);w->results[i]=result;w->completed=i+1;
         if(result.status){w->status=result.status;w->finished=1;}
+        else jgr_copy_worker_live=i+1;
         wake_main(w);int stop=w->finished;unlock(w);
         if(stop)break;
     }
@@ -169,6 +164,7 @@ JgrCopyWorker *jgr_copy_worker_create(const JgrDisc *disc,const JgrCopyTask *tas
         tasks[i].source.size!=tasks[i].bytes)goto invalid;
     JgrCopyWorker *w=calloc(1,sizeof *w);if(!w)goto invalid;
     w->tasks=tasks;w->count=count;w->pause_requested=!!start_paused;
+    jgr_copy_worker_live=0;
     w->results=calloc(count,sizeof *w->results);
 #ifdef __PSP__
     w->thread=w->lock=w->worker_event=w->main_event=-1;
@@ -176,7 +172,11 @@ JgrCopyWorker *jgr_copy_worker_create(const JgrDisc *disc,const JgrCopyTask *tas
 #else
     w->buffer=malloc(JGR_COPY_WORKER_BUFFER_BYTES);
 #endif
+#ifdef __PSP__
+    w->output_buffer=memalign(64,OUTPUT_BUFFER_BYTES);
+#else
     w->output_buffer=malloc(OUTPUT_BUFFER_BYTES);
+#endif
     if(!w->results || !w->buffer || !w->output_buffer){why="Not enough memory for audio worker";goto bad;}
     if(jgr_disc_clone(&w->disc,disc,error,error_size))goto clone_bad;
 #ifdef __PSP__

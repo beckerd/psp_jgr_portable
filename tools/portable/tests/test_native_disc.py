@@ -32,7 +32,9 @@ class CacheStats(C.Structure):
 
 class ReadStats(C.Structure):
     _fields_ = [('physical_reads', C.c_uint32), ('sequential_reads', C.c_uint32),
-                ('physical_bytes', C.c_uint64)]
+                ('physical_bytes', C.c_uint64),
+                ('device_reads', C.c_uint32), ('unaligned_reads', C.c_uint32),
+                ('device_bytes', C.c_uint64)]
 
 
 class Sha(C.Structure):
@@ -403,6 +405,61 @@ class NativeDiscTests(unittest.TestCase):
                 result, stats = self.sequential(handle, whole, whole.size - 3, 3)
                 self.assertEqual(result, bytes(3))
                 self.assertEqual(stats, (1, 1, 2352 if raw else 3))
+
+    def test_image_is_read_in_whole_blocks_into_aligned_memory(self):
+        # The track begins 123 bytes into its file and a raw sector is 2352
+        # bytes: no request begins or ends on a 512-byte block of the file.
+        with tempfile.TemporaryDirectory() as tmp:
+            gdi, file, payload = self.large_sequential_fixture(Path(tmp), True)
+            disk = (Path(tmp) / 'track data.bin').read_bytes()[123:]
+            cooked = b''.join(disk[i + 16:i + 2064] for i in range(0, len(disk), 2352))
+            self.assertEqual(cooked[file.offset:file.offset + file.size], payload)
+            whole = File(0, len(cooked)); handle = self.open(gdi)
+            self.assertEqual(self.read_stats(handle).unaligned_reads, 0)
+            # A workspace on a 64-byte boundary with room for the blocks that
+            # a request begins and ends in, and guard bytes on both sides.
+            capacity = (1024 * 1024 // 2048 + 1) * 2352 + 1024
+            space = C.create_string_buffer(b'!' * (capacity + 80), capacity + 80)
+            shift = 8 + (-(C.addressof(space) + 8)) % 64
+            chunk = 131072; device = []
+            for offset in range(0, 6 * chunk, chunk):
+                before = self.read_stats(handle)
+                self.assertEqual(self.lib.jgr_disc_read_sequential(handle, C.byref(whole), offset,
+                                 C.byref(space, shift), chunk, capacity), 0, self.lib.jgr_disc_error(handle))
+                after = self.read_stats(handle)
+                self.assertEqual(space.raw[shift:shift + chunk], cooked[offset:offset + chunk])
+                self.assertEqual(space.raw[:shift] + space.raw[shift + capacity:], b'!' * 80)
+                self.assertEqual((after.physical_reads - before.physical_reads,
+                                  after.sequential_reads - before.sequential_reads,
+                                  after.physical_bytes - before.physical_bytes), (1, 1, 64 * 2352))
+                self.assertEqual((after.device_reads - before.device_reads,
+                                  after.unaligned_reads - before.unaligned_reads), (1, 0))
+                device.append(after.device_bytes - before.device_bytes)
+            # The first request also reads the block it begins in. Each later
+            # one begins in the block the one before it ended in: that block
+            # is kept, so the track is read front to back and nothing twice.
+            self.assertEqual(device, [64 * 2352 + 512] + [64 * 2352] * 5)
+            # The same request without the room is read as it stands.
+            before = self.read_stats(handle)
+            self.assertEqual(self.lib.jgr_disc_read_sequential(handle, C.byref(whole), 0,
+                             C.byref(space, shift), chunk, 64 * 2352), 0)
+            after = self.read_stats(handle)
+            self.assertEqual(space.raw[shift:shift + chunk], cooked[:chunk])
+            self.assertEqual((after.device_bytes - before.device_bytes,
+                              after.unaligned_reads - before.unaligned_reads), (64 * 2352, 1))
+            # Cached reads, a page at a time or eight at once.
+            for offset, size in ((5, 100), (40 * 2048 + 7, 2048), (200 * 2048 + 1, 131073),
+                                 (9 * 2048, 16384), (300 * 2048 + 5, 40000), (41 * 2048, 9)):
+                with self.subTest(offset=offset, size=size):
+                    before = self.read_stats(handle)
+                    self.assertEqual(self.read(handle, whole, offset, size), cooked[offset:offset + size])
+                    after = self.read_stats(handle)
+                    self.assertEqual(after.unaligned_reads, before.unaligned_reads)
+                    self.assertEqual((after.device_bytes - before.device_bytes) % 512, 0)
+            # Only what reaches the end of the track's file can end off a block.
+            before = self.read_stats(handle)
+            self.assertEqual(self.read(handle, whole, whole.size - 100, 100), cooked[-100:])
+            self.assertEqual(self.read_stats(handle).unaligned_reads, before.unaligned_reads + 1)
 
     def test_sequential_workspace_fallback_and_input_bounds(self):
         with tempfile.TemporaryDirectory() as tmp:

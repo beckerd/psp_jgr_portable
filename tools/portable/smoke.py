@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import time
 from PIL import Image
+from package import asset_location
 
 ROOT = Path(__file__).resolve().parents[2]
 PIXELS = 2 * 512 * 272 * 4
@@ -74,7 +75,7 @@ def clone(source, destination, case, seal):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.symlink_to(path.resolve())
         first = (assets / 'assets-manifest.txt').read_text().splitlines()[3].split(' ', 2)[2]
-        changed = assets / first
+        changed = assets / asset_location(first)
         original = changed.read_bytes()
         changed.unlink()
         changed.write_bytes(bytes([original[0] ^ 1]) + original[1:])

@@ -5,8 +5,11 @@
 #include <stdint.h>
 
 /* Bounded access to the supported original GDI. No disc contents are retained
- * after close. A handle owns eight pages of eight physical sectors each
- * (147 KiB for a raw track), so interleaved geometry reads remain cached.
+ * after close. A handle that reads through jgr_disc_read owns eight pages of
+ * eight physical sectors each (155 KiB), so interleaved geometry reads remain
+ * cached, and once it has read 16 KiB or more at a time a buffer of the same
+ * eight pages (148 KiB) that such reads fill in one go. The image is read in
+ * whole 512-byte blocks into 64-byte aligned memory.
  * Immutable archive indexes are validated once while resident (16 KiB total
  * allocation cap, 16 slots); a small successful-path cache avoids ISO rescans.
  * Oversized/allocation-failed indexes retain complete streaming validation. */
@@ -55,7 +58,9 @@ int jgr_disc_read(JgrDisc *disc, const JgrDiscFile *file, uint32_t offset,
  * workspace or larger requests use the ordinary cached reader instead.
  * The buffer may be changed on error and must never be published then. */
 #define JGR_DISC_SEQUENTIAL_BYTES (1024u * 1024u)
-#define JGR_DISC_SEQUENTIAL_CAPACITY ((JGR_DISC_SEQUENTIAL_BYTES / 2048u + 1u) * 2352u)
+/* The raw sectors of a full read and the 512-byte blocks they begin and end
+ * in. A 64-byte aligned workspace of this size is read in whole blocks. */
+#define JGR_DISC_SEQUENTIAL_CAPACITY ((JGR_DISC_SEQUENTIAL_BYTES / 2048u + 1u) * 2352u + 1024u)
 int jgr_disc_read_sequential(JgrDisc *disc, const JgrDiscFile *file, uint32_t offset,
                              void *buffer, size_t size, size_t capacity);
 /* Installer replay BIOS access. LBAs are absolute GDI sector numbers (convert
@@ -93,9 +98,14 @@ typedef struct {
     uint32_t afs_cache_bytes, afs_cache_limit, afs_cache_entries, find_cache_entries;
 } JgrDiscCacheStats;
 void jgr_disc_cache_stats(const JgrDisc *disc, JgrDiscCacheStats *stats);
+/* physical_* count what was asked of the track; device_* what was read from
+ * it, and how many of those reads did not begin and end on 512-byte blocks
+ * in 64-byte aligned memory. */
 typedef struct {
     uint32_t physical_reads, sequential_reads;
     uint64_t physical_bytes;
+    uint32_t device_reads, unaligned_reads;
+    uint64_t device_bytes;
 } JgrDiscReadStats;
 void jgr_disc_read_stats(const JgrDisc *disc, JgrDiscReadStats *stats);
 typedef struct {uint64_t reads,bytes;} JgrDiscViewStats;

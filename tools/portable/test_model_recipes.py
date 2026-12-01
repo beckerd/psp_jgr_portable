@@ -244,15 +244,17 @@ class ModelRecipes(unittest.TestCase):
         plan.write_bytes(model_recipes.recipes()['bantam_openings.jgc']['block'])
         missing = self.work/'blocked-cache-directory'
         missing.mkdir()
-        (missing/'jgc-setup-00.tmp').mkdir()
+        (missing/'setup-scratch.tmp').mkdir()
         output = self.work/'scratch-failure.jgc'
         run = subprocess.run([self.driver, 'spill', plan, os.environ['JGR_TEST_GDI'], missing, output],
                              capture_output=True, text=True)
         self.assertEqual(run.returncode, 8)
-        # The spill fails while the finished character table is copied into
-        # the output. The last encoded texture has already succeeded.
-        self.assertRegex(run.stderr, r'Model conversion: assemble model section \(item 0, errno [1-9][0-9]*\)')
-        self.assertTrue((missing/'jgc-setup-00.tmp').is_dir())
+        # Every stream shares the spill file, and a directory under its name is
+        # refused: the first stream to leave RAM fails, while geometry and
+        # motions are assembled. Its own name is never created.
+        self.assertRegex(run.stderr, r'Model conversion: assemble geometry and motions \(item 0, errno 22\)')
+        self.assertTrue((missing/'setup-scratch.tmp').is_dir())
+        self.assertEqual([p.name for p in missing.iterdir()], ['setup-scratch.tmp'])
         catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
         size=next(r['bytes'] for r in catalog['files'] if r['path']=='bantam_openings.jgc')
         self.assertLess(output.stat().st_size, size)  # the caller owns this incomplete output stream

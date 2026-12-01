@@ -1,6 +1,9 @@
 /* Conservative certified opaque coverage, rebuilt from generated JGS/JRS.
  * Plane islands are kept together as in the tested shipping recipe. */
 #define VIS_BYTES (144u*1024u)
+#ifdef __PSP__
+#include <malloc.h>
+#endif
 #ifndef VIS_GEOMETRY_CACHE_BYTES
 #define VIS_GEOMETRY_CACHE_BYTES (3u*1024u*1024u)
 #endif
@@ -417,7 +420,7 @@ static void vis_grid_node(const VSelected *selected,unsigned count,double x,doub
         best[i]=current;
     }
 }
-static int vis_grid(FILE *out,const VSelected *selected,unsigned count,int gx,int gz,unsigned nx,unsigned nz)
+static int vis_grid_scan(FILE *out,const VSelected *selected,unsigned count,int gx,int gz,unsigned nx,unsigned nz)
 {
     double *best=calloc(count ? count:1,sizeof *best);if(!best)return -1;
     size_t row_values=((size_t)nx*2+1)*count;
@@ -449,11 +452,189 @@ static int vis_grid(FILE *out,const VSelected *selected,unsigned count,int gx,in
     }
     free(cache);free(best);return 0;
 }
-int jgr_stage_visibility(FILE *jgs,FILE *jrs,unsigned stage,FILE *out)
+/* A cell's row lists its sixty-four best patches, so ranking it needs only
+ * the scores that can be among them. facing=area.delta gives
+ * score<=|area|^2/distance^4, the distance taken from the patch centre to the
+ * box that holds the cell's nine columns and six heights. A patch whose limit
+ * lies below the weakest of sixty-four scores already known for the cell is
+ * not in the row and cannot change its order: its scores are never computed.
+ * Every score that is computed uses vis_grid_node's operations in their
+ * order, and the selection is the same stable one, so the rows are the
+ * scan's rows. The workspace is one block holding every table and the rows,
+ * addressed by offsets, and ranking calls nothing but arithmetic: the block
+ * can be lent whole to the Media Engine. */
+#define VIS_RANK_MAGIC 0x314b5256u
+#define VIS_RANK_REACH_BYTES (256u*1024u)
+typedef struct {double yy[6],fy[6];} VHeights;
+typedef struct {
+    uint32_t magic,bytes,count,nx,nz;int32_t gx,gz;
+    uint32_t selected_at,heights_at,reach_at,cache_at,best_at,rows_at;
+    int32_t state;              /* 0 to rank, 1 ranked */
+    uint32_t reserved[2];
+} VRank;
+typedef char vis_rank_header_is_one_cache_line[sizeof(VRank)==64 ? 1:-1];
+static const double vis_heights[6]={-128,0,64,192,384,768};
+/* Bytes of the block for one city, or 0 when it is ranked by the scan:
+ * all patches fit a row, or the grid is too large for the rolling rows. */
+static size_t vis_rank_bytes(unsigned count,unsigned nx,unsigned nz)
 {
-    Visibility v={0};unsigned char *boxes=NULL,*groups=NULL;unsigned *ids=NULL,*members=NULL;VSelected *selected=NULL;int result=-1;
+    if(count<=64 || count>1024 || !nx || !nz || nx>1024 || nz>1024 || (uint64_t)nx*nz*128>VIS_BYTES)return 0;
+    size_t row_values=((size_t)nx*2+1)*count,reach=((size_t)1+nx+nz)*count*sizeof(double);
+    if(row_values>VIS_GRID_CACHE_BYTES/(3*sizeof(double)) || reach>VIS_RANK_REACH_BYTES)return 0;
+    size_t bytes=sizeof(VRank)+count*sizeof(VSelected)+count*sizeof(VHeights)+reach+
+        3*row_values*sizeof(double)+count*sizeof(double)+(size_t)nx*nz*128;
+    return (bytes+63)&~(size_t)63;
+}
+static void vis_rank_header(VRank *job,unsigned count,int gx,int gz,unsigned nx,unsigned nz)
+{
+    size_t row_values=((size_t)nx*2+1)*count;uint32_t at=sizeof *job;
+    memset(job,0,sizeof *job);
+    job->magic=VIS_RANK_MAGIC;job->bytes=(uint32_t)vis_rank_bytes(count,nx,nz);job->count=count;job->nx=nx;job->nz=nz;job->gx=gx;job->gz=gz;
+    job->selected_at=at;at+=count*(uint32_t)sizeof(VSelected);
+    job->heights_at=at;at+=count*(uint32_t)sizeof(VHeights);
+    job->reach_at=at;at+=(1+nx+nz)*count*(uint32_t)sizeof(double);
+    job->cache_at=at;at+=(uint32_t)(3*row_values*sizeof(double));
+    job->best_at=at;at+=count*(uint32_t)sizeof(double);
+    job->rows_at=at;
+}
+static VRank *vis_rank_layout(void *block,const VSelected *selected,unsigned count,int gx,int gz,unsigned nx,unsigned nz)
+{
+    VRank *job=block;vis_rank_header(job,count,gx,gz,nx,nz);
+    memcpy((unsigned char *)block+job->selected_at,selected,count*sizeof *selected);
+    return job;
+}
+/* Scores are never negative: a negative entry is one not computed yet. */
+static int vis_unknown(const double *value)
+{uint64_t bits;memcpy(&bits,value,sizeof bits);return (int)(bits>>63);}
+/* One patch seen from one camera column: the greatest of its six scores.
+ * yy and fy are vis_grid_node's dy*dy and area[1]*dy, kept per patch. */
+static double vis_patch_node(const VSelected *s,const VHeights *h,double x,double z)
+{
+    double dx=(double)s->center[0]-x,dz=(double)s->center[2]-z;
+    double xx=dx*dx,zz=dz*dz,fx=s->area[0]*dx,fz=s->area[2]*dz,current=0;
+    for(unsigned iy=0;iy<6;iy++) {
+        /* Preserve each original multiply and left-to-right addition. */
+        double squared=xx+h->yy[iy]+zz;if(squared<25)squared=25;
+        double facing=fx+h->fy[iy]+fz;
+        double fraction=facing/squared,score=fraction*fraction/squared;if(score>current)current=score;
+    }
+    return current;
+}
+/* A patch's score for a cell: the greatest over the cell's nine columns,
+ * each computed once and shared with the neighbouring cells. */
+static double vis_cell_patch(const VRank *job,const VSelected *selected,const VHeights *heights,double *cache,size_t row_values,unsigned x,unsigned z,unsigned i)
+{
+    double best=0;
+    for(unsigned iz=0;iz<3;iz++)for(unsigned ix=0;ix<3;ix++) {
+        unsigned node_x=x*2+ix,node_z=z*2+iz;
+        double *node=cache+(node_z%3)*row_values+(size_t)node_x*job->count+i;
+        if(vis_unknown(node))*node=vis_patch_node(selected+i,heights+i,(job->gx+node_x*.5)*512,(job->gz+node_z*.5)*512);
+        if(*node>best)best=*node;
+    }
+    return best;
+}
+static void vis_rank(VRank *job)
+{
+    unsigned char *base=(unsigned char *)job;
+    const VSelected *selected=(const VSelected *)(base+job->selected_at);
+    VHeights *heights=(VHeights *)(base+job->heights_at);
+    double *reach=(double *)(base+job->reach_at),*cache=(double *)(base+job->cache_at),*best=(double *)(base+job->best_at);
+    unsigned char *rows=base+job->rows_at;
+    const unsigned count=job->count,nx=job->nx,nz=job->nz;
+    const size_t row_values=((size_t)nx*2+1)*count;
+    double *reach_x=reach+count,*reach_z=reach_x+(size_t)nx*count;
+    const double unknown=-1;
+    for(unsigned i=0;i<count;i++) {
+        const VSelected *s=selected+i;const double y=s->center[1];
+        for(unsigned iy=0;iy<6;iy++) {
+            double dy=y-vis_heights[iy];
+            heights[i].yy[iy]=dy*dy;heights[i].fy[iy]=s->area[1]*dy;
+        }
+        /* |area|^2 with room for every rounding on either side of the test
+         * below, and the squared distance to each cell's box split by axis. */
+        double a0=s->area[0],a1=s->area[1],a2=s->area[2];
+        reach[i]=(a0*a0+a1*a1+a2*a2)*1.000001;
+        double below=-128-y,above=y-768,dy=below>0 ? below:above>0 ? above:0,yy=dy*dy;
+        for(unsigned x=0;x<nx;x++) {
+            double low=(job->gx+(double)x)*512,before=low-s->center[0],after=s->center[0]-(low+512);
+            double dx=before>0 ? before:after>0 ? after:0;
+            reach_x[(size_t)x*count+i]=dx*dx+yy;
+        }
+        for(unsigned z=0;z<nz;z++) {
+            double low=(job->gz+(double)z)*512,before=low-s->center[2],after=s->center[2]-(low+512);
+            double dz=before>0 ? before:after>0 ? after:0;
+            reach_z[(size_t)z*count+i]=dz*dz;
+        }
+    }
+    for(unsigned z=0;z<nz;z++) {
+        /* Row 2z was the row below the cells of z-1 and keeps its scores. */
+        for(unsigned iz=z ? 1:0;iz<3;iz++) {
+            double *row=cache+((z*2+iz)%3)*row_values;
+            for(size_t k=0;k<row_values;k++)row[k]=unknown;
+        }
+        const double *box_z=reach_z+(size_t)z*count;
+        for(unsigned x=0;x<nx;x++) {
+            unsigned char *out=rows+((size_t)z*nx+x)*128;
+            /* The cell before this one names sixty-four patches that are
+             * likely to rank here too. Any sixty-four would be correct. */
+            const unsigned char *seed=x ? out-128:z ? out-(size_t)nx*128:NULL;
+            const double *box_x=reach_x+(size_t)x*count;
+            for(unsigned i=0;i<count;i++)best[i]=unknown;
+            if(seed) {
+                double weakest=0;
+                for(unsigned k=0;k<64;k++) {
+                    unsigned i=seed[k*2]|(unsigned)seed[k*2+1]<<8;
+                    if(i>=count || !vis_unknown(best+i)){seed=NULL;break;}
+                    best[i]=vis_cell_patch(job,selected,heights,cache,row_values,x,z,i);
+                    if(!k || best[i]<weakest)weakest=best[i];
+                }
+                if(seed)for(unsigned i=0;i<count;i++) {
+                    if(!vis_unknown(best+i))continue;
+                    double distance=box_x[i]+box_z[i];if(distance<25)distance=25;
+                    /* Sixty-four patches score at least `weakest` here.
+                     * Below it for certain: not in this row. */
+                    if(!(reach[i]<weakest*distance*distance))best[i]=vis_cell_patch(job,selected,heights,cache,row_values,x,z,i);
+                }
+            }
+            if(!seed)for(unsigned i=0;i<count;i++)if(vis_unknown(best+i))best[i]=vis_cell_patch(job,selected,heights,cache,row_values,x,z,i);
+            unsigned ids[64],n=0;for(unsigned i=0;i<count;i++) {
+                if(vis_unknown(best+i))continue;
+                unsigned at=n;while(at && best[i]>best[ids[at-1]]){if(at<64)ids[at]=ids[at-1];at--;}
+                if(at<64){ids[at]=i;if(n<64)n++;}
+            }
+            for(unsigned i=0;i<64;i++){unsigned id=i<n ? ids[i]:65535;out[i*2]=(unsigned char)id;out[i*2+1]=(unsigned char)(id>>8);}
+        }
+    }
+    job->state=1;
+}
+#ifndef JGR_STAGE_RANK_ME
+#if defined(__PSP__) && defined(JGR_SETUP_ME) && JGR_SETUP_ME
+#define JGR_STAGE_RANK_ME 1
+#else
+#define JGR_STAGE_RANK_ME 0
+#endif
+#endif
+#if JGR_STAGE_RANK_ME
+#include "portable_setup_me.h"
+static int vis_rank_worker(intptr_t argument)
+{
+    VRank *job=(VRank *)argument;
+    if(job->magic!=VIS_RANK_MAGIC || job->state)return -1;
+    vis_rank(job);return 0;
+}
+#endif
+/* A city prepared for writing: everything but the ranked rows. */
+struct JgrStageVisibility {
+    unsigned objects,count,fingerprint,nx,nz,groups;int gx,gz;
+    unsigned char *boxes,*group_rows;unsigned *members;VSelected *selected;
+    VRank *rank;        /* NULL: the scan ranks while writing */
+    int lent;           /* the Media Engine holds the block */
+};
+JgrStageVisibility *jgr_stage_visibility_prepare(FILE *jgs,FILE *jrs,unsigned stage)
+{
+    Visibility v={0};unsigned char *boxes=NULL,*groups=NULL;unsigned *ids=NULL,*members=NULL;VSelected *selected=NULL;JgrStageVisibility *p=NULL;
     unsigned maximum=stage==1 ? 629:stage==2 ? 402:stage==3 ? 635:stage==5 ? 1024:stage==6 ? 749:0;
-    if(!out || !maximum || vis_load(&v,jgs,jrs,stage))goto done;
+    if(!maximum || vis_load(&v,jgs,jrs,stage))goto done;
     Derived *d=&v.d;boxes=malloc(d->no*24);groups=malloc(d->no*20);ids=malloc(d->no*sizeof *ids);members=malloc(d->no*sizeof *members);selected=calloc(1024,sizeof *selected);
     if(!boxes || !groups || !ids || !members || !selected || vis_cache_geometry(d) || vis_boxes(&v,boxes))goto done;
     uint32_t fingerprint=d->key;
@@ -475,12 +656,100 @@ int jgr_stage_visibility(FILE *jgs,FILE *jrs,unsigned stage,FILE *out)
     unsigned capacity=(VIS_BYTES-fixed)/80;if(capacity>1024)capacity=1024;if(capacity>maximum)capacity=maximum;if(!capacity || vis_patches(&v))goto done;
     vis_drop_geometry(d);
     unsigned count=vis_select(&v,selected,capacity);if(count==UINT_MAX)goto done;
-    if(der_write(out,"JVO5",4) || der_put(out,d->no) || der_put(out,count) || der_put(out,fingerprint) || der_put(out,(uint32_t)gx) || der_put(out,(uint32_t)gz) || der_put(out,nx) || der_put(out,nz) || der_put(out,grouping.count) || der_write(out,boxes,d->no*24))goto done;
-    for(unsigned i=0;i<count;i++)if(der_write(out,selected[i].record,80))goto done;
-    if(vis_grid(out,selected,count,gx,gz,nx,nz) || der_write(out,groups,grouping.count*20))goto done;
-    for(unsigned i=0;i<d->no;i++){unsigned char p[2]={(unsigned char)members[i],(unsigned char)(members[i]>>8)};if(der_write(out,p,2))goto done;}
-    result=0;
- done:vis_drop_geometry(&v.d);free(v.objects);free(v.batches);free(v.matrices);free(v.patches);free(v.spheres);free(boxes);free(groups);free(ids);free(members);free(selected);return result;
+    p=calloc(1,sizeof *p);if(!p)goto done;
+    p->objects=d->no;p->count=count;p->fingerprint=fingerprint;p->gx=gx;p->gz=gz;p->nx=nx;p->nz=nz;p->groups=grouping.count;
+    p->boxes=boxes;p->group_rows=groups;p->members=members;p->selected=selected;
+ done:vis_drop_geometry(&v.d);free(v.objects);free(v.batches);free(v.matrices);free(v.patches);free(v.spheres);free(ids);
+    if(!p){free(boxes);free(groups);free(members);free(selected);return NULL;}
+    /* The working set above is released: the ranking block comes out of
+     * what it left, and only when the heap keeps the usual reserve. */
+    size_t bytes=vis_rank_bytes(p->count,p->nx,p->nz);void *block=NULL;
+#ifdef __PSP__
+    if(bytes && jgr_scratch_heap_available()>=8u*1024u*1024u+bytes)block=memalign(64,bytes);
+#else
+    if(bytes)block=malloc(bytes);
+#endif
+    if(block)p->rank=vis_rank_layout(block,p->selected,p->count,p->gx,p->gz,p->nx,p->nz);
+    return p;
+}
+size_t jgr_stage_visibility_bytes(const JgrStageVisibility *p)
+{return p ? 36+(size_t)p->objects*26+(size_t)p->count*80+(size_t)p->nx*p->nz*128+(size_t)p->groups*20:0;}
+static void vis_header(const JgrStageVisibility *p,unsigned char h[36])
+{
+    memcpy(h,"JVO5",4);der_encode(h+4,p->objects);der_encode(h+8,p->count);der_encode(h+12,p->fingerprint);
+    der_encode(h+16,(uint32_t)p->gx);der_encode(h+20,(uint32_t)p->gz);der_encode(h+24,p->nx);der_encode(h+28,p->nz);der_encode(h+32,p->groups);
+}
+int jgr_stage_visibility_write(JgrStageVisibility *p,FILE *out)
+{
+    if(!p || !out || p->lent)return -1;
+    unsigned char header[36];vis_header(p,header);
+    if(p->rank && p->rank->state!=1)vis_rank(p->rank);
+    if(der_write(out,header,sizeof header) || der_write(out,p->boxes,(size_t)p->objects*24))return -1;
+    for(unsigned i=0;i<p->count;i++)if(der_write(out,p->selected[i].record,80))return -1;
+    if(p->rank ? der_write(out,(unsigned char *)p->rank+p->rank->rows_at,(size_t)p->nx*p->nz*128):
+                 vis_grid_scan(out,p->selected,p->count,p->gx,p->gz,p->nx,p->nz))return -1;
+    if(der_write(out,p->group_rows,(size_t)p->groups*20))return -1;
+    for(unsigned i=0;i<p->objects;i++){unsigned char m[2]={(unsigned char)p->members[i],(unsigned char)(p->members[i]>>8)};if(der_write(out,m,2))return -1;}
+    return 0;
+}
+int jgr_stage_visibility_image(const JgrStageVisibility *p,unsigned char *image,size_t bytes)
+{
+    if(!p || !image || p->lent || !p->rank || p->rank->state!=1 || bytes!=jgr_stage_visibility_bytes(p))return -1;
+    unsigned char *at=image;vis_header(p,at);at+=36;
+    memcpy(at,p->boxes,(size_t)p->objects*24);at+=(size_t)p->objects*24;
+    for(unsigned i=0;i<p->count;i++){memcpy(at,p->selected[i].record,80);at+=80;}
+    memcpy(at,(const unsigned char *)p->rank+p->rank->rows_at,(size_t)p->nx*p->nz*128);at+=(size_t)p->nx*p->nz*128;
+    memcpy(at,p->group_rows,(size_t)p->groups*20);at+=(size_t)p->groups*20;
+    for(unsigned i=0;i<p->objects;i++){*at++=(unsigned char)p->members[i];*at++=(unsigned char)(p->members[i]>>8);}
+    return 0;
+}
+void jgr_stage_visibility_redo(JgrStageVisibility *p)
+{
+    if(p && p->rank && !p->lent)p->rank=vis_rank_layout(p->rank,p->selected,p->count,p->gx,p->gz,p->nx,p->nz);
+}
+int jgr_stage_visibility_lent(const JgrStageVisibility *p){return p && p->lent;}
+int jgr_stage_visibility_fast(const JgrStageVisibility *p){return p && p->rank;}
+#if JGR_STAGE_RANK_ME
+int jgr_stage_visibility_lendable(const JgrStageVisibility *p)
+{return p && p->rank && !p->lent && !p->rank->state && jgr_setup_me_available();}
+int jgr_stage_visibility_lend(JgrStageVisibility *p)
+{
+    if(!jgr_stage_visibility_lendable(p))return 0;
+    JgrSetupMeRange range={p->rank,p->rank->bytes,JGR_SETUP_ME_READ|JGR_SETUP_ME_WRITE};
+    if(!jgr_setup_me_submit(vis_rank_worker,(intptr_t)p->rank,&range,1))return 0;
+    p->lent=1;return 1;
+}
+int jgr_stage_visibility_collect(JgrStageVisibility *p,unsigned timeout_us)
+{
+    if(!p || !p->lent)return 0;
+    int result=-1,state=jgr_setup_me_wait(timeout_us,&result);
+    p->lent=0;
+    /* An unconfirmed stop: the worker may still write there. */
+    if(state==JGR_SETUP_ME_PENDING){p->rank=NULL;return -1;}
+    if(state==JGR_SETUP_ME_COMPLETE && !result) {
+        /* The worker changes one word of the header and nothing else. */
+        VRank expected;vis_rank_header(&expected,p->count,p->gx,p->gz,p->nx,p->nz);expected.state=1;
+        if(!memcmp(p->rank,&expected,sizeof expected))return 1;
+    }
+    jgr_stage_visibility_redo(p);return 0;
+}
+#else
+int jgr_stage_visibility_lendable(const JgrStageVisibility *p){(void)p;return 0;}
+int jgr_stage_visibility_lend(JgrStageVisibility *p){(void)p;return 0;}
+int jgr_stage_visibility_collect(JgrStageVisibility *p,unsigned timeout_us){(void)p;(void)timeout_us;return 0;}
+#endif
+void jgr_stage_visibility_free(JgrStageVisibility *p)
+{
+    if(!p)return;
+    /* A block the worker may still hold is never released. */
+    if(p->lent)(void)jgr_stage_visibility_collect(p,0);
+    free(p->rank);free(p->boxes);free(p->group_rows);free(p->members);free(p->selected);free(p);
+}
+int jgr_stage_visibility(FILE *jgs,FILE *jrs,unsigned stage,FILE *out)
+{
+    JgrStageVisibility *p=out ? jgr_stage_visibility_prepare(jgs,jrs,stage):NULL;
+    int result=p ? jgr_stage_visibility_write(p,out):-1;
+    jgr_stage_visibility_free(p);return result;
 }
 static void vis_free(Visibility *v){free(v->objects);free(v->batches);free(v->matrices);free(v->patches);free(v->spheres);}
 static int ped_bank(Visibility *v,unsigned kind,unsigned char out[28])

@@ -15,7 +15,7 @@ const io={
     translate:error=>({errno:error.errno>0?error.errno:(codes[error.code]||5)}),
     async open(name,mode){const handle=await fs.open(location(name),mode.replace('b',''));const st=await handle.stat();const fd=next++;entries.set(fd,{name,handle,append:mode.startsWith('a'),position:mode.startsWith('a')?st.size:0});return fd;},
     async read(fd,bytes){const e=entries.get(fd),out=new Uint8Array(bytes);const result=await e.handle.read(out,0,bytes,e.position);e.position+=result.bytesRead;return out.slice(0,result.bytesRead);},
-    async write(fd,bytes){const e=entries.get(fd);if(e.name.endsWith('/full.bin'))throw {errno:28};if(e.append)e.position=(await e.handle.stat()).size;const result=await e.handle.write(bytes,0,bytes.length,e.position);e.position+=result.bytesWritten;return result.bytesWritten;},
+    async write(fd,bytes){const e=entries.get(fd);if(e.name.endsWith('/full.bin')||e.name.startsWith('/game/data/full/'))throw {errno:28};if(e.append)e.position=(await e.handle.stat()).size;const result=await e.handle.write(bytes,0,bytes.length,e.position);e.position+=result.bytesWritten;return result.bytesWritten;},
     async seek(fd,offset,whence){const e=entries.get(fd);const next=(whence===0?0:whence===1?e.position:whence===2?(await e.handle.stat()).size:NaN)+offset;if(!Number.isSafeInteger(next)||next<0)throw Object.assign(new Error('seek'),{errno:22});e.position=next;return next;},
     async close(fd){const e=entries.get(fd);entries.delete(fd);await e.handle.close();if(e.name.endsWith('/close-error.bin'))throw {errno:5};},
     async stat(name){return statResult(await fs.stat(location(name)));},

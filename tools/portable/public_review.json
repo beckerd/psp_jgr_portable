@@ -2805,17 +2805,17 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "8a3693996df1dbb53915374df867745b5585e842358e5747103c55f525e3929d"
+      "sha256": "4e903bef8c7f1973566150a3cce510589e419e68785aa1d60ebac5998e974300"
     },
     {
       "path": "psp/src/portable_assets.c",
-      "bytes": 51127,
-      "sha256": "3c6160d4cbe3576778ef2dfe5b259cf0e3758f698b32bdd52b7b39882f45bc08"
+      "bytes": 75591,
+      "sha256": "ca953a76572f5bdacc1dd06a2cd547ba00877b218ed1d98c41e0d349072e6cc5"
     },
     {
       "path": "psp/src/portable_assets.h",
-      "bytes": 4280,
-      "sha256": "a1b4df54c83e96df1222e49ee7a5dd8b72452ea28272b05d846227a2fcc145ca"
+      "bytes": 5958,
+      "sha256": "6b74eb06371ed375900abf01e54bfd865ec34a308078c457dd10add5437a05a1"
     },
     {
       "path": "psp/src/portable_bubble.c",
@@ -2849,13 +2849,13 @@
     },
     {
       "path": "psp/src/portable_copy_worker.c",
-      "bytes": 11154,
-      "sha256": "60e382e239b5e2ddfa4d040e31a6433072da699fd42435e7b8d53b0a64fadd11"
+      "bytes": 11074,
+      "sha256": "19c2e2247f357a88d1485f8eb470de71a1f3afd392ab0bbeb3520e7c451dc8a9"
     },
     {
       "path": "psp/src/portable_copy_worker.h",
-      "bytes": 2380,
-      "sha256": "ce8996c009f8cbaec0f2ef6fed71453d004b2ac559e16e3aca86f30de0029473"
+      "bytes": 2706,
+      "sha256": "b6bbedca23f7c7725dddf592cdbfd699e4d28af3bad93ef0bc0b804025865bb7"
     },
     {
       "path": "psp/src/portable_crc32.h",
@@ -2864,13 +2864,13 @@
     },
     {
       "path": "psp/src/portable_disc.c",
-      "bytes": 36396,
-      "sha256": "5e9c1c8b9bf8fe0cf8661a9eea7b8472936e4c26ec9aa3a1d44bfab3460fbd94"
+      "bytes": 40916,
+      "sha256": "cbe4efc707d0629969f080bbaf05cbcf130cb4026ebfdcdb4720bc29a8c03aa8"
     },
     {
       "path": "psp/src/portable_disc.h",
-      "bytes": 5839,
-      "sha256": "d763179a6aa8e666289d8942c4b864ac1f96dc3924a28f0c3d2bf0f6b12e826e"
+      "bytes": 6476,
+      "sha256": "a1bfc7fcb60749f4479f4370af55a1aa0bb0d3c2694bf7e97eba7888432b7710"
     },
     {
       "path": "psp/src/portable_graffiti_convert.c",
@@ -2899,8 +2899,8 @@
     },
     {
       "path": "psp/src/portable_grind_mips.inc",
-      "bytes": 13711,
-      "sha256": "88a3a1c008af73fb3671bf22beea4dbcc7b6315d8d946986139a4ae48d8cf14d"
+      "bytes": 13804,
+      "sha256": "ea58c5690068e30634f5ee42de76b9e3430ddd4baa20146f8b90880adbde595f"
     },
     {
       "path": "psp/src/portable_grind_window.h",
@@ -2944,18 +2944,18 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "bytes": 83491,
-      "sha256": "ba833eba5b2235c92f13a4e27f4fd7a7bd89c94d8f44f72e253e3cf0e9e0bdb7"
+      "bytes": 99059,
+      "sha256": "11623a622ea588c5e4383f63492bfde02fe3c75ea42745a2bff0dff793bf8acd"
     },
     {
       "path": "psp/src/portable_install.h",
-      "bytes": 3589,
-      "sha256": "5add6a5a2ad59c16f20cde0be0da694e1e561c9c54013c192e3fe03089caae4f"
+      "bytes": 5360,
+      "sha256": "5351112099710df0d8a6848a7b25007bea639b1619baf5326919350f2b04930b"
     },
     {
       "path": "psp/src/portable_launcher.c",
-      "bytes": 5905,
-      "sha256": "90956344b1df791167541d9239038d1a88d8b380d8b34adfa8dc8d9161a121d7"
+      "bytes": 5981,
+      "sha256": "fcb6e74e06a81c10c771c8778a180ca56f019d2127669259b5a474b0a01916ca"
     },
     {
       "path": "psp/src/portable_mesh_lod.h",
@@ -3009,8 +3009,8 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "bytes": 77728,
-      "sha256": "e3da3cce09f12757aac40807c93b00ece96993ca4ad4523798d7527954b6d721"
+      "bytes": 78140,
+      "sha256": "0c26c5922bb636a906d740c65b58fc4d817797384ab027675ea2c9e64ae80cc5"
     },
     {
       "path": "psp/src/portable_models.h",
@@ -3029,8 +3029,8 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "bytes": 59187,
-      "sha256": "a7a0a019e8fe9b0c2ab281fbe98669e6ee6fa95eb8dc911a9ff1e81fc706eaa7"
+      "bytes": 64010,
+      "sha256": "e496554c355880c8b76d4ad662c53f296c0f0431a31d848bb52bdb55a0ea1da1"
     },
     {
       "path": "psp/src/portable_models_jobs.h",
@@ -3179,8 +3179,8 @@
     },
     {
       "path": "psp/src/portable_native_world.c",
-      "bytes": 18514,
-      "sha256": "0c121623efb1673328f1ac3f4d15d088d2264b25e108dec25b5692481a9880df"
+      "bytes": 18614,
+      "sha256": "f81dbf42fedfc0d41a9ad7fd153f7082e4020cb747af9250aa9bdd905fe56bb7"
     },
     {
       "path": "psp/src/portable_native_world.h",
@@ -3309,8 +3309,8 @@
     },
     {
       "path": "psp/src/portable_replay_session.c",
-      "bytes": 25571,
-      "sha256": "2ae47e4425e152ec2e48f4ce4e9116c5934253ca6add509f23f5d1cc1486ebe3"
+      "bytes": 25778,
+      "sha256": "c27acb658e24a91981790edbfa26623dc5c139c1620e5dcec6a6ad5ecb2f7ea5"
     },
     {
       "path": "psp/src/portable_replay_session.h",
@@ -3389,13 +3389,23 @@
     },
     {
       "path": "psp/src/portable_scratch.c",
-      "bytes": 18892,
-      "sha256": "1e8b20ce4a93c8952f63507f800b499b955b7e4fd918e29caa36d864db5d2801"
+      "bytes": 31342,
+      "sha256": "482b7a21adcabd6625d861392e178e307664e4f9ee500b23f1b1302214be221f"
     },
     {
       "path": "psp/src/portable_scratch.h",
-      "bytes": 3070,
-      "sha256": "c48b393c4c52c6ee30cfb8ce3af3cf9779648e0c5e7c1205a258c2265e2515e0"
+      "bytes": 5630,
+      "sha256": "42fb459ae3b377e786bcb23ec0c69d456af9a2a1c9c1f05a56aaf811cc7d4a8f"
+    },
+    {
+      "path": "psp/src/portable_setup_io.c",
+      "bytes": 34277,
+      "sha256": "d496131a8eb54dbafe934b3a445b97f836698365020aa5d8609d92303019adf7"
+    },
+    {
+      "path": "psp/src/portable_setup_io.h",
+      "bytes": 3937,
+      "sha256": "1f52fe7314c93d528558c0bc82139a0604c9f090018d9e5ccfa4e939bb856a49"
     },
     {
       "path": "psp/src/portable_setup_me.c",
@@ -3406,6 +3416,16 @@
       "path": "psp/src/portable_setup_me.h",
       "bytes": 2428,
       "sha256": "e38e51118b56ddfb023339745eea4b14425042a84cb2793f2fcaf9996771483e"
+    },
+    {
+      "path": "psp/src/portable_setup_report.c",
+      "bytes": 8881,
+      "sha256": "e2f2d92102ddb3340e86ca7f2f8067cd81c11481a1a0d14aa52eaf3ab720f111"
+    },
+    {
+      "path": "psp/src/portable_setup_report.h",
+      "bytes": 534,
+      "sha256": "86985b0ea3b2f07f51017d19326db17daf1560244dcd39e2e365e891cc2e5120"
     },
     {
       "path": "psp/src/portable_shadow_city_bake.h",
@@ -3439,13 +3459,13 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "bytes": 58611,
-      "sha256": "69632a61f623d6a62df88a41b98ed324fbf417a47911e29566d614f9cb588644"
+      "bytes": 59321,
+      "sha256": "5bd4489b914d883c398a586049f10f8f8cc065bf345962dcb37b3c87dcbe7a83"
     },
     {
       "path": "psp/src/portable_stage.h",
-      "bytes": 4989,
-      "sha256": "b528170f25206ab0b9c141823b4eb5dc6324bd7e2bd5b43b40ac91dd4b43e45f"
+      "bytes": 5002,
+      "sha256": "acaec97709b3f15caaa3a4b6ee9df3c6535f8f162f043895ae819c9f8ee2b255"
     },
     {
       "path": "psp/src/portable_stage_derived.c",
@@ -3454,8 +3474,8 @@
     },
     {
       "path": "psp/src/portable_stage_derived.h",
-      "bytes": 2097,
-      "sha256": "b470044304a117a57a4c57843562bb1bf9303830330d9d764aa79703afd44106"
+      "bytes": 3610,
+      "sha256": "62b516990759be3c7224fa25934abea1648976a00bcb5e485d90e8a13b15a9b7"
     },
     {
       "path": "psp/src/portable_stage_lod.inc",
@@ -3489,8 +3509,8 @@
     },
     {
       "path": "psp/src/portable_stage_visibility.inc",
-      "bytes": 37849,
-      "sha256": "acfa940d1ce6c4dc9f77e760e27355772d7116ff7f28f435b592a7c401e228ba"
+      "bytes": 51696,
+      "sha256": "0dd5d56ba61b847864367111fdf8cbfde976fb263639ff5089c83b3457a096ae"
     },
     {
       "path": "psp/src/portable_stage_water.inc",
@@ -3499,8 +3519,8 @@
     },
     {
       "path": "psp/src/portable_startup_cache.c",
-      "bytes": 6711,
-      "sha256": "57726118ac8521f6846add7ec12465c0ea2be111110cf33f6820c8a83341b86c"
+      "bytes": 6801,
+      "sha256": "7d46ba2cecdeeaa7551f72c6791fff7dbe814b4d7ab32b43f7cfc8a031a8cc8b"
     },
     {
       "path": "psp/src/portable_startup_cache.h",
@@ -7529,8 +7549,8 @@
     },
     {
       "path": "psp/tests/test_portable_assets.py",
-      "bytes": 74888,
-      "sha256": "b221ca5bfc7bea317b9b48fe9287ea07d62957bac30d216ec6ad51c0dbcd849b"
+      "bytes": 87017,
+      "sha256": "206fa42246bfbda1d44318384065a15375e39b3f8e35a28144401af310b9cfa8"
     },
     {
       "path": "psp/tests/test_radio_ui.py",
@@ -7694,8 +7714,8 @@
     },
     {
       "path": "tools/portable/README.md",
-      "bytes": 35035,
-      "sha256": "5ffd06126a1112e5e3f105fd80bc8959a1d50fbeeb6690098f30e00b55cd1722"
+      "bytes": 35992,
+      "sha256": "18ab85b47d0c10d28233d6746485110ad7caa65a34c304612ce4f79c5ab9c620"
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -7809,13 +7829,13 @@
     },
     {
       "path": "tools/portable/browser/tests/io_probe.c",
-      "bytes": 5715,
-      "sha256": "abb16feea5fe1b71c9adac6ca704cf5cefb6bdc02520b53174a97c4459918223"
+      "bytes": 6113,
+      "sha256": "29fb8c7acc69f11461ef4fff27a5e3f28651378930bb9aa9bb9abfd6de9aaccd"
     },
     {
       "path": "tools/portable/browser/tests/io_probe.mjs",
-      "bytes": 3033,
-      "sha256": "8105224a58eabb5bf9380b2ea7f48ec967e4f3cb0e542f8c55bac95e2c45f359"
+      "bytes": 3072,
+      "sha256": "f656d4f74f5e889eb82ac0aef560c2a9d7c8f7bba944b66e993fad0498045395"
     },
     {
       "path": "tools/portable/browser/tests/run_io_probe.py",
@@ -7854,8 +7874,8 @@
     },
     {
       "path": "tools/portable/build_device_setup.py",
-      "bytes": 11305,
-      "sha256": "67197b6fe1a63d3791481079d0945a01f8ce847d2f5470ffda2a20450e0384e0"
+      "bytes": 11849,
+      "sha256": "566b676fc4c775f0e19e880033d757b759aae298ff188a2b2955898a1246dfe1"
     },
     {
       "path": "tools/portable/build_install_probe.py",
@@ -7899,8 +7919,8 @@
     },
     {
       "path": "tools/portable/deploy_prepared.py",
-      "bytes": 16210,
-      "sha256": "50dd614cfec6d31054a6918b7da250fad14b3cb1b555a07abef79d70c58c896c"
+      "bytes": 16242,
+      "sha256": "d81468ebd59c1484dbe1b316980805b9d41f5023a8fb52537e642e6edbd2b318"
     },
     {
       "path": "tools/portable/disc.py",
@@ -8049,8 +8069,8 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "bytes": 50717,
-      "sha256": "7b3734fc67319e648ee32e1efa5eab8afbab465521a5c7046ff0fe85652a414f"
+      "bytes": 51137,
+      "sha256": "4262a05b3fecd1b3fe579c15d6d2d47623da5ae8c61a09431c2252265e8e49e3"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8104,8 +8124,8 @@
     },
     {
       "path": "tools/portable/package.py",
-      "bytes": 17982,
-      "sha256": "5e1f294706c002251c1057b5f61064d9506ccf58892cf52e808c39d4b8608e3a"
+      "bytes": 18672,
+      "sha256": "f927d769dc981b0473d5eb50349db9fd1358fb5bfdcfe2a68b2ce980da1df92f"
     },
     {
       "path": "tools/portable/patches/flycast-fast-forward.patch",
@@ -8339,8 +8359,8 @@
     },
     {
       "path": "tools/portable/run_install_probe.py",
-      "bytes": 5071,
-      "sha256": "d00a367603c26d8cb707137e62a89c2e6aa4bac547c660165d8b1803b768f96b"
+      "bytes": 5122,
+      "sha256": "67cd051df08b155e3a596806bb8f13d879111fae2cd22265de9bfc4a838c2922"
     },
     {
       "path": "tools/portable/runtime_bindings.json",
@@ -8384,8 +8404,8 @@
     },
     {
       "path": "tools/portable/smoke.py",
-      "bytes": 13613,
-      "sha256": "cf29bd5b0f62b72edb950e4ae0f1af87a5657dcd317f9d1fe5bdbd6144e557eb"
+      "bytes": 13664,
+      "sha256": "8eaac580d7c7eaea993422608da2b4db51db2262d1d3df127f6570bf9e2d7a7b"
     },
     {
       "path": "tools/portable/source_check.py",
@@ -8414,8 +8434,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 582689,
-      "sha256": "04cb81166c6b3644339ddd4ad5e1ac11bd986fded5e270588b9d1067900038e8"
+      "bytes": 584129,
+      "sha256": "b8e9c9f56415a0cb6ed91c98f753bae0efda3e0a0b8b89049c067aaa00998ed2"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8574,8 +8594,8 @@
     },
     {
       "path": "tools/portable/test_deploy_prepared.py",
-      "bytes": 12319,
-      "sha256": "5f4e8f0d82b0d362d6273a66165d31fe350af1932c6a353a2c662fbc73d88a7c"
+      "bytes": 12994,
+      "sha256": "bf76772ba4245a77a145ae5e85fb8507248aeb22ec3ef3bb6325360177e930f0"
     },
     {
       "path": "tools/portable/test_dialogue_data.py",
@@ -8699,8 +8719,8 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "bytes": 19895,
-      "sha256": "36e9dd6b48373675664ea3c22085f51fd6a39fb382fe3b063ce15ea6c50ed389"
+      "bytes": 20053,
+      "sha256": "0d9d1885fb8e2618bd7e2f05c0e3f3165cfa60373d638dec442a1d821ccb267c"
     },
     {
       "path": "tools/portable/test_model_row_reuse.py",
@@ -8729,8 +8749,8 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "bytes": 104420,
-      "sha256": "eb4ad6b758e50a2c882b83f15835f54a6d7ebb4bce3a9a1a222757ef541cdf99"
+      "bytes": 139892,
+      "sha256": "b4d9c0fb0e8ed80231ccf4c4327e09db0bfa6110de50499e526b7ac52b1fd67f"
     },
     {
       "path": "tools/portable/test_native_pose.py",
@@ -8754,8 +8774,8 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "bytes": 17753,
-      "sha256": "549286be679164226b6149f007dc3957fc2e0d2cd010f3433fdbc749d990d0be"
+      "bytes": 18090,
+      "sha256": "4e7162728b125433b52e09c849b837e1edd4c667dbdaea1fbee8383d895f1a1a"
     },
     {
       "path": "tools/portable/test_people_convert.py",
@@ -8819,8 +8839,8 @@
     },
     {
       "path": "tools/portable/test_scratch.py",
-      "bytes": 21136,
-      "sha256": "30c82a4db2b996eb20df6368431fcdc7f2f5c0ddfff4865f80bf9a6e9fbf186a"
+      "bytes": 36795,
+      "sha256": "dc2bee8b2e55e42700e63080411db26b278f89ef94b1cdefbdd225fd9de9c220"
     },
     {
       "path": "tools/portable/test_setup_background.py",
@@ -8844,8 +8864,8 @@
     },
     {
       "path": "tools/portable/test_smoke_background.py",
-      "bytes": 2357,
-      "sha256": "ac159afccd69c4a457e1c9342565d99ac300440cb7d59ff4fe830be5b11bc162"
+      "bytes": 2470,
+      "sha256": "e5c7f30612806e4916ee8081a66ff982e91ca38e14bbae3c80eee31e6d39a6f6"
     },
     {
       "path": "tools/portable/test_source_check.py",
@@ -8859,13 +8879,13 @@
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "bytes": 10201,
-      "sha256": "114b8f4af218319211b47388bdad8f1427f1f57a3e95dc9aee257f40e8ce0010"
+      "bytes": 19729,
+      "sha256": "ead594ff1c3866cd914cff6d73f521a9f31cfd975a5b66e99a613aa646c90864"
     },
     {
       "path": "tools/portable/test_stage_failure.py",
-      "bytes": 8602,
-      "sha256": "882d6dc97cad81c035c3e9c7bc19cadca8889642222e4648c983cdc44437b007"
+      "bytes": 10100,
+      "sha256": "f9c4e9947408fc6e9838d6b7a41165e41464c7104761387f37a75faca79d5afc"
     },
     {
       "path": "tools/portable/test_stage_mips.py",
@@ -8904,8 +8924,8 @@
     },
     {
       "path": "tools/portable/test_stage_visibility_grid.py",
-      "bytes": 6976,
-      "sha256": "749a6efb0f6c9cc756af118c7f22010953d064c887a44266a7dd8958f9ff8c31"
+      "bytes": 12075,
+      "sha256": "a8707973e29f1a5eca7231bb657ab52aa605bf600b6c82ac499617026cf6043f"
     },
     {
       "path": "tools/portable/test_startup_module.py",
@@ -8944,8 +8964,8 @@
     },
     {
       "path": "tools/portable/tests/test_copy_worker.py",
-      "bytes": 11779,
-      "sha256": "49f4c4c709791fe920f9d330d0682e09352250ef6038714ea0f4eec991707cdf"
+      "bytes": 12541,
+      "sha256": "ca1aa31483b0a8a1aaf6dc02659b5ad466bf6f4c4958b4fa8e6bcf392f0f6a91"
     },
     {
       "path": "tools/portable/tests/test_disc.py",
@@ -8954,8 +8974,8 @@
     },
     {
       "path": "tools/portable/tests/test_native_disc.py",
-      "bytes": 42171,
-      "sha256": "71f99ebc2b3ac3ee8988f37ffb445698af92ca97ed63042dd133df6a8dda7474"
+      "bytes": 46363,
+      "sha256": "a3a1c1cc37b9a41a2e16040ffe1e366e177ae4a8ba983a0f22555077c244d726"
     },
     {
       "path": "tools/portable/tests/test_validation.py",
@@ -10759,8 +10779,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "2ae47e4425e152ec2e48f4ce4e9116c5934253ca6add509f23f5d1cc1486ebe3",
-        "evidence": "Runtime character-to-model bindings are read and validated from supplied PLAY headers. All 16 selections and 21 serialized observation outputs matched the reference; synthetic invalid-identity tests passed. STAFF stream reuse, native title dispatch and pose-bank caching retain source-header lookup. The replay converter reads the identity of each PLAY header directly from the supplied PLAYER.AFS and validates the complete 16-member permutation."
+        "sha256": "c27acb658e24a91981790edbfa26623dc5c139c1620e5dcec6a6ad5ecb2f7ea5",
+        "evidence": "Runtime character-to-model bindings are read and validated from supplied PLAY headers. All 16 selections and 21 serialized observation outputs matched the reference; synthetic invalid-identity tests passed. STAFF stream reuse, native title dispatch and pose-bank caching retain source-header lookup. The replay converter reads the identity of each PLAY header directly from the supplied PLAYER.AFS and validates the complete 16-member permutation. The session now reads its credits stream through a 32 KiB buffer and nothing else in it changed; a complete PPSSPP installation again reproduced every replay output byte for byte."
       }
     },
     {

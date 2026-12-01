@@ -616,7 +616,7 @@ int jgr_model_compact(FILE *source,FILE *output,int mesh_only)
 int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *input_data,size_t input_bytes)
 {
     typedef struct {uint32_t source,output,bytes;uint64_t hash;} Table;
-    unsigned char header[80],record[48],*snapshot=NULL,*channel_data=NULL;CompactSource bank_source={source,NULL,0};unsigned maximum_bones=0;uint32_t h[16],size,*owners=NULL,*buckets=NULL;Table *tables=NULL;unsigned table_count=0;int result=-1;
+    unsigned char header[80],record[48],*snapshot=NULL,*channel_data=NULL,*motions=NULL,*textures=NULL;CompactSource bank_source={source,NULL,0};unsigned maximum_bones=0;uint32_t h[16],size,*owners=NULL,*buckets=NULL;Table *tables=NULL;unsigned table_count=0;int result=-1;
     if(!source || !output || source==output || fseek(source,0,SEEK_END))return -1;
     long length=ftell(source);if(length<80 || (unsigned long)length>UINT32_MAX || compact_read(&bank_source,0,header,80))return -1;size=(uint32_t)length;bank_source.size=size;
     if(input_data){if(input_bytes!=size)return -1;bank_source.data=input_data;}
@@ -627,6 +627,10 @@ int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *i
     for(unsigned i=7;i<15;i++)if(h[i]>h[i+1])return -1;
     unsigned strides[]={48,48,16,stride,2,16,8};for(unsigned i=0;i<7;i++)if(h[i]>(h[8+i]-h[7+i])/strides[i])return -1;
     owners=malloc((nm?nm:1)*sizeof *owners);tables=malloc((nm?nm:1)*sizeof *tables);buckets=calloc(16384,sizeof *buckets);if(!owners || !tables || !buckets)goto done;
+    /* The motion and texture tables are rewritten record by record. They
+     * are completed here and reach the output once each: a seek back for
+     * every record costs the card two calls and a short write. */
+    motions=calloc(nm?nm:1,8);textures=malloc(nt?nt*16:1);if(!motions || !textures)goto done;
     for(unsigned i=0;i<nm;i++)owners[i]=UINT32_MAX;
     for(unsigned i=0;i<nc;i++){
         if(compact_read(&bank_source,oc+48*i,record,16))goto done;
@@ -647,7 +651,7 @@ int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *i
         else errno=saved;
     }
     if(fseek(output,0,SEEK_SET) || compact_copy(&bank_source,output,0,om))goto done;
-    if(!mesh_only){unsigned char zero[8]={0};for(unsigned i=0;i<nm;i++)if(fwrite(zero,1,8,output)!=8)goto done;}
+    if(!mesh_only && nm && fwrite(motions,8,nm,output)!=nm)goto done;
     for(unsigned i=0;i<nm;i++){
         unsigned bones=owners[i];if(bones==UINT32_MAX || compact_read(&bank_source,om+8*i,record,8))goto done;uint32_t frames=u32(record),channel=u32(record+4),bytes=bones*24;
         if(channel<om+nm*8 || channel>ok || bytes>ok-channel || compact_read(&bank_source,channel,channel_data,bytes))goto done;
@@ -668,7 +672,11 @@ int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *i
             if(fwrite(channel_data,1,bytes,output)!=bytes)goto done;
             tables[table_count].source=channel;tables[table_count].output=target;tables[table_count].bytes=bytes;tables[table_count].hash=hash;buckets[slot]=++table_count;
         }
-        long end=ftell(output);if(end<0 || fseek(output,(long)(om+i*8),SEEK_SET))goto done;w32(record,frames);w32(record+4,target);if(fwrite(record,1,8,output)!=8 || fseek(output,end,SEEK_SET))goto done;
+        w32(motions+8*i,frames);w32(motions+8*i+4,target);
+    }
+    if(!mesh_only && nm){
+        long end=ftell(output);
+        if(end<0 || fseek(output,(long)om,SEEK_SET) || fwrite(motions,8,nm,output)!=nm || fseek(output,end,SEEK_SET))goto done;
     }
     uint32_t newpix;
     if(mesh_only){h[6]=0;h[13]=h[14]=h[15]=newpix=om;}
@@ -681,13 +689,14 @@ int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *i
         if(compact_read(&bank_source,ot+16*i,record,16))goto done;
         unsigned width=u16(record),height=u16(record+2);uint32_t clut=u32(record+8),pixels=u32(record+12);
         if(!width || !height || !span(clut,1024,1,size) || !span(pixels,width,height,size) || clut<op || pixels<op || clut>=size || pixels>=size || clut-op>UINT32_MAX-newpix || pixels-op>UINT32_MAX-newpix)goto done;
-        w32(record+8,clut-op+newpix);w32(record+12,pixels-op+newpix);if(fseek(output,(long)(ot+16*i),SEEK_SET) || fwrite(record,1,16,output)!=16)goto done;
+        w32(record+8,clut-op+newpix);w32(record+12,pixels-op+newpix);memcpy(textures+16*i,record,16);
     }
+    if(nt && (fseek(output,(long)ot,SEEK_SET) || fwrite(textures,16,nt,output)!=nt))goto done;
     if(mesh_only)for(unsigned i=0;i<nc;i++){unsigned char zero[8]={0};if(fseek(output,(long)(oc+48*i+8),SEEK_SET) || fwrite(zero,1,8,output)!=8)goto done;}
     for(unsigned i=0;i<16;i++)w32(header+4+4*i,h[i]);
     if(fseek(output,0,SEEK_SET) || fwrite(header,1,68,output)!=68 || fseek(output,0,SEEK_END) || fflush(output))goto done;
     result=0;
-done:free(snapshot);free(channel_data);free(owners);free(tables);free(buckets);return result;
+done:free(snapshot);free(channel_data);free(motions);free(textures);free(owners);free(tables);free(buckets);return result;
 }
 
 #define JGC_MAX_TEXTURES 8192u

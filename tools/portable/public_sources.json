@@ -1644,7 +1644,7 @@
     },
     {
       "path": "psp/tests/test_portable_assets.py",
-      "sha256": "b221ca5bfc7bea317b9b48fe9287ea07d62957bac30d216ec6ad51c0dbcd849b",
+      "sha256": "206fa42246bfbda1d44318384065a15375e39b3f8e35a28144401af310b9cfa8",
       "review": "Tests portable asset validation, startup, path routing, external saves, metadata preservation, and firmware-service failures or missing hash outputs."
     },
     {
@@ -1794,7 +1794,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "5ffd06126a1112e5e3f105fd80bc8959a1d50fbeeb6690098f30e00b55cd1722",
+      "sha256": "18ab85b47d0c10d28233d6746485110ad7caa65a34c304612ce4f79c5ab9c620",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -1909,12 +1909,12 @@
     },
     {
       "path": "tools/portable/browser/tests/io_probe.c",
-      "sha256": "abb16feea5fe1b71c9adac6ca704cf5cefb6bdc02520b53174a97c4459918223",
+      "sha256": "29fb8c7acc69f11461ef4fff27a5e3f28651378930bb9aa9bb9abfd6de9aaccd",
       "review": "C probe for browser stdio and descriptor bridge behavior."
     },
     {
       "path": "tools/portable/browser/tests/io_probe.mjs",
-      "sha256": "8105224a58eabb5bf9380b2ea7f48ec967e4f3cb0e542f8c55bac95e2c45f359",
+      "sha256": "f656d4f74f5e889eb82ac0aef560c2a9d7c8f7bba944b66e993fad0498045395",
       "review": "JavaScript harness for the compiled browser I/O probe."
     },
     {
@@ -1954,8 +1954,8 @@
     },
     {
       "path": "tools/portable/build_device_setup.py",
-      "sha256": "67197b6fe1a63d3791481079d0945a01f8ce847d2f5470ffda2a20450e0384e0",
-      "review": "Builds the temporary converter with explicit module exports and packages the game in DATA.PSP; no disc data."
+      "sha256": "566b676fc4c775f0e19e880033d757b759aae298ff188a2b2955898a1246dfe1",
+      "review": "Builds the temporary converter with explicit module exports and wrapped firmware file calls, and packages the game in DATA.PSP; no disc data."
     },
     {
       "path": "tools/portable/build_install_probe.py",
@@ -2000,7 +2000,7 @@
     {
       "path": "tools/portable/deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "sha256": "50dd614cfec6d31054a6918b7da250fad14b3cb1b555a07abef79d70c58c896c"
+      "sha256": "d81468ebd59c1484dbe1b316980805b9d41f5023a8fb52537e642e6edbd2b318"
     },
     {
       "path": "tools/portable/disc.py",
@@ -2154,7 +2154,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "7b3734fc67319e648ee32e1efa5eab8afbab465521a5c7046ff0fe85652a414f",
+      "sha256": "4262a05b3fecd1b3fe579c15d6d2d47623da5ae8c61a09431c2252265e8e49e3",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2209,7 +2209,7 @@
     },
     {
       "path": "tools/portable/package.py",
-      "sha256": "5e1f294706c002251c1057b5f61064d9506ccf58892cf52e808c39d4b8608e3a",
+      "sha256": "f927d769dc981b0473d5eb50349db9fd1358fb5bfdcfe2a68b2ce980da1df92f",
       "review": "Builds validated asset packs, starter EBOOT packages, and isolated PSP test installations."
     },
     {
@@ -2249,7 +2249,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "69bbd0ec573383ef6835b319e7bb03464a6c1d30df47bdfa3b9064e0068dcf2a",
+      "sha256": "e6be40d937eb2536736a1962ec123df3fad1e57b465b9019feded3ca91dd84c7",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2449,7 +2449,7 @@
     },
     {
       "path": "tools/portable/run_install_probe.py",
-      "sha256": "d00a367603c26d8cb707137e62a89c2e6aa4bac547c660165d8b1803b768f96b",
+      "sha256": "67cd051df08b155e3a596806bb8f13d879111fae2cd22265de9bfc4a838c2922",
       "review": "Runs selected native conversion jobs and checks a subsequent boot without the disc."
     },
     {
@@ -2494,7 +2494,7 @@
     },
     {
       "path": "tools/portable/smoke.py",
-      "sha256": "cf29bd5b0f62b72edb950e4ae0f1af87a5657dcd317f9d1fe5bdbd6144e557eb",
+      "sha256": "8eaac580d7c7eaea993422608da2b4db51db2262d1d3df127f6570bf9e2d7a7b",
       "review": "Isolated PPSSPP loading and rendering checks, including setup recovery; coverage is limited to the exercised startup paths."
     },
     {
@@ -2524,7 +2524,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "04cb81166c6b3644339ddd4ad5e1ac11bd986fded5e270588b9d1067900038e8",
+      "sha256": "b8e9c9f56415a0cb6ed91c98f753bae0efda3e0a0b8b89049c067aaa00998ed2",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2685,7 +2685,7 @@
     {
       "path": "tools/portable/test_deploy_prepared.py",
       "review": "Desktop prepared-asset deployment and bounded completion validation. Checksums, cache formats and transaction tests only; no game payload.",
-      "sha256": "5f4e8f0d82b0d362d6273a66165d31fe350af1932c6a353a2c662fbc73d88a7c"
+      "sha256": "bf76772ba4245a77a145ae5e85fb8507248aeb22ec3ef3bb6325360177e930f0"
     },
     {
       "path": "tools/portable/test_dialogue_data.py",
@@ -2814,7 +2814,7 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "36e9dd6b48373675664ea3c22085f51fd6a39fb382fe3b063ce15ea6c50ed389",
+      "sha256": "0d9d1885fb8e2618bd7e2f05c0e3f3165cfa60373d638dec442a1d821ccb267c",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
     },
     {
@@ -2844,7 +2844,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "eb4ad6b758e50a2c882b83f15835f54a6d7ebb4bce3a9a1a222757ef541cdf99",
+      "sha256": "b4d9c0fb0e8ed80231ccf4c4327e09db0bfa6110de50499e526b7ac52b1fd67f",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {
@@ -2869,7 +2869,7 @@
     },
     {
       "path": "tools/portable/test_package.py",
-      "sha256": "549286be679164226b6149f007dc3957fc2e0d2cd010f3433fdbc749d990d0be",
+      "sha256": "4e7162728b125433b52e09c849b837e1edd4c667dbdaea1fbee8383d895f1a1a",
       "review": "Tests manifest identity and starter EBOOT packaging boundaries with synthetic modules and recipes."
     },
     {
@@ -2934,7 +2934,7 @@
     },
     {
       "path": "tools/portable/test_scratch.py",
-      "sha256": "30c82a4db2b996eb20df6368431fcdc7f2f5c0ddfff4865f80bf9a6e9fbf186a",
+      "sha256": "dc2bee8b2e55e42700e63080411db26b278f89ef94b1cdefbdd225fd9de9c220",
       "review": "Tests scratch streams in RAM and on disk, descriptor limits, and nested ownership."
     },
     {
@@ -2959,7 +2959,7 @@
     },
     {
       "path": "tools/portable/test_smoke_background.py",
-      "sha256": "ac159afccd69c4a457e1c9342565d99ac300440cb7d59ff4fe830be5b11bc162",
+      "sha256": "e5c7f30612806e4916ee8081a66ff982e91ca38e14bbae3c80eee31e6d39a6f6",
       "review": "Tests optional independent background copies and rejection of incomplete setup recovery."
     },
     {
@@ -2974,12 +2974,12 @@
     },
     {
       "path": "tools/portable/test_stage_derived.py",
-      "sha256": "114b8f4af218319211b47388bdad8f1427f1f57a3e95dc9aee257f40e8ce0010",
+      "sha256": "ead594ff1c3866cd914cff6d73f521a9f31cfd975a5b66e99a613aa646c90864",
       "review": "Tests derived stage sidecars, with optional converted JGS fixtures."
     },
     {
       "path": "tools/portable/test_stage_failure.py",
-      "sha256": "882d6dc97cad81c035c3e9c7bc19cadca8889642222e4648c983cdc44437b007",
+      "sha256": "f9c4e9947408fc6e9838d6b7a41165e41464c7104761387f37a75faca79d5afc",
       "review": "Tests preservation of the first city-conversion failure context."
     },
     {
@@ -3019,7 +3019,7 @@
     },
     {
       "path": "tools/portable/test_stage_visibility_grid.py",
-      "sha256": "749a6efb0f6c9cc756af118c7f22010953d064c887a44266a7dd8958f9ff8c31",
+      "sha256": "a8707973e29f1a5eca7231bb657ab52aa605bf600b6c82ac499617026cf6043f",
       "review": "Compares visibility-cache scores with an independent scan and checks cache lifetime and output integrity."
     },
     {
@@ -3059,7 +3059,7 @@
     },
     {
       "path": "tools/portable/tests/test_copy_worker.py",
-      "sha256": "49f4c4c709791fe920f9d330d0682e09352250ef6038714ea0f4eec991707cdf",
+      "sha256": "ca1aa31483b0a8a1aaf6dc02659b5ad466bf6f4c4958b4fa8e6bcf392f0f6a91",
       "review": "Tests asynchronous copy byte identity, allocation bounds, cancellation, and handoff with synthetic inputs."
     },
     {
@@ -3069,7 +3069,7 @@
     },
     {
       "path": "tools/portable/tests/test_native_disc.py",
-      "sha256": "71f99ebc2b3ac3ee8988f37ffb445698af92ca97ed63042dd133df6a8dda7474",
+      "sha256": "a3a1c1cc37b9a41a2e16040ffe1e366e177ae4a8ba983a0f22555077c244d726",
       "review": "Tests native disc readers with synthetic sectors and optional source-disc comparisons."
     },
     {

@@ -93,7 +93,9 @@ int portable_startup_cache_collect(PortableStartupCache *cache,const char *root)
     PortableStartupCache candidate={malloc(bytes+1),bytes};if(!candidate.image)return -1;
     memset(candidate.image,0,HEADER_BYTES);size_t offset=HEADER_BYTES;
     for(unsigned i=0;i<ENTRY_COUNT;i++){
-        int n=snprintf(relative,sizeof relative,"data/assets/%s",entries[i].name);
+        char bucket[4];
+        jgr_asset_bucket_prefix(bucket,entries[i].name);
+        int n=snprintf(relative,sizeof relative,"data/assets/%s%s",bucket,entries[i].name);
         if(n<0 || (size_t)n>=sizeof relative || path(name,root,relative))goto failed;
         FILE *f=open_bulk(name,"rb");if(!f)goto failed;
         /* The spare byte overlaps the next unread entry, or the allocation's

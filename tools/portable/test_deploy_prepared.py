@@ -123,6 +123,10 @@ class DesktopDeploy(unittest.TestCase):
     def test_first_install_and_incremental_update_preserve_assets_and_saves(self):
         report = self.install()
         self.assertEqual((report['assets_verified'], report['assets_copied']), (2, 2))
+        # The card keeps a name without a folder in the sub-folder it selects.
+        self.assertEqual(deploy.asset_location('table.jsd'), '03/table.jsd')
+        self.assertEqual((self.target / 'data/assets/03/table.jsd').read_bytes(), b'synthetic table')
+        self.assertFalse((self.target / 'data/assets/table.jsd').exists())
         saves = self.target / 'jgr_story.sav'
         saves.write_bytes(b'keep save')
         mesh = self.target / 'data/assets/nested/mesh.bin'
@@ -220,11 +224,17 @@ int check(const char *root, unsigned roles) {
  if(portable_startup_cache_read(&cache,root))return 4;
  const void *data;size_t bytes;
  int bad=portable_startup_cache_view(&cache,"table.jsd",&data,&bytes)!=1 || bytes!=15 || memcmp(data,"synthetic table",15);
- portable_startup_cache_free(&cache);return bad?5:0;
+ portable_startup_cache_free(&cache);if(bad)return 5;
+ /* The game finds each deployed asset where it looks for it on the PSP. */
+ char asset[JGR_PORTABLE_PATH_MAX];
+ if(portable_assets_resolve(asset,"table.jsd",0) || access(asset,R_OK))return 7;
+ if(portable_assets_resolve(asset,"nested/mesh.bin",0) || access(asset,R_OK))return 8;
+ return 0;
 }
 ''')
         library = build / 'probe.so'
         subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-DJGR_PORTABLE_ASSETS=1', '-DJGR_BUNDLED_RUNTIME=1',
+                        '-DJGR_ASSET_BUCKETED=1',
                         '-DJGR_PORTABLE_IDENTITY_HEADER="identity.h"', '-I' + str(build), '-I' + str(ROOT / 'psp/src'),
                         str(build / 'bridge.c'), str(build / 'cache.c'), str(ROOT / 'psp/src/portable_assets.c'),
                         str(ROOT / 'psp/src/portable_bundle.c'), '-o', str(library)], check=True)

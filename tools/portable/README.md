@@ -163,7 +163,7 @@ unknown readings are preserved. Setup and game logs record before/after values
 and setter results only at these lifecycle points. These are Sony API reports,
 not frequency measurements; firmware PLL overrides may still report 333 MHz.
 
-The version 3 application bundle uses asset layout 2. Use the matching
+The version 3 application bundle uses asset layout 3. Use the matching
 `Prepare 1.0.2.html` for a fresh installation. Updating an existing installation
 to shared character animations requires the new `chars_roster.bin` and its
 matching manifest. Both the desktop and PSP converters build this archive from
@@ -415,11 +415,24 @@ below are inside the game folder; the save directory is outside it.
 
 | Directory | Contents |
 | --- | --- |
-| `data/assets/` | Prepared game assets |
+| `data/assets/` | Prepared game assets (see below for its sub-folders) |
 | `ms0:/PSP/SAVEDATA/JGR_PORTABLE/` | Player saves and backups on the Memory Stick |
 | `data/cache/` | Installation marker, bundled modules and startup cache |
 | `data/setup/` | Optional locally prepared startup/setup artwork |
 | `data/log/` | Setup errors and opt-in development reports |
+
+An installation keeps its prepared assets in 32 sub-folders of
+`data/assets/`, `00` to `1f`, chosen by a hash of each file's name; names that
+already contain a folder (`adx/`, `grf/`) and the manifest stay where they
+were. A folder with 1,900 long names is slow to search on a Memory Stick, and
+every open by name pays for it. This is asset layout 3. Setup on the PSP, the
+browser preparer and `deploy_prepared.py` write it, and the game reads nothing
+else. Data prepared for an earlier layout is not recognised: setup prepares
+everything again and neither uses nor removes the old files, so delete the
+game's `data` folder before the first start of this build. On a computer,
+prepared assets stay in one plain folder under their own names
+(`setup_assets.py --out`, `--assets`, `JGR_TEST_ASSETS`);
+`package.asset_location` gives a name's place in an installation.
 
 A launch from internal storage uses `ef0:/PSP/SAVEDATA/JGR_PORTABLE/` instead.
 The save files are `jgr_story.sav` and its `.bak` recovery copy; a `.tmp`
@@ -465,8 +478,9 @@ The first pattern includes both `test_*.py` and `*_test.py`. Set `PSP_CC` to
 your `psp-gcc` path to include optional cross-compiler checks. Tests requiring
 original disc data skip unless their fixture variables are supplied. For
 prepared-asset loader checks and enemy-audio CPU/ME lifetime coverage, set
-`JGR_TEST_ASSETS` to an existing installation's `data/assets` directory. These
-tests read its files; they do not modify the installation. The asynchronous
+`JGR_TEST_ASSETS` to a folder of prepared assets on the computer, with the
+files under their own names (not the sub-folders of an installation). These
+tests read its files; they do not modify them. The asynchronous
 radio tests use synthetic ADX data and need no game assets. Host ME transport
 tests execute the production mixer with controlled reply timing; they do not
 validate physical Media Engine execution or performance.

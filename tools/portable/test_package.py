@@ -39,7 +39,11 @@ class PackageTests(unittest.TestCase):
         self.assertFalse(result['public_distribution'])
         self.assertEqual({p.name for p in (image / 'data').iterdir()}, {'assets', 'cache', 'log'})
         self.assertTrue((image / 'data/log').is_dir())
-        self.assertEqual((image / 'data/assets/synthetic.bin').read_bytes(), self.payload)
+        # An installation keeps the asset in the sub-folder its name selects.
+        self.assertEqual(package.asset_location('synthetic.bin'), '08/synthetic.bin')
+        self.assertEqual(package.asset_location('nested/synthetic.bin'), 'nested/synthetic.bin')
+        self.assertEqual((image / 'data/assets/08/synthetic.bin').read_bytes(), self.payload)
+        self.assertFalse((image / 'data/assets/synthetic.bin').exists())
         self.assertFalse((image / 'synthetic.bin').exists())
 
     def test_loose_decoder_is_an_executable_and_never_a_game_asset(self):
