@@ -6,6 +6,13 @@
 #ifndef JGR_LEVEL_SHADOWS
 #define JGR_LEVEL_SHADOWS 1
 #endif
+/* 1: rivals cast shadow volumes as the player does. Off since 2026-12-01:
+   on the PSP three rivals cost 2.75 ms of a 28 ms frame in Noise Reduction,
+   a level that missed 30 FPS whenever the player skated. The player's own
+   shadow and the building shade on every character do not depend on it. */
+#ifndef JGR_RIVAL_SHADOWS
+#define JGR_RIVAL_SHADOWS 0
+#endif
 #define SHADOW_ACTOR_BATCH_BYTES 14208u
 typedef struct {unsigned frames,city_meshes,player_meshes,triangles,clipped_triangles,bytes,draws,prepare_us,submit_us,overflow,timed_frames,actor_skips,retained_triangles,selective_meshes;
     unsigned world_triangles,receiver_triangles,resolve_sprites,stencil_clears,offscreen_triangles;} LevelShadowProfile;

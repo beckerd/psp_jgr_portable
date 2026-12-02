@@ -1364,7 +1364,7 @@ static void level_shadows_offer(Level *level,const float view[16],const float pr
             stage_render_shadow_snapshot(&level->st,&scene.city);
         if(want_actors) {
             level_shadow_track(&scene,&level->pl,pchar,0,0,view);
-            for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
+            if(JGR_RIVAL_SHADOWS)for(int i=0;i<level->nrv;i++)if(level->rv[i].active)
                 level_shadow_track(&scene,&level->rv[i].pl,MODEL_OF_CHAR[level->rv[i].chr],i+1,level->rv[i].source_event,view);
         }
         ShadowFrameInput *in=shadow_frame_acquire(&level->shadows,view,projection,planes,&scene);

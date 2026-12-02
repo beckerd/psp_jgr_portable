@@ -2639,7 +2639,7 @@
       "path": "psp/src/level_shadow_draw.h",
       "kind": "portable_implementation",
       "review": "Gameplay modifier-volume extraction, validated asset interfaces and PSP stencil adaptation. Original geometry and light parameters are read from the user disc; no source asset payload is compiled here.",
-      "sha256": "3fc5042dff8b9f0df1cfc5c5171b6ddfc24b02d6128fe18a15f6bd23a5a2b050"
+      "sha256": "5217089a043f26e42008cd78edfa305a4c3fbdd76a34ff6e4a83ff5ce236ff1a"
     },
     {
       "path": "psp/src/list2d.c",
@@ -9332,7 +9332,7 @@
       "path": "psp/src/shadow_cadence.h",
       "kind": "portable_implementation",
       "review": "Frame intervals for shadow refresh, worker timeout and maximum display age.",
-      "sha256": "00d9c397514ce40b4f0c5cc8f4a61bbd5caff21bb86e1ccaa8fc88304725cdf1"
+      "sha256": "7559fc24f0fce438c3ed0f4c955cde00d6eb2dc72a1bc5aa3102277a879beb71"
     },
     {
       "path": "psp/src/char_grind_me.inc",

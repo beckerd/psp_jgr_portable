@@ -2364,8 +2364,8 @@
     },
     {
       "path": "psp/src/level_shadow_draw.h",
-      "bytes": 4090,
-      "sha256": "df3200461d7d17f89e24058002931a4e0ca1c36af15cc6410f3637a3357d0ea9"
+      "bytes": 4454,
+      "sha256": "5217089a043f26e42008cd78edfa305a4c3fbdd76a34ff6e4a83ff5ce236ff1a"
     },
     {
       "path": "psp/src/list2d.c",
@@ -2389,8 +2389,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 612745,
-      "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84"
+      "bytes": 612766,
+      "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7"
     },
     {
       "path": "psp/src/me.c",
@@ -3950,7 +3950,7 @@
     {
       "path": "psp/src/shadow_cadence.h",
       "bytes": 441,
-      "sha256": "00d9c397514ce40b4f0c5cc8f4a61bbd5caff21bb86e1ccaa8fc88304725cdf1"
+      "sha256": "7559fc24f0fce438c3ed0f4c955cde00d6eb2dc72a1bc5aa3102277a879beb71"
     },
     {
       "path": "psp/src/shadow_city_fence.h",
@@ -6915,7 +6915,7 @@
     {
       "path": "psp/tests/level_shadows.c",
       "bytes": 51323,
-      "sha256": "f8151882f5063560572a266b915066b000eec1be002e634406c041eb08843bee"
+      "sha256": "7e99ece6301e305146d5b180821886767135a6726d730d6c26b5c1c507ea655c"
     },
     {
       "path": "psp/tests/list2d_loader.c",
@@ -7940,7 +7940,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "77ec2cd17ae06ea14e3c6ca88f146b7eeb496e0c052e4d1638bcfacd3d0fb231"
+      "sha256": "81bdd846db322f691ca3acb699452a17c028a8ef0fb8aa03b7a9c422299402a8"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8305,7 +8305,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 584036,
-      "sha256": "9f6be8d383c45879f123eeeaae451ab44ef210679e1158dee4424ca05622cac9"
+      "sha256": "124ae4076b27879da60f161527aa49517e21fed111f5e99b9e59096bffcca5d5"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -10382,8 +10382,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84",
-        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. Release audit verified all seven source_data_main_enemy_maps symbols remain external BSS, populated from the prepared .jsd."
+        "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7",
+        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. Release audit verified all seven source_data_main_enemy_maps symbols remain external BSS, populated from the prepared .jsd."
       }
     },
     {
@@ -10424,8 +10424,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84",
-        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. Release audit verified MARK_MODEL remains a 24-byte external BSS slot populated by the prepared .jsd."
+        "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7",
+        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. Release audit verified MARK_MODEL remains a 24-byte external BSS slot populated by the prepared .jsd."
       }
     },
     {
@@ -10605,8 +10605,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84",
-        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. Release audit verified the remaining enemy bindings reside in zero-initialized storage. Gameplay references the loaded arrays; patrol-car semantic states select consecutive slots 2 through 15."
+        "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7",
+        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. Release audit verified the remaining enemy bindings reside in zero-initialized storage. Gameplay references the loaded arrays; patrol-car semantic states select consecutive slots 2 through 15."
       }
     },
     {

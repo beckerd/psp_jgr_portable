@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "2e61f7914c992fbf9c577adae945a70fc70100519c4c9fa8bb732f524bd0fa84",
+      "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1264,7 +1264,7 @@
     },
     {
       "path": "psp/tests/level_shadows.c",
-      "sha256": "f8151882f5063560572a266b915066b000eec1be002e634406c041eb08843bee",
+      "sha256": "7e99ece6301e305146d5b180821886767135a6726d730d6c26b5c1c507ea655c",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "77ec2cd17ae06ea14e3c6ca88f146b7eeb496e0c052e4d1638bcfacd3d0fb231",
+      "sha256": "81bdd846db322f691ca3acb699452a17c028a8ef0fb8aa03b7a9c422299402a8",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "a9109c7f517680490f039bd60981592044d0bc086b17bb8ccba49fa7e00447b7",
+      "sha256": "7695b0c07a649f8f22c0b802377be0ac7678f5f648124bb29bdcb97ebab291c9",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "9f6be8d383c45879f123eeeaae451ab44ef210679e1158dee4424ca05622cac9",
+      "sha256": "124ae4076b27879da60f161527aa49517e21fed111f5e99b9e59096bffcca5d5",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
