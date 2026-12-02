@@ -57,7 +57,7 @@ class WorldTests(unittest.TestCase):
 
     def test_metadata_is_current(self):
         self.assertEqual(emit(), (ROOT / 'psp/src/portable_world_data.inc').read_text())
-        self.assertEqual(len(recipes()), 41)
+        self.assertEqual(len(recipes()), 43)
         for name, (op, source, params) in recipes().items():
             self.assertNotIn('/', name)
             self.assertEqual(op, 50)

@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "9370526e",
+  "baseline_manifest_crc32": "42978bdd",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "3faa66377be4957306c012c200d88dafce3796625740374df56bcd4af487dc19",
+  "generator_sha256": "8ca605b2631877dea834a85688cca0b4fb19124056d9b5377b72acc88c7c5341",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -659,7 +659,7 @@
     "psp/src/portable_texture_job.c": "4bf8015dddf0c5ecb4ab9d0c6ea01c3885d8d6093233b0fc812a508fdbf4057a",
     "psp/src/portable_texture_job.h": "2ddfafc6b56ec6c88b4d83910b78cdc6609b6e4c858d27ed3a6f54281573668b",
     "psp/src/portable_world_collision.inc": "229d419715722bfd848708ae6d9c2a19850b2fa478233c99f0ce0d871e664638",
-    "psp/src/portable_world_convert.c": "71b593e37c2f3aed3793fd65dc764b3c5d06e1fca7b083271ea54a6e33bd3fb0",
+    "psp/src/portable_world_convert.c": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a",
     "psp/src/portable_world_convert.h": "5efba6d81ec2ebd2b065143d35f46c99d1a5bc59c218e556acfe25becd9e61b8",
     "psp/src/portable_world_data.inc": "bd40f6f25c7077699fc7975109a2d09f1493192ace684f278984b174cd0a8d83",
     "psp/src/pose_cache.inc": "827b16fdd696df6ebdcbc3d69a239aa83aee9ea8678269f2b9913b0a17c17134",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "5be1071a65be7a16ac567c4944a4c36546cb7a24ecd07a9534420b0bda831141",
+    "receipt_sha256": "75e425cfade7b7cd5ab2d67aa9af8e6ca175313b8c94c8bb4010bdd6d038c6d3",
     "target": "psp"
   }
 }

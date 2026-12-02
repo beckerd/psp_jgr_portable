@@ -36,7 +36,7 @@ def definitions():
 
 def recipes():
     return {name: (50, SOURCE, (0, 0, 0, 0)) for name in
-            ['missions.bin', 'bantam_train.bin', 'benten_train.bin', 'shibuya_doors.bin', 'policebenz.col', 'parked_motion.bin'] + [f'{kind}{stage}{suffix}' for stage in STAGES for kind, suffix in
+            ['missions.bin', 'bantam_train.bin', 'benten_train.bin', 'shibuya_doors.bin', 'policebenz.col', 'policecar.col', 'policebus.col', 'parked_motion.bin'] + [f'{kind}{stage}{suffix}' for stage in STAGES for kind, suffix in
              [('zones', '.bin'), ('worldaudio', '.bin'), ('traffic', '_grips.bin'),
               ('traffic', '.bin'), ('peds', '.bin'), ('stage', '.sob'), ('stage', '.col')]]}
 

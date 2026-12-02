@@ -2524,8 +2524,8 @@
     },
     {
       "path": "psp/src/npc.c",
-      "bytes": 59137,
-      "sha256": "3e6d2b18bf88cb0bdeb74317f3a30f536954c075263fcf417022b3472c08f9a2"
+      "bytes": 59544,
+      "sha256": "7ebf1ce136416923839a8c2635576f6e5eba2af2fc46f06bd6c72a8dadc25ef3"
     },
     {
       "path": "psp/src/npc.h",
@@ -2544,8 +2544,8 @@
     },
     {
       "path": "psp/src/npc_vehicle_collision.h",
-      "bytes": 3780,
-      "sha256": "e745b4d7af24485908b5d0633b5333a4a29ab9fc3f4849dbefe49d4f16ab1220"
+      "bytes": 5311,
+      "sha256": "c1b24aef68d6d32332cfa162f1b0f9815c135dfde83a1a3da0d33ce3ccc7845d"
     },
     {
       "path": "psp/src/npc_visibility.h",
@@ -2810,7 +2810,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "4e903bef8c7f1973566150a3cce510589e419e68785aa1d60ebac5998e974300"
+      "sha256": "dc1235b4d05d17f4c921ebd196b812246ddfa54432ab4cca3275d0a32fb86f11"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -3649,8 +3649,8 @@
     },
     {
       "path": "psp/src/portable_world_convert.c",
-      "bytes": 24724,
-      "sha256": "71b593e37c2f3aed3793fd65dc764b3c5d06e1fca7b083271ea54a6e33bd3fb0"
+      "bytes": 25415,
+      "sha256": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a"
     },
     {
       "path": "psp/src/portable_world_convert.h",
@@ -6959,8 +6959,8 @@
     },
     {
       "path": "psp/tests/npc_vehicle_collision.c",
-      "bytes": 10408,
-      "sha256": "7b203e896502a78abce4ae7368912d1ca9bfa7e06154c5e55e5a375fe94fc82d"
+      "bytes": 14229,
+      "sha256": "57eb4a5896d6a45d14d503b11af457ffd22aef618d80525d25a73bb0021dae79"
     },
     {
       "path": "psp/tests/opening_reactive.c",
@@ -7734,8 +7734,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 355463,
-      "sha256": "4087f37fcd984ee20a64bbb5c91e752483b0a33a3f85581bd22b58aeafaf440e"
+      "bytes": 355812,
+      "sha256": "4d3c7d2063275bea225c11dff1d350ad5642b14f7be6e1babbcc4de910d4b784"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -7945,7 +7945,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "a8733435722cde084efc2af5afef272936e9164ac4228fe8e2d0da41ba8d4e45"
+      "sha256": "77be7e3b5f8a0ad8d27622b8637a5ac3417ae57c61ce3a114ba0480c5f37fea0"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8019,8 +8019,8 @@
     },
     {
       "path": "tools/portable/police_benz.txt",
-      "bytes": 5577,
-      "sha256": "c812b9048badbd353798d8947ad737ee217f196b0c21df51a2ff4286eaecde08"
+      "bytes": 7754,
+      "sha256": "4e504c30cb881ab7dc482ef8add8cac1315d2c0f000fd61d9e38e03ffa01d264"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -8309,8 +8309,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 584503,
-      "sha256": "03b99eb3f42c72fb1e28abd2c9463d79cb25c4675c6d060976a932a8405a995d"
+      "bytes": 584523,
+      "sha256": "62c5b217ee6f613de11cd31fc3ce4b92b3c5ec0bb31cd404248b861b31ec3818"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8654,8 +8654,8 @@
     },
     {
       "path": "tools/portable/test_police_benz.py",
-      "bytes": 6816,
-      "sha256": "519a71cfbc197e6ed616ffad8dbf126073d0f54c607432e6d035171b447e9711"
+      "bytes": 7958,
+      "sha256": "9772dea130802addc955be0051b2ddd553b5ce6afdaaa97bbf7f7b7380599465"
     },
     {
       "path": "tools/portable/test_portable_crc32.py",
@@ -8864,13 +8864,13 @@
     },
     {
       "path": "tools/portable/world_recipes.py",
-      "bytes": 6550,
-      "sha256": "147823cb6611737ae37cc56a6b7ad716abbf40e20dd848494c74564b5d709d6c"
+      "bytes": 6584,
+      "sha256": "898156e9908061b63c04022dc945a44d7887449c5bf56bfb9b45c911dffb8a8c"
     },
     {
       "path": "tools/portable/world_test.py",
       "bytes": 16768,
-      "sha256": "0a38a958fd27e8b698f3a97434751c157285065073788b160bc62989bb7354cf"
+      "sha256": "b268461308885f7f89f2b23f94d17717d027a47876a9cd676ab08a29fb1d1522"
     },
     {
       "path": "psp/src/portable_skater_light.h",
@@ -8914,8 +8914,8 @@
     },
     {
       "path": "psp/tests/test_enemy_waves.py",
-      "sha256": "9481d705a9845e8530a898f9bc107c633687de46a419598210949093db74ae19",
-      "bytes": 6813
+      "sha256": "4cdc3f2fb6dae0145872aa58328fed5d13ce34d98cc49b95d8259b3c758aab23",
+      "bytes": 8389
     },
     {
       "path": "psp/tests/player_mesh.c",
@@ -9804,8 +9804,8 @@
     },
     {
       "path": "psp/tests/patcar_animation.c",
-      "bytes": 28803,
-      "sha256": "6a0861b3979653ec0d55d72c6a7e8a03215cbccb9d6d76a503e61d32fa277e2f"
+      "bytes": 31350,
+      "sha256": "97abfc3c139dd21c8031943b3a3e1765a0f17cc1caa3a5baf82d09583b663503"
     },
     {
       "path": "psp/tests/pedestrian_occlusion.c",
@@ -10154,8 +10154,8 @@
     },
     {
       "path": "psp/tests/test_patcar_animation.py",
-      "bytes": 3519,
-      "sha256": "6290e97d624a24a000272e3b47ff0bae988bc360a10cc115ca6e4ed1f0aa2790"
+      "bytes": 3677,
+      "sha256": "d88d0bb46607d737e3b5142e09a8a5f71b6317c23a869d06e305c9aaf26469c3"
     },
     {
       "path": "psp/tests/test_player_body_scope.py",
@@ -10401,8 +10401,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "3e6d2b18bf88cb0bdeb74317f3a30f536954c075263fcf417022b3472c08f9a2",
-        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged. The Media Engine pedestrian experiment adds two render calls around npcs_render; the formation animation bindings are unchanged."
+        "sha256": "7ebf1ce136416923839a8c2635576f6e5eba2af2fc46f06bd6c72a8dadc25ef3",
+        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged. The Media Engine pedestrian experiment adds two render calls around npcs_render; the formation animation bindings are unchanged. The parked-vehicle change registers the solids of the formation patrol car and bus beside the Benz's when a mission bank is loaded; the formation animation bindings are unchanged."
       }
     },
     {

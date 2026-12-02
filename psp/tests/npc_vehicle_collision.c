@@ -19,8 +19,12 @@ static int counted_active(NpcVehicleCollision *s,int i,int active,const float *m
 
 int main(int argc,char **argv)
 {
-    assert(argc>=2);Collision world={0};
-    NpcVehicleCollision *s=npc_vehicle_collision_load(&world,argv[1],2);assert(s);
+    assert(argc>=4);Collision world={0};
+    NpcVehicleCollision *s=npc_vehicle_collision_load(&world,2);assert(s);
+    /* A file of another vehicle is refused; nothing is bound by the attempt. */
+    assert(npc_vehicle_collision_bind(s,0,7,NPC_SOLID_BENZ,argv[2]) && !s->cars[0].solid && !s->solids[NPC_SOLID_BENZ]);
+    assert(!npc_vehicle_collision_bind(s,0,7,NPC_SOLID_BENZ,argv[1]) && !npc_vehicle_collision_bind(s,1,13,NPC_SOLID_BENZ,argv[1]));
+    assert(s->cars[0].solid==s->cars[1].solid && s->cars[0].solid->triangles==32 && s->cars[0].solid->vertices==18);
     float matrix[16];int32_t angle[3]={1024,16384,-512};
     source_trs((float[3]){120,7,-55},angle,(float[3]){1,1,1},matrix);
     float roots[2][16];memcpy(roots[0],matrix,sizeof matrix);s->cars[0].actor=7;
@@ -53,11 +57,46 @@ int main(int argc,char **argv)
     assert(npc_vehicle_collision_active(s,1,1,roots[1]));
     npc_vehicle_collision_free(s);
     for(int i=0;i<COL_SURFACE_CAPACITY;i++)assert(!world.surfaces[i].n);
+    /* 0929bc: the formation patrol car and the bus. Walls are type 1 under
+       mask 2, the faces one can stand on type 16 under mask 1. */
+    static const struct {int kind,triangles,vertices,walls;} parked[2]={{NPC_SOLID_CAR,26,16,16},{NPC_SOLID_BUS,10,8,8}};
+    int faces[2]={0,0};
+    for(int k=0;k<2;k++) {
+        s=npc_vehicle_collision_load(&world,2);assert(s);
+        assert(npc_vehicle_collision_bind(s,0,3,parked[k].kind,argv[1]) && !s->cars[0].solid);
+        assert(!npc_vehicle_collision_bind(s,0,3,parked[k].kind,argv[2+k]) && !npc_vehicle_collision_bind(s,1,4,parked[k].kind,argv[2+k]));
+        const NpcVehicleSolid *o=s->cars[0].solid;
+        assert(o==s->cars[1].solid && o->triangles==parked[k].triangles && o->vertices==parked[k].vertices);
+        unsigned points=transforms;
+        assert(npc_vehicle_collision_active(s,0,1,roots[0]) && transforms-points==o->vertices);
+        for(int tick=0;tick<100;tick++)assert(npc_vehicle_collision_active(s,0,1,roots[0]));
+        assert(transforms-points==o->vertices);
+        int walls=0;
+        for(int i=0;i<o->triangles;i++) {
+            const ColTri *t=s->cars[0].triangles+i;
+            float a[3],b[3],normal[3],u[3],v[3],center[3];
+            for(int j=0;j<3;j++){u[j]=t->v[3+j]-t->v[j];v[j]=t->v[6+j]-t->v[j];center[j]=(t->v[j]+t->v[j+3]+t->v[j+6])/3.f;}
+            normal[0]=u[1]*v[2]-u[2]*v[1];normal[1]=u[2]*v[0]-u[0]*v[2];normal[2]=u[0]*v[1]-u[1]*v[0];
+            float length=sqrtf(normal[0]*normal[0]+normal[1]*normal[1]+normal[2]*normal[2]);
+            assert(length>.001f);
+            assert((t->surf==1 && t->mask==2) || (t->surf==16 && t->mask==1));walls+=t->surf==1;
+            for(int j=0;j<3;j++){normal[j]/=length;a[j]=center[j]+normal[j]*.25f;b[j]=center[j]-normal[j]*.25f;}
+            ColHit hit;assert(col_probe(&world,a,b,3,&hit) && hit.surf==t->surf && hit.mask==t->mask);
+            /* Each face answers only the query of its own mask. */
+            assert(col_probe(&world,a,b,t->mask,&hit) && !col_probe(&world,a,b,3^t->mask,&hit));
+            ColBodyHit body[32];assert(col_body(&world,a,b,b,.5f,t->mask,body,32)>0);
+            faces[k]++;
+        }
+        assert(walls==parked[k].walls);
+        assert(npc_vehicle_collision_active(s,0,0,NULL) && !s->cars[0].triangles && !s->cars[0].handle);
+        npc_vehicle_collision_free(s);
+        for(int i=0;i<COL_SURFACE_CAPACITY;i++)assert(!world.surfaces[i].n);
+    }
     Ped actors[2]={0};NpcSquad squad={0};Npcs npcs={0};
     npcs.p=actors;npcs.count=2;npcs.squads=&squad;npcs.nsquads=1;
-    npcs.vehicle_collision=npc_vehicle_collision_load(&world,argv[1],2);assert(npcs.vehicle_collision);
+    npcs.vehicle_collision=npc_vehicle_collision_load(&world,2);assert(npcs.vehicle_collision);
     for(int i=0;i<2;i++) {
-        npcs.vehicle_collision->cars[i].actor=i;
+        assert(!npc_vehicle_collision_bind(npcs.vehicle_collision,i,i,NPC_SOLID_BENZ,argv[1]));
         memcpy(actors[i].parked.matrix,roots[i],sizeof roots[i]);actors[i].type=29;actors[i].pose=1;actors[i].list=1001;actors[i].seen=1;
     }
     npcs_set_list(&npcs,1001,1); /* spawning must clear stale visibility */
@@ -104,14 +143,20 @@ int main(int argc,char **argv)
     npc_vehicle_collision_free(npcs.vehicle_collision);
     /* Every original mission bank through the actual production loaders,
      * group spawning and deletion. Inactive records retain no world mesh. */
-    unsigned authored=0,activated=0;
-    for(int bank=2;bank<argc;bank++) {
+    unsigned authored=0,activated=0,kinds[NPC_SOLID_KINDS]={0};
+    for(int bank=4;bank<argc;bank++) {
         Npcs n={0};assert(!npcs_load_groups(&n,argv[bank],&world));
         unsigned points=transforms;assert(!npcs_load_vehicle_models(&n,&world,NULL));
         assert(transforms==points);
         NpcVehicleCollision *c=n.vehicle_collision;
         if(c) {
-            authored+=c->count;
+            authored+=c->count;unsigned all=0;
+            for(int i=0;i<c->count;i++) {
+                const Ped *p=n.p+c->cars[i].actor;
+                int kind=p->type==29 ? NPC_SOLID_BENZ:p->pose==1 ? NPC_SOLID_CAR:NPC_SOLID_BUS;
+                assert(parked_police(p) && c->cars[i].solid && c->cars[i].solid==c->solids[kind]);
+                kinds[kind]++;all+=c->cars[i].solid->vertices;
+            }
             for(int i=0;i<c->count;i++)assert(!c->cars[i].triangles && !c->cars[i].handle);
             for(int q=0;q<n.nsquads;q++) {
                 unsigned parent=1000+q;int record=n.squads[q].record;
@@ -119,17 +164,18 @@ int main(int argc,char **argv)
                 int seen=0;for(int j=0;j<q;j++)seen|=n.squads[j].record==record;if(seen)continue;
                 assert(npcs_group_spawn(&n,record,parent,NULL)>0);
                 npcs_vehicle_collision_sync(&n);assert(transforms==points);
-                unsigned cars=0;
+                unsigned cars=0,moved=0;
                 for(int i=0;i<c->count;i++) {
                     Ped *p=n.p+c->cars[i].actor;
-                    if(p->group_owner==parent){parked_police_rejected(&n,p);cars++;}
+                    if(p->group_owner==parent){parked_police_rejected(&n,p);cars++;moved+=c->cars[i].solid->vertices;}
                 }
                 npcs_vehicle_collision_sync(&n);assert(!c->error);
-                assert(transforms-points==cars*18);points=transforms;activated+=cars;
+                assert(transforms-points==moved);points=transforms;activated+=cars;
                 for(int i=0;i<c->count;i++)if(c->cars[i].handle) {
                     const float *m=n.p[c->cars[i].actor].parked.matrix;
-                    for(int t=0;t<32;t++)for(int v=0;v<3;v++) {
-                        float reference[3];source_point(m,c->local[c->indices[t][v]],reference);
+                    const NpcVehicleSolid *o=c->cars[i].solid;
+                    for(int t=0;t<o->triangles;t++)for(int v=0;v<3;v++) {
+                        float reference[3];source_point(m,o->local[o->indices[t][v]],reference);
                         assert(!memcmp(reference,c->cars[i].triangles[t].v+v*3,12));
                     }
                 }
@@ -142,18 +188,18 @@ int main(int argc,char **argv)
             /* Capacity stress also enables all authored cars in the bank
              * together, even if ordinary mission events use fewer. */
             for(int i=0;i<c->count;i++)n.p[c->cars[i].actor].active=n.p[c->cars[i].actor].seen=1;
-            c->dirty=1;npcs_vehicle_collision_sync(&n);assert(!c->error && transforms-points==(unsigned)c->count*18);
+            c->dirty=1;npcs_vehicle_collision_sync(&n);assert(!c->error && transforms-points==all);
             for(int i=0;i<c->count;i++)assert(c->cars[i].handle && c->cars[i].triangles);
             npc_vehicle_collision_free(c);
         }
         free(n.p);free(n.squads);
     }
-    if(argc>2)assert(authored==63 && activated==63);
+    if(argc>4)assert(authored==86 && activated==86 && kinds[NPC_SOLID_BENZ]==63 && kinds[NPC_SOLID_CAR]==16 && kinds[NPC_SOLID_BUS]==7);
     /* Exhausted registration must release the attempted allocation and
      * report failure once, never retry expensive preparation each tick. */
     ColTri plane={.v={0,0,0,0,0,1,1,0,0},.mask=3};int handles[COL_SURFACE_CAPACITY];
     for(int i=0;i<COL_SURFACE_CAPACITY;i++){handles[i]=col_surface_add(&world,&plane,NULL,1);assert(handles[i]);}
-    s=npc_vehicle_collision_load(&world,argv[1],1);assert(s);
+    s=npc_vehicle_collision_load(&world,1);assert(s && !npc_vehicle_collision_bind(s,0,0,NPC_SOLID_BENZ,argv[1]));
     assert(!npc_vehicle_collision_active(s,0,1,roots[0]) && s->error && !s->cars[0].triangles);
     unsigned points=transforms;
     for(int i=0;i<100;i++)assert(!npc_vehicle_collision_active(s,0,1,roots[0]));
@@ -161,6 +207,8 @@ int main(int argc,char **argv)
     for(int i=0;i<COL_SURFACE_CAPACITY;i++)assert(col_surface_remove(&world,handles[i]));
     col_free(&world);
     printf("Benz: %d authored faces block ray/body probes; fixed geometry, stable handles, respawn and cleanup pass\n",tested);
-    if(argc>2)printf("All-level Benz audit: %d banks, %u authored/activated cars, 18 transforms per activation, zero for inactive or steady cars\n",argc-2,authored);
+    printf("Patrol car: %d faces, bus: %d faces answer ray/body probes under their own masks\n",faces[0],faces[1]);
+    if(argc>4)printf("All-level parked vehicle audit: %d banks, %u authored/activated (%u Benz, %u patrol cars, %u buses), one transform per solid vertex on activation, zero for inactive or steady vehicles\n",
+                     argc-4,authored,kinds[NPC_SOLID_BENZ],kinds[NPC_SOLID_CAR],kinds[NPC_SOLID_BUS]);
     return 0;
 }

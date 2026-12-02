@@ -207,12 +207,20 @@ static int foot_bank(const Ped *p)
 }
 int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors)
 {
-    int benz=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)benz++;
-    if(benz && !s->vehicle_collision) {
-        s->vehicle_collision=npc_vehicle_collision_load(world,"policebenz.col",benz);
+    /* 0aed90 (Benz) and 0929bc (formation patrol car, pose 1; bus, any
+       other pose) give every parked vehicle task its own solid tree. */
+    int parked=0;for(int i=0;i<s->count;i++)parked+=parked_police(s->p+i);
+    if(parked && !s->vehicle_collision) {
+        s->vehicle_collision=npc_vehicle_collision_load(world,parked);
         if(!s->vehicle_collision)return -4;
-        int slot=0;for(int i=0;i<s->count;i++)if(s->p[i].type==29 && s->p[i].pose)
-            s->vehicle_collision->cars[slot++].actor=i;
+        int slot=0;
+        for(int i=0;i<s->count;i++) {
+            const Ped *p=s->p+i;if(!parked_police(p))continue;
+            int kind=p->type==29 ? NPC_SOLID_BENZ:p->pose==1 ? NPC_SOLID_CAR:NPC_SOLID_BUS;
+            if(npc_vehicle_collision_bind(s->vehicle_collision,slot++,i,kind,NULL)) {
+                npc_vehicle_collision_free(s->vehicle_collision);s->vehicle_collision=NULL;return -4;
+            }
+        }
     }
     const char *const files[]={"foot_officer.jgc","foot_riot.jgc","foot_agent.jgc"};
     for(int i=0;i<s->count;i++) {

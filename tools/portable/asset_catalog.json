@@ -5626,6 +5626,18 @@
       "crc32": 887877986
     },
     {
+      "path": "policebus.col",
+      "bytes": 456,
+      "sha256": "fdcfae78fd8bf757c230d75260ebcfc2d9737fdaa4a7d3efba13d46ea699b020",
+      "crc32": 3066577672
+    },
+    {
+      "path": "policecar.col",
+      "bytes": 1160,
+      "sha256": "bf0952432b4967b2df5ba91bcc04e077d0005c1acfa7eb4e8181c648ea349104",
+      "crc32": 2740082823
+    },
+    {
       "path": "policehud.bin",
       "bytes": 35996,
       "sha256": "16715a303814bb3579ae60937323f06afe67109a64823bf7a4d7fbbaf159b21d",

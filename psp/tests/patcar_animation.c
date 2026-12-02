@@ -455,13 +455,42 @@ static void level_terrain(void *context,const float *a,const float *b,RivalTerra
     else {probes++;if(col_probe_filtered(c,a,b,3,floor_accept,NULL,&hit)){out->floor=1;out->height=hit.p[1];}}
 }
 static unsigned word(const unsigned char *p){unsigned v;memcpy(&v,p,4);return v;}
-static void kogane(const char *level_path,const char *groups_path)
+typedef struct NpcVehicleCollision NpcVehicleCollision;
+#include "npc_vehicle_collision.h"
+static void kogane(const char *level_path,const char *groups_path,const char *parked_path)
 {
     static Collision level;assert(!col_load(&level,level_path));
     long size;unsigned char *data=readfile(groups_path,&size);assert(!memcmp(data,"GRP1",4));
-    reset();combat.context=&level;combat.patcar_terrain=level_terrain;
+    reset();combat.context=&level;combat.patcar_terrain=level_terrain;probes=0;
     unsigned records=word(data+4),seen=0;const unsigned char *q=data+8;
     unsigned long moving=0;
+    /* 0929bc: the set's parked formation car is a solid of the level once
+       its record is spawned, placed as npc.c's parked_police_matrix places
+       it. Its walls are type 1 under mask 2, which a passing car's mask-3
+       sweep sees. */
+    NpcVehicleCollision *solids=NULL;float walls[4]={1e9f,1e9f,-1e9f,-1e9f},nearest=1e9f;
+    if(parked_path) {
+        solids=npc_vehicle_collision_load(&level,1);assert(solids);int bound=0;
+        for(unsigned record=0;record<records;record++) {
+            unsigned subs=word(q);q+=4;
+            for(unsigned sub=0;sub<subs;sub++) {
+                unsigned type=word(q),entries=word(q+40);const unsigned char *e=q+44;
+                if(type==26 || type==27)for(unsigned k=1;k<entries;k++)if(word(e+28*k+24)) {
+                    float pos[3],rotation[3],matrix[16];memcpy(pos,e+28*k,12);memcpy(rotation,e+28*k+12,12);
+                    int32_t angles[3];for(int i=0;i<3;i++)angles[i]=(int32_t)lrintf(rotation[i]*(65536.f/6.283185307179586f));
+                    angles[1]+=32768;source_trs(pos,angles,(float[3]){1,1,1},matrix);
+                    assert(word(e+28*k+24)==1 && !bound++ && !npc_vehicle_collision_bind(solids,0,0,NPC_SOLID_CAR,parked_path));
+                    assert(npc_vehicle_collision_active(solids,0,1,matrix));
+                    for(int t=0;t<solids->cars[0].solid->triangles;t++)if(solids->cars[0].triangles[t].surf==1)for(int v=0;v<3;v++) {
+                        const float *p=solids->cars[0].triangles[t].v+v*3;
+                        walls[0]=fminf(walls[0],p[0]);walls[1]=fminf(walls[1],p[2]);walls[2]=fmaxf(walls[2],p[0]);walls[3]=fmaxf(walls[3],p[2]);
+                    }
+                }
+                q=e+28*entries;
+            }
+        }
+        assert(bound==1);q=data+8;
+    }
     for(unsigned record=0;record<records;record++) {
         unsigned subs=word(q);q+=4;Gang cars[4];int count=0,trigger=0;float edge[8];
         for(unsigned sub=0;sub<subs;sub++) {
@@ -494,6 +523,10 @@ static void kogane(const char *level_path,const char *groups_path)
                 if(t==3)g->flags|=0x1000;
                 unsigned long before=probes;tick(g);if(probes!=before)moving++;
                 if(!g->active){left[i]=t;continue;}
+                if(solids) {
+                    float dx=fmaxf(fmaxf(walls[0]-g->pos[0],g->pos[0]-walls[2]),0.f),dz=fmaxf(fmaxf(walls[1]-g->pos[2],g->pos[2]-walls[3]),0.f);
+                    nearest=fminf(nearest,sqrtf(dx*dx+dz*dz));
+                }
                 if(g->flags&0x80)airborne[i]++;
                 if((g->flags&0x200) && !airborne[i])bumped_on_road[i]=1;
                 if((g->flags&0x80000) && g->speed==0.f)parked[i]=1;
@@ -509,21 +542,25 @@ static void kogane(const char *level_path,const char *groups_path)
         }
     }
     assert(seen==6 && probes<=moving+moving/20);
+    /* No live car is stopped by the parked one: record 0's passes its
+       north-east corner at 2.6 units, and every outcome above is the same
+       with and without it. */
+    if(solids){assert(nearest>2.f && nearest<3.5f);printf("Kogane set with the parked car solid: nearest pass %.2f units, ",nearest);}
     printf("Kogane set: %u cars, %lu level probes over %lu moving car ticks\n",seen,probes,moving);
-    free(data);col_free(&level);
+    npc_vehicle_collision_free(solids);free(data);col_free(&level);
 }
 int main(int argc,char **argv)
 {
     JgcHeader header={.n_chars=1};JgcChar model={.nmotions=16};JgcMotion motions[16];
     for(int i=0;i<16;i++){binding[i]=i;motions[i]=(JgcMotion){40,0};}
     bank=(Chars){.h=&header,.chars=&model,.motions=motions};all();
-    if(argc==5) {
+    if(argc==6) {
         unsigned char *data=readfile(argv[1],NULL),*maps=readfile(argv[2],NULL);
         bank=(Chars){.base=data,.h=(JgcHeader *)data};
         bank.chars=(JgcChar *)(data+bank.h->off_chars);bank.bones=(JgcBone *)(data+bank.h->off_bones);
         bank.motions=(JgcMotion *)(data+bank.h->off_motions);
         car_model=26;assert(!strcmp(bank.chars[car_model].name,"PatCar"));memcpy(binding,maps+176,16);
-        all();real_poses();kogane(argv[3],argv[4]);free(maps);free(data);
+        all();real_poses();kogane(argv[3],argv[4],NULL);kogane(argv[3],argv[4],argv[5]);free(maps);free(data);
     }
     printf("PatCar checks passed: %u controller / pose samples\n",checked);return 0;
 }

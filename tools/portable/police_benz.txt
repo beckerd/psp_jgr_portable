@@ -90,5 +90,42 @@ All-level audit, 2026-11-13
   This matches the original's prepare-once behavior; no claim of equal
   Dreamcast/PSP milliseconds is made without physical-hardware profiling.
 
-Scope: the parked black Benz. Other patrol car/van colliders and pedestrian
-  response to those vehicles are not inferred from this Benz investigation.
+Formation patrol car and bus, 2026-12-02
+  0929bc(task, kind) sets up the parked vehicles of the police formations
+  (group types 26 and 27, entries with a nonzero pose): kind 1, the patrol
+  car, takes task +ac from 1b6258; any other kind, the bus, from 1b6270.
+  Both trees are in ENEMY/021_patcardat.bin. The tasks share 093260, 0933ac /
+  0936ac and 09320c with the Benz, so the solid is prepared once, published
+  when flag 100 clears and released with the task.
+
+  Patrol car: one type-6 node, 16 vertices, seven strip patches, 26
+  triangles. Bus: one type-6 node, 8 vertices, three patches, 10 triangles.
+  In both, the walls are surface 1 under mask 2 and the faces on top surface
+  16 under mask 1 (player ground list; wall/body list 055be0 includes 1). So
+  the player is stopped by the sides and can stand on the roof, and a query
+  sees only the faces of its own mask: a route patrol car's mask-3 sweep
+  (07f4f8 -> 0b648c) is stopped by the walls like by any wall of the level.
+
+  Port: npc.c drew both vehicles from policevehicles.jgc and registered no
+  solid; the player passed through them. policecar.col and policebus.col are
+  setup-generated COL1 banks like policebenz.col, read by the same loader:
+  one indexed prototype per kind of vehicle a mission bank places, world
+  triangles only for an active vehicle, one transform per solid vertex on
+  activation (18 / 16 / 8) and none afterwards.
+
+  Authored records (audit_agent_cars.py, all 47 banks):
+    patrol cars  set1 4, set2 3, set10 1, set21 8     16
+    buses        set1 4, set2 2, set20 1                7
+  No bank places both a Benz and a formation vehicle; the largest bank is
+  still Benten's 39 Benz records.
+
+  The one bank with both a parked car and route patrol cars is set10 (The
+  Monster of Kogane). psp/tests/patcar_animation.c runs its six route cars
+  on the prepared level with the parked car's solid in place: the nearest
+  car passes its corner at 2.6 units and no outcome changes.
+
+Scope: the parked Benz, formation patrol car and bus. The solid a route
+  patrol car gets once it has stopped (1b6254, 28 triangles, same bank) is
+  not prepared: no route that a mission script starts ends with a parked car
+  (the live Kogane cars leave the level; patcar_animation.c). Pedestrian
+  response to these vehicles is not inferred here.

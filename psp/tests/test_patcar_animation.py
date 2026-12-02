@@ -1,6 +1,7 @@
 """PatCar production route, action, unit and body code, the production trigger
 predicates and pose selector; with prepared assets also the real clips and the
-six cars of the Kogane mission set on the real level."""
+six cars of the Kogane mission set on the real level, without and with the
+solid of the set's parked patrol car."""
 from pathlib import Path
 import os
 import subprocess
@@ -48,11 +49,12 @@ class PatcarAnimation(unittest.TestCase):
             assets = os.environ.get('JGR_TEST_ASSETS')
             args = [str(Path(assets).resolve() / name) for name in
                     ('chars_compact.jgc', 'source_data_main_remaining_enemy_maps.jsd',
-                     'stage2.col', 'set10_groups.bin')] if assets else []
+                     'stage2.col', 'set10_groups.bin', 'policecar.col')] if assets else []
             ran = subprocess.run([str(exe), *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             if assets:
                 self.assertIn('Kogane set: 6 cars', ran.stdout)
+                self.assertIn('Kogane set with the parked car solid', ran.stdout)
             print(ran.stdout, end='')
 
 

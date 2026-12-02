@@ -23,6 +23,18 @@ def wave_file(slots):
     return rows
 
 
+def car_solid():
+    """A bank of the parked patrol car solid's shape, 26 triangles over 16
+    distinct corners, with made-up coordinates."""
+    corners = [(float(i % 4), float(i // 4), float(i * i % 7)) for i in range(16)]
+    rows = bytearray(struct.pack('<4sIII', b'COL1', 26, 0, 0))
+    for i in range(26):
+        for j in (i % 16, (i + 1) % 16, (i + 5) % 16):
+            rows.extend(struct.pack('<3f', *corners[j]))
+        rows.extend(struct.pack('<4H', 1, 2, 0, 4))
+    return rows
+
+
 RUNTIME = r'''
 #include <assert.h>
 #define PSP_SEEK_CUR SEEK_CUR
@@ -70,12 +82,25 @@ static void stationary(void)
     p[5].pose=1;p[6].list=2000;
     const int roles[]={0,0,1,-1,2,-1,-1};
     for(int i=0;i<7;i++)assert(foot_bank(p+i)==roles[i]);
-    assert(!npcs_load_vehicle_models(&n,NULL,&roster));
-    assert(!npcs_load_vehicle_models(&n,NULL,&roster));
+    /* The parked car (actor 5) needs the level's collision and its
+       prepared solid, policecar.col in the working folder; without the
+       level the bank is refused before anything is loaded. Nothing is
+       published while the car is not active and seen. */
+    Collision world={0};
+    assert(npcs_load_vehicle_models(&n,NULL,&roster)==-4 && !n.vehicle_collision);
+    for(int i=0;i<4;i++)assert(!requests[i]);
+    assert(!npcs_load_vehicle_models(&n,&world,&roster));
+    assert(!npcs_load_vehicle_models(&n,&world,&roster));
+    assert(n.vehicle_collision && n.vehicle_collision->count==1 && n.vehicle_collision->cars[0].actor==5);
+    assert(n.vehicle_collision->cars[0].solid==n.vehicle_collision->solids[NPC_SOLID_CAR] &&
+           n.vehicle_collision->cars[0].solid->triangles==26 && n.vehicle_collision->cars[0].solid->vertices==16);
+    assert(!n.vehicle_collision->solids[NPC_SOLID_BENZ] && !n.vehicle_collision->solids[NPC_SOLID_BUS]);
+    assert(!n.vehicle_collision->cars[0].handle && !n.vehicle_collision->cars[0].triangles && !world.surfaces);
     assert(texture_source[0]==&roster && !texture_source[1] && texture_source[2]==&roster);
     for(int i=0;i<4;i++)assert(requests[i]==1);
     for(int i=0;i<3;i++)assert(n.foot_models[i].h==banks+i);
     assert(n.police_vehicles.h==banks+3);
+    npc_vehicle_collision_free(n.vehicle_collision);
 }
 static void lineup(const Npcs *s,int slot_count,int start,int count,int model,int motion,int duration)
 {
@@ -157,6 +182,7 @@ class EnemyWaves(unittest.TestCase):
             files = [work/name for name in ('new.wav','old.wav','bad.wav')]
             for path,data in zip(files, (wave_file(5),wave_file(4),wave_file(5)[:-1])):
                 path.write_bytes(data)
+            (work/'policecar.col').write_bytes(car_solid())
             exe = work/'test'
             subprocess.run([
                 'cc','-std=gnu99','-O1','-g','-ffunction-sections','-fdata-sections',
@@ -166,4 +192,4 @@ class EnemyWaves(unittest.TestCase):
                 str(code), '-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections',
                 '-lm','-o',exe,
             ], cwd=ROOT,check=True)
-            subprocess.run([exe,*files],check=True)
+            subprocess.run([exe,*files],cwd=work,check=True)

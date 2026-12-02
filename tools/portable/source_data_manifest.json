@@ -3173,9 +3173,9 @@
     },
     {
       "path": "psp/src/npc_vehicle_collision.h",
-      "sha256": "e745b4d7af24485908b5d0633b5333a4a29ab9fc3f4849dbefe49d4f16ab1220",
+      "sha256": "c1b24aef68d6d32332cfa162f1b0f9815c135dfde83a1a3da0d33ce3ccc7845d",
       "kind": "portable_implementation",
-      "review": "Runtime registration and lifetime for disc-derived parked Benz collision. No source geometry or payload."
+      "review": "Runtime registration and lifetime for disc-derived parked Benz, patrol car and bus collision. No source geometry or payload."
     },
     {
       "path": "psp/src/npc_visibility.h",
@@ -3882,7 +3882,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "4e903bef8c7f1973566150a3cce510589e419e68785aa1d60ebac5998e974300",
+      "sha256": "dc1235b4d05d17f4c921ebd196b812246ddfa54432ab4cca3275d0a32fb86f11",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4878,7 +4878,7 @@
     },
     {
       "path": "psp/src/portable_world_convert.c",
-      "sha256": "71b593e37c2f3aed3793fd65dc764b3c5d06e1fca7b083271ea54a6e33bd3fb0",
+      "sha256": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },

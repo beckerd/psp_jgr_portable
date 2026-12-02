@@ -402,25 +402,39 @@ static const WorldSpec *identify(const char *name,unsigned *kind)
     }
     return NULL;
 }
+/* Parked police vehicle solids, one tree each. 0aed90 gives the Benz task
+ * +ac through 1b644c; 0929bc gives the formation patrol car 1b6258 and the
+ * bus 1b6270. */
+typedef struct {const char *name,*bank;uint32_t handle;unsigned triangles;} PoliceSolid;
+static const PoliceSolid *police_solid(const char *name)
+{
+    static const PoliceSolid solids[]={
+        {"policebenz.col","decompile/afs/ENEMY/027_benzdat.bin",0x8c1b644cu,32},
+        {"policecar.col","decompile/afs/ENEMY/021_patcardat.bin",0x8c1b6258u,26},
+        {"policebus.col","decompile/afs/ENEMY/021_patcardat.bin",0x8c1b6270u,10}};
+    for(unsigned i=0;i<sizeof solids/sizeof solids[0];i++)if(!strcmp(name,solids[i].name))return solids+i;
+    return NULL;
+}
 int jgr_world_convert_known(const char *name)
-{unsigned kind;return name && (!strcmp(name,"parked_motion.bin") || !strcmp(name,"policebenz.col") || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
+{unsigned kind;return name && (!strcmp(name,"parked_motion.bin") || police_solid(name) || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
 int jgr_world_convert(JgrDisc *disc,const char *name,FILE *output)
 {
     if(!disc || !name || !output || !jgr_world_convert_known(name))return -1;
     World w={0};w.disc=disc;w.out=output;
     if(!strcmp(name,"parked_motion.bin"))return parked_motion(&w);
-    if(!strcmp(name,"policebenz.col")) {
-        /* 0aed90 selects +ac through 1b644c. 093260 transforms this
-         * separate solid tree once; neither visual LOD supplies collision. */
+    const PoliceSolid *solid=police_solid(name);
+    if(solid) {
+        /* 093260 transforms this separate solid tree once; no visual LOD
+         * supplies collision. */
         w.bank_base=0x8ca00000u;w.native_solid=1;
         if(jgr_disc_source(disc,"decompile/extracted/1ST_READ.BIN",&w.exe) ||
-           jgr_disc_source(disc,"decompile/afs/ENEMY/027_benzdat.bin",&w.stage))return -1;
+           jgr_disc_source(disc,solid->bank,&w.stage))return -1;
         ColBuild c={0};c.w=&w;c.surface_override=-1;
         write_bytes(&w,"COL1",4);put(&w,0);put(&w,0);put(&w,0);
-        uint32_t root=word(&w,0x8c1b644cu);
+        uint32_t root=word(&w,solid->handle);
         if(!col_ok(&w,root))return -1;
         col_walk(&c,root,col_identity(),4,0);col_patch_word(&w,4,c.triangles);
-        return w.error || c.triangles!=32 ? -1:0;
+        return w.error || c.triangles!=solid->triangles ? -1:0;
     }
     if(!strcmp(name,"missions.bin")){missions(&w);return w.error ? -1:0;}
     unsigned kind;const WorldSpec *s=identify(name,&kind);
