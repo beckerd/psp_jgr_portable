@@ -126,7 +126,19 @@ static void solo_tick(Gang *g,const float *ppos,int police_attack,float (*ground
 void gang_solo_view(Gang *gangs,int count,const float view[16],const NpcVisibility *lens)
 {
     for(int i=0;i<count;i++){
-        Gang *g=gangs+i;if(!g->active || (g->mode!=1 && g->mode!=6 && g->mode!=5 && g->mode!=7))continue;
+        Gang *g=gangs+i;if(!g->active)continue;
+        if(g->mode==3 && g->kind==11) {
+            /* 07fd8c: a hidden car returns before its gate; a rejected one
+               sets 400000 and, when asked to leave, retires. Only the
+               leave request reads the result, so the test waits for it. */
+            if((g->flags&0x120) || !(g->flags&0x10))continue;
+            GangViewGate car=gang_view_gate(g);float at[16],far;
+            gang_member_matrix(g,g->m,at);
+            if(npc_sphere_depth(lens,view,at,car.centre,car.radius,&far) && far<=car.far)g->flags&=~0x400000;
+            else g->flags|=0x400000|0x20;
+            continue;
+        }
+        if(g->mode!=1 && g->mode!=6 && g->mode!=5 && g->mode!=7)continue;
         GangViewGate gate=gang_view_gate(g);
         int rocket=g->mode==7;
         for(int member=0;member<(rocket?g->nmem:1);member++) {

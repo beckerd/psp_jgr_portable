@@ -1840,7 +1840,7 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "6739f28f7531e7f36712fdde41ff41163b88fead60d37115607184d6f67a5ad9",
+      "sha256": "b53daa3954516dad86f7664d4469a3a281ea6803ff6f96cb0669ef31b7fb50b8",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3354,6 +3354,12 @@
       "sha256": "44580e0cb25b0a3a99e0d7804d7ac95e92e27f71cbaec55fca8ad3d1431d99fb",
       "kind": "portable_implementation",
       "review": "Native bounded diagnostic route/local-waypoint reader with finite-value and record validation; contains only input layout/selection metadata and no original coordinate payload."
+    },
+    {
+      "path": "psp/src/patcar_drive.inc",
+      "sha256": "2ba9caaba3b569b7ac6993840b6722d020e9605d50812173f8f3148db51c5b36",
+      "kind": "portable_implementation",
+      "review": "Patrol car route following, level sweep, action and unit states, body box and car-to-car contact, transcribed from the original routines with their scalar parameters; routes, clip lengths and level geometry come from prepared files. No meshes, tables or other payload."
     },
     {
       "path": "psp/src/pathaudio.c",
@@ -5708,7 +5714,7 @@
     },
     {
       "path": "psp/src/solo_member.inc",
-      "sha256": "9484b518bea431ebd0acf31b3442a99abb46b7118851a7ce9c45fb20951f2c79",
+      "sha256": "ab311ba2ce4537bec8a6c216acc69a5ef725fbb74e62d4fdf2072fa827750205",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9942,7 +9948,7 @@
     },
     {
       "path": "psp/src/patcar_animation.h",
-      "sha256": "20227ae92076be80d0eb3b92b5bedc03c9f96d5838db494f45ed8c3b5c6de16b",
+      "sha256": "ff0939da062c4adbe34fe9da0f7aaa721577d1a654bb80d06b0b8142d3e0406c",
       "kind": "portable_implementation",
       "review": "Police-car motion selection, non-looping turn ranges and frame clamping; actual motion and skeleton data are supplied externally."
     },

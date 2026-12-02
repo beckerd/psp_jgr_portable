@@ -48,7 +48,7 @@ static inline float patcar_render_frame(const Gang *g,const GangMember *m,
 }
 
 /* Existing legacy actors reset on a rendered motion change. PatCar owns
-   its state-entry clock in mover_set_unit_state, including offscreen ticks. */
+   its clip clocks in patcar_unit (081454), including offscreen ticks. */
 static inline int gang_render_resets_motion(const Gang *g)
 {
     return !gang_source_member(g) && !gang_is_patcar(g) &&

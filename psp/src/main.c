@@ -1929,6 +1929,21 @@ static unsigned rival_mission_rows(const Level *L,int kind,unsigned skin)
     }
     return rows;
 }
+/* 081454 holds every state's clip at its last frame. The route code keeps
+   those clocks, so hand it the lengths from the resident model. */
+static void patcar_clips_bind(Gang *g)
+{
+    unsigned short frames[16]={0};int model=gang_model(11),state=g->unit_state;
+    if(chars.h && (unsigned)model<chars.h->n_chars) {
+        const JgcChar *ch=chars.chars+model;
+        for(int s=0;s<16;s++) {
+            g->unit_state=s;int motion=gang_motion(g,NULL,model);
+            if((unsigned)motion<ch->nmotions)frames[s]=(unsigned short)chars.motions[ch->motion0+motion].nframes;
+        }
+    }
+    g->unit_state=state;gang_patcar_clips(frames);
+    JGR_GAME_TRACE("patcar: clips idle %u turn %u/%u return %u/%u stop %u\n",frames[13],frames[14],frames[15],frames[11],frames[12],frames[2]);
+}
 static int gangs_spawn_record(Level *L, int rec)
 {
     int handled = 0;
@@ -1950,6 +1965,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS]; int action[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); action[k] = (int)grd32(ent + 28 * k + 24); }
                 gang_spawn_mover(&L->gangs[L->ngangs++], typ, wp, speed, action, nwp, trig, quad);
+                if(typ==11)patcar_clips_bind(&L->gangs[L->ngangs-1]);
                 JGR_GAME_TRACE("gang: record %d sub %d type %d mover %d waypoints from %.0f,%.0f,%.0f speed %.3f action %d\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], action[0]);
                 continue;
             }
@@ -6510,7 +6526,9 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     }
                     runtime_log("RIVAL_DROP kind=%d spawned=%d origin=%.3f,%.3f,%.3f\n",g->kind,spawned,g->target[0],g->target[1],g->target[2]);
                 }
-                if (g->hit) { float l = sqrtf(g->hit_dx * g->hit_dx + g->hit_dz * g->hit_dz) + 1e-3f; L.npcs.hits += g->hit; L.npcs.hit_dx = g->hit_dx / l; L.npcs.hit_dz = g->hit_dz / l; g->hit = 0; } } }
+                if (g->hit) { float l = sqrtf(g->hit_dx * g->hit_dx + g->hit_dz * g->hit_dz) + 1e-3f; L.npcs.hits += g->hit; L.npcs.hit_dx = g->hit_dx / l; L.npcs.hit_dz = g->hit_dz / l; g->hit = 0; } }
+              /* The source's body pass runs after every task of the frame. */
+              gang_patcar_contacts(L.gangs,L.ngangs); }
             for(int i=0;i<L.nrv;i++) {
                 struct Rival *r=L.rv+i;GfoObject *o=gfo_find(&L.object_graffiti,r->graffiti);
                 if(!r->active || !o)continue;

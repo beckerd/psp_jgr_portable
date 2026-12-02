@@ -42,6 +42,11 @@ typedef struct GangCombat {
     int (*rival_contact)(void *,const void *,const float previous[3]);
     void (*rival_terrain)(void *,const float *,const float *,RivalTerrain *);
     void (*police_terrain)(void *,const float *,const float *,unsigned,RivalTerrain *);
+    /* 07f4f8 -> 0b648c: the car's own segment, level mask 3. */
+    void (*patcar_terrain)(void *,const float *,const float *,RivalTerrain *);
+    /* 0b6f24: the moving car's attribute-30 box against the player's body.
+       Corners in authored order; returns 1 when a limb touched it. */
+    int (*patcar_impact)(void *,const float corners[8][3],const float centre[3],const float previous[3]);
     int (*police_obstacle)(void *,const float *,const float *,float *);
     int (*dog_obstacle)(void *,const float *,const float *,float *);
     int (*police_floor)(void *,const float *,const float *,unsigned,float *);
@@ -71,6 +76,25 @@ const GGraph *graphs_pick(const Graphs *G, int area, const float *ppos);
 #define GANG_MAX_MEMBERS 8
 #define GANG_MAX_WAYPOINTS 32   /* type 8/24 FUN_8c0997b4 routes contain as many as 28 source entries */
 typedef struct { float fraction; unsigned pressed; } GangClock;
+/* PatCar (type 11) task words. Owner +78 angles; route task +7c planned
+   position, +94 braking distance, +ac contact normal, +b8 turn rate; unit
+   +9c/+a0/+a4 state clocks, +ac/+b8 visual heading, +c4/+c8 latches, +10c
+   clip end. One car per group, in m[0]. Angles stay BAM task words. */
+typedef struct {
+    int turn_action;                 /* unit +c4: action latched when a turn clip starts */
+    int angles[3];                   /* pitch, yaw, roll */
+    int visual_yaw,turn_offset,turn_rate;
+    int counter,previous_state,crash_state;
+    int last_contact;                /* unit +c8: partner of the last handled crash, -1 none */
+    int contact;                     /* partner found by gang_patcar_contacts, 0 none */
+    float clip_end,blend,brake_distance,loop; /* unit +110: idle clip clock */
+    float planned[3],normal[3];
+    float push[2];                   /* 06de28 result for the pending contact, x and z */
+    float centre[3],previous[3];     /* hit box centre at the last two registrations */
+    unsigned short serial;           /* contact id, never 0 */
+    unsigned char coast,queued,side,body,touched;
+    unsigned char airborne;          /* route +a8: frames since the last floor contact, saturating */
+} PatCarState;
 int gang_clock_steps(GangClock *clock,float dt,unsigned pressed);
 unsigned gang_clock_pressed(GangClock *clock);
 typedef struct {
@@ -103,7 +127,7 @@ typedef struct {
         RivalTerrain terrain;
     } sniper;
     struct {int delay,arc[3],yaw[3];float scale,frame;unsigned texture;} denki;
-    struct {int turn_action;float start_yaw;} patcar;
+    PatCarState patcar;
     }; /* Mutually exclusive actor controllers; no larger member pool. */
     float off[3], pos[3], yaw, frame;
     int flags, motion;
@@ -205,6 +229,11 @@ void gang_spawn(Gang *g, int kind, int type, const float *pos, float yaw, int nm
 void gang_spawn_solo(Gang *g, int kind, const float *pos, float yaw, int entries, int trig, const float *quad);   /* types 18/19/20 */
 void gang_solo_view(Gang *,int,const float view[16],const NpcVisibility *lens);
 void gang_spawn_patrol(Gang *g, int kind, const float (*wp)[3], int nwp, float yaw, int trig, const float *quad);   /* type 17: Onishima patrolling source 16-byte waypoints (FUN_8c085ba0) */
+/* PatCar clip lengths by unit state, read from the resident model. */
+void gang_patcar_clips(const unsigned short frames[16]);
+/* After every group has ticked: contacts between the cars' boxes. */
+#define GANG_PATCAR_PAIRS 16
+void gang_patcar_contacts(Gang *gangs,int count);
 void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *speed, const int *action, int nwp, int trig, const float *quad);   /* types 11/12/14: FUN_8c072adc; source 20-byte waypoint loop */
 void gang_spawn_heli(Gang *g, int kind, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad);   /* types 13/15/32: FUN_8c0a5da4; source 24-byte 3D route */
 void gang_spawn_sniper(Gang *g, const float *pos, float yaw, int rank, int trig, const float *quad);   /* type 16: FUN_8c09beb8/FUN_8c09c158 */

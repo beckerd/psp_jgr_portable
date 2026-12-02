@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "c6721ce896d7d13977fcd35907c25c8a1be1e2b81bdf3c7c856861a26f1a20d7",
+      "sha256": "a551ed9a8853cbd749519ea227c672d503ffcd9ea5e8a7767f3ff436a7d44175",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "81bdd846db322f691ca3acb699452a17c028a8ef0fb8aa03b7a9c422299402a8",
+      "sha256": "a8733435722cde084efc2af5afef272936e9164ac4228fe8e2d0da41ba8d4e45",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "7695b0c07a649f8f22c0b802377be0ac7678f5f648124bb29bdcb97ebab291c9",
+      "sha256": "6256a373d275dba3c2f6484e4ea31bfe16ed30101c44ac51e631e4e4ccbd2720",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "124ae4076b27879da60f161527aa49517e21fed111f5e99b9e59096bffcca5d5",
+      "sha256": "03b99eb3f42c72fb1e28abd2c9463d79cb25c4675c6d060976a932a8405a995d",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3379,7 +3379,7 @@
     },
     {
       "path": "psp/tests/patcar_animation.c",
-      "sha256": "8d0697f41138252b32bb7202a854be1946575fe46d4114cba30b4b934e686282",
+      "sha256": "6a0861b3979653ec0d55d72c6a7e8a03215cbccb9d6d76a503e61d32fa277e2f",
       "review": "Host regression or reference implementation for patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3734,7 +3734,7 @@
     },
     {
       "path": "psp/tests/test_patcar_animation.py",
-      "sha256": "e401aaec085e3bc05310f1edb19672a2ab556f6b71a2ff2f909cee05662296d0",
+      "sha256": "6290e97d624a24a000272e3b47ff0bae988bc360a10cc115ca6e4ed1f0aa2790",
       "review": "Host regression or reference implementation for test patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

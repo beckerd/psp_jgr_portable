@@ -56,6 +56,17 @@ static int shot_hit(void *context,const float *origin,int kind)
     if(!w->pending_attribute)w->pending_attribute=26;
     return 1;
 }
+static void impact_pending(EnemyCombatWorld *w,const SourceActorContact *nearest,unsigned group,int attribute)
+{
+    if(w->pending_attribute)return;
+    Player *p=w->player;
+    const float zero[3]={0},one[3]={1,1,1};int32_t angles[3],axis[3]={0};
+    float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};player_motion_angles(p,angles);
+    for(int i=0;i<3;i++){int k=i==0?0:i==1?2:1;axis[k]=angles[k];source_trs_apply(zero,axis,one,root,player_fsca_sin);axis[k]=0;}
+    float back[3]={-10*root[2],-10*root[6],-10*root[10]};
+    w->pending_mode=traffic_contact_direction(nearest,group,back,player_bam_atan2,&w->pending_yaw);
+    w->pending_attribute=attribute;
+}
 static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *previous,float radius,int attribute)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
@@ -73,14 +84,30 @@ static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *pre
         group=group ? (g==group?g:1):g;
     }
     if(!group)return 0;
-    if(!w->pending_attribute) {
-        const float zero[3]={0},one[3]={1,1,1};int32_t angles[3],axis[3]={0};
-        float root[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};player_motion_angles(p,angles);
-        for(int i=0;i<3;i++){int k=i==0?0:i==1?2:1;axis[k]=angles[k];source_trs_apply(zero,axis,one,root,player_fsca_sin);axis[k]=0;}
-        float back[3]={-10*root[2],-10*root[6],-10*root[10]};
-        w->pending_mode=traffic_contact_direction(&nearest,group,back,player_bam_atan2,&w->pending_yaw);
-        w->pending_attribute=attribute;
+    impact_pending(w,&nearest,group,attribute);
+    return 1;
+}
+/* 0b6f24 / 0b6218: the patrol car's body is a box, not a sphere. Corners
+   arrive in authored order; the reaction is the vehicle one of attribute 30. */
+static int patcar_impact(void *context,const float corners[8][3],const float centre[3],const float previous[3])
+{
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
+    EnemyCombatWorld *w=context;Player *p=w->player;w->body_track=1;
+    if(!p || p->health<=0 || p->reset_query || p->damage_invincible)return 0;
+    float matrices[20][16],spheres[20][4];
+    if(player_body_matrices(p,matrices)<0)return 0;
+    player_body_spheres(p,spheres);
+    SourceActorContact nearest={0};float best=0;unsigned group=0;
+    for(int i=0;i<20;i++)if(spheres[i][3]>0 && source_body_box_sphere(&corners[0][0],spheres[i])) {
+        float center[3]={matrices[i][3],matrices[i][7],matrices[i][11]};SourceActorContact c;
+        float distance=source_actor_contact(&c,center,w->body_valid?w->body_previous[i]:center,
+            PLAYER_BODY[p->pose_model][i].attribute,centre,previous,30);
+        if(!group || distance<best){nearest=c;best=distance;}
+        unsigned g=traffic_limb_group(PLAYER_BODY[p->pose_model][i].attribute);
+        group=group ? (g==group?g:1):g;
     }
+    if(!group)return 0;
+    impact_pending(w,&nearest,group,30);
     return 1;
 }
 static int missile_contact(void *context,const float *point,const float *previous,int variant)
@@ -279,6 +306,20 @@ static void police_terrain(void *context,const float *before,const float *pendin
 }
 static void rival_terrain(void *context,const float *before,const float *pending,RivalTerrain *out)
 {police_terrain(context,before,pending,0,out);}
+/* 07f4f8 -> 0b648c: the patrol car supplies its own segment and asks for
+   level mask 3, which 0b409c tests against each patch's mask word. Fences
+   of mask 0x40, which hold the officers on foot (mask 99), do not stop it.
+   07f2dc reads the first contact and whether a contact that is not a wall
+   follows the leading walls; one probe unless a wall is hit. */
+static void patcar_terrain(void *context,const float *a,const float *b,RivalTerrain *out)
+{
+    GANG_COST_SCOPE(cost,GANG_COST_FLOOR);
+    EnemyCombatWorld *w=context;memset(out,0,sizeof *out);if(!w->collision)return;
+    ColHit hit;if(!col_probe_gang_floor(w->collision,a,b,3,&hit))return;
+    out->hit=1;out->wall=rival_wall_type(hit.surf);memcpy(out->point,hit.p,12);memcpy(out->normal,hit.n,12);
+    if(!out->wall){out->floor=1;out->height=hit.p[1];}
+    else if(col_probe_filtered(w->collision,a,b,3,rival_floor_accept,NULL,&hit)){out->floor=1;out->height=hit.p[1];}
+}
 
 static void police_aim(void *context,int ticks,float *out)
 {
@@ -753,7 +794,7 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     w->gang.shell=shell_create;
     w->gang.tank_shell=tank_shell_create;
     w->gang.contact=actor_contact;
-    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.police_aim=police_aim;
+    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.patcar_terrain=patcar_terrain;w->gang.patcar_impact=patcar_impact;w->gang.police_aim=police_aim;
     w->gang.grips=&p->police_grips;
     w->gang.player_state=p->grinding?3:p->state;
     if(p->police_getup_grace && p->damage_invincible)w->gang.player_state=9;
