@@ -124,6 +124,46 @@ Formation patrol car and bus, 2026-12-02
   on the prepared level with the parked car's solid in place: the nearest
   car passes its corner at 2.6 units and no outcome changes.
 
+Benz on a route, 2026-12-02
+  Group type 14 (creator 0aca50; unit 0acc7c, update 0ace78, draw 0acf98)
+  drives the patrol car's route task with its own hooks. Two mission scripts
+  start such records: S1M04 (set4 record 25, five cars, forced by the
+  script) and S3M04 (set23 record 58, eight cars, each with its own trigger
+  area). Every one of the thirteen ends its route parked on the road.
+
+  0ad9c8 registers the body each frame: nothing while the car waits for its
+  trigger, the box of 0b6f24 while it drives, and from the frame its last
+  clip ends the solid 1b644c, the one the parked Benz above uses. The car's
+  own sweep skips that solid (07f344 and its Benz twin compare the
+  contact's owner).
+
+  Port: the solid is registered once, when the car has parked and is at
+  rest, through the same loader and prototype (npc_vehicle_collision_route):
+  18 vertices transformed on that frame and none afterwards. A car at rest
+  sweeps nothing, so no car meets its own solid. While it drives the car
+  has the box, which stops other cars and knocks the player down but cannot
+  be stood on. From the end of its last clip to its rest (a slide of up to
+  35 frames in the two missions) the port's car has no body at all, where
+  the source's carries the solid along. The set of slots exists only for a
+  mission bank with a type-14 route; every other mission pays one pointer
+  test per frame.
+
+  0acc7c gives the unit the roots and the texture list of the parked Benz
+  (1b63ec detailed, 1b63f0 distant, list 1b63fc). The roster bank's copy of
+  the model (chars.jgc models 36 and 71) is prepared without that list and
+  without source materials: its batches take the first texture of the file
+  and plain flags, so a driving Benz was drawn with the wrong picture.
+  main.c draws a route Benz from policevehicles.jgc instead (models 2 and
+  3, the same seven nodes), posed by the roster model's clip; the bank is
+  loaded for a mission with such a route even when it places no parked
+  vehicle. Correcting the roster recipe would change chars.jgc,
+  chars_compact.jgc and chars_roster.bin and is not done here.
+
+  psp/tests/patcar_animation.c drives both records on the prepared levels:
+  all thirteen cars park, come to rest and get their solid, the roof is
+  found from above on surface 56, and a car that is retired takes its solid
+  with it.
+
 Scope: the parked Benz, formation patrol car and bus. The solid a route
   patrol car gets once it has stopped (1b6254, 28 triangles, same bank) is
   not prepared: no route that a mission script starts ends with a parked car

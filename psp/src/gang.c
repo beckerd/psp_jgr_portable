@@ -910,45 +910,9 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
    (FUN_8c072b8c) places the actor at entry zero, points at entry one and
    latches both action words; state 1 (FUN_8c072cd8) waits for the record
    trigger and takes entry zero's speed; state 2 (FUN_8c072f30) follows the
-   loop and changes speed/action at each entry.  Type 12 is Bike
-   (FUN_8c083200, 0x8c1b62bc) and type 14 is Benz (FUN_8c0acb48,
-   0x8c1b6408).  Type 11, PatCar, has its own transcription of the same
-   task and of its unit in patcar_drive.inc. */
-static void mover_set_unit_state(Gang *g, int state)
-{
-    if (g->unit_state != state) { g->unit_state = state; g->m[0].frame = 0.f; }
-}
-static void mover_apply_action(Gang *g)
-{
-    int a = g->action, s = g->unit_state;
-    if (g->kind == 12) {   /* FUN_8c083e9c, table 0x8c1b8ec0 */
-        if (a >= 1 && a <= 10) mover_set_unit_state(g, (a & 1) ? 11 : 12);
-        else if (a == 11) { if (s == 12) mover_set_unit_state(g, 9); else if (s == 11) mover_set_unit_state(g, 8); }
-        else if (a == 12 && s != 2) mover_set_unit_state(g, 2);
-        else if (a == 13 && s != 3) mover_set_unit_state(g, 3);
-        else if (a == 14 && s != 14 && s != 15) mover_set_unit_state(g, 14);
-        else if (a == 15 && s == 15) mover_set_unit_state(g, 16);
-        /* FUN_8c0850e8/8c0851ec, 8c08563c and 8c085794. */
-        if (g->unit_state == 8 && g->m[0].frame >= 35.f) mover_set_unit_state(g, 10);
-        if (g->unit_state == 9 && g->m[0].frame >= 35.f) mover_set_unit_state(g, 10);
-        if (g->unit_state == 14 && g->m[0].frame >= 15.f) mover_set_unit_state(g, 15);
-        if (g->unit_state == 16 && g->m[0].frame >= 17.f) mover_set_unit_state(g, 10);
-    } else if (g->kind == 14) {   /* FUN_8c0addf4, table 0x8c1c9ae4: Benz */
-        if (a >= 1 && a <= 8 && s != 14 && s != 15) mover_set_unit_state(g, (a & 1) ? 14 : 15);
-        else if ((a == 9 || a == 10) && !(s == 7 || s == 8 || s == 14 || s == 15)) mover_set_unit_state(g, (a & 1) ? 14 : 15);
-        else if (a == 11) { if (s == 15) mover_set_unit_state(g, 12); else if (s == 14) mover_set_unit_state(g, 11); }
-        else if (a == 12) { if (s == 3) mover_set_unit_state(g, 4); else if (s != 4) mover_set_unit_state(g, 3); }
-        else if (a == 13 && !(s == 2 || (s >= 5 && s <= 10))) mover_set_unit_state(g, 2);
-        else if (a == 14 && !(s == 2 || (s >= 5 && s <= 10))) mover_set_unit_state(g, 14);
-        /* FUN_8c0abf6c/FUN_8c0ac070 return the paired clips to state 13.
-           Actions 9/10 alone settle their turn clips into states 8/7.  Every
-           raw Benz motion is 17 frames. */
-        if (g->unit_state == 11 && g->m[0].frame >= 17.f) mover_set_unit_state(g, 13);
-        if (g->unit_state == 12 && g->m[0].frame >= 17.f) mover_set_unit_state(g, 13);
-        if (g->unit_state == 14 && a == 9 && g->m[0].frame >= 17.f) mover_set_unit_state(g, 8);
-        if (g->unit_state == 15 && a == 10 && g->m[0].frame >= 17.f) mover_set_unit_state(g, 7);
-    }
-}
+   loop and changes speed/action at each entry.  Type 11 is PatCar, type 12
+   Bike (FUN_8c083200, 0x8c1b62bc) and type 14 Benz (FUN_8c0acb48,
+   0x8c1b6408).  patcar_drive.inc holds the task and the three units. */
 void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *speed, const int *action, int nwp, int trig, const float *quad)
 {
     memset(g, 0, sizeof *g); g->active = 1; g->kind = kind; g->mode = 3; g->trig = trig; if (quad) memcpy(g->quad, quad, 32);
@@ -957,50 +921,11 @@ void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *spee
     memcpy(g->pos, g->wp[0], 12); g->nmem = 1; memcpy(g->m[0].pos, g->pos, 12); g->m[0].motion = -1;
     g->wpi = g->nwp > 1 ? 1 : 0; memcpy(g->target, g->wp[g->wpi], 12);
     { float dx = g->target[0] - g->pos[0], dz = g->target[2] - g->pos[2], d = sqrtf(dx * dx + dz * dz); if (d > 0.0001f) { g->dir[0] = dx / d; g->dir[2] = dz / d; } else g->dir[2] = 1.f; }
-    /* 070918 initializes the owner to 0x101; 072b8c ORs in 0x420000.
-       Replacing those flags revealed every waiting route before its trigger. */
-    g->action = g->wp_action[0]; g->next_action = g->wp_action[g->wpi]; g->flags = 0x420101; g->state = 1;
-    /* Both source unit initializers execute state zero once and enter one. */
-    g->unit_state = 1; g->log_state = -1;
-    if (kind == 11) { g->m[0].yaw = atan2f(g->dir[0], g->dir[2]); patcar_spawn(g); }
+    g->action = g->wp_action[0]; g->next_action = g->wp_action[g->wpi]; g->log_state = -1;
+    g->m[0].yaw = atan2f(g->dir[0], g->dir[2]); patcar_spawn(g);
 }
-static void mover_tick(Gang *g, const float *ppos, int police_attack, float (*ground)(void *, float, float, float), void *gctx)
-{
-    if (g->kind == 11) { patcar_tick(g, ppos); return; }
-    const float ACC = 0.062f, DEC = 0.154f; const int TURN = 2730;
-    switch (g->state) {
-    case 1:   /* wait at entry zero; FUN_8c072cd8 */
-        if (gang_triggered(g, ppos)) {
-            g->speed = g->wp_speed[0]; g->flags &= ~0x101; g->state = 2;
-            mover_set_unit_state(g, g->kind == 12 ? 10 : g->kind == 14 ? 13 : g->unit_state);
-        }
-        break;
-    case 2: { /* FUN_8c072f30 / FUN_8c072d70 */
-        float delta[3] = { g->target[0] - g->pos[0], 0.f, g->target[2] - g->pos[2] };
-        float d2 = delta[0] * delta[0] + delta[2] * delta[2], wanted = g->wp_speed[g->wpi];
-        steer(g->dir, delta, TURN);
-        if (g->speed < wanted) { g->speed += ACC; if (g->speed > wanted) g->speed = wanted; }
-        else if (g->speed > wanted) { g->speed -= DEC; if (g->speed < wanted) g->speed = wanted; }
-        g->pos[0] += g->dir[0] * g->speed; g->pos[2] += g->dir[2] * g->speed;
-        if (d2 < 10.f * 10.f) {
-            memcpy(g->pos, g->target, 12); g->action = g->wp_action[g->wpi]; g->flags |= 0x20000;
-            g->wpi = (g->wpi + 1) % g->nwp; memcpy(g->target, g->wp[g->wpi], 12); g->next_action = g->wp_action[g->wpi];
-        }
-        break; }
-    default: break;
-    }
-    mover_apply_action(g);
-#if JGR_RUNTIME_REPORTS
-    if (g->state != g->log_state) { JGR_GAME_TRACE("mover%d: state %d->%d pos %.0f,%.0f,%.0f wp %d speed %.3f action %d/%d unit %d\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->speed, g->action, g->next_action, g->unit_state); g->log_state = g->state; }
-#endif
-    /* The untriggered owner retains its authored placement. Bike's 083964
-       and 083c94 gate movement/contact work on owner flag 1. */
-    if (ground && !(g->flags&1)) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
-    memcpy(g->m[0].pos, g->pos, 12);
-    g->m[0].yaw=atan2f(g->dir[0],g->dir[2]);
-    if(!(g->flags&0x120))g->m[0].frame += 1.f; /* 084664: hidden units do not advance their clip */
-    (void)police_attack;
-}
+static void mover_tick(Gang *g, const float *ppos)
+{ patcar_tick(g, ppos); }
 
 /* Types 13/15/32 are the two helicopter banks created by FUN_8c0a56e4,
    not ground skaters.  Their task FUN_8c0a5da4 dispatches a 20-state table
@@ -2134,7 +2059,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     { int trig_now = 0; (void)trig_now; }
     if (g->mode == 1) { solo_tick(g, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 2) { patrol_tick(g, G, area, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
-    if (g->mode == 3) { mover_tick(g, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
+    if (g->mode == 3) { mover_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 4) { heli_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 5) { sniper_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 6) { denki_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }

@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "a551ed9a8853cbd749519ea227c672d503ffcd9ea5e8a7767f3ff436a7d44175",
+      "sha256": "1804c9000dff5a276aa1383dcf5fd282d7159db5206bbc2f7bf4209a21d3e448",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "77be7e3b5f8a0ad8d27622b8637a5ac3417ae57c61ce3a114ba0480c5f37fea0",
+      "sha256": "5d722973cda295c6913ec5c6f43649a8ce7269ea30c294e6f65915b5b4d99eaa",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2100,7 +2100,7 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "sha256": "4e504c30cb881ab7dc482ef8add8cac1315d2c0f000fd61d9e38e03ffa01d264"
+      "sha256": "984daebfe65ccbbeff49f31ba27e73d5c8487b2d4ae42d4056b1854fd9d600a8"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "2c1f3783aaedf3970e31b080fa768594e89d2801c72f999cb5928c0c27e22f50",
+      "sha256": "45f26e9d5b0cc4ac5e596ed4eb0c6e3be326a3d353261c258c317277a948647c",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "62c5b217ee6f613de11cd31fc3ce4b92b3c5ec0bb31cd404248b861b31ec3818",
+      "sha256": "da59395e08a123fcb5cad0a681873db1edc52c211574c7e7e9a3fd8f6746cd05",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3379,7 +3379,7 @@
     },
     {
       "path": "psp/tests/patcar_animation.c",
-      "sha256": "97abfc3c139dd21c8031943b3a3e1765a0f17cc1caa3a5baf82d09583b663503",
+      "sha256": "71620b7f655990b149c640ad470505a48e50d29edeb234c406a386e60dbaac10",
       "review": "Host regression or reference implementation for patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3734,7 +3734,7 @@
     },
     {
       "path": "psp/tests/test_patcar_animation.py",
-      "sha256": "d88d0bb46607d737e3b5142e09a8a5f71b6317c23a869d06e305c9aaf26469c3",
+      "sha256": "9a5825dbdc151cd1ee65043ecce35fd7bc2c2c8b9254626bbff6524deae68fb7",
       "review": "Host regression or reference implementation for test patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

@@ -9,7 +9,9 @@
 /* Original parked vehicle solids. 0aed90 gives the Benz task +ac through
  * 1b644c -> ENEMY027; 0929bc gives the formation patrol car 1b6258 and the
  * bus 1b6270, both in ENEMY021. Fixed topology and authored surface/mask/
- * strip winding; no render mesh or guessed body box. */
+ * strip winding; no render mesh or guessed body box. A Benz that drives a
+ * route (group type 14) registers the same 1b644c once it has parked
+ * (0ad9c8); see npc_vehicle_collision_route. */
 enum {NPC_SOLID_BENZ,NPC_SOLID_CAR,NPC_SOLID_BUS,NPC_SOLID_KINDS};
 #define NPC_BENZ_TRIANGLES 32
 #define NPC_BENZ_VERTICES 18
@@ -32,7 +34,7 @@ typedef struct {
     const NpcVehicleSolid *solid;
 } NpcVehicleSurface;
 struct NpcVehicleCollision {
-    Collision *world;int count,error,dirty;
+    Collision *world;int count,error,dirty,routed;
     NpcVehicleSolid *solids[NPC_SOLID_KINDS];
     NpcVehicleSurface cars[];
 };
@@ -114,5 +116,41 @@ static inline int npc_vehicle_collision_active(NpcVehicleCollision *s,int i,int 
         col_surface_remove(s->world,o->handle);o->handle=0;free(o->triangles);o->triangles=NULL;
     }
     return !active || o->handle!=0;
+}
+/* A set for route vehicles: at most 32 slots, every one bound to the Benz
+ * solid at load so that nothing is read while the game runs. A slot's actor
+ * word is the id of the vehicle that holds it. */
+static inline NpcVehicleCollision *npc_vehicle_collision_route_load(Collision *world,int count,const char *path)
+{
+    if(count>32)return NULL;
+    NpcVehicleCollision *s=npc_vehicle_collision_load(world,count);if(!s)return NULL;
+    for(int i=0;i<count;i++)if(npc_vehicle_collision_bind(s,i,0,NPC_SOLID_BENZ,path)){npc_vehicle_collision_free(s);return NULL;}
+    return s;
+}
+/* Keep exactly the listed parked vehicles registered. Vehicles come and go
+ * with their groups; `place` is asked for the matrix of one that is new.
+ * With nothing parked and nothing registered this is one comparison. */
+static inline int npc_vehicle_collision_route(NpcVehicleCollision *s,const unsigned short *ids,int count,
+    void (*place)(void *,int,float [16]),void *context)
+{
+    if(!s || (!count && !s->routed))return 0;
+    unsigned kept=0;int live=0;
+    for(int i=0;i<count;i++) {
+        int slot=-1,spare=-1;
+        for(int k=0;k<s->count;k++) {
+            if(!s->cars[k].handle){if(spare<0)spare=k;}
+            else if(s->cars[k].actor==(int)ids[i]){slot=k;break;}
+        }
+        if(slot<0) {
+            if(spare<0){s->error=1;continue;}
+            float matrix[16];place(context,i,matrix);
+            if(!npc_vehicle_collision_active(s,spare,1,matrix))continue;
+            s->cars[spare].actor=(int)ids[i];slot=spare;
+        }
+        kept|=1u<<slot;live++;
+    }
+    for(int k=0;k<s->count;k++)if(s->cars[k].handle && !(kept&1u<<k))npc_vehicle_collision_active(s,k,0,NULL);
+    s->routed=live;
+    return live;
 }
 #endif

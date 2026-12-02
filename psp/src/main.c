@@ -111,6 +111,7 @@
 #include "canplay.h"
 #include "npc.h"
 #include "npc_visibility.h"
+#include "npc_vehicle_collision.h"
 #include "mission.h"
 #include "stage_exit.h"
 #include "level_exit.h"
@@ -485,7 +486,7 @@ static float gang_render_frame(const Gang *g,const GangMember *m,int motion,cons
 {
     if(g->kind==4)return gang_riot_frame(m);
     float frame=(g->mode==7 && m->secondary_anim>=14 && m->secondary_anim<=16) ? m->secondary_frame:m->frame;
-    if(gang_is_patcar(g))return patcar_render_frame(g,m,bank,model,motion,frame);
+    if(gang_is_route_vehicle(g))return patcar_render_frame(g,m,bank,model,motion,frame);
     if(m->motion!=motion && gang_render_resets_motion(g))frame=0.f;
     return frame;
 }
@@ -610,6 +611,7 @@ typedef struct {
     uint64_t enemy_preload_kinds;int enemy_preload_ready,enemy_audio_preloaded,traffic_preload;
     int me_visual_enabled,me_visual_prepared,me_scene_grind_attempted;
     GroupParent group_parent[64]; unsigned group_serial; GangClock group_clock;
+    NpcVehicleCollision *route_solids; /* parked route Benz, group type 14 */
     GfoWorld object_graffiti; unsigned char *object_graffiti_data,*skater_graffiti_data[16];
     unsigned short *object_graffiti_texture; unsigned mission_set_bank;
     ScenePlay scene;
@@ -980,15 +982,8 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
     if (g->mode == 3 && g->kind == 11) {   /* state table 0x8c1b8c28; semantic table 0x8c1b620c */
         return patcar_motion(g->unit_state,binding_patcar);
     }
-    if (g->mode == 3 && g->kind == 12) {   /* state table 0x8c1b8f30; semantic table 0x8c1b62bc */
-        static const signed char state_motion[17] = { 8,8,0,1,2,3,4,5,6,7,8,10,11,12,13,14,15 };
-        return g->unit_state >= 0 && g->unit_state < 17 ? state_motion[g->unit_state] : 8;
-    }
-    if (g->mode == 3 && g->kind == 14) {   /* state table 0x8c1c9a50; semantic table 0x8c1b6408 */
-        static const signed char state_semantic[17] = { 11,11,0,1,2,3,4,5,6,7,8,9,10,11,12,13,11 };
-        int state = g->unit_state >= 0 && g->unit_state < 17 ? state_semantic[g->unit_state] : 11;
-        return binding_benz[state];
-    }
+    if (g->mode == 3 && g->kind == 12) return bike_motion(g->unit_state);   /* state table 0x8c1b8f30; semantic table 0x8c1b62bc */
+    if (g->mode == 3 && g->kind == 14) return benz_motion(g->unit_state,binding_benz);   /* state table 0x8c1c9a50; semantic table 0x8c1b6408 */
     if (g->mode == 4) { /* Four-object helicopter roots use their own table. */
         const signed char *motion=g->kind==13 ? binding_heri:binding_bheri;
         int state=g->unit_state>=1 && g->unit_state<=3 ? g->unit_state+1:0;
@@ -1289,6 +1284,7 @@ static void level_unload(Level *L)
     traffic_free(L);enemycombat_free(&L->combat);
     /* A later set-object allocation failure can set hferr on an owned
        world. Always release its storage, including shared geometry/maps. */
+    npc_vehicle_collision_free(L->route_solids);L->route_solids=NULL;
     npcs_free(&L->npcs);col_free(&L->col);
     if (!L->err) stage_free(&L->st); if (L->sobst_ok) stage_free(&L->sobst); if (!L->zerr) zones_free(&L->zones); L->zerr = 1; if (!L->gferr) graffiti_free(&L->gf); if (!people_err) { chars_free(&people); people_err = 1; } mission_free(&L->ms); police_free(&L->police); graphs_free(&L->graphs); L->graphs_ok = 0; free(L->groups); L->groups = 0; L->ngangs = 0;
     free(L->object_graffiti_data);L->object_graffiti_data=NULL;
@@ -1929,20 +1925,74 @@ static unsigned rival_mission_rows(const Level *L,int kind,unsigned skin)
     }
     return rows;
 }
-/* 081454 holds every state's clip at its last frame. The route code keeps
-   those clocks, so hand it the lengths from the resident model. */
+/* 081454, 084664 and 0aad60 hold a state's clip at its last frame. The
+   route code keeps those clocks, so hand it the lengths from the resident
+   model: sixteen states for the cars, seventeen for the Bike. */
 static void patcar_clips_bind(Gang *g)
 {
-    unsigned short frames[16]={0};int model=gang_model(11),state=g->unit_state;
+    unsigned short frames[17]={0};int model=gang_model(g->kind),state=g->unit_state;
     if(chars.h && (unsigned)model<chars.h->n_chars) {
         const JgcChar *ch=chars.chars+model;
-        for(int s=0;s<16;s++) {
+        for(int s=0;s<(g->kind==12 ? 17:16);s++) {
             g->unit_state=s;int motion=gang_motion(g,NULL,model);
             if((unsigned)motion<ch->nmotions)frames[s]=(unsigned short)chars.motions[ch->motion0+motion].nframes;
         }
     }
-    g->unit_state=state;gang_patcar_clips(frames);
-    JGR_GAME_TRACE("patcar: clips idle %u turn %u/%u return %u/%u stop %u\n",frames[13],frames[14],frames[15],frames[11],frames[12],frames[2]);
+    g->unit_state=state;gang_patcar_clips(g->kind,frames);
+    JGR_GAME_TRACE("route%d: clips loop %u turn %u/%u return %u/%u stop %u\n",g->kind,frames[g->kind==12 ? 10:13],
+        frames[g->kind==12 ? 11:14],frames[g->kind==12 ? 12:15],frames[g->kind==12 ? 8:11],frames[g->kind==12 ? 9:12],frames[g->kind==12 ? 3:2]);
+}
+/* 0ad9c8: a Benz that has parked on its route registers the solid of the
+   bank's parked Benz. The set is made with the mission's banks, so the
+   file is read at loading time; a mission set without such a route has
+   none and pays nothing. */
+static void route_solids_load(Level *L)
+{
+    npc_vehicle_collision_free(L->route_solids);L->route_solids=NULL;
+    if(!L->groups || L->groups_len<8)return;
+    unsigned count=grd32(L->groups+4);int routes=0;
+    for(unsigned r=0;r<count && !routes;r++) {
+        GroupRecord rec;
+        if(group_record_read(L->groups,(unsigned)L->groups_len,r,&rec))break;
+        const unsigned char *q=rec.subs;
+        for(unsigned j=0;j<rec.count;j++) {
+            unsigned entries=grd32(q+40);
+            if(entries && grd32(q)==14)routes++;
+            q+=44+28*entries;
+        }
+    }
+    if(!routes)return;
+    L->route_solids=npc_vehicle_collision_route_load(&L->col,LEVEL_GANG_CAPACITY,NULL);
+    if(!L->route_solids){L->campaign_error=3;runtime_log("CAMPAIGN route car collision unavailable\n");}
+    if(npcs_load_police_vehicles(&L->npcs)){L->campaign_error=3;runtime_log("CAMPAIGN route car model unavailable\n");}
+}
+/* 0acc7c / 0acf98: a Benz on a route is drawn from the roots the parked Benz
+   uses (1b63ec detailed, 1b63f0 distant) under the same texture list
+   (1b63fc), body first and blended layers last. The roster's own copy of the
+   model was prepared without that list and without its materials, so the
+   route's clip poses the parked bank's model: same seven nodes. */
+static int route_benz_draw(Chars *vehicles,Chars *roster,int model,int mode,const float *root,int motion,float frame)
+{
+    int shown=mode==1 ? 2:3;
+    if(!vehicles->h || (unsigned)shown>=vehicles->h->n_chars)return 0;
+    const JgcChar *source=roster->chars+model,*target=vehicles->chars+shown;
+    if((unsigned)motion>=source->nmotions || source->nbones!=target->nbones || source->nbones>8)return 0;
+    CharPose pose[8];
+    for(unsigned b=0;b<source->nbones;b++)chars_sample_pose(roster,source,(int)source->motion0+motion,frame,b,pose+b);
+    chars_draw_event_actor(vehicles,shown,root,pose);
+    return 1;
+}
+static void route_solid_place(void *context,int i,float matrix[16])
+{Gang **parked=context;gang_member_matrix(parked[i],parked[i]->m,matrix);}
+static void route_solids_tick(Level *L)
+{
+    if(!L->route_solids)return;
+    unsigned short ids[LEVEL_GANG_CAPACITY];Gang *parked[LEVEL_GANG_CAPACITY];int count=0;
+    for(int i=0;i<L->ngangs;i++)if(gang_route_solid(L->gangs+i)) {
+        ids[count]=(unsigned short)gang_route_serial(L->gangs+i);parked[count++]=L->gangs+i;
+    }
+    npc_vehicle_collision_route(L->route_solids,ids,count,route_solid_place,parked);
+    if(L->route_solids->error && !L->campaign_error){L->campaign_error=3;runtime_log("CAMPAIGN route car collision unavailable\n");}
 }
 static int gangs_spawn_record(Level *L, int rec)
 {
@@ -1965,7 +2015,7 @@ static int gangs_spawn_record(Level *L, int rec)
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS]; int action[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); action[k] = (int)grd32(ent + 28 * k + 24); }
                 gang_spawn_mover(&L->gangs[L->ngangs++], typ, wp, speed, action, nwp, trig, quad);
-                if(typ==11)patcar_clips_bind(&L->gangs[L->ngangs-1]);
+                patcar_clips_bind(&L->gangs[L->ngangs-1]);
                 JGR_GAME_TRACE("gang: record %d sub %d type %d mover %d waypoints from %.0f,%.0f,%.0f speed %.3f action %d\n", rec, si, typ, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], action[0]);
                 continue;
             }
@@ -2621,6 +2671,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
       snprintf(p,sizeof p,"set%u_groups.bin",m->set);
       if(npcs_load_groups(&L->npcs,p,&L->col))L->campaign_error=3;
       if(npcs_load_vehicle_models(&L->npcs,&L->col,&chars))L->campaign_error=3;
+      route_solids_load(L);
       snprintf(p,sizeof p,"set%u_waves.bin",m->set);
       if(npcs_load_waves(&L->npcs,p,&L->col))L->campaign_error=3;
     }
@@ -6528,7 +6579,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 }
                 if (g->hit) { float l = sqrtf(g->hit_dx * g->hit_dx + g->hit_dz * g->hit_dz) + 1e-3f; L.npcs.hits += g->hit; L.npcs.hit_dx = g->hit_dx / l; L.npcs.hit_dz = g->hit_dz / l; g->hit = 0; } }
               /* The source's body pass runs after every task of the frame. */
-              gang_patcar_contacts(L.gangs,L.ngangs); }
+              gang_patcar_contacts(L.gangs,L.ngangs);
+              route_solids_tick(&L); }
             for(int i=0;i<L.nrv;i++) {
                 struct Rival *r=L.rv+i;GfoObject *o=gfo_find(&L.object_graffiti,r->graffiti);
                 if(!r->active || !o)continue;
@@ -7517,6 +7569,9 @@ render_bench_redraw:
                     } else if(g->mode==3 && g->kind==11) {
                         /* 07fd8c: solid car first, additive beacon last. */
                         chars_draw_vehicle(&chars,ch,root,motion,frame);
+                    } else if(g->mode==3 && g->kind==14 &&
+                              route_benz_draw(&L.npcs.police_vehicles,&chars,source_model,item->mode,root,motion,frame)) {
+                        /* drawn from the parked Benz's bank */
                     } else {
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;

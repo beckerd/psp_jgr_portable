@@ -42,11 +42,13 @@ typedef struct GangCombat {
     int (*rival_contact)(void *,const void *,const float previous[3]);
     void (*rival_terrain)(void *,const float *,const float *,RivalTerrain *);
     void (*police_terrain)(void *,const float *,const float *,unsigned,RivalTerrain *);
-    /* 07f4f8 -> 0b648c: the car's own segment, level mask 3. */
+    /* 07f4f8 / 082eb8 / 0ac800 -> 0b648c: a route vehicle's own segment,
+       level mask 3. */
     void (*patcar_terrain)(void *,const float *,const float *,RivalTerrain *);
-    /* 0b6f24: the moving car's attribute-30 box against the player's body.
-       Corners in authored order; returns 1 when a limb touched it. */
-    int (*patcar_impact)(void *,const float corners[8][3],const float centre[3],const float previous[3]);
+    /* 0b6f24: the moving vehicle's box against the player's body, with its
+       attribute (30 car and Benz, 31 bike). Corners in authored order;
+       returns 1 when a limb touched it. */
+    int (*patcar_impact)(void *,const float corners[8][3],const float centre[3],const float previous[3],int attribute);
     int (*police_obstacle)(void *,const float *,const float *,float *);
     int (*dog_obstacle)(void *,const float *,const float *,float *);
     int (*police_floor)(void *,const float *,const float *,unsigned,float *);
@@ -76,10 +78,12 @@ const GGraph *graphs_pick(const Graphs *G, int area, const float *ppos);
 #define GANG_MAX_MEMBERS 8
 #define GANG_MAX_WAYPOINTS 32   /* type 8/24 FUN_8c0997b4 routes contain as many as 28 source entries */
 typedef struct { float fraction; unsigned pressed; } GangClock;
-/* PatCar (type 11) task words. Owner +78 angles; route task +7c planned
-   position, +94 braking distance, +ac contact normal, +b8 turn rate; unit
-   +9c/+a0/+a4 state clocks, +ac/+b8 visual heading, +c4/+c8 latches, +10c
-   clip end. One car per group, in m[0]. Angles stay BAM task words. */
+/* Route vehicle task words: PatCar (type 11), Bike (12) and Benz (14)
+   share the route task 072adc and this record. Offsets are the PatCar's:
+   owner +78 angles; route task +7c planned position, +94 braking distance,
+   +ac contact normal, +b8 turn rate; unit +9c/+a0/+a4 state clocks, +ac/+b8
+   visual heading, +c4/+c8 latches, +10c clip end. One vehicle per group,
+   in m[0]. Angles stay BAM task words. */
 typedef struct {
     int turn_action;                 /* unit +c4: action latched when a turn clip starts */
     int angles[3];                   /* pitch, yaw, roll */
@@ -87,7 +91,7 @@ typedef struct {
     int counter,previous_state,crash_state;
     int last_contact;                /* unit +c8: partner of the last handled crash, -1 none */
     int contact;                     /* partner found by gang_patcar_contacts, 0 none */
-    float clip_end,blend,brake_distance,loop; /* unit +110: idle clip clock */
+    float clip_end,blend,brake_distance,loop; /* unit +110: driving clip clock */
     float planned[3],normal[3];
     float push[2];                   /* 06de28 result for the pending contact, x and z */
     float centre[3],previous[3];     /* hit box centre at the last two registrations */
@@ -187,6 +191,22 @@ typedef struct Gang {
    Use before pose preparation as well as drawing; waiting owners stay live. */
 static inline int gang_mover_hidden(const Gang *g)
 {return g->mode==3 && (g->flags&0x120);}
+/* 0ad9c8 -> 0b6990: a Benz that has parked on its route is a solid of the
+   level, the one the mission bank's parked Benz use (1b644c). The source
+   registers it every frame from the one its last clip ends, carries it
+   along while the car still slides, and has the car's own sweep skip it
+   (07f344 and its Benz twin compare the contact's owner). The port waits
+   until the car is at rest: one registration, never moved, and no car ever
+   meets its own solid, because a car at rest sweeps nothing. From the end
+   of its last clip to that rest (a slide of up to 35 frames in the two
+   missions that have such cars) the port's car has no body at all. */
+static inline int gang_route_solid(const Gang *g)
+{
+    return g->active && g->mode==3 && g->kind==14 && (g->flags&0x800a0)==0x80000 &&
+        g->speed==0.f && g->vy==0.f;
+}
+static inline unsigned gang_route_serial(const Gang *g)
+{return g->m[0].patcar.serial;}
 /* 06dd7c tests the actor's local bounding sphere. Its camera-depth class
    selects the model and fade. Equal thresholds give a hard cut. */
 typedef struct {float near,fade,far,centre[3],radius;} GangViewGate;
@@ -229,9 +249,10 @@ void gang_spawn(Gang *g, int kind, int type, const float *pos, float yaw, int nm
 void gang_spawn_solo(Gang *g, int kind, const float *pos, float yaw, int entries, int trig, const float *quad);   /* types 18/19/20 */
 void gang_solo_view(Gang *,int,const float view[16],const NpcVisibility *lens);
 void gang_spawn_patrol(Gang *g, int kind, const float (*wp)[3], int nwp, float yaw, int trig, const float *quad);   /* type 17: Onishima patrolling source 16-byte waypoints (FUN_8c085ba0) */
-/* PatCar clip lengths by unit state, read from the resident model. */
-void gang_patcar_clips(const unsigned short frames[16]);
-/* After every group has ticked: contacts between the cars' boxes. */
+/* A route vehicle's clip lengths by unit state (kind 11, 12 or 14), read
+   from the resident model. The Bike has 17 states, the cars 16. */
+void gang_patcar_clips(int kind,const unsigned short frames[17]);
+/* After every group has ticked: contacts between the vehicles' boxes. */
 #define GANG_PATCAR_PAIRS 16
 void gang_patcar_contacts(Gang *gangs,int count);
 void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *speed, const int *action, int nwp, int trig, const float *quad);   /* types 11/12/14: FUN_8c072adc; source 20-byte waypoint loop */

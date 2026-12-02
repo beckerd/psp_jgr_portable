@@ -87,9 +87,10 @@ static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *pre
     impact_pending(w,&nearest,group,attribute);
     return 1;
 }
-/* 0b6f24 / 0b6218: the patrol car's body is a box, not a sphere. Corners
-   arrive in authored order; the reaction is the vehicle one of attribute 30. */
-static int patcar_impact(void *context,const float corners[8][3],const float centre[3],const float previous[3])
+/* 0b6f24 / 0b6218: a route vehicle's body is a box, not a sphere. Corners
+   arrive in authored order; attribute 30 (PatCar, Benz) and 31 (Bike) both
+   get the vehicle reaction (051f0c groups 24, 30, 31 and 32). */
+static int patcar_impact(void *context,const float corners[8][3],const float centre[3],const float previous[3],int attribute)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     EnemyCombatWorld *w=context;Player *p=w->player;w->body_track=1;
@@ -101,13 +102,13 @@ static int patcar_impact(void *context,const float corners[8][3],const float cen
     for(int i=0;i<20;i++)if(spheres[i][3]>0 && source_body_box_sphere(&corners[0][0],spheres[i])) {
         float center[3]={matrices[i][3],matrices[i][7],matrices[i][11]};SourceActorContact c;
         float distance=source_actor_contact(&c,center,w->body_valid?w->body_previous[i]:center,
-            PLAYER_BODY[p->pose_model][i].attribute,centre,previous,30);
+            PLAYER_BODY[p->pose_model][i].attribute,centre,previous,attribute);
         if(!group || distance<best){nearest=c;best=distance;}
         unsigned g=traffic_limb_group(PLAYER_BODY[p->pose_model][i].attribute);
         group=group ? (g==group?g:1):g;
     }
     if(!group)return 0;
-    impact_pending(w,&nearest,group,30);
+    impact_pending(w,&nearest,group,attribute);
     return 1;
 }
 static int missile_contact(void *context,const float *point,const float *previous,int variant)
@@ -306,7 +307,8 @@ static void police_terrain(void *context,const float *before,const float *pendin
 }
 static void rival_terrain(void *context,const float *before,const float *pending,RivalTerrain *out)
 {police_terrain(context,before,pending,0,out);}
-/* 07f4f8 -> 0b648c: the patrol car supplies its own segment and asks for
+/* 07f4f8 / 082eb8 / 0ac800 -> 0b648c: a route vehicle (PatCar, Bike,
+   Benz) supplies its own segment and asks for
    level mask 3, which 0b409c tests against each patch's mask word. Fences
    of mask 0x40, which hold the officers on foot (mask 99), do not stop it.
    07f2dc reads the first contact and whether a contact that is not a wall
@@ -871,7 +873,7 @@ int enemycombat_receive(EnemyCombatWorld *w)
         player_queue_rival(w->player,PLAYER_HIT_SKATER,mode,yaw,speed,w->mission_flags);
     else if(w->pending_attribute==26)accepted=player_receive_bullet(w->player);
     else if(w->pending_attribute==28)accepted=player_receive_explosion(w->player,w->pending_mode,w->pending_yaw);
-    else if(w->pending_attribute==24 || w->pending_attribute==30)accepted=player_receive_vehicle(w->player,w->pending_mode,w->pending_yaw);
+    else if(w->pending_attribute==24 || w->pending_attribute==30 || w->pending_attribute==31)accepted=player_receive_vehicle(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==27)accepted=player_receive_taban(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==29)accepted=player_fire_hit(w->player);
     police_grip_end(&w->player->police_grips);

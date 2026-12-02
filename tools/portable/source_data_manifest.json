@@ -1840,7 +1840,7 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "b53daa3954516dad86f7664d4469a3a281ea6803ff6f96cb0669ef31b7fb50b8",
+      "sha256": "3ce3bc16b2a3f45620e1c1e89b067f73be965c81dd0930cd31af99443b7c0954",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3137,7 +3137,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "35415c6e2ba1b8be836271028f8391553a95e306bc25dd5bf395f0fde28af852",
+      "sha256": "ca82795d9ec157ec0945b3086ea5482fec7062da872edba2a85145d15b3097ef",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3173,7 +3173,7 @@
     },
     {
       "path": "psp/src/npc_vehicle_collision.h",
-      "sha256": "c1b24aef68d6d32332cfa162f1b0f9815c135dfde83a1a3da0d33ce3ccc7845d",
+      "sha256": "4c06a73ff940af9d0db1df53207ad5ec4e649b42b47119c4f82e6ad6f4d38e11",
       "kind": "portable_implementation",
       "review": "Runtime registration and lifetime for disc-derived parked Benz, patrol car and bus collision. No source geometry or payload."
     },
@@ -3357,9 +3357,9 @@
     },
     {
       "path": "psp/src/patcar_drive.inc",
-      "sha256": "2ba9caaba3b569b7ac6993840b6722d020e9605d50812173f8f3148db51c5b36",
+      "sha256": "0f54c4d2958f36b896f8724702aabc889d5db5e57426211f8a5751a28480e330",
       "kind": "portable_implementation",
-      "review": "Patrol car route following, level sweep, action and unit states, body box and car-to-car contact, transcribed from the original routines with their scalar parameters; routes, clip lengths and level geometry come from prepared files. No meshes, tables or other payload."
+      "review": "Route following for the patrol car, police bike and Benz: level sweep, action and unit states, body box and vehicle-to-vehicle contact, transcribed from the original routines with their scalar parameters; routes, clip lengths and level geometry come from prepared files. No meshes, tables or other payload."
     },
     {
       "path": "psp/src/pathaudio.c",
@@ -5714,7 +5714,7 @@
     },
     {
       "path": "psp/src/solo_member.inc",
-      "sha256": "ab311ba2ce4537bec8a6c216acc69a5ef725fbb74e62d4fdf2072fa827750205",
+      "sha256": "4c0f263a33ee3b7ecb31a273b3005a8fa76406304aa88b8a0c609b6ba7462cdb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9948,9 +9948,9 @@
     },
     {
       "path": "psp/src/patcar_animation.h",
-      "sha256": "ff0939da062c4adbe34fe9da0f7aaa721577d1a654bb80d06b0b8142d3e0406c",
+      "sha256": "945e85993fd8224bf822fa9eba2eaab84242ca23736985c1264091828a6ad12c",
       "kind": "portable_implementation",
-      "review": "Police-car motion selection, non-looping turn ranges and frame clamping; actual motion and skeleton data are supplied externally."
+      "review": "Patrol car, police bike and Benz motion selection, non-looping turn ranges and frame clamping; actual motion and skeleton data are supplied externally."
     },
     {
       "path": "psp/src/pathplayer_profile.h",

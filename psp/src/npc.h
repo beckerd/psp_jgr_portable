@@ -74,6 +74,7 @@ int npcs_group_active(const Npcs *,unsigned owner);
 int  npcs_load_rivals(Npcs *s, const char *path, const Collision *col);
 int  npcs_load_groups(Npcs *s, const char *path, const Collision *col); /* all GRP1 subgroups, anchor/member types 26..30 */
 int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors);
+int npcs_load_police_vehicles(Npcs *s); /* the bank alone, for a mission whose Benz drive routes */
 int npcs_vehicle_collision_error(const Npcs *s);
 int  npcs_load_waves(Npcs *s, const char *path, const Collision *col);   /* Authored lineups for police event 0x21 (list 2000+idx). */
 void npcs_wave(Npcs *s,int list,int segment,int kind,int model,int count,const Chars *actors);

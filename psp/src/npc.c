@@ -236,6 +236,8 @@ int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors)
     }
     return 0;
 }
+int npcs_load_police_vehicles(Npcs *s)
+{return s->police_vehicles.h ? 0:chars_load(&s->police_vehicles,"policevehicles.jgc");}
 static void npcs_vehicle_collision_sync(Npcs *s)
 {
     NpcVehicleCollision *c=s->vehicle_collision;if(!c || !c->dirty)return;
