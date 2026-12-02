@@ -108,6 +108,54 @@ def check_release_config(config, actual, game_prx=b''):
                 optional_select_overlay=False, crash_reporting=False)
 
 
+def firmware_imports(prx):
+    """Each firmware library a module imports: name -> (attribute, function ids)."""
+    if prx[:4] != b'\x7fELF' or len(prx) < 52:
+        raise ValueError('The game module is not an ELF module')
+    section_table, = struct.unpack_from('<I', prx, 0x20)
+    entry_bytes, count, names_index = struct.unpack_from('<HHH', prx, 0x2e)
+    if entry_bytes < 40 or not count or names_index >= count or section_table + count * entry_bytes > len(prx):
+        raise ValueError('The game module has no section table')
+    sections = [struct.unpack_from('<6I', prx, section_table + i * entry_bytes) for i in range(count)]
+    names = sections[names_index][4]
+
+    def text(offset):
+        return prx[offset:prx.index(b'\0', offset)].decode('ascii', 'replace')
+
+    def read(address, size):
+        for _, kind, flags, start, offset, length in sections:
+            if kind != 8 and flags & 2 and start <= address and address + size <= start + length:
+                return offset + address - start
+        raise ValueError('The game module has an import record outside its sections')
+
+    imports = {}
+    for name, _, _, _, offset, length in sections:
+        if text(names + name) != '.lib.stub':
+            continue
+        end = offset + length
+        while offset < end:
+            library, attribute, shape, ids, _ = struct.unpack_from('<5I', prx, offset)
+            functions = shape >> 16
+            if (shape & 0xff) < 5:
+                raise ValueError('The game module has a malformed import record')
+            imports[text(read(library, 1))] = (attribute >> 16, struct.unpack_from('<%dI' % functions, prx, read(ids, 4 * functions)) if functions else ())
+            offset += (shape & 0xff) * 4
+    return imports
+
+
+def check_save_imports(game_prx):
+    """The game hashes a save's PARAM.SFO through three firmware functions that
+    only psp/src/savedata_imports.S declares, as weak imports. Nothing in the
+    program refers to that record, so a link that drops unreferenced sections
+    drops it without an error; the game then starts and saves as before, but
+    no save gets its PARAM.SFO and the PSP lists it as corrupted data."""
+    attribute, functions = firmware_imports(game_prx).get('sceChnnlsv', (None, ()))
+    if attribute != 0x4009 or set(functions) != {0xE7833020, 0xF21A1FCA, 0xC4C494F8}:
+        raise ValueError('The release game does not import the save-hash service (sceChnnlsv): '
+                         'no save would get its PARAM.SFO')
+    return dict(passed=True, library='sceChnnlsv', weak=True, functions=len(functions))
+
+
 def check_storage(expected, actual):
     missing = sorted(set(expected) - actual.keys())
     wrong = sorted(name for name in expected if name in actual and actual[name][0] not in ('B', 'b'))
@@ -298,6 +346,7 @@ def audit(build, nm, prxgen=None, release=False):
     if release:
         game_prx, _ = pbp_parts((build / 'EBOOT.PBP').read_bytes())
         release_check = check_release_config((build / '.portable-config').read_text(), actual, game_prx)
+        release_check['save_hash_imports'] = check_save_imports(game_prx)
     payload_bytes = check_storage(expected, actual)
     manifest = json.loads(Path(__file__).with_name('source_data_manifest.json').read_text())
     private = {Path(row['path']).name for row in manifest['files']

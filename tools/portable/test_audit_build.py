@@ -6,6 +6,7 @@ import json
 import struct
 from unittest.mock import patch
 from audit_build import symbols, check_storage, check_setup_storage, source_binding, audit_split, digest, pbp_parts, check_release_config
+from audit_build import firmware_imports, check_save_imports
 import bundle
 from build_device_setup import setup_sources, with_artwork
 
@@ -52,6 +53,45 @@ class AssetStorageAudit(unittest.TestCase):
                 check_release_config(flags,{name:('B',0,8192)})
         with self.assertRaisesRegex(ValueError,'test mission'):
             check_release_config(flags, gameplay, b'GRIND_TEST mission=%.15s')
+
+    def module_importing(self, libraries):
+        # The least an import table needs: library names, function ids, one
+        # record per library and the section table that locates them.
+        names = b''.join(name.encode() + b'\0' for name, _, _ in libraries)
+        ids = b''.join(struct.pack('<%dI' % len(functions), *functions) for _, _, functions in libraries)
+        base = 0x1000
+        records, name_at, id_at = b'', base, base + len(names)
+        for name, attribute, functions in libraries:
+            records += struct.pack('<5I', name_at, attribute << 16, len(functions) << 16 | 5, id_at, 0)
+            name_at += len(name) + 1
+            id_at += 4 * len(functions)
+        strings = b'\0.rodata\0.lib.stub\0.shstrtab\0'
+        data = names + ids
+        body = data + records + strings
+        sections = [(0, 0, 0, 0, 0, 0),
+                    (1, 1, 2, base, 52, len(data)),
+                    (9, 1, 2, base + len(data), 52 + len(data), len(records)),
+                    (19, 3, 0, 0, 52 + len(data) + len(records), len(strings))]
+        header = b'\x7fELF' + bytes(12) + struct.pack('<HHIIIIIHHHHHH', 2, 8, 1, 0, 0, 52 + len(body), 0, 52, 0, 0, 40, len(sections), 3)
+        return header + body + b''.join(struct.pack('<10I', *row, 0, 0, 0, 0) for row in sections)
+
+    def test_release_game_must_import_the_save_hash_service(self):
+        save = ('sceChnnlsv', 0x4009, (0xE7833020, 0xF21A1FCA, 0xC4C494F8))
+        other = ('IoFileMgrForUser', 0x4001, (0x109F50BC, 0x810C4BC3))
+        good = self.module_importing([other, save])
+        self.assertEqual(firmware_imports(good), {'IoFileMgrForUser': (0x4001, other[2]), 'sceChnnlsv': (0x4009, save[2])})
+        self.assertEqual(check_save_imports(good), dict(passed=True, library='sceChnnlsv', weak=True, functions=3))
+        # What a link that drops unreferenced sections leaves: every other
+        # library, and no record for the hand-written one.
+        for label, libraries in (('dropped', [other]), ('none', []),
+                                 ('not weak', [other, ('sceChnnlsv', 0x4001, save[2])]),
+                                 ('a function short', [other, ('sceChnnlsv', 0x4009, save[2][:2])]),
+                                 ('another function', [other, ('sceChnnlsv', 0x4009, save[2][:2] + (0xABFDFC8B,))])):
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, 'save-hash service'):
+                check_save_imports(self.module_importing(libraries))
+        for broken in (b'', b'~PSP' + good[4:], good[:60]):
+            with self.subTest(bytes=len(broken)), self.assertRaises(ValueError):
+                check_save_imports(broken)
 
     def test_native_setup_accepts_only_selected_zero_initialized_matching_tables(self):
         game = {'motion': ('B', 0x8000000, 64), 'sound': ('B', 0x8000100, 16)}

@@ -72,9 +72,10 @@ endif
 CFLAGS += -DJGR_DEVICE_SETUP=0 -DJGR_BUNDLED_RUNTIME=$(DEVICE_SETUP)
 CFLAGS += -include src/portable_assets.h -include src/runtime_optimizations.h $(JGR_EXTRA_CFLAGS)
 ifeq ($(RUNTIME_REPORTS),0)
-# The firmware finds module metadata and exports by section, without C references.
+# The firmware finds module metadata, exports and the save-hash import record
+# of src/savedata_imports.S by section, without C references.
 CFLAGS += -ffunction-sections -fdata-sections
-LDFLAGS += -Wl,--gc-sections,--undefined=__library_exports,--undefined=module_info
+LDFLAGS += -Wl,--gc-sections,--undefined=__library_exports,--undefined=module_info,--undefined=jgr_savedata_imports
 endif
 src/savedata_imports.o: src/savedata_imports.S
 	$(CC) $(filter-out -include src/portable_assets.h src/runtime_optimizations.h,$(CFLAGS)) -c $< -o $@

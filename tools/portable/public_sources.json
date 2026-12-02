@@ -974,7 +974,7 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "bbbadf0d94549d0f7afc909012eb0845ae4afbc9814ed946c269fcb81aa2faf4",
+      "sha256": "9c2c4a5c616fbd70ca82ce9e51735bc06b5f3d645f989ac3a96206bcdc11ccc7",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper."
     },
     {
@@ -1074,7 +1074,7 @@
     },
     {
       "path": "psp/src/savedata_imports.S",
-      "sha256": "cf24e88dd2dd56cd0e5ecf387072cdf6b3874c197f6bd61c62c48544947f94b9",
+      "sha256": "85d9e2609090dafea12a4bb5a844b1456a050862684aebd5d7f811860afd964e",
       "review": "Three PSP save-hashing API imports with explicit weak binding; contains only SDK interface identifiers and assembler macro calls."
     },
     {
@@ -1819,7 +1819,7 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "sha256": "60265e44a82e974f1f090f579a4ed57b6256bfde891c502b923d20e6384a46b1",
+      "sha256": "8ca6a06a7b7d30f59e2950feea8450b010f28bfbf5e5f0205f5b7dc86d8fa4c3",
       "review": "Binds game-main and converter PRXs to compiled source, checks required exports and absence of executable-replacement imports, and audits known external data boundaries."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "58062403ec5b0df0a620b1468037122221940c266a72a2dd98cc246d741c072f",
+      "sha256": "77ec2cd17ae06ea14e3c6ca88f146b7eeb496e0c052e4d1638bcfacd3d0fb231",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "c9b9d3cb6783eff396e3df675cdffb2e28c895b8b524138c30ea460792d1b746",
+      "sha256": "a9109c7f517680490f039bd60981592044d0bc086b17bb8ccba49fa7e00447b7",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "sha256": "bc8315cff13bb9a5cd575e682f8708391042c6e48af16afcfa6d5100dc5c0ce4",
+      "sha256": "13ed312547cbc111267cfb2fd0d66e6471be53785995cb6d0d19362a7d23abf5",
       "review": "Tests compiled-data, source, dependency, bundle, and module-substitution audit failures with synthetic objects."
     },
     {

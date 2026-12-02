@@ -994,8 +994,8 @@
     },
     {
       "path": "psp/Makefile",
-      "bytes": 11687,
-      "sha256": "bbbadf0d94549d0f7afc909012eb0845ae4afbc9814ed946c269fcb81aa2faf4"
+      "bytes": 11777,
+      "sha256": "9c2c4a5c616fbd70ca82ce9e51735bc06b5f3d645f989ac3a96206bcdc11ccc7"
     },
     {
       "path": "psp/crash_handler_license.txt",
@@ -3859,8 +3859,8 @@
     },
     {
       "path": "psp/src/savedata_imports.S",
-      "sha256": "cf24e88dd2dd56cd0e5ecf387072cdf6b3874c197f6bd61c62c48544947f94b9",
-      "bytes": 339
+      "sha256": "85d9e2609090dafea12a4bb5a844b1456a050862684aebd5d7f811860afd964e",
+      "bytes": 732
     },
     {
       "path": "psp/src/savings_probe.c",
@@ -7739,8 +7739,8 @@
     },
     {
       "path": "tools/portable/audit_build.py",
-      "bytes": 19788,
-      "sha256": "60265e44a82e974f1f090f579a4ed57b6256bfde891c502b923d20e6384a46b1"
+      "bytes": 22453,
+      "sha256": "8ca6a06a7b7d30f59e2950feea8450b010f28bfbf5e5f0205f5b7dc86d8fa4c3"
     },
     {
       "path": "tools/portable/build_device_setup.py",
@@ -7940,7 +7940,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "58062403ec5b0df0a620b1468037122221940c266a72a2dd98cc246d741c072f"
+      "sha256": "77ec2cd17ae06ea14e3c6ca88f146b7eeb496e0c052e4d1638bcfacd3d0fb231"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8419,8 +8419,8 @@
     },
     {
       "path": "tools/portable/test_audit_build.py",
-      "bytes": 15157,
-      "sha256": "bc8315cff13bb9a5cd575e682f8708391042c6e48af16afcfa6d5100dc5c0ce4"
+      "bytes": 17890,
+      "sha256": "13ed312547cbc111267cfb2fd0d66e6471be53785995cb6d0d19362a7d23abf5"
     },
     {
       "path": "tools/portable/test_baked_light_inputs.py",
