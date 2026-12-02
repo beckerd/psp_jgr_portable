@@ -687,8 +687,13 @@ int jgr_model_compact_view(FILE *source,FILE *output,int mesh_only,const void *i
     if(compact_copy(&bank_source,output,op,size-op))goto done;
     for(unsigned i=0;i<nt;i++){
         if(compact_read(&bank_source,ot+16*i,record,16))goto done;
-        unsigned width=u16(record),height=u16(record+2);uint32_t clut=u32(record+8),pixels=u32(record+12);
-        if(!width || !height || !span(clut,1024,1,size) || !span(pixels,width,height,size) || clut<op || pixels<op || clut>=size || pixels>=size || clut-op>UINT32_MAX-newpix || pixels-op>UINT32_MAX-newpix)goto done;
+        unsigned width=u16(record),height=u16(record+2),layout=u16(record+6);uint32_t clut=u32(record+8),pixels=u32(record+12);
+        if(layout){
+            /* An authored mip chain: its palette lies between the two offsets. */
+            unsigned chain=model_mip_chain_bytes(width,height,layout);
+            if(!chain || !model_mip_palette_valid(layout,clut,pixels) || (pixels&15) || !span(pixels,chain,1,size))goto done;
+        }else if(!width || !height || !span(clut,1024,1,size) || !span(pixels,width,height,size))goto done;
+        if(clut<op || pixels<op || clut>=size || pixels>=size || clut-op>UINT32_MAX-newpix || pixels-op>UINT32_MAX-newpix)goto done;
         w32(record+8,clut-op+newpix);w32(record+12,pixels-op+newpix);memcpy(textures+16*i,record,16);
     }
     if(nt && (fseek(output,(long)ot,SEEK_SET) || fwrite(textures,16,nt,output)!=nt))goto done;

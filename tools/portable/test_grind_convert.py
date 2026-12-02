@@ -48,7 +48,7 @@ int run(const char*gdi,const char*cache,const char*output,int love){JgrDisc*d=0;
   self.assertEqual(self.lib.run(os.fsencode(os.environ['JGR_TEST_GDI']),os.fsencode(os.environ['JGR_TEST_ASSETS']),
                                 os.fsencode(output),1),0)
   payload=output.read_bytes()
-  self.assertEqual(struct.unpack_from('<4sII',payload),(b'LSM1',61,len(payload)))
+  self.assertEqual(struct.unpack_from('<4sII',payload),(b'LSM1',60,len(payload)))
   catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
   row=next(row for row in catalog['files'] if row['path']==output.name)
   self.assertEqual(hashlib.sha256(payload).hexdigest(),row['sha256'])

@@ -12,6 +12,7 @@
 #include "charpose.h"
 #include "pose_sample.h"
 #include "collide.h"
+#include "model_texture_mips.h"
 float player_fsca_sin(int angle)
 {return (float)sin((double)(angle&65535)*(6.283185307179586/65536.0));}
 static float heli_sin(int a){return player_fsca_sin(a);}
@@ -867,27 +868,53 @@ static void missions(char **path)
     assert(r.vehicles==8 && r.parked==8 && r.resting==8 && r.solids==8 && r.quiet>300 && r.walls);
     printf("Benten set 23: 8 Benz parked as solids, %lu level probes over %lu moving car ticks, none for the last %d frames\n",r.probes,r.moving,r.quiet);
 }
-/* 0acc7c gives a Benz on a route the roots of the parked Benz. The port
-   poses the parked bank's two models with the roster model's clip, which
-   takes one skeleton in all three. */
+/* 0acc7c gives a Benz on a route the two roots of the parked Benz (1b63ec,
+   1b63f0) and one picture (list 1b63fc). The roster's Benz and its distant
+   model are those trees, node for node and batch for batch the parked
+   bank's two models, and the picture their textured batches name is
+   prepared with its own lower levels. */
 static void benz_roots(const char *path)
 {
-    unsigned char *data=readfile(path,NULL);const JgcHeader *h=(const JgcHeader *)data;
-    const JgcChar *models=(const JgcChar *)(data+h->off_chars),*driven=bank.chars+benz_model;
-    const JgcBone *bones=(const JgcBone *)(data+h->off_bones);
-    assert(h->n_chars>=4 && !strcmp(models[2].name,"ParkedBenz") && !strcmp(models[3].name,"ParkedBenzFar"));
-    assert(driven->nbones==7 && driven->nmotions==15);
-    for(int k=2;k<4;k++) {
-        assert(models[k].nbones==driven->nbones);
-        for(unsigned b=0;b<driven->nbones;b++) {
-            const JgcBone *p=bank.bones+driven->bone0+b,*q=bones+models[k].bone0+b;
+    unsigned char *data=readfile(path,NULL);const unsigned char *own=bank.base;
+    const JgcHeader *h=(const JgcHeader *)data,*o=bank.h;
+    const JgcChar *parked=(const JgcChar *)(data+h->off_chars),*driven=bank.chars+benz_model;
+    assert(!memcmp(h->magic,"JGC2",4) && !memcmp(o->magic,"JGC2",4));
+    assert(h->n_chars>=4 && !strcmp(parked[2].name,"ParkedBenz") && !strcmp(parked[3].name,"ParkedBenzFar"));
+    /* the bank's own directory names the distant model, as the game reads it */
+    unsigned directory[2],benz_far_model;
+    assert(!memcmp(own+68,"JCL1",4));memcpy(directory,own+72,sizeof directory);
+    assert((unsigned)benz_model<directory[0]);memcpy(&benz_far_model,own+directory[1]+4u*(unsigned)benz_model,4);
+    assert(driven->nbones==7 && driven->nmotions==15 && benz_far_model<o->n_chars && !strcmp(bank.chars[benz_far_model].name,"BenzLow"));
+    unsigned batches=0,vertices=0,levels=0;
+    for(int k=0;k<2;k++) {
+        const JgcChar *a=bank.chars+(k ? benz_far_model:(unsigned)benz_model),*b=parked+2+k;
+        /* the distant model is posed with the detailed model's clips */
+        assert(a->nbones==driven->nbones && a->motion0==driven->motion0 && a->nmotions==driven->nmotions && b->nbones==a->nbones);
+        for(unsigned n=0;n<a->nbones;n++) {
+            const JgcBone *p=(const JgcBone *)(own+o->off_bones)+a->bone0+n,*q=(const JgcBone *)(data+h->off_bones)+b->bone0+n;
             /* a parent is an index into its own bank */
-            int up=p->parent<0 ? -1:p->parent-(int)driven->bone0,other=q->parent<0 ? -1:q->parent-(int)models[k].bone0;
+            int up=p->parent<0 ? -1:p->parent-(int)a->bone0,other=q->parent<0 ? -1:q->parent-(int)b->bone0;
             assert(up==other && p->ev==q->ev && !memcmp(p->pos,q->pos,12) && !memcmp(p->ang,q->ang,12) && !memcmp(p->scl,q->scl,12));
+            assert(p->nbatch==q->nbatch);
+            for(unsigned i=0;i<p->nbatch;i++) {
+                const JgcBatch *x=(const JgcBatch *)(own+o->off_batches)+p->batch0+i,*y=(const JgcBatch *)(data+h->off_batches)+q->batch0+i;
+                assert(x->flags==y->flags && x->n_vert==y->n_vert && x->n_idx==y->n_idx);
+                assert(!memcmp(own+o->off_verts+28u*x->vert_off,data+h->off_verts+28u*y->vert_off,28u*x->n_vert));
+                assert(!memcmp(own+o->off_idx+2u*x->idx_off,data+h->off_idx+2u*y->idx_off,2u*x->n_idx));
+                batches++;vertices+=x->n_vert;
+                if(x->flags&4)continue; /* a batch without a picture */
+                assert(x->tex<o->n_tex);
+                const JgcTex *t=(const JgcTex *)(own+o->off_tex)+x->tex;
+                assert(t->w==128 && t->h==128 && (t->mip_layout&MODEL_MIP_INDEXED));
+                assert(model_mip_chain_bytes(t->w,t->h,t->mip_layout) && model_mip_palette_valid(t->mip_layout,t->off_clut,t->off_pix));
+                levels=t->mip_layout&15u;
+            }
             checked++;
         }
     }
-    printf("Benz: the parked bank's two models have the driven model's %u nodes\n",driven->nbones);
+    assert(levels==7);
+    printf("Benz: the roster's two models are the parked Benz's %u nodes and %u batches (%u vertices); their picture keeps %u lower levels\n",
+           driven->nbones,batches,vertices,levels);
     free(data);
 }
 int main(int argc,char **argv)

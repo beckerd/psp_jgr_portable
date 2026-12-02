@@ -635,7 +635,7 @@
     },
     {
       "path": "psp/src/char_roster.inc",
-      "sha256": "ae74b631e79ac1724761f7d3264f086ab366ea303e89223467874f37f7cf897c",
+      "sha256": "8ea8b2382ea22a7dbe4bcc6b1d07aa788af872eb1e9dca5fc94b3cea52413ee3",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3137,7 +3137,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "ca82795d9ec157ec0945b3086ea5482fec7062da872edba2a85145d15b3097ef",
+      "sha256": "35415c6e2ba1b8be836271028f8391553a95e306bc25dd5bf395f0fde28af852",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3882,7 +3882,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "dc1235b4d05d17f4c921ebd196b812246ddfa54432ab4cca3275d0a32fb86f11",
+      "sha256": "482865b9fa9cc54313cb8c2193d661fd7ddba3f629d692f4d4772edb63596257",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -4122,7 +4122,7 @@
     },
     {
       "path": "psp/src/portable_models.c",
-      "sha256": "0c26c5922bb636a906d740c65b58fc4d817797384ab027675ea2c9e64ae80cc5",
+      "sha256": "34968d8c3345fa0aa0dcd5d7a4f23419cd0355ebbb613beb75b2b52cb15c7c16",
       "kind": "portable_implementation",
       "review": "Bounded mesh/model/animation conversion using source-address/layout metadata and immutable-source key memoization. Reads geometry, keys, textures and matrices from user inputs. Edge ranking uses emitted float32 coordinates for cross-platform tessellation. All 351 JGC model outputs remain byte-identical; city output changes require separate catalog validation."
     },
@@ -4146,7 +4146,7 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "e496554c355880c8b76d4ad662c53f296c0f0431a31d848bb52bdb55a0ea1da1",
+      "sha256": "b9e2ebb54985fcc7ddd06e0fdca0edef064436a1f36a977be6d6fbd69cce2663",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4158,7 +4158,7 @@
     },
     {
       "path": "psp/src/portable_models_pack.c",
-      "sha256": "d22eb50baa1ca73cc1cba4ac9e365196b295315bf21a01c71cc192c839807598",
+      "sha256": "e0de93fef862aeea6b731ce2120d58095f0da6f299fefea927a09928c5d67524",
       "kind": "portable_implementation",
       "review": "Native bounded model-bank packing and content interning; optional cache reuses immutable source extents, while mutable scratch always takes full comparison. No original model, keyframe or texture payload."
     },
@@ -4554,7 +4554,7 @@
     },
     {
       "path": "psp/src/portable_roster_convert.c",
-      "sha256": "f8b9f7de806152dffa4456878a1149af60c54fabadc84558321c7fe2d5fe0dda",
+      "sha256": "ef8c7b2ec79189e56424f92deea2d7df9b7b9f310fa80ae4a040a9bd3b212aa2",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -9482,13 +9482,13 @@
       "path": "psp/src/grind_source_mips.h",
       "kind": "portable_implementation",
       "review": "Validates optional texture-level records by base-palette and pixel hashes, dimensions and lower-level checksum before runtime binding.",
-      "sha256": "4ba8f45798d9206452eaf3e3cbabb53b33208949e3ba82b936fd796d1332f620"
+      "sha256": "13f132a70fde127a86ae75f8c4d7b36f88e614b6643bc844947fce35350c3dc2"
     },
     {
       "path": "psp/src/portable_grind_mips.inc",
       "kind": "portable_implementation",
       "review": "Reads original VQ lower images from the supplied disc, maps them into the verified installed palette and writes a checksummed cache. Contains source selectors and file-format rules.",
-      "sha256": "ea58c5690068e30634f5ee42de76b9e3430ddd4baa20146f8b90880adbde595f"
+      "sha256": "9ddcd63f9f8b59a441b374ded3dc329038deb23508823da159c613bd7fde7a56"
     },
     {
       "path": "psp/src/set_object_render.h",

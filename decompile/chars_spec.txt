@@ -34,7 +34,7 @@ Bomb:afs/ENEMY/009_bombdat.bin:afs/ENEMY/008_bombtxr.bin:586,0,712,180:raw:0x8ca
 Fire:afs/ENEMY/017_firedat.bin:afs/ENEMY/016_firetxr.bin:602,0,712,180:raw:0x8ca00000:0:mot=999:tex=8
 Bike:afs/ENEMY/023_bikedat.bin:afs/ENEMY/022_biketxr.bin:618,0,712,180:raw:0x8ca00000:0:mot=999
 Helicopter:afs/ENEMY/025_heridat.bin:afs/ENEMY/024_heritxr.bin:634,0,712,180:raw:0x8ca00000:4:mot=999:tex=1
-Benz:afs/ENEMY/027_benzdat.bin:afs/ENEMY/026_benztxr.bin:650,0,712,180:raw:0x8ca00000:0:mot=999
+Benz:afs/ENEMY/027_benzdat.bin:afs/ENEMY/026_benztxr.bin:650,0,712,180:raw:0x8ca00000:0:mot=999:tex=1:material=1
 AttackHelicopter:afs/ENEMY/029_bheridat.bin:afs/ENEMY/028_bheritxr.bin:666,0,712,180:raw:0x8ca00000:4:mot=999:tex=1
 Sniper:afs/ENEMY/031_sniperdat.bin:afs/ENEMY/030_snipertxr.bin:682,0,712,180:raw:0x8ca00000:0:mot=999
 Onishima:afs/ENEMY/033_onisimadat.bin:afs/ENEMY/032_onisimatxr.bin:698,0,712,180:raw:0x8ca00000:0:mot=999:tex=0

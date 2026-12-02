@@ -259,6 +259,45 @@ class ModelRecipes(unittest.TestCase):
         size=next(r['bytes'] for r in catalog['files'] if r['path']=='bantam_openings.jgc')
         self.assertLess(output.stat().st_size, size)  # the caller owns this incomplete output stream
 
+    def test_row_mip_selector_keeps_one_texture_file_of_a_job(self):
+        row = 'Example:afs/ENEMY/001_dat.bin:afs/ENEMY/000_txr.bin:0,0,0,0:rawat:1000:1040:1080'
+        flags_at = model_recipes.HEADER.size+608+8*4
+        word = lambda block, at: struct.unpack_from('<I', block, at)[0]
+        patched = lambda block, at, value: block[:at]+struct.pack('<I', value)+block[at+4:]
+        plain = model_recipes.recipe([row+':tex=1'], {'shared-cast': 1})['block']
+        kept = model_recipes.recipe([row+':tex=1:texcap=128:texmips=indexed'], {'shared-cast': 1})['block']
+        self.assertEqual(word(plain, flags_at)&2048, 0)
+        self.assertEqual(word(kept, flags_at), word(plain, flags_at)|2048)
+        self.assertEqual(self.validate(plain), 0)
+        self.assertEqual(self.validate(kept), 0)
+        stage = row+':texbinding=1,8c010000,1,0,0,4'
+        for options, spec in (({}, row+':texmips=direct'), ({}, row+':texmips=1'),
+                              ({'authored-mips': 1}, row+':texmips=indexed'), ({}, stage+':texmips=indexed')):
+            with self.subTest(spec=spec, options=options), self.assertRaises(ValueError):
+                model_recipes.recipe([spec], options)
+        # The installer's own validation refuses the row switch beside the
+        # job's switch, for a stage pack's pictures, and any unknown bit.
+        self.assertNotEqual(self.validate(patched(kept, flags_at, word(kept, flags_at)|4096)), 0)
+        job = model_recipes.recipe([row+':tex=1'], {'authored-mips': 1})['block']
+        self.assertEqual(self.validate(job), 0)
+        self.assertNotEqual(self.validate(patched(job, flags_at, word(job, flags_at)|2048)), 0)
+        pack = model_recipes.recipe([stage])['block']
+        self.assertEqual(self.validate(pack), 0)
+        self.assertNotEqual(self.validate(patched(pack, flags_at, word(pack, flags_at)|2048)), 0)
+
+    def test_route_benz_rows_keep_their_picture_levels(self):
+        # 0acc7c: one mip-mapped picture (the texture file's second) for the
+        # detailed and the distant model; no other cast row takes the switch.
+        jobs = model_recipes.recipes()
+        for name in ('chars.jgc', 'chars_compact.jgc', 'playerlight.bin'):
+            specs = jobs[name]['specs']
+            kept = [i for i, spec in enumerate(specs) if ':texmips=' in spec]
+            self.assertEqual(kept, [36, 71], name)
+            for i, label in ((36, 'Benz'), (71, 'BenzLow')):
+                options = specs[i].split(':')
+                self.assertEqual(options[0], label)
+                self.assertTrue({'tex=1', 'material=1', 'texcap=128', 'texmips=indexed'} <= set(options), specs[i])
+
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_cast_and_lighting_share_geometry_with_exact_output(self):
         plan = self.work/'cast-pair.recipe'

@@ -153,7 +153,7 @@ typedef struct {
     JgrDiscFile source;
     char path[192];
     uint32_t *offsets;
-    unsigned first,count,cap,offset_mode,stage_list,member;
+    unsigned first,count,cap,offset_mode,stage_list,member,row_mips;
 } TextureBank;
 typedef struct PreparedTexture PreparedTexture;
 typedef struct {
@@ -167,6 +167,10 @@ static uint32_t word(const unsigned char *p)
 static unsigned half(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
 static int source_mip_type(unsigned type)
 {return type==2 || type==4 || type==0x11 || type==0x12;}
+/* The job's switch covers every bank. A row's own switch (flag 2048) keeps
+ * the authored chain of its bank alone, as indices where the colours fit. */
+static unsigned bank_mips(const Textures *all,const TextureBank *b)
+{return b->row_mips ? b->row_mips:all->authored_mips;}
 /* These bytes are regenerated from the current open disc. Destination stream
  * offsets are deliberately absent: a hit must relocate its palette/pixels. */
 #define TEXTURE_CACHE_BYTES (512u*1024u)
@@ -429,8 +433,10 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
         model_source_count(usage,row);
         for(unsigned k=0;k<4;k++){uint32_t bits=word(row+592+4*k);float value;memcpy(&value,&bits,4);if(!isfinite(value))goto done;}
         uint32_t p[20];for(unsigned k=0;k<20;k++)p[k]=word(row+PARAM_AT+4*k);
-        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~2047u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
+        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~4095u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
         if(p[12]>3 || p[17]>5 || p[19]>MAX_TEXTURES || (i && p[19]))goto done;
+        /* A row's own mip switch: not beside the job's, not for stage packs. */
+        if((p[8]&2048u) && ((flags&65536u) || p[17]==4))goto done;
         if(!p[12])for(unsigned k=13;k<18;k++)if(p[k])goto done;
         if(p[12] && (p[7]!=UINT32_MAX || !p[0]))goto done;
         if(p[12]){
@@ -671,9 +677,10 @@ static int stage_mapping(Textures *t,unsigned texlist,uint16_t map[512],unsigned
 }
 static int bank(Textures *all,const char *path,unsigned cap,const JgrDiscFile *source,const uint32_t p[20],unsigned *index)
 {
-    if(p[17]==4){if(stage_banks(all,p[14],cap))return -1;*index=0;return 0;}
+    unsigned row_mips=p[8]&2048u ? 3u:0u;
+    if(p[17]==4){if(row_mips || stage_banks(all,p[14],cap))return -1;*index=0;return 0;}
     if(all->stage)return -1;
-    for(unsigned i=0;!all->legacy && i<all->count;i++)if(!strcmp(all->banks[i].path,path)){if(all->banks[i].cap!=cap || all->banks[i].offset_mode!=(p[17]==1))return -1;*index=i;return 0;}
+    for(unsigned i=0;!all->legacy && i<all->count;i++)if(!strcmp(all->banks[i].path,path)){if(all->banks[i].cap!=cap || all->banks[i].offset_mode!=(p[17]==1) || all->banks[i].row_mips!=row_mips)return -1;*index=i;return 0;}
     if(all->count>=MAX_BANKS)return -1;
     TextureBank *b=all->banks+all->count;
     if(jgr_disc_source(all->disc,path,&b->source) || (all->sector_tail && expand_sector_tail(all->disc,path,&b->source)))return -1;
@@ -681,7 +688,7 @@ static int bank(Textures *all,const char *path,unsigned cap,const JgrDiscFile *s
     if(p[17]==1){JgrDiscFile image;if(texture_image(all->disc,source,&b->source,p,&image) || loader_offsets(all->disc,&image,p[13],p[14],p[16],&b->source,&b->offsets,&b->count))return -1;}
     else if(scan_textures(all->disc,&b->source,&b->offsets,&b->count))return -1;
     if(b->count>MAX_TEXTURES-all->total){free(b->offsets);b->offsets=NULL;return -1;}
-    strcpy(b->path,path);b->first=all->total;b->cap=cap;all->total+=b->count;*index=all->count++;return 0;
+    strcpy(b->path,path);b->first=all->total;b->cap=cap;b->row_mips=row_mips;all->total+=b->count;*index=all->count++;return 0;
 }
 static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *record,void *opaque)
 {
@@ -705,7 +712,8 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
-    int authored=all->authored_mips && source_mip_type(key.type);
+    unsigned kept=bank_mips(all,b);
+    int authored=kept && source_mip_type(key.type);
     CachedTexture *cached=authored ? NULL:texture_cache_find(all->disc,&key);
     if(cached){MODEL_STATISTICS(model_statistics.cache_hits++);return texture_cache_write(pixels,record,&key,cached->data,cached->flags);}
     while(jgr_scratch_heap_available()<TEXTURE_CACHE_HEADROOM+size+sw*sh*4 && texture_cache_evict()){}
@@ -719,7 +727,7 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
         record->width=record->height=sw<cap ? sw:cap;
         record->clut=record->pixels=(uint32_t)pos;
         unsigned palette_bytes=0;
-        result=jgr_pvr_model_mips(raw,size,key.format,key.type,sw,record->width,all->authored_mips&2,pixels,&record->mip_layout,&record->flags,&palette_bytes);
+        result=jgr_pvr_model_mips(raw,size,key.format,key.type,sw,record->width,kept&2,pixels,&record->mip_layout,&record->flags,&palette_bytes);
         record->pixels+=palette_bytes;
         goto done;
     }
@@ -783,7 +791,7 @@ static PreparedTexture *prepare_texture_impl(Textures *all,unsigned index)
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
-    if(all->authored_mips && source_mip_type(key.type))return NULL;
+    if(bank_mips(all,b) && source_mip_type(key.type))return NULL;
     if(texture_cache_find(all->disc,&key))return NULL;
     /* Resampler can own source, destination, horizontal intermediate and taps
      * simultaneously. A conservative bound avoids crowding normal allocation. */

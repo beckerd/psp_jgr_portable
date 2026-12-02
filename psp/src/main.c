@@ -1964,23 +1964,6 @@ static void route_solids_load(Level *L)
     if(!routes)return;
     L->route_solids=npc_vehicle_collision_route_load(&L->col,LEVEL_GANG_CAPACITY,NULL);
     if(!L->route_solids){L->campaign_error=3;runtime_log("CAMPAIGN route car collision unavailable\n");}
-    if(npcs_load_police_vehicles(&L->npcs)){L->campaign_error=3;runtime_log("CAMPAIGN route car model unavailable\n");}
-}
-/* 0acc7c / 0acf98: a Benz on a route is drawn from the roots the parked Benz
-   uses (1b63ec detailed, 1b63f0 distant) under the same texture list
-   (1b63fc), body first and blended layers last. The roster's own copy of the
-   model was prepared without that list and without its materials, so the
-   route's clip poses the parked bank's model: same seven nodes. */
-static int route_benz_draw(Chars *vehicles,Chars *roster,int model,int mode,const float *root,int motion,float frame)
-{
-    int shown=mode==1 ? 2:3;
-    if(!vehicles->h || (unsigned)shown>=vehicles->h->n_chars)return 0;
-    const JgcChar *source=roster->chars+model,*target=vehicles->chars+shown;
-    if((unsigned)motion>=source->nmotions || source->nbones!=target->nbones || source->nbones>8)return 0;
-    CharPose pose[8];
-    for(unsigned b=0;b<source->nbones;b++)chars_sample_pose(roster,source,(int)source->motion0+motion,frame,b,pose+b);
-    chars_draw_event_actor(vehicles,shown,root,pose);
-    return 1;
 }
 static void route_solid_place(void *context,int i,float matrix[16])
 {Gang **parked=context;gang_member_matrix(parked[i],parked[i]->m,matrix);}
@@ -7566,12 +7549,13 @@ render_bench_redraw:
                     } else if(g->mode==9 && g->unit_state==1) {
                         chars_draw_one_xf_blend(&chars,ch,root,motion,frame,gang_taban_gait_motion(),frame,
                                                 m->chief.gait,-1,0,0);
-                    } else if(g->mode==3 && g->kind==11) {
-                        /* 07fd8c: solid car first, additive beacon last. */
+                    } else if(g->mode==3 && (g->kind==11 || g->kind==14)) {
+                        /* 07fd8c: solid car first, additive beacon last.
+                           0acc7c / 0acf98: the Benz the same way, from its
+                           roots 1b63ec (detailed) and 1b63f0 (distant) under
+                           the list 1b63fc: the roster's two Benz models,
+                           whose picture keeps its own mip levels. */
                         chars_draw_vehicle(&chars,ch,root,motion,frame);
-                    } else if(g->mode==3 && g->kind==14 &&
-                              route_benz_draw(&L.npcs.police_vehicles,&chars,source_model,item->mode,root,motion,frame)) {
-                        /* drawn from the parked Benz's bank */
                     } else {
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;

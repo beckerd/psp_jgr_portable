@@ -6,7 +6,7 @@ it. The PSP reads the selected geometry, keys and bone-channel tables directly.
 from pathlib import Path
 import struct
 import argparse
-from jgc_lod import lod_models,pack_models
+from jgc_lod import lod_models,pack_models,texture_extent
 ROOT=Path(__file__).resolve().parents[2]
 P=ROOT/'psp'
 MODEL=(4,6,3,2,1,7,10,0,15,8,13,11,12,5,9,14)
@@ -58,9 +58,10 @@ def model_bank(data,ci):
     for nf,at in motions:out.extend(struct.pack('<2I',nf,ca+at))
     out.extend(channels);ko=align(out);out.extend(keys);po=align(out)
     for ti,old in enumerate(texids):
-        w,ht,flags,pad,clut,pix=struct.unpack_from('<4H2I',data,ot+old*16)
-        cl=align(out,64);out.extend(data[clut:clut+1024]);px=align(out,64);out.extend(data[pix:pix+w*ht])
-        struct.pack_into('<4H2I',out,to+ti*16,w,ht,flags,pad,cl,px)
+        w,ht,flags,layout,clut,pix=struct.unpack_from('<4H2I',data,ot+old*16)
+        palette,image=texture_extent(w,ht,layout,clut,pix)
+        cl=align(out,64);out.extend(data[clut:clut+palette]);px=len(out) if layout else align(out,64);out.extend(data[pix:pix+image])
+        struct.pack_into('<4H2I',out,to+ti*16,w,ht,flags,layout,cl,px)
     struct.pack_into('<4s16I',out,0,b'JGC2',1,bn,len(batches)//16,len(verts)//28,len(idx)//2,len(texids),mn,co,bo,ba,vo,io,to,mo,ko,po)
     return bytes(out),source
 
@@ -134,11 +135,12 @@ def pooled_model_bank(bank, motions):
     struct.pack_into('<2I', out, 60, pixels, pixels)
     for i in range(h[5]):
         at = h[12] + i * 16
-        w, ht, _, _, old_clut, old_pixels = struct.unpack_from('<4H2I', bank, at)
+        w, ht, _, layout, old_clut, old_pixels = struct.unpack_from('<4H2I', bank, at)
+        palette_bytes, image_bytes = texture_extent(w, ht, layout, old_clut, old_pixels)
         clut = align(out, 64)
-        out.extend(bank[old_clut:old_clut + 1024])
-        image = align(out, 64)
-        out.extend(bank[old_pixels:old_pixels + w * ht])
+        out.extend(bank[old_clut:old_clut + palette_bytes])
+        image = len(out) if layout else align(out, 64)
+        out.extend(bank[old_pixels:old_pixels + image_bytes])
         struct.pack_into('<2I', out, at + 8, clut, image)
     return out
 

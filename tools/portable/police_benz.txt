@@ -149,15 +149,30 @@ Benz on a route, 2026-12-02
   test per frame.
 
   0acc7c gives the unit the roots and the texture list of the parked Benz
-  (1b63ec detailed, 1b63f0 distant, list 1b63fc). The roster bank's copy of
-  the model (chars.jgc models 36 and 71) is prepared without that list and
-  without source materials: its batches take the first texture of the file
-  and plain flags, so a driving Benz was drawn with the wrong picture.
-  main.c draws a route Benz from policevehicles.jgc instead (models 2 and
-  3, the same seven nodes), posed by the roster model's clip; the bank is
-  loaded for a mission with such a route even when it places no parked
-  vehicle. Correcting the roster recipe would change chars.jgc,
-  chars_compact.jgc and chars_roster.bin and is not done here.
+  (1b63ec detailed, 1b63f0 distant, list 1b63fc). The list holds one
+  picture, the second of ENEMY/026_benztxr.bin: 256 wide, with its own
+  smaller levels. The roster rows of the model (chars_spec.txt; chars.jgc
+  models 36 and 71) used to name no picture and no source materials, so
+  their batches took the file's first picture and plain flags and a driving
+  Benz was drawn wrong. The rows now say tex=1 and material=1, and the
+  recipe compiler adds texcap=128 and texmips=indexed: the picture is
+  prepared from its own 128-wide level down to 1x1, eight levels behind one
+  16-bit palette (the colours of those levels fit 8-bit indices), 22,752
+  bytes where the wrong picture took 5,120. The two roster models are then
+  node for node and batch for batch the parked bank's (patcar_animation.c),
+  and main.c draws a route Benz from them like the patrol car: detailed to
+  depth 300, distant to 700, nothing beyond (gang_view_gate), the GE
+  choosing the level. policevehicles.jgc is again loaded only for a mission
+  that places parked vehicles.
+
+  The row switch (flag 2048 of a model recipe row) keeps the authored
+  levels of that row's texture file alone; a shared cast job cannot take
+  the job's switch. The cast packer, the compact derivative, the roster
+  builder and the game's roster loader take a picture's extent from its
+  layout word. chars.jgc, chars_compact.jgc and chars_roster.bin grow by
+  17,664 bytes each. love_prop_mips.bin loses the page that was bound to
+  the picture the Benz used to take (cast picture 23, in no other model):
+  60 pages.
 
   psp/tests/patcar_animation.c drives both records on the prepared levels:
   all thirteen cars park, come to rest and get their solid, the roof is

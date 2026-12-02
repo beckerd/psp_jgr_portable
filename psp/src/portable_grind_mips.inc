@@ -151,7 +151,6 @@ static const GrindMipSource love_mip_sources[]={
     {"decompile/afs/ENEMY/000_keikantxr.bin","chars_compact.jgc",19,0x10,1,256,256,0x10538fc9u},
     {"decompile/afs/ENEMY/004_inutxr.bin","chars_compact.jgc",20,0x10,1,128,128,0x2b653f82u},
     {"decompile/afs/ENEMY/048_people2txr.bin","chars_compact.jgc",22,0x10,1,64,64,0xd579507bu},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","chars_compact.jgc",23,0x10,2,64,64,0xdca69577u},
     {"decompile/afs/ENEMY/020_patcartxr.bin","chars_compact.jgc",24,0xd90,0,256,256,0x4cc2164du},
     {"decompile/afs/ENEMY/012_paratxr.bin","chars_compact.jgc",25,0x10,1,256,256,0xdbfec581u},
     {"decompile/afs/ENEMY/014_rockettxr.bin","chars_compact.jgc",26,0x10,1,256,256,0x8e8d4adau},

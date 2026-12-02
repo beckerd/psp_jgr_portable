@@ -219,8 +219,17 @@ int chars_load_roster(Chars *c,const char *path,unsigned long long mask)
         }
         for(unsigned j=0;j<m->n_tex;j++) {
             JgcTex *t=c->tex+tex+j;
-            if(t->mip_layout || !t->w || !t->h || t->w>512 || t->h>512 || t->off_clut<m->off_pix || t->off_pix<m->off_pix ||
-               !roster_range(t->off_clut,1024,e->bytes) || !roster_range(t->off_pix,t->w*t->h,e->bytes))goto failed;
+            unsigned palette=1024,image=(unsigned)t->w*t->h;
+            if(!t->w || !t->h || t->w>512 || t->h>512 || t->off_clut<m->off_pix || t->off_pix<m->off_pix)goto failed;
+            if(t->mip_layout) {
+                /* A picture with its authored chain: the palette lies between
+                   the two offsets, one image per level follows it. The
+                   section's texture area lands on a 64-byte boundary, so
+                   the offset inside it decides the GE's 16-byte alignment. */
+                image=model_mip_chain_bytes(t->w,t->h,t->mip_layout);palette=t->off_pix-t->off_clut;
+                if(!image || !model_mip_palette_valid(t->mip_layout,t->off_clut,t->off_pix) || ((t->off_pix-m->off_pix)&15))goto failed;
+            }
+            if(!roster_range(t->off_clut,palette,e->bytes) || !roster_range(t->off_pix,image,e->bytes))goto failed;
             t->off_clut+=pixels-m->off_pix;t->off_pix+=pixels-m->off_pix;
         }
         for(unsigned j=0;j<m->n_motions;j++) {

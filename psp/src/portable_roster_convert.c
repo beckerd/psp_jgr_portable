@@ -6,6 +6,7 @@
 #undef rename
 #include "portable_roster_convert.h"
 #include "portable_scratch.h"
+#include "model_texture_mips.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +83,21 @@ static int input_cache(RosterInput *input,JgrScratchPool *scratch,JgrScratchRecl
  return 0;
 }
 #include "portable_roster_anim.inc"
+/* A single image has a 1024-byte palette and w*h indices. A picture that
+ * keeps its authored mip chain (layout word at +6) has the palette its two
+ * offsets delimit, then one image per level without a gap. */
+static int texture_extent(const unsigned char *record,unsigned size,unsigned *palette,unsigned *image)
+{
+ unsigned w=half(record),height=half(record+2),layout=half(record+6),clut=word(record+8),pixels=word(record+12);
+ if(!w||!height||w>1024||height>1024)return 0;
+ *palette=1024;*image=w*height;
+ if(layout){
+  *image=model_mip_chain_bytes(w,height,layout);
+  if(!*image || !model_mip_palette_valid(layout,clut,pixels) || (pixels&15))return 0;
+  *palette=pixels-clut;
+ }
+ return span(clut,*palette,size) && span(pixels,*image,size);
+}
 static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci,unsigned far,
                 FILE*out,FILE*s[10],unsigned*source_count,const RosterAnimations *animation)
 {
@@ -124,9 +140,9 @@ static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci
  if(write(out,header,far?96:80))goto done;
  for(unsigned i=0;i<5;i++)if(copy(s[i],0,lengths[i],out)||pad(out,16))goto done;
  unsigned pixel=offsets[8];for(unsigned i=0;i<counts[5];i++){
-  if(input_read(input,h[12]+texids[i]*16,batch,16))goto done;
- unsigned w=half(batch),height=half(batch+2),clut=word(batch+8),pixels=word(batch+12);if(!w||!height||w>1024||height>1024||!span(clut,1024,size)||!span(pixels,w*height,size))goto done;
-  pixel=(pixel+63)&~63u;w32(batch+8,pixel);pixel+=1024;w32(batch+12,pixel);pixel+=w*height;if(write(out,batch,16))goto done;
+  unsigned palette,image;
+  if(input_read(input,h[12]+texids[i]*16,batch,16)||!texture_extent(batch,size,&palette,&image))goto done;
+  pixel=(pixel+63)&~63u;w32(batch+8,pixel);pixel+=palette;w32(batch+12,pixel);pixel+=image;if(write(out,batch,16))goto done;
  }
  if(pad(out,16))goto done;
  for(unsigned i=0;i<motions;i++){
@@ -138,7 +154,10 @@ static int pack(RosterInput*input,const unsigned h[16],unsigned size,unsigned ci
   if(write(out,mr,sizeof mr))goto done;
  }
  if(pad(out,16))goto done;
- for(unsigned i=0;i<counts[5];i++){if(input_read(input,h[12]+texids[i]*16,batch,16)||pad(out,64)||input_copy(input,word(batch+8),1024,out)||pad(out,64)||input_copy(input,word(batch+12),half(batch)*half(batch+2),out))goto done;}
+ for(unsigned i=0;i<counts[5];i++){
+  unsigned palette,image;
+  if(input_read(input,h[12]+texids[i]*16,batch,16)||!texture_extent(batch,size,&palette,&image)||pad(out,64)||input_copy(input,word(batch+8),palette,out)||(!half(batch+6) && pad(out,64))||input_copy(input,word(batch+12),image,out))goto done;
+ }
  *source_count=counts[2];result=0;
  done:free(texids);return result;
 }

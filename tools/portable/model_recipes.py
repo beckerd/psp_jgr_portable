@@ -112,7 +112,7 @@ def recipe(specs, options=None):
                 extra[key] = value
             else:
                 positional.append(part)
-        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'texcap', 'collision-tree', 'far-detail'}:
+        if set(extra)-{'mot', 'tex', 'blend', 'cull', 'motionimage', 'lighting', 'alpha', 'material', 'texbinding', 'texcap', 'texmips', 'collision-tree', 'far-detail'}:
             raise ValueError('Unsupported row option; texmap arrays require source reader instructions')
         flags = defaults | (4 if extra.get('material') == '1' else 0)
         if 'far-detail' in extra:
@@ -121,6 +121,12 @@ def recipe(specs, options=None):
         if 'collision-tree' in extra:
             if extra['collision-tree']!='1':raise ValueError('Invalid collision tree selector')
             flags|=512
+        if 'texmips' in extra:
+            # The row's texture file keeps each picture's own smaller levels,
+            # as 8-bit indices where one palette holds every level's colours.
+            if extra['texmips'] != 'indexed' or 'authored-mips' in options:
+                raise ValueError('Invalid row mip selector')
+            flags |= 2048
         if extra.get('alpha') == '1':
             flags |= 16
         if 'alpha' in extra and extra['alpha'] != '1':
@@ -172,6 +178,8 @@ def recipe(specs, options=None):
             binding = [int(fields[0]), *[int(v, 16) for v in fields[1:5]], int(fields[5])]
             if binding[0] not in (1, 2, 3) or binding[5] not in (0, 1, 2, 3, 4, 5) or selector != 0xffffffff:
                 raise ValueError('Invalid original texture binding reader')
+        if flags & 2048 and binding[5] == 4:
+            raise ValueError('A stage pack keeps no row mip chain')
         caps_at = tail_start+len(tails) if overrides and not rows else 0
         caps_count = len(overrides) if caps_at else 0
         if caps_at:
@@ -703,6 +711,11 @@ def source_texture_binding(row, dec):
     raise ValueError('No original texture-pointer extent for '+parts[0])
 
 
+# Cast models whose picture is prepared with its own mip levels from a
+# 128-wide base: the Benz (0acc7c binds one mip-mapped picture, list 1b63fc).
+AUTHORED_MIP_SOURCES = ('027_benzdat.bin',)
+
+
 def shared_specs(tree):
     """Resolve generic raw root discovery into bounded original source extents."""
     dec=Path(tree)/'decompile';rows=[]
@@ -741,7 +754,8 @@ def shared_specs(tree):
                     if count>=512 or not(pos==0 or isp(pos)) or not(ang==0 or isp(ang,2)) or not(scale==0 or isp(scale)):good=False;break
                 if good:motions.append(base+at)
             parts=parts[:4]+['rawat',f'{base:x}',f'{root:x}',','.join(f'{m:x}' for m in motions) or '0']+parts[7:]
-        if any(parts[1].endswith(n) for n in ('017_firedat.bin','025_heridat.bin','029_bheridat.bin','037_denkidat.bin','021_patcardat.bin')):parts+=['texcap=128']
+        if any(parts[1].endswith(n) for n in ('017_firedat.bin','025_heridat.bin','029_bheridat.bin','037_denkidat.bin','021_patcardat.bin')+AUTHORED_MIP_SOURCES):parts+=['texcap=128']
+        if parts[1].endswith(AUTHORED_MIP_SOURCES):parts+=['texmips=indexed']
         rows.append(source_texture_binding(':'.join(parts),dec.resolve()))
     sys.path.insert(0,str(dec/'tools'))
     try:
@@ -764,7 +778,8 @@ def shared_specs(tree):
                 tl=ew(slot);mapping=[offsets.index(ew(tl+8+i*4)-0x8ca00000) for i in range(ew(tl+4))]
                 extra=[p for p in extra if not p.startswith(('tex=','texmap=','texbinding='))]
                 extra+=['texmap='+','.join(map(str,mapping))]
-            if ci in mod.SMALL_TEXTURE_MODELS:extra+=['texcap=128']
+            if ci in mod.SMALL_TEXTURE_MODELS or fields[1].endswith(AUTHORED_MIP_SOURCES):extra+=['texcap=128']
+            if fields[1].endswith(AUTHORED_MIP_SOURCES):extra+=['texmips=indexed']
             row=':'.join([fields[0]+'Low',*fields[1:4],'rawat','8ca00000',f'{root:x}','0',*extra])
             rows.append(source_texture_binding(row,dec.resolve()))
     finally:sys.path.pop(0)

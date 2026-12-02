@@ -335,6 +335,8 @@ schemas describing how to read the user's supported disc. Meshes, textures,
 audio, captured routes and decoded asset lookup payloads are generated locally.
 For example, `chars_spec.txt` uses `texbinding=` to read texture mappings
 from source data, or scalar `tex=` selectors, rather than decoded map arrays.
+A row's `texmips=indexed` keeps the smaller levels the disc stores with that
+row's pictures (the route Benz) instead of one reduced image.
 
 The default `native-v1` profile generates routes using the native player,
 collision and animation implementations. Its identity also fingerprints the

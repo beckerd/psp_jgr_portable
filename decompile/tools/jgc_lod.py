@@ -34,10 +34,25 @@ def lod_models(data):
     return result
 
 
+def texture_extent(w, ht, layout, clut, pix):
+    """Palette and image bytes of a texture record. A zero layout word is one
+    8-bit image under a 1024-byte palette. Otherwise the picture keeps its
+    own mip levels (psp/src/model_texture_mips.h): the palette lies between
+    the two offsets and one image per level follows it without padding."""
+    if not layout:
+        return 1024, w * ht
+    size = 0
+    for level in range((layout & 15) + 1):
+        side = w >> level
+        size += max(side, 16) * max(side, 8) if layout & 0x40 else max(side, 8) ** 2 * 2
+    return pix - clut, size
+
+
 def texture(data, index):
     h = header(data)
-    w, ht, flags, pad, clut, pix = struct.unpack_from('<4H2I', data, h[12] + index * 16)
-    return (w, ht, flags, pad, data[clut:clut + 1024], data[pix:pix + w * ht])
+    w, ht, flags, layout, clut, pix = struct.unpack_from('<4H2I', data, h[12] + index * 16)
+    palette, image = texture_extent(w, ht, layout, clut, pix)
+    return (w, ht, flags, layout, data[clut:clut + palette], data[pix:pix + image])
 
 
 def pack_models(refs, directory=None, seed_textures=None):
@@ -117,9 +132,9 @@ def pack_models(refs, directory=None, seed_textures=None):
     om = align(out); channel_start = om + len(motions) * 8
     for frames, at in motions: out.extend(struct.pack('<2I', frames, channel_start + at))
     out.extend(channels); ok = align(out); out.extend(keys); op = align(out)
-    for ti, (w, ht, flags, pad, clut, pix) in enumerate(textures):
-        co = align(out, 64); out.extend(clut); po = align(out, 64); out.extend(pix)
-        struct.pack_into('<4H2I', out, ot + ti * 16, w, ht, flags, pad, co, po)
+    for ti, (w, ht, flags, layout, clut, pix) in enumerate(textures):
+        co = align(out, 64); out.extend(clut); po = len(out) if layout else align(out, 64); out.extend(pix)
+        struct.pack_into('<4H2I', out, ot + ti * 16, w, ht, flags, layout, co, po)
     struct.pack_into('<4s16I', out, 0, b'JGC2', len(characters), len(bones) // 48,
                      len(batches) // 16, len(verts) // 28, len(indices) // 2,
                      len(textures), len(motions), oc, ob, ba, ov, oi, ot, om, ok, op)

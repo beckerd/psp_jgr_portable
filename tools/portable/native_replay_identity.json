@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "42978bdd",
+  "baseline_manifest_crc32": "8ea890de",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "8ca605b2631877dea834a85688cca0b4fb19124056d9b5377b72acc88c7c5341",
+  "generator_sha256": "86d58dd505a560680bc5c89d55f8e656c16bb62c64b845341d428c8fa311abb1",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -457,7 +457,7 @@
     "psp/src/grind_city_address.h": "4b894c5b26613cafd65ca8351f2fc545217b8e7378a54b3c0ca582a78be994e0",
     "psp/src/grind_light_centers.h": "780443a0e11cd4d6af95329d4e86ccb86c3bbf7f9ea144c017249af0c6d613db",
     "psp/src/grind_signs_format.h": "aa9134f10905140fcb46144b0938ec1a26d4f7e81284d61dfdf5d6e791a073a0",
-    "psp/src/grind_source_mips.h": "4ba8f45798d9206452eaf3e3cbabb53b33208949e3ba82b936fd796d1332f620",
+    "psp/src/grind_source_mips.h": "13f132a70fde127a86ae75f8c4d7b36f88e614b6643bc844947fce35350c3dc2",
     "psp/src/hang.h": "e345ec8e5dfabc906ec63806e590548c42246c8af618245ff3c3abb91a5247a3",
     "psp/src/hud_text.h": "038e290a28b4ded4e89ef6b5d9f9f452a4708047288e68aafc597b275c4d77c7",
     "psp/src/indexed_art_mips.h": "d6e6acab5a25d93aa65d72395904e8433e9efa68af53fa1c93ed06edbbb9d7cf",
@@ -508,7 +508,7 @@
     "psp/src/portable_grind_city.inc": "c0fdd3bef3b57e5969507b38f0571d94b07e7efe88ee47a68de45d6e85390699",
     "psp/src/portable_grind_convert.c": "f7e79b90bd890a0182f7605a700c6964e50ed39ffa91310347a501785ad8ef29",
     "psp/src/portable_grind_convert.h": "c42794a949c4c8e691014bfa808fba26877874b9c1b7e94f5c2d0e3dd887f0a0",
-    "psp/src/portable_grind_mips.inc": "ea58c5690068e30634f5ee42de76b9e3430ddd4baa20146f8b90880adbde595f",
+    "psp/src/portable_grind_mips.inc": "9ddcd63f9f8b59a441b374ded3dc329038deb23508823da159c613bd7fde7a56",
     "psp/src/portable_grind_window.h": "9e00653a8654a9c9b7b69872787903b2c432095019331925881b1fa1fa8602ca",
     "psp/src/portable_hardware.c": "b60b96227cd6cbef3f71caf105495ea677c78d3b71b264ccc390f6cb9077efe4",
     "psp/src/portable_hardware.h": "a7da881bfc5afa1160166f3aa9486247590cd27525135af6ad235b607855b2c4",
@@ -530,13 +530,13 @@
     "psp/src/portable_mission_cast.h": "8b97ac76912b5bfbc9a7b24beedac0f953d9dc4a32de133e9860d811c951b719",
     "psp/src/portable_mission_convert.c": "2137e3d5be0b5e6c9b4678e895c1a45e3f35c9265c55b164723a77992e7c4cc5",
     "psp/src/portable_mission_convert.h": "33ca465e848779239f4ddbafbfbc4747668d8eac4f386f3e6f3e8c727cb8da42",
-    "psp/src/portable_models.c": "0c26c5922bb636a906d740c65b58fc4d817797384ab027675ea2c9e64ae80cc5",
+    "psp/src/portable_models.c": "34968d8c3345fa0aa0dcd5d7a4f23419cd0355ebbb613beb75b2b52cb15c7c16",
     "psp/src/portable_models.h": "c6c58578a64bfb09f270b551422048f42bcd0c13f4a97e30bd79f2a4db99b15a",
     "psp/src/portable_models_colors.c": "83ab5ddb085d2615e2c6f19f3415779fc8a6b0e990bd3b882a75af2dba30318f",
     "psp/src/portable_models_colors.h": "5c406228d3d5a9884f721d603c72a456e98183c3ac3d32c960f495b72f87e9bc",
-    "psp/src/portable_models_jobs.c": "e496554c355880c8b76d4ad662c53f296c0f0431a31d848bb52bdb55a0ea1da1",
+    "psp/src/portable_models_jobs.c": "b9e2ebb54985fcc7ddd06e0fdca0edef064436a1f36a977be6d6fbd69cce2663",
     "psp/src/portable_models_jobs.h": "737dc6f2d346108d8264f3faed3c4b2ca889c3fdbb7ab7a93b8842cb9b43f7bf",
-    "psp/src/portable_models_pack.c": "d22eb50baa1ca73cc1cba4ac9e365196b295315bf21a01c71cc192c839807598",
+    "psp/src/portable_models_pack.c": "e0de93fef862aeea6b731ce2120d58095f0da6f299fefea927a09928c5d67524",
     "psp/src/portable_models_pack.h": "7e70e902a2d5bb71ac85ec6fe9685245abdd4a74be8d5784f3718c9825eb61c2",
     "psp/src/portable_native_bank.c": "8bb087b0cc95d7f5e698c5820b69eb4111b873b0c381297da5b0105636fdf166",
     "psp/src/portable_native_body.h": "e106e389e27b5d0626f0d13a21a6cc6455be0d76df1e34e6a00b46d56da56fb7",
@@ -602,7 +602,7 @@
     "psp/src/portable_resources.c": "b83be00768f5316df1ac396c252e8cb1c93db6425bd9d15e6bc5df481a13867c",
     "psp/src/portable_resources.h": "bc240907cdeb4065351a35a47bc8904fdd5349bf04195493f1c360378277a0ed",
     "psp/src/portable_roster_anim.inc": "b9e284b13207a72a3d2be1fc824b04efc1e8cd50a89bc364c80d760e337c8be7",
-    "psp/src/portable_roster_convert.c": "f8b9f7de806152dffa4456878a1149af60c54fabadc84558321c7fe2d5fe0dda",
+    "psp/src/portable_roster_convert.c": "ef8c7b2ec79189e56424f92deea2d7df9b7b9f310fa80ae4a040a9bd3b212aa2",
     "psp/src/portable_roster_convert.h": "f404dace1ff533d127422de82c2146eb857498ec48f49d7e0a69908392cd7e1d",
     "psp/src/portable_scene_convert.c": "ad95204a982d9c60984ff6585660d4beca539b52abe62620095b9e78ece22c11",
     "psp/src/portable_scene_convert.h": "a2485f18b8e2bbcfc63e8ab78a2f5afb293ccad3587a8656dfd0637b14989885",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "59836619395c1c198d3efbf8ee791812b91d5306eae5c813a5d45ef26e12a1c6",
+    "receipt_sha256": "f4d48244708d7381b0539e9a56dcbc4f09e41ca0279194698f2dc709779f62c7",
     "target": "psp"
   }
 }

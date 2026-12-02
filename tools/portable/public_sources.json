@@ -24,7 +24,7 @@
     },
     {
       "path": "decompile/chars_spec.txt",
-      "sha256": "9e57d2fe064a8be87fdb6cdd0ba7ad5dbe665610747745087405c2e9272ac781",
+      "sha256": "9ba3a06cae569f544e925e643874228ad6aef654659cf60293c87f186f382d17",
       "review": "Character conversion selectors: source filenames, object and motion locations, texture-binding readers, and preview placement."
     },
     {
@@ -134,7 +134,7 @@
     },
     {
       "path": "decompile/tools/character_roster.py",
-      "sha256": "de25c5f94229d86ee6961de78ca9d7f745604e46a8052a9f0305a6ffe6fe5e2b",
+      "sha256": "93fa65cd89380032264a4e0384b51714e93abd541f1e0e34b4f4ff1dbe20d987",
       "review": "Builds indexed mission-cast archives from JGC models and player-lighting vertex spans."
     },
     {
@@ -434,7 +434,7 @@
     },
     {
       "path": "decompile/tools/jgc_lod.py",
-      "sha256": "317d1a0a65753c3ef8c0af84e6bd7801087f67d5d588279a976a0d6f7c5b2c91",
+      "sha256": "353191a7a4b8d3fd03b626c42bc4a1fd6c76a5d3100943436bfb835f8b3c915a",
       "review": "Builds the optional JCL1 level-of-detail directory within JGC banks."
     },
     {
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "1804c9000dff5a276aa1383dcf5fd282d7159db5206bbc2f7bf4209a21d3e448",
+      "sha256": "fbce0925cd1e5d148cdece1cb1785a3358a2c2d5769904e16ed2f2185eb7e7e2",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1794,7 +1794,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "4d23cfef16fc996d539fe634d35e33226b89df7442a99623f3d499c9c82842df",
+      "sha256": "553b20c220c06b533b457c7e490e9334c0fae3e0e112971666be16c6ab9f8f16",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -1809,7 +1809,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "4d3c7d2063275bea225c11dff1d350ad5642b14f7be6e1babbcc4de910d4b784",
+      "sha256": "f03d6d67c00bbe84890d31ba25b4f1e23e9f75347378b54ff6d223bc0c869c24",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1999,7 +1999,7 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "4a1fe973832d283ef1e9afea90e8a20d7a09a14cc5ef8efeefdf0d33f7cddb24",
+      "sha256": "7a0c2b74adb32f82895ab910b59fec1a000b12b11f0ae7be8e36214635a8a683",
       "review": "Model conversion jobs with source readers, parser options, and preview placement."
     },
     {
@@ -2009,7 +2009,7 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "aeb4474b49d23e3a7848b6e1bfbe744498c5c47012ce0b2a1ea31462a7d32048",
+      "sha256": "1bad5682e25e3297b5cfdb5855f69d5f138da3c6fa8bf0b25af2737b1dc183d9",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "5d722973cda295c6913ec5c6f43649a8ce7269ea30c294e6f65915b5b4d99eaa",
+      "sha256": "da6d9c419b1f1cbe7b63ca848c90f9c9efd56f15b2ce13d88d075caa342d6d21",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2100,7 +2100,7 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "sha256": "984daebfe65ccbbeff49f31ba27e73d5c8487b2d4ae42d4056b1854fd9d600a8"
+      "sha256": "161dcecc35449c9b78394a1c91c6d1364e81de90805a30629a8fa301df0d2549"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "45f26e9d5b0cc4ac5e596ed4eb0c6e3be326a3d353261c258c317277a948647c",
+      "sha256": "2d99c3968e1cd4d34d0595725bb26a9c8ae9f1d29b5ac6beb378841bef60527f",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "da59395e08a123fcb5cad0a681873db1edc52c211574c7e7e9a3fd8f6746cd05",
+      "sha256": "3f6d0ee57d864c78d3be623a4e4afe73012140ba677a796cf0f3b0a507af06b7",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2584,7 +2584,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "6048ada563d355833ec12a7f1588ed3989d236e9385c2403053327f2b7e2ddab",
+      "sha256": "83cade78da66815f4c6250204a24d47003e39b14496e3c2c4cc9dabf7694b90f",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2679,7 +2679,7 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "0d9d1885fb8e2618bd7e2f05c0e3f3165cfa60373d638dec442a1d821ccb267c",
+      "sha256": "9e43e99dcc7b86671fe692c6328b75339b9f7c0c13e0536edf75ec432cfd723c",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
     },
     {
@@ -3379,7 +3379,7 @@
     },
     {
       "path": "psp/tests/patcar_animation.c",
-      "sha256": "71620b7f655990b149c640ad470505a48e50d29edeb234c406a386e60dbaac10",
+      "sha256": "de4478b6854e8e055121f25b170b734d8059d23b299cb0542f441eeeb1cc403e",
       "review": "Host regression or reference implementation for patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3734,7 +3734,7 @@
     },
     {
       "path": "psp/tests/test_patcar_animation.py",
-      "sha256": "9a5825dbdc151cd1ee65043ecce35fd7bc2c2c8b9254626bbff6524deae68fb7",
+      "sha256": "6c10bbc20641e85f5dceb581f09e4355d4c0b9d09951678ddf16e9c23b87acfa",
       "review": "Host regression or reference implementation for test patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

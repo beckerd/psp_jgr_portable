@@ -61,7 +61,8 @@ class PatcarAnimation(unittest.TestCase):
                 self.assertIn('Shibuya set 2: 9 Bikes in 3 groups', ran.stdout)
                 self.assertIn('Shibuya set 4: 5 Benz parked as solids', ran.stdout)
                 self.assertIn('Benten set 23: 8 Benz parked as solids', ran.stdout)
-                self.assertIn("Benz: the parked bank's two models have the driven model's 7 nodes", ran.stdout)
+                self.assertIn("Benz: the roster's two models are the parked Benz's 7 nodes and 12 batches (911 vertices); "
+                              'their picture keeps 7 lower levels', ran.stdout)
             print(ran.stdout, end='')
 
 

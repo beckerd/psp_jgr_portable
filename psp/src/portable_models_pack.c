@@ -3,6 +3,7 @@
  * from the model bank just converted from the user's disc. */
 #include "portable_models_pack.h"
 #include "portable_crc32.h"
+#include "model_texture_mips.h"
 #include <stdint.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -75,10 +76,21 @@ static int intern(Store *s,ReadSource *input,unsigned at,unsigned bytes,unsigned
  if(!result && entry)*entry=(SourceEntry){at,bytes,alignment,*out};
  return result;
 }
+/* A single image has a 1024-byte palette and w*h indices. A picture that
+ * keeps its authored mip chain (the layout word, here pad) has the palette
+ * its two offsets delimit, then one image per level without a gap. */
+static unsigned texture_palette(const Texture *t){return t->pad ? t->pixels-t->clut:1024;}
+static unsigned texture_image(const Texture *t){return t->pad ? model_mip_chain_bytes(t->w,t->h,t->pad):t->w*t->h;}
+static int texture_valid(const Texture *t,unsigned size)
+{
+ if(!t->w||!t->h||t->w>1024||t->h>1024)return 0;
+ if(t->pad && (!model_mip_chain_bytes(t->w,t->h,t->pad) || !model_mip_palette_valid(t->pad,t->clut,t->pixels) || (t->pixels&15)))return 0;
+ return span(t->clut,texture_palette(t),size) && span(t->pixels,texture_image(t),size);
+}
 static int texture_equal(ReadSource *f,const Texture *a,const Texture *b)
 {
- if(a->w!=b->w || a->h!=b->h || a->flags!=b->flags || a->pad!=b->pad || a->hash!=b->hash)return 0;
- int same=equal(f,a->clut,f,b->clut,1024);if(same!=1)return same;return equal(f,a->pixels,f,b->pixels,a->w*a->h);
+ if(a->w!=b->w || a->h!=b->h || a->flags!=b->flags || a->pad!=b->pad || a->hash!=b->hash || texture_palette(a)!=texture_palette(b))return 0;
+ int same=equal(f,a->clut,f,b->clut,texture_palette(a));if(same!=1)return same;return equal(f,a->pixels,f,b->pixels,texture_image(a));
 }
 int jgr_models_pack_cast(FILE *input,FILE *output,FILE *scratch[10])
 {return jgr_models_pack_cast_view(input,output,scratch,NULL,0);}
@@ -122,8 +134,8 @@ int jgr_models_pack_cast_view(FILE *input,FILE *output,FILE *scratch[10],const v
   if(read_at(&bank_input,h[12]+i*16,batch,16))goto done;
   Texture *t=textures+i;
   t->w=half(batch);t->h=half(batch+2);t->flags=half(batch+4);t->pad=half(batch+6);t->clut=word(batch+8);t->pixels=word(batch+12);
-  if(!t->w||!t->h||t->w>1024||t->h>1024||!span(t->clut,1024,size)||!span(t->pixels,t->w*t->h,size))goto done;
-  uint64_t a,b;if(hash_span(&bank_input,t->clut,1024,&a)||hash_span(&bank_input,t->pixels,t->w*t->h,&b))goto done;t->hash=a^b;
+  if(!texture_valid(t,size))goto done;
+  uint64_t a,b;if(hash_span(&bank_input,t->clut,texture_palette(t),&a)||hash_span(&bank_input,t->pixels,texture_image(t),&b))goto done;t->hash=a^b;
   unsigned j;for(j=0;j<ntextures;j++){int same=texture_equal(&bank_input,t,textures+unique[j]);if(same<0)goto done;if(same)break;}
   if(j==ntextures)unique[ntextures++]=i;
   texture_ids[i]=j;
@@ -199,13 +211,13 @@ int jgr_models_pack_cast_view(FILE *input,FILE *output,FILE *scratch[10],const v
  for(unsigned i=0;i<5;i++)if(copy(&work[i],0,lengths[i],output)||pad(output,16))goto done;
  unsigned pixel_at=offsets[8];
  for(unsigned i=0;i<44;i++){
-  Texture *t=textures+order[i];pixel_at=(pixel_at+63)&~63u;w16(batch,t->w);w16(batch+2,t->h);w16(batch+4,t->flags);w16(batch+6,t->pad);w32(batch+8,pixel_at);pixel_at+=1024;w32(batch+12,pixel_at);pixel_at+=t->w*t->h;
+  Texture *t=textures+order[i];pixel_at=(pixel_at+63)&~63u;w16(batch,t->w);w16(batch+2,t->h);w16(batch+4,t->flags);w16(batch+6,t->pad);w32(batch+8,pixel_at);pixel_at+=texture_palette(t);w32(batch+12,pixel_at);pixel_at+=texture_image(t);
   if(write(output,batch,16))goto done;
  }
  if(pad(output,16))goto done;
  for(unsigned i=0;i<nmotions;i++){if(read_at(&work[6],i*8,mr,8))goto done;w32(mr+4,word(mr+4)+offsets[6]+nmotions*8);if(write(output,mr,8))goto done;}
  if(copy(&channels.contents,0,channels.bytes,output)||pad(output,16)||copy(&keys.contents,0,keys.bytes,output)||pad(output,16))goto done;
- for(unsigned i=0;i<44;i++){Texture *t=textures+order[i];if(pad(output,64)||copy(&bank_input,t->clut,1024,output)||pad(output,64)||copy(&bank_input,t->pixels,t->w*t->h,output))goto done;}
+ for(unsigned i=0;i<44;i++){Texture *t=textures+order[i];if(pad(output,64)||copy(&bank_input,t->clut,texture_palette(t),output)||(!t->pad && pad(output,64))||copy(&bank_input,t->pixels,texture_image(t),output))goto done;}
  result=0;
 done:free(snapshot);free(channel_table);free(textures);free(texture_ids);free(unique);free(keys.hash);free(keys.entries);free(keys.source_cache);free(channels.hash);free(channels.entries);return result;
 }
