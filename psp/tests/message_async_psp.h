@@ -1,5 +1,6 @@
-/* Real host threads/semaphores for the production radio worker. Other audio
-   tests retain their simpler PSP stubs; this header is private to this test. */
+/* Real host threads/semaphores for the production radio worker and the movie
+   voice reader. Other audio tests retain their simpler PSP stubs; this header
+   is private to those two tests. */
 #ifndef JGR_MESSAGE_ASYNC_PSP_TEST_H
 #define JGR_MESSAGE_ASYNC_PSP_TEST_H
 #define JGR_AUDIO_TEST_PSPKERNEL_H
@@ -18,6 +19,10 @@
 #define sceIoClose close
 typedef int SceUID;
 typedef unsigned SceSize;
+/* The one reader thread the test's driver expects. */
+#ifndef TEST_AUDIO_READER_NAME
+#define TEST_AUDIO_READER_NAME "radio_reader"
+#endif
 static _Thread_local int test_scene_held,test_radio_thread;
 static int test_thread_failure;
 typedef struct {pthread_mutex_t mutex;pthread_cond_t condition;int count,max,scene,alive;} TestAudioSema;
@@ -59,7 +64,7 @@ static void *test_audio_run(void *unused)
 {(void)unused;test_radio_thread=1;test_audio_entry(0,NULL);return NULL;}
 static int sceKernelCreateThread(const char *name,int (*entry)(SceSize,void *),int priority,unsigned stack,unsigned attr,void *option)
 {
-    assert(!strcmp(name,"radio_reader") && priority==0x1c && stack==8192);(void)attr;(void)option;
+    assert(!strcmp(name,TEST_AUDIO_READER_NAME) && priority==0x1c && stack==8192);(void)attr;(void)option;
     if(test_thread_failure)return -1;assert(!test_thread_created);test_thread_created=1;test_audio_entry=entry;return 100;
 }
 static int sceKernelStartThread(int id,unsigned size,void *args)

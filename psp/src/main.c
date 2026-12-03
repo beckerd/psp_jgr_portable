@@ -3935,7 +3935,15 @@ int main(int argc,char **argv)
             !title_mode && !autopilot && !L.demo_on && !L.play.active && !L.pause.active &&
             !L.ms.phase && !L.failure.active && !L.result.active && !L.campaign_error &&
             !sceneplay_blocks_gameplay(&L.scene);
-        dt = gfx_gameplay_elapsed(&L.gameplay_clock,live_gameplay,dt);
+        /* A movie (state 15) and a talking scene step the same 30 Hz tasks
+           behind the same pacer, so they count completed refreshes as well.
+           The system clock is sampled after the time the frame took to
+           draw; fed to a 30 Hz step it repeats one frame and doubles the
+           next for as long as the samples straddle a tick boundary. */
+        int paced_playback = vsync && !freeze && !autopilot &&
+            (state==15 || (state==1 && L.loaded && gamemode && !title_mode && !L.pause.active &&
+                           !L.campaign_error && sceneplay_blocks_gameplay(&L.scene)));
+        dt = gfx_gameplay_elapsed(&L.gameplay_clock,live_gameplay || paced_playback,dt);
 #if JGR_RENDER_ISOLATION
         /* A transition can bypass the gameplay capture safe point entirely.
            Restore drawing before menus/another level use this GU context. */

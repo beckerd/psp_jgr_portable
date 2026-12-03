@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "63b9272c141e6ab96271659957b9549965ea98ca11bf98567b05cffa48c56f87",
+    "receipt_sha256": "894b22c1f2f0ce6cd8b847addf2c7d16eab477e8238485375bbdc85438d364bc",
     "target": "psp"
   }
 }

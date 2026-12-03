@@ -984,12 +984,12 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "8c35da037725ab2db09486578c65889d371d50f579c85c8e41cefa5100ffd5f7",
+      "sha256": "1872cff06fc95a9f3e6a23fa0467171d096254039dcd0ecf29eab18ede7b4e9c",
       "review": "Runtime audio mixing and streaming code. Diagnostic builds measure music peaks and count nonzero frames."
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "25088ca36d04e63ed6f3930eda22b7964976481401cd312e519cdf9012a36f04",
+      "sha256": "961e99d30cec5b9661d052c13bb79d0254c2eee0af8bdefa9dbcd6452b1ec078",
       "review": "Runtime audio controls, serialized loading-thread ownership and playback statistics. Release builds track music frames and underruns."
     },
     {
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "cecdf778a4d7fb1b63a37e6be9086581d2404540ba21ea0091c02d73908e9660",
+      "sha256": "70287e6206ade94779bb6b8b3727286300aa1dde9204293ce28861f04d33128c",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1279,7 +1279,7 @@
     },
     {
       "path": "psp/tests/message_async_psp.h",
-      "sha256": "d45496dbb3cc34dbbdeed764c7eed11559524ae5b611bb7f7bd5277f62484f7f",
+      "sha256": "a4dbd1e1adc342507fd4c2960d8d1e266cde2295cd550bffdcf64c04a6106c2d",
       "review": "PSP threading and I/O shims for the host asynchronous-message tests."
     },
     {
@@ -1301,6 +1301,11 @@
       "path": "psp/tests/model_texture_wrap.c",
       "sha256": "9440b14e311e7cd8bbf270c183e4b24c6dda17b0b236fdaf2dddfe204b296a12",
       "review": "Host regression checking sampler axes selected on locally prepared character and traffic models."
+    },
+    {
+      "path": "psp/tests/movie_voice_async.c",
+      "sha256": "2a177184a801fb8b9a08ba0f6902b4858400f6cc74afad2ec15ec30ef232a25e",
+      "review": "Movie voice reader on host threads: request, start, cancel, replace, failure, resume and shutdown on the production audio source, with synthetic ADX files."
     },
     {
       "path": "psp/tests/opening_reactive.c",
@@ -1621,6 +1626,11 @@
       "path": "psp/tests/test_mission_enemy_preload.py",
       "sha256": "997fa05142e0ea6dad2b1e0a322687e18ce23d630d7b23b6f5662b24869b9631",
       "review": "Builds and runs bounded mission event and group-selection tests."
+    },
+    {
+      "path": "psp/tests/test_movie_voice_async.py",
+      "sha256": "0701c87e575b7f611c9a7e2270266c78f767a4b17d0c5ebbe7b59b3fcae91a1d",
+      "review": "Movie voice reader on host threads: request, start, cancel, replace, failure, resume and shutdown on the production audio source, with synthetic ADX files."
     },
     {
       "path": "psp/tests/test_parked_shadows.py",
@@ -2034,7 +2044,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "7e615bf82c8b98ff120f47b1f8731eecc136dbd20e63f4b174e8d2e61d41a845",
+      "sha256": "9a0587b50e81f33c2fd66b1356f00dad61b0bff2a0e3b6869e457f9cd9dd8b42",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2129,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "3030c9749ac81573e06f0d200839c429fc257a93d2fea44979de38b86cf52f26",
+      "sha256": "468f786c319459e050d7091bcc6b1f31fb0242dea5d3cf2998c7db7527550ac9",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2404,7 +2414,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "e07f30e859dba37f686a448edef8ac8014d3bdcc6106afc94a56e11ba85752f0",
+      "sha256": "f6f77788fcfd88e39b2c317d6caecb455cba20a412f4c10587ee3f8a06c67848",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

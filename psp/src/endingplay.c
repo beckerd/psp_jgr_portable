@@ -244,7 +244,10 @@ static void tick_movie(EndingPlay *e,unsigned pressed)
 {
     Movie *m=&e->movie;movie_step(m,audio_movie_voice_ready());
     if(pressed&8)movie_skip(m);
-    if(m->audio_request>=0 && audio_load_movie_voice(m->audio_request))e->error=7;
+    /* 02ea0c: the next voice is prepared while the movie plays on. A read
+       that fails is this movie's error, as when the read was made here. */
+    if(m->audio_request>=0 && audio_request_movie_voice(m->audio_request))e->error=7;
+    if(audio_movie_voice_failed())e->error=7;
     if(m->audio_start)audio_start_movie_voice();
     if(m->audio_stop){audio_free_movie_voice();audio_menu_sound(3);}
     if(m->music_request>=0 && source_audio_bgm_class(bgm_current())!=26){bgm_play(m->music_request);audio_set_music(1);}

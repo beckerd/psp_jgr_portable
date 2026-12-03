@@ -10,7 +10,10 @@ void audio_free_message(void);
 void audio_message_info(unsigned *position,int *active,int *error);
 void audio_message_collect(void);
 void audio_free_countdown(void);
-int audio_load_movie_voice(int reference);
+int audio_load_movie_voice(int reference); /* read by the caller */
+/* 02ea0c: read while the caller goes on; poll ready (02ea64) and failed. */
+int audio_request_movie_voice(int reference);
+int audio_movie_voice_failed(void);
 void audio_free_movie_voice(void);
 void audio_start_movie_voice(void);
 int audio_movie_voice_ready(void);

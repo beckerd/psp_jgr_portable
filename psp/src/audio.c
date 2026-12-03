@@ -252,26 +252,161 @@ static void audio_osb_start_header(OsbVoice *v,SmsbEnvelope *env,unsigned *level
 #include "enemy_audio.inc"
 static OsbSample *scene_parts[3];
 static OsbSample *hud_voice_parts;
+/* One movie voice, and at most one read of the next. 02ea0c hands the next
+   shot's file to the ADX stream, which prepares it while the DEMO task plays
+   on, and 02ea64 polls it. Reading the whole file on the game thread stopped
+   the picture for the length of the read. A short-lived reader makes the
+   read; only the game thread requests, cancels and joins it, and the reader
+   holds scene_lock only to publish. */
+#if defined(__PSP__) || defined(JGR_MOVIE_VOICE_ASYNC_TEST)
+#define MOVIE_VOICE_READER 1
+#else
+#define MOVIE_VOICE_READER 0
+#endif
+enum { MOVIE_VOICE_SLICE=65536 };
+static unsigned movie_voice_serial;                 /* scene_lock: every request and every free */
+static int movie_voice_reading,movie_voice_failure; /* scene_lock */
+static int movie_voice_start;                       /* scene_lock: start asked for while the read is made */
+static unsigned movie_voice_request;                /* the reader's own serial, written while no reader lives */
+static int movie_voice_reference,movie_voice_thread=-1; /* game thread */
+static int movie_voice_cancelled(unsigned serial,int reader)
+{
+    if(!reader)return 0; /* nothing takes a read away from the game thread */
+    lock_scene();int cancelled=serial!=movie_voice_serial || audio_exiting;unlock_scene();return cancelled;
+}
+static int movie_voice_read(int reference,unsigned serial,int reader,unsigned char **image,MovieVoice *voice)
+{
+    *image=NULL;memset(voice,0,sizeof *voice);
+    char name[32];snprintf(name,sizeof name,"movievoice%03d.adx",reference);
+    FILE *f=fopen(name,"rb");if(!f)return -2;
+    /* Each slice goes straight into the image, not through a stdio buffer
+       of its own; a cancelled read ends at the next slice. */
+    setvbuf(f,NULL,_IONBF,0);
+    unsigned char *data=NULL;long size=0;int error=-3;
+    if(fseek(f,0,SEEK_END) || (size=ftell(f))<36 || size>0x300000 || fseek(f,0,SEEK_SET))goto done;
+    data=malloc((size_t)size);if(!data)goto done;
+    for(long at=0;at<size;){
+        if(movie_voice_cancelled(serial,reader)){error=-7;goto done;}
+        size_t n=size-at>MOVIE_VOICE_SLICE ? (size_t)MOVIE_VOICE_SLICE:(size_t)(size-at);
+        if(fread(data+at,1,n,f)!=n)goto done;
+        at+=(long)n;
+    }
+    if(!movie_voice_bind(voice,data,(unsigned)size))goto done;
+    *image=data;data=NULL;error=0;
+    /* Not yet published: nothing can have borrowed it. */
+done:fclose(f);message_private_free(data);return error;
+}
+#if MOVIE_VOICE_READER
+static int movie_voice_reader(SceSize size,void *args)
+{
+    (void)size;(void)args;
+    unsigned serial=movie_voice_request;int reference=movie_voice_reference,error;
+    unsigned char *image=NULL;MovieVoice voice;
+    for(;;){
+        unsigned power=audio_resume_generation;
+        error=audio_suspended ? -8:movie_voice_read(reference,serial,1,&image,&voice);
+        if(movie_voice_cancelled(serial,1))break;
+        /* A suspend takes the card away under an open file. Whatever a pass
+           across one returned, the file is read again from the start once
+           the resume is noted, as the radio reader does; any other outcome
+           stands. */
+        if(error!=-8 && !audio_suspended && power==audio_resume_generation)break;
+        message_private_free(image);image=NULL;
+        sceKernelDelayThread(20000);
+    }
+    lock_scene();
+    if(serial==movie_voice_serial && !audio_exiting){
+        if(error)movie_voice_failure=error;
+        else {
+            movie_voice_image=image;movie_voice=voice;image=NULL;
+            if(movie_voice_start)movie_voice.active=1;
+        }
+        movie_voice_start=0;
+    }
+    movie_voice_reading=0;unlock_scene();
+    message_private_free(image);return 0;
+}
+#endif
+/* Game thread. Every caller has cancelled first, so the reader ends at its
+   next slice. */
+static void movie_voice_join(void)
+{
+#if MOVIE_VOICE_READER
+    if(movie_voice_thread<0)return;
+    sceKernelWaitThreadEnd(movie_voice_thread,NULL);sceKernelDeleteThread(movie_voice_thread);movie_voice_thread=-1;
+#endif
+}
+/* Game thread. A reader that has published or given up is joined at once,
+   so no finished thread keeps its stack between movies. */
+static void movie_voice_reap(void)
+{
+#if MOVIE_VOICE_READER
+    if(movie_voice_thread<0)return;
+    lock_scene();int reading=movie_voice_reading;unlock_scene();
+    if(!reading)movie_voice_join();
+#endif
+}
+/* audio_shutdown: true once no reader is left. */
+static int movie_voice_reader_stop(void)
+{
+#if MOVIE_VOICE_READER
+    lock_scene();movie_voice_serial++;int reading=movie_voice_reading;unlock_scene();
+    if(reading)return 0;
+    movie_voice_join();
+#endif
+    return 1;
+}
 void audio_free_movie_voice(void)
 {
-    lock_scene();unsigned char *old=movie_voice_image;movie_voice_image=NULL;
+    lock_scene();movie_voice_serial++;movie_voice_failure=movie_voice_start=0;
+    unsigned char *old=movie_voice_image;movie_voice_image=NULL;
     memset(&movie_voice,0,sizeof movie_voice);unlock_scene();free(old);
+    movie_voice_reap();
 }
+/* The read is made by the caller: for the title, which loads anyway. */
 int audio_load_movie_voice(int reference)
 {
     if((unsigned)reference>=184)return -1;
-    audio_free_movie_voice();char name[96];snprintf(name,sizeof name,"movievoice%03d.adx",reference);
-    FILE *f=fopen(name,"rb");
-    if(!f)return -2;
-    unsigned char *data=NULL;MovieVoice next;long size=0;int error=-3;
-    if(fseek(f,0,SEEK_END) || (size=ftell(f))<36 || size>0x300000)goto done;
-    rewind(f);data=malloc(size);
-    if(!data || fread(data,1,size,f)!=(unsigned)size || !movie_voice_bind(&next,data,size))goto done;
-    lock_scene();movie_voice_image=data;movie_voice=next;unlock_scene();data=NULL;error=0;
-done:fclose(f);free(data);return error;
+    audio_free_movie_voice();movie_voice_join();
+    unsigned char *data;MovieVoice next;int error=movie_voice_read(reference,0,0,&data,&next);
+    if(error)return error;
+    lock_scene();movie_voice_image=data;movie_voice=next;unlock_scene();return 0;
 }
+/* The read is made while the caller goes on: audio_movie_voice_ready turns
+   true when the voice can start, audio_movie_voice_failed when it never will. */
+int audio_request_movie_voice(int reference)
+{
+    if((unsigned)reference>=184)return -1;
+    audio_free_movie_voice();movie_voice_join();
+#if MOVIE_VOICE_READER
+    if(scene_lock>=0 && !audio_exiting){
+        lock_scene();movie_voice_request=movie_voice_serial;movie_voice_reading=1;unlock_scene();
+        movie_voice_reference=reference;
+        /* With the other file readers: below output (0x12) and music
+           (0x18), above the game (0x20). Its disk waits yield to the game,
+           and the game cannot preempt it while it holds scene_lock or the
+           heap lock. */
+        movie_voice_thread=sceKernelCreateThread("movie_voice",movie_voice_reader,0x1c,8192,0,NULL);
+        if(movie_voice_thread>=0 && sceKernelStartThread(movie_voice_thread,0,NULL)>=0)return 0;
+        if(movie_voice_thread>=0)sceKernelDeleteThread(movie_voice_thread);
+        movie_voice_thread=-1;
+        lock_scene();movie_voice_reading=0;unlock_scene();
+    }
+#endif
+    /* No reader: the caller reads, as it always did. */
+    return audio_load_movie_voice(reference);
+}
+int audio_movie_voice_failed(void)
+{movie_voice_reap();lock_scene();int failed=movie_voice_failure!=0;unlock_scene();return failed;}
 void audio_start_movie_voice(void)
-{lock_scene();if(movie_voice.ready && !movie_voice.error && movie_voice.position<movie_voice.samples)movie_voice.active=1;unlock_scene();}
+{
+    lock_scene();
+    if(movie_voice.ready && !movie_voice.error && movie_voice.position<movie_voice.samples)movie_voice.active=1;
+    /* A scripted line is asked for and started in one tick (0de0e0): it
+       starts when its read is published. */
+    else if(movie_voice_reading && movie_voice_request==movie_voice_serial)movie_voice_start=1;
+    unlock_scene();
+}
 int audio_movie_voice_ready(void)
 {lock_scene();int ready=movie_voice.ready && !movie_voice.error;unlock_scene();return ready;}
 void audio_movie_voice_info(unsigned *position,int *active,int *error)
@@ -1164,6 +1299,7 @@ int audio_shutdown(void)
     static int output_stopped;
     audio_note_exit();
     if(!message_worker_stop())return 0;
+    if(!movie_voice_reader_stop())return 0;
     /* This SDK's pspAudioEnd requests termination but does not join a
        running callback. Explicitly drain it before freeing voices/state. */
     lock_scene();int pending=audio_callback_active;unlock_scene();

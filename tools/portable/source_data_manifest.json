@@ -37,13 +37,13 @@
     },
     {
       "path": "psp/src/audio.c",
-      "sha256": "8c35da037725ab2db09486578c65889d371d50f579c85c8e41cefa5100ffd5f7",
+      "sha256": "1872cff06fc95a9f3e6a23fa0467171d096254039dcd0ecf29eab18ede7b4e9c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "982d1438d67ef084a66b6403697fe1f4c3ae62ecdfc60f1bb5b97ac19e63f87e",
+      "sha256": "961e99d30cec5b9661d052c13bb79d0254c2eee0af8bdefa9dbcd6452b1ec078",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
