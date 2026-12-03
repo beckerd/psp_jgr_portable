@@ -677,7 +677,7 @@
     },
     {
       "path": "psp/src/charanim.h",
-      "sha256": "1844b380eee1021faceaf9031a1f0fe3fd76016c76595253566ec9e8cea2eef7",
+      "sha256": "9d2fe0c5deb781dd71baea569c8c8fa71866033d576e25612b5be0d23554ecb1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

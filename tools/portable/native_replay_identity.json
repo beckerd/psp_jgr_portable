@@ -410,13 +410,13 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "05d3d45141cf8c7d692891dd21d9563fc7c27132fc986304560f947f98fe0094",
+  "generator_sha256": "fbeee94bbeb2d6e36c3b8725326e6e56fb8f63d8d9c8f4ae679c72d5a04b8a0c",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
     "psp/src/canplay.h": "ef13de5de359f5b1549f929ca33c72c5961fd93142ea5cb023806083ddbc349e",
     "psp/src/car_pull.h": "0d75d69ae71b55bbffba6181981655cff167075b009deb32e2d202ce4137a7fa",
-    "psp/src/charanim.h": "1844b380eee1021faceaf9031a1f0fe3fd76016c76595253566ec9e8cea2eef7",
+    "psp/src/charanim.h": "9d2fe0c5deb781dd71baea569c8c8fa71866033d576e25612b5be0d23554ecb1",
     "psp/src/charpose.c": "2a7d89011788a12c40e62780288009e0217daa3c04006e8ad3170e28a659cc66",
     "psp/src/charpose.h": "b4c8f653783095eb49f4af4e7ac9153f4d07abd17b149d1ec386f0d12cb72ce2",
     "psp/src/city_profile.h": "01b7bad0de3aabc0ae0b03f9ca4c7a0a2f382520e6a5e9aaf22c0085b7b2c56b",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "894b22c1f2f0ce6cd8b847addf2c7d16eab477e8238485375bbdc85438d364bc",
+    "receipt_sha256": "8cd33fc600546b49f5cdbc33307a57f42a98739643587bf125e313a408610e15",
     "target": "psp"
   }
 }

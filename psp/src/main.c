@@ -806,11 +806,14 @@ static void spray_hud_draw(const Graffiti *g)
 
     float projection[16],view[16],root[16];m_ident(view);
     float focal=player_camera_focal(0x38e,640.f,1.f);
-    /* Original mode 7 rebiases reciprocal depth by 1000 after projection.
-       Reserve a narrow independent PSP depth interval for these models;
-       the world interval loses the arrow faces to 16-bit Z quantization. */
-    m_perspective(projection,2.f*atanf(240.f/focal),640.f/480.f,900.f,1100.f);
-    gu_set(GU_VIEW,view);sceGuClear(GU_DEPTH_BUFFER_BIT);chars_spray_hud_lighting(1);
+    /* 04165c passes depth 1000 to 0ba228: mode-7 emitter 0ba260 turns each
+       projected reciprocal depth q into q/(1-1000q), so a cue's layers are
+       ordered at depth .9 and nearer while its projection stays at 1000.9.
+       The GE keeps a 16-bit significand: left at 1000.9, layers a few
+       thousandths apart share one depth value and their draw order decides
+       which one shows. Same HUD-only interval as the pause map. */
+    m_perspective(projection,2.f*atanf(240.f/focal),640.f/480.f,.3f,1.f);
+    gu_set(GU_VIEW,view);sceGuClear(GU_DEPTH_BUFFER_BIT);chars_spray_hud_lighting(1);chars_hud_depth(1.f,1000.f);
     for(int j=0;j<g->hud.count;j++) {
         const SprayHudRow *r=g->hud.rows+j;unsigned cue=g->hud_cues[j];
         if(!cue || cue>10 || r->scale<=0)continue;
@@ -822,7 +825,7 @@ static void spray_hud_draw(const Graffiti *g)
         root[0]=root[5]=root[10]=r->scale;root[11]=-1000.90002f;
         chars_draw_effect(&sprayhud,g->hud.mode*10+cue-1,root,r->frame,1.f);
     }
-    chars_spray_hud_lighting(0);gfx_mode2d();
+    chars_hud_depth(1.f,0.f);chars_spray_hud_lighting(0);gfx_mode2d();
     if(!g->mg_wait || g->hud.mode)for(int j=0;j<g->hud.count;j++) {
         unsigned cue=g->hud_cues[j];int points=cue<=2 ? 100:cue<=6 ? 200:400;
         spray_hud_number(x[g->hud.count-1][j],360.f+g->hud.rows[j].z,points);

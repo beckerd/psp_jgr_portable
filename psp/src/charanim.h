@@ -408,7 +408,9 @@ void chars_prepare_movie_materials(Chars *);
    rotation/scale. The same model must use this root's linear transform. */
 unsigned chars_prepare_material_light(Chars *,unsigned,const float[16],const struct CharPose *,const unsigned char *,const CharLight *);
 /* Scoped original UI post-projection depth. Identity is (1,0); 02f000
-   uses (2,0), mode-7 0ba260 uses (1,1). XY/UV/light remain unchanged. */
+   uses (2,0), mode-7 0ba260 uses (1,d) with the depth d its caller passes:
+   (1,1) in the pause map, (1,1000) for the spray cues. XY/UV/light remain
+   unchanged. */
 void chars_hud_depth(float reciprocal_scale,float depth_shift);
 int chars_bind_material_texture(Chars *,unsigned texture);
 void chars_external_texture(const unsigned short *pixels,unsigned width,unsigned height);

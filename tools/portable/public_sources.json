@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "70287e6206ade94779bb6b8b3727286300aa1dde9204293ce28861f04d33128c",
+      "sha256": "c81b54c1942b53f65ef957e859edff965534b49db91b82ff1c18e44daf7d2c9a",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -2044,7 +2044,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "9a0587b50e81f33c2fd66b1356f00dad61b0bff2a0e3b6869e457f9cd9dd8b42",
+      "sha256": "57bab5f9b961ee216f9f5c8aff2652048450b217b82be870fc7735b55a26ac2e",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "468f786c319459e050d7091bcc6b1f31fb0242dea5d3cf2998c7db7527550ac9",
+      "sha256": "ba54338a2e9e5ea27f64fb970538b31e9e4f972c7b1cfdbf8e4999cead3e14c7",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2414,7 +2414,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "f6f77788fcfd88e39b2c317d6caecb455cba20a412f4c10587ee3f8a06c67848",
+      "sha256": "88cce8427418386f9255b1207372cc38fdd4f9c0e9cb8aaf2d10d5c68426f92f",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
