@@ -124,9 +124,11 @@ def recipe(specs, options=None):
         if 'texmips' in extra:
             # The row's texture file keeps each picture's own smaller levels,
             # as 8-bit indices where one palette holds every level's colours.
-            if extra['texmips'] != 'indexed' or 'authored-mips' in options:
+            # reduced: an opaque picture of more colours has them merged into
+            # one palette instead of keeping two bytes a texel.
+            if extra['texmips'] not in ('indexed', 'reduced') or 'authored-mips' in options:
                 raise ValueError('Invalid row mip selector')
-            flags |= 2048
+            flags |= 2048 | (4096 if extra['texmips'] == 'reduced' else 0)
         if extra.get('alpha') == '1':
             flags |= 16
         if 'alpha' in extra and extra['alpha'] != '1':
@@ -629,6 +631,9 @@ def additional_recipes(tree):
             ('final_emitter_assets','finalemitter.jgc','export'),
         ):
             jobs[output]=capture_first(dec/'tools'/f'{name}.py',function=function,normalize=True)
+            # The parked car, van and Benz keep the smaller levels the disc
+            # stores with their four pictures; each fits one palette.
+            if output=='policevehicles.jgc':jobs[output]=recipe(jobs[output]['specs'],dict(jobs[output]['options'],**{'authored-mips':'indexed'}))
         for name,output in (('bantam_train_assets','bantam_train.jgc'),
                             ('benten_train_assets','benten_train.jgc'),
                             ('benten_crane_assets','benten_crane.jgc'),
@@ -711,9 +716,19 @@ def source_texture_binding(row, dec):
     raise ValueError('No original texture-pointer extent for '+parts[0])
 
 
-# Cast models whose picture is prepared with its own mip levels from a
-# 128-wide base: the Benz (0acc7c binds one mip-mapped picture, list 1b63fc).
+# Cast models whose pictures are prepared with their own mip levels. The Benz
+# (0acc7c binds one mip-mapped picture, list 1b63fc) and the patrol car (list
+# 1b8d20: car and beacon) fit one palette from a 128-wide base. The bike (list
+# 1b8f90: bike with rider, and the same beacon) keeps its 256-wide base, whose
+# levels hold 320 colours: they are reduced to one palette.
+AUTHORED_MIPS = {'027_benzdat.bin': 'indexed', '021_patcardat.bin': 'indexed', '023_bikedat.bin': 'reduced'}
+# Of those, the file whose rows take their 128 cap from this table; the
+# patrol car's rows are capped with the other small pictures below.
 AUTHORED_MIP_SOURCES = ('027_benzdat.bin',)
+
+
+def authored_mips(source):
+    return next((mode for name, mode in AUTHORED_MIPS.items() if source.endswith(name)), None)
 
 
 def shared_specs(tree):
@@ -755,7 +770,7 @@ def shared_specs(tree):
                 if good:motions.append(base+at)
             parts=parts[:4]+['rawat',f'{base:x}',f'{root:x}',','.join(f'{m:x}' for m in motions) or '0']+parts[7:]
         if any(parts[1].endswith(n) for n in ('017_firedat.bin','025_heridat.bin','029_bheridat.bin','037_denkidat.bin','021_patcardat.bin')+AUTHORED_MIP_SOURCES):parts+=['texcap=128']
-        if parts[1].endswith(AUTHORED_MIP_SOURCES):parts+=['texmips=indexed']
+        if authored_mips(parts[1]):parts+=['texmips='+authored_mips(parts[1])]
         rows.append(source_texture_binding(':'.join(parts),dec.resolve()))
     sys.path.insert(0,str(dec/'tools'))
     try:
@@ -779,7 +794,7 @@ def shared_specs(tree):
                 extra=[p for p in extra if not p.startswith(('tex=','texmap=','texbinding='))]
                 extra+=['texmap='+','.join(map(str,mapping))]
             if ci in mod.SMALL_TEXTURE_MODELS or fields[1].endswith(AUTHORED_MIP_SOURCES):extra+=['texcap=128']
-            if fields[1].endswith(AUTHORED_MIP_SOURCES):extra+=['texmips=indexed']
+            if authored_mips(fields[1]):extra+=['texmips='+authored_mips(fields[1])]
             row=':'.join([fields[0]+'Low',*fields[1:4],'rawat','8ca00000',f'{root:x}','0',*extra])
             rows.append(source_texture_binding(row,dec.resolve()))
     finally:sys.path.pop(0)

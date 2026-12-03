@@ -36,6 +36,7 @@ class Indexed(unittest.TestCase):
         cls.native.jgr_rgba_lanczos.argtypes=[C.c_void_p]+[C.c_uint]*4
         cls.native.jgr_rgba_lanczos.restype=C.c_void_p;cls.native.release.argtypes=[C.c_void_p]
         cls.native.jgr_indexed_cache_stats.argtypes=[C.POINTER(CacheStats)]
+        cls.native.jgr_indexed_reduce.argtypes=[C.c_void_p,C.c_uint,C.c_void_p,C.c_void_p]
     @classmethod
     def tearDownClass(cls):cls.temp.cleanup()
     def setUp(self):self.native.jgr_indexed_cache_end()
@@ -78,6 +79,24 @@ class Indexed(unittest.TestCase):
         for p in (bytes((23,92,180,0))*512,bytes((245,100,0,255))*512,
                   b''.join(bytes((i%256,(i*7)%256,(i*3)%256,0 if i%3 else 255)) for i in range(512))):
             self.compare(p,32,16,32,16);self.compare(p,32,16,16,8)
+    def test_palette_alone_for_pixels_that_are_no_image(self):
+        # A mip chain's texels, level after level: any count, no resizing.
+        rng=random.Random(29)
+        few=[bytes((rng.randrange(256),rng.randrange(256),rng.randrange(256),255)) for _ in range(200)]
+        many=[bytes((8*rng.randrange(32),4*rng.randrange(64),8*rng.randrange(32),255)) for _ in range(900)]
+        for colors,count in ((few,5461),(many,5461),(many,87380)):
+            pixels=b''.join(colors[rng.randrange(len(colors))] for _ in range(count))
+            source=C.create_string_buffer(pixels,len(pixels))
+            palette=C.create_string_buffer(1024);indices=C.create_string_buffer(count)
+            self.assertEqual(self.native.jgr_indexed_reduce(source,count,palette,indices),0)
+            self.assertEqual(source.raw,pixels)  # the input is read only
+            expected,p=quantize_rgba(Image.frombytes('RGBA',(count,1),pixels))
+            self.assertEqual(palette.raw,bytes(expected));self.assertEqual(indices.raw,bytes(p))
+            if colors is few:  # at most 256 colours: every pixel keeps its own
+                self.assertTrue(all(palette.raw[4*i:4*i+4]==pixels[4*n:4*n+4] for n,i in enumerate(indices.raw)))
+        for arguments in ((None,16,palette,indices),(source,16,None,indices),(source,16,palette,None),
+                          (source,0,palette,indices),(source,1024*1024+1,palette,indices)):
+            self.assertEqual(self.native.jgr_indexed_reduce(*arguments),-1)
     def test_dimensions_rejected_before_reading(self):
         for dims in ((0,8,16,8),(2048,8,16,8),(16,0,16,8),(16,8,0,8),(16,8,16,1025)):
             self.assertFalse(self.native.jgr_rgba_lanczos(None,*dims))

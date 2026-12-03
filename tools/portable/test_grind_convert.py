@@ -14,7 +14,7 @@ class GrindConvert(unittest.TestCase):
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory(prefix='jgr-grind-convert-');cls.work=Path(cls.tmp.name)
   bridge=cls.work/'bridge.c';bridge.write_text('''#include "portable_grind_convert.h"
-int run(const char*gdi,const char*cache,const char*output,int love){JgrDisc*d=0;char error[256];if(jgr_disc_open(&d,gdi,error,sizeof error))return -1;FILE*f=fopen(output,"w+b");int r=f?(love?jgr_love_source_mips(d,cache,f):jgr_grind_lights(d,cache,f)):-1;if(f)fclose(f);jgr_disc_close(d);return r;}''')
+int run(const char*gdi,const char*cache,const char*output,int love){JgrDisc*d=0;char error[256];if(jgr_disc_open(&d,gdi,error,sizeof error))return -1;FILE*f=fopen(output,"w+b");int r=f?(love==2?jgr_grind_source_mips(d,cache,f):love?jgr_love_source_mips(d,cache,f):jgr_grind_lights(d,cache,f)):-1;if(f)fclose(f);jgr_disc_close(d);return r;}''')
   names=('portable_grind_convert','portable_stage','portable_stage_pack','portable_models','portable_disc','portable_convert','portable_indexed','portable_scratch')
   subprocess.run(['cc','-std=gnu99','-O2','-ffp-contract=off','-shared','-fPIC','-I'+str(ROOT/'psp/src'),str(bridge),*[str(ROOT/'psp/src'/(n+'.c')) for n in names],'-lm','-o',str(cls.work/'native.so')],check=True)
   cls.lib=C.CDLL(str(cls.work/'native.so'));cls.lib.run.argtypes=[C.c_char_p]*3+[C.c_int]
@@ -48,8 +48,30 @@ int run(const char*gdi,const char*cache,const char*output,int love){JgrDisc*d=0;
   self.assertEqual(self.lib.run(os.fsencode(os.environ['JGR_TEST_GDI']),os.fsencode(os.environ['JGR_TEST_ASSETS']),
                                 os.fsencode(output),1),0)
   payload=output.read_bytes()
-  self.assertEqual(struct.unpack_from('<4sII',payload),(b'LSM1',60,len(payload)))
+  self.assertEqual(struct.unpack_from('<4sII',payload),(b'LSM1',55,len(payload)))
   catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
   row=next(row for row in catalog['files'] if row['path']==output.name)
   self.assertEqual(hashlib.sha256(payload).hexdigest(),row['sha256'])
+ @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_GDI'),
+                      'Original disc and installed model palettes required')
+ def test_grind_square_pages_derive_from_the_installed_models(self):
+  # The installer writes this optional cache without a catalog row and keeps
+  # no file when one table row fails, so a row left behind by a picture that
+  # gained its own levels would only show as a missing file on the card.
+  output=self.work/'grind-source-mips.bin'
+  self.assertEqual(self.lib.run(os.fsencode(os.environ['JGR_TEST_GDI']),os.fsencode(os.environ['JGR_TEST_ASSETS']),
+                                os.fsencode(output),2),0)
+  payload=output.read_bytes()
+  magic,count,size=struct.unpack_from('<4sII',payload)
+  self.assertEqual((magic,count,size),(b'GSM1',10,len(payload)))
+  end=12+20*count;widths=[]
+  for i in range(count):
+   key,width,offset,nbytes,checksum=struct.unpack_from('<5I',payload,12+20*i)
+   # every image under the base, in the bytes the game expects for its width
+   self.assertEqual((offset,nbytes),(end,{256:22144,128:5888,64:1792}[width]))
+   h=2166136261
+   for b in payload[offset:offset+nbytes]:h=((h^b)*16777619)&0xffffffff
+   self.assertEqual(h,checksum);end+=nbytes;widths.append(width)
+  self.assertEqual(end,len(payload))
+  self.assertEqual(sorted(widths),[64]*2+[128]*4+[256]*4)
 if __name__=='__main__':unittest.main()

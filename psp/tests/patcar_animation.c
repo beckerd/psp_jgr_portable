@@ -917,6 +917,62 @@ static void benz_roots(const char *path)
            driven->nbones,batches,vertices,levels);
     free(data);
 }
+/* A picture prepared with the levels the disc stores for it: one palette of
+   16-bit colours, then every level down to a single texel. */
+static unsigned picture_levels(const JgcTex *t)
+{
+    assert(t->w==t->h && (t->mip_layout&MODEL_MIP_INDEXED) && (t->mip_layout&15u)==model_mip_levels(t->w));
+    assert(model_mip_chain_bytes(t->w,t->h,t->mip_layout) && model_mip_palette_valid(t->mip_layout,t->off_clut,t->off_pix));
+    return t->mip_layout&15u;
+}
+/* 07fd8c draws the patrol car with the car's and the beacon's picture (list
+   1b8d20), 083314 the bike with its own and the same beacon (list 1b8f90),
+   0acc7c the Benz with one. Each of those four pictures and each of the
+   parked bank's four keeps its own lower levels, and a parked vehicle's
+   picture is the cast's, byte for byte, wherever the cast draws it. */
+static void vehicle_pictures(const char *path)
+{
+    unsigned char *data=readfile(path,NULL);const unsigned char *own=bank.base;
+    const JgcHeader *h=(const JgcHeader *)data,*o=bank.h;
+    const JgcTex *cast=(const JgcTex *)(own+o->off_tex),*parked=(const JgcTex *)(data+h->off_tex);
+    unsigned directory[2],used[8],count=0,widths[3]={0,0,0},shared=0;
+    assert(!memcmp(own+68,"JCL1",4));memcpy(directory,own+72,sizeof directory);
+    const int detailed[3]={car_model,bike_model,benz_model};
+    for(unsigned k=0;k<6;k++) {
+        unsigned model=(unsigned)detailed[k/2];
+        if(k&1){assert(model<directory[0]);memcpy(&model,own+directory[1]+4u*model,4);assert(model<o->n_chars);}
+        const JgcChar *c=bank.chars+model;unsigned drawn=0;
+        for(unsigned n=0;n<c->nbones;n++) {
+            const JgcBone *bone=(const JgcBone *)(own+o->off_bones)+c->bone0+n;
+            for(unsigned i=0;i<bone->nbatch;i++) {
+                const JgcBatch *b=(const JgcBatch *)(own+o->off_batches)+bone->batch0+i;
+                if(b->flags&4)continue; /* a batch without a picture */
+                assert(b->tex<o->n_tex);picture_levels(cast+b->tex);drawn++;
+                if(cast[b->tex].w>widths[k/2])widths[k/2]=cast[b->tex].w;
+                unsigned at=0;while(at<count && used[at]!=b->tex)at++;
+                if(at==count){assert(count<8);used[count++]=b->tex;}
+            }
+        }
+        assert(drawn);
+    }
+    /* car and beacon, bike and that beacon, Benz: four pictures */
+    assert(count==4 && widths[0]==128 && widths[1]==256 && widths[2]==128);
+    assert(h->n_tex==4 && !memcmp(h->magic,"JGC2",4));
+    for(unsigned i=0;i<h->n_tex;i++) {
+        const JgcTex *a=parked+i;unsigned bytes=a->off_pix-a->off_clut+model_mip_chain_bytes(a->w,a->h,a->mip_layout);
+        picture_levels(a);
+        for(unsigned k=0;k<count;k++) {
+            const JgcTex *b=cast+used[k];
+            if(a->w==b->w && a->flags==b->flags && a->mip_layout==b->mip_layout && a->off_pix-a->off_clut==b->off_pix-b->off_clut &&
+               !memcmp(data+a->off_clut,own+b->off_clut,bytes)){shared++;break;}
+        }
+    }
+    /* the parked car, the beacon and the parked Benz; the van is the bank's own */
+    assert(shared==3);
+    printf("Vehicle pictures: %u of the cast (patrol car %u, bike %u, Benz %u wide) and the parked bank's %u keep their own levels; %u parked pictures are the cast's bytes\n",
+           count,widths[0],widths[1],widths[2],h->n_tex,shared);
+    free(data);
+}
 int main(int argc,char **argv)
 {
     JgcHeader header={.n_chars=1};JgcChar model={.nmotions=16};JgcMotion motions[16];
@@ -932,7 +988,7 @@ int main(int argc,char **argv)
         car_model=26;bike_model=34;benz_model=36;
         assert(!strcmp(bank.chars[car_model].name,"PatCar") && !strcmp(bank.chars[bike_model].name,"Bike") && !strcmp(bank.chars[benz_model].name,"Benz"));
         memcpy(binding,maps+176,16);memcpy(benz_binding,maps+192,15);
-        all();real_poses();kogane(argv[3],argv[4],NULL);kogane(argv[3],argv[4],argv[5]);missions(argv+6);benz_roots(argv[12]);free(maps);free(data);
+        all();real_poses();kogane(argv[3],argv[4],NULL);kogane(argv[3],argv[4],argv[5]);missions(argv+6);benz_roots(argv[12]);vehicle_pictures(argv[12]);free(maps);free(data);
     } else assert(argc==1);
     printf("Route vehicle checks passed: %u controller / pose samples\n",checked);return 0;
 }

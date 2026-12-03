@@ -27,6 +27,11 @@ unsigned char *jgr_indexed_prepare(unsigned char *,unsigned,unsigned,unsigned,un
  * uses the ordinary allocator; it must never be called by an ME worker. */
 int jgr_indexed_prepared_memory(const unsigned char *,unsigned,unsigned,unsigned,
     unsigned char *,size_t);
+/* The encoder's palette alone, for pixels that are not one image: at most
+ * 1024*1024 RGBA pixels become 256 RGBA entries and one index per pixel.
+ * Exact when the pixels hold no more than 256 colours. Main CPU only. */
+int jgr_indexed_reduce(const unsigned char *rgba,unsigned count,
+    unsigned char *palette,unsigned char *indices);
 /* Compatibility resampler, exposed for host parity checks. Always returns a
  * separate malloc allocation, or NULL; input may be premultiplied in place. */
 unsigned char *jgr_rgba_lanczos(unsigned char *,unsigned,unsigned,unsigned,unsigned);

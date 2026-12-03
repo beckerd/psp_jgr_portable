@@ -671,7 +671,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "301650a8f3a386bcf2d5e188d413339cb53dbbb08108ed63361861acef41dd15",
+      "sha256": "5ca27c58e5f83dcecc3e233beb24ce2fdd80a689389cbf5f4fba381819222a11",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3882,7 +3882,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "482865b9fa9cc54313cb8c2193d661fd7ddba3f629d692f4d4772edb63596257",
+      "sha256": "c53917dfa42ed4a3f2245d435012d30af539b70b19fab006697a768b9bd594c2",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
     },
@@ -3924,13 +3924,13 @@
     },
     {
       "path": "psp/src/portable_convert.c",
-      "sha256": "106e1ee4d2bd4eb0dc9d943339a49a3daae29639c61e10361d7455317ae4b0ee",
+      "sha256": "4049cc8c354fa3863c6d77fc48c617c584c37d708807c7f07d3d9bb63a851b98",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_convert.h",
-      "sha256": "98e4425a8bb82b30b519a8a0160dcf636838d0c85dc5e995938cbb57d1df0def",
+      "sha256": "ff0fe9dd2b2001f7ee9a45fe54e3e59ebbf5944e33b1962f3ac7b20ccf11e83e",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4026,13 +4026,13 @@
     },
     {
       "path": "psp/src/portable_indexed.c",
-      "sha256": "f1efbb52bd9e24c400ea74d444d929a572bfc8b6f72ef1fe9626d77561639a9b",
+      "sha256": "fc3a0e8838b4ea74d3a23930bd5677dd4c651ea8759bf45003bea89730c1de98",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
     {
       "path": "psp/src/portable_indexed.h",
-      "sha256": "4d0f2d3cb605b1ea5f1db48e0fab6412fd7bf2c7e0bd20b5086d28d46ec06aa8",
+      "sha256": "9ea2b0cefb94ca1d68950a9e64771eb907802b14025f009830a752eb3d422e41",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4146,7 +4146,7 @@
     },
     {
       "path": "psp/src/portable_models_jobs.c",
-      "sha256": "b9e2ebb54985fcc7ddd06e0fdca0edef064436a1f36a977be6d6fbd69cce2663",
+      "sha256": "2f3fa527fd02379c8ef85192103fe4febd4479b81641128de42dc919cbd1318f",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -9470,7 +9470,7 @@
       "path": "psp/src/grind_ad_mips.inc",
       "kind": "portable_implementation",
       "review": "Prepares generated sign levels and loads validated lower actor texture levels from a disc-derived cache.",
-      "sha256": "24aa3c983a14c7315ba9877b638cf741ac4715d3858492ac30ede389bbd47f11"
+      "sha256": "3ed1ae780d43eacf9a1fe31ef464826b9865c3294d353f0a8d6f02df9ad9db9d"
     },
     {
       "path": "psp/src/grind_light_centers.h",
@@ -9482,13 +9482,13 @@
       "path": "psp/src/grind_source_mips.h",
       "kind": "portable_implementation",
       "review": "Validates optional texture-level records by base-palette and pixel hashes, dimensions and lower-level checksum before runtime binding.",
-      "sha256": "13f132a70fde127a86ae75f8c4d7b36f88e614b6643bc844947fce35350c3dc2"
+      "sha256": "722894ee4a4d72d22e421230c78ccbfa1e562da27bb3563b5cfbd8db2c3b2e1c"
     },
     {
       "path": "psp/src/portable_grind_mips.inc",
       "kind": "portable_implementation",
       "review": "Reads original VQ lower images from the supplied disc, maps them into the verified installed palette and writes a checksummed cache. Contains source selectors and file-format rules.",
-      "sha256": "9ddcd63f9f8b59a441b374ded3dc329038deb23508823da159c613bd7fde7a56"
+      "sha256": "5ed9a7d6f0e3dbf072516ffe1f1753b5446de02193c9cecf393a1fd9c587b537"
     },
     {
       "path": "psp/src/set_object_render.h",

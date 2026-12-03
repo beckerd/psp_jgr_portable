@@ -266,18 +266,25 @@ class ModelRecipes(unittest.TestCase):
         patched = lambda block, at, value: block[:at]+struct.pack('<I', value)+block[at+4:]
         plain = model_recipes.recipe([row+':tex=1'], {'shared-cast': 1})['block']
         kept = model_recipes.recipe([row+':tex=1:texcap=128:texmips=indexed'], {'shared-cast': 1})['block']
-        self.assertEqual(word(plain, flags_at)&2048, 0)
+        self.assertEqual(word(plain, flags_at)&(2048|4096), 0)
         self.assertEqual(word(kept, flags_at), word(plain, flags_at)|2048)
         self.assertEqual(self.validate(plain), 0)
         self.assertEqual(self.validate(kept), 0)
+        # reduced: the same switch, with more colours merged into one palette
+        reduced = model_recipes.recipe([row+':tex=1:texmips=reduced'], {'shared-cast': 1})['block']
+        self.assertEqual(word(reduced, flags_at), word(plain, flags_at)|2048|4096)
+        self.assertEqual(self.validate(reduced), 0)
         stage = row+':texbinding=1,8c010000,1,0,0,4'
         for options, spec in (({}, row+':texmips=direct'), ({}, row+':texmips=1'),
-                              ({'authored-mips': 1}, row+':texmips=indexed'), ({}, stage+':texmips=indexed')):
+                              ({'authored-mips': 1}, row+':texmips=indexed'), ({}, stage+':texmips=indexed'),
+                              ({'authored-mips': 1}, row+':texmips=reduced'), ({}, stage+':texmips=reduced')):
             with self.subTest(spec=spec, options=options), self.assertRaises(ValueError):
                 model_recipes.recipe([spec], options)
         # The installer's own validation refuses the row switch beside the
-        # job's switch, for a stage pack's pictures, and any unknown bit.
-        self.assertNotEqual(self.validate(patched(kept, flags_at, word(kept, flags_at)|4096)), 0)
+        # job's switch, for a stage pack's pictures, its reduced mode without
+        # the switch, and any unknown bit.
+        self.assertNotEqual(self.validate(patched(plain, flags_at, word(plain, flags_at)|4096)), 0)
+        self.assertNotEqual(self.validate(patched(kept, flags_at, word(kept, flags_at)|8192)), 0)
         job = model_recipes.recipe([row+':tex=1'], {'authored-mips': 1})['block']
         self.assertEqual(self.validate(job), 0)
         self.assertNotEqual(self.validate(patched(job, flags_at, word(job, flags_at)|2048)), 0)
@@ -285,18 +292,35 @@ class ModelRecipes(unittest.TestCase):
         self.assertEqual(self.validate(pack), 0)
         self.assertNotEqual(self.validate(patched(pack, flags_at, word(pack, flags_at)|2048)), 0)
 
-    def test_route_benz_rows_keep_their_picture_levels(self):
+    def test_police_vehicle_rows_keep_their_picture_levels(self):
         # 0acc7c: one mip-mapped picture (the texture file's second) for the
-        # detailed and the distant model; no other cast row takes the switch.
+        # Benz, detailed and distant. 07fd8c: the patrol car's two pictures
+        # (list 1b8d20). 083314: the bike's two (list 1b8f90), the first with
+        # more colours than one palette holds at its 256-wide base. No other
+        # cast row takes the switch.
         jobs = model_recipes.recipes()
+        rows = {26: ('PatCar', {'material=1', 'texcap=128', 'texmips=indexed'}),
+                34: ('Bike', {'texmips=reduced'}),
+                36: ('Benz', {'tex=1', 'material=1', 'texcap=128', 'texmips=indexed'}),
+                68: ('PatCarLow', {'material=1', 'texcap=128', 'texmips=indexed'}),
+                69: ('BikeLow', {'texmips=reduced'}),
+                71: ('BenzLow', {'tex=1', 'material=1', 'texcap=128', 'texmips=indexed'})}
         for name in ('chars.jgc', 'chars_compact.jgc', 'playerlight.bin'):
             specs = jobs[name]['specs']
             kept = [i for i, spec in enumerate(specs) if ':texmips=' in spec]
-            self.assertEqual(kept, [36, 71], name)
-            for i, label in ((36, 'Benz'), (71, 'BenzLow')):
+            self.assertEqual(kept, sorted(rows), name)
+            for i, (label, expected) in rows.items():
                 options = specs[i].split(':')
                 self.assertEqual(options[0], label)
-                self.assertTrue({'tex=1', 'material=1', 'texcap=128', 'texmips=indexed'} <= set(options), specs[i])
+                self.assertTrue(expected <= set(options), specs[i])
+                # the bike keeps its picture's full width
+                self.assertEqual('texcap=128' in options, 'texcap=128' in expected, specs[i])
+        # The parked car, van and Benz: every picture of their bank, by the
+        # job's own switch, as indices.
+        parked = jobs['policevehicles.jgc']
+        self.assertEqual(parked['options'], {'source-material': '1', 'authored-mips': 'indexed'})
+        self.assertEqual(struct.unpack_from('<I', parked['block'], 24)[0]&(65536|131072), 65536|131072)
+        self.assertFalse(any(':texmips=' in spec for spec in parked['specs']))
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Supported original disc not supplied')
     def test_cast_and_lighting_share_geometry_with_exact_output(self):

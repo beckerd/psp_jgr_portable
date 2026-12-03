@@ -19,11 +19,6 @@ static const GrindMipSource grind_mip_sources[GRIND_SOURCE_MIP_COUNT]={
     {"decompile/afs/ENEMY/028_bheritxr.bin","chars_compact.jgc",36,0x1830,2,256,128,0x5a45ee85u},
     {"decompile/afs/ENEMY/036_denkitxr.bin","chars_compact.jgc",40,0x8550,0,256,128,0x5451fa0cu},
     {"decompile/afs/PLAYER/017_player_effect_txr.bin","cans.jgc",0,0x1010,2,256,256,0xc413a387u},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","policevehicles.jgc",0,0xd90,0,256,128,0xa068ef93u},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","policevehicles.jgc",1,0x6b10,2,64,64,0x1c2f6dc1u},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","policevehicles.jgc",2,0x7890,1,256,128,0x99b76161u},
-    {"decompile/afs/ENEMY/026_benztxr.bin","policevehicles.jgc",3,0xd90,1,256,128,0x717f8b13u},
-    {"decompile/afs/PLAYER/017_player_effect_txr.bin","healthpickups.jgc",0,0x1010,2,256,128,0xc1dd91a3u},
     {"decompile/afs/STAGE6/001_st6txr.bin","stage6_obj.jgs",2,0x1a4e28,1,128,128,0x30379c43u},
     {"decompile/afs/STAGE6/001_st6txr.bin","stage6_obj.jgs",3,0x1a6ba8,1,128,128,0xb83b65c1u},
 };
@@ -142,7 +137,10 @@ int jgr_grind_source_mips(JgrDisc *disc,const char *assets,FILE *out)
 {return write_source_mips(disc,assets,out,"GSM1",grind_mip_sources,GRIND_SOURCE_MIP_COUNT);}
 
 /* Each row binds an original VQ page to the verified palette and base of an
-   installed model. Several mission, HUD and spray variants share a key. */
+   installed model. Several mission, HUD and spray variants share a key.
+   A picture prepared with its own levels (the Benz, the patrol car, the bike,
+   the parked vehicles, the health pickup) has no row in either table: a row
+   whose picture is no single image fails its whole file. */
 static const GrindMipSource love_mip_sources[]={
     {"decompile/afs/PLAYER/017_player_effect_txr.bin","canhud.jgc",0,0x1010,2,256,128,0xc1dd91a3u},
     {"decompile/afs/PLAYER/017_player_effect_txr.bin","cans.jgc",0,0x1010,2,256,256,0xc413a387u},
@@ -160,15 +158,12 @@ static const GrindMipSource love_mip_sources[]={
     {"decompile/afs/ENEMY/010_kairikitxr.bin","chars_compact.jgc",30,0x10,1,256,256,0x0eea6689u},
     {"decompile/afs/ENEMY/008_bombtxr.bin","chars_compact.jgc",31,0x10,0,256,256,0xefc544e8u},
     {"decompile/afs/ENEMY/016_firetxr.bin","chars_compact.jgc",32,0xc110,1,256,128,0xd462d91cu},
-    {"decompile/afs/ENEMY/022_biketxr.bin","chars_compact.jgc",33,0x10,1,256,256,0xd8c36252u},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","chars_compact.jgc",34,0x6b10,2,64,64,0x1c2f6dc1u},
     {"decompile/afs/ENEMY/024_heritxr.bin","chars_compact.jgc",35,0xb0,2,256,128,0xc38bb576u},
     {"decompile/afs/ENEMY/028_bheritxr.bin","chars_compact.jgc",36,0x1830,2,256,128,0x5a45ee85u},
     {"decompile/afs/ENEMY/030_snipertxr.bin","chars_compact.jgc",37,0x10,1,256,256,0x51050b50u},
     {"decompile/afs/ENEMY/032_onisimatxr.bin","chars_compact.jgc",38,0x10,1,256,256,0x0fde168cu},
     {"decompile/afs/ENEMY/034_tabantxr.bin","chars_compact.jgc",39,0x10,1,256,256,0x81531640u},
     {"decompile/afs/ENEMY/036_denkitxr.bin","chars_compact.jgc",40,0x8550,0,256,128,0x5451fa0cu},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","chars_compact.jgc",43,0x7890,1,256,128,0x99b76161u},
     {"decompile/afs/PLAYER/025_rival_lshockertxr.bin","eventplay18_mouth.jgc",1,0xfad0,1,128,128,0xcd7dba04u},
     {"decompile/afs/ENEMY/046_people1txr.bin","people1_compact.jgc",0,0x10,1,64,64,0xc64a20f8u},
     {"decompile/afs/ENEMY/046_people1txr.bin","people1_compact.jgc",1,0xd90,1,64,64,0x96894373u},
@@ -191,8 +186,6 @@ static const GrindMipSource love_mip_sources[]={
     {"decompile/afs/ENEMY/046_people1txr.bin","people1_compact.jgc",18,0xf310,1,64,64,0x061587b8u},
     {"decompile/afs/ENEMY/046_people1txr.bin","people1_compact.jgc",19,0x10090,1,64,64,0xe7a8fdfeu},
     {"decompile/afs/ENEMY/046_people1txr.bin","people1_compact.jgc",20,0x10e10,1,64,64,0x50faa7bcu},
-    {"decompile/afs/ENEMY/020_patcartxr.bin","policevehicles.jgc",0,0xd90,0,256,128,0xa068ef93u},
-    {"decompile/afs/ENEMY/026_benztxr.bin","policevehicles.jgc",3,0xd90,1,256,128,0x717f8b13u},
     {"decompile/afs/PLAYER/009_erekitxr.bin","recruitmouth04.jgc",0,0x6d90,2,128,128,0xb3660ccfu},
     {"decompile/afs/STAGE1TXP_ALL/000_texpack_st1_all_00.txp","shibuya_doors.jgc",0,0x10,1,256,256,0x378a654fu},
     {"decompile/afs/STAGE1TXP_ALL/000_texpack_st1_all_00.txp","shibuya_doors.jgc",2,0x13f450,2,64,64,0x8cbbb084u},

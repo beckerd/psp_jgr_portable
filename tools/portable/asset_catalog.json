@@ -1427,21 +1427,21 @@
     },
     {
       "path": "chars.jgc",
-      "bytes": 7468672,
-      "crc32": 1062928353,
-      "sha256": "d820b15d021c85218d6650be64c58e34e4895834c9441d98e9eae9c1abe38dbf"
+      "bytes": 7496896,
+      "crc32": 1453722820,
+      "sha256": "72e6c781aa02a6dbe4db97837772a65fb8de735e674d2efe1512b0d2ed55ddc3"
     },
     {
       "path": "chars_compact.jgc",
-      "bytes": 7469280,
-      "crc32": 3116575323,
-      "sha256": "d03697148dcb6cf84570f03e914fd8a1d37467f721cb969e3fff2baaee37dfe4"
+      "bytes": 7497504,
+      "crc32": 555013073,
+      "sha256": "8e0813989f71fafa2d181fa7fe71a4496e244fb55a571a2662d3a627530ddbb6"
     },
     {
       "path": "chars_roster.bin",
-      "bytes": 11155636,
-      "crc32": 3643603925,
-      "sha256": "6971a78c00af3d2965d49be0033553d533ab8df467d370b448a8c24da4553fdb"
+      "bytes": 11185076,
+      "crc32": 1133706237,
+      "sha256": "c2390f54de7f59218ff2e2e50ea8d9d0af48f593489688bff69ab4ea753ae43a"
     },
     {
       "path": "cityshadowlod1.bin",
@@ -3575,9 +3575,9 @@
     },
     {
       "path": "love_prop_mips.bin",
-      "bytes": 530620,
-      "sha256": "79aee846e119ff1b25db4a21abc4aab1460bb159350be9be9c824186722c0c49",
-      "crc32": 4149652134
+      "bytes": 488792,
+      "sha256": "b43708f5dfb5ba3596d9fd89c49fcef16d951fcaa9894724358fbba902733a5e",
+      "crc32": 677470442
     },
     {
       "path": "love_rival0.bin",
@@ -5651,9 +5651,9 @@
     },
     {
       "path": "policevehicles.jgc",
-      "bytes": 119808,
-      "crc32": 1121398788,
-      "sha256": "680273c2fd414560a12cb5018fee8da0775ec539cf13297b5f4402d68e27edaa"
+      "bytes": 136960,
+      "crc32": 3686598636,
+      "sha256": "c8efce8772f07e0e7a890d23cdccc4b37884a90b2fc2a05e021159faeb799d2f"
     },
     {
       "path": "practicehud.jgc",

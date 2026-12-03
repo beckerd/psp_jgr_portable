@@ -159,6 +159,7 @@ typedef struct PreparedTexture PreparedTexture;
 typedef struct {
     JgrJgcBuild *build;PreparedTexture *prepared;
     JgrDisc *disc;TextureBank *banks;unsigned count,total,white,sector_tail,legacy,axis_cap,authored_mips;
+    unsigned convention; /* one more than the picture a container keeps unused */
     uint16_t *caps;unsigned char *used_caps;
     unsigned stage;JgrDiscFile exe;unsigned char *code;
 } Textures;
@@ -168,9 +169,40 @@ static unsigned half(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
 static int source_mip_type(unsigned type)
 {return type==2 || type==4 || type==0x11 || type==0x12;}
 /* The job's switch covers every bank. A row's own switch (flag 2048) keeps
- * the authored chain of its bank alone, as indices where the colours fit. */
-static unsigned bank_mips(const Textures *all,const TextureBank *b)
-{return b->row_mips ? b->row_mips:all->authored_mips;}
+ * the authored chain of its bank alone, as indices where the colours fit;
+ * with flag 4096 an opaque chain of more colours is reduced to one palette.
+ * Bits: 1 keep the chain, 2 try indices, 4 reduce. The picture the cast keeps
+ * unused for its slot order stays the single image it has always been. */
+static unsigned bank_mips(const Textures *all,const TextureBank *b,unsigned index)
+{
+    if(all->convention==index+1)return all->authored_mips;
+    return b->row_mips ? b->row_mips:all->authored_mips;
+}
+/* A 5650 chain of more than 256 colours takes the texture encoder's weighted
+ * palette, rounded to the chain's own colour format. Other formats decline,
+ * which leaves their chain in direct colours. Running out of memory fails
+ * the texture, so the job's retry runs: the bytes written never depend on
+ * the memory that happened to be free. */
+static int reduce_chain_colors(unsigned pf,const uint16_t *colors,unsigned count,
+                               uint16_t palette[256],unsigned *palette_count,unsigned char *indices)
+{
+    if(pf!=1 || !count)return 1;
+    unsigned char *rgba=malloc((size_t)count*4),entries[1024];
+    if(!rgba){errno=ENOMEM;return -1;}
+    for(unsigned i=0;i<count;i++){
+        unsigned v=colors[i];
+        rgba[4*i]=(unsigned char)((v&31)*255/31);rgba[4*i+1]=(unsigned char)(((v>>5)&63)*255/63);
+        rgba[4*i+2]=(unsigned char)((v>>11)*255/31);rgba[4*i+3]=255;
+    }
+    int result=jgr_indexed_reduce(rgba,count,entries,indices),error=errno;
+    free(rgba);
+    if(result){errno=error;return -1;}
+    unsigned used=0;
+    for(unsigned i=0;i<count;i++)if(indices[i]>=used)used=indices[i]+1u;
+    for(unsigned i=0;i<used;i++)
+        palette[i]=(uint16_t)(((entries[4*i]*31u+127u)/255u)|(((entries[4*i+1]*63u+127u)/255u)<<5)|(((entries[4*i+2]*31u+127u)/255u)<<11));
+    *palette_count=used;return 0;
+}
 /* These bytes are regenerated from the current open disc. Destination stream
  * offsets are deliberately absent: a hit must relocate its palette/pixels. */
 #define TEXTURE_CACHE_BYTES (512u*1024u)
@@ -433,10 +465,12 @@ static int model_recipe_validate(FILE *plan,uint32_t offset,uint32_t bytes,Model
         model_source_count(usage,row);
         for(unsigned k=0;k<4;k++){uint32_t bits=word(row+592+4*k);float value;memcpy(&value,&bits,4);if(!isfinite(value))goto done;}
         uint32_t p[20];for(unsigned k=0;k<20;k++)p[k]=word(row+PARAM_AT+4*k);
-        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~4095u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
+        if(p[0]>1 || p[3]>4096 || p[5]>4096 || (p[7]!=UINT32_MAX && p[7]>=MAX_TEXTURES) || (p[8]&~8191u) || p[9]>2 || (p[9] && !(p[8]&8)) || (p[10]&~2032u) || (p[10] && !(p[10]&16)) || (p[11]<16 || p[11]>512 || (p[11]&(p[11]-1))))goto done;
         if(p[12]>3 || p[17]>5 || p[19]>MAX_TEXTURES || (i && p[19]))goto done;
-        /* A row's own mip switch: not beside the job's, not for stage packs. */
+        /* A row's own mip switch: not beside the job's, not for stage packs.
+           Its reduced mode (4096) is a mode of that switch. */
         if((p[8]&2048u) && ((flags&65536u) || p[17]==4))goto done;
+        if((p[8]&4096u) && !(p[8]&2048u))goto done;
         if(!p[12])for(unsigned k=13;k<18;k++)if(p[k])goto done;
         if(p[12] && (p[7]!=UINT32_MAX || !p[0]))goto done;
         if(p[12]){
@@ -677,7 +711,7 @@ static int stage_mapping(Textures *t,unsigned texlist,uint16_t map[512],unsigned
 }
 static int bank(Textures *all,const char *path,unsigned cap,const JgrDiscFile *source,const uint32_t p[20],unsigned *index)
 {
-    unsigned row_mips=p[8]&2048u ? 3u:0u;
+    unsigned row_mips=p[8]&2048u ? (p[8]&4096u ? 7u:3u):0u;
     if(p[17]==4){if(row_mips || stage_banks(all,p[14],cap))return -1;*index=0;return 0;}
     if(all->stage)return -1;
     for(unsigned i=0;!all->legacy && i<all->count;i++)if(!strcmp(all->banks[i].path,path)){if(all->banks[i].cap!=cap || all->banks[i].offset_mode!=(p[17]==1) || all->banks[i].row_mips!=row_mips)return -1;*index=i;return 0;}
@@ -712,7 +746,7 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
-    unsigned kept=bank_mips(all,b);
+    unsigned kept=bank_mips(all,b,index);
     int authored=kept && source_mip_type(key.type);
     CachedTexture *cached=authored ? NULL:texture_cache_find(all->disc,&key);
     if(cached){MODEL_STATISTICS(model_statistics.cache_hits++);return texture_cache_write(pixels,record,&key,cached->data,cached->flags);}
@@ -727,7 +761,8 @@ static int emit_texture_cpu_impl(unsigned index,FILE *pixels,JgrJgcTexture *reco
         record->width=record->height=sw<cap ? sw:cap;
         record->clut=record->pixels=(uint32_t)pos;
         unsigned palette_bytes=0;
-        result=jgr_pvr_model_mips(raw,size,key.format,key.type,sw,record->width,kept&2,pixels,&record->mip_layout,&record->flags,&palette_bytes);
+        result=kept&4 ? jgr_pvr_model_mips_reduced(raw,size,key.format,key.type,sw,record->width,reduce_chain_colors,pixels,&record->mip_layout,&record->flags,&palette_bytes)
+                      :jgr_pvr_model_mips(raw,size,key.format,key.type,sw,record->width,kept&2,pixels,&record->mip_layout,&record->flags,&palette_bytes);
         record->pixels+=palette_bytes;
         goto done;
     }
@@ -791,7 +826,7 @@ static PreparedTexture *prepare_texture_impl(Textures *all,unsigned index)
     TextureKey key;memset(&key,0,sizeof key);key.source_offset=b->source.offset;key.source_size=b->source.size;
     key.payload_at=payload_at;key.payload_size=size;key.source_width=sw;key.source_height=sh;
     key.width=w;key.height=h;key.cap=cap;key.white=all->white;key.format=header[pvr+8];key.type=header[pvr+9];
-    if(bank_mips(all,b) && source_mip_type(key.type))return NULL;
+    if(bank_mips(all,b,index) && source_mip_type(key.type))return NULL;
     if(texture_cache_find(all->disc,&key))return NULL;
     /* Resampler can own source, destination, horizontal intermediate and taps
      * simultaneously. A conservative bound avoids crowding normal allocation. */
@@ -1000,7 +1035,7 @@ static int models_convert_impl(JgrDisc *disc,FILE *plan,uint32_t offset,uint32_t
         if((word(header+24)&64) && c.model.texture_map)for(unsigned k=0;k<c.model.texture_slots;k++)if(jgr_jgc_keep_texture(build,tb->first+c.model.texture_map[k]))goto done;
         if((word(header+24)&16384) && i==26){
             if(tb->count<=1 || jgr_jgc_keep_texture(build,tb->first+1))goto done;
-            textures.caps[tb->first+1]=256;
+            textures.caps[tb->first+1]=256;textures.convention=tb->first+2;
         }
         model_step("assemble geometry and motions",i);
         part_started=model_clock();int added=jgr_jgc_add(build,&c);

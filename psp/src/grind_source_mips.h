@@ -10,7 +10,7 @@
    The key covers both the full original palette and the base image. */
 #define GRIND_SOURCE_MIP_FILE "data/cache/grind-source-mips.bin"
 #define LOVE_SOURCE_MIP_FILE "love_prop_mips.bin"
-enum { GRIND_SOURCE_MIP_COUNT=15, LOVE_SOURCE_MIP_COUNT=60 };
+enum { GRIND_SOURCE_MIP_COUNT=10, LOVE_SOURCE_MIP_COUNT=55 };
 typedef struct {
     uint32_t key,width,offset,bytes,checksum;
 } GrindSourceRecord;

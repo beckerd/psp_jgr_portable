@@ -111,7 +111,6 @@ static int love_model_uses_source_pages(const char *name)
     /* The mission never activates the registered pedestrian lists. Their
        verified pages are in the asset but need no space during this chase. */
     return !strcmp(name,"shibuya_doors.jgc") || !strcmp(name,"shibuya_gates.jgc") ||
-           !strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
            !strcmp(name,"canhud.jgc") || !strcmp(name,"cans.jgc") || !strcmp(name,"paintspray.jgc") ||
            !strncmp(name,"spraymesh",9) || !strncmp(name,"spraychar",9) ||
            !strncmp(name,"recruitmouth",12) || !strcmp(name,"eventplay18_mouth.jgc");

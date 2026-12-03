@@ -179,6 +179,43 @@ Benz on a route, 2026-12-02
   found from above on surface 56, and a car that is retired takes its solid
   with it.
 
+Pictures of the patrol car, the bike and the parked vehicles, 2026-12-03
+  The disc stores every picture of these vehicles with its own smaller
+  levels. The route Benz above was the only one prepared with them; the
+  others were single images, which the GE samples at full size at any
+  distance. All are prepared with their levels now, each behind one 16-bit
+  palette:
+
+    patrol car (list 1b8d20; chars.jgc models 26 and 68): the car, from its
+      128-wide level down, 256 colours; the beacon, 64 wide, 221 colours.
+    bike (unit 083314, list 1b8f90; models 34 and 69): the bike with its
+      rider, from 256 wide down, and the same beacon. The bike's levels hold
+      320 colours. Its rows say texmips=reduced (row flag 4096 beside 2048):
+      the texture encoder's weighted palette merges them into 256, rounded
+      to the picture's 5650 format; the largest channel error is 9 of 255.
+      Without that mode the chain would keep two bytes a texel.
+    parked car, van and Benz (policevehicles.jgc, its job's own switch):
+      four pictures, the van's 167 colours and the Benz's 228 from 128 wide
+      down. The parked car's, the beacon's and the Benz's are byte for byte
+      the cast's.
+
+  Every level equals the disc's own level texel for texel, the bike's
+  within that palette error. The cast keeps one picture no model draws (the
+  van, for the order of its 44 slots): it stays a single image. chars.jgc
+  and chars_compact.jgc grow by 28,224 bytes, chars_roster.bin by 29,440,
+  policevehicles.jgc by 17,152.
+
+  The two page files gave some of these pictures their levels in two
+  missions only, as pages indexed into the single image's palette. Their
+  rows are gone: love_prop_mips.bin holds 55 pages (41,828 bytes less), the
+  Grind Square table 10. A row whose picture is no single image fails its
+  whole file, and the Grind Square file (data/cache/grind-source-mips.bin)
+  is optional and written without a catalog row: it had not been written
+  since the health pickup's picture got its own levels, with that
+  picture's row still in the table. test_grind_convert.py now derives the
+  file from the prepared models, so a row left behind fails a test instead
+  of a cache nobody misses.
+
 Scope: the parked Benz, formation patrol car and bus. The solid a route
   patrol car gets once it has stopped (1b6254, 28 triangles, same bank) is
   not prepared: no route that a mission script starts ends with a parked car

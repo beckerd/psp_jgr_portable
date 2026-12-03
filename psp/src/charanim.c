@@ -649,9 +649,9 @@ storage_ready:
     restore_train_materials(c,path);restore_actor_glow(c);prepare_char_samplers(c);
     prepare_render_bounds(c);prepare_motion_bounds(c,(unsigned)size);prepare_batch_owners(c);
     const char *name=strrchr(path,'/');name=name ? name+1:path;
+    /* The parked vehicles and the health pickup carry their own levels. */
     if((love_model_mips && love_model_uses_source_pages(name)) ||
-       (model_texture_stage==6 && (!strcmp(name,"policevehicles.jgc") || !strcmp(name,"healthpickups.jgc") ||
-        !strcmp(name,"cans.jgc"))))
+       (model_texture_stage==6 && !strcmp(name,"cans.jgc")))
         chars_source_pages(c,1);
     load_ped_native(c,path);sceKernelDcacheWritebackAll();return 0;
 failed:

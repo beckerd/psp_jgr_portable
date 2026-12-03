@@ -224,6 +224,15 @@ done:free(palette);free(indices);return result;
 int jgr_indexed_prepared_memory(const unsigned char *image,unsigned w,unsigned h,unsigned flags,
                                 unsigned char *output,size_t capacity)
 {if(!output)return -1;return indexed_prepared(image,w,h,flags,NULL,NULL,output,capacity);}
+int jgr_indexed_reduce(const unsigned char *rgba,unsigned count,unsigned char *palette,unsigned char *indices)
+{
+    Pixel *entries=NULL;uint32_t *map=NULL;
+    if(!rgba || !palette || !indices || !count || count>1024u*1024u){errno=EINVAL;return -1;}
+    if(!detail_quantize(rgba,count,&entries,&map)){errno=ENOMEM;return -1;}
+    memcpy(palette,entries,1024);
+    for(unsigned i=0;i<count;i++)indices[i]=(unsigned char)map[i];
+    free(entries);free(map);return 0;
+}
 static int indexed_encode(unsigned char *rgba,unsigned sw,unsigned sh,
                         unsigned w,unsigned h,FILE *out,JgrJgcTexture *record,
                         unsigned char *memory,size_t capacity,unsigned *flags)

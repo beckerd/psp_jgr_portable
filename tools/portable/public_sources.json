@@ -1794,7 +1794,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "553b20c220c06b533b457c7e490e9334c0fae3e0e112971666be16c6ab9f8f16",
+      "sha256": "1d99f78e7cefee15615b597dde03bb5f535fa3e335be06061be6a8c4df1cc8a1",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -1809,7 +1809,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "f03d6d67c00bbe84890d31ba25b4f1e23e9f75347378b54ff6d223bc0c869c24",
+      "sha256": "d634a3f5d0658075874f2e988a4d7c92f977a7ad576ce0963e9ee998a8a41486",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1999,7 +1999,7 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "7a0c2b74adb32f82895ab910b59fec1a000b12b11f0ae7be8e36214635a8a683",
+      "sha256": "90096cb9b15be00b1cfdf2ca12b5b84e6909577850800621e14933f6f06fcfdb",
       "review": "Model conversion jobs with source readers, parser options, and preview placement."
     },
     {
@@ -2009,7 +2009,7 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "1bad5682e25e3297b5cfdb5855f69d5f138da3c6fa8bf0b25af2737b1dc183d9",
+      "sha256": "a5809b4e76973dff214b2f887f9bc23e43f623be1597bfa772f2b634d817027e",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "da6d9c419b1f1cbe7b63ca848c90f9c9efd56f15b2ce13d88d075caa342d6d21",
+      "sha256": "bf0ff4f9e76f01c917e08b9f903d9355c2db3cb5065861966b5e1f7546865b56",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2100,7 +2100,7 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "sha256": "161dcecc35449c9b78394a1c91c6d1364e81de90805a30629a8fa301df0d2549"
+      "sha256": "167c812d624c21c8385d71cff0b78fbfd746fa66fece58eda53506a580cd26dc"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -2119,7 +2119,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "2d99c3968e1cd4d34d0595725bb26a9c8ae9f1d29b5ac6beb378841bef60527f",
+      "sha256": "9279e546d0cf495161ca0d0e44cebd7702b67ebb9e792ec6d873996ba5ef7615",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2394,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "3f6d0ee57d864c78d3be623a4e4afe73012140ba677a796cf0f3b0a507af06b7",
+      "sha256": "51cbf712642165f75377bb7bff1c5dab93400f78709ae38b35ccd9bd5dbf256f",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2584,7 +2584,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "83cade78da66815f4c6250204a24d47003e39b14496e3c2c4cc9dabf7694b90f",
+      "sha256": "b164dce426e332836105e7e8e3d6e193cc87f69364eef53d97dbf3db54237214",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2634,7 +2634,7 @@
     },
     {
       "path": "tools/portable/test_indexed.py",
-      "sha256": "45be1da9e08c57786261730cbb3c214c5ed96abc6ed5d1ca4f2106581a799a5c",
+      "sha256": "94fd417d612f031c8bbdf7f2f2e51f26af717039fb05b429d3fd3b90818bf360",
       "review": "Compares native texture encoding with the pinned desktop encoder using synthetic images."
     },
     {
@@ -2679,7 +2679,7 @@
     },
     {
       "path": "tools/portable/test_model_recipes.py",
-      "sha256": "9e43e99dcc7b86671fe692c6328b75339b9f7c0c13e0536edf75ec432cfd723c",
+      "sha256": "cb47401c47a177ed4ba7888aba4f4feb50f71bff84d92eb5fa747e5574926421",
       "review": "Tests model recipe metadata and optional complete native-GDI conversion parity."
     },
     {
@@ -2759,7 +2759,7 @@
     },
     {
       "path": "tools/portable/test_pvr_decode.py",
-      "sha256": "083bbcf2a34f31798003c303ea9ee998446346001230e92b6d14502a9f5f2fc4",
+      "sha256": "a0fb995f13c1b170395adec536a630d7fe748b7877ea8523847425af2a2f1be1",
       "review": "Tests PVR layout and color decoding, dimensions, and malformed inputs with generated texture patterns."
     },
     {
@@ -3379,7 +3379,7 @@
     },
     {
       "path": "psp/tests/patcar_animation.c",
-      "sha256": "de4478b6854e8e055121f25b170b734d8059d23b299cb0542f441eeeb1cc403e",
+      "sha256": "b43e537ed12a3709b382f619317b306c37cfe98132be20bb84b5c3d8f0facf69",
       "review": "Host regression or reference implementation for patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3734,7 +3734,7 @@
     },
     {
       "path": "psp/tests/test_patcar_animation.py",
-      "sha256": "6c10bbc20641e85f5dceb581f09e4355d4c0b9d09951678ddf16e9c23b87acfa",
+      "sha256": "b0de5d84093c8d95aa52f0dacb857b678867747c37fa6dcfb46a8be1919a602d",
       "review": "Host regression or reference implementation for test patcar animation. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

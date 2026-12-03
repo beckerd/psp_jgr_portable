@@ -1,6 +1,7 @@
 /* On-device equivalents of the reviewed TEX1/L2D1 host format converters. */
 #include "portable_convert.h"
 #include "model_texture_mips.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -101,9 +102,37 @@ static unsigned model_palette_index(ModelPalette *p,unsigned value)
     p->values[p->count]=(uint16_t)value;p->slots[i]=(uint16_t)(p->count+1);return p->count++;
 }
 
-int jgr_pvr_model_mips(const unsigned char *raw,unsigned bytes,unsigned pf,unsigned df,
-                       unsigned source_width,unsigned base_width,int try_indexed,FILE *out,
-                       unsigned *layout,unsigned *alpha,unsigned *palette_bytes)
+/* More colours than one palette holds: hand every texel to the reducer.
+   0 with a palette and the chain's indices in the order given, 1 when the
+   reducer declines, -1 with errno when it or an allocation failed. */
+static int model_mip_reduce(const ModelMipPlane *planes,unsigned levels,unsigned pf,
+                            JgrMipReducer reduce,ModelPalette *palette,unsigned char **reduced)
+{
+    unsigned count=0,at=0,colors=0;int result=-1;
+    for(unsigned level=0;level<=levels;level++)count+=planes[level].width*planes[level].width;
+    uint16_t *values=malloc(count*sizeof *values);unsigned char *indices=malloc(count);
+    if(!values || !indices){errno=ENOMEM;goto done;}
+    for(unsigned level=0;level<=levels;level++){
+        unsigned w=planes[level].width;
+        for(unsigned y=0;y<w;y++)for(unsigned x=0;x<w;x++){
+            unsigned value;if(model_mip_texel(planes+level,x,y,&value)){errno=EINVAL;goto done;}
+            values[at++]=(uint16_t)value;
+        }
+    }
+    memset(palette,0,sizeof *palette);
+    int status=reduce(pf,values,count,palette->values,&colors,indices);
+    if(status>0){result=1;goto done;}
+    if(status<0)goto done;
+    /* A palette the chain cannot be written with is a failure, not a choice. */
+    if(!colors || colors>256){errno=EINVAL;goto done;}
+    for(unsigned i=0;i<count;i++)if(indices[i]>=colors){errno=EINVAL;goto done;}
+    palette->count=colors;*reduced=indices;indices=NULL;result=0;
+done:
+    free(values);free(indices);return result;
+}
+static int model_mips(const unsigned char *raw,unsigned bytes,unsigned pf,unsigned df,
+                      unsigned source_width,unsigned base_width,int try_indexed,JgrMipReducer reduce,FILE *out,
+                      unsigned *layout,unsigned *alpha,unsigned *palette_bytes)
 {
     if(!raw || !out || !layout || !alpha || !palette_bytes || pf>2 ||
        (df!=2 && df!=4 && df!=0x11 && df!=0x12) ||
@@ -124,33 +153,51 @@ int jgr_pvr_model_mips(const unsigned char *raw,unsigned bytes,unsigned pf,unsig
             if(model_palette_index(&palette,value)==256){indexed=0;break;}
         }
     }
+    /* One index per texel when the palette is the reducer's. */
+    unsigned char *reduced=NULL;int result=-1;
+    if(!indexed && try_indexed && reduce){
+        int status=model_mip_reduce(planes,levels,pf,reduce,&palette,&reduced);
+        if(status<0)return -1;
+        indexed=!status;
+    }
     *layout=(format<<4)|levels;*palette_bytes=0;*alpha=0;
     if(indexed){
         unsigned tag=*layout|MODEL_MIP_INDEXED,padded=(palette.count*2+31)&~31u;
         if(padded+model_mip_chain_bytes(base_width,base_width,tag)<model_mip_chain_bytes(base_width,base_width,*layout)){
             unsigned char colors[512]={0};
             for(unsigned i=0;i<palette.count;i++){colors[i*2]=(unsigned char)palette.values[i];colors[i*2+1]=(unsigned char)(palette.values[i]>>8);}
-            if(fwrite(colors,1,padded,out)!=padded)return -1;
+            if(fwrite(colors,1,padded,out)!=padded)goto done;
             *layout=tag;*palette_bytes=padded;
         }else indexed=0;
     }
-    unsigned tile_width=indexed ? 16:8;
+    unsigned tile_width=indexed ? 16:8,first=0;
     for(unsigned level=0;level<=levels;level++){
         unsigned w=planes[level].width;
         for(unsigned ty=0;ty<w;ty+=8)for(unsigned tx=0;tx<w;tx+=tile_width){
             unsigned char tile[128]={0};
             for(unsigned y=ty;y<w && y<ty+8;y++)for(unsigned x=tx;x<w && x<tx+tile_width;x++){
-                unsigned value;if(model_mip_texel(planes+level,x,y,&value))return -1;
+                unsigned value;if(model_mip_texel(planes+level,x,y,&value))goto done;
                 unsigned dst=(y-ty)*16+(x-tx)*(indexed?1u:2u);
-                if(indexed)tile[dst]=(unsigned char)model_palette_index(&palette,value);
+                if(indexed)tile[dst]=reduced ? reduced[first+y*w+x]:(unsigned char)model_palette_index(&palette,value);
                 else{tile[dst]=(unsigned char)value;tile[dst+1]=(unsigned char)(value>>8);}
                 if(!level && ((pf==0 && !(value&0x8000)) || (pf==2 && (value>>12)!=15)))*alpha=1;
             }
-            if(fwrite(tile,1,sizeof tile,out)!=sizeof tile)return -1;
+            if(fwrite(tile,1,sizeof tile,out)!=sizeof tile)goto done;
         }
+        first+=w*w;
     }
-    return 0;
+    result=0;
+done:
+    free(reduced);return result;
 }
+int jgr_pvr_model_mips(const unsigned char *raw,unsigned bytes,unsigned pf,unsigned df,
+                       unsigned source_width,unsigned base_width,int try_indexed,FILE *out,
+                       unsigned *layout,unsigned *alpha,unsigned *palette_bytes)
+{return model_mips(raw,bytes,pf,df,source_width,base_width,try_indexed,NULL,out,layout,alpha,palette_bytes);}
+int jgr_pvr_model_mips_reduced(const unsigned char *raw,unsigned bytes,unsigned pf,unsigned df,
+                               unsigned source_width,unsigned base_width,JgrMipReducer reduce,FILE *out,
+                               unsigned *layout,unsigned *alpha,unsigned *palette_bytes)
+{return model_mips(raw,bytes,pf,df,source_width,base_width,1,reduce,out,layout,alpha,palette_bytes);}
 
 unsigned char *jgr_pvr_decode_payload(const unsigned char *b,unsigned size,unsigned pf,unsigned df,unsigned w,unsigned h)
 {
