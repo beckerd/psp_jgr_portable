@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "fbce0925cd1e5d148cdece1cb1785a3358a2c2d5769904e16ed2f2185eb7e7e2",
+      "sha256": "cecdf778a4d7fb1b63a37e6be9086581d2404540ba21ea0091c02d73908e9660",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1251,6 +1251,11 @@
       "path": "psp/tests/host_hud_tables.h",
       "sha256": "a7aa077db93a6d32d332c670f37f435c5b01d2ab885698a758a9e521b3776a4f",
       "review": "Host-only declarations for unused HUD dependencies in native pose/route tests; no storage or game payload; PSP pointer ABI assertions remain unchanged."
+    },
+    {
+      "path": "psp/tests/hud_outcome.c",
+      "sha256": "3f07492f3a53aa03ea3c7defb285436e2e9abd141ccba26241f9e329b5b68cb2",
+      "review": "Play HUD at a mission clear or failure: trick labels, play displays and the result's own displays on the production headers, with synthetic tables."
     },
     {
       "path": "psp/tests/level_shadow_gpu.c",
@@ -1586,6 +1591,11 @@
       "path": "psp/tests/test_grind_view_trials.py",
       "sha256": "f985bc58006a938eb54c2fd98df6680768ae03f74ed94aea1598b12c9d60ca4f",
       "review": "Checks the Grind Square diagnostic switches and paired camera trials."
+    },
+    {
+      "path": "psp/tests/test_hud_outcome.py",
+      "sha256": "ab7dae177aef50183928a9b0be4ade2b2f648c7c9f97ff747f5000d97b61d536",
+      "review": "Play HUD at a mission clear or failure: trick labels, play displays and the result's own displays on the production headers, with synthetic tables."
     },
     {
       "path": "psp/tests/test_level_shadows.py",
@@ -2024,7 +2034,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "bf0ff4f9e76f01c917e08b9f903d9355c2db3cb5065861966b5e1f7546865b56",
+      "sha256": "7e615bf82c8b98ff120f47b1f8731eecc136dbd20e63f4b174e8d2e61d41a845",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2119,7 +2129,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "9279e546d0cf495161ca0d0e44cebd7702b67ebb9e792ec6d873996ba5ef7615",
+      "sha256": "3030c9749ac81573e06f0d200839c429fc257a93d2fea44979de38b86cf52f26",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2394,7 +2404,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "51cbf712642165f75377bb7bff1c5dab93400f78709ae38b35ccd9bd5dbf256f",
+      "sha256": "e07f30e859dba37f686a448edef8ac8014d3bdcc6106afc94a56e11ba85752f0",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

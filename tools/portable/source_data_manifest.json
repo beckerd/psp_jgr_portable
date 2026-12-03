@@ -2375,7 +2375,7 @@
     },
     {
       "path": "psp/src/hud.c",
-      "sha256": "ef63dd14f1e1248a945f4da0a7efb814bebfe6ed6e78fe06743ffb5caa00a826",
+      "sha256": "a21ede3ef65760d3f7dcc63c0f01b0e32493c8aac9d8dbac5c9bd55fc006838e",
       "kind": "portable_implementation",
       "review": "Behavior logic, format constants and test controls; the enumerated source-derived declarations are loaded from generated assets at their original scope.",
       "retained_port_bindings": [
@@ -2427,7 +2427,7 @@
     },
     {
       "path": "psp/src/hud_state.h",
-      "sha256": "15bfdc8b8e77a7f6bf4865d0ab903eed324d85fe9cf96fbfe824d8446782f8d2",
+      "sha256": "d0bbd2d2dd2f534eefcf3c57176ac0760f4f9b78ce7072335b6a030782acf07a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9090,7 +9090,7 @@
     },
     {
       "path": "psp/src/trick_hud.h",
-      "sha256": "9c82e6c3872d2672ea9cb7ef2193a589e4779d654a29ae5fb566287ecb5c7f23",
+      "sha256": "3d93c7db2ed59881e93cd136fa65f26d823b88b4336f998fde77cd0c157a32f4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

@@ -2712,6 +2712,9 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     if (!L->hferr && ground_at(&L->col, m->start[0], m->start[2], m->start[1] + 30.f, &g) == 0) L->pl.y = g;
     L->pl.onground = 1; L->pl.yaw = m->yaw * (6.2831853f / 65536.f) + 3.14159265f; L->pl.speed = 0; L->pl.vy = 0; L->pl.grinding = 0;
     L->pl.state = 1; L->pl.sub = 0; player_reset_controls(&L->pl);
+    /* The stage start builds a new actor and a new HUD parent task 1a: no
+       combo, label or pending number of the mission before reaches this one. */
+    player_restart_score(&L->pl);
     L->pl.sound_blocked=0;
     /* Mission creation also uses 01aeb0 (+90=1). EVENT 4 has no player
        handoff command: retain this until the first actual player update. */
@@ -6719,6 +6722,11 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     mission_tick(&L.ms,&L.gf,pl->health<=0);
                 }
                 if(L.ms.phase==MISSION_PHASE_EXIT){L.mtick=0;break;}
+                /* 06d718 (clear) and 06d640 (failure) delete HUD parent task
+                   1a before the result or failure task exists. The trick
+                   labels leave at once; their numbers' awards arrive after
+                   the 0360d8 snapshot, which must not count them. */
+                if(L.ms.phase==1 || L.ms.phase==2)pl->score_add+=trick_hud_close(&pl->trick_hud);
                 if (L.ms.phase != bgm_phase_seen) { bgm_phase_seen = L.ms.phase; if (L.ms.phase == 1) bgm_clear((int)mission_word(&L.ms, 0x18)); else if (L.ms.phase == 2) bgm_fail(); }   /* FUN_8c018a0c: clear -> FUN_8c02e290 jingle, fail -> FUN_8c02e738 */
                 if(!L.campaign_error && L.ms.phase==1) {
                     int ready=0;
@@ -7949,8 +7957,8 @@ render_bench_redraw:
                 L.gf.health_pickups[kind]--;can_hud_play_health(&L.can_hud,kind,can_x,can_y);
             }
             while(elapsed--) {
-                /* player_tick already advances pending trick tasks during
-                   results; this result-clock loop must not tick them twice. */
+                /* The trick tasks left with HUD parent task 1a when the
+                   mission cleared; this result-clock loop has none to run. */
                 hud_notice_present(&L.notice,L.mrec ? L.mrec->flags:0,!L.pause.active);
                 if(!L.pause.active && message_hud_tick(&L.ms.message)){
                     int error=audio_message_voice(L.ms.message.voice);
@@ -7974,6 +7982,9 @@ render_bench_redraw:
             }
             unsigned hud_flags=L.mrec ? L.mrec->flags:0;
             if(L.pause.active)hud_flags|=HUD_HIDE_CANS; /* 03355c task-22 +a0=0 */
+            /* From a clear or a failure on, HUD parent task 1a and the
+               displays it owned are gone; the result makes its own. */
+            hud_flags=hud_outcome_flags(hud_flags,L.ms.phase,L.result.active ? (unsigned)L.result.displays:0);
             if(show_hud && !(hud_flags&HUD_HIDE_TIME) && L.timer_hud.countdown && L.timer_hud.previous>=0) {
                 gfx_mode3d();countdown_hud_draw(&countdown_models,L.timer_hud.previous,proj,view);gfx_mode2d();
             }

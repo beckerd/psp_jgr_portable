@@ -187,8 +187,10 @@ void hud_draw_game(const HealthHud *health,const CanHud *can,unsigned flags,int 
     HudGlyph g[16];int n;
     if(!(flags&HUD_HIDE_HEALTH)) {
         /* These atlas pieces overlap at fractional screen coordinates.
-           Keep their draw boundaries: merging changes edge blending. */
-        for(int i=0;i<4;i++)entry(i,0,0,1,0xffffffff,HUD_LEFT);
+           Keep their draw boundaries: merging changes edge blending.
+           032654 draws them (0b09b4) for the play display only; the
+           result's display in mode 1 is the two bars of 0326d4. */
+        if(health->mode!=1)for(int i=0;i<4;i++)entry(i,0,0,1,0xffffffff,HUD_LEFT);
         bar(health->maximum,0xff25273b);bar(health->displayed,health_hud_color(health,sine));
     }
     if(!(flags&HUD_HIDE_SCORE)){n=hud_score_glyphs(score,200,65,1,g);glyphs(g,n,HUD_LEFT);}

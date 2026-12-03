@@ -132,9 +132,11 @@ void player_countdown_begin(Player *p,int camera_track)
 }
 void player_restart_score(Player *p)
 {
-    /* The retry adapter reuses Player rather than recreating the stage's
-       actor/HUD tasks. Discard the old attempt before resetting its score;
-       ordinary combo failure still retains pending numeric task awards. */
+    /* The retry and mission-start adapters reuse Player where the stage
+       start creates a new actor and new HUD tasks. Discard the previous
+       attempt's combo, labels and unspent awards, and open the trick HUD
+       again; ordinary combo failure still retains pending numeric task
+       awards. */
     int blocked=p->trick_hud.blocked;
     memset(&p->trick_hud,0,sizeof p->trick_hud);p->trick_hud.blocked=blocked;
     p->combo=p->chain=p->score_add=0;p->grind_dist=0;

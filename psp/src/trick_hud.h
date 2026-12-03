@@ -21,12 +21,16 @@ typedef struct {
     TrickTask task[15];
     unsigned serial,retired;
     int blocked; /* source 2ae160 / actor +74 & 2000; not HUD_HIDE_SCORE */
+    int closed;  /* HUD parent task 1a is deleted: trick_hud_close */
 } TrickHud;
 
 static inline const char *trick_hud_name(int kind,int id)
 {return (unsigned)kind<7 && (unsigned)id<30 ? TRICK_NAMES[kind][id]:NULL;}
 static inline TrickTask *trick_hud_alloc(TrickHud *h,int type,int value,int kind)
 {
+    /* Every label is a child of HUD parent task 1a. 05b1b4 and 05b0ac
+       create none while 0b3858 finds no such task. */
+    if(h->closed)return NULL;
     int first=type==1 ? 0:4,last=type==1 ? 4:15;
     /* 0b3878 first avoids IDs retired during this frame (2e48fc), then
        permits reuse only if no other free slot exists. */
@@ -86,6 +90,21 @@ static inline int trick_hud_tick(TrickHud *h,float (*sine)(int))
         /* 0b2d2c retires immediately after the callback marks deletion. */
         if(t->deleted){if(t->type==2)score+=t->value*t->kind;t->type=0;h->retired|=1u<<i;}
     }
+    return score;
+}
+/* 06d718 (mission clear) and 06d640 (failure) mark HUD parent task 1a
+   deleted. 0b2d2c then destroys its children without running them again:
+   every label leaves the screen wherever its slide had brought it, and each
+   number's destructor 05b568 still adds its score. Returns that score. The
+   next stage start makes a new parent: here, a zeroed TrickHud. */
+static inline int trick_hud_close(TrickHud *h)
+{
+    int score=0;
+    for(int i=0;i<15;i++){
+        if(h->task[i].type==2)score+=h->task[i].value*h->task[i].kind;
+        h->task[i].type=0;
+    }
+    h->closed=1;
     return score;
 }
 static inline void trick_hud_bonus_text(char out[100],int count)

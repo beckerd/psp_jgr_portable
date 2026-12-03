@@ -25,6 +25,7 @@ typedef struct {
     int class_id,max_health,total_ticks,inventory,life_bonus,time_bonus,can_bonus;
     int displayed,total,draw_clock;
     int record_place,new_record,record_clock,souls,joined;
+    int displays; /* HUD_HIDE bits of the displays this result has made */
 } RecruitResult;
 
 #if JGR_PORTABLE_ASSETS
@@ -84,13 +85,20 @@ static inline int recruit_result_step(RecruitResult *r,int confirm,int event_ali
     case 0:r->phase=3;break;
     case 3:r->phase=4;break;
     case 4:r->alpha=(r->alpha+8)&255;if(r->alpha>=120){r->alpha=128;r->phase=0x17;}break;
+    /* The play displays went with HUD parent task 1a when the mission was
+       cleared. Each tally state makes the display it drains, for a class
+       that has the bonus: the timer in 0x17 (03637c/036398), the health
+       display in 0x15 (036492, mode 1) and the can display in 0x19
+       (036552). Class 4 leaves 0x17 for 0xd and makes the timer alone. */
     case 0x17:
         if(RESULT_FLAGS[r->class_id][4]){
+            r->displays|=HUD_HIDE_TIME;
             if(r->class_id==4){r->time_bonus=r->total=r->timer=r->total_ticks-r->timer;r->phase=0xd;r->new_record=r->record_place==0;break;}
             r->time_bonus=(r->timer/30)*30;r->total+=r->time_bonus;
         }
         r->phase=0x15;break;
     case 0x15:
+        if(RESULT_FLAGS[r->class_id][2])r->displays|=HUD_HIDE_HEALTH;
         if(RESULT_FLAGS[r->class_id][2] && r->max_health>0){
             r->life_bonus=(int)(((float)r->health/(float)r->max_health)*100.f)*30;
             if(r->health==r->max_health)r->life_bonus+=3000;
@@ -98,7 +106,7 @@ static inline int recruit_result_step(RecruitResult *r,int confirm,int event_ali
         }
         r->phase=0x19;break;
     case 0x19:
-        if(RESULT_FLAGS[r->class_id][3]){r->can_bonus=r->inventory*100;r->total+=r->can_bonus;}
+        if(RESULT_FLAGS[r->class_id][3]){r->displays|=HUD_HIDE_CANS;r->can_bonus=r->inventory*100;r->total+=r->can_bonus;}
         r->new_record=r->class_id>=2 && r->class_id<=4 && r->record_place==0;
         r->phase=0xc;break;
     case 0xc:
@@ -152,6 +160,9 @@ static inline void recruit_result_fade_step(RecruitResult *r)
 static inline void recruit_result_hud_tick(const RecruitResult *r,HealthHud *h,int low)
 {
     if(!r->active)return;
+    /* 036492 makes the result's health display in mode 1: 032654 then
+       draws its two bars without the frame and "points" sprites. */
+    if(r->displays&HUD_HIDE_HEALTH)h->mode=1;
     /* 036694..03669c: leaving tally clears the resident health task's
        target AND displayed values, including an A-skipped tally. */
     if(r->phase==0x1f && !r->count)h->target=h->displayed=0;
