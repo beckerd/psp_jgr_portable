@@ -1,4 +1,4 @@
-/* Frozen pre-hoist broadphase from checkpoint e6739b4.
+/* Frozen pre-hoist broadphase from checkpoint ac6bd5f.
    Preserve the infinite-edge contact rule and original per-edge arithmetic. */
 static int body_edge_box_reference(const float *a,const float *b,const float *low,const float *high)
 {

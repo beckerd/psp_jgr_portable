@@ -309,14 +309,18 @@ packaged executable. Run it after building and before changing the sources.
 ## Package a release
 
 ```sh
-sed 's/@VERSION@/1.0.2/g' tools/portable/RELEASE_README.md \
+VERSION=X.Y.Z   # this release's version, the same as its tag
+sed "s/@VERSION@/$VERSION/g" tools/portable/RELEASE_README.md \
   > build/release/JGR_PORTABLE/README.md
+cp psp/runtime-notices.txt build/release/JGR_PORTABLE/LICENSES.txt
 ```
 
-The game folder now contains `EBOOT.PBP` and `README.md`.
+The game folder now contains `EBOOT.PBP`, `README.md` and `LICENSES.txt`.
 Use [RELEASE_README.md](RELEASE_README.md) as the installation README for
 every release, replacing `@VERSION@` with that release's version as shown
-above. Add the complete `LICENSES.txt`, and ZIP only those three files.
+above. `LICENSES.txt` is the notice bundle the build writes to
+`psp/runtime-notices.txt`: the project license, the third-party notices and
+the license texts they name. ZIP only those three files.
 Keep any checksum file outside the game ZIP.
 
 The matching source is GitHub's automatic source download for the release tag

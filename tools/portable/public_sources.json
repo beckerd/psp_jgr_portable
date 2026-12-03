@@ -4,7 +4,7 @@
   "files": [
     {
       "path": ".gitignore",
-      "sha256": "0cc5254d54270bacf909dd99cf797ddd0f1b49f384c42ea09ff26d43ddd54900",
+      "sha256": "56c13eddf2c3649fd4a949f394e9de660d639026dc35b44704d9fd33cb7b45f7",
       "review": "Ignore rules for local game inputs, generated assets, build outputs, and development files."
     },
     {
@@ -14,12 +14,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "fad8eadce1c60080d8e5e89b00a076ab40473c3fa7ae0fc62c6390f699814de8",
+      "sha256": "c7a5dcb5b21784d18ced21d6babd47a16d69f938e5f3a9f4a99837e825cf9d57",
       "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "61e0da2c10eac1ec323abfc5606b9a3ad5a73e163ba306b396c7a098dcb34593",
+      "sha256": "2ac38be5138c39fb0d4bf5665a3f273c1ec0ec0a485da93a1045e5922056f16d",
       "review": "Central provenance, attribution, and license information for the project."
     },
     {
@@ -1444,7 +1444,7 @@
     },
     {
       "path": "psp/tests/shadow_capture_reference.inc",
-      "sha256": "373b1092bb88884e720435b143c5643840f6dd088ee32f48cc16d11faab4c31b",
+      "sha256": "169f4f87f0380eb042bc8aaf3e13d7dac6c9f2f806329c11ba050f878a70edb9",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1674,7 +1674,7 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "109cf2953e54bc73e4e9438b52856332f5f528236fd3ac05bc06fee013d20d88",
+      "sha256": "43aae5c0cad140c4f1d498609fc12b1a3831bbf17693e9497156e10c447d7d89",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
     },
     {
@@ -1814,12 +1814,12 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "1d99f78e7cefee15615b597dde03bb5f535fa3e335be06061be6a8c4df1cc8a1",
+      "sha256": "a95db681bf469f276c373a6b71ea53a7d0ac16996ddbb429bea95974ee8dd795",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "492552ab11f15cd8e8c87c832c7bd99ef3eeaaaa9900fada3e7995d1f0162edd",
+      "sha256": "373e3dbb860576ea59a1d302947d0565fdf7ef0635221aae17725564066f4182",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1999,7 +1999,7 @@
     },
     {
       "path": "tools/portable/level_shadows.txt",
-      "sha256": "792dba05cafe1686c79fe5165cff4b58c5c8bd8b5eb4e40654beed112ddc298f",
+      "sha256": "4c128cb48c7df0008e331aa409ddf52ca9db1c6bf88b4ad5fad7fc265d3d8afc",
       "review": "Implementation notes, original function references, asset size metadata and explicit validation limits; no original asset payload."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ba54338a2e9e5ea27f64fb970538b31e9e4f972c7b1cfdbf8e4999cead3e14c7",
+      "sha256": "a313e4e5ed8684af4bac82e0d33214056f0c639031e9a776b2f2a077ec46fa79",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -3539,7 +3539,7 @@
     },
     {
       "path": "psp/tests/shadow_clip_reference.inc",
-      "sha256": "1c247b90eed80a4d2a9f687559490378687c15e17f0c1fefd9e3006075da689e",
+      "sha256": "bc0f537cae4fabfb154a11420006503b479ac720467e87eaf7bbb0a44bbf8c15",
       "review": "Host regression or reference implementation for shadow clip reference. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3789,7 +3789,7 @@
     },
     {
       "path": "psp/tests/test_traffic_me.py",
-      "sha256": "73ad6c5bc2b3aa8268be12989328b41cfa411ca64eb50fa9ab45a29b398ee91a",
+      "sha256": "aae308ad5769b50b0dcd30f1b13c0b0de884f37fb9ec5a2c7eb24e346085a096",
       "review": "Host regression or reference implementation for test traffic me. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

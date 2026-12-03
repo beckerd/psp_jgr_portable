@@ -19,6 +19,7 @@
 /decompile/campaign_captures/
 /decompile/*.json
 /decompile/people*_spec.txt
+/sign-inventory.json
 
 # Locally generated texture bindings and model includes.
 /decompile/garage_spec.txt

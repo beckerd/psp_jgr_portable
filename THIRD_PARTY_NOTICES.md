@@ -71,8 +71,9 @@ The build boundaries are defined by `psp/Makefile` and
 `tools/portable/build_device_setup.py`.
 The combined conversion program must meet the GPL's whole-program terms when
 distributed. Corresponding source includes all of its linked modules, headers
-and build scripts, not just the tables. Include the exact matching source ZIP
-with `EBOOT.PBP`.
+and build scripts, not just the tables. Supply the exact matching source
+alongside `EBOOT.PBP`: project releases do so with the release tag's source
+download on the release page, not inside the game ZIP.
 
 The generated `source_data_player_fsca.jsd` copies the GPL-covered FSCA table;
 `source_data_smsb_tables.jsd` combines derived AICA timing tables with MANATEE

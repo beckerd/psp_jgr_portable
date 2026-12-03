@@ -334,7 +334,7 @@ The old packet capture path also serves as a frozen raster oracle across
 128 compound-mesh configurations, including actor receivers and index-chunk
 rollover. Pixel and final stencil values must match; every case retaining
 indices must use less payload than the old capture for that case.
-The clipper itself is frozen separately at checkpoint 7c4d0f2 so this raster
+The clipper itself is frozen separately at checkpoint 584989f so this raster
 oracle does not share the optimized clipping implementation. Byte-exact
 triangle/cap comparisons cover 160,144 finite triangle cases and 111,616
 explicit plane masks, including boundary-adjacent floats, off-axis projections,

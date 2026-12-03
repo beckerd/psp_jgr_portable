@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class TrafficMeTests(unittest.TestCase):
     def test_reference_world_and_transport_faults(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared traffic banks')
         with tempfile.TemporaryDirectory(prefix='jgr-traffic-') as tmp:
             exe = Path(tmp) / 'traffic'
             dead = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'

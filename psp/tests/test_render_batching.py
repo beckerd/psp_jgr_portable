@@ -363,6 +363,8 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['-DJGR_SAVINGS_PROBE=1','-DJGR_GRIND_PROBE=1','-DJGR_FPS_LOGGING=1','-DJGR_DIAGNOSTICS=0'])
 
     def test_grind_sign_tight_bounds_preserve_clipped_geometry(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared Grind Square signs')
         self.fixture('grind_signs_bounds', ['grind_signs.jgc', 'grind_signs.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
 
@@ -379,6 +381,8 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['psp/src/ped_render_job.c'], ['-include', 'psp/src/runtime_optimizations.h'])
 
     def test_grind_instance_reuse_preserves_animation_and_camera_changes(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared model banks')
         self.fixture('grind_instances', ['grind_signs.jgc','grind_signs.bin','grind_lifts.jgc',
                                        'chars_compact.jgc','playerlight.bin','spraymesh04.jgc','spraychar04.bin'],
                      ['psp/src/charpose.c','psp/src/ped_render_job.c','psp/src/pedestrian_me.c'])
@@ -407,10 +411,14 @@ static void *native_test_calloc(size_t count,size_t bytes)
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
     def test_arrow_rejection_precedes_billboard_and_pose(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared tag arrows and spots')
         self.fixture('arrow_early', ['tagarrows.jgc', *[f'spots{i}.bin' for i in (1,2,3,5,6)]],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
     def test_arrow_centers_match_after_camera_position_and_mode_changes(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared tag arrows and spots')
         self.fixture('arrow_center', ['tagarrows.jgc', *[f'spots{i}.bin' for i in (1,2,3,5,6)]],
                      ['psp/src/charpose.c', 'psp/src/ped_render_job.c', 'psp/src/pedestrian_me.c'])
 
@@ -478,15 +486,23 @@ static void *native_test_calloc(size_t count,size_t bytes)
         self.fixture('stage_distance', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)])
 
     def test_city_frustum_certificates_during_motion_and_transitions(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared cities')
         self.fixture('stage_frustum', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
 
     def test_city_group_rejection_preserves_visible_triangles_while_moving(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared cities')
         self.fixture('stage_clip_rejection', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
 
     def test_city_screen_groups_preserve_cached_materials_and_moving_views(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared cities')
         self.fixture('stage_screen_cached', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
 
     def test_city_point_cache_preserves_moving_geometry_and_boundaries(self):
+        if not os.environ.get('JGR_TEST_ASSETS'):
+            self.skipTest('Set JGR_TEST_ASSETS to prepared cities')
         self.fixture('stage_point_cache', [f'stage{i}.jgs' for i in (1, 2, 3, 5, 6)], ['psp/src/citysky.c'])
 
     def test_occlusion_work_preserves_moving_camera_visibility(self):

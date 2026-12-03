@@ -33,7 +33,8 @@ The port targets PSP-1000, PSP-2000, PSP-3000, Street, and PSP Go.
 
 The game prepares its data on the PSP the first time it starts.
 
-1. Extract `JGR_PORTABLE-1.0.2.zip` to a folder on your computer.
+1. Extract the release ZIP (`JGR_PORTABLE-<version>.zip`) to a folder on your
+   computer.
 2. Connect your PSP by USB or insert its memory card into your computer.
    Inside `PSP/GAME`, create a folder named `JGR_PORTABLE` and copy
    `EBOOT.PBP` into it.
@@ -125,7 +126,7 @@ gmake -C psp -j4                     # -> psp/EBOOT.PBP
 
 Use `make` instead of `gmake` where GNU make is installed as `make`. Copy the
 built `EBOOT.PBP` to `PSP/GAME/JGR_PORTABLE/` with your supported GDI and all
-its tracks, then follow **Prepare on the PSP** above.
+its tracks, then follow **Install on the PSP** above.
 
 The build embeds the project's XMB icon and background from `icon/ICON0.png`
 and `icon/PIC1.png`. Packaging with custom images requires Pillow **11.3.0**.
@@ -133,7 +134,7 @@ The [build guide](tools/portable/README.md) covers artwork packaging and
 source and binary checks.
 
 
-## Build from Source
+## Source downloads
 
 For source, use GitHub's **Source code (zip)** or **Source code (tar.gz)**
 download on that release. Source is not needed to prepare assets or play.

@@ -4,8 +4,8 @@
   "reviewed_files": [
     {
       "path": ".gitignore",
-      "bytes": 1598,
-      "sha256": "0cc5254d54270bacf909dd99cf797ddd0f1b49f384c42ea09ff26d43ddd54900"
+      "bytes": 1619,
+      "sha256": "56c13eddf2c3649fd4a949f394e9de660d639026dc35b44704d9fd33cb7b45f7"
     },
     {
       "path": "LICENSE",
@@ -14,13 +14,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 6103,
-      "sha256": "fad8eadce1c60080d8e5e89b00a076ab40473c3fa7ae0fc62c6390f699814de8"
+      "bytes": 6127,
+      "sha256": "c7a5dcb5b21784d18ced21d6babd47a16d69f938e5f3a9f4a99837e825cf9d57"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 5529,
-      "sha256": "61e0da2c10eac1ec323abfc5606b9a3ad5a73e163ba306b396c7a098dcb34593"
+      "bytes": 5637,
+      "sha256": "2ac38be5138c39fb0d4bf5665a3f273c1ec0ec0a485da93a1045e5922056f16d"
     },
     {
       "path": "decompile/chars_spec.txt",
@@ -6750,7 +6750,7 @@
     {
       "path": "psp/tests/collision_body_bounds_reference.inc",
       "bytes": 1240,
-      "sha256": "355bb7cd503bac8823497c61d960ee5804a892940463c81678a82e03e0dfc550"
+      "sha256": "ecbe5486beeb2680763c54a7c41ef08173b2af4c1b5327acaf66b054451e4b9f"
     },
     {
       "path": "psp/tests/collision_subpatch.c",
@@ -7145,7 +7145,7 @@
     {
       "path": "psp/tests/shadow_capture_reference.inc",
       "bytes": 1574,
-      "sha256": "373b1092bb88884e720435b143c5643840f6dd088ee32f48cc16d11faab4c31b"
+      "sha256": "169f4f87f0380eb042bc8aaf3e13d7dac6c9f2f806329c11ba050f878a70edb9"
     },
     {
       "path": "psp/tests/shadow_city_boundary.inc",
@@ -7589,8 +7589,8 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "bytes": 34652,
-      "sha256": "109cf2953e54bc73e4e9438b52856332f5f528236fd3ac05bc06fee013d20d88"
+      "bytes": 35641,
+      "sha256": "43aae5c0cad140c4f1d498609fc12b1a3831bbf17693e9497156e10c447d7d89"
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -7739,13 +7739,13 @@
     },
     {
       "path": "tools/portable/README.md",
-      "bytes": 33497,
-      "sha256": "1d99f78e7cefee15615b597dde03bb5f535fa3e335be06061be6a8c4df1cc8a1"
+      "bytes": 33769,
+      "sha256": "a95db681bf469f276c373a6b71ea53a7d0ac16996ddbb429bea95974ee8dd795"
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "bytes": 6946,
-      "sha256": "492552ab11f15cd8e8c87c832c7bd99ef3eeaaaa9900fada3e7995d1f0162edd"
+      "bytes": 6923,
+      "sha256": "373e3dbb860576ea59a1d302947d0565fdf7ef0635221aae17725564066f4182"
     },
     {
       "path": "tools/portable/asset_aliases.json",
@@ -7925,7 +7925,7 @@
     {
       "path": "tools/portable/level_shadows.txt",
       "bytes": 23378,
-      "sha256": "792dba05cafe1686c79fe5165cff4b58c5c8bd8b5eb4e40654beed112ddc298f"
+      "sha256": "4c128cb48c7df0008e331aa409ddf52ca9db1c6bf88b4ad5fad7fc265d3d8afc"
     },
     {
       "path": "tools/portable/menu_effects.py",
@@ -9965,7 +9965,7 @@
     {
       "path": "psp/tests/shadow_clip_reference.inc",
       "bytes": 4515,
-      "sha256": "1c247b90eed80a4d2a9f687559490378687c15e17f0c1fefd9e3006075da689e"
+      "sha256": "bc0f537cae4fabfb154a11420006503b479ac720467e87eaf7bbb0a44bbf8c15"
     },
     {
       "path": "psp/tests/skyclip_reference.inc",
@@ -10204,8 +10204,8 @@
     },
     {
       "path": "psp/tests/test_traffic_me.py",
-      "bytes": 1812,
-      "sha256": "73ad6c5bc2b3aa8268be12989328b41cfa411ca64eb50fa9ab45a29b398ee91a"
+      "bytes": 1937,
+      "sha256": "aae308ad5769b50b0dcd30f1b13c0b0de884f37fb9ec5a2c7eb24e346085a096"
     },
     {
       "path": "psp/tests/test_vehicle_contacts.py",

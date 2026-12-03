@@ -1,4 +1,4 @@
-/* Frozen checkpoint 157568a capture path: independent packet/raster oracle. */
+/* Frozen checkpoint 32e24c2 capture path: independent packet/raster oracle. */
 static void reference_clipped_triangle(void *opaque,const float t[3][3])
 {Clipped *c=opaque;if(c->count==768)clipped_flush(c);memcpy(c->vertices+c->count,t,36);c->count+=3;}
 static void reference_capture(void *player,const float (*v)[3],unsigned nv,const uint16_t *ix,unsigned ni)

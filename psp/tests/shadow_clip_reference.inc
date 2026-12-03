@@ -1,4 +1,4 @@
-/* Frozen 7c4d0f2 clipper: exact triangle/cap and raster reference. */
+/* Frozen 584989f clipper: exact triangle/cap and raster reference. */
 #ifndef JGR_SHADOW_CLIP_REFERENCE_H
 #define JGR_SHADOW_CLIP_REFERENCE_H
 #include <string.h>

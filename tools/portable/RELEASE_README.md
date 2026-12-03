@@ -142,8 +142,8 @@ After import, the saved tag works even if you remove the original JPEG. Copy the
 - If preparation reports a missing track, check its filename against the GDI,
   copy it beside `EBOOT.PBP`, and restart the game.
 - For preparation failures, the error screen identifies the problem and
-  gives recovery instructions, including unsupported disc revisions, missing
-  tracks, and missing source files during a Beta2 update. For more detail, check
+  gives recovery instructions, including unsupported disc revisions, a missing
+  disc image and missing tracks. For more detail, check
   `data/log/setup.log` in the game folder.
   Keep the GDI and tracks available for a repair.
 - To verify a suspected damaged installation, remove only
