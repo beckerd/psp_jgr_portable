@@ -3882,9 +3882,9 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "c53917dfa42ed4a3f2245d435012d30af539b70b19fab006697a768b9bd594c2",
+      "sha256": "6b535c1efdd11cbe6a9216408cc23c0864f8298d05b04757cecd090a4f8e6820",
       "kind": "portable_implementation",
-      "review": "Generated layout version, canonical manifest CRC32 and 1892-file count from public checksum metadata; generated without game inputs. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
+      "review": "Generated layout version, canonical manifest CRC32 and file count from public checksum metadata. No game file contents."
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -4044,9 +4044,9 @@
     },
     {
       "path": "psp/src/portable_install.c",
-      "sha256": "83deaf7aaadbe618fe673a7552be54984f3b3c8f37728dcbeada842183a444a0",
+      "sha256": "854c3507c205bd5d300e2f67da5f5c88ec9775f371b8e787d6c4aa734ae25f68",
       "kind": "portable_implementation",
-      "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Manifest filename and asset layout 3; installation publication reports its own file and operation. No game payload or conversion algorithm changed."
+      "review": "Bounded installer with plan records and named scratch formats. Preserves checksum failure diagnostics and reclaims converter-owned scratch after plan validation, before the capacity check; unknown files, saves, links and committed outputs are preserved. Manifest filename and asset layout 3; installation publication reports its own file and operation. The Grind Square mip file is a required output. Its previous cache location is eligible for reuse after size and CRC validation."
     },
     {
       "path": "psp/src/portable_install.h",
@@ -9481,8 +9481,8 @@
     {
       "path": "psp/src/grind_source_mips.h",
       "kind": "portable_implementation",
-      "review": "Validates optional texture-level records by base-palette and pixel hashes, dimensions and lower-level checksum before runtime binding.",
-      "sha256": "722894ee4a4d72d22e421230c78ccbfa1e562da27bb3563b5cfbd8db2c3b2e1c"
+      "review": "Validates catalogued texture-level records against the original palette and base-pixel hashes, dimensions and lower-level checksum before runtime binding. The mip pixels are prepared from the user's disc.",
+      "sha256": "e9d9e396fb06d1a6e472b3a91d402587571d5243619ad3fdb75a572246aa9dd9"
     },
     {
       "path": "psp/src/portable_grind_mips.inc",

@@ -20,7 +20,7 @@ class SourceCheck(unittest.TestCase):
         self.root.mkdir()
         self.write('psp/Makefile', 'all:\n\t@echo synthetic build\n')
         self.write('psp/src/main.c', 'int main(void) { return 0; }\n')
-        self.write('.gitignore', '/build/\n/psp/*.o\n/psp/data/\n')
+        self.write('.gitignore', '/build/\n/psp/*.o\n/psp/data/\n/sign-inventory.json\n')
         self.write('tools/portable/public_sources.json', json.dumps(dict(schema=1, files=[])))
         self.admit()
 
@@ -69,13 +69,18 @@ class SourceCheck(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'build/track.bin'):
             source_check.check(self.root)
 
-    def test_private_sign_inventory_stays_local_even_if_tracked(self):
+    def test_private_sign_inventory_stays_local_until_forced_into_git(self):
         self.git('init', '--quiet', '--template=')
         self.write('sign-inventory.json', '[{"position": [1,2,3]}]')
-        self.git('add', 'sign-inventory.json')
         out = self.base / 'checked'
         self.assertTrue(source_check.check(self.root, out)['passed'])
         self.assertFalse((out / 'sign-inventory.json').exists())
+        self.git('add', '-f', 'sign-inventory.json')
+        with self.assertRaisesRegex(ValueError, r'Unreviewed tracked or nonignored files:\nsign-inventory\.json'):
+            source_check.check(self.root)
+
+    def test_private_sign_inventory_cannot_be_admitted_by_the_public_policy(self):
+        self.write('sign-inventory.json', '[{"position": [1,2,3]}]')
         policy = json.loads((self.root / public_review.POLICY_PATH).read_text())
         data = (self.root / 'sign-inventory.json').read_bytes()
         policy['reviewed_files'].append(dict(path='sign-inventory.json', bytes=len(data),

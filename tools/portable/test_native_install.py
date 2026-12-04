@@ -2009,6 +2009,54 @@ class SubFolderInstall(unittest.TestCase):
     def files(self):
         assets=self.root/'data/assets'
         return sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file())
+    def grind_plan(self,metadata):
+        plan=self.root/'install.recipe'
+        data,report=make_plan(metadata,{})
+        self.assertTrue(report['complete'])
+        plan.write_bytes(data)
+        return plan
+    def test_legacy_grind_mips_repair_without_disc(self):
+        name='grind-source-mips.bin';data=b'ten verified mip pages'
+        plan=self.grind_plan(catalog({name:data}))
+        legacy=self.root/'data/cache'/name
+        legacy.parent.mkdir(parents=True);legacy.write_bytes(data)
+        for current in (None,data[:2],bytes(len(data)),data):
+            with self.subTest(current=current):
+                if current is not None:self.where(name).write_bytes(current)
+                result=self.install(plan)
+                self.assertEqual((result.status,result.reused,result.written),(0,1,0),result.detail.decode())
+                self.assertEqual(self.where(name).read_bytes(),data)
+                self.assertEqual(legacy.read_bytes(),data)
+                self.assertIn('assets-manifest.txt',self.files())
+    def test_damaged_legacy_grind_mips_require_source(self):
+        name='grind-source-mips.bin';data=b'ten verified mip pages'
+        plan=self.grind_plan(catalog({name:data}))
+        legacy=self.root/'data/cache'/name
+        legacy.parent.mkdir(parents=True)
+        for old in (None,data[:2],bytes(len(data))):
+            with self.subTest(old=old):
+                if old is not None:legacy.write_bytes(old)
+                result=self.install(plan)
+                self.assertEqual(result.status,-3,result.detail.decode())
+                self.assertFalse(self.where(name).exists())
+                self.assertNotIn('assets-manifest.txt',self.files())
+    @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_GDI'),
+                         'Original disc and installed model palettes required')
+    def test_grind_mips_install_and_repair_from_disc(self):
+        name='grind-source-mips.bin'
+        catalog_rows=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())['files']
+        row=next(row for row in catalog_rows if row['path']==name)
+        plan=self.grind_plan({'files':[row]})
+        for bank in ('chars_compact.jgc','cans.jgc','stage6_obj.jgs'):
+            self.where(bank).parent.mkdir(parents=True,exist_ok=True)
+            self.where(bank).write_bytes((Path(os.environ['JGR_TEST_ASSETS'])/bank).read_bytes())
+        for repair in (False,True):
+            with self.subTest(repair=repair):
+                if repair:self.where(name).write_bytes(bytes(row['bytes']))
+                result=self.install(plan,disc=os.environ['JGR_TEST_GDI'])
+                self.assertEqual((result.status,result.written,result.reused),(0,1,0),result.detail.decode())
+                self.assertEqual(hashlib.sha256(self.where(name).read_bytes()).hexdigest(),row['sha256'])
+                self.assertIn('assets-manifest.txt',self.files())
     def test_new_installation_keeps_its_files_in_sub_folders(self):
         supplied,data,names,plan=self.source()
         result=self.install(plan,disc=supplied)

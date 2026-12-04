@@ -108,7 +108,7 @@ def capture(root, identity=None):
             row = rows[name]
             if len(data) != row['bytes'] or hashlib.sha256(data).hexdigest() != row['sha256']:
                 raise ValueError('Reviewed source changed: ' + name)
-    extras = source_candidates(root) - admitted - PRIVATE_RESEARCH
+    extras = source_candidates(root) - admitted
     if extras:
         raise ValueError('Unreviewed tracked or nonignored files:\n' + '\n'.join(sorted(extras)))
     return files

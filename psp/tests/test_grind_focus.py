@@ -1,5 +1,8 @@
 """Focused city/ME probe controls, frame ownership and GPU-independent reporting."""
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 from psp.tests.test_geometry_probe import GeometryProbeTests
 from psp.tests.test_savings_probe import FLAGS, STUBS
@@ -9,6 +12,16 @@ FOCUS = FLAGS.replace('#define JGR_CITY_TIMING 1', '#define JGR_CITY_TIMING 0\n#
 
 class GrindFocusTests(unittest.TestCase):
     compile_run = GeometryProbeTests.compile_run
+
+    def test_direct_mission_patch_applies_to_current_sources(self):
+        patch = ROOT / 'tools/portable/patches/grind-square-test.patch'
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            for source in ('psp/Makefile', 'psp/src/main.c'):
+                target = work / source
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / source, target)
+            subprocess.run(['patch', '-s', '-f', '-p1', '-i', str(patch)], cwd=work, check=True)
 
     def test_capture_sequence_policies_and_restoration(self):
         self.compile_run(FOCUS + '#include "savings_probe.c"\n' + r'''

@@ -3484,6 +3484,12 @@
       "crc32": 1670490385
     },
     {
+      "path": "grind-source-mips.bin",
+      "bytes": 115924,
+      "sha256": "4d5a589bf6a635e9ea940297d36cf37eadf485250bd01fbbb878948c4b540f25",
+      "crc32": 4189705433
+    },
+    {
       "path": "grind_exit.jgc",
       "bytes": 6928,
       "sha256": "25b7e5cade7aabb67798e65083e4683c40883c7a4edb3bb5becc6206d111c3ce",

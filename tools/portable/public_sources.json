@@ -9,12 +9,12 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "49530c3d7134bbc4473a0f1285ba9ec10fd2008562e81f8b556acdf747c7d1f0",
+      "sha256": "1f0ea893693fbcadcd91badb4e545388e3189731384325944aa05eb03919b8dd",
       "review": "Scoped MIT grant for independently authored software and documentation; no third-party trademark rights granted; third-party terms and GPL build scope retained."
     },
     {
       "path": "README.md",
-      "sha256": "c7a5dcb5b21784d18ced21d6babd47a16d69f938e5f3a9f4a99837e825cf9d57",
+      "sha256": "f7d42b5290e555c2eca884fd25bc40adb51d1a13fc2d36bed4ee57c08b349065",
       "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
@@ -974,7 +974,7 @@
     },
     {
       "path": "psp/Makefile",
-      "sha256": "9c2c4a5c616fbd70ca82ce9e51735bc06b5f3d645f989ac3a96206bcdc11ccc7",
+      "sha256": "7f517ad4ad4f1ebeb537e0b45ca023f2054f765f6db3e453d4f4e6b93cf84288",
       "review": "Game-main executable build with a separate unloadable converter; verified bundle packaging and pre-libc startup wrapper."
     },
     {
@@ -1814,12 +1814,12 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "a95db681bf469f276c373a6b71ea53a7d0ac16996ddbb429bea95974ee8dd795",
+      "sha256": "ac1c5730d240459e81c5c03ee3e55ac106ea99bd113b2758319735c39341e292",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "373e3dbb860576ea59a1d302947d0565fdf7ef0635221aae17725564066f4182",
+      "sha256": "00366f1561a064fbd81f5a078b019ffe37eb3b305e57ce45adab08b215241432",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -1829,7 +1829,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "d634a3f5d0658075874f2e988a4d7c92f977a7ad576ce0963e9ee998a8a41486",
+      "sha256": "1ceaaa66e7a715f5b0a7dacd653ca291c664aa44db9f6c66cfed83e1ecabc5a3",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -1974,7 +1974,7 @@
     },
     {
       "path": "tools/portable/install_plan.py",
-      "sha256": "fd7693c9c72b62bca338090d0ae34e3d72e031121e6e3b83b2c3aef159fbd0fe",
+      "sha256": "f7f1e0bf75b0ac6d37c1f4a6a580e0f1f55e0da0eba2069a1fc5b32385910c2b",
       "review": "Generates on-device conversion instructions, output identities, and coverage reports."
     },
     {
@@ -2044,7 +2044,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "57bab5f9b961ee216f9f5c8aff2652048450b217b82be870fc7735b55a26ac2e",
+      "sha256": "855e7bb9298a96378b9361cc94159f63a79b28f5494cfb962a0395e2352098b4",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2109,7 +2109,7 @@
     },
     {
       "path": "tools/portable/patches/grind-square-test.patch",
-      "sha256": "41b71df7719053c8f05e9c79c3b9350e0737a81a4501060e907af1de97bff5f1",
+      "sha256": "bba99d62efca8db947b7421b6d609454988463c8160fcdd0925851eba7a7f0a7",
       "review": "Build-only direct mission entry for the Love Attack and Grind Square test EBOOTs. Campaign progress stays in memory."
     },
     {
@@ -2120,7 +2120,7 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "sha256": "167c812d624c21c8385d71cff0b78fbfd746fa66fece58eda53506a580cd26dc"
+      "sha256": "0daf4e098ac66834da26268b1b09ccdfe40b7ec93f4638c4c6ed87ea1e337279"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "a313e4e5ed8684af4bac82e0d33214056f0c639031e9a776b2f2a077ec46fa79",
+      "sha256": "0ec5456710fe8edc5bfc5a0f05fe7a04559b3ecc48be1aad80aa10242a098553",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2389,7 +2389,7 @@
     },
     {
       "path": "tools/portable/source_check.py",
-      "sha256": "4988b369ecfcc578a4a1ebf6baadc5ea3fbe5211c8441a7977a42e28e60e37e9",
+      "sha256": "aaddd384f45b877a709880a8c02f3cfcfdcd9446603c7892587fb01db3a29683",
       "review": "Creates and validates a source snapshot against the reviewed inventory and generated identity metadata."
     },
     {
@@ -2414,7 +2414,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "88cce8427418386f9255b1207372cc38fdd4f9c0e9cb8aaf2d10d5c68426f92f",
+      "sha256": "840797d2756983ebfdea0d3d8d05906885d6da7ffc0b9daffdf9226d5d3154d7",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2604,7 +2604,7 @@
     },
     {
       "path": "tools/portable/test_grind_convert.py",
-      "sha256": "b164dce426e332836105e7e8e3d6e193cc87f69364eef53d97dbf3db54237214",
+      "sha256": "13d829768ebf5e21c9e5a512b748d753441242d83a6cdbe744acaacaa28f1920",
       "review": "Tests native Grind Square light-band geometry conversion."
     },
     {
@@ -2729,7 +2729,7 @@
     },
     {
       "path": "tools/portable/test_native_install.py",
-      "sha256": "c5625fabf3076d2c2e7b733bd043ab356547c3865d2bfdb28a90c0ac9cd6c488",
+      "sha256": "2ab3fca93bbe612390d16b8f31897c3f883d870af9fdd2e24d05ebba26299e17",
       "review": "Tests native installer transactions and cache-only startup, with optional source-disc conversion comparisons."
     },
     {
@@ -2849,7 +2849,7 @@
     },
     {
       "path": "tools/portable/test_source_check.py",
-      "sha256": "87a96f6eb94ea655d7d589dfdd8096ba64f9a7ac243ecf59d8fc00dc6f4237fc",
+      "sha256": "4cb10988ec843062ed2e3e9a19bdc9e1f20e34ab07c017941a9bf4a0992738e3",
       "review": "Tests reviewed source snapshots, generated identity validation, symlink rejection, and exclusion of history and build outputs."
     },
     {

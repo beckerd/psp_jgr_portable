@@ -287,23 +287,6 @@ static int info(const char *p,struct stat *st)
     return lstat(p,st);
 #endif
 }
-/* Existing plans seal the base banks. This optional companion uses their
-   verified palettes and is published only after its complete conversion. */
-static void prepare_grind_source_mips(Installer *s)
-{
-    char assets[PATH_MAXIMUM],temp[PATH_MAXIMUM],target[PATH_MAXIMUM];
-    if(path(s,assets,"data/assets","") || path(s,temp,"data/cache/","grind-source-mips.tmp") ||
-       path(s,target,"data/cache/","grind-source-mips.bin"))return;
-    if(remove(temp) && errno!=ENOENT)return;
-    FILE *f=fopen(temp,"wb");
-    if(!f)return;
-    int failed=jgr_grind_source_mips(s->disc,assets,f);
-    if(fclose(f))failed=1;
-    if(!failed && rename(temp,target) && errno==EEXIST){
-        if(!remove(target))rename(temp,target);
-    }
-    remove(temp);
-}
 static int directory(const char *p)
 {struct stat st;if(mkdir(p,0777)==0)return 0;return errno==EEXIST && info(p,&st)==0 && S_ISDIR(st.st_mode)?0:-1;}
 static int parents(Installer *s,const char *prefix,const char *name)
@@ -602,7 +585,9 @@ static int validate(Installer *s,const JgrInstallPrefix *previous_check,unsigned
         if(r.op==89 && (strcmp(r.name,"chars_roster.bin") || strcmp(r.source,"chars_compact.jgc")))return -1;
         if(r.op==88 && (strcmp(r.name,"grind_lights.jgs") || strcmp(r.source,"decompile/extracted/1ST_READ.BIN")))return -1;
         if(r.op==96 && (strcmp(r.name,"love_city.jgm") || strcmp(r.source,"stage1.jgs") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
-        if(r.op==95 && (strcmp(r.name,"love_prop_mips.bin") || strcmp(r.source,"chars_compact.jgc") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
+        if(r.op==95 && ((r.arg[0]!=0 && r.arg[0]!=6) ||
+           strcmp(r.name,r.arg[0]==6?"grind-source-mips.bin":"love_prop_mips.bin") ||
+           strcmp(r.source,"chars_compact.jgc") || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
         if(r.op==94 && (strcmp(r.name,"grind_signs.bin") || strcmp(r.source,"decompile/extracted/1ST_READ.BIN") || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
         if(r.op==90 && (strcmp(r.name,"spray_bubble.jsd") || strcmp(r.source,"decompile/afs/PLAYER/016_player_effect_dat.bin")))return -1;
         if(r.op==20 && (!jgr_convert_table_known(r.name) || r.arg[0] || r.arg[1] || r.arg[2] || r.arg[3]))return -1;
@@ -1067,6 +1052,30 @@ static FILE *new_asset_output(char *temporary)
     if(!file)temporary[0]=0;
     return file;
 }
+/* Earlier releases kept these ten pages in data/cache. A source-free upgrade
+ * can adopt that copy only if it matches the new catalog. Keep it intact so
+ * an interrupted copy can retry without the disc. */
+static int adopt_grind_mips(Installer *s,const Recipe *r,unsigned index,char *target)
+{
+    char old[PATH_MAXIMUM];
+    if(path(s,old,"data/cache/",r->name) || r->bytes>COPY_BYTES ||
+       !published_size_matches(old,r->bytes,-1))return 0;
+    FILE *input=fopen(old,"rb");
+    if(!input)return 0;
+    int valid=fread(s->buffer,1,r->bytes,input)==r->bytes && fgetc(input)==EOF && !ferror(input);
+    if(fclose(input) || !valid)return 0;
+    unsigned crc=crc_add(0xffffffffu,s->buffer,r->bytes)^0xffffffffu;
+    if(crc!=word(r->hash))return 0;
+    struct stat st;
+    if(!known_absent(s,index) && !info(target,&st) && !S_ISREG(st.st_mode))return -1;
+    if(claim_asset(s,index,target))return -1;
+    FILE *output=new_asset_output(target);
+    if(!output)return -1;
+    int failed=fwrite(s->buffer,1,r->bytes,output)!=r->bytes;
+    if(fclose(output) || failed){remove(target);return -1;}
+    s->checksums[index]=crc;
+    return 1;
+}
 static int stream_output(Installer *s,FILE *input,unsigned bytes,FILE *output)
 {
     if(fseek(input,0,SEEK_SET))return -1;
@@ -1343,7 +1352,7 @@ static int generate(Installer *s,const Recipe *r,FILE *out,CheckedCopy *copy)
     if(r->op==95){
         char directory[PATH_MAXIMUM];
         if(path(s,directory,"data/assets",""))return -1;
-        return jgr_love_source_mips(s->disc,directory,out);
+        return r->arg[0]==6?jgr_grind_source_mips(s->disc,directory,out):jgr_love_source_mips(s->disc,directory,out);
     }
     if(r->op==94)return jgr_grind_signs(s->disc,out);
     if(r->op==89){
@@ -1560,6 +1569,11 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
                 valid=published_size_matches(target,r.bytes,listed_size);
                 if(valid)s.checksums[i]=word(r.hash);
             } else valid=verified_payload(&s,target,&r,&s.checksums[i],listed_size);
+        }
+        if(valid!=1 && r.op==95 && r.arg[0]==6 && !result->status){
+            int adopted=adopt_grind_mips(&s,&r,i,target);
+            if(adopted<0){status=fail(&s,JGR_INSTALL_IO,"Cannot copy the previous Grind Square mipmaps");goto done;}
+            if(adopted)valid=1;
         }
         if(valid<0 && s.mismatched_files)s.mismatched_files[i/8]|=(unsigned char)(1u<<(i%8));
         if(valid==1) {
@@ -1848,10 +1862,7 @@ int jgr_install_run_after_check(const char *root,const char *plan_path,const cha
         (void)portable_startup_cache_prepare(s.root);
         /* Optional original startup artwork is derived only while setup
          * already owns the user's disc. Normal game boot never opens it. */
-        if(s.disc){
-            (void)portable_startup_warning_prepare(s.disc,s.root);
-            prepare_grind_source_mips(&s);
-        }
+        if(s.disc)(void)portable_startup_warning_prepare(s.disc,s.root);
     }
     if(path(&s,temporary,"data/assets/",".assets-manifest.tmp"))status=fail(&s,JGR_INSTALL_IO,"Manifest temporary path is too long");
     else status=publish(&s,temporary);

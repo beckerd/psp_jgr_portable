@@ -53,6 +53,7 @@ def conversion_recipes():
     recipes['grind_lights.jgs']=(88,'decompile/extracted/1ST_READ.BIN',(0,0,0,0))
     recipes['love_city.jgm']=(96,'stage1.jgs',(0,0,0,0))
     recipes['love_prop_mips.bin']=(95,'chars_compact.jgc',(0,0,0,0))
+    recipes['grind-source-mips.bin']=(95,'chars_compact.jgc',(6,0,0,0))
     recipes['grind_signs.bin']=(94,'decompile/extracted/1ST_READ.BIN',(0,0,0,0))
     recipes['spray_bubble.jsd']=(90,'decompile/afs/PLAYER/016_player_effect_dat.bin',(0,0,0,0))
     from resource_recipes import recipes as resource_recipes

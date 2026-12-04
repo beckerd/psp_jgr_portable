@@ -95,16 +95,12 @@ reference paths for testing. World rendering remains native 480x272; diagnostic
 probes and detailed timing remain off by default. Reporting builds record the
 effective settings in `RENDER_OPTIMIZATIONS` in `data/log/jgr_log.txt`.
 
-City loading also reverses converter subdivision for 2,398 source-verified
-objects across the five city banks, plus nine Grind Square light strips.
-This restores authored triangles without changing LOD selection, materials,
-animation, graffiti offsets or the moving-camera guard clipper. Reconstruction
-runs once during loading, reuses owned geometry storage (including fragmented
-pages), and protects shared vertex/index ranges. Unexpected geometry is left
-intact; each streamed object commits only after its whole result validates.
-Reporting builds record completion in `NATIVE_STREAM` and `LIGHT_MESH` at load time. Existing
-prepared data works without conversion; Kogane's separate eight-triangle
-water restoration remains enabled.
+The preparer writes authored triangles directly into the five city banks
+and the Grind Square light bank. It marks these banks so the game skips mesh
+reconstruction when loading a level. The renderer still chooses the near or
+far model and clips it for the current camera. Kogane's separate eight-triangle
+water restoration remains enabled. The legacy reconstruction path is retained
+for comparison tests using older, subdivided meshes.
 
 Pedestrian bank loading also repacks strip joins in memory, keeping each
 visible triangle's order, winding and last vertex. Each material group retains

@@ -3,10 +3,16 @@ to their respective portions; this is not a blanket license for the repository.
 
 1. Original project contributions — MIT License
 
-The MIT License below covers independently authored contributions to this project, to the extent he holds the copyright. This includes original implementations, tools, build and test infrastructure, and documentation. In files containing work from multiple sources, including reconstructed implementations, this grant covers only those original contributions. Third-party material retains its own terms as described below.
+The MIT License below covers contributions independently authored by beckerd
+to the extent of the copyright held by beckerd. This includes original
+implementations, tools, build and test infrastructure, and documentation. In
+files containing work from multiple sources, including reconstructed
+implementations, this grant covers only those original contributions.
+Third-party material retains its own terms as described below.
 
 This license grants no rights to third-party trademarks.
 
+Copyright (c) 2026 beckerd
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

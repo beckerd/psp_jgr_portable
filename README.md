@@ -42,7 +42,9 @@ The game prepares its data on the PSP the first time it starts.
    consists of several files: a small file ending in `.gdi` and track files
    usually ending in `.bin`. Copy the `.gdi` file and all its track files into
    the same folder as `EBOOT.PBP`. Don't rename them or mix files from different
-   copies of the game.
+   copies of the game. For a fresh installation, leave at least **1.4 GB free**
+   on the PSP after copying the disc image and tracks. Setup uses this space for
+   the prepared data and temporary files.
 
    ```text
    PSP/

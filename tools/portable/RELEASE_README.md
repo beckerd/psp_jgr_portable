@@ -12,20 +12,21 @@ included. You must prepare the game data from your own supported copy.
 - Jet Grind Radio for Dreamcast, **USA MK-51058, V1.005**, in GDI format,
   with every track file referenced by the GDI. Other regions, revisions,
   CHD, and CDI are not supported by this release.
-- Enough space on the PSP's storage for your disc image and approximately
-  1 GB of prepared data.
+- At least **1.4 GB free on the PSP after copying the GDI and its tracks**.
+  A fresh installation uses this space for the prepared data and temporary files.
 
 This package contains only `README.md`, `LICENSES.txt` and `EBOOT.PBP`.
 For source, use GitHub's **Source code (zip)** or **Source code (tar.gz)**
 on the [release page](https://github.com/beckerd/psp_jgr_portable/releases/tag/@VERSION@).
 Source is not needed to prepare assets or play.
 
-## Preparing data for this version
+## Updating an existing installation
 
-Delete the game's existing `data` folder and prepare fresh data with this
-release's `EBOOT.PBP`, using your supported GDI and all its tracks. The new
-preparer writes the original city triangles directly, so levels no longer
-reconstruct those meshes while loading.
+If you are upgrading from Beta1, delete the game's existing `data` folder
+and prepare fresh data using your supported GDI and all its tracks. If you
+already prepared data with a Beta2 build, keep the `data` folder and replace
+`EBOOT.PBP`. Setup reuses verified files. Keep your GDI and tracks available
+in case it needs to rebuild a file.
 
 Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
 `data` folder.

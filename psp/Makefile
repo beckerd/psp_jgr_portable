@@ -4,7 +4,9 @@
 # The audits also verify source/module bindings.
 TARGET = jgrview
 .DEFAULT_GOAL := all
-GAME_SOURCES = $(filter-out $(wildcard src/portable_*.c) src/startup_module.c,$(wildcard src/*.c)) src/portable_assets.c src/portable_bundle.c src/portable_startup_cache.c
+# GNU Make's wildcard order depends on the locale. Sort the object inputs so
+# fresh checkouts link the same executable on different build machines.
+GAME_SOURCES = $(filter-out $(wildcard src/portable_*.c) src/startup_module.c,$(sort $(wildcard src/*.c))) src/portable_assets.c src/portable_bundle.c src/portable_startup_cache.c
 OBJS = $(patsubst %.c,%.o,$(GAME_SOURCES))
 OBJS += src/savedata_imports.o
 DIAGNOSTICS ?= 0

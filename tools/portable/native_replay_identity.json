@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "7b47e247",
+  "baseline_manifest_crc32": "0c6c2380",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "fbeee94bbeb2d6e36c3b8725326e6e56fb8f63d8d9c8f4ae679c72d5a04b8a0c",
+  "generator_sha256": "b72e88e69a8c2cedef0eae4bb4a3f11decfc7e75ab273c08e57a67e1cf411f22",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -457,7 +457,7 @@
     "psp/src/grind_city_address.h": "4b894c5b26613cafd65ca8351f2fc545217b8e7378a54b3c0ca582a78be994e0",
     "psp/src/grind_light_centers.h": "780443a0e11cd4d6af95329d4e86ccb86c3bbf7f9ea144c017249af0c6d613db",
     "psp/src/grind_signs_format.h": "aa9134f10905140fcb46144b0938ec1a26d4f7e81284d61dfdf5d6e791a073a0",
-    "psp/src/grind_source_mips.h": "722894ee4a4d72d22e421230c78ccbfa1e562da27bb3563b5cfbd8db2c3b2e1c",
+    "psp/src/grind_source_mips.h": "e9d9e396fb06d1a6e472b3a91d402587571d5243619ad3fdb75a572246aa9dd9",
     "psp/src/hang.h": "e345ec8e5dfabc906ec63806e590548c42246c8af618245ff3c3abb91a5247a3",
     "psp/src/hud_text.h": "038e290a28b4ded4e89ef6b5d9f9f452a4708047288e68aafc597b275c4d77c7",
     "psp/src/indexed_art_mips.h": "d6e6acab5a25d93aa65d72395904e8433e9efa68af53fa1c93ed06edbbb9d7cf",
@@ -517,7 +517,7 @@
     "psp/src/portable_indexed.c": "fc3a0e8838b4ea74d3a23930bd5677dd4c651ea8759bf45003bea89730c1de98",
     "psp/src/portable_indexed.h": "9ea2b0cefb94ca1d68950a9e64771eb907802b14025f009830a752eb3d422e41",
     "psp/src/portable_indexed_sort.inc": "8481e9c63aad30944e3491fcc0c046e0516db39622d0d44ef89549cda86cbcf0",
-    "psp/src/portable_install.c": "83deaf7aaadbe618fe673a7552be54984f3b3c8f37728dcbeada842183a444a0",
+    "psp/src/portable_install.c": "854c3507c205bd5d300e2f67da5f5c88ec9775f371b8e787d6c4aa734ae25f68",
     "psp/src/portable_install.h": "5351112099710df0d8a6848a7b25007bea639b1619baf5326919350f2b04930b",
     "psp/src/portable_launcher.c": "fcb6e74e06a81c10c771c8778a180ca56f019d2127669259b5a474b0a01916ca",
     "psp/src/portable_mesh_lod.h": "31aec071a48776368454dc6b7e872fdfa4402bb90dd2a6f733563a86ff2c2aad",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "8cd33fc600546b49f5cdbc33307a57f42a98739643587bf125e313a408610e15",
+    "receipt_sha256": "bce055c04ce86764879848e3247998c6b265448156fef9533c5f3b3ecbf55d7f",
     "target": "psp"
   }
 }

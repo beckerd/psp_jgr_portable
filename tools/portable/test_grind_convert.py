@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import zlib
 ROOT=Path(__file__).resolve().parents[2]
 class GrindConvert(unittest.TestCase):
  @classmethod
@@ -55,13 +56,14 @@ int run(const char*gdi,const char*cache,const char*output,int love){JgrDisc*d=0;
  @unittest.skipUnless(os.environ.get('JGR_TEST_ASSETS') and os.environ.get('JGR_TEST_GDI'),
                       'Original disc and installed model palettes required')
  def test_grind_square_pages_derive_from_the_installed_models(self):
-  # The installer writes this optional cache without a catalog row and keeps
-  # no file when one table row fails, so a row left behind by a picture that
-  # gained its own levels would only show as a missing file on the card.
   output=self.work/'grind-source-mips.bin'
   self.assertEqual(self.lib.run(os.fsencode(os.environ['JGR_TEST_GDI']),os.fsencode(os.environ['JGR_TEST_ASSETS']),
                                 os.fsencode(output),2),0)
   payload=output.read_bytes()
+  catalog=json.loads((ROOT/'tools/portable/asset_catalog.json').read_text())
+  row=next(row for row in catalog['files'] if row['path']==output.name)
+  self.assertEqual((len(payload),zlib.crc32(payload),hashlib.sha256(payload).hexdigest()),
+                   (row['bytes'],row['crc32'],row['sha256']))
   magic,count,size=struct.unpack_from('<4sII',payload)
   self.assertEqual((magic,count,size),(b'GSM1',10,len(payload)))
   end=12+20*count;widths=[]

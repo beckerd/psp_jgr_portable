@@ -6,9 +6,9 @@
 #include <string.h>
 #include "model_texture_mips.h"
 
-/* Optional lower levels indexed into the immutable installed PSP palette.
+/* Catalogued lower levels indexed into the immutable installed PSP palette.
    The key covers both the full original palette and the base image. */
-#define GRIND_SOURCE_MIP_FILE "data/cache/grind-source-mips.bin"
+#define GRIND_SOURCE_MIP_FILE "grind-source-mips.bin"
 #define LOVE_SOURCE_MIP_FILE "love_prop_mips.bin"
 enum { GRIND_SOURCE_MIP_COUNT=10, LOVE_SOURCE_MIP_COUNT=55 };
 typedef struct {

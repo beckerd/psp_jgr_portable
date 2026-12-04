@@ -1,6 +1,6 @@
 --- a/psp/Makefile
 +++ b/psp/Makefile
-@@ -62,7 +62,7 @@
+@@ -94,7 +94,7 @@
  PSP_LARGE_MEMORY = 0
  EXTRA_TARGETS = EBOOT.PBP
  SFOFLAGS = -s DISC_ID=JGRV00001
@@ -11,7 +11,7 @@
  ifeq ($(DEVICE_SETUP),1)
 --- a/psp/src/main.c
 +++ b/psp/src/main.c
-@@ -233,10 +233,8 @@
+@@ -267,10 +267,8 @@
  }
  static int save_campaign(const char *path)
  {
@@ -24,16 +24,16 @@
  }
  static int exit_callback(int a, int b, void *c) { audio_note_exit();running = 0; return 0; }
  /* The PSP dims after one idle minute. Refresh halfway through during playback. */
-@@ -3175,7 +3173,7 @@
- #endif
-    /* 0x8c10dd64: marker object slot per entry */
-     story_reset(); int new_story=story_load("jgr_story.sav")<0;
+@@ -3647,7 +3645,7 @@
+             if (*id>=GRAFFITI_BUILTINS && !graffiti_art_available(size,*id,missing)) *id=0;
+         }
+     }
 -    if(!new_story)save_presentation(0);
 +    /* The direct test session reads saved options without updating save presentation. */
      audio_set_mono(story[0x35c]!=0);
      {int error=audio_load_menu();if(logfd>=0){char b[64];int n=snprintf(b,sizeof b,"MENU_AUDIO load_error=%d\n",error);runtime_log_write(logfd,b,n);}}
      int sentry=0,sframe=0,street_city=0; /* Tokyo-to or Grind City. */
-@@ -3354,6 +3352,33 @@
+@@ -3826,6 +3824,33 @@
          (boot_time[5]-boot_time[4])*.001f,(boot_time[6]-boot_time[5])*.001f,
          (boot_time[7]-boot_time[6])*.001f,(boot_time[7]-boot_time[0])*.001f,JGR_TEST_FIXTURES);
      runtime_log("BOOT ready stack_free=%d\n",sceKernelCheckThreadStack());

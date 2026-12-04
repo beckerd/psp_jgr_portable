@@ -209,12 +209,12 @@ Pictures of the patrol car, the bike and the parked vehicles, 2026-12-03
   missions only, as pages indexed into the single image's palette. Their
   rows are gone: love_prop_mips.bin holds 55 pages (41,828 bytes less), the
   Grind Square table 10. A row whose picture is no single image fails its
-  whole file, and the Grind Square file (data/cache/grind-source-mips.bin)
-  is optional and written without a catalog row: it had not been written
-  since the health pickup's picture got its own levels, with that
-  picture's row still in the table. test_grind_convert.py now derives the
-  file from the prepared models, so a row left behind fails a test instead
-  of a cache nobody misses.
+  whole file. The old optional Grind Square cache stopped being generated
+  when the health pickup gained its own levels and its row remained.
+  Both files now have catalog rows. Setup verifies the ten-page
+  grind-source-mips.bin and can reuse a matching copy from data/cache.
+  test_grind_convert.py derives it from the disc and prepared models and
+  checks every page as well as the whole file.
 
 Scope: the parked Benz, formation patrol car and bus. The solid a route
   patrol car gets once it has stopped (1b6254, 28 triangles, same bank) is
