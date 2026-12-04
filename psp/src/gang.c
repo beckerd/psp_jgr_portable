@@ -234,6 +234,7 @@ void gang_spawn(Gang *g, int kind, int type, const float *pos, float yaw, int nm
 {
     memset(g, 0, sizeof *g); g->trig = trig; if (quad) memcpy(g->quad, quad, 32); g->active = 1; g->kind = kind; g->type = type; g->par = par_for_type(type);
     memcpy(g->pos, pos, 12); g->dir[0] = sinf(yaw); g->dir[2] = cosf(yaw); g->graph = graph;
+    g->plan_dst = g->route_node = -1;   /* 070918 starts +0xe4 at -1 */
     g->nmem = nmem > 5 ? 5 : nmem;   /* all source +0x94 formation tables stop at member count five */
     if (type == 6) g->nmem = 1;   /* FUN_8c08cff8 overwrites group +0xbc with one */
     if (type == 7 && g->nmem > 5) g->nmem = 5;   /* source tables contain counts 1..5 */
@@ -560,11 +561,30 @@ void gang_spawn_patrol(Gang *g, int kind, const float (*wp)[3], int nwp, float y
     memcpy(g->lastnode,wp[0],12);
     memcpy(g->pos, wp[0], 12); g->dir[0] = sinf(yaw); g->dir[2] = cosf(yaw); g->nmem = 1; memcpy(g->m[0].pos, wp[0], 12); g->m[0].yaw = yaw; g->m[0].motion = -1;
     g->par = PAR_ONISHIMA; g->state = 0; g->flags = 0x101; g->unit_state = 9; g->log_state = -1;
+    g->plan_dst = g->route_node = -1;
     g->m[0].anim=15;g->m[0].overlay=-1;g->m[0].chief.old_state=-1;g->m[0].chief.old_motion=-1;
 }
-static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, int police_attack, float (*ground)(void *, float, float, float), void *gctx)
+/* 0862f8/08642c: the trigger turns him on the player for the rest of the
+   mission, and he calls out one of two lines. Neither state asks whether
+   the police are attacking. */
+static void onishima_alert(Gang *g,const float *ppos)
+{
+    g->target_player=1;memcpy(g->target,ppos,12);g->state=5;g->cnt=0;g->flags|=0x100000;
+    const GangCombat *c=g->combat;
+    if(c && c->sound) {
+        unsigned r=c->random15?c->random15(c->context):(unsigned)rand()&32767;
+        c->sound(c->context,r<16384?0x110000:0x110001,g->pos);
+    }
+}
+static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, float (*ground)(void *, float, float, float), void *gctx)
 {
     g->m[0].chief.old_yaw=g->m[0].yaw;
+    /* 085ba0: the stride the last tick asked for is taken first (0879c8),
+       then the state runs, then the next stride is asked for (087bf4). */
+    int terrain=g->combat && g->combat->police_terrain;
+    if(terrain)onishima_publish_stride(g);
+    float before[3];memcpy(before,g->pos,sizeof before);
+    if(g->target_player)memcpy(g->target,ppos,12);
     const float *par = g->par; float dx = ppos[0] - g->pos[0], dz = ppos[2] - g->pos[2]; float pdist = sqrtf(dx * dx + dz * dz);
     /* 085ba0: the reveal task, not the R press, latches a completed tag.
        The current animation binding has no pending +120 transition. */
@@ -573,47 +593,59 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
     switch (g->state) {
     case 0:   /* FUN_8c08603c */
         g->flags = 0x101; g->speed = 0.f; g->cnt = g->timer = 0;
-        g->wpi = g->nwp > 1 ? 1 : 0; memcpy(g->target, g->wp[g->wpi], 12);
+        g->wpi = g->nwp > 1 ? 1 : 0; memcpy(g->target, g->wp[g->wpi], 12);g->target_player=0;
         patrol_anim(g, 9); g->state = 1; break;
     case 1:   /* FUN_8c086110 */
         if(!gang_release_spawn(g))break;
         g->flags &= ~1; patrol_anim(g, 0); g->state = 2; break;
     case 2: { /* FUN_8c08618c / FUN_8c06e36c */
         g->timer=0;
-        if((g->flags&0x100000) && !graphs_pick(G,area,ppos)){decelerate(g);break;}
-        g->graph=graphs_pick(G,area,g->pos);
+        if((g->flags&0x100000) && !graphs_pick(G,area,ppos)) {
+            decelerate(g);if(g->flags&0x80)g->pos[1]+=g->vy; /* a fall goes on while he waits */
+            break;
+        }
+        {const GGraph *here=graphs_pick(G,area,g->pos);
+         if(here!=g->graph){g->graph=here;g->npath=g->pathi=0;g->plan_dst=-1;}}
         g->node=g->graph?graph_node_at(g->graph,g->pos):-1;
         if(g->node<0) {
             g->graph=graphs_pick(G,area,g->lastnode);
             int last=g->graph?graph_node_at(g->graph,g->lastnode):-1;
+            g->npath=g->pathi=0;g->plan_dst=-1;
             if(last<0)decelerate(g);
-            else {memcpy(g->target,g->graph->nodes[last].pos,12);g->npath=0;g->state=6;}
+            else {memcpy(g->target,g->graph->nodes[last].pos,12);g->target_player=0;g->state=6;}
             break;
         }
-        if(g->flags&0x100000)memcpy(g->target,ppos,12);
+        if(g->flags&0x100000){g->target_player=1;memcpy(g->target,ppos,12);}
         int route=plan_route(g,G);
         g->state=route==1?3:(g->flags&0x100000)?5:4;break; }
-    case 3:   /* FUN_8c0862f8: follow the planned graph path */
+    case 3:   /* FUN_8c0862f8: follow the planned ring; plan again once the
+                 tick count has passed parameter +8. He is alerted once:
+                 the trigger is not asked again while 0x100000 is set. */
         patrol_anim(g, 1); onishima_accelerate(g, par[P_MAXSPD]);
-        if (onishima_move(g)<0 || g->pathi>=g->npath) g->state = 2;
-        if (gang_triggered(g, ppos) && !police_attack) { memcpy(g->target, ppos, 12); g->state = 5; g->cnt = 0; g->flags|=0x100000; }
+        if (g->timer++ > (int)par[P_CHASECHK]) g->state = 2;
+        if (!onishima_follow(g)) g->state = 2;
+        if (!(g->flags&0x100000) && gang_triggered(g, ppos)) onishima_alert(g, ppos);
         break;
     case 4:   /* FUN_8c08642c: direct waypoint approach */
         patrol_anim(g, 1); onishima_accelerate(g, par[P_MAXSPD]);
-        g->npath = 0; {float left=onishima_move(g);if(left<0)g->state=2;else if(left<=par[9])g->state=11;}
-        if (gang_triggered(g, ppos) && !police_attack) { memcpy(g->target, ppos, 12); g->state = 5; g->cnt = 0; g->flags|=0x100000; }
+        {float left=onishima_approach(g);if(left<0){g->state=2;g->flags&=~0x40;}else if(left<=par[9])g->state=11;}
+        if (gang_triggered(g, ppos)) onishima_alert(g, ppos);
         break;
     case 5: { /* FUN_8c086578: chase until Onishima can report */
-        patrol_anim(g, 1); memcpy(g->target, ppos, 12); g->npath = 0;
+        patrol_anim(g, 1); memcpy(g->target, ppos, 12);
         onishima_accelerate(g, par[P_MAXSPD]);
-        float left=onishima_move(g);
-        if(left<0 || (g->graph && g->node!=graph_node_at(g->graph,ppos))){g->state=2;break;}
+        float left=onishima_approach(g);
+        if(left<0 || (g->graph && g->node!=graph_node_at(g->graph,ppos))){g->state=2;g->flags&=~0x40;break;}
         if (left <= par[P_RANGE]) { g->flags |= 2; g->state = 7; g->cnt = 0; }
+        else { /* 087e44: after parameter +0 ticks of chase he stops for breath. */
+            unsigned old=(unsigned)g->cnt;g->cnt=(int)(old+1);
+            if(old>=(unsigned)par[0]){g->flags|=0x10000;g->saved=g->state;g->state=10;g->cnt=0;}
+        }
         break; }
     case 6:   /* 086648: recover to the last valid graph node, then replan. */
-        patrol_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);onishima_move(g);
-        g->node=g->graph?graph_node_at(g->graph,g->pos):-1;
-        if(g->node>=0){g->state=2;memcpy(g->target,ppos,12);}
+        patrol_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);onishima_approach(g);
+        g->node=g->graph?graph_node_at(g->graph,before):-1; /* the place he stands, not the one asked for */
+        if(g->node>=0){g->state=2;g->target_player=1;memcpy(g->target,ppos,12);}
         break;
     case 7:   /* FUN_8c0866d8: whistle/report wind-up lasts 0x36 ticks */
         if(g->combat)g->combat->report=1;
@@ -621,7 +653,7 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
             patrol_anim(g,5);g->m[0].chief.variant=(rand()&32767)>=16384;
             if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x110002,g->pos);
         }
-        memcpy(g->target, ppos, 12);g->npath=0;onishima_accelerate(g,par[P_CHASESPD]);onishima_move(g);
+        memcpy(g->target, ppos, 12);onishima_accelerate(g,par[P_CHASESPD]);onishima_approach(g);
         if (g->cnt > 0x36) {
             g->state = 8; g->cnt = 0x36;
             g->m[0].gun=(EnemyGun){.delay=54,.left=6};g->flags&=~0x60000000u;
@@ -629,7 +661,7 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
         break;
     case 8:   /* FUN_8c0867d4: active police-manager report */
         if(g->combat)g->combat->report=1;
-        memcpy(g->target, ppos, 12); g->npath = 0; onishima_accelerate(g, par[P_CHASESPD]); onishima_move(g);
+        memcpy(g->target, ppos, 12); onishima_accelerate(g, par[P_CHASESPD]); onishima_approach(g);
         if (pdist > par[P_RANGE] || (g->combat && g->combat->player_state==8)) { g->flags &= ~2; g->state = 9; g->cnt = 0; }
         else if(g->combat) {
             GangCombat *c=g->combat;EnemyGun *gun=&g->m[0].gun;
@@ -653,8 +685,18 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
         }
         if (g->cnt > 0x59) { g->flags &= ~0x20002; g->cnt = 0; patrol_anim(g, 0); g->state = 2; }
         break;
+    case 10:  /* FUN_8c086c88: the pause after a long chase, parameter +4 ticks */
+        patrol_anim(g,2);
+        if(g->speed>0) {
+            g->speed-=par[P_DEC];
+            if(g->speed<0)g->speed=0;
+            else {onishima_approach(g);g->speed-=par[P_ACC];}
+        }
+        {unsigned old=(unsigned)g->cnt;g->cnt=(int)(old+1);
+         if(old>=(unsigned)par[1]){g->flags&=~0x10000;g->cnt=0;g->state=g->saved;}}
+        break;
     case 11:  /* FUN_8c086d4c: select next waypoint and choose turn pose */
-        g->speed = 0.f; g->wpi = (g->wpi + 1) % (g->nwp > 0 ? g->nwp : 1); memcpy(g->target, g->wp[g->wpi], 12);
+        g->speed = 0.f; g->wpi = (g->wpi + 1) % (g->nwp > 0 ? g->nwp : 1); memcpy(g->target, g->wp[g->wpi], 12);g->target_player=0;
         /* With no interaction target (+170), 06e134 preserves current
            yaw. The next route movement turns toward the new waypoint. */
         g->tgt_yaw=atan2f(g->dir[0],g->dir[2]);
@@ -679,7 +721,8 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, i
 #if JGR_RUNTIME_REPORTS
     if (g->state != g->log_state) { JGR_GAME_TRACE("patrol%d: state %d->%d pos %.0f,%.0f,%.0f wp %d pd %.0f\n", g->kind, g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, pdist); g->log_state = g->state; }
 #endif
-    if (ground) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
+    if(terrain)onishima_queue_stride(g,before);
+    else if (ground) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
     memcpy(g->m[0].pos, g->pos, 12); g->m[0].yaw = atan2f(g->dir[0], g->dir[2]); onishima_animation(g);
 }
 
@@ -2058,7 +2101,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     g_wall_ctx = gctx;
     { int trig_now = 0; (void)trig_now; }
     if (g->mode == 1) { solo_tick(g, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
-    if (g->mode == 2) { patrol_tick(g, G, area, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
+    if (g->mode == 2) { patrol_tick(g, G, area, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 3) { mover_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 4) { heli_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 5) { sniper_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
@@ -2067,7 +2110,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if (g->mode == 8) { tank_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 9) { taban_tick(g, G, area, ppos, pspeed, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if(g->mode==10){mines_tick(g,ppos);return;}
-    int route_terrain=gang_police_pursuit(g) && g->combat && g->combat->police_terrain;
+    int route_terrain=formation_leader(g) && g->combat && g->combat->police_terrain;
     float leader_heading[3];
     if(route_terrain) {
         formation_publish_stride(g);
@@ -2086,13 +2129,16 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if(g->kind==6)kairiki_leader_tick(g,G,ppos,pspeed,player_off_graph,police_attack);
     else {
     int pursuit=gang_police_pursuit(g),routed=formation_route(g);
-    int may_engage=!pursuit || !g->combat || !g->combat->pursuit_blocked;
+    /* The parachute troops' leader is 071260 as well; their leave flow
+       stays as it was. */
+    int leader=formation_leader(g);
+    int may_engage=!leader || !g->combat || !g->combat->pursuit_blocked;
     if((pursuit || g->kind==9 || g->kind==25) && (g->flags&0x10) && g->state<10){
         for(int i=0;i<g->nmem;i++)g->m[i].flags|=0x10;
         if(pursuit)formation_detach(g);
         g->state=10;
     }
-    if(routed && g->formation_lead && !(pursuit && g->state==6))riot_target(g);
+    if(routed && g->formation_lead && !(leader && g->state==6))riot_target(g);
     if (g->target_player) memcpy(g->target, ppos, 12);
     switch (g->state) {
     case 0: g->target_player = 1; g->flags |= 0x101; g->cnt = 0; g->timer = 0; g->route_brake=par[12]; g->state = 1; break;
@@ -2117,13 +2163,13 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
             if (n2 < 0) decelerate(g);
             else {
                 memcpy(g->target,g->graph->nodes[n2].pos,12);
-                if(pursuit)g->npath=g->pathi=0; /* 0723bc heads straight to the recovery node. */
+                if(leader){g->npath=g->pathi=0;g->plan_dst=-1;} /* 0723bc heads straight to the recovery node. */
                 g->target_player=0;g->state=6;
             }
         } else { int r = plan_route(g, G); g->state = r == 0 ? 5 : 4; }   /* FUN_8c06e36c: same node -> approach directly (5), else travel the path (4) */
         break; }
     case 4: { /* 071890: a squad on a route checks the full distance to the player. */
-        float dy=pursuit?ppos[1]-g->pos[1]:0;
+        float dy=leader?ppos[1]-g->pos[1]:0;
         if (!player_off_graph && may_engage && dpx*dpx+dy*dy+dpz*dpz < par[P_RANGE]*par[P_RANGE]) {
             formation_begin_attack(g);
             g->target_player=1;
@@ -2131,8 +2177,8 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
             break;
         }
         int old_timer=g->timer++;
-        if ((pursuit?old_timer:g->timer) > (int)par[P_CHASECHK]) g->state = 3;
-        if ((pursuit && !g->npath) || !follow_target(g)) { decelerate(g); g->state = 3; }
+        if ((leader?old_timer:g->timer) > (int)par[P_CHASECHK]) g->state = 3;
+        if ((leader && !g->npath) || !follow_target(g)) { decelerate(g); g->state = 3; }
         else {
             accelerate(g,par[P_MAXSPD]);
             if(routed && !g->formation_lead){g->cnt++;riot_join(g,ppos);}
@@ -2151,12 +2197,12 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
             }
         } else if(g->kind==2 || g->type==3 || g->type==7)formation_leader_approach(g,pdist,pspeed);
         else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
-        if (may_engage && (pursuit?distance<=par[P_RANGE]:distance<par[P_RANGE]))formation_begin_attack(g);
+        if (may_engage && (leader?distance<=par[P_RANGE]:distance<par[P_RANGE]))formation_begin_attack(g);
         if (!routed && graph_node_at(g->graph,g->pos)<0)g->state=3;
         break; }
     case 6:   /* FUN_8c071b4c go to node */
         accelerate(g,par[P_MAXSPD]);
-        if(pursuit)accelerate(g,par[P_MAXSPD]); /* 0723bc also accelerates before stepping. */
+        if(leader)accelerate(g,par[P_MAXSPD]); /* 0723bc also accelerates before stepping. */
         follow_target(g);
         if (graph_node_at(g->graph, g->pos) >= 0) { g->state = 3; g->target_player = 1; }
         break;
@@ -2171,7 +2217,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     case 8: g->cnt = 0; g->flags &= ~0x20801; g->state = 3; break;
     case 9:
         if(routed)riot_approach(g,pspeed);
-        if(pursuit && g->formation_lead) {
+        if(leader && g->formation_lead) {
             if(g->formation_lead->flags&0x10000)break;
         } else if(++g->cnt <= (int)par[P_REGROUP])break;
         g->flags&=~0x10000;g->cnt=0;g->state=g->saved;break;

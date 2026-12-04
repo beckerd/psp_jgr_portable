@@ -3,8 +3,14 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "../src/gang.h"
+
+/* Clip lengths come from prepared data; a fixture writes its own. */
+extern unsigned char PARA_FRAMES[30] __asm__("jgr_ptr_para_source_PARA_FRAMES");
+/* The attack clock's table likewise; the numbers written here are the fixture's own. */
+extern unsigned PARA_ATTACK[9] __asm__("jgr_ptr_para_source_PARA_ATTACK");
 
 static Gang groups[4];
 static GangCombat combat;
@@ -191,10 +197,12 @@ static void registration(void)
     position(&officer->m[0], 0, 0, 0);
     position(&agent->m[0], 1, 1, 0);
 
-    for(int kind=0;kind<=3;kind+=3) {
-        /* The same registration boundary applies within a single squad. */
+    const int kinds[]={0,3,7};
+    for(unsigned k=0;k<sizeof kinds/sizeof *kinds;k++) {
+        /* The same registration boundary applies within a single squad,
+           parachute troopers included. */
         reset();
-        Gang *g=squad(0,kind,2);
+        Gang *g=squad(0,kinds[k],2);
         player[0]=50;
         g->m[1].pos[0]=2;
         tick(1);
@@ -354,6 +362,134 @@ static void terrain_strides(void)
     assert(g->m[0].pos[1]<0.f && (g->m[0].flags&0x80));
 }
 
+static int facing(const GangMember *m)
+{
+    return (int)lrintf(m->yaw*10430.378350470453f)&65535;
+}
+
+static Gang *turning_agent(TerrainFixture *scene,float *par,float speed)
+{
+    /* Six units in front of its place and facing a quarter turn away from it. */
+    Gang *g=running_agent(scene,par);
+    par[21]=par[22]=4096.f;
+    g->m[0].yaw=1.57079632679f;
+    g->m[0].speed=g->speed=speed;
+    return g;
+}
+
+static void stride_facing(void)
+{
+    /* 0752ca and 0746f4: a walking member turns its heading at once and
+       keeps its facing until the stride is finished. */
+    float par[24];
+    TerrainFixture scene={.has_floor=1};
+    Gang *g=turning_agent(&scene,par,3.f);
+    GangMember *m=g->m;
+    tick(1);
+    assert(facing(m)==0x4000 && m->aim==0x5000);
+    position(m,0,0,6);
+    tick(1);
+    assert(abs(facing(m)-0x5000)<=2); /* the direction of the finished stride */
+    assert(m->aim==((facing(m)+4096)&65535));
+    assert(m->pos[0]>2.f && m->pos[2]<5.5f);
+
+    /* 06da4c leaves the angles alone when the stride is shorter than 0.1 on
+       both axes, so a slow member keeps turning from the same facing. */
+    g=turning_agent(&scene,par,.1f);
+    m=g->m;
+    for(int i=0;i<4;i++){tick(1);assert(m->yaw==1.57079632679f && m->aim==0x5000);}
+    assert(m->pos[0]>.15f);
+
+    /* A standing member faces its heading at once. */
+    g=turning_agent(&scene,par,0.f);
+    m=g->m;
+    tick(1);
+    assert(facing(m)==0x5000);
+    position(m,0,0,6);
+}
+
+static void trooper_lowering(void)
+{
+    /* 07d024 with 0bdf30: the weapon is lowered until the frame has passed
+       the clip's last one; 07cd84 leaves the state on the tick after. */
+    reset();
+    memset(PARA_FRAMES,14,sizeof PARA_FRAMES);
+    Gang *g=squad(0,7,1);
+    GangMember *m=g->m;
+    m->state=21;m->anim=24;
+    for(int i=0;i<14;i++)tick(1);
+    assert(m->state==21 && m->anim==24 && m->frame==13.f);
+    tick(1);
+    assert(m->state==21 && m->anim!=24);
+    tick(1);
+    assert(m->state==3);
+    memset(PARA_FRAMES,0,sizeof PARA_FRAMES);
+}
+
+static void trooper_orders_pass_on(void)
+{
+    /* 074408: a firing squad's orders that its own members did not take go
+       to the squad linked behind it once that squad stands in its place
+       (074694). The squad behind has no order clock of its own (074448) and
+       does not give way to the squad in front (0742b8); the squad in front
+       waits for those orders (0744be) and then ends the attack for the
+       whole chain (074544). The fixture's player is on no graph, which ends
+       an attack as soon as nobody is giving orders. */
+    for(int in_place=1;in_place>=0;in_place--) {
+        reset();
+        memset(PARA_FRAMES,14,sizeof PARA_FRAMES);
+        PARA_ATTACK[0]=10;PARA_ATTACK[3]=1;PARA_ATTACK[5]=1;PARA_ATTACK[6]=2;PARA_ATTACK[7]=2;
+        player[0]=1000.f;
+        Gang *front=squad(0,7,1),*behind=squad(1,7,1);
+        front->formation_next=behind;behind->formation_lead=front;
+        front->flags=2;behind->flags=in_place?0x40:0;
+        for(int i=0;i<12;i++)tick(2);
+        assert((front->flags&0x8000000au)==0xa && behind->flags==(in_place?0x40u:0u));
+        tick(2); /* the order to the squad's only member, one order left over */
+        assert((front->flags&0x80000002u)==0x80000002u && (front->m[0].flags&2));
+        if(!in_place) {
+            assert(!behind->flags && !(behind->m[0].flags&2));
+            for(int i=0;i<8;i++){tick(2);assert(!(behind->flags&2) && !(behind->m[0].flags&2));}
+            assert(!(front->flags&2));
+            continue;
+        }
+        assert((behind->flags&0x8000000au)==0x8000000au && behind->fire_left==1);
+        tick(2);
+        assert(!(front->flags&0x80000000u) && (front->flags&2) && !(behind->m[0].flags&2));
+        tick(2); /* the squad behind orders its own member */
+        assert((behind->flags&0x80000002u)==0x80000002u && (behind->m[0].flags&2) && (front->flags&2));
+        tick(2);
+        assert(!(behind->flags&0x80000000u) && (behind->flags&2) && (front->flags&2));
+        tick(2); /* nobody is giving orders any more: the attack ends for both */
+        assert(!(front->flags&2) && !(behind->flags&2));
+    }
+    memset(PARA_FRAMES,0,sizeof PARA_FRAMES);
+    memset(PARA_ATTACK,0,sizeof PARA_ATTACK);
+}
+
+static void trooper_landing(void)
+{
+    /* 07c918 and 07c98c move through 074f30, so a descending trooper is
+       swept like a walking one: it meets the floor of its own stride and
+       walks on once the landing clip is over. */
+    reset();
+    memset(PARA_FRAMES,14,sizeof PARA_FRAMES);
+    TerrainFixture scene={.has_floor=1};
+    combat.police_terrain=terrain;
+    combat.context=&scene;
+    Gang *g=squad(0,7,1);
+    GangMember *m=g->m;
+    m->state=19;m->flags=0x80;m->anim=20;
+    m->pos[1]=10.f;m->police.vy=-1.388888955f;
+    int ticks=0;
+    while(m->state==19 && ticks<20){tick(1);ticks++;assert(m->pos[1]>=0.f);}
+    assert(m->state==20 && !(m->flags&0x80) && m->pos[1]==0.f);
+    assert(ticks>=8 && ticks<=10); /* ten units at 1.39 a tick, one tick to take the floor */
+    for(ticks=0;m->state==20 && ticks<20;ticks++)tick(1);
+    assert(m->state==3 && m->pos[1]==0.f);
+    memset(PARA_FRAMES,0,sizeof PARA_FRAMES);
+}
+
 static void offscreen_spawn(void)
 {
     /* 06dbbc uses radial range and an angle around the camera, shared by
@@ -416,6 +552,10 @@ int main(void)
     tackle();
     formation_spawn_height();
     terrain_strides();
+    stride_facing();
+    trooper_lowering();
+    trooper_orders_pass_on();
+    trooper_landing();
     offscreen_spawn();
     return 0;
 }

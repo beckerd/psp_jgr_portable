@@ -2643,7 +2643,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     street_props_reset(L->street_props);
     free(L->object_graffiti_texture);
     L->object_graffiti_texture=graffiti_art_load(0,story[0x3e5]);
-    L->ngangs = 0; { char p[80]; snprintf(p, sizeof p, "set%u_graph.bin", m->set); L->graphs_ok = graphs_load(&L->graphs, p) == 0;
+    L->ngangs = 0; L->combat.gang.filed_graph = NULL; { char p[80]; snprintf(p, sizeof p, "set%u_graph.bin", m->set); L->graphs_ok = graphs_load(&L->graphs, p) == 0;
       int len = 0; free(L->groups); snprintf(p, sizeof p, "set%u_groups.bin", m->set); L->groups = read_file(p, &len);  L->groups_len=len;L->ngroups = L->groups && len >= 8 ? (int)grd32(L->groups + 4) : 0; }
     { char p[80]; snprintf(p, sizeof p, "set%u_police.bin", m->set); police_load(&L->police, p); police_reset(&L->police); L->ms.police = police_cb; }
     /* Actor placement pointers are identical across the supplied JMSc
@@ -6552,6 +6552,8 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                   including misses. Requery if intervening tasks moved it. */
                player_graph=area==tick_graph_area && !memcmp(pp,tick_graph_pos,sizeof pp) ? tick_graph:
                    L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;}
+              /* The squads are told the graph of the tick before (070054). */
+              player_graph=gang_filed_graph(&L.combat.gang,player_graph);
               int off=player_graph==NULL;
               gang_crowd_begin(&L.combat.gang,L.gangs,L.ngangs,pp);
               for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), g->kind, g->nmem); }

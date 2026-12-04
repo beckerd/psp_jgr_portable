@@ -21,10 +21,12 @@ static void para_animation_tick(GangMember *m,int changed)
     }
     m->frame+=step;
     float end=PARA_FRAMES[gang_police_motion(m)]-1.f;
+    /* 07d024: 0bdf30 reports the end of the lowering once the frame has
+       passed the last one. */
+    if(m->anim==24){if(m->frame>end)police_anim(m,0);return;}
     if(m->frame<end)return;
     switch(m->anim) {
     case 21:case 22:case 23:m->frame=end;break;
-    case 24:police_anim(m,0);break;
     case 10:case 11:case 18:police_anim(m,12);break;
     case 13:case 14:case 19:police_anim(m,15);break;
     case 12:case 15:police_anim(m,0);break;
@@ -95,7 +97,11 @@ static int para_private_tick(Gang *g,GangMember *m,const float *target,const flo
                 if(c->shot)gun->probe=c->shot(c->context,from,c->target,7,2);
                 m->flags|=0x60000000u;
             } else if(m->flags&0x20000000u) {
-                if((!c->shot_result || !c->shot_result(c->context,gun->probe)) && c->vulnerable)c->warning=1;
+                /* 08920c clears the member's result word (+0x194) when it makes
+                   the query and the shot task sets it once a wall is in the way,
+                   so a query that has not answered yet reads as clear. */
+                int blocked=c->shot_result && c->shot_result(c->context,gun->probe)>0;
+                if(!blocked && c->vulnerable)c->warning=1;
                 else m->flags&=~0x20000000u;
             }
         }
@@ -111,36 +117,56 @@ static int para_private_tick(Gang *g,GangMember *m,const float *target,const flo
 static void para_attack_tick(Gang *g,float distance,int off_graph,int disabled)
 {
     /* 07425c/0742a0/074378/074408, 1b829c. Every member keeps its own
-       burst clock; the leader issues at most five ready-member orders. */
+       burst clock; the leader issues at most five ready-member orders.
+       A squad linked behind another (record +0xec) has no order clock of its
+       own: it is handed the orders the squad in front has left. */
+    Gang *lead=g->formation_lead,*next=g->formation_next;
     switch(g->fire_state) {
     case 0:g->fire_state=1;g->fire_cursor=0;break;
-    case 1:if(g->fire_clock>=(int)PARA_ATTACK[0] && (g->flags&2)) {
-        /* 0742a0 scans the live same-family groups before member readiness. */
-        if(g->combat) {
-            const Gang *groups=g->combat->formation_groups;
-            int other=0;
-            for(int i=0;groups && i<g->combat->formation_group_count;i++)
-                if(groups+i!=g && groups[i].active && groups[i].type==7 && (groups[i].flags&2))other=1;
-            if(other){g->flags&=~2;break;}
+    case 1:if(g->fire_clock>=(int)PARA_ATTACK[0]) {
+        if(!lead && (g->flags&2)) {
+            /* 0742a0 scans the live same-family groups before member readiness. */
+            if(g->combat) {
+                const Gang *groups=g->combat->formation_groups;
+                int other=0;
+                for(int i=0;groups && i<g->combat->formation_group_count;i++)
+                    if(groups+i!=g && groups[i].active && groups[i].type==7 && (groups[i].flags&2))other=1;
+                if(other){g->flags&=~2;break;}
+            }
+            int busy=0;for(int i=0;i<g->nmem;i++)busy|=g->m[i].flags&2;
+            if(busy){g->flags&=~2;g->fire_clock=PARA_ATTACK[0]/2;break;}
         }
-        int busy=0;for(int i=0;i<g->nmem;i++)busy|=g->m[i].flags&2;
-        if(busy){g->flags&=~2;g->fire_clock=PARA_ATTACK[0]/2;}
-        else g->fire_state=2;
+        if(g->flags&2)g->fire_state=2;
         }break;
-    case 2:g->flags|=8;g->fire_left=PARA_ATTACK[6];g->fire_cursor=0;g->fire_delay=0;g->fire_state=3;break;
+    case 2: /* 074378 */
+        if(!lead){g->flags|=8;g->fire_left=PARA_ATTACK[6];g->fire_cursor=0;}
+        g->fire_delay=0;g->fire_state=3;break;
     case 3:
         if((g->flags&0x10) || !(g->flags&2)){g->flags&=~2;g->fire_state=0;break;}
-        if(g->fire_clock>=(int)PARA_ATTACK[0]) {
-            g->fire_clock=0;g->flags|=0x80000000u;g->fire_left=PARA_ATTACK[6];
-        }
-        if(!(g->flags&0x80000000u)) {
-            if(disabled || off_graph || (g->flags&0x4000) || distance>100.f)g->flags&=~2;
-            g->fire_cursor=0;g->fire_left=PARA_ATTACK[6];g->fire_delay=PARA_ATTACK[1];
-        } else if(g->fire_left<1 || g->fire_cursor>=g->nmem || disabled) {
+        if(!lead) {
+            if(g->fire_clock>=(int)PARA_ATTACK[0]) {
+                g->fire_clock=0;g->flags|=0x80000000u;g->fire_left=PARA_ATTACK[6];
+            }
+            if(!(g->flags&0x80000000u)) {
+                /* 0744be: the squads behind finish their orders first; 074544
+                   then ends the attack for every squad of the chain. */
+                int ordering=0;
+                for(const Gang *p=next;p;p=p->formation_next)ordering|=(p->flags&0x80000000u)!=0;
+                if(!ordering && (disabled || off_graph || (g->flags&0x4000) || distance>100.f))
+                    for(Gang *p=g;p;p=p->formation_next)p->flags&=~2;
+                break;
+            }
+        } else if(!(g->flags&0x80000000u)){g->fire_cursor=0;break;}
+        if(g->fire_left<1 || g->fire_cursor>=g->nmem || disabled) {
             g->flags&=~0x80000000u;g->fire_cursor=0;
         } else if(++g->fire_delay>=(int)PARA_ATTACK[1]) {
             g->fire_delay=0;GangMember *m=g->m+g->fire_cursor++;
             if(m->flags&0x40){m->flags|=0x80000002u;g->fire_left--;}
+            /* 074694: past its last member, the orders left go to the squad
+               behind once that squad stands in its place. */
+            if(g->fire_cursor>=g->nmem && next && (next->flags&0x40) && g->fire_left>0) {
+                next->fire_left=g->fire_left;next->flags|=0x8000000au;
+            }
         }
         break;
     }

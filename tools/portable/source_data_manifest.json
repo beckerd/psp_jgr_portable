@@ -1840,13 +1840,13 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "3ce3bc16b2a3f45620e1c1e89b067f73be965c81dd0930cd31af99443b7c0954",
+      "sha256": "fe0924000ccefb23429845e9b19d32b5ea7a9104c6895850814696e683a5573c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gang_navigation.inc",
-      "sha256": "c37334753c5c1e809c535dd74921bd7598e6720cbf3f12635e9431224aa5692c",
+      "sha256": "aeadd081a7c23bc5c4f49a88ce833fb6aed0fb5e4bdb19ed643622ca9aaa114b",
       "review": "Shared ground navigation: retains authored link portals, source arrival tests, bounded pursuit and braking; no decoded asset values.",
       "kind": "portable_implementation"
     },
@@ -3321,7 +3321,7 @@
     },
     {
       "path": "psp/src/para_member.inc",
-      "sha256": "3ed3c0f2dd75150060ff022166d51a83ddef7f2473fefd8a1aff321d50e4c498",
+      "sha256": "6283080fa6b03e9760e7b45a0bc7b218cbfdd3b167f157730b88c5250b0161e1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -5182,7 +5182,7 @@
     },
     {
       "path": "psp/src/riot_member.inc",
-      "sha256": "062ee7331c4d81142ce9f32db1e6edf0829956120e147d6b0522f322265a8adf",
+      "sha256": "e8c210845c899c5e7a17c3209d30b2d49a77e6fc156dc6e663d6494840044464",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

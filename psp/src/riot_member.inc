@@ -115,7 +115,8 @@ static void riot_target(Gang *g)
 {
     Gang *p=g->formation_lead;if(!p)return;
     /* The extra vector following the member slots is the next squad's target. */
-    float tail=p->kind==0 || p->kind==4 ? (p->nmem<3?15.f:33.f):
+    /* Para tables 1b8070..1b810c end with (0,0,15) up to two members, (0,0,33) from three. */
+    float tail=p->kind==0 || p->kind==4 || gang_para_squad(p) ? (p->nmem<3?15.f:33.f):
         (p->nmem<3?7.f:p->nmem==3?8.f:33.f);
     g->target[0]=p->pos[0]-tail*p->dir[0];g->target[1]=p->pos[1];
     g->target[2]=p->pos[2]-tail*p->dir[2];g->target_player=0;

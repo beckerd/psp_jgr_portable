@@ -61,6 +61,7 @@ typedef struct GangCombat {
     float spawn_view[12];int spawn_fov;
     int history_at,history_valid,player_state;float player_speed;
     int vulnerable,warning,report,police_attack;
+    const void *filed_graph; /* 8c1b4d9c as the squads read it, see gang_filed_graph */
 } GangCombat;
 /* Rival gang route AI, transcribed from the Dreamcast route task 0xc8 (FUN_8c071260, states 0x8c1b6e90, params 0x8c1b7e0c) and the
    route graphs of the mission set (+0x10, tools/jgs_graph.py -> setN_graph.bin 'GRA1'). */
@@ -108,7 +109,7 @@ typedef struct {
         int dog,para,riot,killer,bomb,fire,kairiki;
         union {
             struct {int pace_end,pace_yaw,head;float pace_origin[3];};
-            struct {float next_feet[3],last_wall[3];unsigned char wall_choice;};
+            struct {float next_feet[3],last_wall[3];unsigned char wall_choice,stride;};
         };
         union {
             struct {float walk_frame,pose_frame,gas_pose_frame;}; /* Kidoutai gait/throw clocks */
@@ -118,6 +119,7 @@ typedef struct {
     struct {
         int old_state,old_motion,turn_wait,variant;
         float blend,gait,old_frame,cycle_frame,old_yaw;
+        int pitch,wall_choice;float wall_pos[3]; /* rec +0x78; task +0xe8, +0xdc */
     } chief;
     struct {int initialized;float vy;} floor;
     struct {
@@ -170,8 +172,9 @@ typedef struct Gang {
     int node, flags;                    /* rec +0x8c, +0xd0 */
     float lastnode[3];                  /* task +0xac */
     const GGraph *graph;                /* 0x8c2c54f4 at spawn */
-    int path[16], npath, pathi, log_state;
+    int path[32], npath, pathi, log_state; /* 070bc4: a ring of 64 descriptors, two per hop */
     const Graphs *routes; int route_phase; /* borrowed link portals; centre/portal cursor */
+    int route_node, plan_dst; /* the cursor's own node (descriptor +0); rec +0xe4, the node the route leads to */
     int trig; float quad[8]; float pprev[3]; int have_prev;
     int hit; float hit_dx, hit_dz;
     int mode; int burst_left; union { struct { float wp[GANG_MAX_WAYPOINTS][3], wp_speed[GANG_MAX_WAYPOINTS], wp_aux[GANG_MAX_WAYPOINTS]; int wp_action[GANG_MAX_WAYPOINTS]; }; TabanAttack taban; struct {const unsigned char *entries;unsigned count;unsigned char state[256],timer[256];} mines; }; int nwp, wpi, action, next_action, unit_state; float tgt_yaw, route_brake; int tagprog, tag_ticks, tagged;   /* modes: 1 solo skater, 2 Onishima patrol, 3 ground mover, 4 helicopter, 5 sniper, 6 Denki, 7 Rocket route formation, 8 Tank route, 9 Taban */      /* attacks that connected this tick (consumed by main.c like the squads') */            /* +0xc4 trigger kind, +0xc8 quad (4 xz points) */         /* rec +0x90 descriptor chain: nodes to visit */
@@ -288,14 +291,26 @@ static inline int gang_police_pursuit(const Gang *g)
 {return g->mode==0 && (g->kind==0 || g->kind==3 || g->kind==5 || g->kind==23);}
 int gang_taban_motion(const Gang *);
 int gang_taban_gait_motion(void);
+/* Parachute troops run 071260's route leader, as the mobile police do. */
+static inline int gang_para_squad(const Gang *g)
+{return g->mode==0 && g->type==7;}
+/* 070054, the squads' manager, files the player's node (8c1b4d9c) once the
+   squads have run: in each tick they are told where the player was the tick
+   before. Returns that and files the new one. */
+static inline const GGraph *gang_filed_graph(GangCombat *combat,const GGraph *now)
+{const GGraph *filed=combat->filed_graph;combat->filed_graph=now;return filed;}
 /* Taban/Kidoutai consult the live player graph, not their spawn graph. */
 static inline void gang_player_graph(Gang *g,const GGraph *current)
 {
-    int routed=gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21;
+    int routed=gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21 || gang_para_squad(g);
+    /* With the player on no graph a trooper squad keeps its graph, its route
+       and its state: 071890 walks the route on until its check comes up and
+       07178c brakes. */
+    if(!current && g->graph && gang_para_squad(g))return;
     if(routed && current!=g->graph) {
         /* The source stores linked routes; our route stores node indices.
            Invalidate them when the player crosses into another graph. */
-        g->npath=g->pathi=g->route_phase=0;g->node=-1;
+        g->npath=g->pathi=g->route_phase=0;g->node=-1;g->plan_dst=-1;
         if(g->kind==6){if(g->state==3 || g->state==4)g->state=2;}
         else if(g->state>=4 && g->state<=6)g->state=3;
     }

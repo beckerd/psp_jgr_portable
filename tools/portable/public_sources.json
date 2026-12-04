@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "c81b54c1942b53f65ef957e859edff965534b49db91b82ff1c18e44daf7d2c9a",
+      "sha256": "871d8b505915942ee2d7757b8149d6ef1c9fada5fb62e1b0e68912e2c56c4135",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1234,7 +1234,7 @@
     },
     {
       "path": "psp/tests/gang_navigation.c",
-      "sha256": "4fa29f387c03c755bf70bc103c247618bfb22153e4d0c0664358f4bda4ba4aaa",
+      "sha256": "73cd186250423aa24fd9e080a66534cd29005422831266e9ef5d4d4b786fe1e9",
       "review": "Synthetic navigation regressions against production helpers; no game data. Covers pursuit stopping, graph exits and re-entry, authored portals and removal of artificial wall steering."
     },
     {
@@ -1350,7 +1350,7 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "adc326fdf89ed52648eef75c5a22918b9b7ef7e7e0b0d54fd4bbaa74e1770705"
+      "sha256": "1cc1485439edcfb528029b17564b363c2477d3f5c47ff08771d47fb36e2535c0"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -1589,7 +1589,7 @@
     },
     {
       "path": "psp/tests/test_gang_navigation.py",
-      "sha256": "c41a198d459e94d4fb9a7acdb3b06e5ad40be4850aa2bc181fbf372463711df4",
+      "sha256": "29b5651ac48b6312c57e74ae51e2dacf5687444c4ef09cb07a778a761ca4c6e2",
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "0ec5456710fe8edc5bfc5a0f05fe7a04559b3ecc48be1aad80aa10242a098553",
+      "sha256": "ef9a8582d0cbeebf8a9489eb13afcd065325ac424e84000ee5f27de3aef76196",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2414,7 +2414,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "840797d2756983ebfdea0d3d8d05906885d6da7ffc0b9daffdf9226d5d3154d7",
+      "sha256": "068459086adcf1f73d7296e19ab925a3b9bfaa62e9113ca2342bc4ae4e47a78d",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

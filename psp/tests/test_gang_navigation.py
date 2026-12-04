@@ -41,6 +41,26 @@ class GangNavigation(unittest.TestCase):
     def test_leader_has_no_artificial_wall_turn(self):
         self.run_case('wall')
 
+    def test_route_is_kept_while_target_stays_in_its_node(self):
+        self.run_case('kept')
+
+    def test_route_never_returns_through_its_start_node(self):
+        self.run_case('start')
+
+    def test_squads_are_told_the_graph_of_the_tick_before(self):
+        self.run_case('filed')
+        main = (ROOT / 'psp/src/main.c').read_text()
+        query = main.index('const GGraph *player_graph;')
+        loop = main[query:main.index('gang_tick(g,', query)]
+        filed = 'player_graph=gang_filed_graph(&L.combat.gang,player_graph);'
+        self.assertEqual(main.count(filed), 1)
+        # Both the route bookkeeping and the off-graph flag take the filed graph.
+        self.assertLess(loop.index(filed), loop.index('int off=player_graph==NULL;'))
+        self.assertLess(loop.index(filed), loop.index('gang_player_graph(g,player_graph)'))
+        # A mission's graphs replace the ones the filed pointer came from.
+        begin = main[main.index('static void mission_begin('):]
+        self.assertLess(begin.index('L->combat.gang.filed_graph = NULL;'), begin.index('graphs_load(&L->graphs'))
+
 
 if __name__ == '__main__':
     unittest.main()

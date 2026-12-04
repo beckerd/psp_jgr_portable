@@ -46,7 +46,7 @@ static void pursuit(void)
 }
 static void path(void)
 {
-    const int families[]={0,3,4,5,6,9,23,25};
+    const int families[]={0,3,4,5,6,7,9,23,25};
     for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
         Gang g=group(families[i]);g.state=4;memcpy(g.target,nodes[2].pos,12);
         assert(plan_route(&g,&routes)==1 && g.npath==2);float pt[3];route_point(&g,pt);
@@ -64,6 +64,64 @@ static void path(void)
         assert(plan_route(&g,&routes)==1);route_point(&g,pt);assert(!memcmp(pt,portals[0],12));
     }
 }
+static void kept_route(void)
+{
+    /* 06e36c searches only when the target's node differs from the one the
+       last plan led to: a squad on a route keeps its place in it. */
+    const int families[]={3,7};
+    for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
+        Gang g=group(families[i]);g.state=4;memcpy(g.target,nodes[2].pos,12);
+        assert(plan_route(&g,&routes)==1 && g.npath==2 && g.plan_dst==2);
+        float pt[3];g.speed=1;
+        assert(follow_target(&g));
+        memcpy(g.pos,portals[0],12);assert(follow_target(&g) && g.pathi==1 && g.node==1);
+        g.target[0]+=3; /* still in node 2 */
+        assert(plan_route(&g,&routes)==1 && g.npath==2 && g.pathi==1);
+        route_point(&g,pt);assert(!memcmp(pt,nodes[1].pos,12));
+        /* State 3 names the node by position; the route goes on from its own. */
+        g.node=0;
+        assert(plan_route(&g,&routes)==1 && g.pathi==1);
+        route_point(&g,pt);assert(!memcmp(pt,nodes[1].pos,12));
+        g.node=1;
+        /* A target in another node is planned afresh. */
+        memcpy(g.target,nodes[0].pos,12);
+        assert(plan_route(&g,&routes)==1 && g.plan_dst==0 && g.npath==1 && g.pathi==0 && g.path[0]==0);
+        /* The last portal behind it, the squad heads for the last centre and stops there. */
+        g=group(families[i]);g.state=4;g.speed=1;memcpy(g.target,nodes[1].pos,12);g.target[2]=38;
+        assert(plan_route(&g,&routes)==1 && g.npath==1);
+        assert(follow_target(&g));memcpy(g.pos,portals[0],12);
+        assert(!follow_target(&g) && g.node==1 && g.pathi==g.npath);
+        assert(plan_route(&g,&routes)==0 && g.npath==0);
+    }
+    /* Onishima in his target's node is left a ring of that node's centre (08618c, 0875a0). */
+    Gang chief=group(17);chief.mode=2;memcpy(chief.target,nodes[0].pos,12);chief.target[0]=4;
+    assert(plan_route(&chief,&routes)==0 && chief.npath==1 && chief.pathi==1 && chief.path[0]==0);
+    float centre[3];route_point(&chief,centre);assert(!memcmp(centre,nodes[0].pos,12));
+    Gang squad=group(3);memcpy(squad.target,chief.target,12);
+    assert(plan_route(&squad,&routes)==0 && squad.npath==0);
+}
+/* A ring of three nodes beside the only way out: 0 links 1, 2 and 3; 1 and 2
+   link each other; 3 leads to 4. Node 1's entry lies nearest the target. */
+static GNode loop_nodes[5];
+static int loop_links[]={1,2,3, 0,2, 1,0, 0,4, 3};
+static float loop_portals[][3]={{10,0,0},{0,0,10},{-10,0,0}, {10,0,0},{15,0,10}, {15,0,10},{0,0,10}, {-10,0,0},{-30,0,0}, {-30,0,0}};
+static void start_node(void)
+{
+    /* 06e520 scans the ring from its head, the node the search set out from:
+       a route never leads back through it. */
+    loop_nodes[0]=(GNode){.min={-10,-10,-10},.max={10,10,10},.pos={0,0,0},.nlinks=3,.link0=0};
+    loop_nodes[1]=(GNode){.min={10,-10,-10},.max={20,10,10},.pos={15,0,0},.nlinks=2,.link0=3};
+    loop_nodes[2]=(GNode){.min={-10,-10,10},.max={20,10,20},.pos={5,0,15},.nlinks=2,.link0=5};
+    loop_nodes[3]=(GNode){.min={-30,-10,-10},.max={-10,10,10},.pos={-20,0,0},.nlinks=2,.link0=7};
+    loop_nodes[4]=(GNode){.min={90,-10,-10},.max={110,10,10},.pos={100,0,0},.nlinks=1,.link0=9};
+    graph=(GGraph){.n=5,.nodes=loop_nodes};routes=(Graphs){.nlinks=10,.link=loop_links,.lpos=&loop_portals[0][0]};
+    const int families[]={3,7};
+    for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
+        Gang g=group(families[i]);g.state=4;memcpy(g.target,loop_nodes[4].pos,12);
+        assert(plan_route(&g,&routes)==1);
+        assert(g.npath==2 && g.path[0]==3 && g.path[1]==4);
+    }
+}
 static void graph_exit(void)
 {
     const int families[]={0,3,4,5,6,9,21,23,25};
@@ -75,6 +133,24 @@ static void graph_exit(void)
         assert(riot_approach(&g,0)<0 && !memcmp(before,g.pos,12));
         gang_player_graph(&g,&graph);assert(g.graph==&graph && g.node==-1);
     }
+    /* 071890 and 07178c: with the player on no graph a trooper squad keeps
+       its graph, its route and its state. Another graph still replaces them. */
+    Gang g=group(7);g.state=4;g.npath=2;g.pathi=1;g.plan_dst=2;g.speed=2;
+    gang_player_graph(&g,NULL);
+    assert(g.graph==&graph && g.npath==2 && g.pathi==1 && g.node==0 && g.plan_dst==2 && g.state==4);
+    GGraph other=graph;
+    gang_player_graph(&g,&other);
+    assert(g.graph==&other && !g.npath && !g.pathi && g.node==-1 && g.plan_dst==-1 && g.state==3);
+}
+static void filed_graph(void)
+{
+    /* 070054 files the player's node once the squads have run: in each tick
+       they are told the graph of the tick before, none in the first. */
+    GangCombat combat={0};GGraph other=graph;
+    assert(!gang_filed_graph(&combat,&graph));
+    assert(gang_filed_graph(&combat,NULL)==&graph);
+    assert(!gang_filed_graph(&combat,&other));
+    assert(gang_filed_graph(&combat,&other)==&other);
 }
 static void wall_route(void)
 {
@@ -87,6 +163,9 @@ int main(int argc,char **argv)
     if(!strcmp(argv[1],"pursuit"))pursuit();
     else if(!strcmp(argv[1],"path"))path();
     else if(!strcmp(argv[1],"graph"))graph_exit();
+    else if(!strcmp(argv[1],"kept"))kept_route();
+    else if(!strcmp(argv[1],"start"))start_node();
+    else if(!strcmp(argv[1],"filed"))filed_graph();
     else if(!strcmp(argv[1],"wall"))wall_route();
     else assert(0);
     return 0;

@@ -131,22 +131,26 @@ static float police_follow(Gang *g,GangMember *m,const float *target,const float
             acceleration*=4.f;
         }
         if(m->speed<limit)m->speed=fminf(limit,m->speed+acceleration);
-        else if(m->speed>limit || !gang_police_pursuit(g))m->speed=fmaxf(0.f,m->speed-p[7]);
+        else if(m->speed>limit || !(gang_police_pursuit(g) || gang_para_squad(g)))m->speed=fmaxf(0.f,m->speed-p[7]);
     }
     if(d<p[9])m->flags|=0x40;
     int yaw=police_bam(m->yaw),heading=yaw;
-    if(m->police.turn_wait>0){m->police.turn_wait--;heading=m->aim;}
+    /* 07517a: while the count runs the heading is the facing itself. The port
+       makes the wall turn when it queues the stride, so on the stride path
+       the first of the sixteen updates takes that turn. */
+    if(m->police.turn_wait>0){if(!m->police.stride || m->police.turn_wait==16)heading=m->aim;m->police.turn_wait--;}
     else {
-        int wanted=police_bam(atan2f(dx,dz)),delta=abs((short)(wanted-yaw));
+        int wanted=heli_atan(dx,dz)&65535,delta=abs((short)(wanted-yaw));
         if(delta<m->turn_step)m->turn_step=delta;
         else {m->turn_step+= (int)p[22];if(m->turn_step>delta)m->turn_step=delta;if(m->turn_step>(int)p[21])m->turn_step=(int)p[21];}
         heading=police_approach(yaw,wanted,m->turn_step);
     }
     m->aim=heading;float a=police_rad(heading);
-    m->pos[0]+=sinf(a)*m->speed;m->pos[2]+=cosf(a)*m->speed;
+    m->pos[0]+=heli_sin(heading)*m->speed;m->pos[2]+=heli_cos(heading)*m->speed;
     m->pos[1]+=m->police.vy;
-    /* 0746f4 publishes the travel angle after collision integration. */
-    m->yaw=a;
+    /* 0752ca: a standing member faces its heading at once. A moving one keeps
+       its facing until 0746f4 has the finished stride. */
+    if(!m->police.stride || m->speed==0.f)m->yaw=a;
     return gang_police_pursuit(g) ? d-m->speed:d;
 }
 static void police_release(Gang *g,GangMember *m)
@@ -292,6 +296,15 @@ static void police_attack_tick(Gang *g,float distance,int off_graph,int disabled
 #include "riot_member.inc"
 #include "burning_member.inc"
 
+/* 0746f4 hands a stride that found a floor to 06da4c: the facing (+0x7c)
+   takes the stride's angle once it measures 0.1 on either axis, and a
+   shorter stride leaves it. */
+static int police_stride_facing(const float from[3],const float to[3],int floor,int *facing)
+{
+    float dx=to[0]-from[0],dz=to[2]-from[2];
+    if(!floor || (fabsf(dx)<.1f && fabsf(dz)<.1f))return 0;
+    *facing=heli_atan(dx,dz)&65535;return 1;
+}
 /* 0749c4 registers the segment from the displayed feet to the proposed
    step. 0746f4 consumes its first intersection before the next AI update. */
 static void police_queue_stride(Gang *g,GangMember *m,const float before[3])
@@ -305,6 +318,8 @@ static void police_queue_stride(Gang *g,GangMember *m,const float before[3])
         m->pos[2]=h.point[2];
         if(h.wall) {
             for(int j=0;j<3;j++)m->pos[j]+=h.normal[j];
+            /* 074f30 turns along the wall after 0746f4 has set the facing. */
+            int facing=police_bam(m->yaw);police_stride_facing(before,m->pos,h.floor,&facing);
             memcpy(m->dive.wall_normal,h.normal,sizeof m->dive.wall_normal);
             m->flags|=0x200;
             if(m->state!=5 && !m->police.turn_wait) {
@@ -312,7 +327,7 @@ static void police_queue_stride(Gang *g,GangMember *m,const float before[3])
                 float dy=m->pos[1]-m->police.last_wall[1];
                 float dz=m->pos[2]-m->police.last_wall[2];
                 int alternate=dx*dx+dy*dy+dz*dz<=4.f;
-                int angles[3]={0,police_bam(m->yaw),0};
+                int angles[3]={0,facing,0};
                 solo_wall_turn(angles,h.normal,alternate?m->police.wall_choice:1);
                 if(alternate)m->police.wall_choice^=1;
                 memcpy(m->police.last_wall,m->pos,sizeof m->pos);
@@ -338,8 +353,11 @@ static void police_queue_stride(Gang *g,GangMember *m,const float before[3])
 static void police_publish_strides(Gang *g)
 {
     unsigned pending=g->pending_strides;
-    for(int i=0;pending;pending>>=1,i++)if(pending&1u)
-        memcpy(g->m[i].pos,g->m[i].police.next_feet,sizeof g->m[i].pos);
+    for(int i=0;pending;pending>>=1,i++)if(pending&1u) {
+        GangMember *m=&g->m[i];int facing;
+        if(police_stride_facing(m->pos,m->police.next_feet,m->police.grounded,&facing))m->yaw=police_rad(facing);
+        memcpy(m->pos,m->police.next_feet,sizeof m->pos);
+    }
     g->pending_strides=0;
 }
 
@@ -377,8 +395,13 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
        zero speed and vertical velocity. Placing the slot is not a stride. */
     int stationary_setup=m->state<=2 && gang_police_pursuit(g) && !m->police.para &&
                          !(m->flags&0x80) && m->speed==0.f && m->police.vy==0.f;
-    int stride_terrain=gang_police_pursuit(g) && g->combat && g->combat->police_terrain &&
-                       (m->state==3 || m->state==4 || m->state==5 || m->state==8 || m->state==9);
+    /* A parachute member's task is 077638 with no stride routine of its own
+       (07c5b0 clears +250), so its steps on the ground go through 0749c4 and
+       0746f4 as well. Its descent keeps the landing path below. */
+    int stride_terrain=(gang_police_pursuit(g) || gang_para_squad(g)) && g->combat && g->combat->police_terrain &&
+                       (m->state==3 || m->state==4 || m->state==5 || m->state==8 || m->state==9 ||
+                        (m->police.para && (m->state==19 || m->state==20)));
+    m->police.stride=stride_terrain;
     int private_done=0;
     if(m->police.fire)private_done=fire_private_tick(g,m,target,player);
     else if(m->police.kairiki)private_done=kairiki_private_tick(g,m,target,player);
@@ -569,7 +592,7 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
 static int police_crowd_group(const Gang *g)
 {
     return g->active && !(g->flags&0x20) && g->mode==0 &&
-           (g->kind==0 || g->kind==3) && g->nmem>0;
+           (g->kind==0 || g->kind==3 || g->type==7) && g->nmem>0;
 }
 
 /* 0749c4 only registers an ordinary body within 50 units of the player.
@@ -632,7 +655,7 @@ static void police_separate(Gang *g,const float player[3])
 {
     /* 0757cc skips coincident XZ roots. Other formations retain their
        existing vertical spacing when falling or landing on a squadmate. */
-    int skip_vertical=g->kind==0 || g->kind==3;
+    int skip_vertical=g->kind==0 || g->kind==3 || gang_para_squad(g);
     unsigned registered=~0u;
     if(skip_vertical) {
         /* 0749c4 registers the body for any peer contact, including peers
@@ -647,7 +670,9 @@ static void police_separate(Gang *g,const float player[3])
     unsigned pending=0;
     for(int i=0;i<g->nmem;i++) {
         GangMember *a=&g->m[i];
-        if(!(registered&(1u<<i)) || a->state<3 || a->state>=10 || (a->flags&0x20))continue;
+        /* A trooper's descent and landing are its states 19 and 20. */
+        int placed=(a->state>=3 && a->state<10) || (a->police.para && (a->state==19 || a->state==20));
+        if(!(registered&(1u<<i)) || !placed || (a->flags&0x20))continue;
         int j;
         for(j=0;j<g->nmem;j++) {
             const GangMember *b=&g->m[j];
