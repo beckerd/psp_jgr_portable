@@ -17,7 +17,7 @@ static inline int enemy_tank_turn(int from,int to,int cap)
 static inline int enemy_tank_tick(EnemyTank *t,unsigned *flags,int leader_attack,
     float distance,int target_yaw,int *yaw,int *animation,float *frame)
 {
-    if(*animation==7 && *frame>=30.f){*animation=0;*frame=0;}
+    int fire=0;
     switch(t->state) {
     case 0:t->state=2;t->aim=t->turn=0;*animation=0;*frame=0;*flags=0x140;break;
     case 2:
@@ -31,7 +31,7 @@ static inline int enemy_tank_tick(EnemyTank *t,unsigned *flags,int leader_attack
             if(abs(aim)<=0x6000) {
                 t->turn=0;t->aim=enemy_tank_turn(t->aim,aim,0x222);
                 if((*flags&2) && t->aim==aim) {
-                    t->state=4;*animation=7;*frame=0;return 1;
+                    t->state=4;*animation=7;*frame=0;fire=1;
                 }
             } else {
                 t->turn+=16;if(t->turn>0x222)t->turn=0x222;
@@ -41,6 +41,9 @@ static inline int enemy_tank_tick(EnemyTank *t,unsigned *flags,int leader_attack
         break;
     case 4:if(*animation!=7){t->state=3;*flags&=~2u;}break;
     }
-    return 0;
+    /* 0a09ec runs after the state (0a1f28): the state sees the end of the
+       firing clip on the update after it. */
+    if(*animation==7 && *frame>=30.f){*animation=0;*frame=0;}
+    return fire;
 }
 #endif

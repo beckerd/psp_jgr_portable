@@ -23,7 +23,7 @@ unsigned gang_clock_pressed(GangClock *clock)
 static unsigned rd32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24); }
 static float rdf(const unsigned char *p) { unsigned u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
-void graphs_free(Graphs *G) { for (int a = 0; a < 6; a++) { for (int i = 0; i < G->area[a].ngraphs; i++) free(G->area[a].g[i].nodes); free(G->area[a].g); } free(G->link); free(G->lpos); memset(G, 0, sizeof *G); }
+void graphs_free(Graphs *G) { for (int a = 0; a < 6; a++) { for (int i = 0; i < G->area[a].ngraphs; i++) free(G->area[a].g[i].nodes); free(G->area[a].g); } free(G->link); free(G->lpos); free(G->launch); free(G->launch_spots); free(G->launch_points); memset(G, 0, sizeof *G); }
 int graphs_load(Graphs *G, const char *path)
 {
     graphs_free(G);
@@ -43,8 +43,45 @@ int graphs_load(Graphs *G, const char *path)
     }
     G->nlinks = rd32(q); q += 4; G->link = calloc(G->nlinks + 1, sizeof(int)); G->lpos = calloc(3 * (G->nlinks + 1), sizeof(float));
     for (int i = 0; i < G->nlinks; i++) { G->link[i] = rd32(q); for (int k = 0; k < 3; k++) G->lpos[3 * i + k] = rdf(q + 4 + 4 * k); q += 16; }
+    /* An optional tail: the set's launch lists. One that does not add up is
+       left out; the graphs stand without it. */
+    const unsigned char *end = d + n;
+    if (end - q >= 8 && !memcmp(q, "LNC1", 4)) {
+        int lists = rd32(q + 4), spots = 0, points = 0, good = lists > 0 && lists <= 16; q += 8;
+        const unsigned char *s = q;
+        for (int k = 0; good && k < lists; k++) {
+            if (end - s < 4) { good = 0; break; }
+            int count = rd32(s); s += 4; if (count < 0 || count > 256) { good = 0; break; }
+            for (int i = 0; i < count; i++) {
+                if (end - s < 20) { good = 0; break; }
+                int targets = rd32(s + 16); s += 20;
+                if (targets <= 0 || targets > 16 || end - s < targets * 12) { good = 0; break; }
+                s += targets * 12; points += targets;
+            }
+            spots += count;
+        }
+        if (good) {
+            G->launch = calloc(lists, sizeof *G->launch); G->launch_spots = calloc(spots + 1, sizeof *G->launch_spots);
+            G->launch_points = calloc(3 * (points + 1), sizeof(float));
+            if (G->launch && G->launch_spots && G->launch_points) {
+                GLaunchSpot *spot = G->launch_spots; float *point = G->launch_points;
+                for (int k = 0; k < lists; k++) {
+                    int count = rd32(q); q += 4; G->launch[k].n = count; G->launch[k].spot = spot;
+                    for (int i = 0; i < count; i++, spot++) {
+                        for (int j = 0; j < 3; j++) spot->pos[j] = rdf(q + 4 * j);
+                        spot->radius = rdf(q + 12); spot->ntargets = rd32(q + 16); spot->targets = point; q += 20;
+                        for (int j = 0; j < 3 * spot->ntargets; j++) *point++ = rdf(q + 4 * j);
+                        q += 12 * spot->ntargets;
+                    }
+                }
+                G->nlaunch = lists;
+            }
+        }
+    }
     free(d); return 0;
 }
+const GLaunchList *graphs_launch(const Graphs *G, int index)
+{ return G && index >= 0 && index < G->nlaunch ? G->launch + index : 0; }
 
 const GGraph *graphs_pick(const Graphs *G, int area, const float *ppos)
 {
@@ -280,14 +317,13 @@ int gang_force_activate;   /* debug: `gangtest` file */
 /* 06dbbc compares distance and the angle to the published camera direction.
    Within 100 units it widens the allowed angle continuously. The release is
    latched on the first tick that every member's spawn point is out of view. */
-static int gang_release_spawn(Gang *g)
+static int gang_release_spawn_far(Gang *g,float far)
 {
     if(!(g->flags&0x100))return 1;
     const GangCombat *combat=g->combat;
     if(combat && combat->spawn_fov && !gang_force_activate) {
         if(combat->spawn_fov<0)return 0; /* First gameplay view is pending. */
         const float *view=combat->spawn_view;
-        float far=gang_view_gate(g).far;
         int count=g->mode==0 ? g->nmem:1;
         for(int i=0;i<count;i++) {
             const float *pos=g->mode==0 ? g->m[i].pos:g->pos;
@@ -307,6 +343,7 @@ static int gang_release_spawn(Gang *g)
     if(g->mode==0)for(int i=0;i<g->nmem;i++)g->m[i].flags&=~0x100;
     return 1;
 }
+static int gang_release_spawn(Gang *g){return gang_release_spawn_far(g,gang_view_gate(g).far);}
 static int gang_trigger_geometry(const Gang *g, const float *ppos)
 {
     if (gang_force_activate) return 1;
@@ -576,7 +613,16 @@ static void onishima_alert(Gang *g,const float *ppos)
         c->sound(c->context,r<16384?0x110000:0x110001,g->pos);
     }
 }
-static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, float (*ground)(void *, float, float, float), void *gctx)
+/* 06e40c reads his record: the place the last stride published, not the
+   one this tick's step has moved to. */
+static int onishima_triggered(Gang *g,const float *published,const float *ppos)
+{
+    float stepped[3];memcpy(stepped,g->pos,sizeof stepped);memcpy(g->pos,published,sizeof stepped);
+    int hit=gang_triggered(g,ppos);
+    memcpy(g->pos,stepped,sizeof stepped);
+    return hit;
+}
+static void patrol_tick(Gang *g, const Graphs *G, const float *ppos, int player_off_graph, float (*ground)(void *, float, float, float), void *gctx)
 {
     g->m[0].chief.old_yaw=g->m[0].yaw;
     /* 085ba0: the stride the last tick asked for is taken first (0879c8),
@@ -586,6 +632,7 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, f
     float before[3];memcpy(before,g->pos,sizeof before);
     if(g->target_player)memcpy(g->target,ppos,12);
     const float *par = g->par; float dx = ppos[0] - g->pos[0], dz = ppos[2] - g->pos[2]; float pdist = sqrtf(dx * dx + dz * dz);
+    (void)pdist; /* read by the trace alone */
     /* 085ba0: the reveal task, not the R press, latches a completed tag.
        The current animation binding has no pending +120 transition. */
     if(g->graffiti && g->graffiti->complete && !(g->flags&0x400000))g->flags|=0x600000;
@@ -600,15 +647,15 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, f
         g->flags &= ~1; patrol_anim(g, 0); g->state = 2; break;
     case 2: { /* FUN_8c08618c / FUN_8c06e36c */
         g->timer=0;
-        if((g->flags&0x100000) && !graphs_pick(G,area,ppos)) {
+        if((g->flags&0x100000) && player_off_graph) {
             decelerate(g);if(g->flags&0x80)g->pos[1]+=g->vy; /* a fall goes on while he waits */
             break;
         }
-        {const GGraph *here=graphs_pick(G,area,g->pos);
-         if(here!=g->graph){g->graph=here;g->npath=g->pathi=0;g->plan_dst=-1;}}
+        /* He looks his place up in the graph the player was last on
+           (8c2c54f4), as the squads do: while the player is on another he
+           finds no node and waits where he stands. */
         g->node=g->graph?graph_node_at(g->graph,g->pos):-1;
         if(g->node<0) {
-            g->graph=graphs_pick(G,area,g->lastnode);
             int last=g->graph?graph_node_at(g->graph,g->lastnode):-1;
             g->npath=g->pathi=0;g->plan_dst=-1;
             if(last<0)decelerate(g);
@@ -624,12 +671,12 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, f
         patrol_anim(g, 1); onishima_accelerate(g, par[P_MAXSPD]);
         if (g->timer++ > (int)par[P_CHASECHK]) g->state = 2;
         if (!onishima_follow(g)) g->state = 2;
-        if (!(g->flags&0x100000) && gang_triggered(g, ppos)) onishima_alert(g, ppos);
+        if (!(g->flags&0x100000) && onishima_triggered(g, before, ppos)) onishima_alert(g, ppos);
         break;
     case 4:   /* FUN_8c08642c: direct waypoint approach */
         patrol_anim(g, 1); onishima_accelerate(g, par[P_MAXSPD]);
         {float left=onishima_approach(g);if(left<0){g->state=2;g->flags&=~0x40;}else if(left<=par[9])g->state=11;}
-        if (gang_triggered(g, ppos)) onishima_alert(g, ppos);
+        if (onishima_triggered(g, before, ppos)) onishima_alert(g, ppos);
         break;
     case 5: { /* FUN_8c086578: chase until Onishima can report */
         patrol_anim(g, 1); memcpy(g->target, ppos, 12);
@@ -654,15 +701,24 @@ static void patrol_tick(Gang *g, const Graphs *G, int area, const float *ppos, f
             if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x110002,g->pos);
         }
         memcpy(g->target, ppos, 12);onishima_accelerate(g,par[P_CHASESPD]);onishima_approach(g);
-        if (g->cnt > 0x36) {
+        /* The count starts at one and is tested before it is raised: the
+           wind-up takes 54 updates (1b91ec). */
+        if (g->cnt >= 0x36) {
             g->state = 8; g->cnt = 0x36;
-            g->m[0].gun=(EnemyGun){.delay=54,.left=6};g->flags&=~0x60000000u;
+            /* What the last round left of its line-of-fire query (0x60000000)
+               stays until this round's first shot clears it. */
+            g->m[0].gun=(EnemyGun){.delay=54,.left=6};
         }
         break;
     case 8:   /* FUN_8c0867d4: active police-manager report */
         if(g->combat)g->combat->report=1;
-        memcpy(g->target, ppos, 12); onishima_accelerate(g, par[P_CHASESPD]); onishima_approach(g);
-        if (pdist > par[P_RANGE] || (g->combat && g->combat->player_state==8)) { g->flags &= ~2; g->state = 9; g->cnt = 0; }
+        if(!(g->flags&2)){g->state=9;g->cnt=0;break;}
+        g->flags|=0x20000;
+        memcpy(g->target, ppos, 12); onishima_accelerate(g, par[P_CHASESPD]);
+        /* 086842: he gives up on the distance his approach has left, on a
+           player who is spraying, and on a player who has left the graph.
+           The order stays his until the recovery is over (086b90). */
+        if (onishima_approach(g) > par[P_RANGE] || (g->combat && g->combat->player_state==8) || player_off_graph) { g->state = 9; g->cnt = 0; }
         else if(g->combat) {
             GangCombat *c=g->combat;EnemyGun *gun=&g->m[0].gun;
             int blocked=c->shot_result ? c->shot_result(c->context,gun->probe)>0:0;
@@ -758,6 +814,7 @@ static void taban_anim_tick(Gang *g)
     else if (g->unit_state == 7) taban_anim(g, 8);
     else if (g->unit_state == 9) taban_anim(g, 0);
     else if (g->unit_state == 11) taban_anim(g, 1);
+    else if (g->unit_state == 10) m->frame=TABAN_FRAMES[gang_taban_motion(g)]-1.f; /* 0f91fc: the leap's clip holds its end */
     else m->frame-=TABAN_FRAMES[gang_taban_motion(g)];
 }
 
@@ -768,67 +825,136 @@ void gang_spawn_taban(Gang *g, const float *pos, float yaw, const GGraph *graph,
     memcpy(g->pos, pos, 12); memcpy(g->lastnode, pos, 12); g->dir[0] = sinf(yaw); g->dir[2] = cosf(yaw);
     g->nmem = 1; memcpy(g->m[0].pos, pos, 12); g->m[0].yaw = yaw; g->m[0].motion = -1;
     g->state = 0; g->flags = 0x101; g->unit_state = 5; g->log_state = -1;g->m[0].chief.old_state=-1;
+    memcpy(g->m[0].chief.want,pos,12);
 }
 
-/* 0fa744's direct pursuit is distinct from the generic formation mover.
-   Test the proposed position against the CURRENT player graph before
-   committing it. The old generic wall probe turned by an arbitrary .5
-   radians, and tested arrival against the actor's previous node. */
-static float taban_follow(Gang *g,float player_speed)
+/* Taban walks as Onishima does. A state moves the place he has walked to
+   (task +0x80: chief.want, and g->pos while the state runs); the sweep asked
+   for at the end of the update (0fac78) corrects it and the next update
+   shows it (0fa9e8). Neither runs while he stands still, so the step taken
+   on the update that stops him stays ahead of the place others see. */
+/* 0fa744: straight for the target, Onishima's 08771c. Inside parameter +0x2c
+   he slows, down to the player's own pace. `shown` is the place others see
+   (rec +0x6c). Returns the distance left, 0 inside parameter +0x30, and -1
+   when the step would leave the graph (the angles keep what they turned). */
+static float taban_approach(Gang *g,const float *shown)
 {
+    GangMember *m=g->m;const float *par=g->par;
     float delta[3]={g->target[0]-g->pos[0],0,g->target[2]-g->pos[2]};
     float distance=sqrtf(delta[0]*delta[0]+delta[2]*delta[2]);
-    if(distance<g->par[11]) {
-        decelerate(g);
-        if(g->speed>fabsf(player_speed))g->speed=fmaxf(fabsf(player_speed),g->speed-g->par[7]);
+    if(distance<par[11]) {
+        float pace=onishima_player_speed(g);
+        g->speed=fmaxf(0,g->speed-par[P_DEC]);
+        if(g->speed>pace)g->speed=fmaxf(pace,g->speed-par[P_DEC]);
     }
-    if(distance<g->par[12])return 0;
-    int yaw=(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f);
-    int angles[3]={0,yaw,0};heli_vector_angles(delta,angles);
-    yaw=heli_turn(yaw,angles[1],(int)g->par[P_MAXTURN]);
-    g->dir[0]=heli_sin(yaw);g->dir[2]=heli_cos(yaw);
-    float next[3]={g->pos[0]+g->dir[0]*g->speed,g->pos[1]+g->vy,g->pos[2]+g->dir[2]*g->speed};
+    if(distance<par[12])return 0;
+    int yaw=onishima_yaw(g);
+    if(m->chief.turn_wait>0)m->chief.turn_wait--;
+    else if(g->flags&0x200) {
+        int angles[3]={m->chief.pitch,yaw,0};
+        float d[3]={shown[0]-m->chief.wall_pos[0],shown[1]-m->chief.wall_pos[1],shown[2]-m->chief.wall_pos[2]};
+        if(sqrtf(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])>2.f)solo_wall_turn(angles,g->route_stride.normal,1);
+        else {solo_wall_turn(angles,g->route_stride.normal,m->chief.wall_choice);m->chief.wall_choice=!m->chief.wall_choice;}
+        m->chief.turn_wait=15;memcpy(m->chief.wall_pos,shown,12);
+        yaw=angles[1];
+    } else yaw=onishima_turn(g,delta,&m->chief.pitch,yaw);
+    onishima_face(g,yaw);
+    float flat=heli_cos(m->chief.pitch);
+    float next[3]={g->pos[0]+heli_sin(yaw)*flat*g->speed,g->pos[1]+g->vy,g->pos[2]+heli_cos(yaw)*flat*g->speed};
     if(g->state!=6) {
-        int node=graph_node_at(g->graph,next);
-        if(node<0)return -1.f;
-        memcpy(g->lastnode,g->pos,12);g->node=node;
+        int node=g->graph?graph_node_at(g->graph,next):-1;
+        if(g->graph && node<0)return -1;
+        memcpy(g->lastnode,shown,12);g->node=node;
     }
-    memcpy(g->pos,next,12);return distance-g->speed;
+    memcpy(g->pos,next,12);
+    return distance-g->speed;
+}
+/* 0fa5c8: the planned ring, Onishima's 0875a0. The last place on the graph
+   he remembers (task +0xd4) is the one shown. */
+static int taban_route(Gang *g,const float *shown)
+{
+    if(!g->graph || g->npath<=0 || !(g->pathi<g->npath || route_final_centre(g)))return 0;
+    float last[3];memcpy(last,g->lastnode,12);
+    int more=onishima_follow(g);
+    memcpy(g->lastnode,graph_node_at(g->graph,shown)>=0?shown:last,12);
+    return more;
+}
+/* 0fb198: his pitch and yaw turn toward the player, seen from the place
+   shown. */
+static void taban_face(Gang *g,const float *shown,const float *player)
+{
+    float delta[3]={player[0]-shown[0],player[1]-shown[1],player[2]-shown[2]};
+    onishima_face(g,onishima_turn(g,delta,&g->m[0].chief.pitch,onishima_yaw(g)));
+}
+static void taban_slow(Gang *g)
+{if(g->speed>0){g->speed-=g->par[P_DEC];if(g->speed<0)g->speed=0;}}
+/* 0faf64: after parameter +0 updates on the move he stops for breath. */
+static void taban_tire(Gang *g)
+{
+    unsigned old=(unsigned)g->cnt;g->cnt=(int)(old+1);
+    if(old>=(unsigned)g->par[P_IDLE]){g->flags|=0x10000;g->saved=g->state;g->state=10;g->cnt=0;}
 }
 
-static void taban_floor(Gang *g,const float before[3],float (*ground)(void *,float,float,float),void *ctx)
+/* 0fafb8: on a ring, the first launch spot whose radius holds the place
+   shown sends him across. He takes the spot's last landing point; only one
+   that lies straight behind the way his last leap went is passed over
+   (1043bc answers 32768 for nothing else). */
+static int taban_launch_spot(Gang *g,const float *shown)
 {
-    /* 0fac78: stationary grounded actors do not enqueue another floor
-       query. Moving/falling actors use the short source floor sweep. */
-    if(!g->floor_initialized) {
-        if(ground)g->pos[1]=ground(ctx,g->pos[0],g->pos[1],g->pos[2]);
-        g->floor_initialized=1;return;
-    }
-    if(!(g->flags&0x80) && g->speed==0 && g->vy==0 && !memcmp(before,g->pos,12))return;
-    if(g->pos[1]==before[1])g->pos[1]+=g->vy;
-    float y;
-    if(g->combat && g->combat->police_floor) {
-        if(g->combat->police_floor(g->combat->context,before,g->pos,g->flags,&y) && g->vy<=0) {
-            g->pos[1]=y;g->vy=0;g->flags&=~0x80;
-        } else {
-            if(g->vy>0)g->vy=0;
-            g->vy=fmaxf(-g->par[18],g->vy-g->par[17]);g->flags|=0x80;
+    const GLaunchList *list=g->combat ? g->combat->launch:NULL;GangMember *m=g->m;
+    if(!list)return 0;
+    for(int i=0;i<list->n;i++) {
+        const GLaunchSpot *spot=list->spot+i;
+        float x=shown[0]-spot->pos[0],y=shown[1]-spot->pos[1],z=shown[2]-spot->pos[2];
+        if(!(spot->radius>sqrtf(x*x+y*y+z*z)))continue;
+        const float *pick=NULL;
+        for(int k=0;k<spot->ntargets;k++) {
+            const float *point=spot->targets+3*k;
+            float ax=point[0]-shown[0],az=point[2]-shown[2],bx=m->chief.jump_dir[0],bz=m->chief.jump_dir[2];
+            float aa=(float)((double)ax*ax+(double)az*az),bb=(float)((double)bx*bx+(double)bz*bz);
+            float cosine=aa==0 || bb==0 ? 1.f:((float)((double)ax*bx+(double)az*bz)*(1.f/sqrtf(aa)))*(1.f/sqrtf(bb));
+            if(cosine!=-1.f)pick=point;
         }
-    } else if(ground)g->pos[1]=ground(ctx,g->pos[0],g->pos[1],g->pos[2]);
+        if(!pick)return 0; /* the source would read a register nothing set */
+        memcpy(m->chief.jump,pick,12);return 1;
+    }
+    return 0;
+}
+/* 0fb0a4: one update of the leap. Against a wall he is set three units off
+   it and comes straight down from there. */
+static void taban_air(Gang *g)
+{
+    GangMember *m=g->m;
+    if(g->flags&0x200) {
+        for(int k=0;k<3;k++)g->pos[k]+=g->route_stride.normal[k]*3.f;
+        g->speed=0;
+    }
+    g->pos[0]+=g->speed*m->chief.jump_dir[0];
+    g->pos[1]+=m->chief.jump_vy;
+    g->pos[2]+=g->speed*m->chief.jump_dir[2];
+    m->chief.jump_vy-=g->par[17];
 }
 
 static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, float player_speed, int player_off_graph,
                        float (*ground)(void *, float, float, float), void *gctx)
 {
-    const float *par = g->par;
-    float before[3];memcpy(before,g->pos,12);
-    float dx = ppos[0] - g->pos[0], dz = ppos[2] - g->pos[2], pdist = sqrtf(dx * dx + dz * dz);
+    (void)area;(void)player_speed;
+    const float *par = g->par;GangMember *m=g->m;
+    if(g->flags&0x20)return; /* 0f9580 */
+    if(g->flags&0x10)g->state=11;
+    int terrain=g->combat && g->combat->police_terrain;
+    if(terrain) {
+        if(g->route_stride.flags&CHIEF_PENDING){onishima_publish_stride(g);memcpy(m->chief.want,g->pos,12);}
+        g->route_stride.flags=0;
+    }
+    float shown[3];memcpy(shown,g->pos,12);
+    if(terrain)memcpy(g->pos,m->chief.want,12);
+    float dx = ppos[0] - shown[0], dz = ppos[2] - shown[2], pdist = sqrtf(dx * dx + dz * dz);
     if (g->target_player) memcpy(g->target, ppos, 12);
-    if ((g->flags & 0x10) && g->state != 11 && g->state != 12) { g->speed = 0.f; g->state = 11; }
     switch (g->state) {
     case 0:   /* FUN_8c0f99b0 */
         g->flags = 0x101; g->speed = 0.f; g->cnt = g->timer = 0; g->target_player = 1;
-        memset(&g->taban,0,sizeof g->taban);
+        memset(&g->taban,0,sizeof g->taban);memcpy(m->chief.want,g->pos,12);
         taban_anim(g, 5); g->state = 1; break;
     case 1:   /* FUN_8c0f9a84: settle/visibility, then the authored trigger */
         if(!gang_release_spawn(g))break;
@@ -837,74 +963,132 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
     case 2:   /* FUN_8c0f9b48: entry motion 4 returns itself to motion 0 */
         if (g->unit_state != 4) g->state = 3;
         break;
-    case 3: { /* FUN_8c0f9b60: acquire the current graph and choose a route */
+    case 3: { /* 0f9b60: his own node in the graph the player was last on,
+                 then a ring to the player's node or the straight chase. */
         g->timer = 0;
-        if (!g->graph) g->graph = graphs_pick(G, area, ppos);
-        if (player_off_graph || !g->graph) { decelerate(g); break; }
-        g->node = graph_node_at(g->graph, g->pos);
-        if (g->node < 0) {
-            int n2 = graph_node_at(g->graph, g->lastnode);
-            if (n2 < 0) decelerate(g);
-            else { memcpy(g->target, g->graph->nodes[n2].pos, 12); g->target_player = 0; g->state = 6; }
-        } else {
-            memcpy(g->lastnode, g->graph->nodes[g->node].pos, 12); g->target_player = 1; memcpy(g->target, ppos, 12);
-            g->state = plan_route(g, G) == 1 ? 4 : 5;
+        if(player_off_graph || !g->graph) {
+            taban_slow(g);if(player_off_graph && (g->flags&0x80))g->pos[1]+=g->vy; /* a fall goes on while he waits */
+            break;
         }
+        g->node=graph_node_at(g->graph,shown);
+        if(g->node<0) {
+            int last=graph_node_at(g->graph,g->lastnode);
+            if(last<0)taban_slow(g);
+            else {memcpy(g->target,g->graph->nodes[last].pos,12);g->target_player=0;g->state=6;}
+            break;
+        }
+        g->target_player=1;memcpy(g->target,ppos,12);
+        float walked[3];memcpy(walked,g->pos,12);memcpy(g->pos,shown,12); /* 06e36c plans from the place shown */
+        int route=plan_route(g,G);memcpy(g->pos,walked,12);
+        g->state=route==1?4:5;
         break; }
-    case 4:   /* FUN_8c0f9c94: graph route, with the source 150-tick replan */
-        taban_anim(g, 1); accelerate(g, par[P_MAXSPD]);
-        if (g->timer++ > (int)par[P_CHASECHK] || !follow_target(g)) g->state = 3;
-        if (++g->cnt > (int)par[P_IDLE]) { g->saved = g->state; g->state = 10; g->cnt = 0; g->flags |= 0x10000; }
+    case 4:   /* 0f9c94: the ring, planned again once the count has passed
+                 parameter +8. */
+        taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);
+        if((unsigned)g->timer++>(unsigned)par[P_CHASECHK])g->state=3;
+        if(!taban_route(g,shown))g->state=3;
+        if(taban_launch_spot(g,shown))g->state=13;else taban_tire(g);
         break;
-    case 5: { /* FUN_8c0f9d10: direct chase and 50-unit report/attack gate */
-        taban_anim(g, 1); accelerate(g, par[P_MAXSPD]);
-        float distance=taban_follow(g,player_speed);
-        if (distance<0 || g->node != graph_node_at(g->graph,ppos)) { g->flags&=~0x40;g->state = 3; break; }
-        if (distance <= par[P_RANGE]) { g->flags |= 2; g->speed = 0.f; g->cnt = 0; taban_anim(g, 7); g->state = 7; }
-        else if (++g->cnt > (int)par[P_IDLE]) { g->saved = 5; g->state = 10; g->cnt = 0; g->flags |= 0x10000; }
+    case 5: { /* 0f9d10: the straight chase, until the whip reaches */
+        taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);
+        float left=taban_approach(g,shown);
+        if(left<0 || (g->graph && g->node!=graph_node_at(g->graph,ppos))){g->state=3;g->flags&=~0x40;break;}
+        if(left<=par[P_RANGE]){g->state=7;taban_anim(g,7);g->flags|=2;g->cnt=0;g->timer=0;g->speed=0;}
+        else taban_tire(g);
         break; }
-    case 6:   /* FUN_8c0f9dcc: return from outside the graph */
-        taban_anim(g, 1); accelerate(g, par[P_MAXSPD]); taban_follow(g,player_speed);
-        g->node = graph_node_at(g->graph, g->pos);
-        if (g->node >= 0) { memcpy(g->lastnode, g->graph->nodes[g->node].pos, 12); g->target_player = 1; g->state = 3; }
+    case 6:   /* 0f9dcc: back to the last place on the graph */
+        taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);taban_approach(g,shown);
+        g->node=g->graph?graph_node_at(g->graph,shown):-1;
+        if(g->node>=0){g->state=3;g->target_player=1;memcpy(g->target,ppos,12);}
         break;
-    case 7:   /* FUN_8c0f9e50: motion 7 completes into the reporting loop */
-        steer(g->dir, (float[3]){dx, 0.f, dz}, (int)par[P_MAXTURN]);
-        if (g->unit_state != 7) { g->state = 8; g->cnt = 0;
+    case 7:   /* 0f9e50: the wind-up; the whip grows from its 17th update */
+        if(g->combat)g->combat->report=1;
+        taban_face(g,shown,ppos);
+        if(g->unit_state!=7) {
+            g->state=8;g->timer=0;
             if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x150005,g->pos);
         }
-        if(g->cnt++>15) {g->taban.extent+=2;if(g->taban.extent>19)g->taban.extent=19;}
-        if(g->cnt==15 && g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x150004,g->pos);
+        if(g->timer++>15){g->taban.extent+=2;if(g->taban.extent>19)g->taban.extent=19;}
+        if(g->timer==15 && g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x150004,g->pos);
         break;
-    case 8:   /* FUN_8c0f9f64: active report, at most 31 ticks in range */
-        steer(g->dir, (float[3]){dx, 0.f, dz}, (int)par[P_MAXTURN]);
-        g->flags |= 0x20000;
-        if (!(g->flags & 2) || pdist > par[P_RANGE] || g->cnt++ > 30 || player_off_graph) {
-            taban_anim(g, 9); g->timer = g->cnt = 0; g->state = 9;
-        }
+    case 8:   /* 0f9f64: the whip is out while the player stays within
+                 parameter +0x20 of the place shown, 31 updates at most */
+        if(g->combat)g->combat->report=1;
+        if(!(g->flags&2)){g->state=9;g->cnt=0;break;} /* the clip stays: 0fa084 ends the attack at once */
+        g->flags|=0x20000;
+        if(pdist>par[P_RANGE] || g->timer++>30 || player_off_graph){taban_anim(g,9);g->state=9;g->cnt=0;g->timer=0;break;}
+        taban_face(g,shown,ppos);
         break;
-    case 9:   /* FUN_8c0fa084: recovery motion returns to route selection */
+    case 9:   /* 0fa084: the recovery clip, then the chase again */
+        taban_face(g,shown,ppos);
+        if(g->unit_state!=9){g->flags&=~0x20002;g->cnt=0;g->state=3;}
         if(g->taban.extent>0)g->taban.extent--;
-        steer(g->dir, (float[3]){dx, 0.f, dz}, (int)par[P_MAXTURN]);
-        if (g->unit_state != 9) { g->flags &= ~0x20003; g->timer = g->cnt = 0; g->state = 3; }
         break;
-    case 10:  /* FUN_8c0fa0f8 / FUN_8c0faf64: source idle/regroup pause */
-        taban_anim(g, 2); decelerate(g);
-        if (++g->cnt >= (int)par[P_REGROUP]) { g->flags &= ~0x10000; g->cnt = 0; g->state = g->saved; }
+    case 10:  /* 0fa0f8: out of breath. He walks on while he slows; the
+                 pause is parameter +4 updates and one more. */
+        taban_anim(g,2);
+        if(g->speed>0) {
+            g->speed-=par[P_DEC];
+            if(g->speed<0)g->speed=0;
+            else {taban_approach(g,shown);g->speed-=par[P_ACC];}
+        }
+        {unsigned old=(unsigned)g->cnt;g->cnt=(int)(old+1);
+         if(old>=(unsigned)par[P_REGROUP]){g->flags&=~0x10000;g->cnt=0;g->state=g->saved;}}
         break;
-    case 11:  /* FUN_8c0fa1b0 */
-        taban_anim(g, 1); g->state = 12; break;
-    case 12:  /* FUN_8c0fa230: leave under the source 0x10 control flag */
-        accelerate(g, par[P_MAXSPD] * 2.f);
-        if (!follow_target(g)) g->active = 0;
+    case 11: { /* 0fa1b0: told to leave. Unseen, or with no way out within
+                  parameter +0x40 of the player, he is gone at once. */
+        float walked[3];memcpy(walked,g->pos,12);memcpy(g->pos,shown,12);
+        int planned=!(g->flags&0x100) && plan_departure(g,G,ppos);
+        memcpy(g->pos,walked,12);
+        if(planned)g->flags&=~0x10;else g->flags|=0x20;
+        g->state=12;taban_anim(g,1);
+        break; }
+    case 12:  /* 0fa230: away along the ring at twice his speed */
+        if(g->flags&0x20)break;
+        {float limit=par[P_MAXSPD]*2.f;
+         if(g->speed<limit){g->speed+=2.f*par[P_ACC];if(g->speed>limit)g->speed=limit;}}
+        if(!taban_route(g,shown)){g->flags|=0x20;g->speed=0;}
         break;
-    default:
-        /* States 13..15 are Taban's authored launch/airborne response and
-           remain disabled until their collision/effect records are ported. */
-        g->state = 3; taban_anim(g, 0); break;
+    case 13: { /* 0fa2bc: the leap, measured from the place shown. He rises
+                  20 above the higher end; the way across is shared out
+                  over the updates the rise and the fall take. */
+        taban_anim(g,10);
+        const float *to=m->chief.jump;float up,down;
+        if(to[1]>shown[1]){up=to[1]+20.f-shown[1];down=20.f;}
+        else {up=20.f;down=shown[1]+20.f-to[1];}
+        float twice=2.f/par[17];
+        unsigned rise=(unsigned)ceilf(sqrtf(twice*up)),fall=(unsigned)ceilf(sqrtf(twice*down));
+        m->chief.jump_vy=par[17]*(float)rise;
+        float v[3]={to[0]-shown[0],0,to[2]-shown[2]},across=sqrtf(v[0]*v[0]+v[2]*v[2]);
+        g->speed=across/(float)(rise+fall);
+        if(across==0)v[0]=v[2]=0;
+        else {float scale=1.f/sqrtf((float)((double)v[0]*v[0]+(double)v[2]*v[2]));v[0]*=scale;v[2]*=scale;} /* 2809b8 */
+        memcpy(m->chief.jump_dir,v,12);
+        {int angles[3]={m->chief.pitch,onishima_yaw(g),0};
+         heli_vector_angles(v,angles);m->chief.pitch=angles[0];onishima_face(g,angles[1]);} /* 06da4c with the whole turn allowed */
+        taban_air(g);
+        g->state=14;m->chief.falling=0;
+        if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x150001,shown);
+        break; }
+    case 14:  /* 0fa4dc: in the air until a sweep finds a floor. The source
+                 holds the second sound back while the first still plays;
+                 here it comes as he starts down. */
+        taban_air(g);
+        if(!m->chief.falling && m->chief.jump_vy<0) {
+            m->chief.falling=1;
+            if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x150002,shown);
+        }
+        if(!(g->flags&0x80)){g->state=15;taban_anim(g,11);m->chief.jump_vy=0;g->vy=0;}
+        break;
+    case 15:  /* 0fa580: the landing clip; the next plan starts afresh */
+        if(g->speed>0)g->speed-=par[P_DEC];
+        if(g->unit_state!=11){g->state=3;g->plan_dst=-1;}
+        break;
+    default:g->state=3;taban_anim(g,0);break;
     }
     taban_anim_tick(g);
-    taban_floor(g,before,ground,gctx);
+    if(terrain){memcpy(m->chief.want,g->pos,12);onishima_queue_stride(g,shown);}
+    else if(ground)g->pos[1]=ground(gctx,g->pos[0],g->pos[1],g->pos[2]);
     memcpy(g->m[0].pos, g->pos, 12); g->m[0].yaw = atan2f(g->dir[0], g->dir[2]);
     /* 0fb21c runs after animation, before registering 0fac78 contacts. */
     if(g->state>=7 && g->state<=9 && g->combat && g->combat->taban_anchor) {
@@ -1068,8 +1252,11 @@ static void heli_gun_tick(Gang *g,const float *ppos)
     GangCombat *c=g->combat;if(!c || !c->shot || !c->anchor || g->state==9 || g->state>=16)return;
     int ready=!c->police_attack && (g->flags&0x40000) && !(g->flags&0x2000) &&
         heli_player_distance(g,ppos)<=100.f && heli_in_front(g,ppos);
+    /* 0a5f2c: the update that finds the gun ready only raises the bit; the
+       gun's first state runs on the next one. */
     if(!(g->flags&0x400000)) {
-        if(ready){g->flags|=0x400000;g->fire_state=0;}else return;
+        if(ready){g->flags|=0x400000;g->fire_state=0;}
+        return;
     }
     EnemyGun *s=&g->m[0].gun;const EnemyGunParams par={120,5,3,45};
     float from[3];if(!c->anchor(c->context,g,8,from))return;
@@ -1147,14 +1334,21 @@ static void heli_tick(Gang *g, const float *ppos)
             if(--g->heli_missile_left<1){g->heli_missile_cooldown=g->kind==13?300:150;g->state=2;}
             else {g->heli_missile_index=(g->heli_missile_index+1)%4;g->heli_missile_delay=g->kind==13?60:150;}
         }break;
-    case 8:case 9: /* 0a72fc/735c */
+    case 8: /* 0a72fc */
         if(heli_lowpass(g))heli_advance(g,ppos);
         g->heli_angles[0]=heli_turn(g->heli_angles[0],0,182);
-        if(g->state==8 && g->unit_state!=1)g->state=9;
-        else if(g->state==9 && !(g->flags&0x100000)){g->state=10;g->unit_state=3;g->m[0].frame=-1.f;}
+        if(g->unit_state!=1)g->state=9;
+        break;
+    case 9: /* 0a735c: the nose is level at once. The climb out gets a
+               direction whose height part is one, on top of the level
+               heading: the helicopter leaves the ground as fast as it
+               flies. */
+        if(heli_lowpass(g))heli_advance(g,ppos);
+        g->heli_angles[0]=0;
+        if(!(g->flags&0x100000)){g->state=10;g->unit_state=3;g->m[0].frame=-1.f;g->dir[1]=1.f;}
         break;
     case 10: /* 0a73b8 */
-        heli_integrate(g);g->heli_angles[0]=heli_turn(g->heli_angles[0],0,182);
+        heli_integrate(g);g->heli_angles[0]=0;
         if(g->unit_state!=3)g->state=2;break;
     case 11: /* 0a7770 */
         if(heli_move(g,0))heli_advance(g,ppos);break;
@@ -1215,8 +1409,10 @@ static void heli_tick(Gang *g, const float *ppos)
     } else g->heli_body_valid=0;
     if(g->state<16) {
         g->m[0].frame+=1.f;
-        if(g->unit_state==1 && g->m[0].frame>=29.f){g->unit_state=2;g->m[0].frame=-1.f;}
-        else if(g->unit_state==3 && g->m[0].frame>=20.f){g->unit_state=0;g->m[0].frame=-1.f;}
+        /* 0a51c0 and 0a5280 play their clip once (0bdf30) and ask for the
+           next one on the update after its last frame was shown. */
+        if(g->unit_state==1 && g->m[0].frame>29.f){g->unit_state=2;g->m[0].frame=-1.f;}
+        else if(g->unit_state==3 && g->m[0].frame>20.f){g->unit_state=0;g->m[0].frame=-1.f;}
         heli_gun_tick(g,ppos);
         if(g->heli_missile_cooldown>0)g->heli_missile_cooldown--;
     }
@@ -1411,10 +1607,14 @@ static void rocket_member_overlay_tick(Gang *g, GangMember *m)
 
 /* Member +cc is consumed before the next formation target, 09a660/09a7c4.
    The source's distance branch measures its normalized forward vector, not
-   the target delta; keep that behavior and the one-tick position delay. */
+   the target delta; keep that behavior and the one-tick position delay.
+   09a660 would hold a landing member in place while +0x188 is set, but the
+   member's ray (0b646c at set-up) is never cast and nothing sets that word:
+   a member always takes the place it was sent to, and so comes down onto
+   the spot its leader found. */
 static void rocket_member_move(Gang *g,GangMember *m,const float target[3])
 {
-    if((m->state!=4 && m->state!=9) || !m->solo.terrain.hit)memcpy(m->pos,m->solo.pending,12);
+    memcpy(m->pos,m->solo.pending,12);
     if(m->state==2) {
         int d=(int16_t)(m->solo.angles[1]-m->solo.target);
         int roll=(int)((float)d*((4.629629611968994f-m->speed)/4.629629611968994f)*12.860282897949219f);
@@ -1440,6 +1640,7 @@ static void rocket_place_members(Gang *g)
     float sz=heli_sin(g->heli_angles[2]),cz=heli_cos(g->heli_angles[2]);
     for(int i=0;i<g->nmem;i++) {
         const float *off=ROUTE_FORM[g->nmem-1][i];GangMember *m=g->m+i;memcpy(m->off,off,12);
+        if(m->flags&0x20)continue; /* 099cd8: a member that was let go stands as it is */
         float x=cz*off[0]-sz*off[1],y=sz*off[0]+cz*off[1];
         float z=sx*y+cx*off[2];y=cx*y-sx*off[2];
         float target[3]={g->pos[0]+cy*x+sy*z,g->pos[1]+y,g->pos[2]-sy*x+cy*z};
@@ -1450,10 +1651,6 @@ static void rocket_place_members(Gang *g)
             if(!(m->secondary_anim>=14 && m->secondary_anim<=16))m->frame+=1.f;
             if(m->secondary_anim!=13)m->secondary_frame+=1.f;
         }
-        /* The source only blocks member movement on landing/ground contact. */
-        m->solo.terrain.hit=0;
-        if((m->state==4 || m->state==9) && gang_heli_probe)
-            m->solo.terrain.hit=gang_heli_probe(g_wall_ctx,m->pos,m->solo.pending,99,m->solo.terrain.point);
     }
     if(g->nmem)g->unit_state=g->m[0].anim;
 }
@@ -1468,6 +1665,13 @@ static void rocket_attack_orders(Gang *g,const float *ppos)
     case 0:g->fire_state=1;g->fire_cursor=0;break;
     case 1:
         if(g->fire_clock>=30 && (g->flags&2)) {
+            /* 0742a0 looks through the squads of its own type first: one
+               that finds another attacking gives its turn up, and hovers
+               by the player without firing (0978d8 asks only once). */
+            const Gang *pool=c->formation_groups;int another=0;
+            for(int i=0;pool && i<c->formation_group_count;i++)
+                if(pool+i!=g && pool[i].active && pool[i].type==g->type && (pool[i].flags&2)){another=1;break;}
+            if(another){g->flags&=~2;break;}
             int busy=0;for(int i=0;i<g->nmem;i++)busy|=g->m[i].flags&2;
             if(busy){g->flags&=~2;g->fire_clock=15;}else g->fire_state=2;
         }break;
@@ -1498,10 +1702,15 @@ static void rocket_attack_orders(Gang *g,const float *ppos)
    a 30-unit arrival threshold and heading-derived XZ translation. */
 #define TANK_ACC       0.0308641996f  /* parameter block 0x8c1c8f9c +0 */
 #define TANK_DEC       0.0617283992f  /* +4 */
-#define TANK_MEMBER_ADD 0.463031530f  /* +8: member target speed above leader */
+#define TANK_MEMBER_ADD 0.462962985f  /* +8: member target speed above leader */
+#define TANK_FALL      0.462962985f   /* +0xc: what a leader with no floor under it gains a tick (0a43e4) */
+#define TANK_FALL_MAX  2.77777791f    /* +0x10 */
+#define TANK_SPAWN_FAR 800.f          /* +0x18: the view test of a waiting leader (0a3ac0) */
 #define TANK_ARRIVE   30.f            /* +0x1c, read by FUN_8c0a3f0c */
+#define TANK_STRIDE    1.33333337f    /* +0x28: how far ahead of its place the leader reaches, in speeds (0a3f3c) */
+#define TANK_CREEP     0.0311999377f  /* 0a2ba8: (18.5 + 18.5) x .262 - (20.3 + 20.3) x .238, see tank_place_members */
 #define TANK_BODY_STEP 0x0040         /* +0x24: formation body-turn ramp */
-#define TANK_BODY_MAX  0x0aaa         /* +0x20: formation body-turn cap */
+#define TANK_BODY_MAX  0x0aaa         /* +0x20: body-turn cap, and the leader's turn toward its point (0a3f0c) */
 #define TANK_AIM_STEP  0x0010         /* +0x2c: aim/body turn ramp */
 #define TANK_AIM_MAX   0x0222         /* +0x30: aim/body turn cap */
 #define TANK_TURN      0x0222         /* +0x34, FUN_8c1043f8 turn cap */
@@ -1511,6 +1720,10 @@ static void rocket_attack_orders(Gang *g,const float *ppos)
 #define TANK_ROUTE_TURN 0x5555        /* literal 21845 in FUN_8c0a3b70 */
 #define TANK_REVERSE_GATE 7938        /* (546 - 16 * 10.5) * 21 in FUN_8c0a29ac */
 
+static void tank_face(Gang *g, int yaw)
+{
+    g->tank.yaw = (short)yaw; g->dir[0] = heli_sin(yaw); g->dir[1] = 0.f; g->dir[2] = heli_cos(yaw);
+}
 static int tank_step_index(const Gang *g, int index, int direction)
 {
     for (int tries = 0; tries < g->nwp; tries++) {
@@ -1521,47 +1734,53 @@ static int tank_step_index(const Gang *g, int index, int direction)
     return index;
 }
 
-/* FUN_8c0a4144 compares the player with every non-control route point and
-   chooses a signed traversal direction using the accumulated +0x10 values. */
+/* 0a4144: the route point nearest the player, measured in space, decides
+   which way round the leader goes. When that is the point it is heading
+   for it reports one and stays; the original then measures the two
+   neighbours, but both times against the same one, so the way round is
+   left as it was. Otherwise both ways are walked at once, a point a turn,
+   adding each point's stretch (+0x10), control points included, until one
+   of them gets there with no more than the other has behind it. */
 static int tank_choose_direction(Gang *g, const float *focus)
 {
     if (!focus || g->nwp < 2) return 0;
     int nearest = -1; float best = 0.f;
     for (int i = 0; i < g->nwp; i++) {
         if (g->wp_action[i] & 0x10) continue;
-        float dx = focus[0] - g->wp[i][0], dz = focus[2] - g->wp[i][2];
-        float d2 = dx * dx + dz * dz;
-        if (nearest < 0 || d2 < best) { nearest = i; best = d2; }
+        float dx = focus[0] - g->wp[i][0], dy = focus[1] - g->wp[i][1], dz = focus[2] - g->wp[i][2];
+        float d = sqrtf((dx * dx + dz * dz) + dy * dy);
+        if (nearest < 0 || best > d) { nearest = i; best = d; }
     }
     if (nearest < 0) return 0;
-    if (nearest == g->wpi) {
-        /* FUN_8c0a4144 returns one in this case, making leader state 2 wait
-           in state 4 instead of advancing.  It also leaves the eventual
-           traversal pointed toward the nearer adjacent non-control entry. */
-        int next = tank_step_index(g, g->wpi, 1);
-        int prev = tank_step_index(g, g->wpi, -1);
-        float ndx = focus[0] - g->wp[next][0], ndz = focus[2] - g->wp[next][2];
-        float pdx = focus[0] - g->wp[prev][0], pdz = focus[2] - g->wp[prev][2];
-        float next_d2 = ndx * ndx + ndz * ndz, prev_d2 = pdx * pdx + pdz * pdz;
-        if (next_d2 < prev_d2) g->burst_left = 1;
-        else if (prev_d2 < next_d2) g->burst_left = -1;
-        return 1;
+    if (nearest == g->wpi) return 1;
+    float forward = 0.f, backward = 0.f; int f = g->wpi, b = g->wpi;
+    for (int turns = 0; turns < 2 * g->nwp + 2; turns++) {
+        if (f == nearest) { if (!(forward > backward)) { g->burst_left = 1; return 0; } }
+        else { forward += g->wp_aux[f]; if (++f >= g->nwp) f = 0; }
+        if (b == nearest) { if (!(backward > forward)) { g->burst_left = -1; return 0; } }
+        else { if (--b < 0) b = g->nwp - 1; backward += g->wp_aux[b]; }
     }
-    float forward = 0.f, backward = 0.f; int i = g->wpi;
-    for (int tries = 0; tries < g->nwp && i != nearest; tries++) { forward += g->wp_aux[i]; i = tank_step_index(g, i, 1); }
-    i = g->wpi;
-    for (int tries = 0; tries < g->nwp && i != nearest; tries++) { i = tank_step_index(g, i, -1); backward += g->wp_aux[i]; }
-    g->burst_left = forward <= backward ? 1 : -1;
     return 0;
 }
 
-static void tank_advance(Gang *g, const float *focus)
+/* 0a4070: the run the leader would need to slow to the next point's speed,
+   and its count of updates. No route in the game asks for it: every point
+   carries the speed the leader starts with, and its own never rises above. */
+static void tank_brake_run(Gang *g)
+{
+    int n = (int)ceilf((g->speed - g->wp_speed[g->wpi]) / TANK_DEC) + 1;
+    g->tank.brake_ticks = n;
+    g->tank.brake_distance = n < 0 ? -1.f : (g->speed - TANK_DEC * .5f * n) * n;
+}
+
+/* 0a42e8, past the choice: the next point that is not a control point. */
+static void tank_advance(Gang *g)
 {
     g->action = g->wp_action[g->wpi];
-    (void)tank_choose_direction(g, focus);
     g->wpi = tank_step_index(g, g->wpi, g->burst_left);
     memcpy(g->target, g->wp[g->wpi], 12);
     g->next_action = g->wp_action[g->wpi];
+    tank_brake_run(g);
 }
 
 static float tank_wrap(float a)
@@ -1597,14 +1816,28 @@ static void tank_member_anim(GangMember *m, int anim)
 }
 
 /* FUN_8c0a09ec and its eight animation handlers.  These are animation-state
-   transitions, not raw clip numbers (gang_motion performs that indirection). */
+   transitions, not raw clip numbers (gang_motion performs that indirection).
+   It runs after the member's state, which therefore sees a change a handler
+   made on the update after. A handler's first call for a clip only sets it
+   up: the clip the state asked for is set up on that same update (frame 0
+   here), the one a handler asked for on the next (hence the -1), and both
+   are first counted, and first tested, on the update after their set-up.
+   A standing tank idles (a0c64), one that gains speed plays its start
+   (a0d08) and then rolls (a0dc8) until it has no speed left. */
 static void tank_member_animation_tick(GangMember *m)
 {
-    if (m->anim == 1 && m->frame >= 22.f) tank_member_anim(m, 2);
-    else if (m->anim == 3 && m->frame >= 30.f) tank_member_anim(m, 0);
-    else if (m->anim == 4 && m->frame >= 21.f) tank_member_anim(m, 5);
-    else if (m->anim == 6 && m->frame >= 30.f) tank_member_anim(m, 0);
-    else if (m->anim == 7 && m->frame >= 30.f) tank_member_anim(m, 0);
+    if ((m->flags & 0x120) || m->frame < 1.f) return;
+    int next = -1;
+    switch (m->anim) {
+    case 0: if (m->speed != 0.f) next = 1; break;
+    case 1: if (m->frame >= 22.f) next = 2; break;
+    case 2: if (m->speed == 0.f) next = 0; break;
+    case 3: if (m->frame >= 30.f) next = 0; break;
+    case 4: if (m->frame >= 21.f) next = 5; break;
+    case 6: if (m->frame >= 30.f) next = 0; break;
+    case 7: if (m->frame >= 30.f) next = 0; break;
+    }
+    if (next >= 0) { m->anim = next; m->frame = -1.f; }
 }
 
 static void tank_member_target(const Gang *g, int index, float out[3])
@@ -1616,38 +1849,50 @@ static void tank_member_target(const Gang *g, int index, float out[3])
     out[2] = g->pos[2] - off[0] * sy + off[2] * cy;
 }
 
-/* FUN_8c0a32cc: each Tank member chases its transformed formation point with
-   its own velocity and heading.  The old PSP path hard-snapped both every
-   frame, which erased the source formation dynamics and turn behavior. */
+/* 0a32cc: a tank chases its formation point with a speed and a heading of
+   its own. Its turn grows by +0x24 an update up to what is still to be
+   turned (and +0x20 at most) and drops to that at once when it is less, so
+   every new bend is taken up gently. Inside +0x1c of the point it brakes,
+   and goes on rolling while it does. The step goes to its own place
+   (+0xd0); the place shown follows an update later (0a2ba8). */
 static void tank_member_follow(Gang *g, GangMember *m, const float target[3])
 {
     float wanted = g->speed + TANK_MEMBER_ADD;
-    if (m->speed < wanted) { m->speed += TANK_ACC; if (m->speed > wanted) m->speed = wanted; }
-    else if (m->speed > wanted) { m->speed -= TANK_DEC; if (m->speed < wanted) m->speed = wanted; }
+    if (wanted > m->speed) { m->speed += TANK_ACC; if (m->speed > wanted) m->speed = wanted; }
+    else if (m->speed > wanted) { m->speed -= TANK_DEC; if (wanted > m->speed) m->speed = wanted; }
+    m->flags &= ~0x40;
     float dx = target[0] - m->pos[0], dz = target[2] - m->pos[2];
     float distance = sqrtf(dx * dx + dz * dz);
-    if (distance <= .0001f) {
+    if (distance == 0.f) {
         m->flags |= 0x40;
         if (m->speed > 0.f) { m->speed -= TANK_DEC; if (m->speed < 0.f) m->speed = 0.f; }
         return;
     }
-    m->flags &= ~0x40;
-    if (m->turn_step < TANK_BODY_MAX) { m->turn_step += TANK_BODY_STEP; if (m->turn_step > TANK_BODY_MAX) m->turn_step = TANK_BODY_MAX; }
-    m->yaw = tank_turn_yaw(m->yaw, atan2f(dx, dz), m->turn_step);
-    if (distance < TANK_ARRIVE) {
-        m->flags |= 0x40;
-        if (m->speed > 0.f) { m->speed -= TANK_DEC; if (m->speed < 0.f) m->speed = 0.f; }
-    } else {
-        m->pos[0] += sinf(m->yaw) * m->speed;
-        m->pos[2] += cosf(m->yaw) * m->speed;
+    int yaw = (short)lrintf(m->yaw * 10430.378350470453f), to = heli_atan(dx, dz);
+    int left = abs((short)(to - yaw));
+    if (m->turn_step > left) m->turn_step = left;
+    else {
+        m->turn_step = heli_turn(m->turn_step, left, TANK_BODY_STEP);
+        if (m->turn_step > TANK_BODY_MAX) m->turn_step = TANK_BODY_MAX;
     }
+    yaw = heli_turn(yaw, to, m->turn_step);
+    m->yaw = (short)yaw * (6.2831853f / 65536.f);
+    if (TANK_ARRIVE > distance) {
+        m->flags |= 0x40;
+        m->speed -= TANK_DEC; if (m->speed < 0.f) m->speed = 0.f;
+    } else if (m->speed > distance) {
+        m->speed = distance - 1.f; if (m->speed < 0.f) m->speed = 0.f;
+    }
+    m->tank.walk[0] += heli_sin(yaw) * m->speed;
+    m->tank.walk[2] += heli_cos(yaw) * m->speed;
+    m->tank.moved = 1;
 }
+
 
 /* Member AI table 0x8c1c90a0: FUN_8c0a25f0..FUN_8c0a2a80. */
 static void tank_member_tick(Gang *g, GangMember *m, const float *ppos,
                              const float target[3])
 {
-    tank_member_animation_tick(m);
     switch (m->state) {
     case 0:   /* FUN_8c0a25f0 */
         m->state = 1; tank_member_anim(m, 0); m->aim = m->aim_step = m->turn_step = 0;
@@ -1690,7 +1935,7 @@ static void tank_member_tick(Gang *g, GangMember *m, const float *ppos,
         if (m->speed > 0.f) {
             m->speed -= TANK_DEC;
             if (m->speed < 0.f) m->speed = 0.f;
-            else { m->pos[0] += sinf(m->yaw) * m->speed; m->pos[2] += cosf(m->yaw) * m->speed; }
+            else { m->tank.walk[0] += sinf(m->yaw) * m->speed; m->tank.walk[2] += cosf(m->yaw) * m->speed; m->tank.moved = 1; }
         }
         if (m->speed == 0.f) {
             m->aim_step = 0;
@@ -1710,16 +1955,53 @@ static void tank_member_tick(Gang *g, GangMember *m, const float *ppos,
         if (m->anim != 6) { m->state = 2; m->flags &= ~0x20001; }
         break; }
     }
+    tank_member_animation_tick(m);
 }
 
-static void tank_place_members(Gang *g, const float *ppos,
-                               float (*ground)(void *, float, float, float), void *gctx)
+/* 0a2ff4 / 0a2ba8: each corner of a tank looks for the floor from 8 above
+   itself to 2 below (mask 3, as its leader), takes the height it finds and
+   falls where it finds none: a tank climbs what is lower than that and
+   drives under what is higher. The port keeps one point, the tank's place,
+   and none of the tilt. Port only: over a place with no floor at any depth
+   it keeps its height instead of falling for ever. */
+static void tank_member_floor(Gang *g, GangMember *m, float level)
+{
+    const GangCombat *c = g->combat;
+    if (!c || !c->patcar_terrain) { m->pos[1] = level; return; }
+    RivalTerrain t;
+    float a[3] = {m->pos[0], m->pos[1] + 8.f, m->pos[2]}, b[3] = {m->pos[0], m->pos[1] - 2.f, m->pos[2]};
+    c->patcar_terrain(c->context, a, b, &t);
+    if (t.floor) { m->tank.vy = t.height - m->pos[1]; m->pos[1] = t.height; return; }
+    float deep[3] = {m->pos[0], m->pos[1] - 3000.f, m->pos[2]};
+    c->patcar_terrain(c->context, b, deep, &t);
+    if (!t.floor) { m->tank.vy = 0.f; return; }
+    if (m->tank.vy > 0.f) m->tank.vy = 0.f;
+    m->pos[1] += m->tank.vy;
+    m->tank.vy -= TANK_FALL; if (m->tank.vy < -TANK_FALL_MAX) m->tank.vy = -TANK_FALL_MAX;
+}
+
+static void tank_place_members(Gang *g, const float *ppos)
 {
     for (int i = 0; i < g->nmem; i++) {
         const float *off = ROUTE_FORM[g->nmem - 1][i]; GangMember *m = &g->m[i];
         float target[3]; memcpy(m->off, off, 12); tank_member_target(g, i, target);
+        /* 0a2ba8, before the state runs: the place shown is the one the
+           last update drove to. A tank with speed left takes it from the
+           four corner points 0a3498 set round that place, the front pair
+           weighted .262 and the back pair .238; the corners lie 18.5 ahead
+           and 20.3 behind (1c9070), so the weighted place is a little ahead
+           of the one driven to: a moving tank gains that much each update. */
+        if (!(m->flags & 0x121)) {
+            int rolling = m->speed != 0.f;
+            if (rolling && m->tank.moved) {
+                m->tank.walk[0] += sinf(m->yaw) * TANK_CREEP; m->tank.walk[2] += cosf(m->yaw) * TANK_CREEP;
+            }
+            m->tank.moved = 0;
+            m->pos[0] = m->tank.walk[0]; m->pos[2] = m->tank.walk[2];
+            /* A tank at rest keeps the height it has (0a2ba8 returns early). */
+            if (rolling) tank_member_floor(g, m, target[1]);
+        }
         tank_member_tick(g, m, ppos, target);
-        m->pos[1] = ground ? ground(gctx, m->pos[0], g->pos[1] + 80.f, m->pos[2]) : target[1];
         m->frame += 1.f;
     }
     if (g->nmem) g->unit_state = g->m[0].anim;
@@ -1732,88 +2014,157 @@ void gang_spawn_tank(Gang *g, const float (*wp)[3], const float *speed, const fl
     for (int i = 0; i < g->nwp; i++) { memcpy(g->wp[i], wp[i], 12); g->wp_speed[i] = speed[i]; g->wp_aux[i] = route_attr[i]; g->wp_action[i] = flags[i]; }
     memcpy(g->pos, g->wp[0], 12); g->speed = g->wp_speed[0]; g->burst_left = 1;
     g->nmem = ((unsigned)g->wp_action[0] >> 16) & 0xffff; if (g->nmem < 1) g->nmem = 1; if (g->nmem > 5) g->nmem = 5;
-    g->wpi = 0; tank_advance(g, 0);
-    { float dx = g->target[0] - g->pos[0], dz = g->target[2] - g->pos[2], d = sqrtf(dx * dx + dz * dz);
-      if (d > 0.0001f) { g->dir[0] = dx / d; g->dir[2] = dz / d; } }
+    g->wpi = 0; tank_advance(g);
+    /* 0a39ac: it faces its first point, and its own place is the record's. */
+    tank_face(g, heli_atan(g->target[0] - g->pos[0], g->target[2] - g->pos[2]));
+    memcpy(g->tank.walk, g->pos, 12);
     for (int i = 0; i < g->nmem; i++) {
         float target[3]; GangMember *m = &g->m[i]; m->motion = -1; m->flags = 0x101;
-        tank_member_target(g, i, target); memcpy(m->pos, target, 12);
+        tank_member_target(g, i, target); memcpy(m->pos, target, 12); memcpy(m->tank.walk, target, 12);
         m->yaw = atan2f(g->dir[0], g->dir[2]);
     }
     g->flags = 0x101; g->state = 1; g->unit_state = 0; g->log_state = -1;
-    tank_place_members(g, g->pos, 0, 0);
+    tank_place_members(g, g->pos);
 }
 
-static void tank_tick(Gang *g, const float *ppos, float (*ground)(void *, float, float, float), void *gctx)
+/* 0a43e4, before the state runs: the leader takes the place its last sweep
+   found. The sweep ran from five above its place to two below the point it
+   reached for, so on level ground it lands five sevenths of the way; with
+   the reach of +0x28 that is a little under its speed. The height it gains
+   or loses is carried into the next reach. With no floor it falls. */
+static void tank_leader_publish(Gang *g)
 {
+    if (g->flags & 1) return;
+    float old = g->pos[1];
+    if (g->speed == 0.f && g->vy == 0.f) { memcpy(g->pos, g->tank.walk, 12); return; }
+    const RivalTerrain *t = &g->tank.probe;
+    if (g->tank.queued && t->hit) {
+        g->tank.walk[0] = t->point[0]; g->tank.walk[2] = t->point[2];
+        g->flags &= ~0x200; if (t->wall) g->flags |= 0x200;
+    }
+    if (g->tank.queued && t->floor) {
+        g->tank.walk[1] = t->height; g->vy = t->height - old; g->flags &= ~0x80;
+    } else {
+        if (g->vy > 0.f) g->vy = 0.f;
+        g->vy -= TANK_FALL; if (g->vy < -TANK_FALL_MAX) g->vy = -TANK_FALL_MAX;
+        g->flags |= 0x80;
+    }
+    g->tank.queued = 0;
+    memcpy(g->pos, g->tank.walk, 12);
+}
+/* 0a4598, after the state has run. A leader at rest asks for nothing. */
+static void tank_leader_sweep(Gang *g)
+{
+    if (g->flags & 1) return;
+    g->tank.queued = 0;
+    if (g->speed == 0.f && g->vy == 0.f) return;
+    float a[3] = {g->pos[0], g->pos[1] + 5.f, g->pos[2]}, b[3] = {g->tank.walk[0], g->tank.walk[1] - 2.f, g->tank.walk[2]};
+    RivalTerrain *t = &g->tank.probe; memset(t, 0, sizeof *t);
+    if (g->combat && g->combat->patcar_terrain) g->combat->patcar_terrain(g->combat->context, a, b, t);
+    else {
+        /* Without a level: level ground at the leader's height. */
+        float drop = a[1] - b[1], k = drop > 0.f ? 5.f / drop : 2.f;
+        if (k <= 1.f) { t->hit = t->floor = 1; for (int i = 0; i < 3; i++) t->point[i] = a[i] + (b[i] - a[i]) * k; t->height = g->pos[1]; }
+    }
+    g->tank.queued = 1;
+}
+/* 0a3e70: up to the speed of the point ahead; down to it only inside the
+   braking run. */
+static void tank_leader_speed(Gang *g, float distance)
+{
+    float wanted = g->wp_speed[g->wpi];
+    if (!(distance > g->tank.brake_distance) && g->speed > wanted) {
+        g->tank.brake_ticks--; g->speed -= TANK_DEC; if (wanted > g->speed) g->speed = wanted;
+    }
+    if (wanted > g->speed) { g->speed += TANK_ACC; if (g->speed > wanted) g->speed = wanted; }
+}
+/* 0a3f3c: turn toward the point (not once inside +0x1c of it) and reach
+   ahead; reports the arrival, having reached all the same. */
+static int tank_leader_reach(Gang *g)
+{
+    float delta[3] = {g->target[0] - g->pos[0], 0.f, g->target[2] - g->pos[2]};
+    float distance = sqrtf(delta[0] * delta[0] + delta[2] * delta[2]);
+    if (!(g->flags & 0x80)) tank_leader_speed(g, distance);
+    int arrived = TANK_ARRIVE > distance;
+    if (!arrived) { int to[3] = {0, g->tank.yaw, 0}; heli_vector_angles(delta, to); tank_face(g, heli_turn(g->tank.yaw, to[1], TANK_BODY_MAX)); }
+    float reach = (g->flags & 0x80) ? g->speed : g->speed * TANK_STRIDE;
+    g->tank.walk[0] = g->pos[0] + g->dir[0] * reach; g->tank.walk[1] = g->pos[1] + g->vy; g->tank.walk[2] = g->pos[2] + g->dir[2] * reach;
+    return arrived;
+}
+static void tank_tick(Gang *g, const float *ppos)
+{
+    /* 0a3844: told to leave, the leader drives on along its route (state 7)
+       until the camera's cone misses every tank (0a1ca0 marks them 0x10000),
+       and then the group goes. A tank that still waits for its trigger goes
+       at once (0a2674). */
+    if (g->flags & 0x10) {
+        int seen = 0;
+        for (int i = 0; i < g->nmem; i++) { g->m[i].flags |= 0x10; if (!(g->m[i].flags & 0x10020)) seen = 1; }
+        if (seen) g->state = 7;
+        else { g->flags |= 0x20; for (int i = 0; i < g->nmem; i++) g->m[i].flags |= 0x20; }
+    }
+    /* A new state starts with its step and its count at nought. */
+    if (g->state != g->tank.old_state) { g->timer = 0; g->tank.old_state = g->state; }
+    tank_leader_publish(g);
     /* 0a43a4 -> 2724d4 measures all three axes. The separate command
        manager's continuation test below deliberately uses only XZ. */
     float pdx = ppos[0] - g->pos[0], pdy = ppos[1] - g->pos[1], pdz = ppos[2] - g->pos[2];
     float player_distance = sqrtf((pdx * pdx + pdz * pdz) + pdy * pdy);
     switch (g->state) {
-    case 1:   /* FUN_8c0a3ac0: dormant until FUN_8c06e40c accepts the record trigger */
+    case 1:   /* 0a3ac0: out of the camera's sight first (06dbbc, +0x18), then the record's trigger (06e40c) */
+        if (!gang_release_spawn_far(g, TANK_SPAWN_FAR)) break;
         if (gang_triggered(g, ppos)) {
             g->flags &= ~0x101; g->state = 3;
             for (int i = 0; i < g->nmem; i++) g->m[i].flags &= ~1;
         }
         break;
-    case 2:   /* FUN_8c0a3b70: near-player branch, route selection, then the
-                 ordinary movement or >=0x5555-BAM formation-reversal path. */
-        if (player_distance <= TANK_NEAR) {
-            g->state = 6; g->timer = 0;
-        } else if (!(g->flags & 0x11) && tank_choose_direction(g, ppos)) {
-            /* FUN_8c0a42e8 returns one when the current authored entry is
-               already the closest one to the player. */
-            g->state = 4; g->timer = 0;
-        } else {
-            tank_advance(g, 0);
-            { float target_yaw = atan2f(g->target[0] - g->pos[0], g->target[2] - g->pos[2]);
-              g->state = abs(tank_angle_bam(atan2f(g->dir[0], g->dir[2]), target_yaw)) >= TANK_ROUTE_TURN ? 5 : 3;
-              g->timer = 0; }
-        }
+    case 2:   /* 0a3b70: the player near, the point ahead already the nearest
+                 to the player, or on to the next point. The stop-and-turn
+                 (state 5) is chosen by the heading the leader has now,
+                 measured against a field the original never writes (+0xb4,
+                 nought): it happens when the leader faces within sixty
+                 degrees of the far side of the compass, however small the
+                 turn to come. */
+        if (player_distance <= TANK_NEAR) g->state = 6;
+        else if (!(g->flags & 0x11) && tank_choose_direction(g, ppos)) g->state = 4;
+        else { tank_advance(g); g->state = abs((short)g->tank.yaw) < TANK_ROUTE_TURN ? 3 : 5; }
         break;
-    case 4:   /* FUN_8c0a3c14: source route-selection settle state */
-        if (player_distance <= TANK_NEAR) { g->state = 6; g->timer = 0; }
-        else if (++g->timer > 30) { g->state = 2; g->timer = 0; }
+    case 4:   /* 0a3c14: wait, looking again every thirty updates */
+        if (player_distance <= TANK_NEAR) g->state = 6;
+        else if (++g->timer > 30) g->state = 2;
         break;
-    case 5:   /* FUN_8c0a3c50: signal members, reverse the formation, wait for recovery */
+    case 5:   /* 0a3c50: signal the members, face the point at once, wait for them */
         if (g->timer == 0) {
             for (int i = 0; i < g->nmem; i++) g->m[i].flags |= 0x20000;
             g->speed = 0.f;
-            { float dx = g->target[0] - g->pos[0], dz = g->target[2] - g->pos[2], d = sqrtf(dx * dx + dz * dz);
-              if (d > .0001f) { g->dir[0] = dx / d; g->dir[2] = dz / d; } }
+            tank_face(g, heli_atan(g->target[0] - g->pos[0], g->target[2] - g->pos[2]));
             g->timer = 1;
         } else if (g->timer == 1) {
             int turning = 0; for (int i = 0; i < g->nmem; i++) turning |= (g->m[i].flags & 0x20000) != 0;
             if (!turning) g->timer = 2;
-        } else { g->state = 3; g->timer = 0; }
+        } else g->state = 3;
         break;
-    case 6:   /* FUN_8c0a3d4c: substate 0 brakes once and updates position;
-                 substate 1 holds group flag 2 while FUN_8c0a43a4 stays true;
-                 substate 2 returns to route selection. */
+    case 6:   /* 0a3d4c: step 0 brakes once and rolls on by what is left (0a4664);
+                 step 1 holds group flag 2 while the player stays near;
+                 step 2 returns to route selection. */
         if (g->timer == 0) {
             int stopped = g->speed <= 0.f;
             if (!stopped) { g->speed -= TANK_DEC; if (g->speed < 0.f) { g->speed = 0.f; stopped = 1; } }
-            g->pos[0] += g->dir[0] * g->speed; g->pos[2] += g->dir[2] * g->speed;
+            g->tank.walk[0] += g->dir[0] * g->speed; g->tank.walk[2] += g->dir[2] * g->speed;
             g->timer = stopped ? 2 : 1;
         } else if (g->timer == 1) {
             if (player_distance <= TANK_NEAR) g->flags |= 2;
             else { g->flags &= ~2; g->timer = 2; }
-        } else {
-            g->state = 2; g->timer = 0;
-        }
+        } else g->state = 2;
         break;
-    case 3: default: {   /* FUN_8c0a3f3c: source XZ route integrator */
-        float dx = g->target[0] - g->pos[0], dz = g->target[2] - g->pos[2];
-        float distance = sqrtf(dx * dx + dz * dz), wanted = g->wp_speed[g->wpi];
-        if (g->speed < wanted) { g->speed += TANK_ACC; if (g->speed > wanted) g->speed = wanted; }
-        else if (g->speed > wanted) { g->speed -= TANK_DEC; if (g->speed < wanted) g->speed = wanted; }
-        { float delta[3] = {dx, 0.f, dz}; steer(g->dir, delta, TANK_TURN); }
-        g->pos[0] += g->dir[0] * g->speed; g->pos[2] += g->dir[2] * g->speed;
-        if (distance <= TANK_ARRIVE) g->state = 2;
-        break; }
+    case 7:   /* 0a3e4c: leaving, it takes the next point at each arrival without looking for the player */
+        if (tank_leader_reach(g)) tank_advance(g);
+        break;
+    case 3: default:   /* 0a3bf4 */
+        if (tank_leader_reach(g)) g->state = 2;
+        break;
     }
-    if (ground) g->pos[1] = ground(gctx, g->pos[0], g->pos[1], g->pos[2]);
+    tank_leader_sweep(g);
     /* 0a135c creates a separate 0741c8 command task. The member clears
        its own order after firing; the manager must issue later bursts. */
     TankOrders orders={g->fire_clock,g->fire_cursor,g->fire_delay,g->fire_left,g->fire_state};
@@ -1830,7 +2181,7 @@ static void tank_tick(Gang *g, const float *ppos, float (*ground)(void *, float,
     for(int i=0;i<g->nmem;i++)g->m[i].flags=(int)members[i];
     g->fire_clock=orders.clock;g->fire_cursor=orders.cursor;g->fire_delay=orders.delay;
     g->fire_left=orders.left;g->fire_state=orders.state;
-    tank_place_members(g, ppos, ground, gctx);
+    tank_place_members(g, ppos);
 #if JGR_RUNTIME_REPORTS
     if (g->state != g->log_state) { JGR_GAME_TRACE("tank: state %d->%d pos %.0f,%.0f,%.0f wp %d/%d speed %.3f attr %.3f flags %x/%x x%d pdist %.0f\n", g->log_state, g->state, g->pos[0], g->pos[1], g->pos[2], g->wpi, g->nwp, g->speed, g->wp_aux[g->wpi], g->action, g->next_action, g->nmem, player_distance); g->log_state = g->state; }
 #endif
@@ -1971,7 +2322,10 @@ static void formation_publish_stride(Gang *g)
     unsigned flags=g->route_stride.flags;
     if(!flags)return;
     g->route_stride.flags=0;
-    if(g->speed==0 && g->vy==0)return;
+    /* A squad that was stopped since it queued the stride is passed over,
+       and 07283c drops the result this tick: the stride is never taken, but
+       the leader's own place stays where the step had put it. */
+    if(g->speed==0 && g->vy==0){g->route_stride.held=1;return;}
     const float *next=g->route_stride.next;
     g->flags&=~0x200;
     if(flags&ROUTE_WALL)g->flags|=0x200;
@@ -1981,24 +2335,32 @@ static void formation_publish_stride(Gang *g)
             int yaw=(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f);
             yaw=heli_turn(yaw,heli_atan(dx,dz),(int)g->par[P_MAXTURN]);
             g->dir[0]=heli_sin(yaw);g->dir[2]=heli_cos(yaw);
+            /* 06da4c levels the pitch on the same call. */
+            g->route_stride.pitch=heli_turn(g->route_stride.pitch,0,(int)g->par[P_MAXTURN]);
         }
         g->vy=next[1]-g->pos[1];
         g->flags&=~0x80;
     } else {
         g->vy=fmaxf(-g->par[18],fminf(0.f,g->vy)-g->par[17]);
         g->flags|=0x80;
+        g->route_stride.pitch=0;
     }
     memcpy(g->pos,next,sizeof g->pos);
 }
 
 static void formation_queue_stride(Gang *g,const float before[3],const float heading[3])
 {
-    /* 07283c always submits +3 to -1, including while the squad attacks. */
+    /* 07283c always submits +3 to -1, including while the squad attacks:
+       from the squad's place to the leader's own. No step of this tick
+       leaves a place the leader held where it was. */
+    float work[3];memcpy(work,g->route_stride.held?g->route_stride.goal:g->pos,sizeof work);
+    g->route_stride.held=0;
     if(g->speed!=0 || g->vy!=0) {
         RivalTerrain h;
-        g->combat->police_terrain(g->combat->context,before,g->pos,0,&h);
+        g->combat->police_terrain(g->combat->context,before,work,0,&h);
         float *next=g->route_stride.next;
-        memcpy(next,g->pos,sizeof g->pos);
+        memcpy(next,work,sizeof work);
+        memcpy(g->route_stride.goal,work,sizeof work);
         g->route_stride.flags=ROUTE_PENDING;
         if(h.hit) {
             next[0]=h.point[0];next[2]=h.point[2];
@@ -2009,6 +2371,8 @@ static void formation_queue_stride(Gang *g,const float before[3],const float hea
             }
         }
         if(h.floor){next[1]=h.height;g->route_stride.flags|=ROUTE_FLOOR;}
+    } else if(memcmp(work,before,sizeof work)) {
+        memcpy(g->route_stride.goal,work,sizeof work);g->route_stride.held=1;
     }
     /* Child formation slots and subsequent squads see the published root. */
     memcpy(g->pos,before,sizeof g->pos);
@@ -2018,27 +2382,28 @@ static void formation_queue_stride(Gang *g,const float before[3],const float hea
 #include "police_member.inc"
 #include "kairiki_leader.inc"
 
-/* 0720dc: the formation route proxy brakes beside the player. */
-static void formation_leader_approach(Gang *g,float distance,float player_speed)
-{
-    const float *p=g->par;float speed=fabsf(player_speed);
-    float range=p[11]+speed;
-    if(g->flags&0x10000)decelerate(g);
-    else if(distance<range) {
-        if(distance<g->route_brake){g->route_brake=p[13];g->speed=fminf(distance,fminf(speed,p[4]));}
-        else {g->route_brake=p[12];if(g->speed>speed)g->speed=fmaxf(speed,g->speed-p[7]);}
-    } else {g->route_brake=p[12];accelerate(g,p[g->flags&2?4:3]);}
-    follow_target(g);
-}
 static void formation_begin_attack(Gang *g)
 {
     g->state=7;
     g->flags|=2;
-    if(g->kind!=2 && !gang_police_pursuit(g))return;
+    /* 072a08 belongs to 071260, the leader the creators of the Keikan, both
+       Kidoutai, the dogs, the killers, the Bomb, Para and Fire squads install;
+       Kairiki and the standing squads have other leaders. */
+    if(!(gang_police_pursuit(g) || g->kind==1 || g->kind==4 || g->kind==9 || g->kind==25 || gang_para_squad(g)))return;
     GangCombat *c=g->combat;if(!c)return;
-    /* 072a08: only a head-on approach selects the scattered attack. */
-    float dot=-(g->dir[0]*c->player_direction[0]+g->dir[2]*c->player_direction[2]);
-    if(dot>cosf(0x1555*0.000095873799242853f))g->flags|=0x800;
+    /* The scattered attack is chosen when the reverse of the player's velocity
+       (player +0xd0) lies within 0x1555 of the squad's heading; the kinds
+       that dive act on it.
+       1043bc answers zero for a null vector, so a player who stands still is
+       met head-on. */
+    float x=-c->velocity[0],y=-c->velocity[1],z=-c->velocity[2];
+    float vv=x*x+y*y+z*z,dd=g->dir[0]*g->dir[0]+g->dir[2]*g->dir[2];
+    int angle=0;
+    if(vv!=0.f && dd!=0.f) {
+        float cosine=(x*g->dir[0]+z*g->dir[2])/sqrtf(vv*dd);
+        angle=(int)(acosf(fmaxf(-1.f,fminf(1.f,cosine)))*10430.378350470453f);
+    }
+    if(angle<0x1555)g->flags|=0x800;
 }
 
 static void formation_detach(Gang *g)
@@ -2101,24 +2466,27 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     g_wall_ctx = gctx;
     { int trig_now = 0; (void)trig_now; }
     if (g->mode == 1) { solo_tick(g, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
-    if (g->mode == 2) { patrol_tick(g, G, area, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
+    if (g->mode == 2) { patrol_tick(g, G, ppos, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 3) { mover_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 4) { heli_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 5) { sniper_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 6) { denki_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 7) { rocket_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
-    if (g->mode == 8) { tank_tick(g, ppos, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
+    if (g->mode == 8) { tank_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 9) { taban_tick(g, G, area, ppos, pspeed, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if(g->mode==10){mines_tick(g,ppos);return;}
-    int route_terrain=formation_leader(g) && g->combat && g->combat->police_terrain;
+    /* Kairiki's leader 08ba30 steps through a stride of its own (08c68c,
+       08c8a8) that is 07283c's in every rule. */
+    int route_terrain=(formation_leader(g) || g->kind==6) && g->combat && g->combat->police_terrain;
     float leader_heading[3];
     if(route_terrain) {
         formation_publish_stride(g);
         memcpy(leader_heading,g->dir,sizeof leader_heading);
         /* Only direct approach (0720dc) and off-graph recovery (0723bc)
            deflect their proposed heading along the reported wall. */
-        if((g->flags&0x200) && (g->state==5 || g->state==6 ||
-           (g->state==7 && !(g->flags&8)) || g->state==9)) {
+        int approaching=g->kind==6 ? g->state==4 || g->state==7
+                       :g->state==5 || g->state==6 || (g->state==7 && !(g->flags&8)) || g->state==9;
+        if((g->flags&0x200) && approaching) {
             int angles[3]={0,(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f),0};
             solo_wall_turn(angles,g->route_stride.normal,1);
             g->dir[0]=heli_sin(angles[1]);g->dir[2]=heli_cos(angles[1]);
@@ -2128,14 +2496,17 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     const float *par = g->par; float dpx = ppos[0] - g->pos[0], dpz = ppos[2] - g->pos[2]; float pdist = sqrtf(dpx * dpx + dpz * dpz);
     if(g->kind==6)kairiki_leader_tick(g,G,ppos,pspeed,player_off_graph,police_attack);
     else {
-    int pursuit=gang_police_pursuit(g),routed=formation_route(g);
+    int routed=formation_route(g);
     /* The parachute troops' leader is 071260 as well; their leave flow
        stays as it was. */
     int leader=formation_leader(g);
     int may_engage=!leader || !g->combat || !g->combat->pursuit_blocked;
-    if((pursuit || g->kind==9 || g->kind==25) && (g->flags&0x10) && g->state<10){
+    /* 071260 sends a squad away whatever its type: the Kidoutai and the
+       flame troops withdraw along the route as the Keikan do. */
+    int withdraws=leader && !gang_para_squad(g);
+    if(withdraws && (g->flags&0x10) && g->state<10){
         for(int i=0;i<g->nmem;i++)g->m[i].flags|=0x10;
-        if(pursuit)formation_detach(g);
+        formation_detach(g);
         g->state=10;
     }
     if(routed && g->formation_lead && !(leader && g->state==6))riot_target(g);
@@ -2195,8 +2566,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
                 if(distance<=par[9])g->flags|=0x40;else g->flags&=~0x40;
                 break;
             }
-        } else if(g->kind==2 || g->type==3 || g->type==7)formation_leader_approach(g,pdist,pspeed);
-        else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
+        } else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
         if (may_engage && (leader?distance<=par[P_RANGE]:distance<par[P_RANGE]))formation_begin_attack(g);
         if (!routed && graph_node_at(g->graph,g->pos)<0)g->state=3;
         break; }
@@ -2204,13 +2574,15 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
         accelerate(g,par[P_MAXSPD]);
         if(leader)accelerate(g,par[P_MAXSPD]); /* 0723bc also accelerates before stepping. */
         follow_target(g);
-        if (graph_node_at(g->graph, g->pos) >= 0) { g->state = 3; g->target_player = 1; }
+        /* 071b66 looks up the published place, which the step of this update
+           has not moved yet: a squad is back on the graph one update after it
+           crossed into a node. */
+        if (graph_node_at(g->graph, leader?leader_before:g->pos) >= 0) { g->state = 3; g->target_player = 1; }
         break;
     case 7:   /* FUN_8c071bc8 chase */
         if(routed && (!(g->flags&2) || police_attack)) {g->flags&=~2;g->state=8;break;}
         g->flags|=0x20000;g->target_player=!(routed && g->formation_lead);
         if(routed){if(!(g->flags&8))riot_approach(g,pspeed);}
-        else if(g->kind==2 || g->type==3 || g->type==7){if(!(g->flags&8))formation_leader_approach(g,pdist,pspeed);}
         else {accelerate(g,par[P_CHASESPD]);follow_target(g);}
         if (!(g->flags & 2) || police_attack) { g->flags &= ~2; g->state = 8; }
         break;
@@ -2222,22 +2594,22 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
         } else if(++g->cnt <= (int)par[P_REGROUP])break;
         g->flags&=~0x10000;g->cnt=0;g->state=g->saved;break;
     case 10:
-        if(!pursuit && g->kind!=9 && g->kind!=25)g->flags|=0x20;
-        else if(!plan_departure(g,G,ppos))g->flags|=0x20;
+        if(!withdraws || !plan_departure(g,G,ppos))g->flags|=0x20;
         g->state=11;break;
     case 11: { /* 071e38: withdrawing squads accelerate twice as quickly. */
         float limit=par[P_MAXSPD]*2.f;
-        if(pursuit) {
+        if(withdraws) {
             if(g->speed<limit)g->speed=fminf(limit,g->speed+2.f*par[P_ACC]);
         } else accelerate(g,limit);
-        if((pursuit && !g->npath) || !follow_target(g)) {
+        if((withdraws && !g->npath) || !follow_target(g)) {
             formation_detach(g);g->speed=0;
-            if(pursuit)g->flags|=0x20;else g->active=0;
+            if(withdraws)g->flags|=0x20;else g->active=0;
         }
         break; }
     default: g->state = 3; break;
     }
-    if(formation_route(g) && (g->state==4 || g->state==5) &&
+    /* 07297c: a dog squad never stops to regroup. */
+    if(formation_route(g) && g->kind!=2 && (g->state==4 || g->state==5) &&
        (g->formation_lead?(g->formation_lead->flags&0x10000):g->cnt>=(int)par[P_IDLE])) {
         g->flags|=0x10000;g->saved=g->state;g->state=9;g->cnt=0;
     }

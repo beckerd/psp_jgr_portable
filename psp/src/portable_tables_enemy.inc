@@ -138,12 +138,22 @@ static int populate_enemy(JgrDisc *disc,const TableRecipe *r,unsigned char *data
         }
     }else if(r->special==6) {
         static const unsigned families[]={TABLE_ENEMY_KEIKAN,TABLE_ENEMY_KIDOUTAI,TABLE_ENEMY_PARA,TABLE_ENEMY_KILLER};
-        static const unsigned slots[]={9,26,27,28};
+        /* The motion slots the four clip routines of each kind read, in
+           the order stand, raise, fire, lower: the police (092d34, 093c70,
+           093cfc, 093ea8) and the assassins (092d34, 0aee18, 0aee8c, 0aefe0)
+           9, 26, 27 and 28; the riot police (092d34, 0ae744, 0ae7b8, 0ae910)
+           9, 26, 28 and 30; the paratroopers (0ae560, 0ae5b8, 0ae624,
+           0ae6d8) stand in 25 throughout and fire with 30. */
+        static const unsigned char slots[4][4]={{9,26,27,28},{9,26,28,30},{25,25,30,25},{9,26,27,28}};
         if(r->section_count!=1 || r->sections[0].size!=32)return -1;
         for(i=0;i<4;i++) {
             unsigned j;unsigned char *out=data+r->sections[0].offset+i*8;
             if(enemy_map(disc,families[i],map,frames))return -1;
-            for(j=0;j<4;j++){int clip=map[slots[j]];if(clip<0)return -1;out[j]=(unsigned char)clip;out[j+4]=(unsigned char)frames[clip];}
+            for(j=0;j<4;j++) {
+                int clip=slots[i][j]<enemy_recipes[families[i]].count ? map[slots[i][j]]:-1;
+                if(clip<0)return -1;
+                out[j]=(unsigned char)clip;out[j+4]=(unsigned char)frames[clip];
+            }
         }
     }else if(r->special==7) {
         static const unsigned primary[]={0,1,2,6,3,4,5,6},turn[]={9,10};

@@ -116,8 +116,13 @@ static void rocket_leader_tick(Gang *g,const float *p)
 {
     if(g->flags&0x10) {
         int invisible=1;for(int i=0;i<g->nmem;i++)if(!(g->m[i].flags&0x200000))invisible=0;
-        if(invisible){g->flags|=0x20;rocket_member_flags(g,0x20,0);return;}
-        if(g->state!=12 && !(g->state==13 && g->saved==12))g->state=12;
+        /* 0970b4 lets a squad go once the camera sees none of its members,
+           and runs that update's state all the same. Until then it writes
+           state 12 on every update, so the brake that its request asks for
+           (098930 sets state 13) never runs: the squad stops where it is
+           and counts from there. */
+        if(invisible){g->flags|=0x20;rocket_member_flags(g,0x20,0);}
+        else g->state=12;
     }
     if(g->pathi!=g->state){g->pathi=g->state;g->cnt=g->timer=0;}
     switch(g->state) {
@@ -137,7 +142,9 @@ static void rocket_leader_tick(Gang *g,const float *p)
             heli_forward(g);
             if(p[0]!=0 || p[1]!=0 || p[2]!=0)g->target_player=
                 (p[0]-g->pos[0])*g->dir[0]+(p[1]-g->pos[1])*g->dir[1]+(p[2]-g->pos[2])*g->dir[2]>=0;
-            const float *dir=g->combat?g->combat->player_direction:g->dir;
+            /* 098a08 takes the player's velocity (+0xd0): a player who
+               stands still counts as going the squad's way. */
+            const float *dir=g->combat?g->combat->velocity:g->dir;
             int same=(p[0]==0 && p[1]==0 && p[2]==0) || dir[0]*g->dir[0]+dir[1]*g->dir[1]+dir[2]*g->dir[2]>=0;
             g->state=same?(g->target_player?8:6):(g->target_player?5:7);
         }
@@ -215,7 +222,7 @@ static void rocket_leader_tick(Gang *g,const float *p)
     }
     heli_forward(g);
 }
-void gang_spawn_rocket(Gang *g,int kind,const float (*wp)[3],const float *speed,const float *attr,const int *flags,int nwp,int trig,const float *quad)
+void gang_spawn_rocket(Gang *g,int kind,const float (*wp)[3],const float *speed,const float *attr,const int *flags,int nwp,int trig,const float *quad,const float *player)
 {
     memset(g,0,sizeof *g);if(nwp<2)return;
     g->active=1;g->kind=g->type=kind;g->mode=7;g->trig=trig;if(quad)memcpy(g->quad,quad,32);
@@ -224,8 +231,10 @@ void gang_spawn_rocket(Gang *g,int kind,const float (*wp)[3],const float *speed,
     memcpy(g->pos,wp[0],12);g->speed=speed[0];g->burst_left=g->npath=1;
     g->nmem=((unsigned)flags[0]>>16)&65535;if(g->nmem<1)g->nmem=1;if(g->nmem>5)g->nmem=5;
     for(int i=0;i<g->nmem;i++){GangMember *m=g->m+i;m->motion=-1;m->flags=0x101;m->anim=1;m->secondary_anim=13;}
-    const float zero[3]={0};rocket_advance(g,zero);
-    /* 097230 intentionally resets these flags after initial route selection. */
+    /* 097230 picks the first leg with 09859c as every later one: by the
+       route point nearest to where the player stands at that moment. It
+       then resets the flags that choice left. */
+    rocket_advance(g,player);
     g->flags=0x101;float v[3];for(int k=0;k<3;k++)v[k]=wp[1][k]-g->pos[k];heli_vector_angles(v,g->heli_angles);
     g->heli_angles[0]=g->heli_angles[0]<0?0x8000:0;heli_forward(g);
     g->state=1;g->pathi=-1;g->log_state=-1;g->unit_state=1;rocket_place_members(g);

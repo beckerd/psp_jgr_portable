@@ -267,7 +267,7 @@ def stationary_police_jobs(exe, shared):
     jobs = {}
     for name, model, root_slots, texture_slot, motion_indices in (
         ('foot_officer', 16, (0x8c1b5ae8, 0x8c1b5aec), 0x8c1b5af0, (28,12,13,14)),
-        ('foot_riot', 17, (0x8c1b5b94, 0x8c1b5b9c), 0x8c1b5b8c, (21,11,12,13)),
+        ('foot_riot', 17, (0x8c1b5b94, 0x8c1b5b9c), 0x8c1b5b8c, (21,11,13,15)), # 0ae7b8 fires with slot 28, 0ae910 lowers with 30
         ('foot_agent', 30, (0x8c1b5cbc, 0x8c1b5cc0), 0x8c1b5cc4, (19,12,13,14)),
     ):
         original = shared[model].split(':')

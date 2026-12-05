@@ -141,7 +141,7 @@ static void fire_attack_tick(Gang *g,int off_graph,int disabled)
                 for(Gang *p=g->formation_next;p;p=p->formation_next)if(p->flags&0x80000000u)return;
                 g->flags&=~2;for(Gang *p=g->formation_next;p;p=p->formation_next)p->flags&=~2;
             }
-        } else {g->fire_state=0;g->flags&=~0x8000000au;}
+        } else {g->fire_state=0;g->flags&=~0x80000002u;} /* 0740e8 leaves 8 set: from its first volley on the leader stands for each one (071bc8) */
         break;
     }
 }

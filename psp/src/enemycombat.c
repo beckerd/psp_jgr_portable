@@ -120,10 +120,10 @@ static int actor_contact(void *context,const float *point,const float *previous,
 }
 /* Keikan 1b6f44/1b6fa4: two identical authored capsules with contact
    attributes 23/22. A broadphase avoids player posing for distant cops. */
-static int police_contact(void *context,const void *member,SourceActorContact *out)
+static int police_contact(void *context,const void *group,const void *member,SourceActorContact *out)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
-    EnemyCombatWorld *w=context;Player *p=w->player;const GangMember *m=member;
+    EnemyCombatWorld *w=context;Player *p=w->player;const Gang *g=group;const GangMember *m=member;
     if(!p || p->health<=0 || p->reset_query)return 0;
     float dx=p->x-m->pos[0],dy=p->y-m->pos[1],dz=p->z-m->pos[2];
     if(fabsf(dx)>50 || fabsf(dy)>50 || fabsf(dz)>50)return 0;
@@ -131,8 +131,22 @@ static int police_contact(void *context,const void *member,SourceActorContact *o
     float root[16],a[3],b[3];
     float (*spheres)[4]=w->police_spheres;
     float c=cosf(m->yaw),s=sinf(m->yaw);
-    const float matrix[16]={c,0,s,m->pos[0],0,1,0,m->pos[1],-s,0,c,m->pos[2],0,0,0,1};
+    const float *at=m->police.body;
+    const float matrix[16]={c,0,s,at[0],0,1,0,at[1],-s,0,c,at[2],0,0,0,1};
     memcpy(root,matrix,sizeof root);
+    /* The bodies hang on the root of the pose (+0x1d8). The leap's clip tips
+       that root forward and carries it up and back, so a member in the air
+       meets the player with its head end, some five units ahead of its
+       place. The other clips leave the root about upright. */
+    Chars *actors=w->actors;
+    int model=m->state!=5 || m->police.dog || !actors || !actors->h?-1:
+        g->kind==0?16:(g->kind==3 || g->kind==29)?30:g->kind==5?49:g->kind==23?32:-1;
+    if(model>=0 && (int)actors->h->n_chars>model && actors->chars[model].nbones) {
+        const JgcChar *ch=actors->chars+model;CharPose pose;float local[16];
+        chars_sample_pose(actors,ch,ch->motion0+gang_police_motion(m),m->frame,0,&pose);
+        chars_local_matrix(local,0,pose.pos,pose.ang,pose.scl);
+        chars_affine_multiply(root,matrix,local);
+    }
     
 #if JGR_PORTABLE_ASSETS
 #include "source_data_mixed_enemycombat_c__keikan_0.inc"
@@ -247,8 +261,42 @@ static int beam_contact(void *context,const float *a,const float *b,float radius
     }
     return 0;
 }
-/* Rank 1: 1c8630 capsule. Rank 2: 1b6fe8 four-vertex body panel.
-   Test the player's contact body only; this is the source 6a reaction. */
+/* 1b6fe8: the four-vertex panel a downed body answers for, in the frame of
+   `root`, against the player's contact body. */
+static int body_panel_contact(const float root[16],float (*spheres)[4],int count)
+{
+    for(int i=0;i<count;i++)if(spheres[i][3]>0) {
+        float local[3]={0},delta[3];for(int k=0;k<3;k++)delta[k]=spheres[i][k]-root[k*4+3];
+        for(int k=0;k<3;k++)for(int j=0;j<3;j++)local[k]+=delta[j]*root[j*4+k];
+        float x=local[0]-fmaxf(-3.0536789894104004f,fminf(3.0536789894104004f,local[0]));
+        float y=local[1]-fmaxf(0.f,fminf(16.427446365356445f,local[1]));
+        float z=local[2]+1.1751630306243896f;
+        if(x*x+y*y+z*z<spheres[i][3]*spheres[i][3])return 1;
+    }
+    return 0;
+}
+/* 0749c4 -> 0b6990, 07552c: a member who lies or gets up answers for that
+   panel in place of his capsules. It follows the first node of his pose,
+   and the player's contact body on it (task 6a in its list) keeps him down. */
+static int police_trodden(void *context,const void *group,const void *member)
+{
+    GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
+    EnemyCombatWorld *w=context;const Gang *g=group;const GangMember *m=member;Player *p=w->player;Chars *c=w->actors;
+    if(!p || p->reset_query || !c || !c->h)return 0;
+    float reach=player_body_reach(p)+21.f;
+    if(fabsf(p->x-m->pos[0])>reach || fabsf(p->y-m->pos[1])>reach || fabsf(p->z-m->pos[2])>reach)return 0;
+    int model=g->kind==0?16:g->kind==3?30:g->kind==5?49:g->kind==23?32:-1;
+    if(model<0 || (int)c->h->n_chars<=model)return 0;
+    const JgcChar *ch=c->chars+model;if(!ch->nbones || ch->nbones>40)return 0;
+    CharPose pose[40];float root[16],matrices[40][16];
+    gang_member_matrix(g,m,root);int motion=gang_police_motion(m);
+    for(unsigned b=0;b<ch->nbones;b++)chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
+    chars_attachment_matrices(c,ch,pose,root,matrices);
+    float spheres[20][4];int count=player_body_spheres(p,spheres);
+    return body_panel_contact(matrices[0],spheres,count);
+}
+/* Rank 1: 1c8630 capsule. Rank 2: that body panel. Test the player's
+   contact body only; this is the source 6a reaction. */
 static int sniper_contact(void *context,const void *actor)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
@@ -265,15 +313,7 @@ static int sniper_contact(void *context,const void *actor)
         return beam_contact(context,a,b,2.628000020980835f);
     }
     float spheres[20][4];int count=player_body_spheres(p,spheres);
-    for(int i=0;i<count;i++)if(spheres[i][3]>0) {
-        float local[3]={0},delta[3];for(int k=0;k<3;k++)delta[k]=spheres[i][k]-root[k*4+3];
-        for(int k=0;k<3;k++)for(int j=0;j<3;j++)local[k]+=delta[j]*root[j*4+k];
-        float x=local[0]-fmaxf(-3.0536789894104004f,fminf(3.0536789894104004f,local[0]));
-        float y=local[1]-fmaxf(0.f,fminf(16.427446365356445f,local[1]));
-        float z=local[2]+1.1751630306243896f;
-        if(x*x+y*y+z*z<spheres[i][3]*spheres[i][3])return 1;
-    }
-    return 0;
+    return body_panel_contact(root,spheres,count);
 }
 static int member_obstacle(void *context,const float *before,const float *after,float *normal,float height)
 {
@@ -634,8 +674,16 @@ static int anchor(void *context,const void *object,int index,float *out)
         motion=sniper_motion(g->action,g->unit_state,member.aim);
     } else motion=member.motion<0?0:member.motion;
     float root[16],matrices[64][16];CharPose poses[64];gang_member_matrix(g,&member,root);
+    /* The launchers and the gun sit on the pose that is shown: 0a50d4 levels
+       a helicopter that stands in the air (clip 11) and blends by the speed. */
+    float cruise=index<10 && !g->unit_state ? gang_heli_cruise(g):1.f;
     for(unsigned i=0;i<ch->nbones;i++) {
-        chars_sample_pose(c,ch,ch->motion0+motion,member.frame,i,poses+i);
+        chars_sample_pose(c,ch,ch->motion0+(cruise<1.f?11:motion),member.frame,i,poses+i);
+        if(cruise>0.f && cruise<1.f) {
+            CharPose forward;
+            chars_sample_pose(c,ch,ch->motion0+motion,member.frame,i,&forward);
+            chars_blend_pose(poses+i,&forward,cruise);
+        }
         if(index>=10 && index<12 && g->unit_state<2 && member.secondary_anim>=0)
             chars_overlay_pose(c,ch,ch->motion0+member.secondary_anim,0,i,member.sniper.blend,poses+i);
     }
@@ -796,7 +844,7 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     w->gang.shell=shell_create;
     w->gang.tank_shell=tank_shell_create;
     w->gang.contact=actor_contact;
-    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.patcar_terrain=patcar_terrain;w->gang.patcar_impact=patcar_impact;w->gang.police_aim=police_aim;
+    w->gang.sniper_contact=sniper_contact;w->gang.beam_contact=beam_contact;w->gang.rival_contact=rival_contact;w->gang.rival_terrain=rival_terrain;w->gang.police_trodden=police_trodden;w->gang.police_contact=police_contact;w->gang.police_obstacle=police_obstacle;w->gang.dog_obstacle=dog_obstacle;w->gang.police_floor=police_floor;w->gang.police_terrain=police_terrain;w->gang.patcar_terrain=patcar_terrain;w->gang.patcar_impact=patcar_impact;w->gang.police_aim=police_aim;
     w->gang.grips=&p->police_grips;
     w->gang.player_state=p->grinding?3:p->state;
     if(p->police_getup_grace && p->damage_invincible)w->gang.player_state=9;
@@ -809,7 +857,6 @@ void enemycombat_bind(EnemyCombatWorld *w,Player *p,const Collision *col,Chars *
     else {w->gang.target[0]=p->x;w->gang.target[1]=p->y;w->gang.target[2]=p->z;}
     w->gang.velocity[0]=p->x-p->px;w->gang.velocity[1]=p->y-p->py;w->gang.velocity[2]=p->z-p->pz;
     w->gang.vulnerable=player_bullet_vulnerable(p);
-    w->gang.player_direction[0]=sinf(p->yaw);w->gang.player_direction[1]=0;w->gang.player_direction[2]=cosf(p->yaw);
     w->gang.player_speed=p->speed;
 }
 void enemycombat_tick(EnemyCombatWorld *w)
@@ -818,7 +865,7 @@ void enemycombat_tick(EnemyCombatWorld *w)
     ++w->fire_tick;
     if(w->fires)for(int i=0;i<ENEMY_FIRE_CAPACITY;i++)if(w->fires[i].token && w->fire_tick-w->fires[i].seen>1)w->fires[i].token=0;
     mine_chain_latch(w); /* original 070054 swaps the previous registrations */
-    w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->police_body_ready=0;w->gang.police_attacking_group=NULL;w->gang.dog_attacking_group=NULL;police_grip_begin(&w->player->police_grips);
+    w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->police_body_ready=0;police_grip_begin(&w->player->police_grips);
     burning_impacts_tick(w);
     float feet[3]={w->player->x,w->player->y,w->player->z};
     if(!w->feet_valid){for(int i=0;i<3;i++)memcpy(w->feet_history[i],feet,12);w->feet_valid=1;}

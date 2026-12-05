@@ -7,6 +7,7 @@
 #include "enemy_squad.h"
 #include "enemy_gun.h"
 #include "enemy_tank.h"
+#include "tank_orders.h"
 /* Pedestrians from the mission-set spawn list (FUN_8c0899b4 records, tools/jgs_peds.py -> pedsN.bin):
    each walks its waypoint list back and forth at the route-class speed (units per 30 Hz tick). */
 #define MAX_PED 320
@@ -30,6 +31,7 @@ typedef struct {
     int squad,seen,visible; /* seen = passed initial offscreen wait, NOT ever drawn */
     int armed; float atk_timer; int atk_left;
     int anim, pose;                 /* group member +0x14c animation substate / JMSc entry +0x18 */
+    int clip_last, clip_started;    /* 092b70: the clip last handed to its routine (+0x150) and whether that one has set it up (+0x148) */
     union { float life; float opacity; }; /* wave lifetime / street draw alpha */
     unsigned sound; /* common sound task token, survives Ped array relocation */
     uint32_t ambient_clock;float audio_depth;int ambient_reference;
@@ -47,6 +49,7 @@ typedef struct {
     EnemySquadLeader leader;unsigned owner,*parent_flags;
     int record,type,trigger,first,count,clock,cursor,spacing,budget,command_phase;
     float pos[3],yaw,quad[8];
+    float face; /* 092514: where the anchor looks, the player while the squad is at it */
 } NpcSquad;
 typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; int hits; float hit_dx, hit_dz; float px, pz; int police_attack;
     Chars police_vehicles; /* stationary car/van/Benz and source textures; loaded only when used */

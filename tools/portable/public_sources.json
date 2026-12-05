@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "871d8b505915942ee2d7757b8149d6ef1c9fada5fb62e1b0e68912e2c56c4135",
+      "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1234,7 +1234,7 @@
     },
     {
       "path": "psp/tests/gang_navigation.c",
-      "sha256": "73cd186250423aa24fd9e080a66534cd29005422831266e9ef5d4d4b786fe1e9",
+      "sha256": "f6b825cf31f4fb57fe79fa24bbf40053ac3973a15b79bdf9382f85b415ed3d79",
       "review": "Synthetic navigation regressions against production helpers; no game data. Covers pursuit stopping, graph exits and re-entry, authored portals and removal of artificial wall steering."
     },
     {
@@ -1350,12 +1350,12 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "1cc1485439edcfb528029b17564b363c2477d3f5c47ff08771d47fb36e2535c0"
+      "sha256": "dd98741f18b998d1eb97e64f8d238e46f08c2bd728d8c07bae5bd45702ae6c69"
     },
     {
       "path": "psp/tests/police_pursuit.c",
       "review": "Exercises squad approach, member acceleration, withdrawal, head-on jumps and formation lifetime with synthetic input through the game controller.",
-      "sha256": "7e44b508c90575edf689ac427dfda98bb92842b60a00cec3e5d1433f2062249d"
+      "sha256": "0f21fada82ea5cb2087491b0f5ac74d3b914134bf31663a2bb88324cd7f95af4"
     },
     {
       "path": "psp/tests/portable_assets_bridge.c",
@@ -1589,7 +1589,7 @@
     },
     {
       "path": "psp/tests/test_gang_navigation.py",
-      "sha256": "29b5651ac48b6312c57e74ae51e2dacf5687444c4ef09cb07a778a761ca4c6e2",
+      "sha256": "c09f20610deb9da015c6d513d59bffdad9996c0c0e4d0b5e33339bdcbea81d41",
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
     },
     {
@@ -1660,7 +1660,7 @@
     {
       "path": "psp/tests/test_police_crowd.py",
       "review": "Builds and runs the police and agent spacing regression with the production group controller.",
-      "sha256": "5371d15ac3de83cecc16931d0ef836ec11de08dd600dcb326726e53d7135aaa7"
+      "sha256": "b7aa0d1814f3814d536ad45c929b829ec6f14a1283ad64fd180ed0ce0ea87b6f"
     },
     {
       "path": "psp/tests/test_portable_assets.py",
@@ -1829,7 +1829,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "1ceaaa66e7a715f5b0a7dacd653ca291c664aa44db9f6c66cfed83e1ecabc5a3",
+      "sha256": "9a4d1f28e02d641d85dc26c9427c387ac99db08158b1e243c4145cf5aaefa0a1",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -2019,7 +2019,7 @@
     },
     {
       "path": "tools/portable/model_jobs.json",
-      "sha256": "90096cb9b15be00b1cfdf2ca12b5b84e6909577850800621e14933f6f06fcfdb",
+      "sha256": "c174239817a648a9f299ecfdebf0f48a3e7da543699548835a6b366790aeb9bc",
       "review": "Model conversion jobs with source readers, parser options, and preview placement."
     },
     {
@@ -2029,7 +2029,7 @@
     },
     {
       "path": "tools/portable/model_recipes.py",
-      "sha256": "a5809b4e76973dff214b2f887f9bc23e43f623be1597bfa772f2b634d817027e",
+      "sha256": "523872350acce6793f5802682e729d9fe2d62575aa0cf7e88cb5d679beaad2fb",
       "review": "Builds recipes for the native JGC model converter, including source-backed texture bindings."
     },
     {
@@ -2044,7 +2044,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "855e7bb9298a96378b9361cc94159f63a79b28f5494cfb962a0395e2352098b4",
+      "sha256": "3fa18659da69e055eae073913f432a589a6a2426b548034ece79ba3741d1935f",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ef9a8582d0cbeebf8a9489eb13afcd065325ac424e84000ee5f27de3aef76196",
+      "sha256": "6bc9e0400ecca3efa8ec3103d45791c3c7520d89beecdf73b0edd05d5dc963c6",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2344,12 +2344,12 @@
     },
     {
       "path": "tools/portable/runtime_bindings.json",
-      "sha256": "f0dac5eb27ef16bfa2f39e6404bddcae78e07886d3343b30953b327aa59004b2",
+      "sha256": "5df33239657f64d31351996133dff93a3623e31203f1efa45dc26b1b4649090f",
       "review": "Source banks, extraction locations, and generated runtime-binding outputs."
     },
     {
       "path": "tools/portable/runtime_bindings.py",
-      "sha256": "ba3ad73abad82a6bf05e4c3752134791272626a7ee3f171a4f65ead2be12d96e",
+      "sha256": "de22ff224f92798bf32c5205ba9ac38a0e2ec6389025a9554f52a973c4792431",
       "review": "Extracts animation and garage bindings from the supported disc."
     },
     {
@@ -2414,7 +2414,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "068459086adcf1f73d7296e19ab925a3b9bfaa62e9113ca2342bc4ae4e47a78d",
+      "sha256": "6c854e4bd0823ec7587148c2cc9ed5465bb8dee7fdf8bfcaa231683530bf784b",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2434,7 +2434,7 @@
     },
     {
       "path": "tools/portable/source_data_numeric.json",
-      "sha256": "bc0fbf2c4ce432eae1f4bd123a4712e4d0447844b75cbccbe1133e20274d2100",
+      "sha256": "2e0e87ad244966271390d344a9e50476f63219a4968f99e0383647942ed2a06b",
       "review": "Numeric declaration groups and their source extraction descriptors."
     },
     {
@@ -2674,7 +2674,7 @@
     },
     {
       "path": "tools/portable/test_mission_convert.py",
-      "sha256": "984283893b3e8463c93a728c7432ae997847e3cc32d93563a445894a35ad9f5b",
+      "sha256": "754d9ffc3f29a04efd2ed87c7a4eeda810f809b053ee1024a5d79ee13b6d8f83",
       "review": "Tests native mission serialization and optional complete disc-backed catalog parity."
     },
     {
@@ -2989,7 +2989,7 @@
     },
     {
       "path": "psp/tests/test_enemy_waves.py",
-      "sha256": "4cdc3f2fb6dae0145872aa58328fed5d13ce34d98cc49b95d8259b3c758aab23",
+      "sha256": "6ddb22b5016c4383c60b36c72a59e4034d5a674e3e3072cc6d4481a84daa49af",
       "review": "Host regression tests for reinforcement composition, authored placement and stationary formations."
     },
     {

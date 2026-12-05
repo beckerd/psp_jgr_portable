@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/gang.h"
+#include "../src/enemy_tank.h"
 
 /* Clip lengths come from prepared data; a fixture writes its own. */
 extern unsigned char PARA_FRAMES[30] __asm__("jgr_ptr_para_source_PARA_FRAMES");
@@ -17,6 +18,8 @@ static GangCombat combat;
 static Graphs graphs;
 static float player[3];
 static const float parameters[24] = {[9] = 3, [10] = 32, [12] = 16, [13] = 16};
+/* The squad kinds of the case that runs, named when a place is wrong. */
+static int case_kinds[2];
 
 /* gang.c uses the PSP's player angle adapter when linked as a whole. */
 float player_fsca_sin(int angle)
@@ -65,14 +68,16 @@ static void position(const GangMember *m, float x, float y, float z)
                 fabsf(m->pos[1] - y) < .0001f &&
                 fabsf(m->pos[2] - z) < .0001f;
     if (!match) {
-        fprintf(stderr, "expected (%g, %g, %g), got (%g, %g, %g)\n",
-                x, y, z, m->pos[0], m->pos[1], m->pos[2]);
+        fprintf(stderr, "kinds %d and %d: expected (%g, %g, %g), got (%g, %g, %g)\n",
+                case_kinds[0], case_kinds[1], x, y, z, m->pos[0], m->pos[1], m->pos[2]);
     }
     assert(match);
 }
 
 static void separated_pair(int kind_a, int kind_b)
 {
+    case_kinds[0] = kind_a;
+    case_kinds[1] = kind_b;
     reset();
     Gang *a = squad(0, kind_a, 1);
     Gang *b = squad(1, kind_b, 1);
@@ -142,14 +147,36 @@ static void own_squad_first(void)
     position(&a->m[1], 2.5f, 0, 0);
 }
 
-static void dog_squad_vertical_spacing(void)
+/* Every family whose members run the common update is spaced by the one
+   rule: two bodies above one another are left alone, and a body is only
+   there to be met within fifty units of the player. Kairiki comes alone,
+   so his pair is two squads. */
+static void family_spacing(int kind)
 {
-    reset();
-    Gang *dogs = squad(0, 2, 2);
-    dogs->m[1].pos[1] = 2;
-    tick(1);
-    position(&dogs->m[0], 0, -1, 0);
-    position(&dogs->m[1], 0, 2.5f, 0);
+    case_kinds[0] = case_kinds[1] = kind;
+    for (int pass = 0; pass < 2; pass++) {
+        reset();
+        Gang *g = squad(0, kind, 2);
+        int squads = g->nmem < 2 ? 2 : 1;
+        GangMember *first = &g->m[0];
+        GangMember *second = squads == 2 ? &squad(1, kind, 1)->m[0] : &g->m[1];
+        if (!pass) {
+            second->pos[1] = 2;
+            tick(squads);
+            position(first, 0, 0, 0);
+            position(second, 0, 2, 0);
+            continue;
+        }
+        second->pos[0] = 2;
+        player[2] = 50;
+        tick(squads);
+        position(first, 0, 0, 0);
+        position(second, 2, 0, 0);
+        player[2] = 49.9f;
+        tick(squads);
+        position(first, -1, 0, 0);
+        position(second, 2.5f, 0, 0);
+    }
 }
 
 static void no_separation(float x, float y, float z)
@@ -175,12 +202,14 @@ static void exclusions(void)
     Gang *retired = squad(2, 3, 1);
     retired->m[0].flags |= 0x20;
     retired->m[0].pos[0] = 2;
-    Gang *dog = squad(3, 2, 1);
-    dog->m[0].pos[0] = 3;
+    /* A Bomb trooper's update has no spacing step, and the port gives him
+       no body for the others to meet. */
+    Gang *bomber = squad(3, 5, 1);
+    bomber->m[0].pos[0] = 3;
     tick(4);
     position(&officer->m[0], 0, 0, 0);
     position(&retired->m[0], 2, 0, 0);
-    position(&dog->m[0], 3, 0, 0);
+    position(&bomber->m[0], 3, 0, 0);
 }
 
 static void registration(void)
@@ -227,7 +256,7 @@ static void registration(void)
     }
 }
 
-static int player_contact(void *context, const void *member, SourceActorContact *contact)
+static int player_contact(void *context, const void *group, const void *member, SourceActorContact *contact)
 {
     int *calls = context;
     assert(member == &groups[0].m[0]);
@@ -530,6 +559,760 @@ static void offscreen_spawn(void)
     }
 }
 
+/* Onishima (085ba0). Every number here is the fixture's own. */
+static const float chief_parameters[24] = {[0] = 500, [1] = 40, [2] = 120, [3] = 2, [4] = 3, [6] = .5f, [7] = .25f,
+    [8] = 60, [9] = 5, [10] = 8, [11] = 8, [12] = 1, [17] = .1f, [18] = 2, [21] = 4096};
+static GNode chief_nodes[2], chief_far_node;
+static GGraph chief_graph, chief_other;
+static Graphs chief_routes;
+static int chief_links[2] = {1, 0};
+static float chief_portals[2][3] = {{50, 0, 100}, {50, 0, 100}};
+static Gang *chief(int trig, const float *quad)
+{
+    reset();
+    chief_nodes[0] = (GNode){.min = {0, -10, 0}, .max = {100, 10, 100}, .pos = {50, 0, 50}, .nlinks = 1, .link0 = 0};
+    chief_nodes[1] = (GNode){.min = {0, -10, 100}, .max = {100, 10, 200}, .pos = {50, 0, 150}, .nlinks = 1, .link0 = 1};
+    chief_far_node = (GNode){.min = {900, -10, 900}, .max = {990, 10, 990}, .pos = {950, 0, 950}};
+    chief_graph = (GGraph){.n = 2, .nodes = chief_nodes};
+    chief_other = (GGraph){.n = 1, .nodes = &chief_far_node};
+    chief_routes = (Graphs){.nlinks = 2, .link = chief_links, .lpos = &chief_portals[0][0]};
+    const float wp[2][3] = {{50, 0, 50}, {50, 0, 150}};
+    Gang *g = groups;
+    gang_spawn_patrol(g, 17, wp, 2, 0, trig, quad);
+    g->par = chief_parameters; g->flags = 0; g->state = 2; g->combat = &combat;
+    return g;
+}
+static void chief_tick(Gang *g, const GGraph *graph, int off)
+{
+    gang_player_graph(g, graph);
+    gang_tick(g, &chief_routes, 0, player, 0, off, 0, NULL, NULL);
+}
+static void chief_rules(void)
+{
+    const float nowhere[8] = {0};
+    /* 08618c looks his place up in the graph the player was last on: while
+       that is another graph he has no node and waits where he stands. */
+    Gang *g = chief(4, nowhere);
+    memcpy(g->target, g->wp[1], 12);
+    player[0] = 950; player[2] = 950;
+    for (int i = 0; i < 8; i++) {
+        chief_tick(g, &chief_other, 0);
+        assert(g->state == 2 && g->speed == 0 && g->pos[0] == 50 && g->pos[2] == 50);
+    }
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 3 && g->node == 0);
+    /* 0875ec: on the ring a step is the whole speed along the ground,
+       whatever lean the last stride left him. */
+    for (int i = 0; i < 6; i++) chief_tick(g, &chief_graph, 0);
+    assert(g->state == 3 && g->speed == 2);
+    g->m[0].chief.pitch = -8192;
+    float from = g->pos[2];
+    chief_tick(g, &chief_graph, 0);
+    assert(fabsf(g->pos[0] - 50) < .001f && fabsf(g->pos[2] - from - 2) < .001f);
+
+    /* 06e40c reads the place published: the step of this update does not
+       bring the player into his sight until the next. */
+    const float sight[8] = {10};
+    g = chief(4, sight);
+    g->state = 4; memcpy(g->target, g->wp[1], 12);
+    player[0] = 50; player[2] = 62;
+    for (int i = 0; i < 3; i++) chief_tick(g, &chief_graph, 0);
+    assert(fabsf(g->pos[2] - 53) < .001f && g->state == 4 && !(g->flags & 0x100000));
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 5 && (g->flags & 0x100000));
+
+    /* 0866d8: the wind-up takes 54 updates. 0867d4 then marks the attack,
+       and gives up on a player who has left the graph or when the order is
+       no longer his; the order stays set until the recovery is over. */
+    g = chief(4, nowhere);
+    player[0] = 50; player[2] = 62;
+    g->state = 7; g->flags = 0x100002; g->target_player = 1;
+    for (int i = 0; i < 53; i++) chief_tick(g, &chief_graph, 0);
+    assert(g->state == 7);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 8 && g->m[0].gun.left == 6 && !(g->flags & 0x20000));
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 8 && (g->flags & 0x20000));
+    chief_tick(g, &chief_graph, 1);
+    assert(g->state == 9 && (g->flags & 2));
+    g->state = 8; g->flags &= ~2u;
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 9);
+}
+
+/* Taban (0f92b8). Every number here is the fixture's own: Onishima's two
+   nodes, a level floor, and a launch list of one spot. */
+static const float taban_parameters[24] = {[0] = 500, [1] = 4, [2] = 120, [3] = 2, [6] = .5f, [7] = .25f,
+    [8] = 10, [11] = 3, [12] = 1, [16] = 600, [17] = .125f, [18] = 2, [21] = 4096};
+static TerrainFixture taban_floor = {.has_floor = 1};
+static float taban_points[2][3];
+static GLaunchSpot taban_spot;
+static GLaunchList taban_list;
+static Gang *taban(float z, float player_z)
+{
+    const float nowhere[8] = {0}, place[3] = {50, 0, z};
+    Gang *g = chief(4, nowhere); /* the two nodes and their portals */
+    gang_spawn_taban(g, place, 0, &chief_graph, 0, NULL);
+    g->par = taban_parameters; g->combat = &combat;
+    g->state = 3; g->flags = 0; g->target_player = 1;
+    combat.police_terrain = terrain; combat.context = &taban_floor;
+    player[0] = 50; player[2] = player_z;
+    return g;
+}
+static void taban_rules(void)
+{
+    /* 0fa744 moves the place he has walked to; the sweep from three above
+       the feet to one below it finds the floor three quarters of the way
+       along, and that is the place shown. The step that stops him is never
+       swept: he is shown where the step before left him. 0f9f64 measures
+       its reach from there, so a player the step brought inside it is still
+       outside, and the whip is out for a single update. */
+    Gang *g = taban(20, 80);
+    for (int i = 0; i < 35; i++) { chief_tick(g, &chief_graph, 0); assert(g->state == 5 || (i == 0 && g->state == 3) || g->state == 5); }
+    assert(g->state == 5 && fabsf(g->pos[2] - 67.25f) < .001f);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 7 && g->speed == 0 && (g->flags & 2));
+    assert(fabsf(g->pos[2] - 68.75f) < .001f && fabsf(g->m[0].chief.want[2] - 70.75f) < .001f);
+    int waited = 0;
+    while (g->state == 7 && waited < 40) { chief_tick(g, &chief_graph, 0); waited++; assert(combat.report == 1); }
+    assert(g->state == 8 && fabsf(g->pos[2] - 68.75f) < .001f);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 9 && (g->flags & 0x20000));
+
+    /* 0faf64 / 0fa0f8: out of breath after parameter +0 updates on the move.
+       He walks on while he slows, and stands parameter +4 updates and one. */
+    g = taban(20, 80);
+    g->state = 5; g->speed = 2; g->cnt = 500;
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 10 && (g->flags & 0x10000) && g->saved == 5 && g->cnt == 0);
+    for (int i = 0; i < 4; i++) { chief_tick(g, &chief_graph, 0); assert(g->state == 10); }
+    assert(fabsf(g->pos[2] - 23.75f) < .001f);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 5 && !(g->flags & 0x10000));
+
+    /* 0fafb8: on a ring, inside a launch spot, he leaps for the spot's last
+       landing point. 0fa2bc: 20 above the higher end, so many updates up and
+       down as the fall law takes rounded up, the way across shared out over
+       them; 0fa4dc: down when a sweep finds the floor. */
+    taban_points[0][0] = 10; taban_points[0][1] = 0; taban_points[0][2] = 150;
+    taban_points[1][0] = 50; taban_points[1][1] = 0; taban_points[1][2] = 160;
+    taban_spot = (GLaunchSpot){.pos = {50, 0, 60}, .radius = 5, .ntargets = 2, .targets = &taban_points[0][0]};
+    taban_list = (GLaunchList){.n = 1, .spot = &taban_spot};
+    g = taban(20, 180);
+    combat.launch = &taban_list;
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 4);
+    int walked = 0;
+    while (g->state == 4 && walked < 80) { chief_tick(g, &chief_graph, 0); walked++; }
+    /* The update that finds the spot only chooses; the leap is set up on
+       the next, from the place shown then. */
+    assert(g->state == 13 && g->pos[2] > 55 && g->pos[2] < 58);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 14 && g->pos[2] > 55 && g->pos[2] < 58);
+    assert(g->m[0].chief.jump[0] == 50 && g->m[0].chief.jump[2] == 160);
+    float across = 160 - g->pos[2], pace = across / 36;
+    assert(fabsf(g->speed - pace) < .0001f && fabsf(g->m[0].chief.jump_vy - 2.125f) < .0001f);
+    assert(fabsf(g->m[0].chief.jump_dir[0]) < .0001f && fabsf(g->m[0].chief.jump_dir[2] - 1) < .0001f);
+    int air = 0; float top = 0;
+    while (g->state == 14 && air < 80) { chief_tick(g, &chief_graph, 0); air++; if (g->pos[1] > top) top = g->pos[1]; }
+    /* The first step was the launch's own; the floor is one update past the count. */
+    assert(g->state == 15 && air == 37 && fabsf(top - 21.375f) < .001f);
+    assert(g->pos[1] == 0 && g->vy == 0 && g->pos[2] > 160 && g->pos[2] < 160 + pace);
+    int landing = 0;
+    while (g->state == 15 && landing < 40) { chief_tick(g, &chief_graph, 0); landing++; }
+    assert(g->state == 3 || g->state == 5);
+
+    /* 1043bc: only a landing point straight behind the way his last leap
+       went is passed over. */
+    taban_points[1][2] = 120;
+    g = taban(56, 180);
+    combat.launch = &taban_list;
+    g->m[0].chief.jump_dir[2] = -1;
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 4 && g->pos[2] == 56);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 13 && g->m[0].chief.jump[0] == 10 && g->m[0].chief.jump[2] == 150);
+    taban_spot.ntargets = 1; taban_spot.targets = &taban_points[1][0];
+    g = taban(56, 180);
+    combat.launch = &taban_list;
+    g->m[0].chief.jump_dir[2] = -1;
+    chief_tick(g, &chief_graph, 0);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 4);
+    /* No list chosen (2c55a8 clear): he walks through the spot. */
+    g = taban(56, 180);
+    chief_tick(g, &chief_graph, 0);
+    chief_tick(g, &chief_graph, 0);
+    assert(g->state == 4);
+
+    /* The launch lists follow the links in a set's graph file. A tail that
+       does not add up is left out and the graphs still load. */
+    {
+        unsigned char file[160]; unsigned n = 0;
+        #define PUT32(v) do { unsigned value_ = (v); memcpy(file + n, &value_, 4); n += 4; } while (0)
+        #define PUTF(v) do { float value_ = (v); memcpy(file + n, &value_, 4); n += 4; } while (0)
+        memcpy(file, "GRA1", 4); n = 4; PUT32(6);
+        for (int a = 0; a < 6; a++) PUT32(0);
+        PUT32(0);
+        memcpy(file + n, "LNC1", 4); n += 4; PUT32(1);
+        PUT32(2);
+        PUTF(1); PUTF(2); PUTF(3); PUTF(4); PUT32(1); PUTF(5); PUTF(6); PUTF(7);
+        PUTF(8); PUTF(9); PUTF(10); PUTF(11); PUT32(2); PUTF(12); PUTF(13); PUTF(14); PUTF(15); PUTF(16); PUTF(17);
+        #undef PUT32
+        #undef PUTF
+        Graphs loaded; memset(&loaded, 0, sizeof loaded);
+        FILE *out = fopen("launch_graph.bin", "wb"); assert(out && fwrite(file, 1, n, out) == n && !fclose(out));
+        assert(graphs_load(&loaded, "launch_graph.bin") == 0);
+        const GLaunchList *list = graphs_launch(&loaded, 0);
+        assert(list && list->n == 2 && !graphs_launch(&loaded, 1) && !graphs_launch(&loaded, -1));
+        assert(list->spot[0].pos[2] == 3 && list->spot[0].radius == 4 && list->spot[0].ntargets == 1 && list->spot[0].targets[1] == 6);
+        assert(list->spot[1].pos[0] == 8 && list->spot[1].radius == 11 && list->spot[1].ntargets == 2 && list->spot[1].targets[5] == 17);
+        out = fopen("launch_graph.bin", "wb"); assert(out && fwrite(file, 1, n - 8, out) == n - 8 && !fclose(out));
+        assert(graphs_load(&loaded, "launch_graph.bin") == 0 && !graphs_launch(&loaded, 0));
+        graphs_free(&loaded);
+    }
+}
+
+/* Tanks (leader 0a3844, tank 0a1a44, parked tank 0a1f28). The routes, the
+   floors and the player's places are the fixture's own. */
+typedef struct { int has_floor, has_roof; float floor, roof; } TankGround;
+static void tank_ground(void *context, const float *a, const float *b, RivalTerrain *out)
+{
+    const TankGround *s = context;
+    memset(out, 0, sizeof *out);
+    float level;
+    if (s->has_roof && a[1] >= s->roof && b[1] <= s->roof) level = s->roof;
+    else if (s->has_floor && a[1] >= s->floor && b[1] <= s->floor) level = s->floor;
+    else return;
+    float k = a[1] == b[1] ? 0 : (a[1] - level) / (a[1] - b[1]);
+    out->hit = out->floor = 1;
+    for (int i = 0; i < 3; i++) out->point[i] = a[i] + (b[i] - a[i]) * k;
+    out->point[1] = out->height = level;
+}
+static const int tank_marks[4] = {0x10011, 1, 1, 1}; /* a control point that names one tank, then three route points */
+static Gang *tanks(const float (*route)[3], const float *stretch, TankGround *ground)
+{
+    static const float pace[4] = {1, 1, 1, 1}, nowhere[8] = {0};
+    reset();
+    Gang *g = groups;
+    gang_spawn_tank(g, route, pace, stretch, tank_marks, 4, 4, nowhere);
+    g->combat = &combat; combat.patcar_terrain = tank_ground; combat.context = ground;
+    return g;
+}
+static void tank_step(Gang *g) { gang_tick(g, &graphs, 0, player, 0, 1, 0, NULL, NULL); }
+/* Start it and drive until the update on which it decides at its first point. */
+static void tank_to_first_point(Gang *g)
+{
+    g->flags |= 0x1000;
+    int ticks = 0;
+    do tank_step(g); while (g->state != 2 && ++ticks < 400);
+    assert(g->state == 2);
+    tank_step(g);
+}
+static void tank_rules(void)
+{
+    const float square[4][3] = {{0, 0, 0}, {0, 0, 200}, {200, 0, 200}, {200, 0, 0}};
+    const float sides[4] = {0, 200, 200, 283};
+    TankGround ground = {.has_floor = 1, .has_roof = 1, .floor = -.5f, .roof = 20};
+    Gang *g = tanks(square, sides, &ground);
+    GangMember *m = g->m;
+    player[0] = 3000; player[2] = 3000;
+
+    /* It waits for its trigger; its tank waits for it. */
+    tank_step(g);
+    assert(g->state == 1 && (g->flags & 1) && g->pos[2] == 0 && (m->flags & 0x101) == 0x101);
+    g->flags |= 0x1000;
+    tank_step(g);
+    assert(g->state == 3 && !(g->flags & 0x101) && m->state == 2 && !(m->flags & 0x101));
+    /* The first sweep goes straight down: it lands on the floor half a
+       unit below its record's place before it moves, under a roof that a
+       search from far above would have found first. */
+    tank_step(g);
+    assert(g->pos[0] == 0 && g->pos[1] == -.5f && g->pos[2] == 0 && g->vy == -.5f);
+    /* It reaches four thirds of its speed ahead and stands where the sweep
+       from five above its place to two below that point meets the floor.
+       The drop it took is carried into the first reach. */
+    tank_step(g);
+    assert(fabsf(g->pos[2] - 4.f / 3 * 5 / 7.5f) < 1e-5f && g->pos[1] == -.5f && g->vy == 0);
+    float last = g->pos[2];
+    tank_step(g);
+    assert(fabsf(g->pos[2] - last - 4.f / 3 * 5 / 7) < 1e-5f);
+
+    /* The tank stays where it is while its point is inside the arrival
+       radius, and starts once the leader is farther ahead than that. */
+    int ticks = 0;
+    while (m->speed == 0 && ticks++ < 100) {
+        assert(m->pos[0] == 0 && m->pos[2] == 0);
+        tank_step(g);
+    }
+    assert(ticks < 100 && g->pos[2] - m->pos[2] >= 30 && g->pos[2] - m->pos[2] < 31);
+    /* It had come to idle while it stood; with speed it plays its start,
+       and then it rolls. */
+    assert(m->anim == 1 && m->frame == 0);
+    /* What it drove is shown an update later, and a little farther on:
+       by the same length whatever its speed. */
+    assert(m->pos[2] == 0 && m->tank.walk[2] > 0);
+    float drove = m->tank.walk[2], slow = m->speed;
+    tank_step(g);
+    float gain = m->pos[2] - drove;
+    assert(gain > 0 && gain < .1f && m->pos[1] == -.5f);
+    for (int i = 0; i < 12; i++) tank_step(g);
+    assert(m->speed > slow * 3);
+    drove = m->tank.walk[2];
+    tank_step(g);
+    assert(fabsf(m->pos[2] - drove - gain) < 1e-4f);
+    for (int i = 0; i < 30 && m->anim != 2; i++) tank_step(g);
+    assert(m->anim == 2 && m->speed != 0);
+
+    /* Inside the radius it brakes and goes on rolling while it does. */
+    for (ticks = 0; !(m->flags & 0x40) && ticks < 200; ticks++) tank_step(g);
+    assert((m->flags & 0x40) && m->speed > 0);
+    drove = m->tank.walk[2];
+    float pace = m->speed;
+    tank_step(g);
+    assert(m->speed < pace && m->speed > 0 && fabsf(m->tank.walk[2] - drove - gain - m->speed) < 1e-4f);
+
+    /* It climbs a step lower than its reach, keeps its height where there
+       is no floor at any depth, and falls to a floor far below. */
+    ground.floor = 2.5f;
+    for (int i = 0; i < 3; i++) tank_step(g);
+    assert(m->pos[1] == 2.5f);
+    ground.has_floor = 0;
+    for (int i = 0; i < 3; i++) tank_step(g);
+    assert(m->pos[1] == 2.5f);
+    ground.has_floor = 1; ground.floor = -100;
+    for (int i = 0; i < 4; i++) tank_step(g);
+    assert(m->pos[1] < 2.5f && m->pos[1] > -100);
+
+    /* Told to leave it drives on until the camera's cone has missed every
+       tank, and then the group goes. */
+    ground.floor = -.5f;
+    g = tanks(square, sides, &ground);
+    m = g->m;
+    g->flags |= 0x1000;
+    for (int i = 0; i < 60; i++) tank_step(g);
+    g->flags |= 0x10;
+    last = g->pos[2];
+    for (int i = 0; i < 40; i++) { tank_step(g); assert(g->active && g->state == 7 && !(g->flags & 0x20)); }
+    assert(g->pos[2] > last + 30);
+    m->flags |= 0x10000;
+    tank_step(g);
+    assert(g->flags & 0x20);
+    tank_step(g);
+    assert(!g->active);
+    /* One that still waits for its trigger goes at once. */
+    g = tanks(square, sides, &ground);
+    g->flags |= 0x10;
+    for (int i = 0; i < 3; i++) tank_step(g);
+    assert(!g->active);
+
+    /* The route point nearest the player is measured in space. Here the
+       point ahead is the nearest that way, though another lies right
+       beside the player on the map: the leader waits, and looks again
+       every thirty updates. */
+    const float tall[4][3] = {{0, 0, 0}, {0, 0, 200}, {2000, 3000, 200}, {2000, 0, -3000}};
+    const float far_sides[4] = {0, 2000, 4000, 3600};
+    g = tanks(tall, far_sides, &ground);
+    player[0] = 1990; player[1] = 0; player[2] = 190;
+    tank_to_first_point(g);
+    assert(g->state == 4 && g->wpi == 1);
+    last = g->pos[2];
+    for (int i = 0; i < 31; i++) tank_step(g);
+    assert(g->state == 2 && g->pos[2] == last);
+    tank_step(g);
+    assert(g->state == 4);
+    /* With the player up at the far point it goes on, turning as it
+       drives, by the same angle each update. */
+    player[0] = 2000; player[1] = 3000; player[2] = 200;
+    for (int i = 0; i < 32; i++) tank_step(g);
+    assert(g->state == 3 && g->wpi == 2 && g->tank.yaw == 0);
+    tank_step(g);
+    int turn = g->tank.yaw;
+    assert(turn > 0 && turn < 0x2000);
+    tank_step(g);
+    assert(g->tank.yaw == 2 * turn);
+
+    /* Whether it stops to turn its tanks round is read off the heading it
+       has, not off the turn to come (the original compares the heading
+       with a field it never writes). Facing the far side of the compass
+       it stops, with the next point straight ahead... */
+    const float south[4][3] = {{0, 0, 0}, {0, 0, -200}, {0, 0, -2000}, {1500, 0, -1000}};
+    const float south_sides[4] = {0, 1800, 1800, 1700};
+    g = tanks(south, south_sides, &ground);
+    m = g->m;
+    player[0] = 0; player[1] = 0; player[2] = -2000;
+    tank_to_first_point(g);
+    assert(g->state == 5 && g->wpi == 2);
+    tank_step(g);
+    assert(g->speed == 0 && (m->flags & 0x20000));
+    for (ticks = 0; g->state == 5 && ticks < 300; ticks++) { assert(g->speed == 0); tank_step(g); }
+    assert(g->state == 3 && !(m->flags & 0x20000));
+    last = g->pos[2];
+    for (int i = 0; i < 20; i++) tank_step(g);
+    assert(g->pos[2] < last);
+    /* ...and facing the near side it drives on, with the next point
+       right behind it. */
+    const float back[4][3] = {{0, 0, 0}, {0, 0, 200}, {0, 0, -2000}, {1500, 0, -1000}};
+    const float back_sides[4] = {0, 2200, 1800, 1900};
+    g = tanks(back, back_sides, &ground);
+    player[0] = 0; player[1] = 0; player[2] = -2000;
+    tank_to_first_point(g);
+    assert(g->state == 3 && g->wpi == 2 && g->tank.yaw == 0);
+    tank_step(g);
+    assert(abs(g->tank.yaw) == turn);
+
+    /* A waiting leader is not started in the camera's sight inside eight
+       hundred units, whatever its trigger says. */
+    const float ahead[4][3] = {{0, 0, -700}, {0, 0, -900}, {200, 0, -900}, {200, 0, -700}};
+    g = tanks(ahead, sides, &ground);
+    player[0] = 3000; player[1] = 0; player[2] = 3000;
+    combat.spawn_view[0] = combat.spawn_view[5] = combat.spawn_view[10] = 1;
+    combat.spawn_fov = 0x3555;
+    g->flags |= 0x1000;
+    for (int i = 0; i < 3; i++) tank_step(g);
+    assert(g->state == 1 && (g->flags & 0x100));
+    combat.spawn_view[10] = -1; /* the camera turned away */
+    tank_step(g);
+    assert(g->state == 3 && !(g->flags & 0x101));
+
+    /* A parked tank's state sees the end of its firing clip on the update
+       after the clip's last. */
+    EnemyTank parked = {.state = 4};
+    unsigned orders = 0x142;
+    int yaw = 0, clip = 7;
+    float frame = 30;
+    assert(!enemy_tank_tick(&parked, &orders, 1, 300, 0, &yaw, &clip, &frame));
+    assert(parked.state == 4 && clip == 0 && (orders & 2));
+    assert(!enemy_tank_tick(&parked, &orders, 1, 300, 0, &yaw, &clip, &frame));
+    assert(parked.state == 3 && !(orders & 2));
+}
+
+/* Jetpack squads: a loop of six route points; the first names two members.
+   Each leg's length stands beside the point it leaves. */
+static const float rocket_route[6][3] = {{0, 50, 0}, {0, 50, 100}, {0, 50, 200}, {0, 50, 300}, {100, 50, 300}, {100, 50, 0}};
+static const float rocket_legs[6] = {100, 100, 100, 100, 300, 100};
+static Gang *rockets(int index, int kind, const float *seen_from)
+{
+    static const float pace[6] = {2, 2, 2, 2, 2, 2}, nowhere[8] = {0};
+    static const int marks[6] = {0x20001, 1, 1, 1, 1, 1};
+    Gang *g = &groups[index];
+    gang_spawn_rocket(g, kind, rocket_route, pace, rocket_legs, marks, 6, 4, nowhere, seen_from);
+    g->combat = &combat;
+    return g;
+}
+static void rocket_step(Gang *g) { gang_tick(g, &graphs, 0, player, 0, 1, 0, NULL, NULL); }
+static int rocket_rays;
+static int rocket_wall(void *context, const float *from, const float *to, unsigned mask, float *hit)
+{
+    (void)context; (void)to; (void)mask;
+    ++rocket_rays;
+    memcpy(hit, from, 12);
+    return 1;
+}
+static void rocket_rules(void)
+{
+    const float by_the_last[3] = {100, 50, 10}, by_the_second[3] = {0, 50, 110}, far_off[3] = {900, 50, 0};
+    reset();
+    /* 097230: the first leg goes the shorter way round to the route point
+       nearest to where the player stands when the squad is made. */
+    Gang *g = rockets(0, 8, by_the_last);
+    assert(g->nmem == 2 && g->burst_left == -1 && g->wpi == 5);
+    g = rockets(0, 8, by_the_second);
+    assert(g->burst_left == 1 && g->wpi == 1);
+
+    /* 0970b4: a squad told to leave that the camera does not see goes at once. */
+    memcpy(player, far_off, 12);
+    for (int i = 0; i < g->nmem; i++) g->m[i].flags |= 0x200000;
+    g->flags |= 0x10;
+    rocket_step(g);
+    assert((g->flags & 0x20) && (g->m[0].flags & 0x20) && (g->m[1].flags & 0x20));
+    rocket_step(g);
+    assert(!g->active);
+
+    /* One in sight stops where it is, without the braking run its request
+       asks for; its members hear of it on the 61st update, and then it
+       rises until none of them is in sight. */
+    g = rockets(0, 8, by_the_second);
+    g->flags |= 0x1000;
+    for (int i = 0; i < 20; i++) rocket_step(g);
+    assert(g->state == 2 && g->pos[2] > 10 && g->speed == 2);
+    float held[3];
+    memcpy(held, g->pos, 12);
+    g->flags |= 0x10;
+    for (int i = 0; i < 61; i++) {
+        rocket_step(g);
+        assert(!memcmp(held, g->pos, 12));
+        assert(!(g->m[0].flags & 0x10) == (i < 60) && !(g->m[1].flags & 0x10) == (i < 60));
+    }
+    rocket_step(g);
+    assert(g->pos[0] == held[0] && g->pos[2] == held[2] && fabsf(g->pos[1] - held[1] - 6.4815f) < .001f);
+    rocket_step(g);
+    assert(fabsf(g->pos[1] - held[1] - 12.963f) < .001f && g->active && !(g->flags & 0x20));
+    for (int i = 0; i < g->nmem; i++) g->m[i].flags |= 0x200000;
+    rocket_step(g);
+    assert(g->flags & 0x20);
+    rocket_step(g);
+    assert(!g->active);
+
+    /* 098a08: by the player it weighs its heading against the player's
+       velocity; a player who stands still counts as going its way. */
+    static const struct { float z, vz; int state; } choice[] = {
+        {100, 0, 8}, {100, 1, 8}, {100, -1, 5}, {-100, 0, 6}, {-100, 1, 6}, {-100, -1, 7}};
+    for (unsigned i = 0; i < sizeof choice / sizeof *choice; i++) {
+        g = rockets(0, 8, by_the_second);
+        g->flags = 0;
+        g->state = 3;
+        player[0] = 0; player[1] = 50; player[2] = choice[i].z;
+        combat.velocity[2] = choice[i].vz;
+        rocket_step(g);
+        assert(g->state == choice[i].state);
+    }
+    combat.velocity[2] = 0;
+
+    /* 0742a0: one squad of a type attacks at a time. A squad that finds
+       another of its type at it gives its turn up. */
+    memcpy(player, far_off, 12);
+    Gang *first = rockets(0, 8, far_off), *second = rockets(1, 8, far_off);
+    first->flags |= 2; first->fire_state = 3;
+    second->flags |= 2; second->fire_state = 1; second->fire_clock = 30;
+    tick(2);
+    assert((first->flags & 2) && !(second->flags & 2) && second->fire_state == 1);
+    /* A squad of another type is no rival. */
+    first = rockets(0, 24, far_off);
+    first->flags |= 2; first->fire_state = 3;
+    second->flags |= 2; second->fire_clock = 30;
+    tick(2);
+    assert((second->flags & 2) && second->fire_state == 2);
+
+    /* 09a660: a landing member casts no ray of its own; it comes down onto
+       the place it is sent to. */
+    reset();
+    memcpy(player, far_off, 12);
+    g = rockets(0, 24, far_off);
+    rocket_rays = 0;
+    gang_heli_probe = rocket_wall;
+    rocket_step(g);
+    GangMember *m = g->m;
+    float spot[3];
+    memcpy(spot, m->pos, 12);
+    m->state = 9; m->anim = 4; m->frame = 0;
+    m->pos[1] += 5; m->solo.pending[1] = spot[1] + 2;
+    rocket_step(g);
+    rocket_step(g);
+    gang_heli_probe = NULL;
+    assert(m->state == 9 && m->pos[1] == spot[1] && rocket_rays == 0);
+    reset();
+}
+
+/* A helicopter on four route points, 400 apart at the nearest. */
+static Gang *helicopter(void)
+{
+    static const float route[4][3] = {{0, 100, 0}, {0, 100, 400}, {400, 100, 400}, {400, 100, 0}};
+    static const float pace[4] = {3, 3, 3, 3}, legs[4] = {400, 400, 400, 400}, nowhere[8] = {0};
+    static const int marks[4] = {0x10010, 1, 1, 1};
+    Gang *g = &groups[0];
+    reset();
+    gang_spawn_heli(g, 15, route, pace, legs, marks, 4, 4, nowhere);
+    g->combat = &combat;
+    return g;
+}
+static void heli_step(Gang *g) { gang_tick(g, &graphs, 0, player, 0, 1, 0, NULL, NULL); }
+static int gun_reports;
+static unsigned gun_shot(void *context, const float *from, const float *to, int kind, int mode)
+{ (void)context; (void)from; (void)to; (void)kind; (void)mode; return 0; }
+static int gun_mount(void *context, const void *group, int index, float *place)
+{ (void)context; (void)index; memcpy(place, ((const Gang *)group)->pos, 12); return 1; }
+static void gun_report(void *context, int sound, const float *place)
+{ (void)context; (void)place; if (sound == 0xf0000) gun_reports++; }
+static void heli_rules(void)
+{
+    /* The clip that begins a strafing run has 30 frames. The clip after it
+       is asked for on the update after the last frame was shown, and the
+       run's second state begins one update later still. */
+    Gang *g = helicopter();
+    g->flags = 0x100000; g->state = 8; g->unit_state = 1; g->m[0].frame = 0;
+    for (int update = 1; update <= 29; update++) heli_step(g);
+    assert(g->state == 8 && g->unit_state == 1 && g->m[0].frame == 29);
+    heli_step(g);
+    assert(g->state == 8 && g->unit_state == 2);
+    heli_step(g);
+    assert(g->state == 9);
+
+    /* Once the run's mark is gone the nose is level at once and the
+       helicopter leaves the ground: it rises by its speed on each of the 22
+       updates the closing clip (21 frames) and the hand-over take, on top
+       of the heading it had over the ground. */
+    g = helicopter();
+    g->flags = 0; g->state = 9; g->unit_state = 2; g->speed = 3; g->heli_angles[0] = 700;
+    heli_step(g);
+    assert(g->state == 10 && g->unit_state == 3 && g->heli_angles[0] == 0 && g->dir[1] == 1);
+    float height = g->pos[1], along = g->pos[2], ahead = g->dir[2];
+    assert(ahead > .99f);
+    for (int update = 1; update <= 21; update++) {
+        heli_step(g);
+        assert(g->state == 10 && g->heli_angles[0] == 0);
+        assert(fabsf(g->pos[1] - (height + 3 * update)) < .001f);
+    }
+    assert(g->unit_state == 0);
+    heli_step(g);
+    assert(g->state == 2 && fabsf(g->pos[1] - (height + 66)) < .001f);
+    assert(fabsf(g->pos[2] - (along + 66 * ahead)) < .01f);
+
+    /* While no other clip plays: level in a hover, the forward clip from
+       2.3148 a tick up, and a share of it by the speed in between. */
+    g->speed = 0; assert(gang_heli_cruise(g) == 0);
+    g->speed = 1.157407405f; assert(fabsf(gang_heli_cruise(g) - .5f) < .0001f);
+    g->speed = 2.31481481f; assert(gang_heli_cruise(g) == 1);
+    g->speed = 3.7f; assert(gang_heli_cruise(g) == 1);
+
+    /* The gun. The update that finds the player in reach and ahead only
+       raises the gun's bit; the report and the burst begin on the update
+       after it. */
+    g = helicopter();
+    combat.shot = gun_shot; combat.anchor = gun_mount; combat.sound = gun_report;
+    gun_reports = 0;
+    g->state = 13; g->flags = 0x2040000; g->speed = 0;
+    player[0] = 0; player[1] = 60; player[2] = 50;
+    heli_step(g);
+    assert((g->flags & 0x400000) && g->fire_state == 0 && gun_reports == 0);
+    heli_step(g);
+    assert((g->flags & 0x400000) && g->fire_state == 1 && gun_reports == 1);
+    /* Out of reach it is not raised at all. */
+    g = helicopter();
+    combat.shot = gun_shot; combat.anchor = gun_mount; combat.sound = gun_report;
+    g->state = 13; g->flags = 0x2040000; g->speed = 0;
+    player[0] = 0; player[1] = 60; player[2] = 150;
+    heli_step(g); heli_step(g);
+    assert(!(g->flags & 0x400000) && gun_reports == 1);
+    reset();
+}
+
+/* An update with the player on the graph. */
+static void tick_on(int count)
+{
+    gang_crowd_begin(&combat, groups, count, player);
+    for (int i = 0; i < count; i++) {
+        Gang *g = &groups[i];
+        g->combat = &combat;
+        gang_player_graph(g, NULL);
+        gang_tick(g, &graphs, 0, player, 0, 0, 0, NULL, NULL);
+    }
+}
+
+static void one_attacker_per_type(void)
+{
+    /* 073454: the squads of one type attack one at a time. A squad whose
+       leader asked for the attack while another of its type holds the order
+       gives its own up, and goes on doing so until the other is done.
+       Squads of another type and retired squads do not count. */
+    reset();
+    Gang *first = squad(0, 0, 1), *second = squad(1, 0, 1), *agents = squad(2, 3, 1);
+    /* The first squad's member lies on the ground with the order in hand. */
+    first->flags = 2 | 8; first->fire_state = 3; first->fire_delay = 1;
+    first->m[0].flags = 2; first->m[0].state = 6;
+    second->flags = 2; second->fire_state = 1; second->state = 7;
+    agents->flags = 2; agents->fire_state = 1;
+    tick_on(3);
+    assert((first->flags & 2) && first->fire_state == 3);
+    assert(!(second->flags & 2) && second->fire_state == 1 && second->state == 7);
+    assert((agents->flags & 2) && agents->fire_state == 2);
+    /* 071bc8 and 071d00: its leader gives the chase up and comes round. */
+    tick_on(3);
+    assert(second->state == 8);
+    tick_on(3);
+    assert(second->state == 3);
+    for (int i = 0; i < 5; i++) {
+        second->flags |= 2;
+        tick_on(3);
+        assert((first->flags & 2) && !(second->flags & 2) && second->fire_state == 1);
+    }
+    /* The first squad is done: the next request stands. */
+    first->flags = 0; first->fire_state = 0; first->m[0].flags = 0; first->m[0].state = 3;
+    second->flags |= 2;
+    tick_on(3);
+    assert((second->flags & 2) && second->fire_state == 2);
+
+    /* Two requests in one update: the squad that is updated first gives way. */
+    reset();
+    first = squad(0, 3, 1); second = squad(1, 3, 1);
+    first->flags = second->flags = 2;
+    first->fire_state = second->fire_state = 1;
+    tick_on(2);
+    assert(!(first->flags & 2) && first->fire_state == 1);
+    assert((second->flags & 2) && second->fire_state == 2);
+
+    /* A squad that is gone holds nobody up. */
+    reset();
+    first = squad(0, 3, 1); second = squad(1, 3, 1);
+    first->flags = second->flags = 2;
+    first->fire_state = 3; first->active = 0;
+    second->fire_state = 1;
+    tick_on(2);
+    assert((second->flags & 2) && second->fire_state == 2);
+}
+
+static void follower_release(void)
+{
+    /* 073646: when the attack clock has sent the squad's last member, the
+       squad that followed it is let go and makes for the player by itself. */
+    reset();
+    Gang *front = squad(0, 0, 2), *behind = squad(1, 0, 1);
+    front->formation_next = behind; behind->formation_lead = front;
+    front->flags = 2; front->fire_state = 2; front->fire_delay = 1;
+    front->m[0].flags = front->m[1].flags = 0x40;
+    tick_on(2);
+    assert((front->m[0].flags & 2) && !(front->m[1].flags & 2) && front->fire_state == 2);
+    assert(front->formation_next == behind && behind->formation_lead == front && !behind->target_player);
+    int ticks = 0;
+    while (!(front->m[1].flags & 2) && ticks < 400) {
+        assert(front->fire_state == 2 && front->formation_next == behind && behind->formation_lead == front);
+        tick_on(2);
+        ticks++;
+    }
+    assert(ticks > 1 && ticks < 400);   /* the members go one after another */
+    assert(front->fire_state == 3 && (front->flags & 8) && front->speed == 0);
+    assert(!front->formation_next && !behind->formation_lead && behind->target_player);
+}
+
+static void order_body(void)
+{
+    /* 074a9c: with the order in hand a member registers his second body,
+       which the spacing step passes over: he pushes nobody and nobody
+       pushes him. A dog has the one body whatever it does. */
+    case_kinds[0] = case_kinds[1] = 0;
+    reset();
+    Gang *a = squad(0, 0, 1), *b = squad(1, 0, 1);
+    a->m[0].state = 6; a->m[0].flags = 2;
+    b->m[0].pos[0] = 2;
+    tick(2);
+    position(&a->m[0], 0, 0, 0);
+    position(&b->m[0], 2, 0, 0);
+    /* The same pair once the order is over. */
+    reset();
+    a = squad(0, 0, 1); b = squad(1, 0, 1);
+    a->m[0].state = 6;
+    b->m[0].pos[0] = 2;
+    tick(2);
+    position(&a->m[0], -1, 0, 0);
+    position(&b->m[0], 2.5f, 0, 0);
+    /* Two members of one squad. */
+    reset();
+    a = squad(0, 0, 2);
+    a->m[0].state = 6; a->m[0].flags = 2;
+    a->m[1].pos[0] = 2;
+    tick(1);
+    position(&a->m[0], 0, 0, 0);
+    position(&a->m[1], 2, 0, 0);
+    case_kinds[0] = 2;
+    reset();
+    a = squad(0, 2, 1); b = squad(1, 0, 1);
+    a->m[0].state = 8; a->m[0].flags = 2;
+    b->m[0].pos[0] = 2;
+    tick(2);
+    position(&a->m[0], -1, 0, 0);
+    position(&b->m[0], 2.5f, 0, 0);
+}
+
 int main(void)
 {
     single_squad();
@@ -537,8 +1320,12 @@ int main(void)
     separated_pair(3, 3);
     separated_pair(0, 3);
     separated_pair(3, 0);
+    separated_pair(0, 2);
+    separated_pair(2, 4);
+    separated_pair(9, 3);
     own_squad_first();
-    dog_squad_vertical_spacing();
+    {const int kinds[] = {0, 2, 3, 4, 6, 9, 25};
+     for (unsigned k = 0; k < sizeof kinds / sizeof *kinds; k++) family_spacing(kinds[k]);}
     reused_squad_slot();
     approaching_squad();
     no_separation(0, 0, 0);
@@ -557,5 +1344,13 @@ int main(void)
     trooper_orders_pass_on();
     trooper_landing();
     offscreen_spawn();
+    chief_rules();
+    taban_rules();
+    tank_rules();
+    rocket_rules();
+    heli_rules();
+    one_attacker_per_type();
+    follower_release();
+    order_body();
     return 0;
 }

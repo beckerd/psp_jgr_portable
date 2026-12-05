@@ -2364,8 +2364,8 @@
     },
     "foot_riot.jgc": {
       "specs": [
-        "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca08700:8ca19714,8ca16078,8ca162e8,8ca16cc0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2",
-        "RiotPoliceLow:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca0a924:8ca19714,8ca16078,8ca162e8,8ca16cc0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2"
+        "RiotPolice:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca08700:8ca19714,8ca16078,8ca16cc0,8ca176b0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2",
+        "RiotPoliceLow:afs/ENEMY/003_kidoutaidat.bin:afs/ENEMY/002_kidoutaitxr.bin:0,0,0,0:rawat:8ca00000:8ca0a924:8ca19714,8ca16078,8ca16cc0,8ca176b0:texbinding=1,8c010000,0,8c1b78a4,8ca00000,2"
       ],
       "options": {
         "texmax": 256,

@@ -88,10 +88,12 @@ static int onishima_follow(Gang *g)
     float point[3];route_point(g,point);
     float delta[3]={point[0]-g->pos[0],0,point[2]-g->pos[2]};
     float distance2=delta[0]*delta[0]+delta[2]*delta[2];
-    int pitch=g->m[0].chief.pitch,yaw=onishima_turn(g,delta,&pitch,onishima_yaw(g));
-    float flat=heli_cos(pitch);
+    /* 0875ec levels the copy of his angles before it turns them: on the
+       ring the step is the whole speed along the ground, whatever lean the
+       last stride left him (the straight approach, 08771c, keeps the lean). */
+    int pitch=0,yaw=onishima_turn(g,delta,&pitch,onishima_yaw(g));
     if(graph_node_at(g->graph,g->pos)>=0)memcpy(g->lastnode,g->pos,12);
-    g->pos[0]+=heli_sin(yaw)*flat*g->speed;g->pos[1]+=g->vy;g->pos[2]+=heli_cos(yaw)*flat*g->speed;
+    g->pos[0]+=heli_sin(yaw)*g->speed;g->pos[1]+=g->vy;g->pos[2]+=heli_cos(yaw)*g->speed;
     if(distance2>g->speed*g->speed)return 1;
     if(g->pathi>=g->npath) { /* the last centre: the ring ends */
         g->node=g->route_node;g->npath=g->pathi=0;g->speed=0;return 1;

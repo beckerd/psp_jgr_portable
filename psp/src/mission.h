@@ -18,7 +18,7 @@ typedef struct {
     int fail_code;                                   /* 0x13 flag fail, 0x14 caught (player +0xa8) */
     int tag_prev[6], tag_cur[6], tot_prev, tot_cur;  /* 0x8c2c524c / 0x8c2c5230 / 0x8c2c5248 / 0x8c2c522c */
     int time_prev, time_cur, score;                  /* 0x8c2c5270 / 0x8c2c526c: score thresholds (0x8c1793f0 is the score, fed by the shell) */
-    int next_rec, next_set, flag_2faee8, rival_cur;  /* ev 0x14/0x15: loader task 0x1c +0x90/+0x94 = next chain record / set index (-1 = mission done, -2 = unset); ev 0x2c/0x2d, ev 0x26 */
+    int next_rec, next_set, flag_2faee8, rival_cur, launch_chosen;  /* ev 0x14/0x15: loader task 0x1c +0x90/+0x94 = next chain record / set index (-1 = mission done, -2 = unset); ev 0x2c/0x2d, ev 0x26 */
     int retry_rec, retry_set;                        /* ev 0x22/0x23: loader +0x98/+0x9c = record / set reloaded by FUN_8c0ca1dc after a failed phase (retry) */
     int seq;                                         /* FUN_8c059748 round-robin counter (mod 9) */
     int scene_request, scene_preload;                /* 04eab8 PLAY and 04ece4 PRELOAD are distinct */

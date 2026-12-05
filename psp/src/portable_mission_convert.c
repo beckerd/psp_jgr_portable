@@ -247,7 +247,12 @@ static unsigned graph_pass(Reader *r,int links_only)
             unsigned n=0;while(n<count && ok(r,nodes+n*44+43))n++;
             if(!links_only) {
                 put(r,n);put(r,ok(r,xf) && xf);
-                if(ok(r,xf) && xf)copy(r,xf,48);else for(unsigned k=0;k<12;k++)put(r,k==0 || k==5 || k==10 ? 0x3f800000u:0);
+                /* The source matrix is four rows of four numbers, the fourth
+                   row the graph's offset. The file keeps three rows; the
+                   fourth number of each, zero in the source, carries that
+                   axis of the offset. */
+                if(ok(r,xf) && xf)for(unsigned k=0;k<3;k++){copy(r,xf+k*16,12);put(r,word(r,xf+48+k*4));}
+                else for(unsigned k=0;k<12;k++)put(r,k==0 || k==5 || k==10 ? 0x3f800000u:0);
             }
             for(unsigned k=0;k<n && !r->error;k++) {
                 uint32_t node=nodes+k*44,lp=word(r,node+40);int countlinks=(int32_t)word(r,node+36);
@@ -262,8 +267,40 @@ static unsigned graph_pass(Reader *r,int links_only)
     }
     return total;
 }
+/* The set's launch lists (header +0x20; the mission script's event 0x26
+   picks one by its index). A spot is 24 bytes there: a place, a radius, a
+   count and the points a leap from the spot may land on; a count of zero
+   ends a list. Only Bantam Street's first set has any. The older "JMSb"
+   banks keep something else at +0x20, so a table whose lists do not add up
+   is left out, as a set without lists is: neither gets a tail. */
+static unsigned launch_spots(Reader *r,uint32_t spot,int write)
+{
+    unsigned spots=0;
+    while(spots<256 && span(r,spot,24) && word(r,spot+16) && !r->error) {
+        uint32_t count=word(r,spot+16),points=word(r,spot+20);
+        if(count>16 || !span(r,points,count*12))return ~0u;
+        if(write){copy(r,spot,16);put(r,count);copy(r,points,count*12);}
+        spot+=24;spots++;
+    }
+    return spots;
+}
+static void launch(Reader *r)
+{
+    uint32_t table=word(r,r->base+0x20);unsigned lists=0;
+    if(word(r,r->base)!=0x63534d4au || !ok(r,table))return; /* "JMSc" */
+    while(lists<16 && ok(r,table+lists*4) && ok(r,word(r,table+lists*4))) {
+        if(launch_spots(r,word(r,table+lists*4),0)==~0u)return;
+        lists++;
+    }
+    if(!lists)return;
+    header(r,"LNC1",lists);
+    for(unsigned k=0;k<lists && !r->error;k++) {
+        uint32_t list=word(r,table+k*4);
+        put(r,launch_spots(r,list,0));launch_spots(r,list,1);
+    }
+}
 static void graph(Reader *r)
-{header(r,"GRA1",6);unsigned links=graph_pass(r,0);put(r,links);if(graph_pass(r,1)!=links)r->error=1;}
+{header(r,"GRA1",6);unsigned links=graph_pass(r,0);put(r,links);if(graph_pass(r,1)!=links)r->error=1;launch(r);}
 static void ctrl(Reader *r)
 {
     uint32_t sets[8];unsigned sets_count=chain(r,sets);header(r,"CTL2",sets_count);

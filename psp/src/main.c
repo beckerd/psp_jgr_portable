@@ -512,8 +512,11 @@ static void gang_select_member(GangMemberView *item,Chars *chars,Chars waiting[3
                                const GangMember *member,int model,const float view[16],const NpcVisibility *lens)
 {
     gang_member_matrix(g,member,item->root);
-    item->alpha=gang_view_alpha(g,item->root,view,lens,&item->mode);
     item->model=model;
+    /* 0a1a44 leaves before its drawing while flag 0x100 stands: a tank that
+       waits for its trigger is not there to be seen. */
+    if(g->mode==8 && (member->flags&0x120)){item->alpha=0.f;item->mode=0;return;}
+    item->alpha=gang_view_alpha(g,item->root,view,lens,&item->mode);
     if(item->alpha>0.f)item->bank=gang_render_model(chars,waiting,g,item->mode,&item->model);
 }
 static void prepare_gang_poses(GangRenderView *selection,Chars *chars,Chars waiting[3],Gang *gangs,int count,const float view[16],const NpcVisibility *lens)
@@ -536,6 +539,23 @@ static void prepare_gang_poses(GangRenderView *selection,Chars *chars,Chars wait
                 item=selection->saved+used;selection->slot[i][j]=++used;
             }
             gang_select_member(item,chars,waiting,g,m,ch,view,lens);
+            if(g->mode==8 && !(m->flags&0x120)) {
+                /* 0a1ca0: a tank whose sphere the camera's cone misses, or
+                   one deeper than the test reaches, is marked; a leader told
+                   to leave waits for that mark on every tank of its group
+                   (0a3844). */
+                GangViewGate gate=gang_view_gate(g);float depth;
+                if(npc_sphere_depth(lens,view,item->root,gate.centre,gate.radius,&depth) && !(depth>TANK_VIEW_FAR))m->flags&=~0x10000;
+                else m->flags|=0x10000;
+            }
+            if(g->mode==7) {
+                /* 099ed4: a jetpack trooper that fails its own view test
+                   (06dd7c: outside the camera's cone, or deeper than the
+                   far limit) is marked, and one that passes is not; a
+                   leader told to leave waits for the mark on every member
+                   of its squad (0970b4). */
+                if(item->mode)m->flags&=~0x200000;else m->flags|=0x200000;
+            }
             if(!(item->alpha>0.f))continue;
             Chars *bank=item->bank;int draw_model=item->model;
             const JgcChar *model=bank->chars+draw_model;
@@ -989,7 +1009,9 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
     if (g->mode == 3 && g->kind == 14) return benz_motion(g->unit_state,binding_benz);   /* state table 0x8c1c9a50; semantic table 0x8c1b6408 */
     if (g->mode == 4) { /* Four-object helicopter roots use their own table. */
         const signed char *motion=g->kind==13 ? binding_heri:binding_bheri;
-        int state=g->unit_state>=1 && g->unit_state<=3 ? g->unit_state+1:0;
+        /* The seventh clip is the level one of 0a50d4;
+           gang_heli_idle_motions asks for it with a state below zero. */
+        int state=g->unit_state>=1 && g->unit_state<=3 ? g->unit_state+1:g->unit_state<0 ? 6:0;
         return motion[state];
     }
     if (g->mode == 5) {   /* Sniper semantic table 0x8c1b60a0 -> raw local motions */
@@ -1931,6 +1953,16 @@ static unsigned rival_mission_rows(const Level *L,int kind,unsigned skin)
 /* 081454, 084664 and 0aad60 hold a state's clip at its last frame. The
    route code keeps those clocks, so hand it the lengths from the resident
    model: sixteen states for the cars, seventeen for the Bike. */
+/* The helicopter's clips while no other plays (0a50d4): the level one and
+   the nose-down one of forward flight. gang_motion keeps the clip tables and
+   is asked by the state, as patcar_clips_bind asks it. */
+static void gang_heli_idle_motions(Gang *g,int model,int *level,int *forward)
+{
+    int state=g->unit_state;
+    g->unit_state=-1;*level=gang_motion(g,NULL,model);
+    g->unit_state=0;*forward=gang_motion(g,NULL,model);
+    g->unit_state=state;
+}
 static void patcar_clips_bind(Gang *g)
 {
     unsigned short frames[17]={0};int model=gang_model(g->kind),state=g->unit_state;
@@ -2008,7 +2040,8 @@ static int gangs_spawn_record(Level *L, int rec)
             if (typ == 8 || typ == 24) {
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float wp[GANG_MAX_WAYPOINTS][3], speed[GANG_MAX_WAYPOINTS], route_attr[GANG_MAX_WAYPOINTS]; int flags[GANG_MAX_WAYPOINTS]; int nwp = nent > GANG_MAX_WAYPOINTS ? GANG_MAX_WAYPOINTS : nent; for (int k = 0; k < nwp; k++) { wp[k][0] = grdf(ent + 28 * k); wp[k][1] = grdf(ent + 28 * k + 4); wp[k][2] = grdf(ent + 28 * k + 8); speed[k] = grdf(ent + 28 * k + 12); route_attr[k] = grdf(ent + 28 * k + 16); flags[k] = (int)grd32(ent + 28 * k + 24); }
-                gang_spawn_rocket(&L->gangs[L->ngangs++], typ, wp, speed, route_attr, flags, nwp, trig, quad);
+                const float player[3]={L->pl.x,L->pl.y,L->pl.z};
+                gang_spawn_rocket(&L->gangs[L->ngangs++], typ, wp, speed, route_attr, flags, nwp, trig, quad, player);
                 JGR_GAME_TRACE("gang: record %d sub %d type %d Rocket x%d %d waypoints from %.0f,%.0f,%.0f speed %.3f attr %.3f flags %x\n", rec, si, typ, ((unsigned)flags[0] >> 16) & 0xffff, nwp, wp[0][0], wp[0][1], wp[0][2], speed[0], route_attr[0], flags[0]);
                 continue;
             }
@@ -2105,9 +2138,11 @@ static int gangs_spawn_record(Level *L, int rec)
                 handled = 1; if (L->ngangs >= LEVEL_GANG_CAPACITY) continue;
                 float pos[3] = { grdf(ent), grdf(ent + 4), grdf(ent + 8) }; float yaw = grdf(ent + 16); int cnt = (int)grd32(ent + 24); if (cnt < 1) cnt = 1; if (typ == 6) cnt = 1;
                 const GGraph *g = L->graphs_ok ? graphs_pick(&L->graphs, L->cur_zone >= 0 ? zone_area(&L->zones, L->cur_zone) : 0, &L->pl.x) : 0;
-                /* 070bc4 copies the owner angle; gas and Para creators
-                   apply the half-turn to their formation offsets. */
-                gang_spawn(&L->gangs[L->ngangs++], typ, typ, pos, (typ==3 || typ==7 || typ==4 || typ==5 || typ==23 || typ==6 || typ==9 || typ==25)?yaw:yaw+3.14159265f, cnt, g, trig, quad);
+                /* 070bc4 copies the owner angle and 071260 turns every
+                   formation by that angle plus a half-turn: a waiting squad
+                   faces the way its record says. Type 1 is in no mission and
+                   keeps the older follower with its own turn. */
+                gang_spawn(&L->gangs[L->ngangs++], typ, typ, pos, typ==1?yaw+3.14159265f:yaw, cnt, g, trig, quad);
                 if(typ==23)enemycombat_prepare_flames(&L->combat);
                 if(typ==6 || typ==9 || typ==25)enemycombat_prepare_burning(&L->combat);
                 JGR_GAME_TRACE("gang: record %d sub %d type %d x%d at %.0f,%.0f,%.0f graph %p\n", rec, si, typ, cnt, pos[0], pos[1], pos[2], (void *)g);
@@ -2643,7 +2678,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
     street_props_reset(L->street_props);
     free(L->object_graffiti_texture);
     L->object_graffiti_texture=graffiti_art_load(0,story[0x3e5]);
-    L->ngangs = 0; L->combat.gang.filed_graph = NULL; { char p[80]; snprintf(p, sizeof p, "set%u_graph.bin", m->set); L->graphs_ok = graphs_load(&L->graphs, p) == 0;
+    L->ngangs = 0; L->combat.gang.held_graph = NULL; L->combat.gang.route_begun = 0; { char p[80]; snprintf(p, sizeof p, "set%u_graph.bin", m->set); L->graphs_ok = graphs_load(&L->graphs, p) == 0;
       int len = 0; free(L->groups); snprintf(p, sizeof p, "set%u_groups.bin", m->set); L->groups = read_file(p, &len);  L->groups_len=len;L->ngroups = L->groups && len >= 8 ? (int)grd32(L->groups + 4) : 0; }
     { char p[80]; snprintf(p, sizeof p, "set%u_police.bin", m->set); police_load(&L->police, p); police_reset(&L->police); L->ms.police = police_cb; }
     /* Actor placement pointers are identical across the supplied JMSc
@@ -6534,15 +6569,6 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     L.gangs[j].flags|=0x1000|0x2000;
                 }
             }
-            /* 073454: only one ordinary-police squad owns the attack
-               sequence. Resolve before updates so group compaction/order
-               cannot steal an in-progress sequence's ownership. */
-            for(int i=0;i<L.ngangs;i++)if(L.gangs[i].active && L.gangs[i].kind==0 && L.gangs[i].mode==0 && L.gangs[i].fire_state>=2) {
-                L.combat.gang.police_attacking_group=&L.gangs[i];break;
-            }
-            for(int i=0;i<L.ngangs;i++)if(L.gangs[i].active && L.gangs[i].kind==2 && L.gangs[i].mode==0 && L.gangs[i].fire_state>=2) {
-                L.combat.gang.dog_attacking_group=&L.gangs[i];break;
-            }
             { int area = L.cur_zone >= 0 && !L.zerr ? zone_area(&L.zones, L.cur_zone) : 0; float pp[3] = { pl->x, pl->y, pl->z };
               /* One immutable player position/area for this tick. A missing
                  graph used to repeat the same full search for every owner. */
@@ -6552,9 +6578,11 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                   including misses. Requery if intervening tasks moved it. */
                player_graph=area==tick_graph_area && !memcmp(pp,tick_graph_pos,sizeof pp) ? tick_graph:
                    L.graphs_ok ? graphs_pick(&L.graphs,area,pp):NULL;}
-              /* The squads are told the graph of the tick before (070054). */
-              player_graph=gang_filed_graph(&L.combat.gang,player_graph);
-              int off=player_graph==NULL;
+              /* The squads read the last graph that held the player and are
+                 told the node of the tick before (03c254, 070054). */
+              int off;
+              player_graph=gang_player_route(&L.combat.gang,L.graphs_ok?&L.graphs:NULL,area,player_graph,pp,&off);
+              L.combat.gang.launch=L.graphs_ok && L.ms.launch_chosen ? graphs_launch(&L.graphs,L.ms.rival_cur):NULL; /* 2c55a8 */
               gang_crowd_begin(&L.combat.gang,L.gangs,L.ngangs,pp);
               for (int i = 0; i < L.ngangs; i++) { Gang *g = &L.gangs[i]; g->combat=&L.combat.gang; gang_player_graph(g,player_graph); {GRIND_SCOPE(ai_scope,GRIND_AI);gang_tick(g, &L.graphs, area, pp, pl->speed, off, L.police.attack, gang_ground, &L);} if (gang_reports_police(g)) { float dx = pl->x - g->pos[0], dz = pl->z - g->pos[2]; police_report(&L.police, sqrtf(dx * dx + dz * dz), g->kind, g->nmem); }
                 {GRIND_SCOPE(attached_pose_scope,GRIND_ATTACHED);group_graffiti_pose(&L,g,i+1);}
@@ -7577,6 +7605,11 @@ render_bench_redraw:
                            the list 1b63fc: the roster's two Benz models,
                            whose picture keeps its own mip levels. */
                         chars_draw_vehicle(&chars,ch,root,motion,frame);
+                    } else if(g->mode==4 && !g->unit_state && gang_heli_cruise(g)<1.f) {
+                        /* 0a50d4: a helicopter that stands in the air is
+                           level, and a slow one partly so. */
+                        int level,forward;gang_heli_idle_motions(g,source_model,&level,&forward);
+                        chars_draw_one_xf_blend(bank,ch,root,level,frame,forward,frame,gang_heli_cruise(g),-1,0,0);
                     } else {
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;

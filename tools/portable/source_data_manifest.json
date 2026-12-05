@@ -430,7 +430,7 @@
     },
     {
       "path": "psp/src/burning_member.inc",
-      "sha256": "64ed900082c4396730939b73e20fd189f0669593bffe0eb82899fb740fe1fb05",
+      "sha256": "3290c7a64a922bdd22b51d7ae3bb3ce398c234d161a381ecc257a0d2774a598a",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -910,7 +910,7 @@
     },
     {
       "path": "psp/src/dog_member.inc",
-      "sha256": "bee3776ab61626a48ca37a8dc90c521b57b816e4deb9eadaddc02fe2cc6c6a62",
+      "sha256": "b55fddaf334bceb7b4d7a097eadb86465bf0ec5d9b17b0c72550f8085defefd1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1128,7 +1128,7 @@
     },
     {
       "path": "psp/src/enemy_tank.h",
-      "sha256": "75e7cade2634a96c4de1fef2e709d8e3e255fb6ce90ff7aff45dfa9da3bbd5fc",
+      "sha256": "82bf8cf8d3fe64f27829e1b8bd5ae45507ceabff2d5f4d73f3ed4d7cb386b8fc",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1840,13 +1840,13 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "fe0924000ccefb23429845e9b19d32b5ea7a9104c6895850814696e683a5573c",
+      "sha256": "c5f1e22240272c2ddf249982d5f21806f43cb207aa24b7eed26cfd63ee989a6f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gang_navigation.inc",
-      "sha256": "aeadd081a7c23bc5c4f49a88ce833fb6aed0fb5e4bdb19ed643622ca9aaa114b",
+      "sha256": "c3c95cc6f2da98e40b3ef4d13ad2b3418dc280a0b15af99b37e87246ff0334c9",
       "review": "Shared ground navigation: retains authored link portals, source arrival tests, bounded pursuit and braking; no decoded asset values.",
       "kind": "portable_implementation"
     },
@@ -2926,7 +2926,7 @@
     },
     {
       "path": "psp/src/mission.h",
-      "sha256": "a3534a59dc690f73cca1fdca9ecb3158919160ee9a4ec23d0fe0e3d49d178ba4",
+      "sha256": "9f1ed2deecefb9de105a0d40c92a3d10b13a689214acdcb46ff7cb8169b52094",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3099,7 +3099,7 @@
           "occurrence": 0,
           "start": 8953,
           "end": 9112,
-          "sha256": "faf3a42aaef4382fb5e17a13e53767f06a5f23a4b0b6e6c9ca026419d82bd3e0",
+          "sha256": "7bdee5aebebb6a76d233b48a70eac074074b909ea0cb81df35a3ecb0ea152e7c",
           "output": "psp/src/generated/source_data/npc_squad_anim.inc",
           "provenance": "Original table bindings/frame counts relocated from supplied executable and ENEMY banks; extracted by runtime_bindings.py with exact source and output identity checks.",
           "generator": [
@@ -3137,7 +3137,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "35415c6e2ba1b8be836271028f8391553a95e306bc25dd5bf395f0fde28af852",
+      "sha256": "f3230bf7be08cdd038273f4762efc1f4ac3f9b02bc25df7f8448c62b7897af99",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3882,7 +3882,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "6b535c1efdd11cbe6a9216408cc23c0864f8298d05b04757cecd090a4f8e6820",
+      "sha256": "445311e58a8c648601ae6164c82c2fc97632afdd47f35a58acc945396978148b",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and file count from public checksum metadata. No game file contents."
     },
@@ -4110,7 +4110,7 @@
     },
     {
       "path": "psp/src/portable_mission_convert.c",
-      "sha256": "2137e3d5be0b5e6c9b4678e895c1a45e3f35c9265c55b164723a77992e7c4cc5",
+      "sha256": "a83835d8a3f01f289060dbad198132dd25f634c899e402985ae82a753736614b",
       "kind": "portable_implementation",
       "review": "Bounded asset conversion/interface using source paths, addresses, record layouts and converter options to read user inputs."
     },
@@ -4788,7 +4788,7 @@
     },
     {
       "path": "psp/src/portable_tables_enemy.inc",
-      "sha256": "c95c5193d76e218d3ec18b58d8524a99a4c7146e07e553567cb2a3269a88ffff",
+      "sha256": "d5bc11e335928e675e9aa8d86ecaa9f3333aa8e13bfcdf1c5dd6f179f8e6cf74",
       "kind": "portable_implementation",
       "review": "Bounded native runtime-data reader/serializer. Original values, local asset bindings and source records are read from verified user inputs; retained semantic selectors, field offsets and port calibration are documented native code. No embedded original value arrays."
     },
@@ -5270,7 +5270,7 @@
     },
     {
       "path": "psp/src/rocket_flight.inc",
-      "sha256": "9261c6870ed1c8a45c20e4d2ec22ae7ed137fb42296db2a1f541bfd80110c403",
+      "sha256": "7ae31add0e5abbb27fb44427cfe537c300ec8e1d816fd6cf12e8b7e3123343d5",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -8984,7 +8984,7 @@
     },
     {
       "path": "psp/src/tank_orders.h",
-      "sha256": "c6b200b80515488554503d094665aaa81a5319bf1c171ed48f87e21b88a793f1",
+      "sha256": "9430f3670f5f17bb7ee5f62c490c31cbfbc0fa64cf215cd555ff8595756f1163",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

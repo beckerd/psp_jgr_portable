@@ -124,38 +124,94 @@ static void start_node(void)
 }
 static void graph_exit(void)
 {
-    const int families[]={0,3,4,5,6,9,21,23,25};
+    /* The squads are handed the last graph that held the player: with the
+       player on none each keeps its graph, its route and its state (071890
+       walks the route on until its check comes up, 07178c brakes). Another
+       graph replaces them. */
+    const int families[]={0,3,4,5,6,7,9,21,23,25};
     for(unsigned i=0;i<sizeof families/sizeof *families;i++) {
-        Gang g=group(families[i]);g.state=4;g.npath=2;g.pathi=1;g.speed=2;
-        gang_player_graph(&g,NULL);
-        assert(!g.graph && !g.npath && !g.pathi && g.node==-1);
-        float before[3];memcpy(before,g.pos,12);
-        assert(riot_approach(&g,0)<0 && !memcmp(before,g.pos,12));
-        gang_player_graph(&g,&graph);assert(g.graph==&graph && g.node==-1);
+        Gang g=group(families[i]);g.state=4;g.npath=2;g.pathi=1;g.plan_dst=2;g.speed=2;
+        gang_player_graph(&g,&graph);
+        assert(g.graph==&graph && g.npath==2 && g.pathi==1 && g.node==0 && g.plan_dst==2 && g.state==4);
+        GGraph other=graph;
+        gang_player_graph(&g,&other);
+        assert(g.graph==&other && !g.npath && !g.pathi && g.node==-1 && g.plan_dst==-1);
+        assert(g.state==(families[i]==6?2:3));
     }
-    /* 071890 and 07178c: with the player on no graph a trooper squad keeps
-       its graph, its route and its state. Another graph still replaces them. */
-    Gang g=group(7);g.state=4;g.npath=2;g.pathi=1;g.plan_dst=2;g.speed=2;
-    gang_player_graph(&g,NULL);
-    assert(g.graph==&graph && g.npath==2 && g.pathi==1 && g.node==0 && g.plan_dst==2 && g.state==4);
+    /* Onishima reads the same graph (085ba0); he plans again by himself. */
+    Gang chief=group(17);chief.mode=2;chief.state=4;chief.npath=2;chief.pathi=1;chief.plan_dst=2;
     GGraph other=graph;
-    gang_player_graph(&g,&other);
-    assert(g.graph==&other && !g.npath && !g.pathi && g.node==-1 && g.plan_dst==-1 && g.state==3);
+    gang_player_graph(&chief,&graph);assert(chief.graph==&graph && chief.npath==2 && chief.plan_dst==2);
+    gang_player_graph(&chief,&other);
+    assert(chief.graph==&other && !chief.npath && !chief.pathi && chief.node==-1 && chief.plan_dst==-1 && chief.state==4);
+    /* A mission without a graph: a squad has none and does not step. */
+    Gang g=group(3);g.state=4;g.npath=2;g.pathi=1;g.speed=2;
+    gang_player_graph(&g,NULL);
+    assert(!g.graph && !g.npath && !g.pathi && g.node==-1);
+    float before[3];memcpy(before,g.pos,12);
+    assert(riot_approach(&g,0)<0 && !memcmp(before,g.pos,12));
 }
-static void filed_graph(void)
+static void held_graph(void)
 {
-    /* 070054 files the player's node once the squads have run: in each tick
-       they are told the graph of the tick before, none in the first. */
-    GangCombat combat={0};GGraph other=graph;
-    assert(!gang_filed_graph(&combat,&graph));
-    assert(gang_filed_graph(&combat,NULL)==&graph);
-    assert(!gang_filed_graph(&combat,&other));
-    assert(gang_filed_graph(&combat,&other)==&other);
+    static GNode far_node={.min={400,-10,-10},.max={600,10,10},.pos={500,0,0}};
+    GGraph other={.n=1,.nodes=&far_node};
+    Graphs set=routes;set.area[2]=(GArea){.ngraphs=1,.g=&graph};
+    GangCombat combat={0};int off=0;
+    const float on[3]={0,0,0},there[3]={500,0,0},nowhere[3]={900,0,0};
+    /* 03c140: a mission starts on the first graph of the player's area. */
+    assert(gang_player_route(&combat,&set,2,NULL,nowhere,&off)==&graph && off);
+    /* 03c254 looks every fourth update only: the graph the player has moved
+       to is taken up then. 070054 files the node once the squads have run,
+       so they are told of it one update later. */
+    assert(gang_player_route(&combat,&set,2,&other,there,&off)==&graph && off);
+    assert(gang_player_route(&combat,&set,2,&other,there,&off)==&graph && off);
+    assert(gang_player_route(&combat,&set,2,&other,there,&off)==&other && off);
+    assert(gang_player_route(&combat,&set,2,&other,there,&off)==&other && !off);
+    /* With the player on no graph the last one stays; the squads are told
+       the player has no node, one update late again. */
+    assert(gang_player_route(&combat,&set,2,NULL,nowhere,&off)==&other && !off);
+    assert(gang_player_route(&combat,&set,2,NULL,nowhere,&off)==&other && off);
+    assert(gang_player_route(&combat,&set,2,NULL,nowhere,&off)==&other && off);
+    assert(gang_player_route(&combat,&set,2,NULL,nowhere,&off)==&other && off);
+    /* Back on the first graph between two looks: no node until the look. */
+    assert(gang_player_route(&combat,&set,2,&graph,on,&off)==&other && off);
+    assert(gang_player_route(&combat,&set,2,&graph,on,&off)==&other && off);
+    assert(gang_player_route(&combat,&set,2,&graph,on,&off)==&graph && off);
+    assert(gang_player_route(&combat,&set,2,&graph,on,&off)==&graph && !off);
+    /* An area without a graph: the first graph of the last area that has one. */
+    GangCombat next={0};
+    assert(gang_player_route(&next,&set,0,NULL,nowhere,&off)==&graph && off);
+    GangCombat none={0};
+    assert(!gang_player_route(&none,NULL,0,NULL,nowhere,&off) && off);
 }
 static void wall_route(void)
 {
     Gang g=group(3);g.state=4;g.speed=1;g.target[2]=12;gang_wall=wall;
     follow_target(&g);assert(wall_calls==0 && fabsf(g.pos[0])<.001f && g.pos[2]>.99f);
+}
+static void graph_offset(void)
+{
+    /* 22f2e0: a place is tested in the graph's own frame, turned by the
+       matrix first and moved by the graph's offset afterwards. The prepared
+       file carries the offset as the fourth number of each row. */
+    GNode box={.min={0,0,0},.max={10,10,10}};
+    GGraph plain={.n=1,.nodes=&box};
+    const float inside[3]={5,5,5},outside[3]={5,35,5};
+    assert(graph_node_at(&plain,inside)==0 && graph_node_at(&plain,outside)<0);
+    assert(graph_node_at(NULL,inside)<0);
+    /* Moved only: the box is found thirty higher in the world. */
+    GGraph moved={.n=1,.has_xf=1,.xf={1,0,0,0, 0,1,0,-30, 0,0,1,0},.nodes=&box};
+    assert(graph_node_at(&moved,inside)<0 && graph_node_at(&moved,outside)==0);
+    const float low[3]={5,29.5f,5},high[3]={5,40,5},top[3]={5,39.5f,5};
+    assert(graph_node_at(&moved,low)<0 && graph_node_at(&moved,high)<0 && graph_node_at(&moved,top)==0);
+    /* A quarter turn, then the move: the graph's x is the world's z less
+       100, and its z the reverse of the world's x plus 7. */
+    GGraph turned={.n=1,.has_xf=1,.xf={0,0,-1,-100, 0,1,0,0, 1,0,0,7},.nodes=&box};
+    const float there[3]={2,5,104},turned_only[3]={-5,5,4},moved_only[3]={104,5,-2};
+    assert(graph_node_at(&turned,there)==0);
+    assert(graph_node_at(&turned,turned_only)<0 && graph_node_at(&turned,moved_only)<0);
+    const float edge[3]={-3.5f,5,104},past[3]={7.5f,5,104};
+    assert(graph_node_at(&turned,edge)<0 && graph_node_at(&turned,past)<0);
 }
 int main(int argc,char **argv)
 {
@@ -165,8 +221,9 @@ int main(int argc,char **argv)
     else if(!strcmp(argv[1],"graph"))graph_exit();
     else if(!strcmp(argv[1],"kept"))kept_route();
     else if(!strcmp(argv[1],"start"))start_node();
-    else if(!strcmp(argv[1],"filed"))filed_graph();
+    else if(!strcmp(argv[1],"held"))held_graph();
     else if(!strcmp(argv[1],"wall"))wall_route();
+    else if(!strcmp(argv[1],"offset"))graph_offset();
     else assert(0);
     return 0;
 }

@@ -5,9 +5,12 @@ int graph_node_at(const GGraph *g, const float *pos)
     GANG_COST_SCOPE(cost,GANG_COST_NAV);
     if (!g) return -1;
     float p[3] = { pos[0], pos[1], pos[2] };
-    if (g->has_xf) {   /* FUN_8c22f2e0: the graph carries a matrix, the position is tested in its local frame */
-        const float *m = g->xf; float x = pos[0] - m[3], y = pos[1] - m[7], z = pos[2] - m[11];
-        p[0] = m[0] * x + m[4] * y + m[8] * z; p[1] = m[1] * x + m[5] * y + m[9] * z; p[2] = m[2] * x + m[6] * y + m[10] * z;
+    if (g->has_xf) {
+        /* 22f2e0: the graph carries a matrix and the position is tested in
+           its frame, turned first and then moved by the graph's offset
+           (m[3], m[7], m[11] in the prepared file). */
+        const float *m = g->xf; float x = pos[0], y = pos[1], z = pos[2];
+        p[0] = m[0] * x + m[4] * y + m[8] * z + m[3]; p[1] = m[1] * x + m[5] * y + m[9] * z + m[7]; p[2] = m[2] * x + m[6] * y + m[10] * z + m[11];
     }
     for (int i = 0; i < g->n; i++) {
         const GNode *nd = &g->nodes[i];
@@ -47,14 +50,16 @@ static int path_search(const Graphs *G, const GGraph *g, const float *target, in
    existing cursor representation. */
 static int formation_route(const Gang *g)
 {return gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || gang_para_squad(g);}
-/* 071260's leader in full (distance, engage gate, recovery, regroup): the
-   mobile police and the parachute troops. */
+/* 071260's leader in full (distance, engage gate, recovery, regroup, and
+   the stride 07283c that every step of it goes through): the mobile police,
+   the moving Kidoutai, the flame troops (079a7c and 07d9e8 install it too)
+   and the parachute troops. Kairiki's leader is 08ba30. */
 static int formation_leader(const Gang *g)
-{return gang_police_pursuit(g) || gang_para_squad(g);}
+{return gang_police_pursuit(g) || g->kind==4 || g->kind==9 || g->kind==25 || gang_para_squad(g);}
 /* Onishima plans through 06e36c too (08618c) and walks the same ring of
    portal and centre points (0875a0). */
 static int route_ring(const Gang *g)
-{return formation_route(g) || g->mode==2;}
+{return formation_route(g) || g->mode==2 || g->mode==9;}
 /* 071f40 reads the node from the descriptor it is heading for, never from
    where the group stands: state 3 sets the group's node by position while
    a kept route carries on from its own cursor. */
@@ -164,19 +169,38 @@ static void steer(float *dir, const float *delta, int maxturn)
 }
 /* FUN_8c071f40: steer toward the current route point and advance by the speed; returns 0 when the route point is reached
    (the speed law of FUN_8c0720dc is measured from the Flycast gang trace, see NOTES) */
+/* The leader steps from a place of its own (+0x80), which 072618 brings back
+   to the squad's place only when it publishes a stride. A squad that was
+   stopped from outside with a stride queued (072618 and 07283c pass over a
+   squad without speed) keeps that place: its next step and its distance to the
+   target are taken from there. */
+static const float *route_origin(const Gang *g)
+{return g->route_stride.held?g->route_stride.goal:g->pos;}
 static int follow_target(Gang *g)
 {
     if(formation_route(g) && !g->graph)return 0;
     float pt[3]; route_point(g, pt);
-    float delta[3] = { pt[0] - g->pos[0], 0.f, pt[2] - g->pos[2] }; float d2 = delta[0] * delta[0] + delta[2] * delta[2];
+    float from[3],published[3];memcpy(from,route_origin(g),sizeof from);memcpy(published,g->pos,sizeof published);
+    float delta[3] = { pt[0] - from[0], 0.f, pt[2] - from[2] }; float d2 = delta[0] * delta[0] + delta[2] * delta[2];
+    float level=1.f,rise=0.f;
     if(g->type==7 || formation_route(g) || g->kind==21) {
         /* 0720dc/0723bc: source BAM turn and graph-contained candidate.
            The route proxy is not a wall capsule; members own wall contact. */
         int a[3]={0,(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f)&65535,0};
-        int wanted[3]={0,a[1],0};heli_vector_angles(delta,wanted);
+        int wanted[3]={0,a[1],0};
+        if(g->kind==6) {
+            /* 08c278, Kairiki's own follow, leaves the height in: the route
+               points lie above the floor, so the heading pitches up to them
+               (06da4c turns pitch and yaw alike), the step is shorter along
+               the floor and the leader's own place rises by the rest. */
+            delta[1]=pt[1]-from[1];wanted[0]=g->route_stride.pitch;
+            heli_vector_angles(delta,wanted);
+            g->route_stride.pitch=heli_turn(g->route_stride.pitch,wanted[0],(int)g->par[P_MAXTURN]);
+            level=heli_cos(g->route_stride.pitch);rise=heli_sin(g->route_stride.pitch)*g->speed;
+        } else heli_vector_angles(delta,wanted);
         a[1]=heli_turn(a[1],wanted[1],(int)g->par[P_MAXTURN]);
         g->dir[0]=heli_sin(a[1]);g->dir[2]=heli_cos(a[1]);
-        float next[3]={g->pos[0]+g->dir[0]*g->speed,g->pos[1],g->pos[2]+g->dir[2]*g->speed};
+        float next[3]={from[0]+g->dir[0]*g->speed,from[1],from[2]+g->dir[2]*g->speed};
         if(g->state==5 || g->state==7) {
             if(graph_node_at(g->graph,next)<0)return 0;
         }
@@ -191,12 +215,16 @@ static int follow_target(Gang *g)
             }
         }
     }
-    g->pos[0] += g->dir[0] * g->speed; g->pos[2] += g->dir[2] * g->speed;
-    if(formation_route(g))g->pos[1]+=g->vy;
+    g->pos[0] = from[0] + g->dir[0] * level * g->speed; g->pos[1] = from[1]; g->pos[2] = from[2] + g->dir[2] * level * g->speed;
+    if(g->kind==6)g->pos[1]+=rise;
+    else if(formation_route(g))g->pos[1]+=g->vy;
+    g->route_stride.held=0;
     if (g->npath > 0 && g->pathi < g->npath) {
         int here = graph_node_at(g->graph, g->pos);
         if(formation_route(g)) {
-            if(here>=0)memcpy(g->lastnode,g->pos,12);
+            /* 071f40 keeps the squad's place of this tick, not the one it
+               steps to, as the last one inside the graph. */
+            if(graph_node_at(g->graph,published)>=0)memcpy(g->lastnode,published,12);
             if(d2<=g->speed*g->speed) {
                 /* The group takes the node of the descriptor it has reached. */
                 if(g->route_phase || !route_portal(g)) {
@@ -211,7 +239,7 @@ static int follow_target(Gang *g)
     }
     if(route_final_centre(g)) {
         /* The route ends here: nothing is left to head for. */
-        if(graph_node_at(g->graph,g->pos)>=0)memcpy(g->lastnode,g->pos,12);
+        if(graph_node_at(g->graph,published)>=0)memcpy(g->lastnode,published,12);
         if(d2>g->speed*g->speed)return 1;
         g->node=g->route_node;g->npath=g->pathi=0;g->speed=0;return 0;
     }
@@ -235,7 +263,8 @@ static float riot_approach(Gang *g,float player_speed)
        the next point is outside the navigation graph. This is independent
        of the patrol waypoint cursor (071f40). */
     const float *p=g->par;
-    float delta[3]={g->target[0]-g->pos[0],0,g->target[2]-g->pos[2]};
+    float from[3];memcpy(from,route_origin(g),sizeof from);
+    float delta[3]={g->target[0]-from[0],0,g->target[2]-from[2]};
     float distance=hypotf(delta[0],delta[2]);
     float speed=g->formation_lead?g->formation_lead->speed:fabsf(player_speed);
     if(g->flags&0x10000)decelerate(g);
@@ -246,9 +275,9 @@ static float riot_approach(Gang *g,float player_speed)
     int a[3]={0,(int)lrintf(atan2f(g->dir[0],g->dir[2])*10430.378350470453f)&65535,0},wanted[3]={0,a[1],0};
     heli_vector_angles(delta,wanted);a[1]=heli_turn(a[1],wanted[1],(int)p[21]);
     float sx=heli_sin(a[1]),cz=heli_cos(a[1]);
-    float next[3]={g->pos[0]+sx*g->speed,g->pos[1]+g->vy,g->pos[2]+cz*g->speed};
+    float next[3]={from[0]+sx*g->speed,from[1]+g->vy,from[2]+cz*g->speed};
     int node=graph_node_at(g->graph,next);if(node<0)return -1.f;
-    memcpy(g->lastnode,g->pos,12);memcpy(g->pos,next,12);g->node=node;
+    memcpy(g->lastnode,g->pos,12);memcpy(g->pos,next,12);g->node=node;g->route_stride.held=0;
     g->dir[0]=sx;g->dir[2]=cz;
     return distance-g->speed;
 }

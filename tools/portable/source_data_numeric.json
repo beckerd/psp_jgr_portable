@@ -1334,7 +1334,7 @@
       "source_fragment": {
         "source": "psp/src/npc.c",
         "output": "psp/src/generated/source_data/npc_squad_anim.inc",
-        "sha256": "faf3a42aaef4382fb5e17a13e53767f06a5f23a4b0b6e6c9ca026419d82bd3e0",
+        "sha256": "7bdee5aebebb6a76d233b48a70eac074074b909ea0cb81df35a3ecb0ea152e7c",
         "symbol": "SQUAD_ANIMS"
       }
     },

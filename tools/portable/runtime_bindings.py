@@ -69,8 +69,13 @@ def extract(tree, metadata=None):
         'binding_rivals',[maps['rival'+str(i)] for i in range(1,4)],dims='[3][3]')
     squads = []
     # 1ba190 controller substates select idle then wind-up/attack/recover.
+    # Each kind's four clip routines read their own motion slots: the riot
+    # police (0ae744, 0ae7b8, 0ae910) 26, 28 and 30; the paratroopers
+    # (0ae560..0ae6d8) stand in 25 throughout and fire with 30.
+    squad_slots = {'keikan': (9, 26, 27, 28), 'kidoutai': (9, 26, 28, 30),
+                   'para': (25, 25, 30, 25), 'killer': (9, 26, 27, 28)}
     for family in ('keikan', 'kidoutai', 'para', 'killer'):
-        clips = [maps[family][slot] for slot in (9, 26, 27, 28)]
+        clips = [maps[family][slot] for slot in squad_slots[family]]
         if min(clips) < 0:
             raise ValueError('Missing original formation-member motion')
         squads.append([clips, [frames[family][clip] for clip in clips]])

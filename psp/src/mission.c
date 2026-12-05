@@ -324,7 +324,7 @@ static void run_events(MissionState *M, Graffiti *g, unsigned ev)
             for (int k = 0; k <= a1 && k < 256 && inimg(M, l) && rd(M, l); k++, l += 20)
                 if (k == a1) { wr(M, l + 8, a2); break; }
         } break;
-        case 0x26: M->rival_cur = a1; break;                                        /* Selector only: source 059fec resolves set +20 table[a1] into 2c55a8; descriptor consumer still unported. */
+        case 0x26: M->rival_cur = a1; M->launch_chosen = 1; break;                 /* 059fec: set +0x20 table[a1] into 2c55a8, the launch spots Taban leaps from (06f5ce clears it when the enemies are set up) */
         case 0xe: case 0x1c:
             if(code==0xe){M->scene_request=a1;if(!scene_supported(a1) && !scene_dialogue_mode(a1) && !scene_bespoke_supported(a1))show_event(M,a1);}else M->scene_preload=a1;
             logev(M,"EV%X %s",code,a1>=0&&a1<112 ? EVENT_NAMES[a1]:"?");break;

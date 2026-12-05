@@ -1,6 +1,7 @@
-/* Ordinary Keikan: 076310/077638, state table 1b77a0 and animation
-   table 1b77e0. World contacts use the port's collision adapter; controller
-   distances, turning ramps, grab slots and animation clocks are source data. */
+/* Ordinary Keikan: 076310/077638, state table 1b72d8 and animation
+   table 1b7328 (1b7790 and 1b77e0 are the Kidoutai's). World contacts use
+   the port's collision adapter; controller distances, turning ramps, grab
+   slots and animation clocks are source data. */
 static unsigned police_next_token;
 
 #if JGR_PORTABLE_ASSETS
@@ -77,34 +78,69 @@ static void police_anim(GangMember *m,int anim)
 }
 #include "dog_member.inc"
 
+/* 0bdf30 for a clip that repeats; `frames` is the clip's count. */
+static void police_clip_loop(float *frame,float step,float frames)
+{
+    *frame+=step;
+    if(*frame>=frames)*frame-=frames;
+    if(*frame>=frames)*frame=0.f;
+}
+/* 0bdf30 for a clip played once: the frame stops on the last one, and the
+   call that would pass it answers 1. */
+static int police_clip_once(float *frame,float step,float last)
+{
+    *frame+=step;
+    if(*frame>last){*frame=last;return 1;}
+    return 0;
+}
 static void police_animation_tick(GangMember *m,int changed)
 {
     if(m->police.dog){dog_animation_tick(m,changed);return;}
-    /* 076764/0768e8: each member owns its gait, even when offscreen. */
-    int initial=m->anim;
-    if(m->anim==0 && m->speed!=0.f)police_anim(m,1);
-    else if(m->anim==1 && m->speed==0.f)police_anim(m,0);
-    if(changed || initial!=m->anim)return;
-    if(m->police.blend>0.f) {
-        m->police.blend=fmaxf(0.f,m->police.blend-.2f);
-        if(m->anim==16){if(m->police.blend==0)police_anim(m,17);return;}
+    /* 076530 hands a clip that differs from the last one it ran to that
+       clip's routine, which only prepares it: the first frame is counted a
+       tick later. A clip a routine asks for at its own end is therefore
+       prepared one tick after it was asked for. */
+    if(changed) {
+        /* 076764, 0768e8 and 07720c set their blend up, and 0768e8 enters
+           the gait cycle with one source frame. */
+        if(m->anim==0 || m->anim==1 || m->anim==16)m->police.blend=.8f;
+        if(m->anim==1){m->frame=1.f;m->police.gait=0;}
+        return;
     }
-    if(m->anim==1) {
-        float target=fminf(m->speed/1.388888955f,1.f);
-        float d=target-m->police.gait;if(d>.1f)d=.1f;if(d<-.1f)d=-.1f;m->police.gait+=d;
-        m->frame+=.7f+.3f*m->police.gait;
-    } else m->frame+=m->anim==4 ? .5f:1.f;
-    float end=police_motion_end(m);
-    if(m->frame>=end) {
-        switch(m->anim) {
-        case 5:police_anim(m,6);break;
-        case 18:police_anim(m,12);break;case 19:police_anim(m,15);break;
-        case 10:case 11:police_anim(m,12);break;
-        case 13:case 14:police_anim(m,15);break;
-        case 12:case 15:police_anim(m,0);break;
-        case 4:case 7:case 9:m->frame=end;break;
-        default:if(end>0)m->frame-=end;break;
+    float last=police_motion_end(m);
+    switch(m->anim) {
+    case 0:
+        /* 076764: the pose holds while the blend runs out, and a step that
+           moved the member on both axes starts the gait. */
+        if(m->police.blend>0.f)m->police.blend=fmaxf(0.f,m->police.blend-.2f);
+        else police_clip_loop(&m->frame,1.f,last+1.f);
+        if(m->police.moved!=0.f)police_anim(m,1);
+        break;
+    case 1:
+        /* 0768e8: each member owns its gait, even when offscreen. */
+        if(m->speed==0.f){police_anim(m,0);break;}
+        if(m->police.blend>0.f) {
+            m->police.blend=fmaxf(0.f,m->police.blend-.2f);m->police.gait=0;
+            police_clip_loop(&m->frame,.7f,last+1.f);
+        } else {
+            float target=fminf(m->speed/1.388888955f,1.f),d=target-m->police.gait;
+            m->police.gait=fabsf(d)<.1f ? target:m->police.gait+(d>0 ? .1f:-.1f);
+            police_clip_loop(&m->frame,.7f+.3f*m->police.gait,last+1.f);
         }
+        break;
+    case 4:police_clip_once(&m->frame,.5f,last);break;
+    case 7:case 9:police_clip_once(&m->frame,1.f,last);break;
+    case 5:if(police_clip_once(&m->frame,1.f,last))police_anim(m,6);break;
+    case 10:case 11:case 18:if(police_clip_once(&m->frame,1.f,last))police_anim(m,12);break;
+    case 13:case 14:case 19:if(police_clip_once(&m->frame,1.f,last))police_anim(m,15);break;
+    case 12:case 15:if(police_clip_once(&m->frame,1.f,last))police_anim(m,0);break;
+    case 16:
+        /* 07720c counts the blend down and asks for the held clip once
+           nothing is left of it. */
+        m->police.blend-=.2f;
+        if(!(m->police.blend>0.f)){m->police.blend=0.f;police_anim(m,17);}
+        break;
+    default:police_clip_loop(&m->frame,1.f,last+1.f);break;
     }
 }
 /* 074f30: steer toward the formation slot and advance one simulation tick. */
@@ -126,12 +162,12 @@ static float police_follow(Gang *g,GangMember *m,const float *target,const float
         float limit=p[g->flags&2 ? 4:3], acceleration=p[6];
         if(d-p[9]>limit+p[5])limit+=p[5];
         /* 075550: withdrawing members run at twice their travel speed. */
-        if((m->flags&0x10) && gang_police_pursuit(g)) {
+        if((m->flags&0x10) && gang_follow_squad(g)) {
             limit=p[3]*2.f;
             acceleration*=4.f;
         }
         if(m->speed<limit)m->speed=fminf(limit,m->speed+acceleration);
-        else if(m->speed>limit || !(gang_police_pursuit(g) || gang_para_squad(g)))m->speed=fmaxf(0.f,m->speed-p[7]);
+        else if(m->speed>limit || !(gang_follow_squad(g) || gang_para_squad(g)))m->speed=fmaxf(0.f,m->speed-p[7]);
     }
     if(d<p[9])m->flags|=0x40;
     int yaw=police_bam(m->yaw),heading=yaw;
@@ -151,7 +187,7 @@ static float police_follow(Gang *g,GangMember *m,const float *target,const float
     /* 0752ca: a standing member faces its heading at once. A moving one keeps
        its facing until 0746f4 has the finished stride. */
     if(!m->police.stride || m->speed==0.f)m->yaw=a;
-    return gang_police_pursuit(g) ? d-m->speed:d;
+    return gang_follow_squad(g) ? d-m->speed:d;
 }
 static void police_release(Gang *g,GangMember *m)
 {
@@ -178,7 +214,7 @@ static int police_try_grab(Gang *g,GangMember *m)
     GangCombat *c=g->combat;if(!c || !c->grip_eligible)return 0;
     int slot=police_grip_claim(c->grips,m->police.token);if(slot<0)return 0;
     police_anim(m,16);m->police.slot=slot;m->police.jumps=10;m->police.distance=0;
-    m->police.player_state=c->player_state;m->police.vy=m->speed=m->pitch=0.f;
+    m->police.player_state=c->player_state;m->police.vy=m->speed=m->pitch=0.f;m->police.pitch=0;
     m->state=16;m->flags=(m->flags|0x4000000)&~6;
     /* +178 offsets initialize the pending position, not current display
        position. The next state-16 tick blends from the contact position. */
@@ -210,7 +246,7 @@ static void police_contact_tick(Gang *g,GangMember *m)
 {
     GangCombat *c=g->combat;if(!c || !c->police_contact)return;
     switch(c->player_state){case 6:case 8:case 9:case 10:case 11:return;}
-    SourceActorContact hit;if(!c->police_contact(c->context,m,&hit))return;
+    SourceActorContact hit;if(!c->police_contact(c->context,g,m,&hit))return;
     if(g->flags&1)g->flags|=0x1000;
     int cls=police_contact_class(m,&hit),body;
     switch(hit.other_flags){case 0:case 1:case 2:case 4:case 5:case 6:case 12:case 13:case 15:case 16:body=1;break;default:body=0;}
@@ -238,17 +274,22 @@ static void police_contact_tick(Gang *g,GangMember *m)
 /* 073404..0737b4, Keikan attack record 1b72c4: initial delay 300,
    spacing 120, hold 90, maximum range 200. Group chase is not a command
    for every member to dive; only ready formation members receive bit 2. */
+static void riot_unlink(Gang *g);
 static void police_attack_tick(Gang *g,float distance,int off_graph,int disabled)
 {
     GangCombat *c=g->combat;
     const unsigned *bomb=g->kind==23?BOMB_ATTACK_B:g->kind==5?BOMB_ATTACK_A:NULL;
-    const void **owner=c ? (g->kind==2?&c->dog_attacking_group:&c->police_attacking_group):NULL;
     switch(g->fire_state) {
     case 0:g->fire_state=1;g->fire_delay=g->kind==2?DOG_ATTACK[2]:g->type==3?KILLER_ATTACK[2]:bomb?bomb[2]:300;g->fire_cursor=0;break;
     case 1:
         if(!(g->flags&2))break;
-        if(owner && *owner && *owner!=g){g->flags&=~2;break;}
-        if(owner)*owner=g;
+        /* 073454: the squads of one type (8c2c5848) attack one at a time. A
+           squad that finds another of its type with the order set gives its
+           own up, and its leader comes round to ask again (071bc8). */
+        {const Gang *pool=c ? c->formation_groups:NULL;int taken=0;
+         for(int i=0;pool && i<c->formation_group_count && !taken;i++)
+             taken=pool+i!=g && pool[i].active && pool[i].mode==0 && pool[i].type==g->type && (pool[i].flags&2);
+         if(taken){g->flags&=~2;break;}}
         g->fire_state=2;
         {int ready=0;for(int i=0;i<g->nmem;i++)if(!(g->m[i].flags&0x20))ready|=g->m[i].flags&0x40;
          if(!ready){g->fire_delay=1;g->fire_cursor=g->nmem;}
@@ -270,7 +311,12 @@ static void police_attack_tick(Gang *g,float distance,int off_graph,int disabled
                 break;
             }
         }
-        if((g->flags&0x10) || g->fire_cursor>=g->nmem){g->flags|=8;g->speed=0;g->fire_state=3;g->fire_delay=0;}
+        if((g->flags&0x10) || g->fire_cursor>=g->nmem) {
+            g->flags|=8;g->speed=0;g->fire_state=3;g->fire_delay=0;
+            /* 073646: with its last member sent, the squad lets the one that
+               followed it go; that one makes for the player by itself again. */
+            if(g->formation_next)riot_unlink(g->formation_next);
+        }
         break;
     case 3:{
         if(g->fire_delay==0 && !(g->flags&0x10)) {
@@ -322,7 +368,11 @@ static void police_queue_stride(Gang *g,GangMember *m,const float before[3])
             int facing=police_bam(m->yaw);police_stride_facing(before,m->pos,h.floor,&facing);
             memcpy(m->dive.wall_normal,h.normal,sizeof m->dive.wall_normal);
             m->flags|=0x200;
-            if(m->state!=5 && !m->police.turn_wait) {
+            /* Only a member whose next update follows (074f30) reads the wall. */
+            int follows=m->police.riot ? (m->state>=3 && m->state<=5) || m->state==8 || m->state==9
+                       :m->state==3 || m->state==4 || m->state==8 || m->state==9 ||
+                        (m->police.para && (m->state==19 || m->state==20));
+            if(follows && !m->police.turn_wait) {
                 float dx=m->pos[0]-m->police.last_wall[0];
                 float dy=m->pos[1]-m->police.last_wall[1];
                 float dz=m->pos[2]-m->police.last_wall[2];
@@ -356,6 +406,16 @@ static void police_publish_strides(Gang *g)
     for(int i=0;pending;pending>>=1,i++)if(pending&1u) {
         GangMember *m=&g->m[i];int facing;
         if(police_stride_facing(m->pos,m->police.next_feet,m->police.grounded,&facing))m->yaw=police_rad(facing);
+        /* 0746f4 turns the member to a step that ends on a floor in pitch as
+           well (06da4c with the whole turn allowed, which leaves a step short
+           of 0.1 on both axes alone); a step that ends in the air levels it. */
+        if(!m->police.grounded)m->police.pitch=0;
+        else {
+            float v[3]={m->police.next_feet[0]-m->pos[0],m->police.next_feet[1]-m->pos[1],m->police.next_feet[2]-m->pos[2]};
+            int a[3]={m->police.pitch,0,0};
+            heli_vector_angles(v,a);m->police.pitch=a[0];
+        }
+        m->police.moved=(m->police.next_feet[0]-m->pos[0])*(m->police.next_feet[2]-m->pos[2]);
         memcpy(m->pos,m->police.next_feet,sizeof m->pos);
     }
     g->pending_strides=0;
@@ -370,7 +430,11 @@ static void police_dive_step(Gang *g,GangMember *m,int pursuit)
         for(int j=0;j<3;j++)m->pos[j]+=3.f*m->dive.wall_normal[j];
         m->speed=0.f;
     }
-    m->pos[0]+=sinf(m->yaw)*m->speed;m->pos[2]+=cosf(m->yaw)*m->speed;
+    /* The step runs along the member's own forward (104300), pitch
+       included: a leap that starts on the step up a kerb covers less ground
+       on its first update. The height comes from the fall alone. */
+    float level=pursuit && m->police.pitch?heli_cos(m->police.pitch):1.f;
+    m->pos[0]+=sinf(m->yaw)*level*m->speed;m->pos[2]+=cosf(m->yaw)*level*m->speed;
     m->pos[1]+=*vy;
     *vy=fmaxf(-g->par[18],*vy-g->par[17]);
 }
@@ -378,29 +442,38 @@ static void police_dive_step(Gang *g,GangMember *m,int pursuit)
 static void police_member_tick(Gang *g,GangMember *m,const float *player,float (*ground)(void *,float,float,float),void *ctx)
 {
     if(m->flags&0x20)return;
-    if(m->police.riot)m->visual_yaw=m->yaw;
-    if(g->kind==2 && m->state<16)m->visual_yaw=m->yaw;
+    if(m->police.riot && m->state<10)m->visual_yaw=m->yaw; /* a knock-back or a hold keeps its own facing (+0xec) */
     int (*obstacle)(void *,const float *,const float *,float *)=g->combat?(m->police.dog?g->combat->dog_obstacle:g->combat->police_obstacle):NULL;
-    int old_anim=m->anim;float old[3];memcpy(old,m->pos,12);memcpy(m->police.previous,old,12);
+    int old_anim=m->anim;float old[3];memcpy(old,m->pos,12);
+    /* The contacts a state routine reads were found after the last update,
+       from the bodies as registered then: one published step behind. */
+    memcpy(m->police.body,m->police.token?m->police.previous:old,12);
+    memcpy(m->police.previous,old,12);
     if(!m->police.token){if(++police_next_token==0)++police_next_token;m->police.token=police_next_token;m->police.slot=-1;m->police.near=g->par[12];m->police.grounded=!m->police.para;}
     if((g->kind==2 || g->kind==4 || m->police.fire || m->police.kairiki) && !(g->flags&0x100))m->flags&=~0x100;
     if(!(g->flags&1))m->flags&=~1;
     if(g->flags&0x10)m->flags|=0x10;
     if(g->kind!=2 && (g->flags&0x10000) && m->state==3){m->state=9;police_anim(m,m->speed?1:2);}
-    /* 0946d0 / 071260 rotate the authored dog formation by owner yaw
-       plus 0x8000, both at creation and for subsequent pursuit targets. */
-    float sign=(g->kind==2 || g->kind==4 || m->police.fire || m->police.kairiki || m->police.killer || m->police.bomb)?-1.f:1.f;
+    /* 0946d0 / 071260 rotate the authored formation by owner yaw plus
+       0x8000, both at creation and for subsequent pursuit targets (0713b0).
+       The trooper tables are stored already turned. */
+    float sign=m->police.para?1.f:-1.f;
     float target[3]={g->pos[0]+sign*(m->off[0]*g->dir[2]+m->off[2]*g->dir[0]),g->pos[1],g->pos[2]+sign*(-m->off[0]*g->dir[0]+m->off[2]*g->dir[2])};
     /* 0746f4 keeps the authored spawn height while a grounded member has
        zero speed and vertical velocity. Placing the slot is not a stride. */
-    int stationary_setup=m->state<=2 && gang_police_pursuit(g) && !m->police.para &&
+    int stationary_setup=m->state<=2 && gang_follow_squad(g) && !m->police.para &&
                          !(m->flags&0x80) && m->speed==0.f && m->police.vy==0.f;
-    /* A parachute member's task is 077638 with no stride routine of its own
-       (07c5b0 clears +250), so its steps on the ground go through 0749c4 and
-       0746f4 as well. Its descent keeps the landing path below. */
-    int stride_terrain=(gang_police_pursuit(g) || gang_para_squad(g)) && g->combat && g->combat->police_terrain &&
-                       (m->state==3 || m->state==4 || m->state==5 || m->state==8 || m->state==9 ||
-                        (m->police.para && (m->state==19 || m->state==20)));
+    /* 077638 ends every update in 0749c4 (the dogs' own 094ba8 calls it as
+       well), so a step is a stride whatever the state: the walk, a knock-back,
+       the fall from a hold. A member who lies answers with four probes instead
+       (074c44) and keeps his place. A parachute member's task has no stride
+       routine of its own either (07c5b0 clears +250); its descent keeps the
+       landing path below. */
+    int stride_state=m->police.para ? (m->state==3 || m->state==4 || m->state==5 || m->state==8 || m->state==9 ||
+                                       m->state==19 || m->state==20)
+                    :m->police.dog ? m->state>=1
+                    :(m->state>=3 && m->state!=6 && m->state!=7);
+    int stride_terrain=(gang_follow_squad(g) || gang_para_squad(g)) && g->combat && g->combat->police_terrain && stride_state;
     m->police.stride=stride_terrain;
     int private_done=0;
     if(m->police.fire)private_done=fire_private_tick(g,m,target,player);
@@ -436,10 +509,10 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
         else if(m->police.bomb && (m->flags&0x2000)){m->state=20;police_anim(m,21);m->flags&=~0x8000000;m->speed=0;}
         else {
             police_contact_tick(g,m);
-            if(m->police.bomb) {
-                float x=player[0]-m->pos[0],y=player[1]-m->pos[1],z=player[2]-m->pos[2],d=x*x+y*y+z*z;
-                if(d<400.f || ((m->flags&0x8000000) && d<625.f))m->flags|=0x8000000;else m->flags&=~0x8000000;
-            }
+            /* 077be8 marks a member within 20 of the player and keeps the
+               mark out to 25, whatever the family. */
+            float x=player[0]-m->pos[0],y=player[1]-m->pos[1],z=player[2]-m->pos[2],d=x*x+y*y+z*z;
+            if(d<400.f || ((m->flags&0x8000000) && d<625.f))m->flags|=0x8000000;else m->flags&=~0x8000000;
         }
         break;
     case 4:{
@@ -462,6 +535,7 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
             if(fabsf(x)>=.1f || fabsf(z)>=.1f) {
                 int turn=scatter ? 0x71c:0x2aaa;
                 m->yaw=police_rad(heli_turn(police_bam(m->yaw),heli_atan(x,z),turn));
+                m->police.pitch=heli_turn(m->police.pitch,0,turn); /* the target is taken level with the feet */
             }
         } else m->yaw=police_rad(police_approach(police_bam(m->yaw),police_bam(atan2f(x,z)),0x2aaa));
         float lift=g->par[17]*g->par[20]*.5f;
@@ -481,7 +555,7 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
         if(!pursuit)police_dive_step(g,m,0);
         SourceActorContact contact;
         if((!pursuit || !(m->flags&4)) && g->combat && g->combat->police_contact &&
-           g->combat->police_contact(g->combat->context,m,&contact))m->flags|=4;
+           g->combat->police_contact(g->combat->context,g,m,&contact))m->flags|=4;
         if(m->police.bomb && g->kind==5) {
             if(m->police.grounded) {
                 float x=player[0]-m->pos[0],y=player[1]-m->pos[1],z=player[2]-m->pos[2];
@@ -492,28 +566,68 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
                 }
             }
         } else if((m->flags&4) && police_try_grab(g,m))break;
-        if(m->police.grounded){m->state=g->kind==2?19:6;police_anim(m,5);m->speed=0;if(pursuit)m->police.vy=0.f;if(g->kind!=2)m->flags|=0x2000000;
+        if(m->police.grounded){m->state=g->kind==2?19:6;police_anim(m,5);m->speed=0;m->police.pitch=0;if(pursuit)m->police.vy=0.f;if(g->kind!=2)m->flags|=0x2000000;
             if(g->kind!=23 && g->combat && g->combat->sound)g->combat->sound(g->combat->context,g->kind==2?(int)0xffff000bu:m->police.killer?0x30009:m->police.bomb?(g->kind==5?0x50002:-1):13,m->pos);}
         else if(pursuit)police_dive_step(g,m,1);
         break;}
     case 6:m->pos[1]+=m->police.vy;if(m->flags&0x80000000u){m->state=7;police_anim(m,7);}break;
-    case 7:if(m->frame>=((m->police.killer || m->police.bomb)?police_motion_end(m):POLICE_CLIP_FRAMES[31]-1)){m->state=8;m->timer=0;m->flags&=~0x3000082;police_anim(m,1);}break;
+    case 7:{
+        /* 077e58: a member who is not called off stays down, in the lying
+           clip, while the player's body is on the panel over his back
+           (07552c). Otherwise he gets up, and the state ends on the last
+           frame of the clip in hand. */
+        GangCombat *c=g->combat;
+        int last=m->frame>=police_motion_end(m);
+        if(!(m->flags&0x10) && c && c->police_trodden && c->police_trodden(c->context,g,m)){police_anim(m,6);m->flags|=0x2000000;break;}
+        police_anim(m,7);m->flags=(m->flags|0x1000000)&~0x2000000u;
+        if(last){m->state=8;m->timer=0;m->flags&=~0x3000082;police_anim(m,1);}
+        break;}
     case 8:if(police_follow(g,m,target,player)<=g->par[10] || ++m->timer>300){m->state=3;m->flags&=~0x80000002;m->timer=0;}break;
     case 9:if(m->speed!=0)police_follow(g,m,target,player);m->speed=fmaxf(0,m->speed-g->par[7]);
         if(!(g->flags&0x10000) || (m->flags&0x10)){m->state=3;police_anim(m,0);}else if(!m->police.kairiki)police_contact_tick(g,m);break;
     case 10:case 11:case 13:case 14:
-        for(int j=0;j<3;j++)m->pos[j]+=m->police.recoil[j]*m->speed;
-        m->speed=fmaxf(0,m->speed-.09259259f);
-        if(m->anim==12)m->state=12;else if(m->anim==15)m->state=15;break;
+        if(!m->police.stride) {
+            for(int j=0;j<3;j++)m->pos[j]+=m->police.recoil[j]*m->speed;
+            m->speed=fmaxf(0,m->speed-.09259259f);
+            if(m->anim==12)m->state=12;else if(m->anim==15)m->state=15;break;
+        }
+        /* 078020..0783ec: while the push lasts the member slides along it,
+           his height following +0xf0, and turns to it by 0x38e an update:
+           his face when he was struck from behind (10, 11), his back when
+           from the front (13, 14). The update that finds the clip over
+           drops its step. */
+        if(m->speed!=0.f) {
+            const float *push=m->police.recoil;
+            m->pos[0]+=push[0]*m->speed;m->pos[1]+=m->police.vy;m->pos[2]+=push[2]*m->speed;
+            if(fabsf(push[0])>=.1f || fabsf(push[2])>=.1f) {
+                int back=m->state>=13 ? 32768:0;
+                int facing=police_approach(police_bam(m->visual_yaw)+back,heli_atan(push[0],push[2])&65535,910);
+                m->yaw=m->visual_yaw=police_rad((facing-back)&65535);
+            } else m->yaw=m->visual_yaw;
+            m->speed=fmaxf(0,m->speed-.09259259f);
+        }
+        if(m->anim==12 || m->anim==15){m->state=m->anim;m->speed=0;m->flags&=~0x4000000;memcpy(m->pos,old,12);}
+        break;
     case 12:case 15:
-        m->pos[1]+=m->police.vy;if(m->anim==0){m->state=3;m->flags&=~0x1000000;m->speed=0;}break;
+        m->pos[1]+=m->police.vy;
+        if(m->anim==0) {
+            /* 078238, 07850c: a member who was waiting goes back to it, and
+               one whose squad regroups joins that. */
+            m->flags&=~0x1000000;m->speed=0;
+            if(m->police.stride && (m->flags&1)){m->state=1;police_anim(m,8);}
+            else if(m->police.stride && (g->flags&0x10000)){m->state=9;police_anim(m,2);}
+            else m->state=3;
+        }
+        break;
     case 16:police_grab_tick(g,m);break;
     case 19: /* Dog 094ff0: land, then watch or get up. */
         if(m->frame==DOG_CLIP_FRAMES[gang_police_motion(m)]-1.f) {
             if(m->flags&4){m->state=20;police_anim(m,20);}
             else {m->state=21;police_anim(m,7);m->flags&=~2;}
         }
-        m->police.vy=.01f;break;
+        /* 094ff0 turns the dog to the facing its last hold left in +0xec:
+           zero for a dog that has not held the player yet. */
+        m->police.vy=.01f;m->yaw=m->visual_yaw;break;
     case 20:
         if(m->flags&0x80000000u){m->state=21;police_anim(m,7);}m->police.vy=.01f;break;
     case 21:
@@ -554,7 +668,9 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
             }
         }
     }
-    if(g->kind==2)m->police.gait=(m->pos[0]-old[0])*(m->pos[2]-old[2]);
+    /* 076764 starts the gait on a step that moved the member on both axes
+       (+0x6c against +0xe0). A stride is measured when it is published. */
+    if(!m->police.stride)m->police.moved=(m->pos[0]-old[0])*(m->pos[2]-old[2]);
     /* 077638 follows +260 until completion, independently of the animation
        gate. The sound task recalculates listener falloff in 0e6ee0. */
     if(m->police.fire && m->gun.audio_token && g->combat && g->combat->voice_sound)
@@ -582,17 +698,34 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
             for(int i=0;i<g->nmem;i++)live|=!(g->m[i].flags&0x20);
             if(!live)g->flags|=0x20;
         }
-    } else police_animation_tick(m,m->anim!=old_anim);
+    } else {
+        /* 076530 leaves a held or removed member alone and compares the clip
+           with the last one it ran (+0x208), so a clip a routine asks for at
+           its end is seen a tick later. */
+        if(!(m->flags&0x120)) {
+            int current=m->anim;
+            police_animation_tick(m,m->secondary_anim!=current);m->secondary_anim=current;
+        }
+    }
+    m->police.moved=0.f;
     if(g->kind==23 && !(m->flags&0x120) && m->anim!=20) {
         GangCombat *c=g->combat;
         enemy_hand_flames_tick(&m->police.flames,c?c->random15:NULL,c?c->context:NULL);
         if(m->police.flames.ready==2 && c && c->burning_hands)c->burning_hands(c->context,g,m);
     }
 }
+/* 0757cc is part of 077638: the Keikan, their dogs, the Kidoutai, the suited
+   agents, Kairiki, the flame and the parachute troops. It reads the contacts
+   of the body 0749c4 registered, whoever the other member belongs to. The
+   Bomb troopers' own routine (07bb..) never calls it. */
+static int police_crowd_family(const Gang *g)
+{
+    return g->mode==0 && (g->kind==0 || g->kind==2 || g->kind==3 || g->kind==4 || g->kind==6 ||
+                          g->kind==9 || g->kind==25 || g->type==7);
+}
 static int police_crowd_group(const Gang *g)
 {
-    return g->active && !(g->flags&0x20) && g->mode==0 &&
-           (g->kind==0 || g->kind==3 || g->type==7) && g->nmem>0;
+    return g->active && !(g->flags&0x20) && police_crowd_family(g) && g->nmem>0;
 }
 
 /* 0749c4 only registers an ordinary body within 50 units of the player.
@@ -603,6 +736,10 @@ static void police_crowd_bounds(Gang *g,const float player[3])
     for(int i=0;i<g->nmem;i++) {
         const GangMember *m=&g->m[i];
         if(m->flags&0x07000120)continue;
+        /* 074a9c: with the order in hand a member registers its second body
+           (1b6fa4), the same capsule without the squad bodies' class bit. It
+           neither pushes a squad-mate nor is pushed until the order is over. */
+        if((m->flags&2) && g->kind!=2 && !m->police.para)continue;
         float x=m->pos[0],z=m->pos[2];
         float dx=x-player[0],dy=m->pos[1]-player[1],dz=z-player[2];
         if(dx*dx+dy*dy+dz*dz>=2500.f)continue;
@@ -653,9 +790,10 @@ static int police_separate_pair(GangMember *a,const GangMember *b,int skip_verti
 
 static void police_separate(Gang *g,const float player[3])
 {
+    if(g->kind==5 || g->kind==23)return;
     /* 0757cc skips coincident XZ roots. Other formations retain their
        existing vertical spacing when falling or landing on a squadmate. */
-    int skip_vertical=g->kind==0 || g->kind==3 || gang_para_squad(g);
+    int skip_vertical=police_crowd_family(g);
     unsigned registered=~0u;
     if(skip_vertical) {
         /* 0749c4 registers the body for any peer contact, including peers

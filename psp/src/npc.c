@@ -345,8 +345,6 @@ static const SquadAnim *squad_anim(const Ped *p)
     if (p->ch == 30) return &ANIM_KILLER;
     return 0;
 }
-static int squad_set_anim(Ped *p, int state)
-{ if (p->anim == state) return 0; p->anim = state; p->frame = 0.f; return 1; }
 
 /* FUN_8c092594 / 8c0af51c / 8c0af04c / 8c0ae97c / 8c0a1560 all consume
    entry zero as the leader anchor and create members from entries [1,count). */
@@ -487,6 +485,7 @@ int npcs_load_groups(Npcs *s,const char *path,const Collision *col)
             leader->record=(int)r;leader->type=(int)type;leader->trigger=(int)group_u32(ent-40);
             memcpy(leader->quad,ent-36,32);leader->first=s->count;leader->count=entries?entries-1:0;
             if(entries){memcpy(leader->pos,ent,12);memcpy(&leader->yaw,ent+16,4);}
+            leader->face=leader->yaw+3.14159265359f; /* the anchor is made half a circle round as well */
             /* Each subrecord has its OWN non-rendered anchor at entry zero. */
             for(unsigned k=1;k<entries;k++) {
                 const unsigned char *e=ent+k*28;float pos[3],yaw;
@@ -494,8 +493,16 @@ int npcs_load_groups(Npcs *s,const char *path,const Collision *col)
                 Ped *p=&s->p[s->count++];memset(p,0,sizeof *p);
                 p->type=(int)type;p->pose=(int)group_u32(e+24);
                 p->squad=s->nsquads;
-                p->x=pos[0];p->y=ground_y(col,pos[0],pos[1],pos[2]);p->z=pos[2];p->yaw=yaw;
-                if(type==30)p->yaw+=3.14159265359f; /* 0a1560: authored yaw +8000 */
+                /* 092844, 0af758, 0af348, 0aec38 and 0a1560 place a member
+                   where its record says and never look for the floor: one
+                   Benten paratrooper stands 36 above the nearest floor below
+                   him, and the riot police a hair above the street. */
+                p->x=pos[0];p->y=pos[1];p->z=pos[2];p->yaw=yaw;
+                /* 0a1560: authored yaw +8000. */
+                if(type==30)p->yaw+=3.14159265359f;
+                /* 0926ae, 0af636, 0af168, 0aea96: a standing member is made
+                   half a circle round from its authored angle as well. */
+                else if(rival_is_common_member(p))p->yaw+=3.14159265359f;
                 p->spawn_yaw=p->yaw;
                 asset_progress();
                 p->nwp=1;p->wp[0][0]=p->x;p->wp[0][1]=p->y;p->wp[0][2]=p->z;
@@ -518,6 +525,7 @@ void npcs_set_list(Npcs *s, int list, int on)
             p->x=p->wp[0][0];p->y=p->wp[0][1];p->z=p->wp[0][2];p->cur=0;p->dir=1;
             if(p->list<2000)p->yaw=p->spawn_yaw;
             p->knocked=0;p->armed=0;p->anim=0;p->frame=0.f;p->ambient_clock=0;p->audio_depth=0;
+            p->clip_last=p->clip_started=0;p->atk_left=0;p->atk_timer=0.f;
             if(p->list<1000){p->seen=0;p->visible=1;p->near=0;p->opacity=0;}
             else if(parked_police(p)){p->seen=p->visible=0;}
         }
@@ -536,6 +544,7 @@ int npcs_group_spawn(Npcs *s,int record,unsigned owner,unsigned *parent_flags)
     for(int i=0;i<s->nsquads;i++)if(s->squads[i].record==record) {
         NpcSquad *q=s->squads+i;q->owner=owner;q->parent_flags=parent_flags;
         q->leader=(EnemySquadLeader){0};q->clock=q->cursor=q->spacing=q->budget=q->command_phase=0;
+        q->face=q->yaw+3.14159265359f; /* 09228c: the anchor starts on the angles it was made with */
         for(int j=0;j<q->count;j++) {
             Ped *p=s->p+q->first+j;p->group_owner=owner;p->combat_flags=0;
             p->seen=p->visible=0;p->gun=(EnemyGun){0};
@@ -559,6 +568,128 @@ void npcs_group_delete(Npcs *s,unsigned owner)
 }
 int npcs_group_active(const Npcs *s,unsigned owner)
 {int n=0;for(int i=0;i<s->nsquads;i++)n+=s->squads[i].owner==owner && !(s->squads[i].leader.flags&0x20);return n;}
+/* 1043f8 on the port's radians: towards an angle by at most 1555 a tick. */
+static float shooter_turn(float yaw,float target)
+{
+    const float full=6.28318530718f,cap=0x1555*(6.28318530718f/65536.f);
+    float d=target-yaw;
+    if(!isfinite(d))return yaw;
+    while(d>3.14159265359f)d-=full;
+    while(d<-3.14159265359f)d+=full;
+    if(d>cap)d=cap;
+    if(d<-cap)d=-cap;
+    return yaw+d;
+}
+/* 093bc0 -> 06da4c: a member under orders turns to the player. */
+static void shooter_face(Ped *p,float px,float pz)
+{
+    float dx=px-p->x,dz=pz-p->z;
+    if(fabsf(dx)<.1f && fabsf(dz)<.1f)return; /* the source leaves the angles alone */
+    p->yaw=shooter_turn(p->yaw,atan2f(dx,dz));
+}
+/* 092b70 and the clip routines of the four kinds: 092d34 or ae560 (0),
+   093c70, ae744, aee18 or ae5b8 (1), 093cfc, ae7b8, aee8c or ae624 (2) and
+   093ea8, ae910, aefe0 or ae6d8 (3). A clip that was just asked for is set
+   up on that update and moves from the next one (0bdf30, a step of one). */
+static void shooter_clip(Ped *p,const SquadAnim *a)
+{
+    if(p->anim!=p->clip_last){p->clip_last=p->anim;p->clip_started=0;}
+    int clip=(unsigned)p->anim<4 ? p->anim:0;
+    float frames=a->frames[clip]>0 ? (float)a->frames[clip]:1.f;
+    if(!p->clip_started) {
+        p->clip_started=1;p->frame=0.f;
+        /* ae5b8: a paratrooper has no clip that raises the gun and is ready at once. */
+        if(clip==1 && p->type==28)p->combat_flags|=0x40000u;
+        return;
+    }
+    int repeats=clip==0 || (clip==1 && p->type==28),ended=0;
+    p->frame+=1.f;
+    if(repeats){if(p->frame>=frames)p->frame-=frames;}
+    else if(p->frame>frames-1.f){p->frame=frames-1.f;ended=1;}
+    if(!ended)return;
+    if(clip==1)p->combat_flags|=0x40000u;
+    else if(clip==2){if(!(p->combat_flags&2))p->anim=3;} /* the firing clip holds its end while under orders */
+    else p->anim=0;
+}
+/* 092e38: one standing member. Its states, kept in `armed`, are 093728 (0),
+   0937f4 (1), 09381c (2), 093878 or the riot officer's 0afa20 (3), 0938d4 or
+   0afaac (4) and 093b70 (5); the clip follows through 092b70. The gun is up
+   from the update the order arrives on, and the countdown to the first shot
+   (+0xdc) runs with it held. */
+static void shooter_tick(Npcs *s,Ped *p,const NpcSquad *q,const SquadAnim *aset,float px,float pz)
+{
+    GangCombat *c=s->combat;SquadPar par=squad_par(p);
+    int firing=p->armed==4;
+    switch(p->armed) {
+    case 0:p->armed=1;p->anim=0;break;
+    case 1:if(p->combat_flags&2){p->armed=3;p->anim=1;}break;
+    case 2:
+        if(p->combat_flags&2){p->armed=3;p->anim=1;}
+        /* Between volleys a member looks where the squad's anchor looks. */
+        if(q)p->yaw=shooter_turn(p->yaw,q->face);
+        break;
+    case 3:
+        p->gun=(EnemyGun){0};p->atk_left=par.attacks;p->armed=4;
+        if(p->type==27) {
+            p->atk_timer=1.f;
+            p->gun.first=c && c->random15 ? (int)((c->random15(c->context)*3u)/32768u):0;
+        } else {p->atk_timer=(float)par.initial;p->gun.first=1;}
+        shooter_face(p,px,pz);
+        break;
+    case 4: {
+        float muzzle[3]={p->x,p->y+10.f,p->z};
+        shooter_face(p,px,pz);
+        p->atk_timer-=1.f;
+        if(p->atk_timer>0.f) {
+            /* 09391a: over the last ticks before the first shot a probe
+               asks whether the shot would reach the player. */
+            if(p->type==27 || p->atk_timer>(float)par.windup || !c)break;
+            if(!(p->combat_flags&0x40000000u)) {
+                if(c->shot)p->gun.probe=c->shot(c->context,muzzle,c->target,squad_sound_kind(p),2);
+                p->combat_flags|=0x60000000u;
+            } else if(p->combat_flags&0x20000000u) {
+                int blocked=c->shot_result && c->shot_result(c->context,p->gun.probe)>0;
+                if(!blocked && c->vulnerable)c->warning=1;
+                else p->combat_flags&=~0x20000000u;
+            }
+            break;
+        }
+        /* Nothing leaves the gun before the clip that raises it has ended. */
+        if(!(p->combat_flags&0x40000u))break;
+        if(p->type==27) {
+            /* 0afaac -> 07a2d0: three gas shells, the kinds in turn. The
+               last one leaves the firing clip where it stands. */
+            if(c && c->gas)c->gas(c->context,muzzle,p->gun.first);
+            p->anim=2;
+            if(--p->atk_left>0){p->clip_started=0;p->atk_timer=(float)par.interval;p->gun.first=(p->gun.first+1)%3;}
+            else {p->combat_flags&=~0x80040002u;p->armed=5;p->atk_timer=0.f;}
+            break;
+        }
+        /* 0939c4: every shot starts the firing clip again, and the first
+           one of a volley misses on purpose. */
+        p->anim=2;p->clip_started=0;
+        if(c && c->shot)c->shot(c->context,muzzle,c->target,squad_sound_kind(p),p->gun.first==1 || !(p->combat_flags&0x20000000u) ? 0:1);
+        p->gun.first=0;
+        if(--p->atk_left>0)p->atk_timer=(float)par.interval;
+        else {p->combat_flags&=~0xe0040002u;p->armed=5;p->atk_timer=0.f;}
+        break;
+    }
+    case 5:
+        /* An order that arrives while the gun comes down is lost. */
+        p->combat_flags&=~2u;
+        if(p->anim!=2 && p->anim!=3)p->armed=2;
+        break;
+    }
+    /* 0938d4/093b70 retain the action-4 cue from the first shot
+       through the final firing tick, then release it on recovery.
+       096178 resolves an action through each actor's selector. */
+    if(p->type!=27 && firing && !p->gun.first && c && c->gun_sound) {
+        int report=p->type==29?0x30008:p->type==28?0x7000d:0xb;
+        float a[3]={p->x,p->y,p->z};
+        p->gun.audio_token=c->gun_sound(c->context,p->gun.audio_token,report,a);
+    }
+    shooter_clip(p,aset);
+}
 static int squad_triangle(float x,float z,const float *a,const float *b,const float *c)
 {
     float ab=(a[0]-x)*(b[1]-z)-(a[1]-z)*(b[0]-x);
@@ -569,8 +700,12 @@ static int squad_triangle(float x,float z,const float *a,const float *b,const fl
 static int squad_trigger(NpcSquad *q,float x,float z)
 {
     int forced=!!(q->leader.flags&0x1000);q->leader.flags&=~0x1000u;
-    if(q->trigger==5) { /* 06ef84, original local quad at the anchor transform */
-        float dx=x-q->pos[0],dz=z-q->pos[2],si=sinf(q->yaw),co=cosf(q->yaw);
+    if(q->trigger==5) {
+        /* 06ef84 lays the local quad out with the anchor's place and the
+           angle the anchor has now (+0x7c). That angle is the one 092514
+           turns: once the squad is at it, the area points at the player, and
+           it stays where it last pointed when the squad stands down. */
+        float dx=x-q->pos[0],dz=z-q->pos[2],si=sinf(q->face),co=cosf(q->face);
         x=dx*co-dz*si;z=dx*si+dz*co;
     }
     int accepted=forced || ((q->trigger==0 || q->trigger==5) &&
@@ -596,65 +731,61 @@ static void squads_tick(Npcs *s,float px,float pz)
             }
             remaining+=p->active;
         }
-        int trigger=0;
-        if(q->leader.state==2 || q->leader.state==3)trigger=squad_trigger(q,px,pz);
+        /* 092204 puts the leader in state 5 while the group leaves and in
+           state 3 while it is at it, whatever state it was in. */
+        int trigger=0,state=q->leader.state;
+        if(state<5 && (q->leader.flags&0x10))state=5;
+        else if(state<5 && (q->leader.flags&2))state=3;
+        if(state==3) {
+            /* 092514: the anchor turns to the player at once. */
+            float dx=px-q->pos[0],dz=pz-q->pos[2];
+            if(!(fabsf(dx)<.1f && fabsf(dz)<.1f))q->face=atan2f(dx,dz);
+        }
+        if(state==2 || state==3)trigger=squad_trigger(q,px,pz);
         enemy_squad_leader_tick(&q->leader,trigger,s->police_attack,s->on_graph,ready || !linked,remaining);
         if(q->leader.flags&0x20) {
             for(int j=0;j<q->count;j++)s->p[q->first+j].active=0;
             if(s->vehicle_collision)s->vehicle_collision->dirty=1;
             continue;
         }
-        if(q->type==30) {
-            TankOrders orders={q->clock,q->cursor,q->spacing,q->budget,q->command_phase};
-            unsigned members[32];int another=0;
-            if(q->count>32)continue; /* GRP1 validates at most 32 source entries. */
-            for(int j=0;j<q->count;j++)members[j]=s->p[q->first+j].combat_flags;
-            if(orders.state==1 && orders.clock>=90 && (q->leader.flags&2))
-                for(int j=0;j<s->nsquads;j++) {
-                    const NpcSquad *other=s->squads+j;
-                    if(other!=q && other->owner && other->type==30 && (other->leader.flags&2)){another=1;break;}
-                }
-            float dx=px-q->pos[0],dz=pz-q->pos[2];
-            unsigned flags=q->leader.flags;
-            tank_orders_tick(&orders,&flags,members,q->count,another,s->police_attack,
-                s->on_graph && dx*dx+dz*dz<=400.f*400.f);
-            q->leader.flags=flags;
-            for(int j=0;j<q->count;j++)s->p[q->first+j].combat_flags=members[j];
-            q->clock=orders.clock;q->cursor=orders.cursor;q->spacing=orders.delay;
-            q->budget=orders.left;q->command_phase=orders.state;
-            continue;
-        }
-        /* 074408: finite burst budget, staggered eligible members, and
-           the source per-kind manager interval. */
-        int interval=q->type==27?150:120,spacing=q->type==27?6:2,budget=q->type==27?5:3;
-        if(q->type==28 || q->type==29){interval=120;spacing=0;budget=5;}
-        q->clock++;
-        if(!(q->leader.flags&2) || (q->leader.flags&0x10) || s->police_attack){q->budget=q->command_phase=0;continue;}
-        if(q->clock>=interval){
-            /* 074378 -> 096178(kind=27,event=2) -> 079af8: Ready/aim.
-               The following manager tick enters 074408 (event=3: Fire).
-               These are squad commands, not one voice per gas projectile.
-               Keep the source's separate entry and repeating-burst cues. */
-            if(q->type==27 && !q->command_phase) {
-                if(s->combat && s->combat->sound)s->combat->sound(s->combat->context,0x10006,q->pos);
-                q->command_phase=1;continue;
+        /* 0741c8: the squad's orders, with the block its creator hands the
+           task. A volley goes on only while the player is within the block's
+           reach of the anchor (100; tanks 400), and off the route graphs
+           only for the riot police (0744e6: kinds 8, 10, 24 and 27).
+           The list through which one squad of a kind holds the others back
+           (2c5848) has 23 entries and these kinds start at 26: 070a38 stores
+           an empty list for them, so two squads of a kind fire together. */
+        static const SquadOrdersPar orders_par[5]={{120,2,3},{150,6,5},{120,0,5},{120,0,5},{90,9,5}};
+        if(q->type<26 || q->type>30 || q->count>32)continue; /* GRP1 validates at most 32 source entries. */
+        const SquadOrdersPar *par=orders_par+(q->type-26);
+        TankOrders orders={q->clock,q->cursor,q->spacing,q->budget,q->command_phase};
+        unsigned members[32];int entry[32],n=0;
+        for(int j=0;j<q->count;j++) {
+            Ped *p=s->p+q->first+j;
+            if(q->type==30){entry[n]=j;members[n++]=p->combat_flags;}
+            else if(p->active && rival_is_common_member(p)) {
+                /* 092fb4 sets 40 the first time the member is out of view. */
+                entry[n]=j;members[n++]=(p->combat_flags&~0x40u)|(p->seen ? 0x40u:0);
             }
-            if(q->type==27) {
-                if(s->combat && s->combat->sound)s->combat->sound(s->combat->context,0x10007,q->pos);
-                q->command_phase=2;
-            }
-            q->clock=0;q->cursor=0;q->spacing=0;q->budget=budget;
         }
-        if(q->budget>0 && ++q->spacing>=spacing) {
-            q->spacing=0;
-            while(q->cursor<q->count) {
-                Ped *p=s->p+q->first+q->cursor++;
-                if(p->active && rival_is_common_member(p) && !p->armed && p->anim==0) {
-                    p->combat_flags|=0x80000002u;q->budget--;break;
-                }
-            }
-            if(q->cursor>=q->count)q->budget=0;
+        if(!n)continue; /* 092726: a squad without members has no orders task */
+        float dx=px-q->pos[0],dz=pz-q->pos[2],reach=q->type==30 ? 400.f:100.f;
+        unsigned flags=q->leader.flags;
+        int said=squad_orders_tick(&orders,par,&flags,members,n,0,s->police_attack,
+            (s->on_graph || q->type==27) && !(dx*dx+dz*dz>reach*reach));
+        q->leader.flags=flags;
+        for(int k=0;k<n;k++) {
+            Ped *p=s->p+q->first+entry[k];
+            if(q->type==30)p->combat_flags=members[k];
+            else p->combat_flags|=members[k]&0x80000002u;
         }
+        /* 074378 / 07446a -> 096178(kind 27, event 2 or 3) -> 079af8: Ready
+           at the command, Fire at every volley. These are squad commands,
+           not one voice per gas projectile. */
+        if(q->type==27 && said && s->combat && s->combat->sound)
+            s->combat->sound(s->combat->context,said==1 ? 0x10006:0x10007,q->pos);
+        q->clock=orders.clock;q->cursor=orders.cursor;q->spacing=orders.delay;
+        q->budget=orders.left;q->command_phase=orders.state;
     }
 }
 
@@ -692,7 +823,11 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
             if(tank){x+=.831f*sinf(p->yaw);z+=.831f*cosf(p->yaw);}
             float near=tank ? 500.f:100.f,fade=tank ? 500.f:300.f,far=tank ? 500.f:600.f;
             float depth=-(view[8]*x+view[9]*y+view[10]*z+view[11]);
-            int mode=source_fade_class(depth,near,fade,far);
+            int mode=source_fade_class(depth,near,fade,far),shown=mode!=0;
+            /* 0a20fc: a tank's own test reaches farther than the port draws
+               it. Out there it still counts as in view: a hidden one stays
+               hidden and a leaving one stays. */
+            if(tank && !mode && isfinite(depth) && !(depth>TANK_VIEW_FAR))mode=3;
             if(mode) {
                 float vx=(view[0]*x+view[1]*y+view[2]*z+view[3])*v.x_scale;
                 float vy=view[4]*x+view[5]*y+view[6]*z+view[7];
@@ -701,7 +836,7 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
                 if(depth < -radius || reach<0.f || vx*vx+vy*vy>reach*reach)mode=0;
             }
             p->view_mode=(unsigned char)mode;
-            float alpha=source_fade_opacity(mode,depth,fade,far);
+            float alpha=shown ? source_fade_opacity(mode,depth,fade,far):0.f;
             p->view_alpha=mode && alpha>0.f ? alpha:-1.f;
             continue;
         }
@@ -850,82 +985,9 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
                 }
                 p->frame+=dt*30.f;continue;
             }
-            int common = rival_is_common_member(p), anim_changed = 0;
-            const SquadAnim *aset = common ? squad_anim(p) : 0;
-            SquadPar par = squad_par(p);
-            /* 0x8c2fc8b0 (police attack in progress): the leader does not arm (FUN_8c09238c) and armed members reset their chase (FUN_8c073530) */
-            if (police_attack) { p->combat_flags&=~2u; }
-            else if (!p->armed && common && (p->combat_flags&2)) {
-                p->armed = 1; p->atk_timer = common ? (float)par.initial : 0.f;
-                p->atk_left = common ? par.attacks : 2; p->life = 0.f;
-                p->gun=(EnemyGun){.first=1};
-                if(p->type==27) {
-                    p->atk_timer=1; /* 0afa20 */
-                    p->gun.first=s->combat && s->combat->random15 ? (s->combat->random15(s->combat->context)*3u)/32768u:0;
-                }
-                p->combat_flags&=~0x60040000u;
-                if (aset && p->atk_timer <= (float)par.windup) anim_changed |= squad_set_anim(p, 1);
-            }
-            if (p->armed) {
-                int burst_active=p->atk_left>0;
-                float ty = atan2f(ddx, ddz), d = ty - p->yaw; while (d > 3.14159f) d -= 6.28318f; while (d < -3.14159f) d += 6.28318f;
-                float mx = 0x1555 * (6.2831853f / 65536.f) * dt * 30.f; if (d > mx) d = mx; if (d < -mx) d = -mx; p->yaw += d;
-                if (p->knocked > 0) { p->knocked -= dt * 30.f; if (p->knocked < 0) p->knocked = 0; }
-                else if (p->atk_left > 0) {
-                    p->atk_timer -= dt * 30.f;
-                    if (aset && p->anim == 0 && p->atk_timer <= (float)par.windup)
-                        anim_changed |= squad_set_anim(p, 1);
-                    /* State 4 refuses to emit the attack object until the
-                       wind-up handler sets flag 0x40000 at clip completion. */
-                    if(aset && p->anim==1 && p->frame>=aset->frames[1])p->combat_flags|=0x40000;
-                    if ((!aset || (p->combat_flags&0x40000)) && p->atk_timer <= 0.f) {
-                        p->atk_left--; if (p->atk_left > 0) p->atk_timer = (float)par.interval;
-                        if (aset) anim_changed |= squad_set_anim(p, 2);
-                        if(p->type==27) {
-                            /* 0afaac uses 07a2d0 gas, not 0938d4 bullets. */
-                            float a[3]={p->x,p->y+10.f,p->z};
-                            if(s->combat && s->combat->gas)s->combat->gas(s->combat->context,a,p->gun.first);
-                            p->gun.first=(p->gun.first+1)%3;
-                        } else if(s->combat && s->combat->shot) {
-                            float a[3]={p->x,p->y+10.f,p->z};
-                            /* 0938d4: the first shot of a burst deliberately misses. */
-                            int mode=p->gun.first || !(p->combat_flags&0x20000000u) ? 0:1;
-                            int kind=squad_sound_kind(p);
-                            s->combat->shot(s->combat->context,a,s->combat->target,kind,mode);p->gun.first=0;
-                        }
-                        if(!p->atk_left)p->combat_flags&=~0xe0040002u;
-                    } else if(p->type!=27 && p->atk_timer>0 && p->atk_timer<=par.windup && s->combat) {
-                        GangCombat *c=s->combat;
-                        if(!(p->combat_flags&0x40000000u) && c->shot) {
-                            float a[3]={p->x,p->y+10.f,p->z};
-                            p->gun.probe=c->shot(c->context,a,c->target,squad_sound_kind(p),2);p->combat_flags|=0x60000000u;
-                        } else if(p->combat_flags&0x20000000u) {
-                            int blocked=c->shot_result && c->shot_result(c->context,p->gun.probe)>0;
-                            if(!blocked && c->vulnerable)c->warning=1;
-                            else p->combat_flags&=~0x20000000u;
-                        }
-                    }
-                } else if (!aset || p->anim == 0) {p->armed=0;p->combat_flags&=~2u;}
-
-                /* 0938d4/093b70 retain the action-4 cue from the first shot
-                   through the final firing tick, then release it on recovery.
-                   096178 resolves an action through each actor's selector. */
-                if(p->type!=27 && burst_active && !p->gun.first && s->combat && s->combat->gun_sound) {
-                    int report=p->type==29?0x30008:p->type==28?0x7000d:0xb;
-                    float a[3]={p->x,p->y,p->z};
-                    p->gun.audio_token=s->combat->gun_sound(s->combat->context,p->gun.audio_token,report,a);
-                }
-                if (aset && !anim_changed) {
-                    if (p->anim == 2 && p->frame >= aset->frames[2]) anim_changed |= squad_set_anim(p, 3);
-                    else if (p->anim == 3 && p->frame >= aset->frames[3]) {
-                        anim_changed |= squad_set_anim(p, 0);
-                        if (p->atk_left > 0 && p->atk_timer <= (float)par.windup) anim_changed |= squad_set_anim(p, 1);
-                    }
-                }
-            }
-            /* Formation members own their collision reaction; do not feed
-               them the street-pedestrian's unrelated fall controller. */
-            if (!anim_changed) p->frame += dt * 30.f;
+            const SquadAnim *aset=rival_is_common_member(p) ? squad_anim(p):0;
+            if(!aset){p->frame+=dt*30.f;continue;}
+            shooter_tick(s,p,p->squad>0 && p->squad<=s->nsquads ? s->squads+p->squad-1:NULL,aset,px,pz);
             continue;
         }
     }

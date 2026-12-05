@@ -86,6 +86,62 @@ int jgr_disc_find(JgrDisc *disc,const char *name,JgrDiscFile *out){(void)disc;(v
             with self.subTest(kind=kind):
                 self.assertEqual(self.convert(bank, kind), (0, expected))
 
+    def graph_bank(self, magic, spots=1, points=2):
+        """One area with one graph of one node, and one launch list. Every number is made up."""
+        base = 0x8cde6000
+        bank = bytearray(0x400);bank[:4] = magic
+        table, graphs, graph, nodes, matrix, links = 0x40, 0x60, 0x80, 0xa0, 0xe0, 0x130
+        lists, spot, landings = 0x160, 0x180, 0x1c0
+        struct.pack_into('<I', bank, 0x10, base + table)
+        struct.pack_into('<I', bank, table, base + graphs)
+        struct.pack_into('<II', bank, graphs, base + graph, 0)
+        struct.pack_into('<III', bank, graph, 1, base + nodes, base + matrix)
+        node = struct.pack('<9f', 1, 2, 3, 4, 5, 6, 7, 8, 9)
+        bank[nodes:nodes + 36] = node
+        struct.pack_into('<iI', bank, nodes + 36, 1, base + links)
+        rows = [(0.0, 0.0, -1.0, 0.0), (0.0, 1.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0), (11.0, -22.0, 33.0, 1.0)]
+        for index, row in enumerate(rows):
+            struct.pack_into('<4f', bank, matrix + index * 16, *row)
+        link = struct.pack('<I3f', 0, 10, 20, 30)
+        bank[links:links + 16] = link
+        struct.pack_into('<I', bank, 0x20, base + lists)
+        struct.pack_into('<II', bank, lists, base + spot, 0)
+        place = struct.pack('<4f', 40, 50, 60, 7)
+        landing = struct.pack('<6f', 41, 51, 61, 42, 52, 62)
+        if spots:
+            bank[spot:spot + 16] = place
+            struct.pack_into('<II', bank, spot + 16, points, base + landings)
+            bank[landings:landings + 24] = landing
+        body = b'GRA1' + struct.pack('<III', 6, 1, 1) + struct.pack('<I', 1)
+        for axis in range(3):
+            body += struct.pack('<4f', *rows[axis][:3], rows[3][axis])
+        body += node + struct.pack('<II', 1, 0) + bytes(20) + struct.pack('<I', 1) + link
+        tail = b'LNC1' + struct.pack('<II', 1, 1) + place + struct.pack('<I', points) + landing[:points * 12]
+        return bank, body, tail
+
+    def test_graph_offset_and_launch_lists(self):
+        # 22f2e0 turns a place by the graph's matrix and then moves it by the
+        # matrix's fourth row. The file keeps three rows of four numbers, the
+        # fourth of each carrying that axis of the offset.
+        bank, body, tail = self.graph_bank(b'JMSc')
+        self.assertEqual(self.convert(bank, 'graph'), (0, body + tail))
+        # A graph without a matrix gets the unit one and no offset.
+        plain = bytearray(bank);struct.pack_into('<I', plain, 0x80 + 8, 0)
+        unit = struct.pack('<12f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0)
+        expected = body[:16] + struct.pack('<I', 0) + unit + body[68:]
+        self.assertEqual(self.convert(plain, 'graph'), (0, expected + tail))
+        # The older banks keep something else where the launch lists are.
+        legacy, body, tail = self.graph_bank(b'JMSb')
+        self.assertEqual(self.convert(legacy, 'graph'), (0, body))
+        # A list without spots stays as an empty one. No table, or a list
+        # that does not add up: no tail.
+        bank, body, tail = self.graph_bank(b'JMSc', spots=0)
+        self.assertEqual(self.convert(bank, 'graph'), (0, body + b'LNC1' + struct.pack('<II', 1, 0)))
+        struct.pack_into('<I', bank, 0x20, 0)
+        self.assertEqual(self.convert(bank, 'graph'), (0, body))
+        bank, body, tail = self.graph_bank(b'JMSc', points=17)
+        self.assertEqual(self.convert(bank, 'graph'), (0, body))
+
     def test_cycles_and_outside_chain_links_rejected(self):
         for next_address in (0x8cde6000, 0x8cde7000, 0x8cde6001):
             bank = bytearray(128);bank[:4] = b'JMSc'

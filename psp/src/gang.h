@@ -11,6 +11,7 @@
 #include "sniper_ai.h"
 /* 0e00a8 / 0e01d0: previous ray's first contact and subsequent floor. */
 typedef struct {int hit,wall,floor;float point[3],normal[3],height;} RivalTerrain;
+struct GLaunchList;
 typedef struct GangCombat {
     void *context;
     unsigned (*shot)(void *,const float *,const float *,int,int);
@@ -36,7 +37,9 @@ typedef struct GangCombat {
     void (*electric)(void *,const void *);
     PoliceGrips *grips;
     int grip_eligible,grip_anchors_valid,pursuit_blocked;float grip_anchors[3][3];
-    int (*police_contact)(void *,const void *,SourceActorContact *);
+    int (*police_contact)(void *,const void *group,const void *member,SourceActorContact *);
+    /* 07552c: the player's contact body is on the panel of a downed member. */
+    int (*police_trodden)(void *,const void *,const void *);
     int (*sniper_contact)(void *,const void *);
     int (*beam_contact)(void *,const float *,const float *,float);
     int (*rival_contact)(void *,const void *,const float previous[3]);
@@ -55,20 +58,27 @@ typedef struct GangCombat {
     void (*police_aim)(void *,int,float *);
     void *formation_groups;int formation_group_count; /* borrowed pool for 0742a0 arbitration */
     struct Gang *crowd_first; /* mobile police/agent squads, rebuilt after pool compaction */
-    const void *dog_attacking_group;
-    const void *police_attacking_group; /* borrowed only for this world tick */
-    float target[3],velocity[3],history[30][3],player_direction[3];
+    float target[3],velocity[3],history[30][3];
     float spawn_view[12];int spawn_fov;
     int history_at,history_valid,player_state;float player_speed;
     int vulnerable,warning,report,police_attack;
-    const void *filed_graph; /* 8c1b4d9c as the squads read it, see gang_filed_graph */
+    /* 8c2c54f4, 8c2c380c and 8c1b4d9c as the squads read them, see gang_player_route */
+    const void *held_graph;unsigned pick_clock;int filed_off,route_begun;
+    const struct GLaunchList *launch; /* 2c55a8: the launch spots the mission script chose (event 0x26), or none */
 } GangCombat;
 /* Rival gang route AI, transcribed from the Dreamcast route task 0xc8 (FUN_8c071260, states 0x8c1b6e90, params 0x8c1b7e0c) and the
    route graphs of the mission set (+0x10, tools/jgs_graph.py -> setN_graph.bin 'GRA1'). */
 typedef struct { float min[3], max[3], pos[3]; int nlinks, link0; } GNode;
 typedef struct { int n, has_xf; float xf[12]; GNode *nodes; } GGraph;
 typedef struct { int ngraphs; GGraph *g; } GArea;
-typedef struct { GArea area[6]; int nlinks; int *link; float *lpos; } Graphs;   /* lpos = 3 floats per link (entry point) */
+/* A set's launch lists (source header +0x20): where Taban leaps from one
+   ledge to the next. A spot is its place, a radius and the points a leap
+   from it may land on. */
+typedef struct { float pos[3], radius; int ntargets; const float *targets; } GLaunchSpot;
+typedef struct GLaunchList { int n; const GLaunchSpot *spot; } GLaunchList;
+typedef struct { GArea area[6]; int nlinks; int *link; float *lpos;   /* lpos = 3 floats per link (entry point) */
+                 int nlaunch; GLaunchList *launch; GLaunchSpot *launch_spots; float *launch_points; } Graphs;
+const GLaunchList *graphs_launch(const Graphs *G, int index);
 int  graphs_load(Graphs *G, const char *path);
 void graphs_free(Graphs *G);
 /* FUN_8c06d91c: index of the node whose box holds pos (-1 none) */
@@ -106,22 +116,28 @@ typedef struct {
     union { struct {
         unsigned token;int slot,jumps,player_state,old_anim,old_motion,turn_wait,grounded;
         float near,vy,distance,blend,gait,old_frame,previous[3],recoil[3];
-        int dog,para,riot,killer,bomb,fire,kairiki;
-        union {
-            struct {int pace_end,pace_yaw,head;float pace_origin[3];};
-            struct {float next_feet[3],last_wall[3];unsigned char wall_choice,stride;};
-        };
+        float body[3]; /* where 0749c4 registered the body: the place shown one update ago */
+        unsigned char dog,para,riot,killer,bomb,fire,kairiki;
+        /* The stride in hand, 0749c4 to 0746f4: the dogs walk through it as
+           every other family does (094ba8). */
+        float next_feet[3],last_wall[3];unsigned char wall_choice,stride;
+        int pitch; /* +0x78 as the last stride left it (0746f4); a leap reads it (0755b8, 075328) */
+        float moved; /* the last step's x times its z (076764 reads +0x6c against +0xe0) */
         union {
             struct {float walk_frame,pose_frame,gas_pose_frame;}; /* Kidoutai gait/throw clocks */
             EnemyHandFlames flames; /* Bomb-B children, no larger actor pool */
+            struct {int pace_end,pace_yaw,head;float pace_origin[3];}; /* a dog's beat, 09521c */
         };
     } police;
     struct {
         int old_state,old_motion,turn_wait,variant;
         float blend,gait,old_frame,cycle_frame,old_yaw;
         int pitch,wall_choice;float wall_pos[3]; /* rec +0x78; task +0xe8, +0xdc */
+        float want[3]; /* Taban, task +0x80: the place he has walked to; the one shown follows by a sweep */
+        float jump[3],jump_dir[3],jump_vy;int falling; /* his leap: task +0xe0, +0xf0, +0xec, +0x16c */
     } chief;
     struct {int initialized;float vy;} floor;
+    struct {float walk[3],vy;int moved;} tank; /* +0xd0: where it has driven to; the place shown follows an update later */
     struct {
         int angles[3],target,choice,old_anim;
         float pending[3],normal[3],walk_frame;
@@ -151,6 +167,7 @@ typedef struct {
     int aim, aim_step, turn_step;
     float pitch,roll,visual_yaw; /* source +78/+80/+a4 (Rocket +f0/+f8); radians at renderer boundary */
 } GangMember;   /* 0x278 skater: +0x3c flags, formation offset, pose */
+typedef char gang_chief_fits_member[sizeof(((GangMember *)0)->chief)<=sizeof(((GangMember *)0)->police) ? 1:-1];
 typedef struct Gang {
     struct Gang *formation_lead,*formation_next; /* original route group +ec/+f0 */
     struct Gang *crowd_next;
@@ -158,7 +175,9 @@ typedef struct Gang {
     unsigned pending_strides; /* resolved feet to publish before the next group update */
     float crowd_min_x,crowd_max_x,crowd_min_z,crowd_max_z;
     int floor_initialized; /* route proxy: perform initial placement once */
-    struct {float next[3],normal[3];unsigned flags;} route_stride; /* 07283c leader floor result */
+    /* 07283c leader floor result. goal is the leader's own place (+0x80) once
+       the squad was stopped with a stride still queued: held says it waits. */
+    struct {float next[3],normal[3],goal[3];unsigned flags;int held,pitch;} route_stride; /* pitch: rec +0x78, Kairiki's leader only */
     int active, kind, type;             /* record kind (character bank) / record type (4 or 0x17: parameter block) */
     unsigned char solo_skin,solo_departed; /* ENEMY spawn +18, model switch at 0dfe5e */
     int solo_contact,solo_drops; /* previous body pass / pending 0e0580 emission */
@@ -188,6 +207,10 @@ typedef struct Gang {
     HeliDestructionEvents wreck_events;
     GangCombat *combat; /* borrowed for one world tick; never a member address */
     int fire_clock,fire_cursor,fire_left,fire_delay,fire_state;
+    /* The tank leader (0a3844): its own place (+0x80) and the sweep asked for
+       it (+0xc4), its heading (rec +0x7c), the braking run to the point ahead
+       (+0x94, +0x98) and the state its step counts belong to (+0x72). */
+    struct {float walk[3],brake_distance;int yaw,brake_ticks,old_state,queued;RivalTerrain probe;} tank;
     int heli_missile_cooldown,heli_missile_index,heli_missile_left,heli_missile_delay;
 } Gang;
 /* Original route renderers 07fd8c (PatCar), 083698 (Bike), 0acf98 (Benz).
@@ -210,6 +233,11 @@ static inline int gang_route_solid(const Gang *g)
 }
 static inline unsigned gang_route_serial(const Gang *g)
 {return g->m[0].patcar.serial;}
+/* 0a1ca0 and 0a20fc, a tank's own view test (06dcf0 with 1c8f9c +0x14 and
+   +0x18): its sphere in the camera's cone and no deeper than this. A tank
+   that fails it is marked (0x10000), and one that waits hidden is let out.
+   The port draws its tanks no farther than gang_view_gate says. */
+#define TANK_VIEW_FAR 800.f
 /* 06dd7c tests the actor's local bounding sphere. Its camera-depth class
    selects the model and fade. Equal thresholds give a hard cut. */
 typedef struct {float near,fade,far,centre[3],radius;} GangViewGate;
@@ -259,10 +287,16 @@ void gang_patcar_clips(int kind,const unsigned short frames[17]);
 #define GANG_PATCAR_PAIRS 16
 void gang_patcar_contacts(Gang *gangs,int count);
 void gang_spawn_mover(Gang *g, int kind, const float (*wp)[3], const float *speed, const int *action, int nwp, int trig, const float *quad);   /* types 11/12/14: FUN_8c072adc; source 20-byte waypoint loop */
+/* 0a50d4, the helicopter's clip routine while no other clip plays: the level
+   clip while it stands in the air, the nose-down clip of forward flight from
+   2.3148 a tick up, and between the two a blend by the speed. Returns the
+   share of the forward clip. */
+static inline float gang_heli_cruise(const Gang *g)
+{ return g->speed==0.f ? 0.f:g->speed<2.31481481f ? g->speed/2.31481481f:1.f; }
 void gang_spawn_heli(Gang *g, int kind, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad);   /* types 13/15/32: FUN_8c0a5da4; source 24-byte 3D route */
 void gang_spawn_sniper(Gang *g, const float *pos, float yaw, int rank, int trig, const float *quad);   /* type 16: FUN_8c09beb8/FUN_8c09c158 */
 void gang_spawn_denki(Gang *g, const float *pos, float yaw, int trig, const float *quad);   /* type 22: FUN_8c0fd0c4/FUN_8c0fd374 */
-void gang_spawn_rocket(Gang *g, int kind, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad);   /* types 8/24: FUN_8c0997b4/FUN_8c0970b4 */
+void gang_spawn_rocket(Gang *g, int kind, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad, const float *player);   /* types 8/24: FUN_8c0997b4/FUN_8c0970b4 */
 void gang_spawn_tank(Gang *g, const float (*wp)[3], const float *speed, const float *route_attr, const int *flags, int nwp, int trig, const float *quad);   /* type 10: FUN_8c0a135c/FUN_8c0a3844 */
 void gang_spawn_taban(Gang *g, const float *pos, float yaw, const GGraph *graph, int trig, const float *quad);   /* type 21: FUN_8c0f92b8/FUN_8c0f9580 */
 void gang_spawn_mines(Gang *,const unsigned char *,unsigned);
@@ -286,32 +320,56 @@ int gang_graffiti_arrow(const Gang *,const GangMember *); /* -1 absent, 0 green,
 /* Families with the original per-member controller and channel poses. */
 static inline int gang_source_member(const Gang *g)
 {return g->kind==6 || g->kind==9 || g->kind==25 || g->kind==5 || g->kind==23 || g->kind==0 || g->kind==2 || g->kind==3 || g->kind==29 || g->kind==4 || g->type==7;}
-/* Mobile Keikan, suited agents and both troopers from the Bomb family. */
+/* Mobile Keikan, their dogs, suited agents and both troopers from the Bomb
+   family: 071260 leads the squad and the members run the Keikan's routines
+   (the dogs' table 1ba4f4 shares states 2 to 4 and 8 to 16). */
 static inline int gang_police_pursuit(const Gang *g)
-{return g->mode==0 && (g->kind==0 || g->kind==3 || g->kind==5 || g->kind==23);}
+{return g->mode==0 && (g->kind==0 || g->kind==2 || g->kind==3 || g->kind==5 || g->kind==23);}
+/* The moving Kidoutai, the flame troops and Kairiki have states of their own
+   for their attacks (1b7790, 1b89c0, 1b9c38), and follow, speed up, withdraw
+   and step through the Keikan's routines (074f30, 075550, 0749c4). */
+static inline int gang_follow_squad(const Gang *g)
+{return gang_police_pursuit(g) || (g->mode==0 && (g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25));}
 int gang_taban_motion(const Gang *);
 int gang_taban_gait_motion(void);
 /* Parachute troops run 071260's route leader, as the mobile police do. */
 static inline int gang_para_squad(const Gang *g)
 {return g->mode==0 && g->type==7;}
-/* 070054, the squads' manager, files the player's node (8c1b4d9c) once the
-   squads have run: in each tick they are told where the player was the tick
-   before. Returns that and files the new one. */
-static inline const GGraph *gang_filed_graph(GangCombat *combat,const GGraph *now)
-{const GGraph *filed=combat->filed_graph;combat->filed_graph=now;return filed;}
-/* Taban/Kidoutai consult the live player graph, not their spawn graph. */
+/* The one graph the enemies read (8c2c54f4) is the last that held the
+   player. 03c140 starts a mission on the first graph of the player's area,
+   or of the last area that has one. 03c254 then looks, every fourth update,
+   through the graphs of the player's area for one that holds the player, and
+   leaves the graph alone when none does: a squad goes on over it while the
+   player rides a rail or a roof. 070054, the squads' manager, files the
+   player's node in that graph (8c1b4d9c) once the squads have run: in each
+   tick they are told whether the player stood on it the tick before.
+   `picked` is this update's search, NULL when no graph holds the player.
+   Returns the graph and, in *off, what the squads are told. */
+static inline const GGraph *gang_player_route(GangCombat *combat,const Graphs *G,int area,const GGraph *picked,const float *player,int *off)
+{
+    if(!combat->route_begun) {
+        combat->route_begun=1;combat->held_graph=NULL;combat->pick_clock=0;combat->filed_off=1;
+        if(G) {
+            if(area>=0 && area<6 && G->area[area].ngraphs)combat->held_graph=&G->area[area].g[0];
+            else for(int a=0;a<6;a++)if(G->area[a].ngraphs)combat->held_graph=&G->area[a].g[0];
+        }
+    }
+    if(!(++combat->pick_clock&3) && picked)combat->held_graph=picked;
+    *off=combat->filed_off;
+    combat->filed_off=!combat->held_graph || graph_node_at(combat->held_graph,player)<0;
+    return combat->held_graph;
+}
+/* Every squad leader, Kairiki's, Taban and Onishima look their own place up
+   in that graph (071260, 08ba30, 0f9b60, 085ba0). */
 static inline void gang_player_graph(Gang *g,const GGraph *current)
 {
-    int routed=gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21 || gang_para_squad(g);
-    /* With the player on no graph a trooper squad keeps its graph, its route
-       and its state: 071890 walks the route on until its check comes up and
-       07178c brakes. */
-    if(!current && g->graph && gang_para_squad(g))return;
+    int routed=gang_police_pursuit(g) || g->kind==4 || g->kind==6 || g->kind==9 || g->kind==25 || g->kind==21 || gang_para_squad(g) || g->mode==2;
     if(routed && current!=g->graph) {
         /* The source stores linked routes; our route stores node indices.
            Invalidate them when the player crosses into another graph. */
         g->npath=g->pathi=g->route_phase=0;g->node=-1;g->plan_dst=-1;
-        if(g->kind==6){if(g->state==3 || g->state==4)g->state=2;}
+        if(g->mode==2); /* Onishima plans again by himself: his ring has gone (0862f8) */
+        else if(g->kind==6){if(g->state==3 || g->state==4)g->state=2;}
         else if(g->state>=4 && g->state<=6)g->state=3;
     }
     if(!g->graph || routed)g->graph=current;

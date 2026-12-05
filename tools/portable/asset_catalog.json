@@ -2765,9 +2765,9 @@
     },
     {
       "path": "foot_riot.jgc",
-      "bytes": 106752,
-      "crc32": 2053548072,
-      "sha256": "f21d9c01355e73f06297fd186c320cc97d476a97396a78e27e2a651fe51b614a"
+      "bytes": 107888,
+      "crc32": 1686317338,
+      "sha256": "9c049304d9f234fad43136dab741207d91fc7ff74569dd5e554162766c703e98"
     },
     {
       "path": "gamehud.bin",
@@ -6044,8 +6044,8 @@
     {
       "path": "set0_graph.bin",
       "bytes": 5440,
-      "sha256": "e85ded2e025abeee7616bdaa603f9956eea718326d49d548e8b936473007ac69",
-      "crc32": 2593308987
+      "sha256": "e9ccc80a26a3120b526cd061d20f7a3cde457dbe3be0b7e3c48e8929c8dcaa35",
+      "crc32": 4294767361
     },
     {
       "path": "set0_groups.bin",
@@ -6878,8 +6878,8 @@
     {
       "path": "set23_graph.bin",
       "bytes": 5620,
-      "sha256": "1304ad1ae65a46aadc1e0c363237dc676493dc167a3a3a769cfa433cbcd16422",
-      "crc32": 817540774
+      "sha256": "42c7f9c7711bdb61183c94cd131916b06da90f69ed7ae45d8af57ff1e0f8b3d5",
+      "crc32": 3267233297
     },
     {
       "path": "set23_groups.bin",
@@ -7270,8 +7270,8 @@
     {
       "path": "set2_graph.bin",
       "bytes": 2628,
-      "sha256": "9f8e1ea11d4576e3835a2e2941540b1166bf611d577e65c9bd12ca0870f13fc0",
-      "crc32": 1882262699
+      "sha256": "1250418284c36ded150522f48edfe11804e534806ccf0b1c271b80c078e94e82",
+      "crc32": 1631441014
     },
     {
       "path": "set2_groups.bin",
@@ -8502,8 +8502,8 @@
     {
       "path": "set4_graph.bin",
       "bytes": 5440,
-      "sha256": "dfd7e716b3084e571f477798c84cca734becf46050bb398734bc231ac82e4d17",
-      "crc32": 871874647
+      "sha256": "1ca58ee2207f61a42d31da7e72d2a945e72c9a3e1235a28af96a5b433c0ca538",
+      "crc32": 169492336
     },
     {
       "path": "set4_groups.bin",
@@ -8557,9 +8557,9 @@
     },
     {
       "path": "set50_graph.bin",
-      "bytes": 6836,
-      "sha256": "45e130e698d80e5d01bcb4228db4f3a1c6008205fccdc95f801d0cecaac90e31",
-      "crc32": 652196670
+      "bytes": 9032,
+      "sha256": "60203cf4edc9536bfb070b9cc6f046c0dca88f11f9ee5dcb73037d1f24b392cb",
+      "crc32": 2991131211
     },
     {
       "path": "set50_groups.bin",
@@ -8894,8 +8894,8 @@
     {
       "path": "set56_graph.bin",
       "bytes": 3168,
-      "sha256": "2a6a604b71296ba0ae0a7bf1393fd371417a731fd834f0d6e7ea2d6fe53621ba",
-      "crc32": 4012661788
+      "sha256": "0b9de3697a4e04205e831b259da4929ab6b0761105d1ea5ccfaa75c5a85e8239",
+      "crc32": 1771255239
     },
     {
       "path": "set56_groups.bin",
@@ -10250,8 +10250,8 @@
     {
       "path": "source_data_npc_squad_anim.jsd",
       "bytes": 80,
-      "sha256": "45ef81a2efa1ed7aa9e0317396c0dc6413e29cfa5b0fe1264dbbbd4483c9d5a5",
-      "crc32": 1488201363
+      "sha256": "727028ac5eed6f56283df7cf2504a498d05e3191acf6013c6937c7560a4e3add",
+      "crc32": 1427072176
     },
     {
       "path": "source_data_onishima_overlay.jsd",

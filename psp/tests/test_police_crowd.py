@@ -17,6 +17,12 @@ class PoliceCrowdTests(unittest.TestCase):
     def test_pursuit(self):
         self.run_controller('police_pursuit')
 
+    def test_waiting_squad_faces_its_record(self):
+        # 070bc4 copies the record's angle; the half-turn belongs to the
+        # formation table (police_pursuit: formation_side), not to the squad.
+        main = (SRC / 'main.c').read_text()
+        self.assertEqual(main.count('typ, typ, pos, typ==1?yaw+3.14159265f:yaw, cnt, g, trig, quad);'), 1)
+
     def run_controller(self, fixture):
         # Link the portable table storage used by gang_tick's actor dispatch.
         # The fixture supplies its own movement parameters and needs no disc data.
