@@ -49,9 +49,12 @@ typedef struct GangCombat {
        level mask 3. */
     void (*patcar_terrain)(void *,const float *,const float *,RivalTerrain *);
     /* 0b6f24: the moving vehicle's box against the player's body, with its
-       attribute (30 car and Benz, 31 bike). Corners in authored order;
-       returns 1 when a limb touched it. */
+       attribute (30 car and Benz, 31 bike, 32 tank). Corners in authored
+       order; returns 1 when a limb touched it. */
     int (*patcar_impact)(void *,const float corners[8][3],const float centre[3],const float previous[3],int attribute);
+    /* 0a1824: the tanks' body, its box and contact attribute, from the
+       prepared tank_solid.bin; none in a mission without tanks. */
+    const struct TankSolidShape *tank_shape;
     int (*police_obstacle)(void *,const float *,const float *,float *);
     int (*dog_obstacle)(void *,const float *,const float *,float *);
     int (*police_floor)(void *,const float *,const float *,unsigned,float *);
@@ -137,7 +140,10 @@ typedef struct {
         float jump[3],jump_dir[3],jump_vy;int falling; /* his leap: task +0xe0, +0xf0, +0xec, +0x16c */
     } chief;
     struct {int initialized;float vy;} floor;
-    struct {float walk[3],vy;int moved;} tank; /* +0xd0: where it has driven to; the place shown follows an update later */
+    struct {
+        float walk[3],vy;int moved; /* +0xd0: where it has driven to; the place shown follows an update later */
+        int solid,body; /* 0a2ff4: this update the tank wants its solid, or registered its body */
+    } tank;
     struct {
         int angles[3],target,choice,old_anim;
         float pending[3],normal[3],walk_frame;

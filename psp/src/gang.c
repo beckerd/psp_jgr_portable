@@ -6,6 +6,7 @@
 #include "gang.h"
 #include "patcar_animation.h"
 #include "tank_orders.h"
+#include "tank_solid.h"
 int (*gang_wall)(void *ctx, const float *from, const float *to); static void *g_wall_ctx;
 void gang_parent_finish(unsigned *flags,int state,int children)
 { if(state && !children)*flags|=6; } /* 070454, parent +6c/+6e/+1c */
@@ -1980,11 +1981,34 @@ static void tank_member_floor(Gang *g, GangMember *m, float level)
     m->tank.vy -= TANK_FALL; if (m->tank.vy < -TANK_FALL_MAX) m->tank.vy = -TANK_FALL_MAX;
 }
 
+/* 0a2ff4, after the state: a tank within 50 of the player that has stopped
+   registers its solid (0b6990), the hull, turret and barrel the player
+   stands on and is stopped by; one that still moves registers its body
+   instead (0b6f24), the box that knocks the player down. Farther off it
+   has neither. The level gives the solid at its next update. */
+static void tank_member_body(Gang *g, GangMember *m, int near, const float before[3])
+{
+    const GangCombat *c = g->combat; int body = m->tank.body;
+    m->tank.solid = m->tank.body = 0;
+    if ((m->flags & 0x121) || !near || !c || !c->tank_shape) return;
+    if (m->speed == 0.f) { m->tank.solid = 1; return; }
+    m->tank.body = 1;
+    if (!c->patcar_impact) return;
+    float corners[8][3];
+    tank_body_corners(c->tank_shape->box, m->pos, m->yaw, corners);
+    c->patcar_impact(c->context, corners, m->pos, body ? before : m->pos, c->tank_shape->attribute);
+}
+
 static void tank_place_members(Gang *g, const float *ppos)
 {
     for (int i = 0; i < g->nmem; i++) {
         const float *off = ROUTE_FORM[g->nmem - 1][i]; GangMember *m = &g->m[i];
         float target[3]; memcpy(m->off, off, 12); tank_member_target(g, i, target);
+        /* 0a1a44: how far the player is from the place shown, measured
+           before anything of this update moves. */
+        float before[3], dx = ppos[0] - m->pos[0], dy = ppos[1] - m->pos[1], dz = ppos[2] - m->pos[2];
+        memcpy(before, m->pos, 12);
+        int near = dx * dx + dy * dy + dz * dz < TANK_SOLID_REACH * TANK_SOLID_REACH;
         /* 0a2ba8, before the state runs: the place shown is the one the
            last update drove to. A tank with speed left takes it from the
            four corner points 0a3498 set round that place, the front pair
@@ -2002,6 +2026,7 @@ static void tank_place_members(Gang *g, const float *ppos)
             if (rolling) tank_member_floor(g, m, target[1]);
         }
         tank_member_tick(g, m, ppos, target);
+        tank_member_body(g, m, near, before);
         m->frame += 1.f;
     }
     if (g->nmem) g->unit_state = g->m[0].anim;

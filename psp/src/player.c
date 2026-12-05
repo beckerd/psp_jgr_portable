@@ -2871,6 +2871,10 @@ int player_apply_rival_contact(Player *p)
     }
     return RIVAL_CONTINUE_MOVEMENT;
 }
+/* 0559ac gives the original's travel angle, half a turn from the port's
+   heading (dc_yaw): with the response's speed a vehicle throws the skater
+   away from itself. */
+static float vehicle_travel_yaw(int yaw){return wrap_pi(((int16_t)yaw+32768)/BAM);}
 static int player_impact_hit(Player *p,int mode,int yaw,int explosion)
 {
     if(!p || (unsigned)mode>=12 || p->health<=0 || p->damage_invincible || p->reset_query ||
@@ -2890,7 +2894,11 @@ static int player_impact_hit(Player *p,int mode,int yaw,int explosion)
     trick_hud_reset(&p->trick_hud,&p->combo,&p->grind_dist);
     p->ramp_active=p->grinding=p->braking=p->boost=0;p->rail_detached=1;
     memset(&p->car_pull,0,sizeof p->car_pull);
-    p->yaw=wrap_pi(yaw/BAM);p->speed=r.speed;p->kb=r.brake;p->state=6;
+    /* An explosion's and Taban's angle are read as they were: in the one
+       shell hit that was compared the original threw the skater along
+       another line again, so their angle has a source of its own that is
+       not ported. */
+    p->yaw=explosion ? wrap_pi(yaw/BAM):vehicle_travel_yaw(yaw);p->speed=r.speed;p->kb=r.brake;p->state=6;
     p->sub=r.airborne;p->vy=r.velocity;p->fall_gravity=r.gravity;p->air_probe_valid=p->body_valid=0;
     if(r.airborne)p->onground=0;
     p->overlay_ticks=0;p->overlay_blend=0;player_voice(p,PLAYER_VOICE_DAMAGE);

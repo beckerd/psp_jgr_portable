@@ -216,6 +216,56 @@ Pictures of the patrol car, the bike and the parked vehicles, 2026-12-03
   test_grind_convert.py derives it from the disc and prepared models and
   checks every page as well as the whole file.
 
+Tank solid and body, 2026-12-05
+  0a1824 gives every tank task (0a1a44 the tank of a group that drives,
+  0a1f28 the one that stands) the body set of 1b61b4 and the solid of
+  1b61b8, both in ENEMY/019_tankdat.bin. The solid is three type-6 nodes,
+  hull, turret and barrel, each the only child of the one before: 42, 10
+  and 7 triangles over 48 vertices. The body is one type-4 box at the
+  tank's place; its node's second word is contact attribute 32, which
+  051f0c answers with the vehicle reaction like 24, 30 and 31.
+
+  0a2ff4, the tank of a group, after its state: nothing while it waits
+  hidden (flags 121); within 50 units of the player the solid when it
+  stands and the box when it has speed; from 50 to 70 it only poses the
+  solid. 0a1f28, the standing tank, registers its solid on every update
+  once it has been out of view. 0b6990 -> 0be56c poses the solid's nodes
+  with the tank's clip and aim. 0a0bfc: the aim turns the second node, the
+  turret, and the barrel with it (0baf64 lays clip 2 or 3 of 1b6160 over
+  the pose at |aim| / 6000h); without an aim the pose is the clip's.
+
+  Port: tanks were drawn and had no solid, so the player and the troops
+  passed through them, and the aim turned the barrel alone.
+  tank_solid.bin is setup-generated: each part's node place and its
+  triangles in the node's frame, then the box and its attribute.
+  tank_solid.h makes a tank's world triangles when the tank gets its solid
+  and again only when its place, heading or aim has changed, the aim only
+  within 70 units of the player; the clip's own small movements are left
+  out. A standing tank has its solid from the moment it has been out of
+  view; a group's tank has it while it stands within 50 units of the
+  player, and the box while it rolls there. The level's moving surfaces
+  may change only while no other reader walks them, so the requests of an
+  update are carried out together in npcs_update_begin: a group's tank
+  gets its solid one update after it stops. Only a mission whose records
+  hold a tank loads the file (set21 alone); every other mission pays one
+  pointer test per update. The draw, the shell's origin and the solid
+  turn the turret by the aim.
+
+  The vehicle reaction's heading: 0559ac returns the original's travel
+  angle, half a turn from the port's heading. player.c took it without
+  the half turn, so a vehicle threw the skater toward itself and through
+  it. With it the skater is thrown away, as in the original: a rolling
+  tank against the standing skater, both ways the skater can face, ends
+  within 0.04 of the original's place. An explosion and Taban keep the
+  reading they had. In the one shell hit that was compared the original
+  threw the skater along another line again, so their angle has a source
+  of its own that is not ported yet.
+
+  psp/tests/tank_solid.c reads, poses and registers a made-up shape (and
+  the prepared one when it is supplied); police_crowd.c holds the rules of
+  0a2ff4; test_tank_convert.py checks the file against an independent
+  reading of the disc.
+
 Scope: the parked Benz, formation patrol car and bus. The solid a route
   patrol car gets once it has stopped (1b6254, 28 triangles, same bank) is
   not prepared: no route that a mission script starts ends with a parked car

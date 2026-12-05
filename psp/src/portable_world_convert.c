@@ -415,13 +415,57 @@ static const PoliceSolid *police_solid(const char *name)
     for(unsigned i=0;i<sizeof solids/sizeof solids[0];i++)if(!strcmp(name,solids[i].name))return solids+i;
     return NULL;
 }
+/* A tank's solid and body. 0a1824 gives every tank task the body set of
+ * 1b61b4 (0b6d5c: one box, whose node carries the contact attribute in its
+ * second word) and the solid of 1b61b8 (0b6750: hull, turret and barrel,
+ * each node the only child of the one before). 0be56c poses the solid's
+ * nodes with the tank's own motion, so every part is written in its node's
+ * frame, after the node's place in its parent. */
+static int tank_solid(World *w)
+{
+    static const unsigned char parts[3]={42,10,7};
+    ColBuild c={0};c.w=w;c.surface_override=-1;
+    ColMatrix frame=col_identity();unsigned char row[68];
+    uint32_t node=word(w,0x8c1b61b8u);
+    write_bytes(w,"TNK1",4);
+    for(unsigned part=0;part<3 && !w->error;part++) {
+        if(!col_ok(w,node))return -1;
+        read_at(w,node,row,sizeof row);
+        if(u16(row)!=6 || col_ok(w,u32(row+64)))return -1;
+        for(unsigned i=0;i<3;i++) {
+            if(u32(row+24+i*4) || u32(row+36+i*4)!=0x3f800000u)return -1;
+            col_real(w,node+12+i*4);
+        }
+        write_bytes(w,row+12,12);put(w,parts[part]);
+        unsigned before=c.triangles;col_mesh(&c,u32(row+4),&frame,4);
+        if(c.triangles-before!=parts[part])return -1;
+        node=u32(row+60);
+    }
+    if(col_ok(w,node))return -1;
+    node=word(w,0x8c1b61b4u);
+    if(!col_ok(w,node))return -1;
+    read_at(w,node,row,sizeof row);
+    if(u16(row)!=4 || col_ok(w,u32(row+60)) || col_ok(w,u32(row+64)))return -1;
+    for(unsigned i=0;i<3;i++)
+        if((u32(row+12+i*4)&0x7fffffffu) || u32(row+24+i*4) || u32(row+36+i*4)!=0x3f800000u)return -1;
+    uint32_t corners=u32(row+4);
+    put(w,u16(row+2));
+    for(unsigned i=0;i<24;i++){col_real(w,corners+i*4);put(w,word(w,corners+i*4));}
+    return w->error ? -1:0;
+}
 int jgr_world_convert_known(const char *name)
-{unsigned kind;return name && (!strcmp(name,"parked_motion.bin") || police_solid(name) || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
+{unsigned kind;return name && (!strcmp(name,"parked_motion.bin") || !strcmp(name,"tank_solid.bin") || police_solid(name) || !strcmp(name,"missions.bin") || !strcmp(name,"bantam_train.bin") || !strcmp(name,"benten_train.bin") || !strcmp(name,"shibuya_doors.bin") || identify(name,&kind)!=NULL);}
 int jgr_world_convert(JgrDisc *disc,const char *name,FILE *output)
 {
     if(!disc || !name || !output || !jgr_world_convert_known(name))return -1;
     World w={0};w.disc=disc;w.out=output;
     if(!strcmp(name,"parked_motion.bin"))return parked_motion(&w);
+    if(!strcmp(name,"tank_solid.bin")) {
+        w.bank_base=0x8ca00000u;w.native_solid=1;
+        if(jgr_disc_source(disc,"decompile/extracted/1ST_READ.BIN",&w.exe) ||
+           jgr_disc_source(disc,"decompile/afs/ENEMY/019_tankdat.bin",&w.stage))return -1;
+        return tank_solid(&w);
+    }
     const PoliceSolid *solid=police_solid(name);
     if(solid) {
         /* 093260 transforms this separate solid tree once; no visual LOD

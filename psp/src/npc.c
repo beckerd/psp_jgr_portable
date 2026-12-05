@@ -15,6 +15,7 @@
 #include "player.h"
 #include "group_data.h"
 #include "npc_vehicle_collision.h"
+#include "tank_solid.h"
 #include "npc_audio.h"
 #if JGR_PORTABLE_ASSETS
 #include "source_data_npc_audio_tables.inc"
@@ -932,6 +933,41 @@ void npcs_wave(Npcs *s,int list,int segment,int kind,int model,int count,const C
         p->atk_timer=(float)row->duration;
     }
 }
+/* Tanks, 0a1824: the solid of 1b61b8 and the body of 1b61b4, prepared as
+   tank_solid.bin. A mission without tanks loads nothing. */
+int npcs_load_tank_solids(Npcs *s,Collision *world,int moving)
+{
+    tank_solids_free(s->tank_solids);s->tank_solids=NULL;
+    int parked=0;for(int i=0;i<s->nsquads;i++)parked+=s->squads[i].type==30;
+    if(!parked && !moving)return 0;
+    s->tank_solids=tank_solids_load(world,NULL);
+    return s->tank_solids ? 0:-4;
+}
+const TankSolidShape *npcs_tank_shape(const Npcs *s){return s->tank_solids ? &s->tank_solids->shape:NULL;}
+/* 0a2ff4: a moving tank that has stopped beside the player wants its solid. */
+void npcs_tank_solid_ask(Npcs *s,unsigned member,const float place[3],float yaw,int aim)
+{tank_solids_ask(s->tank_solids,0x10000u+member,place,yaw,aim,1);}
+/* 0a1f28: a parked tank registers its solid on every update once it has
+   been let out (flag 100, which its first view rejection clears), however
+   far the player is. The port poses the turret anew only while the player
+   is within 0a2ff4's posing distance; a parked tank does not aim at a
+   player nearer than 150, so a tank the player can touch is never posed
+   again. The moving tanks' requests of the last update are carried out
+   here too: nothing else reads the level's surfaces at this point. */
+static void npcs_tank_solids_sync(Npcs *s,float px,float py,float pz)
+{
+    TankSolids *t=s->tank_solids;if(!t)return;
+    for(int i=0;i<s->nsquads;i++) {
+        const NpcSquad *q=s->squads+i;if(q->type!=30)continue;
+        for(int j=0;j<q->count;j++) {
+            const Ped *p=s->p+q->first+j;if(!p->active || !p->seen)continue;
+            float place[3]={p->x,p->y,p->z},dx=px-p->x,dy=py-p->y,dz=pz-p->z;
+            tank_solids_ask(t,(unsigned)(q->first+j),place,p->yaw,p->tank.aim,
+                dx*dx+dy*dy+dz*dz<TANK_SOLID_NEAR*TANK_SOLID_NEAR);
+        }
+    }
+    tank_solids_apply(t);
+}
 void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float py, float pz, float pspeed)
 {
     npcs_occlusion_finish();pedestrian_finish();
@@ -940,6 +976,7 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
     g_tick++; int police_attack = s->police_attack; s->hits = 0; s->px = px; s->pz = pz;
     squads_tick(s,px,pz);
     npcs_vehicle_collision_sync(s);
+    npcs_tank_solids_sync(s,px,py,pz);
     /* Publish street inputs after audio ownership updates. The ME advances
        streets while this thread runs the independent encounter controllers. */
     for(int i=0;i<s->count;i++) {
@@ -1131,7 +1168,7 @@ static void npcs_render(Npcs *s, Chars *actors, Chars *people,int prepare,const 
                 float root[16]={co,0,si,p->x,0,1,0,p->y,-si,0,co,p->z,0,0,0,1};
                 if(ch->nbones>=3 && ch->nbones<=64 && chars_actor_visible(actors,p->ch,root)) {
                     for(unsigned b=0;b<ch->nbones;b++)chars_sample_pose(actors,ch,ch->motion0+(p->anim==7?0:18),frame,b,pose+b);
-                    pose[2].ang[1]+=p->tank.aim;chars_draw_one_pose(actors,p->ch,root,pose,-1,0,0);
+                    enemy_tank_turret(pose[ENEMY_TANK_TURRET].ang,&pose[ENEMY_TANK_TURRET].ev,p->tank.aim);chars_draw_one_pose(actors,p->ch,root,pose,-1,0,0);
                 }
             } else if(p->ch<=25){
                 int skater=p->ch<=15 || p->ch>=22;
@@ -1190,7 +1227,7 @@ void npcs_draw(Npcs *s,Chars *actors,Chars *people,const float view[16],float fo
 void npcs_prepare_poses(Npcs *s,Chars *actors,Chars *people){npcs_render(s,actors,people,1,NULL,0);}
 void npcs_free(Npcs *s) {
     npcs_occlusion_finish();npcs_view_finish();if(pedestrian_early_owner==s)pedestrian_early_owner=NULL;
-    npcs_update_finish();npc_vehicle_collision_free(s->vehicle_collision);
+    npcs_update_finish();npc_vehicle_collision_free(s->vehicle_collision);tank_solids_free(s->tank_solids);
     if(s->sound_event)for(int i=0;i<s->count;i++)if(s->p[i].sound)s->sound_event(s->sound_context,s->p+i,NPC_SOUND_DELETE);
     for(unsigned i=0;i<3;i++)chars_free(s->foot_models+i);
     free(s->wave_lineups);chars_free(&s->police_vehicles);free(s->squads);if (s->p) free(s->p); memset(s, 0, sizeof *s);

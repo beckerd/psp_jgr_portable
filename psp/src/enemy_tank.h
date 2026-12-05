@@ -11,9 +11,20 @@ static inline int enemy_tank_angle(int a)
 static inline int enemy_tank_turn(int from,int to,int cap)
 {
     int d=enemy_tank_angle(to-from);
-    if(d>cap)d=cap;if(d< -cap)d=-cap;
+    if(d>cap)d=cap;
+    if(d< -cap)d=-cap;
     return enemy_tank_angle(from+d);
 }
+/* 0a0bfc: the aim turns the turret, the model's second node, and the
+   barrel with it. 0baf64 lays clip 2 or 3 at |aim| / 0x6000 over the pose,
+   which replaces the clip's own key of that node: a turret that aims does
+   not rock with the hull. The clip a tank stands in has no key for the
+   turret's angle and its node says to pass the angle over (bit 2 of the
+   evaluation word): the aim is a key, so the angle counts. Without an aim
+   the pose is left as the clip made it (0a0b22). */
+#define ENEMY_TANK_TURRET 1
+static inline void enemy_tank_turret(int angles[3],unsigned *evaluation,int aim)
+{if(aim){angles[0]=0;angles[1]=aim;angles[2]=0;*evaluation&=~2u;}}
 static inline int enemy_tank_tick(EnemyTank *t,unsigned *flags,int leader_attack,
     float distance,int target_yaw,int *yaw,int *animation,float *frame)
 {

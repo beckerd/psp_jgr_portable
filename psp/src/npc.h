@@ -57,6 +57,7 @@ typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; i
     NpcWaveLineup *wave_lineups;
     int wave_count,wave_first;
     NpcVehicleCollision *vehicle_collision;
+    struct TankSolids *tank_solids; /* the solids of the mission's tanks, parked and moving; none without tanks */
     float vehicle_cone_tan,vehicle_cone_inverse_cos; /* current source camera, before widescreen adaptation */
     void (*sound_event)(void *,Ped *,int);void *sound_context;
     float audio_accumulator;
@@ -78,6 +79,10 @@ int  npcs_load_rivals(Npcs *s, const char *path, const Collision *col);
 int  npcs_load_groups(Npcs *s, const char *path, const Collision *col); /* all GRP1 subgroups, anchor/member types 26..30 */
 int npcs_load_vehicle_models(Npcs *s,Collision *world,const Chars *actors);
 int npcs_vehicle_collision_error(const Npcs *s);
+struct TankSolidShape;
+int npcs_load_tank_solids(Npcs *s,Collision *world,int moving); /* after npcs_load_groups; moving: the mission has tank groups */
+const struct TankSolidShape *npcs_tank_shape(const Npcs *s);
+void npcs_tank_solid_ask(Npcs *s,unsigned member,const float place[3],float yaw,int aim);
 int  npcs_load_waves(Npcs *s, const char *path, const Collision *col);   /* Authored lineups for police event 0x21 (list 2000+idx). */
 void npcs_wave(Npcs *s,int list,int segment,int kind,int model,int count,const Chars *actors);
 int  npcs_active(const Npcs *s);

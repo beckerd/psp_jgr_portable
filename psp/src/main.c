@@ -2000,6 +2000,34 @@ static void route_solids_load(Level *L)
     L->route_solids=npc_vehicle_collision_route_load(&L->col,LEVEL_GANG_CAPACITY,NULL);
     if(!L->route_solids){L->campaign_error=3;runtime_log("CAMPAIGN route car collision unavailable\n");}
 }
+/* Moving tanks are the type 10 groups (gang_spawn_tank). */
+static int groups_hold_tanks(const Level *L)
+{
+    if(!L->groups || L->groups_len<8)return 0;
+    unsigned count=grd32(L->groups+4);
+    for(unsigned r=0;r<count;r++) {
+        GroupRecord rec;
+        if(group_record_read(L->groups,(unsigned)L->groups_len,r,&rec))break;
+        const unsigned char *q=rec.subs;
+        for(unsigned j=0;j<rec.count;j++) {
+            unsigned entries=grd32(q+40);
+            if(entries && grd32(q)==10)return 1;
+            q+=44+28*entries;
+        }
+    }
+    return 0;
+}
+/* 0a2ff4: the tanks that asked for their solid in this update. The level's
+   surfaces change at the next npcs_update_begin, where nothing reads them. */
+static void tank_solids_tick(Level *L)
+{
+    if(!L->npcs.tank_solids)return;
+    for(int i=0;i<L->ngangs;i++) {
+        const Gang *g=L->gangs+i;if(!g->active || g->mode!=8)continue;
+        for(int j=0;j<g->nmem;j++)if(g->m[j].tank.solid)
+            npcs_tank_solid_ask(&L->npcs,(unsigned)(i*8+j),g->m[j].pos,g->m[j].yaw,g->m[j].aim);
+    }
+}
 static void route_solid_place(void *context,int i,float matrix[16])
 {Gang **parked=context;gang_member_matrix(parked[i],parked[i]->m,matrix);}
 static void route_solids_tick(Level *L)
@@ -2692,6 +2720,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
       snprintf(p,sizeof p,"set%u_groups.bin",m->set);
       if(npcs_load_groups(&L->npcs,p,&L->col))L->campaign_error=3;
       if(npcs_load_vehicle_models(&L->npcs,&L->col,&chars))L->campaign_error=3;
+      if(npcs_load_tank_solids(&L->npcs,&L->col,groups_hold_tanks(L)))L->campaign_error=3;
       route_solids_load(L);
       snprintf(p,sizeof p,"set%u_waves.bin",m->set);
       if(npcs_load_waves(&L->npcs,p,&L->col))L->campaign_error=3;
@@ -6513,7 +6542,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
             }
             enemycombat_bind(&L.combat,pl,&L.col,cherr?NULL:&chars);
             L.combat.gas_skin=L.mrec && L.mrec->st==2; /* 041fac / 1b5c44 */
-            L.combat.gang.police_attack=L.police.attack;
+            L.combat.gang.police_attack=L.police.attack;L.combat.gang.tank_shape=npcs_tank_shape(&L.npcs);
             L.combat.live_rivals=live_contacts;
             L.combat.mission_flags=L.mrec ? L.mrec->flags:0;
             enemycombat_tick(&L.combat);
@@ -6607,7 +6636,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 if (g->hit) { float l = sqrtf(g->hit_dx * g->hit_dx + g->hit_dz * g->hit_dz) + 1e-3f; L.npcs.hits += g->hit; L.npcs.hit_dx = g->hit_dx / l; L.npcs.hit_dz = g->hit_dz / l; g->hit = 0; } }
               /* The source's body pass runs after every task of the frame. */
               gang_patcar_contacts(L.gangs,L.ngangs);
-              route_solids_tick(&L); }
+              route_solids_tick(&L);tank_solids_tick(&L); }
             for(int i=0;i<L.nrv;i++) {
                 struct Rival *r=L.rv+i;GfoObject *o=gfo_find(&L.object_graffiti,r->graffiti);
                 if(!r->active || !o)continue;
@@ -7586,7 +7615,7 @@ render_bench_redraw:
                     } else if(g->mode==8 && chars.chars[ch].nbones>=3 && chars.chars[ch].nbones<=64) {
                         const JgcChar *model=chars.chars+ch;CharPose pose[64];
                         for(unsigned b=0;b<model->nbones;b++)chars_sample_pose(&chars,model,model->motion0+motion,frame,b,pose+b);
-                        pose[2].ang[1]+=m->aim;
+                        enemy_tank_turret(pose[ENEMY_TANK_TURRET].ang,&pose[ENEMY_TANK_TURRET].ev,m->aim);
                         chars_draw_one_pose(&chars,ch,root,pose,-1,0,0);
                     } else if(g->mode==5) {
                         chars_draw_one_xf_blend(&chars,ch,root,motion,frame,
@@ -7806,7 +7835,7 @@ render_bench_redraw:
            a claim that this camera placement earned a traffic collision. */
         if(hudpolishtest && !hudpolish_started && !scene_frozen && !L.pause.active && !L.ms.phase && frames>=1300){
             int before=pl->health;
-            int accepted=player_receive_vehicle(pl,0,(int)(pl->yaw*65536.f/(2*3.14159265f)));
+            int accepted=player_receive_vehicle(pl,0,(int)(pl->yaw*65536.f/(2*3.14159265f))-32768);
             hudpolish_started=accepted;
             runtime_log("HUD_IMPACT supplied=1 accepted=%d health=%d/%d writable=%d\n",accepted,pl->health,before,campaign_writable);
         }

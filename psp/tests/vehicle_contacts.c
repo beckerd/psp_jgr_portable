@@ -61,6 +61,26 @@ static void evict(Player *p)
 {
     for(unsigned i=0;i<5;i++){Player other=*p;other.x+=10000.f+i*100;assert(player_body_geometry(&other,0xfffff));}
 }
+/* The vehicle reaction (051f0c): 0559ac's angle is the original's travel
+   angle, and with the response's speed the skater leaves along the line
+   from where the vehicle was to where the limb was, away from the
+   vehicle, whichever way the skater faced. Made-up places. */
+static void vehicle_throw_rules(void)
+{
+    const float limb[3]={6,1,.5f},vehicle[3]={1,0,0},before[3]={0,0,0};
+    for(int back=0;back<2;back++) {
+        SourceActorContact c;source_actor_contact(&c,limb,limb,1,vehicle,before,24);
+        /* the skater's (0,0,-10), turned: toward the vehicle, then away from it */
+        const float forward[3]={back ? 10.f:-10.f,0,0};
+        int yaw=0,mode=traffic_contact_direction(&c,1,forward,player_bam_atan2,&yaw);
+        assert(mode==(back ? 6:0));
+        VehicleResponse r=vehicle_response(mode,0,0,10.f,40);
+        assert(r.motion==(back ? 87:84) && (back ? r.speed>0:r.speed<0));
+        float heading=vehicle_travel_yaw(yaw),step[2]={sinf(heading)*r.speed,cosf(heading)*r.speed};
+        float away[2]={limb[0]-before[0],limb[2]-before[2]},length=sqrtf(away[0]*away[0]+away[1]*away[1]);
+        assert((step[0]*away[0]+step[1]*away[1])/length>fabsf(r.speed)*.999f);
+    }
+}
 #ifndef VEHICLE_CONTACT_CASES
 #define VEHICLE_CONTACT_CASES 960u
 #endif
@@ -98,6 +118,7 @@ int main(void)
     unsigned before=player_profile.body_prepared_bones,queries=vehicle_contact_work[2];
     assert(!pathplayer_sample(&candidate,w,&p));
     assert(player_profile.body_prepared_bones==before && vehicle_contact_work[2]==queries);
+    vehicle_throw_rules();
     printf("vehicle contact checks passed samples=%u contacts=%u far=%u exact=%u body_bones=%u->%u distant_cold_body_queries=0 history_and_responses_identical=1\n",checks,hits,far,near,before_bones,after_bones);
     free(w);free(bank.base);
 #ifdef __PSP__

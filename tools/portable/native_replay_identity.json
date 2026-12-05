@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "570032db",
+  "baseline_manifest_crc32": "84d41de3",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "e69fe8deb2eca8026b957f82bf1c81d0ad2702e2a579c6f50f32b7aad34fdd4c",
+  "generator_sha256": "3a9574cc6bcb763b5ef0daf8388d87226bff36dda917539eec00e5a0369b7af0",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -482,7 +482,7 @@
     "psp/src/pathplayer_profile.h": "12618732eb0b4a667a1edbd7e8db9971837ae37297cc3353c54617a4c76b7fbd",
     "psp/src/pathworld.c": "136887bb6ff480d1ae659a8c380134660d4b220293235ddfbcaf07dfa5395cc1",
     "psp/src/pathworld.h": "0d2d188c6e97091e84b282af971318e7486b06572ff8d1ad40a0a6358f364143",
-    "psp/src/player.c": "8de29ff5cfdad7d35310e7c8c59aa6add1358795a4dac0742da27d2cb0a011b3",
+    "psp/src/player.c": "6c27d8fc80d13784c227ebcc8d90c018a3978e9474680fd011bf4de6a2dc6b99",
     "psp/src/player.h": "d1a44e112173e2fc7198431b58770bdab708587a3390aefe24f8a677ecb1f3bc",
     "psp/src/player_body.h": "8e4bbef855333c7679f52f17a83be032a2a6e2f5796934ec4f492422d162a01f",
     "psp/src/player_body_cache.inc": "527245ab94fc594b4c0a78a34a7544dcaab150a6d5bb6093099a5b01dca6bc5a",
@@ -659,7 +659,7 @@
     "psp/src/portable_texture_job.c": "4bf8015dddf0c5ecb4ab9d0c6ea01c3885d8d6093233b0fc812a508fdbf4057a",
     "psp/src/portable_texture_job.h": "2ddfafc6b56ec6c88b4d83910b78cdc6609b6e4c858d27ed3a6f54281573668b",
     "psp/src/portable_world_collision.inc": "229d419715722bfd848708ae6d9c2a19850b2fa478233c99f0ce0d871e664638",
-    "psp/src/portable_world_convert.c": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a",
+    "psp/src/portable_world_convert.c": "b739de66eb99f0e3495ef881f87061b02fdc375c3ddb2ec919f220d31dd04128",
     "psp/src/portable_world_convert.h": "5efba6d81ec2ebd2b065143d35f46c99d1a5bc59c218e556acfe25becd9e61b8",
     "psp/src/portable_world_data.inc": "bd40f6f25c7077699fc7975109a2d09f1493192ace684f278984b174cd0a8d83",
     "psp/src/pose_cache.inc": "827b16fdd696df6ebdcbc3d69a239aa83aee9ea8678269f2b9913b0a17c17134",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "b1858b2aabf94dfb62992a5a46840336236585c485b11f959266e0313458dab5",
+    "receipt_sha256": "7eacbac14c2dc51a671c0a74aa31341572ece905d9da9d5ca9b274deaa587d32",
     "target": "psp"
   }
 }

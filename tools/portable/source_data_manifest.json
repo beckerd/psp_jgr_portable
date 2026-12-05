@@ -1128,7 +1128,7 @@
     },
     {
       "path": "psp/src/enemy_tank.h",
-      "sha256": "82bf8cf8d3fe64f27829e1b8bd5ae45507ceabff2d5f4d73f3ed4d7cb386b8fc",
+      "sha256": "20798108df79b5e176e2d35ac203e4a0da267d3a95f86f9c84fa669d339dfaeb",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1840,7 +1840,7 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "c5f1e22240272c2ddf249982d5f21806f43cb207aa24b7eed26cfd63ee989a6f",
+      "sha256": "31cc7cc795722e85394636623d32e62764e8fe79b852758ebb05e01dd0ad1dc9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3137,7 +3137,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "f3230bf7be08cdd038273f4762efc1f4ac3f9b02bc25df7f8448c62b7897af99",
+      "sha256": "f100b1918662330cc3f0399c4bbe69c8f1d645902d21e13332b8a36bc9e02f3f",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3882,7 +3882,7 @@
     },
     {
       "path": "psp/src/portable_asset_identity.h",
-      "sha256": "445311e58a8c648601ae6164c82c2fc97632afdd47f35a58acc945396978148b",
+      "sha256": "ed0b1d5d8e1ffd5fd03b74faea79177ada8d69c0665dc5b28fd9116efdf87cec",
       "kind": "portable_implementation",
       "review": "Generated layout version, canonical manifest CRC32 and file count from public checksum metadata. No game file contents."
     },
@@ -4878,7 +4878,7 @@
     },
     {
       "path": "psp/src/portable_world_convert.c",
-      "sha256": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a",
+      "sha256": "b739de66eb99f0e3495ef881f87061b02fdc375c3ddb2ec919f220d31dd04128",
       "kind": "portable_implementation",
       "review": "Geometry/collision/visibility conversion using source addresses, format extents, reconstructed dispatch and port occluder/LOD calibration. Reads positions, triangles, materials and textures from disc or verified generated files."
     },
@@ -8987,6 +8987,12 @@
       "sha256": "9430f3670f5f17bb7ee5f62c490c31cbfbc0fa64cf215cd555ff8595756f1163",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
+    },
+    {
+      "path": "psp/src/tank_solid.h",
+      "sha256": "6384e276f1dd9ea7a5b9c8d2b48dad6b18c5f347c1df64c494ab4daa3d144955",
+      "kind": "portable_implementation",
+      "review": "Tank solid and body at run time: reader of the setup-generated tank_solid.bin, the pose of its three parts by place, heading and turret aim, and the level surfaces of the tanks that stand. No geometry, tables or other payload."
     },
     {
       "path": "psp/src/tex2d.c",

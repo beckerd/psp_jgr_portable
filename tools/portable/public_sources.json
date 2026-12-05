@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d",
+      "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1350,7 +1350,7 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "dd98741f18b998d1eb97e64f8d238e46f08c2bd728d8c07bae5bd45702ae6c69"
+      "sha256": "4f5aa219efaaa1f63fa2897750bacd6eb229178739dd1d1451d60f71c5ac20a5"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -1543,6 +1543,11 @@
       "sha256": "a0afccbd1ee60e1dbd8d9b9679acfbbb8ce0f6a083ca32aaa2fbe58d450ddea8"
     },
     {
+      "path": "psp/tests/tank_solid.c",
+      "sha256": "f491f47a081c061fe4b0d6fc3675e5c274ec6b61cdd62328a781299747192a52",
+      "review": "Tank solids: the reader of the prepared shape, the pose against the models' node matrices and the solids a level keeps, on a made-up shape; a prepared file is stood up when one is supplied."
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail."
@@ -1718,6 +1723,11 @@
       "review": "Sanitizer host build of production street_props.c with only the private table include replaced by authored synthetic fixtures."
     },
     {
+      "path": "psp/tests/test_tank_solid.py",
+      "sha256": "152767c84cd763a011e35fcbcc72159c804bb327f6105dd35cfa94db7708f12f",
+      "review": "Tank solids: the reader of the prepared shape, the pose against the models' node matrices and the solids a level keeps, on a made-up shape; a prepared file is stood up when one is supplied."
+    },
+    {
       "path": "psp/tests/test_title_route_prefetch.py",
       "sha256": "4550f43dd1de395eb1e70c635af776544c9d34ddb0664d7439dd82c969ddd750",
       "review": "Tests threaded route prefetch, exact samples, concurrent readers, and fallback and lifecycle behavior."
@@ -1829,7 +1839,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "9a4d1f28e02d641d85dc26c9427c387ac99db08158b1e243c4145cf5aaefa0a1",
+      "sha256": "96fbb89d9cfad2663cd3ef0a4efc7c7db35d5125896077593a68f80fff513048",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -2044,7 +2054,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "3fa18659da69e055eae073913f432a589a6a2426b548034ece79ba3741d1935f",
+      "sha256": "0a145e377518747354ea566c7baa54f566ce3f2b1c290e4c4967366759abee17",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2120,7 +2130,7 @@
     {
       "path": "tools/portable/police_benz.txt",
       "review": "Original parked Benz collision: source selector, runtime lifecycle and independent validation. No converted payload.",
-      "sha256": "0daf4e098ac66834da26268b1b09ccdfe40b7ec93f4638c4c6ed87ea1e337279"
+      "sha256": "af1670ae83710a96fc50ef86c0e2abdf8fee05ece66020d9e7da5a266280de28"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -2139,7 +2149,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "6bc9e0400ecca3efa8ec3103d45791c3c7520d89beecdf73b0edd05d5dc963c6",
+      "sha256": "f6f03f149966381bf15c9cccdd0bb917e68c2804dbe980ab3f7cbbbbb202d951",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2414,7 +2424,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "6c854e4bd0823ec7587148c2cc9ed5465bb8dee7fdf8bfcaa231683530bf784b",
+      "sha256": "19f62fd61207d6e4f84a0ecaf7d28c0c5645312d6a1071e5f090ec7348a0d110",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2928,6 +2938,11 @@
       "review": "Checks table bindings against generated geometry fixtures and their catalog identities."
     },
     {
+      "path": "tools/portable/test_tank_convert.py",
+      "sha256": "e7663c5368d1d50d7dccc61024ca9f9f3f6ae084ac985e9eb1815a6d4069eebd",
+      "review": "Tank solid and body: the installer's converter against an independent reading of the original trees and the game's reader on the converted file; needs the original disc. No converted payload."
+    },
+    {
       "path": "tools/portable/test_texture_binding.py",
       "sha256": "4fb730e3ab5a8131243e24624a5fed6316f6820c85e275f61fbe79e3274d05f8",
       "review": "Tests source-backed converter texture bindings with synthetic fixtures."
@@ -2974,12 +2989,12 @@
     },
     {
       "path": "tools/portable/world_recipes.py",
-      "sha256": "898156e9908061b63c04022dc945a44d7887449c5bf56bfb9b45c911dffb8a8c",
+      "sha256": "bc3d8af3e2949bb40e66b892057e3bb75a366bb9f62d8f6a92125d0b8da15994",
       "review": "Native world-conversion recipes with source coordinates and file identities."
     },
     {
       "path": "tools/portable/world_test.py",
-      "sha256": "b268461308885f7f89f2b23f94d17717d027a47876a9cd676ab08a29fb1d1522",
+      "sha256": "6f9e8d45c09f657d0bb6b534c7462d5fb195e32fb6d2be582f896f1ee7fde9e4",
       "review": "Tests native world serialization bounds and optional disc-backed parity."
     },
     {
@@ -3834,7 +3849,7 @@
     },
     {
       "path": "psp/tests/vehicle_contacts.c",
-      "sha256": "cc73d4b3a1ad5c4b22e72824e288677b80e3fd966a0e8467bd662bd0acf86e00",
+      "sha256": "1e8c6eafc66d810c477c96d61e312cb810ed91cbbe8bb21dc99323bb88ba2988",
       "review": "Host regression or reference implementation for vehicle contacts. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {

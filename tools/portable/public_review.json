@@ -1644,8 +1644,8 @@
     },
     {
       "path": "psp/src/enemy_tank.h",
-      "bytes": 1793,
-      "sha256": "82bf8cf8d3fe64f27829e1b8bd5ae45507ceabff2d5f4d73f3ed4d7cb386b8fc"
+      "bytes": 2468,
+      "sha256": "20798108df79b5e176e2d35ac203e4a0da267d3a95f86f9c84fa669d339dfaeb"
     },
     {
       "path": "psp/src/enemy_warning.h",
@@ -1664,8 +1664,8 @@
     },
     {
       "path": "psp/src/enemycombat.c",
-      "bytes": 51436,
-      "sha256": "86725279bea995e6b6e24a2c9be3a0f07d663c7ceba6b3987796d7d5dd3fdbc5"
+      "bytes": 51548,
+      "sha256": "ee92b6fbe27d5050164ebe22365be5d446a00667298f452fbcdb3c3285ecc50e"
     },
     {
       "path": "psp/src/enemycombat.h",
@@ -1894,13 +1894,13 @@
     },
     {
       "path": "psp/src/gang.c",
-      "bytes": 135557,
-      "sha256": "da90dc9d784ac9c5a4aaf59a465b46350c52e3a6c8b61e26e283bd3ce0dc8d2c"
+      "bytes": 136901,
+      "sha256": "675650fce215547fd9e451ed701322e5eb9b8835973b30d384c64e03a6e8fa57"
     },
     {
       "path": "psp/src/gang.h",
-      "bytes": 25872,
-      "sha256": "c5f1e22240272c2ddf249982d5f21806f43cb207aa24b7eed26cfd63ee989a6f"
+      "bytes": 26179,
+      "sha256": "31cc7cc795722e85394636623d32e62764e8fe79b852758ebb05e01dd0ad1dc9"
     },
     {
       "path": "psp/src/gang_cost.h",
@@ -2389,8 +2389,8 @@
     },
     {
       "path": "psp/src/main.c",
-      "bytes": 619882,
-      "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d"
+      "bytes": 621180,
+      "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e"
     },
     {
       "path": "psp/src/me.c",
@@ -2524,13 +2524,13 @@
     },
     {
       "path": "psp/src/npc.c",
-      "bytes": 61479,
-      "sha256": "5ec90dc160b63a01a54b3bda265706eb11845a986e1ed0ae6ff8c0bbe273e5ab"
+      "bytes": 63545,
+      "sha256": "0d7282c37b70046ab7e1d6a455033f1444983b6f9261ff028dbc470bb292b1f4"
     },
     {
       "path": "psp/src/npc.h",
-      "bytes": 5489,
-      "sha256": "f3230bf7be08cdd038273f4762efc1f4ac3f9b02bc25df7f8448c62b7897af99"
+      "bytes": 5908,
+      "sha256": "f100b1918662330cc3f0399c4bbe69c8f1d645902d21e13332b8a36bc9e02f3f"
     },
     {
       "path": "psp/src/npc_audio.h",
@@ -2724,8 +2724,8 @@
     },
     {
       "path": "psp/src/player.c",
-      "bytes": 166057,
-      "sha256": "8de29ff5cfdad7d35310e7c8c59aa6add1358795a4dac0742da27d2cb0a011b3"
+      "bytes": 166590,
+      "sha256": "6c27d8fc80d13784c227ebcc8d90c018a3978e9474680fd011bf4de6a2dc6b99"
     },
     {
       "path": "psp/src/player.h",
@@ -2810,7 +2810,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "445311e58a8c648601ae6164c82c2fc97632afdd47f35a58acc945396978148b"
+      "sha256": "ed0b1d5d8e1ffd5fd03b74faea79177ada8d69c0665dc5b28fd9116efdf87cec"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -3649,8 +3649,8 @@
     },
     {
       "path": "psp/src/portable_world_convert.c",
-      "bytes": 25415,
-      "sha256": "0e8509a2ce2134fa1517efa7b90036b57d431be2d04374567ceaf9b916d3cb5a"
+      "bytes": 27501,
+      "sha256": "b739de66eb99f0e3495ef881f87061b02fdc375c3ddb2ec919f220d31dd04128"
     },
     {
       "path": "psp/src/portable_world_convert.h",
@@ -6548,6 +6548,11 @@
       "sha256": "9430f3670f5f17bb7ee5f62c490c31cbfbc0fa64cf215cd555ff8595756f1163"
     },
     {
+      "path": "psp/src/tank_solid.h",
+      "bytes": 8943,
+      "sha256": "6384e276f1dd9ea7a5b9c8d2b48dad6b18c5f347c1df64c494ab4daa3d144955"
+    },
+    {
       "path": "psp/src/tex2d.c",
       "bytes": 4143,
       "sha256": "187c87fc708f625556e6497ee00dcd13c486a1f5937dcc152f5cf22299c1ee87"
@@ -7029,8 +7034,8 @@
     },
     {
       "path": "psp/tests/police_crowd.c",
-      "bytes": 53569,
-      "sha256": "dd98741f18b998d1eb97e64f8d238e46f08c2bd728d8c07bae5bd45702ae6c69"
+      "bytes": 58174,
+      "sha256": "4f5aa219efaaa1f63fa2897750bacd6eb229178739dd1d1451d60f71c5ac20a5"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -7353,6 +7358,11 @@
       "sha256": "a0afccbd1ee60e1dbd8d9b9679acfbbb8ce0f6a083ca32aaa2fbe58d450ddea8"
     },
     {
+      "path": "psp/tests/tank_solid.c",
+      "bytes": 14543,
+      "sha256": "f491f47a081c061fe4b0d6fc3675e5c274ec6b61cdd62328a781299747192a52"
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "bytes": 15805,
       "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d"
@@ -7643,6 +7653,11 @@
       "bytes": 1244
     },
     {
+      "path": "psp/tests/test_tank_solid.py",
+      "bytes": 3376,
+      "sha256": "152767c84cd763a011e35fcbcc72159c804bb327f6105dd35cfa94db7708f12f"
+    },
+    {
       "path": "psp/tests/test_title_route_prefetch.py",
       "bytes": 1994,
       "sha256": "4550f43dd1de395eb1e70c635af776544c9d34ddb0664d7439dd82c969ddd750"
@@ -7754,8 +7769,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 355998,
-      "sha256": "9a4d1f28e02d641d85dc26c9427c387ac99db08158b1e243c4145cf5aaefa0a1"
+      "bytes": 356173,
+      "sha256": "96fbb89d9cfad2663cd3ef0a4efc7c7db35d5125896077593a68f80fff513048"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -7965,7 +7980,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "3fa18659da69e055eae073913f432a589a6a2426b548034ece79ba3741d1935f"
+      "sha256": "0a145e377518747354ea566c7baa54f566ce3f2b1c290e4c4967366759abee17"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8039,8 +8054,8 @@
     },
     {
       "path": "tools/portable/police_benz.txt",
-      "bytes": 13264,
-      "sha256": "0daf4e098ac66834da26268b1b09ccdfe40b7ec93f4638c4c6ed87ea1e337279"
+      "bytes": 16311,
+      "sha256": "af1670ae83710a96fc50ef86c0e2abdf8fee05ece66020d9e7da5a266280de28"
     },
     {
       "path": "tools/portable/prepare_grind_far_city.py",
@@ -8329,8 +8344,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 584572,
-      "sha256": "6c854e4bd0823ec7587148c2cc9ed5465bb8dee7fdf8bfcaa231683530bf784b"
+      "bytes": 584993,
+      "sha256": "19f62fd61207d6e4f84a0ecaf7d28c0c5645312d6a1071e5f090ec7348a0d110"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8838,6 +8853,11 @@
       "sha256": "bc124132bdf94d01990e3d165f491c29ad3140ee615d72da00e524a323e990eb"
     },
     {
+      "path": "tools/portable/test_tank_convert.py",
+      "bytes": 5704,
+      "sha256": "e7663c5368d1d50d7dccc61024ca9f9f3f6ae084ac985e9eb1815a6d4069eebd"
+    },
+    {
       "path": "tools/portable/test_texture_binding.py",
       "bytes": 5043,
       "sha256": "4fb730e3ab5a8131243e24624a5fed6316f6820c85e275f61fbe79e3274d05f8"
@@ -8884,13 +8904,13 @@
     },
     {
       "path": "tools/portable/world_recipes.py",
-      "bytes": 6584,
-      "sha256": "898156e9908061b63c04022dc945a44d7887449c5bf56bfb9b45c911dffb8a8c"
+      "bytes": 6602,
+      "sha256": "bc3d8af3e2949bb40e66b892057e3bb75a366bb9f62d8f6a92125d0b8da15994"
     },
     {
       "path": "tools/portable/world_test.py",
       "bytes": 16768,
-      "sha256": "b268461308885f7f89f2b23f94d17717d027a47876a9cd676ab08a29fb1d1522"
+      "sha256": "6f9e8d45c09f657d0bb6b534c7462d5fb195e32fb6d2be582f896f1ee7fde9e4"
     },
     {
       "path": "psp/src/portable_skater_light.h",
@@ -10249,8 +10269,8 @@
     },
     {
       "path": "psp/tests/vehicle_contacts.c",
-      "bytes": 6488,
-      "sha256": "cc73d4b3a1ad5c4b22e72824e288677b80e3fd966a0e8467bd662bd0acf86e00"
+      "bytes": 7718,
+      "sha256": "1e8c6eafc66d810c477c96d61e312cb810ed91cbbe8bb21dc99323bb88ba2988"
     },
     {
       "path": "psp/tests/view_capture.c",
@@ -10407,8 +10427,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d",
-        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. Release audit verified all seven source_data_main_enemy_maps symbols remain external BSS, populated from the prepared .jsd."
+        "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e",
+        "evidence": "All seven local motion maps are validated and loaded into BSS at startup. Regeneration from the user executable and enemy banks matched all 210 entries. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. The tank solid change (a mission whose records hold tanks loads their prepared solid, a stopped tank of a group asks for its solid after the group loop, the aim turns the turret node of the loaded model, the supplied test contact passes the original's travel angle) reads the loaded bindings as before and adds no table. Release audit verified all seven source_data_main_enemy_maps symbols remain external BSS, populated from the prepared .jsd."
       }
     },
     {
@@ -10421,8 +10441,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "5ec90dc160b63a01a54b3bda265706eb11845a986e1ed0ae6ff8c0bbe273e5ab",
-        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged. The Media Engine pedestrian experiment adds two render calls around npcs_render; the formation animation bindings are unchanged. The parked-vehicle change registers the solids of the formation patrol car and bus beside the Benz's when a mission bank is loaded; the formation animation bindings are unchanged. The route Benz change adds a loader that reads the parked-vehicle bank alone; the formation animation bindings are unchanged. The Benz picture change removes that loader again, which returns the file to its text before the route Benz change; the formation animation bindings are unchanged. The enemy review change rewrites how the standing squads behave (the trigger area on the anchor's facing, the leader's and the clock's orders with the scalar parameters of the original routines, each member's aim and volley states, members made at their records' own height); the four formation animation records still load from the prepared file, whose entries for the riot police and the paratroopers the installer now takes from the motion slots those kinds' own clip routines read."
+        "sha256": "0d7282c37b70046ab7e1d6a455033f1444983b6f9261ff028dbc470bb292b1f4",
+        "evidence": "Four formation animation records now load from user-disc bindings and frame counts; exact 32-byte payload equivalence verified. The pedestrian draw loop now shares one GU state setup around npcs_render; the formation animation bindings are unchanged. The Media Engine pedestrian experiment adds two render calls around npcs_render; the formation animation bindings are unchanged. The parked-vehicle change registers the solids of the formation patrol car and bus beside the Benz's when a mission bank is loaded; the formation animation bindings are unchanged. The route Benz change adds a loader that reads the parked-vehicle bank alone; the formation animation bindings are unchanged. The Benz picture change removes that loader again, which returns the file to its text before the route Benz change; the formation animation bindings are unchanged. The enemy review change rewrites how the standing squads behave (the trigger area on the anchor's facing, the leader's and the clock's orders with the scalar parameters of the original routines, each member's aim and volley states, members made at their records' own height); the four formation animation records still load from the prepared file, whose entries for the riot police and the paratroopers the installer now takes from the motion slots those kinds' own clip routines read. The tank solid change (standing tanks ask for their solid before the pedestrians' reader starts, and the aim turns the turret node) touches no animation record; the four formation animation records still load from the prepared file."
       }
     },
     {
@@ -10449,8 +10469,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d",
-        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. Release audit verified MARK_MODEL remains a 24-byte external BSS slot populated by the prepared .jsd."
+        "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e",
+        "evidence": "Garage marker ordering is loaded from a validated startup blob derived from the user executable pointer table. All 24 converted entries matched the former map. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. The tank solid change (a mission whose records hold tanks loads their prepared solid, a stopped tank of a group asks for its solid after the group loop, the aim turns the turret node of the loaded model, the supplied test contact passes the original's travel angle) reads the loaded bindings as before and adds no table. Release audit verified MARK_MODEL remains a 24-byte external BSS slot populated by the prepared .jsd."
       }
     },
     {
@@ -10630,8 +10650,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "ef29a918c543f6fb36a9220f87c1b44f4bfd4fbe4577ee3cd436f4515c927b7d",
-        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. Release audit verified the remaining enemy bindings reside in zero-initialized storage. Gameplay references the loaded arrays; patrol-car semantic states select consecutive slots 2 through 15."
+        "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e",
+        "evidence": "Six binding arrays are extracted from the user disc and loaded through a startup blob. The production-loader harness matched 95,104,800 actor-selection cases against the former bindings. The temporary-converter startup change only handles its result before normal game initialization; these externalized asset bindings are unchanged. The clock-reporting change only logs firmware readings at startup/resume and flushes at those safe points; the externalized asset bindings remain unchanged. The sign correction changes only level-load preparation/logging; externalized actor and garage bindings remain unchanged. The shared-clock-policy change replaces only startup/resume clock calls and their logging; the externalized asset bindings are unchanged. The Shibuya frame-rate change touches only render-time draw calls (the rival paint mist reuses the node matrix of the rival's own draw or is skipped while the rival is off screen) and adds a render-helper include; the externalized asset bindings are unchanged. The Media Engine pedestrian experiment adds one render call after the gang loop, a fixture read and a verbose log line; the externalized asset bindings are unchanged. The rival-shadow switch only puts the loop that offers rivals as shadow casters behind the compile-time condition JGR_RIVAL_SHADOWS; the externalized asset bindings are unchanged. The patrol car change hands the route code the clip lengths of the resident model when a car is spawned and runs the car-to-car contact pass after the group loop; the externalized asset bindings are unchanged. The route vehicle change binds the police bike's and the Benz's clip lengths like the patrol car's, registers the parked solid of a Benz whose route has ended and draws that Benz from the parked-vehicle bank; the externalized asset bindings are unchanged. The Benz picture change draws a route Benz from the roster's own two Benz models like the patrol car and no longer loads the parked-vehicle bank for it; the externalized asset bindings are unchanged. The play HUD change closes the trick labels and takes the play displays out of the HUD flags when a mission is cleared or failed, and starts every mission with a reset trick counter; the externalized asset bindings are unchanged. The playback clock change of the same day steps movies and talking scenes by completed display refreshes, as play already was; it touches no table. The spray cue change draws the cue models with the depth 1000 that the original passes to its mode-7 emitter, inside the depth interval of the pause map; it touches no table. The enemy movement change tells the squads the navigation graph the player was on the tick before, as the original's manager task does, and clears that pointer when a mission loads its graphs; it touches no table. The enemy review change (the squads read the last route graph that held the player, Taban the launch spots a mission script chooses, tanks and jetpack troopers are marked by their own view tests, a waiting squad faces as its record says, a helicopter that stands in the air blends its level clip, the seventh entry of its loaded binding, with the forward one) reads the loaded bindings as before and adds no table. The tank solid change (a mission whose records hold tanks loads their prepared solid, a stopped tank of a group asks for its solid after the group loop, the aim turns the turret node of the loaded model, the supplied test contact passes the original's travel angle) reads the loaded bindings as before and adds no table. Release audit verified the remaining enemy bindings reside in zero-initialized storage. Gameplay references the loaded arrays; patrol-car semantic states select consecutive slots 2 through 15."
       }
     },
     {

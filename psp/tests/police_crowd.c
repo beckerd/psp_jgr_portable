@@ -7,6 +7,7 @@
 #include <string.h>
 #include "../src/gang.h"
 #include "../src/enemy_tank.h"
+#include "../src/tank_solid.h"
 
 /* Clip lengths come from prepared data; a fixture writes its own. */
 extern unsigned char PARA_FRAMES[30] __asm__("jgr_ptr_para_source_PARA_FRAMES");
@@ -987,6 +988,91 @@ static void tank_rules(void)
     assert(parked.state == 3 && !(orders & 2));
 }
 
+/* A tank's solid and body (0a2ff4). The box and its attribute are the
+   fixture's own. */
+static struct { int calls, attribute; float corners[8][3], centre[3], previous[3]; } tank_hit;
+static int tank_impact(void *context, const float corners[8][3], const float centre[3], const float previous[3], int attribute)
+{
+    (void)context;
+    tank_hit.calls++; tank_hit.attribute = attribute;
+    memcpy(tank_hit.corners, corners, sizeof tank_hit.corners);
+    memcpy(tank_hit.centre, centre, 12); memcpy(tank_hit.previous, previous, 12);
+    return 1;
+}
+static void tank_body_rules(void)
+{
+    static const TankSolidShape shape = {.attribute = 7,
+        .box = {{-2, 0, -3}, {-2, 4, -3}, {-2, 4, 5}, {-2, 0, 5}, {2, 0, -3}, {2, 4, -3}, {2, 4, 5}, {2, 0, 5}}};
+    const float square[4][3] = {{0, 0, 0}, {0, 0, 200}, {200, 0, 200}, {200, 0, 0}};
+    const float sides[4] = {0, 200, 200, 283};
+    TankGround ground = {.has_floor = 1, .floor = 0};
+    Gang *g = tanks(square, sides, &ground);
+    GangMember *m = g->m;
+    combat.patcar_impact = tank_impact; combat.tank_shape = &shape;
+    memset(&tank_hit, 0, sizeof tank_hit);
+    /* A tank that waits hidden has neither, with the player right beside it. */
+    player[0] = 10; player[1] = 0; player[2] = 10;
+    tank_step(g);
+    assert((m->flags & 0x101) && !m->tank.solid && !m->tank.body && !tank_hit.calls);
+    /* Let out, it stands while its leader goes ahead: it wants its solid
+       on every update and registers no body. */
+    g->flags |= 0x1000;
+    tank_step(g);
+    assert(!(m->flags & 0x101) && m->speed == 0);
+    int ticks = 0;
+    while (m->speed == 0 && ticks++ < 100) { assert(m->tank.solid == 1 && !m->tank.body); tank_step(g); }
+    assert(ticks > 3 && ticks < 100);
+    /* With speed it is a body instead: its box where it stands, turned as
+       it is, with its attribute. The first registration has not moved. */
+    assert(tank_hit.calls == 1 && tank_hit.attribute == 7 && !m->tank.solid && m->tank.body == 1);
+    assert(!memcmp(tank_hit.centre, m->pos, 12) && !memcmp(tank_hit.previous, m->pos, 12) && m->yaw == 0);
+    for (int i = 0; i < 8; i++)
+        for (int k = 0; k < 3; k++) assert(tank_hit.corners[i][k] == shape.box[i][k] + m->pos[k]);
+    /* The next one came from the place shown before the update. */
+    float before[3];
+    for (int i = 0; i < 3; i++) {
+        memcpy(before, m->pos, 12);
+        tank_step(g);
+        assert(tank_hit.calls == 2 + i && !memcmp(tank_hit.previous, before, 12) && !memcmp(tank_hit.centre, m->pos, 12));
+    }
+    assert(m->pos[2] > before[2]);
+    /* Turned, the box turns with it: its front face is ahead of the tank
+       by the heading its update left it with, its right side to the right. */
+    m->yaw = 1.57079637f;
+    tank_step(g);
+    assert(m->yaw > 0.5f);
+    float ahead[2] = {sinf(m->yaw), cosf(m->yaw)}, front[3] = {0}, right[3] = {0};
+    for (int i = 0; i < 8; i++)
+        for (int k = 0; k < 3; k++) {
+            if (shape.box[i][2] == 5) front[k] += tank_hit.corners[i][k] * .25f;
+            if (shape.box[i][0] == 2) right[k] += tank_hit.corners[i][k] * .25f;
+        }
+    assert(fabsf(front[0] - (m->pos[0] + 5 * ahead[0])) < 1e-3f && fabsf(front[2] - (m->pos[2] + 5 * ahead[1])) < 1e-3f);
+    assert(fabsf(front[1] - (m->pos[1] + 2)) < 1e-3f);
+    assert(fabsf(right[0] - (m->pos[0] + ahead[0] + 2 * ahead[1])) < 1e-3f && fabsf(right[2] - (m->pos[2] + ahead[1] - 2 * ahead[0])) < 1e-3f);
+    /* Fifty units from the player, measured in space, it has neither;
+       back inside, the body starts anew. */
+    int calls = tank_hit.calls;
+    player[1] = 60;
+    for (int i = 0; i < 3; i++) { tank_step(g); assert(tank_hit.calls == calls && !m->tank.solid && !m->tank.body); }
+    player[1] = 0;
+    tank_step(g);
+    assert(tank_hit.calls == calls + 1 && !memcmp(tank_hit.previous, tank_hit.centre, 12));
+    /* A mission without the prepared shape has no tank body at all. */
+    combat.tank_shape = NULL;
+    tank_step(g);
+    assert(tank_hit.calls == calls + 1 && !m->tank.solid && !m->tank.body);
+
+    /* 0a0bfc: the aim replaces the turret's own key and makes its angle
+       count; none leaves the pose as the clip made it. */
+    int angles[3] = {5, 6, 7};
+    unsigned evaluation = 0x16;
+    enemy_tank_turret(angles, &evaluation, 0);
+    assert(angles[0] == 5 && angles[1] == 6 && angles[2] == 7 && evaluation == 0x16);
+    enemy_tank_turret(angles, &evaluation, -300);
+    assert(angles[0] == 0 && angles[1] == -300 && angles[2] == 0 && evaluation == 0x14 && ENEMY_TANK_TURRET == 1);
+}
+
 /* Jetpack squads: a loop of six route points; the first names two members.
    Each leg's length stands beside the point it leaves. */
 static const float rocket_route[6][3] = {{0, 50, 0}, {0, 50, 100}, {0, 50, 200}, {0, 50, 300}, {100, 50, 300}, {100, 50, 0}};
@@ -1347,6 +1433,7 @@ int main(void)
     chief_rules();
     taban_rules();
     tank_rules();
+    tank_body_rules();
     rocket_rules();
     heli_rules();
     one_attacker_per_type();

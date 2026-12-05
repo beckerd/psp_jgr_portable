@@ -3,6 +3,7 @@
 #include "gang_cost.h"
 #include "player_body.h"
 #include "traffic_contact.h"
+#include "enemy_tank.h"
 #if JGR_PORTABLE_ASSETS
 #include "source_data_enemy_gas_body.inc"
 #else
@@ -88,8 +89,9 @@ static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *pre
     return 1;
 }
 /* 0b6f24 / 0b6218: a route vehicle's body is a box, not a sphere. Corners
-   arrive in authored order; attribute 30 (PatCar, Benz) and 31 (Bike) both
-   get the vehicle reaction (051f0c groups 24, 30, 31 and 32). */
+   arrive in authored order; attribute 30 (PatCar, Benz), 31 (Bike) and 32
+   (a tank that moves) all get the vehicle reaction (051f0c groups 24, 30,
+   31 and 32). */
 static int patcar_impact(void *context,const float corners[8][3],const float centre[3],const float previous[3],int attribute)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
@@ -595,7 +597,7 @@ static void tank_shell_create(void *context,const float *position,float yaw,floa
     float root[16]={co,0,si,position[0],0,1,0,position[1],-si,0,co,position[2],0,0,0,1};
     float matrices[64][16],from[3],to[3];CharPose poses[64];
     for(unsigned i=0;i<ch->nbones;i++)chars_sample_pose(c,ch,ch->motion0,frame,i,poses+i);
-    poses[2].ang[1]+=aim;chars_attachment_matrices(c,ch,poses,root,matrices);
+    enemy_tank_turret(poses[ENEMY_TANK_TURRET].ang,&poses[ENEMY_TANK_TURRET].ev,aim);chars_attachment_matrices(c,ch,poses,root,matrices);
     const float *b=matrices[2],*local=ENEMY_HARDPOINTS[12].pos;
     for(int r=0;r<3;r++)from[r]=(float)((double)b[r*4]*local[0]+(double)b[r*4+1]*local[1]+(double)b[r*4+2]*local[2]+b[r*4+3]);
     /* Tank +b8/+174/+180 are feet positions, not the +75c body anchor
@@ -920,7 +922,7 @@ int enemycombat_receive(EnemyCombatWorld *w)
         player_queue_rival(w->player,PLAYER_HIT_SKATER,mode,yaw,speed,w->mission_flags);
     else if(w->pending_attribute==26)accepted=player_receive_bullet(w->player);
     else if(w->pending_attribute==28)accepted=player_receive_explosion(w->player,w->pending_mode,w->pending_yaw);
-    else if(w->pending_attribute==24 || w->pending_attribute==30 || w->pending_attribute==31)accepted=player_receive_vehicle(w->player,w->pending_mode,w->pending_yaw);
+    else if(w->pending_attribute==24 || (w->pending_attribute>=30 && w->pending_attribute<=32))accepted=player_receive_vehicle(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==27)accepted=player_receive_taban(w->player,w->pending_mode,w->pending_yaw);
     else if(w->pending_attribute==29)accepted=player_fire_hit(w->player);
     police_grip_end(&w->player->police_grips);
