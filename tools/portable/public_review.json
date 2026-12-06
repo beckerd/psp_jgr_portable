@@ -1084,8 +1084,8 @@
     },
     {
       "path": "psp/src/audio_me.c",
-      "bytes": 19350,
-      "sha256": "fa96470afc2713b1292577df9edb8272f0678116b41c1a0c507e59fd7e7c4a83"
+      "bytes": 19500,
+      "sha256": "e8d4ab037011795f005da357503af6a9127323c6258a18f69d62b69285aca826"
     },
     {
       "path": "psp/src/audio_me.h",
@@ -1349,8 +1349,8 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "bytes": 158090,
-      "sha256": "d47ca00718ebe2ac97d13e627998f1c19a3f19e88185591671ccd917ba98d9a1"
+      "bytes": 158870,
+      "sha256": "cb9d68aebb0ba21e3a0ab399cabf21cc1cb6cb3db04db2a3b152f03836aff6c0"
     },
     {
       "path": "psp/src/charanim.h",
@@ -2399,8 +2399,8 @@
     },
     {
       "path": "psp/src/me.c",
-      "bytes": 11010,
-      "sha256": "0e03c4fa7017bbd7d7f8760c187a2ca56b672b59e7aeccd23ba36e4d063d6290"
+      "bytes": 11653,
+      "sha256": "231f41a5b4d5dd2c091ddc1650fccc27f574ab18546b5500077000efde1185b9"
     },
     {
       "path": "psp/src/me.h",
@@ -2411,6 +2411,11 @@
       "path": "psp/src/me_handoff.h",
       "bytes": 440,
       "sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
+    },
+    {
+      "path": "psp/src/me_pace.h",
+      "bytes": 1811,
+      "sha256": "d61e4ddb828a1a47b763b248b1a77e3a157e6a6996ce235407900f9f368e0638"
     },
     {
       "path": "psp/src/me_protocol.h",
@@ -6678,9 +6683,19 @@
       "sha256": "c9e8ca328b8e290cefccfb69c9244e8de0ae18661f43ed84ec6cd6bf7222f56a"
     },
     {
+      "path": "psp/tests/actor_models.c",
+      "bytes": 6985,
+      "sha256": "ed8cec0f612d4ee8e9482df176acb26169af99f2095c5128a8c4ab97ef0442d3"
+    },
+    {
       "path": "psp/tests/actor_render.c",
       "bytes": 18776,
       "sha256": "7514c31ece13fa203d6d035bda7d4db8653d7f577b2c44ac80c3a23f48f5b749"
+    },
+    {
+      "path": "psp/tests/actor_strips.c",
+      "bytes": 4693,
+      "sha256": "56290a5d0518b14513b9ac957f67fabd868013c15be43b10fb44174876f1ef76"
     },
     {
       "path": "psp/tests/animated_props.c",
@@ -6689,8 +6704,8 @@
     },
     {
       "path": "psp/tests/audio_me_retry.c",
-      "bytes": 12762,
-      "sha256": "cd73c7b9f1205544f893984b789e2eb532324e53c5ba1c996b89111088ef32a1"
+      "bytes": 12860,
+      "sha256": "de3725b6bb48ebdb6d6beb660ad058266600140add1133881300e214dd8d3ea1"
     },
     {
       "path": "psp/tests/audio_me_transport_test.inc",
@@ -6951,6 +6966,11 @@
       "path": "psp/tests/list2d_loader.c",
       "bytes": 5903,
       "sha256": "d24cdecdb4c0003f1504cd85f128bc5c4e4ef8110ea896bf38f6dd2b563721bb"
+    },
+    {
+      "path": "psp/tests/me_pace.c",
+      "bytes": 3152,
+      "sha256": "38d9063b59fcb7205bf5ef8e88022e7a84c019bb1b703ef224b25547b8f8fc10"
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -7383,6 +7403,11 @@
       "sha256": "f491f47a081c061fe4b0d6fc3675e5c274ec6b61cdd62328a781299747192a52"
     },
     {
+      "path": "psp/tests/test_actor_strips.py",
+      "bytes": 5135,
+      "sha256": "9f067fab549ed94031d7da343026dc1522349c2f5b275a4b67c986c0682b25b3"
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "bytes": 15805,
       "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d"
@@ -7548,6 +7573,11 @@
       "sha256": "93eb400df2c3bf1ecfb75dad0a519583a962ca8969d13444ff92c5ae19eb427d"
     },
     {
+      "path": "psp/tests/test_me_pace.py",
+      "bytes": 2267,
+      "sha256": "57cdf9ee2ec8c74e6c84527d5d4533d8ccc942dae6e68a3e6f264820cd7cc217"
+    },
+    {
       "path": "psp/tests/test_me_stub.py",
       "sha256": "96fff7cf8da87bdc4cd68c5ad606e0f9d7de45240c0be9f237c2a1f919590ed4",
       "bytes": 6187
@@ -7594,8 +7624,8 @@
     },
     {
       "path": "psp/tests/test_pedestrian_me.py",
-      "bytes": 4840,
-      "sha256": "35589843234d3c89276800475e0e944d945f9d99def8e1e780eb3222bd088dd1"
+      "bytes": 5177,
+      "sha256": "291f0ada3a59d6474cffdaacc32e0e7050c18956a9619735f671ea5f24df814a"
     },
     {
       "path": "psp/tests/test_performance_kernels.py",
@@ -7634,8 +7664,8 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "bytes": 35641,
-      "sha256": "43aae5c0cad140c4f1d498609fc12b1a3831bbf17693e9497156e10c447d7d89"
+      "bytes": 35981,
+      "sha256": "b6a9e8cc1f83909f0acc803ba4c995533a0168472fb2b63fc06560c6611155c0"
     },
     {
       "path": "psp/tests/test_rival_contact.py",
@@ -8384,8 +8414,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 585448,
-      "sha256": "12180d90bd46974ae7881d0d12bd206971d869191360c68027482a8c604e11bc"
+      "bytes": 585880,
+      "sha256": "e5f31d67d2494673611fd0bf3d8c3059e026aeac5cdba7b5daa7d233af0bbda3"
     },
     {
       "path": "tools/portable/source_data_mixed.json",

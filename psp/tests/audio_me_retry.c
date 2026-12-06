@@ -66,6 +66,7 @@ int me_begin(int (*fn)(int),int arg)
 }
 int me_wait(unsigned timeout)
 {assert(timeout==18000u || timeout==100000u);return active_fault!=1;}
+int me_wait_paced(unsigned timeout,unsigned *expected){assert(expected);return me_wait(timeout);}
 int me_result(void){return reply;}
 int me_recover(void){recover_calls++;return allow_recover;}
 int me_fence(void){fence_calls++;return allow_fence;}

@@ -1289,6 +1289,17 @@ void chars_work_totals(CharWorkStats out[CHAR_WORK_COUNT])
 #ifndef CHAR_GE_GROUP_BONES
 #define CHAR_GE_GROUP_BONES 4
 #endif
+/* Every posed model outside the player's and the pedestrians' scopes
+   (officers, vehicles, rival gang members, traffic, props, pickups): the
+   strip runs of a packet's own triangle order are sent as strips, as the
+   player's are (char_packet_runs). The same triangles in the same order;
+   at the Shibuya GG roadblock four parked police vehicles 5,370 -> 3,034
+   index-vertices, four officers 2,856 -> 1,736. Their records stay as
+   they are: the search for equal ones finds about one in a hundred there
+   and makes a packet three times as dear. 0 sends plain lists again. */
+#ifndef JGR_ACTOR_STRIPS
+#define JGR_ACTOR_STRIPS 1
+#endif
 static unsigned grouped_draws,weighted_vertices,max_weights;
 void chars_group_profile(unsigned out[3])
 {out[0]=grouped_draws;out[1]=weighted_vertices;out[2]=max_weights;grouped_draws=weighted_vertices=max_weights=0;}
@@ -1385,7 +1396,8 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
     const unsigned short *indices=chars_batch_indices(c,b);
     int grouped=limit>first+1;
     int player_compact=player_mesh_scope && player_mesh_enabled;
-    int compact=!capture && ((ped_packet_scope && ped_packet_enabled) || player_compact);
+    int actor_runs=JGR_ACTOR_STRIPS && !capture && !ped_packet_scope && !player_mesh_scope;
+    int compact=!capture && ((ped_packet_scope && ped_packet_enabled) || player_compact || actor_runs);
     unsigned flags=(compact ? GE_PACKET_PED:0)|(final_unlit ? GE_PACKET_FINAL_UNLIT:0),source_nvert=nvert,source_nidx=nidx;
     /* Local owners/UVs/colours are immutable for the bank's lifetime.
        Persistent pages survive list reuse; fallback list allocations do
@@ -1459,10 +1471,10 @@ static int draw_ge_skin_range(Chars *c,const JgcChar *ch,const JgcBatch *b,float
         vo+=part->n_vert;io+=part->n_idx;
     }
     if(compact) {
-        int strip=compact_ped_packet(vertices,stride,joined,&nvert,&nidx);
+        int strip=actor_runs ? 0:compact_ped_packet(vertices,stride,joined,&nvert,&nidx);
         unsigned short *packed=(unsigned short *)(vertices+nvert*stride);
         unsigned width=nvert<=256 ? 1u:2u,index_bytes=0;
-        if(!strip && player_compact)
+        if(!strip && (player_compact || actor_runs))
             index_bytes=char_packet_runs((unsigned char *)packed,joined,nidx,width,
                                          bytes-nvert*stride,&nidx);
         if(index_bytes)flags|=GE_PACKET_RUNS;

@@ -239,10 +239,14 @@ static void *native_test_calloc(size_t count,size_t bytes)
                 (tmp / 'stage.c').write_text(stage.replace('#include "stage_native_mesh.inc"', hooks))
             exe = tmp / name
             dead = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
+            # These programs compare the renderer's draws call by call as plain
+            # triangle lists (render_batch_record.h). JGR_ACTOR_STRIPS only writes
+            # a packet's index list again as strip runs; test_actor_strips.py
+            # compares the two forms triangle by triangle for every model.
             command = ['cc', '-O1', '-g', '-std=gnu99', '-ffp-contract=off',
                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                        '-ffunction-sections', '-fdata-sections', dead,
-                       '-DJGR_PORTABLE_ASSETS=1', '-I' + str(tmp), '-Ipsp/src',
+                       '-DJGR_PORTABLE_ASSETS=1', '-DJGR_ACTOR_STRIPS=0', '-I' + str(tmp), '-Ipsp/src',
                        '-Ipsp/tests', '-Ipsp/tests/stubs', '-Ipsp/tests/render_stubs',
                        '-include', 'psp/tests/host_hud_tables.h', f'psp/tests/{name}.c',
                        *sources, *defines, '-lm', '-o', str(exe)]

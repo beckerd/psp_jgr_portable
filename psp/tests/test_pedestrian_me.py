@@ -14,10 +14,14 @@ class PedestrianMeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='jgr-ped-me-') as tmp:
             exe = Path(tmp) / name
             dead = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
+            # The encounter programs read the ordinary draw as plain triangle lists
+            # (actor_render.c), the form the worker's packets have. JGR_ACTOR_STRIPS
+            # only writes a packet's index list again as strip runs;
+            # test_actor_strips.py compares the two forms for every model.
             cmd = ['cc', '-O1', '-g', '-std=gnu99', '-ffp-contract=off',
                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                    '-ffunction-sections', '-fdata-sections', dead,
-                   '-DJGR_PORTABLE_ASSETS=1', '-Ipsp/src', '-Ipsp/tests/stubs',
+                   '-DJGR_PORTABLE_ASSETS=1', '-DJGR_ACTOR_STRIPS=0', '-Ipsp/src', '-Ipsp/tests/stubs',
                    '-Ipsp/tests/render_stubs', '-include', 'psp/tests/host_hud_tables.h',
                    f'psp/tests/{name}.c', *sources, '-lm', '-o', str(exe)]
             built = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)

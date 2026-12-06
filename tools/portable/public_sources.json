@@ -1153,9 +1153,19 @@
       "review": "44 filename/metadata-fingerprint/count records for 218 near-ground vehicle shadow meshes. No vertices, texture pixels, animation or audio payload."
     },
     {
+      "path": "psp/tests/actor_models.c",
+      "sha256": "ed8cec0f612d4ee8e9482df176acb26169af99f2095c5128a8c4ab97ef0442d3",
+      "review": "Strip runs of an actor packet: draws every model of the prepared banks named on its command line and prints a hash of the ordered triangles and their state. No data."
+    },
+    {
       "path": "psp/tests/actor_render.c",
       "sha256": "7514c31ece13fa203d6d035bda7d4db8653d7f577b2c44ac80c3a23f48f5b749",
       "review": "Host regression comparing actor transform output and graphics command state."
+    },
+    {
+      "path": "psp/tests/actor_strips.c",
+      "sha256": "56290a5d0518b14513b9ac957f67fabd868013c15be43b10fb44174876f1ef76",
+      "review": "Strip runs of an actor packet: the encoder on made-up triangle lists draws each list's own triangles in order."
     },
     {
       "path": "psp/tests/animated_props.c",
@@ -1286,6 +1296,11 @@
       "path": "psp/tests/list2d_loader.c",
       "sha256": "d24cdecdb4c0003f1504cd85f128bc5c4e4ef8110ea896bf38f6dd2b563721bb",
       "review": "Host checks for 2D sprite decoding, draw orientation and texture state."
+    },
+    {
+      "path": "psp/tests/me_pace.c",
+      "sha256": "38d9063b59fcb7205bf5ef8e88022e7a84c019bb1b703ef224b25547b8f8fc10",
+      "review": "The sleeping wait for the sound mix on the second processor: its two rules on made-up job lengths."
     },
     {
       "path": "psp/tests/message_async_psp.h",
@@ -1563,6 +1578,11 @@
       "review": "Tank solids: the reader of the prepared shape, the pose against the models' node matrices and the solids a level keeps, on a made-up shape; a prepared file is stood up when one is supplied."
     },
     {
+      "path": "psp/tests/test_actor_strips.py",
+      "sha256": "9f067fab549ed94031d7da343026dc1522349c2f5b275a4b67c986c0682b25b3",
+      "review": "Strip runs of an actor packet: the encoder on made-up triangle lists, which packets get them in the production source, and every model of the prepared banks drawn with and without them when prepared data is present."
+    },
+    {
       "path": "psp/tests/test_asset_formats.py",
       "sha256": "144180f7e1e77d71985529ff6c91a6cc6cbbe18dfc55731f38e3146dc55a989d",
       "review": "Host tests compile production asset loaders with synthetic current-format data and optionally user-prepared assets; unsupported versions must fail."
@@ -1643,6 +1663,11 @@
       "sha256": "93eb400df2c3bf1ecfb75dad0a519583a962ca8969d13444ff92c5ae19eb427d"
     },
     {
+      "path": "psp/tests/test_me_pace.py",
+      "sha256": "57cdf9ee2ec8c74e6c84527d5d4533d8ccc942dae6e68a3e6f264820cd7cc217",
+      "review": "The sleeping wait for the sound mix on the second processor: its two rules on made-up job lengths, and its one use in the production source."
+    },
+    {
       "path": "psp/tests/test_me_stub.py",
       "sha256": "96fff7cf8da87bdc4cd68c5ad606e0f9d7de45240c0be9f237c2a1f919590ed4",
       "review": "Synthetic execution checks of assembled ME bootstrap control flow, bounded register/cache operations, relocation freedom and entry/argument handoff; does not emulate hardware timing."
@@ -1679,7 +1704,7 @@
     },
     {
       "path": "psp/tests/test_pedestrian_me.py",
-      "sha256": "35589843234d3c89276800475e0e944d945f9d99def8e1e780eb3222bd088dd1",
+      "sha256": "291f0ada3a59d6474cffdaacc32e0e7050c18956a9619735f671ea5f24df814a",
       "review": "Host regression driver for model textures, pedestrians and Media Engine rendering."
     },
     {
@@ -1709,7 +1734,7 @@
     },
     {
       "path": "psp/tests/test_render_batching.py",
-      "sha256": "43aae5c0cad140c4f1d498609fc12b1a3831bbf17693e9497156e10c447d7d89",
+      "sha256": "b6a9e8cc1f83909f0acc803ba4c995533a0168472fb2b63fc06560c6611155c0",
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
     },
     {
@@ -2184,7 +2209,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "9b844a142038a1010566e6978388e6b258a429c1b041e745060aa45c64a2c4cc",
+      "sha256": "ba7000ba1a2f6043e4f32eae82efa6792d7bd8a94b434bdecc0b9a8134f0622e",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2459,7 +2484,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "12180d90bd46974ae7881d0d12bd206971d869191360c68027482a8c604e11bc",
+      "sha256": "e5f31d67d2494673611fd0bf3d8c3059e026aeac5cdba7b5daa7d233af0bbda3",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3159,7 +3184,7 @@
     },
     {
       "path": "psp/tests/audio_me_retry.c",
-      "sha256": "cd73c7b9f1205544f893984b789e2eb532324e53c5ba1c996b89111088ef32a1",
+      "sha256": "de3725b6bb48ebdb6d6beb660ad058266600140add1133881300e214dd8d3ea1",
       "review": "Regression coverage for garage graffiti and its release packaging."
     },
     {

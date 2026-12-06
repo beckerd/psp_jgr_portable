@@ -7,6 +7,7 @@
 #include <string.h>
 #include "me.h"
 #include "me_shared.h"
+#include "me_pace.h"
 #include "release_report.h"
 #if JGR_BUNDLED_RUNTIME
 #include "portable_bundle.h"
@@ -73,18 +74,28 @@ int me_begin(int (*function)(int),int arg)
     JGR_ME_SYNC();shared->start=1;
     profile.submit_us+=sceKernelGetSystemTimeLow()-start;profile.jobs++;return 0;
 }
-int me_wait(unsigned timeout_us)
+static int wait_done(unsigned timeout_us,unsigned *expected_us)
 {
-    unsigned start=sceKernelGetSystemTimeLow();int timed_out=0;
+    unsigned start=sceKernelGetSystemTimeLow(),ahead=0;int timed_out=0,looked=0;
+    if(expected_us && !shared->done) {
+        /* me_pace.h: one sleep through most of the job instead of a look
+           every 200 us. The time recorded below includes it. */
+        ahead=me_pace_ahead(*expected_us);
+        if(ahead>=timeout_us)ahead=0;
+        if(ahead)sceKernelDelayThread(ahead);
+    }
     while(!shared->done && !shared->stopped && !suspended && !exiting) {
         if(sceKernelGetSystemTimeLow()-start>=timeout_us){profile.timeouts++;timed_out=1;break;}
         /* Yield the audio thread so game logic can use the main CPU. */
-        profile.polls++;sceKernelDelayThread(200);
+        profile.polls++;sceKernelDelayThread(200);looked=1;
     }
     unsigned elapsed=sceKernelGetSystemTimeLow()-start;
+    if(expected_us)*expected_us=me_pace_next(*expected_us,ahead,looked,elapsed);
     profile.wait_us+=elapsed;if(elapsed>profile.max_wait_us)profile.max_wait_us=elapsed;
     return !timed_out && shared->done && !suspended && !exiting && !shared->stopped;
 }
+int me_wait(unsigned timeout_us){return wait_done(timeout_us,NULL);}
+int me_wait_paced(unsigned timeout_us,unsigned *expected_us){return wait_done(timeout_us,expected_us);}
 int me_result(void){return shared ? shared->result:0;}
 #include "me_queue.inc"
 void me_note_suspend(void)

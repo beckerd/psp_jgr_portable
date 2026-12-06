@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "audio_me.h"
 #include "me.h"
+#include "me_pace.h"
 #include "reverb_job.h"
 ReverbStorage audio_reverb_storage;
 static ReverbJob job;
@@ -15,6 +16,8 @@ static unsigned mix_sequence_bytes,mix_sequence_capacity;
    retained sequence capacity outside that overwritten memory. */
 static int mix_reverb_workspace,mix_retry_trial;
 static unsigned mix_retry_frames,mix_retry_shift,mix_stable_frames;
+/* What the next mix on the second processor should take (me_pace.h). */
+static unsigned mix_expected_us;
 AudioMixJob *audio_me_mix_buffer(void){return mix_job;}
 static unsigned bank,serial;
 static int mode,mix_enabled;
@@ -209,7 +212,7 @@ static int audio_me_mix_limit(unsigned count,int reset,unsigned timeout)
 #else
         unsigned started=JGR_PROFILE_CLOCK();
         int submitted=me_begin(audio_mix_job_worker,(int)mix_job);
-        int waited=submitted ? 0:me_wait(timeout);
+        int waited=submitted ? 0:me_wait_paced(timeout,&mix_expected_us);
         int reply=me_result();
         if(!submitted && waited && reply==(int)(0x4d49584au^serial^count)) {
 #endif

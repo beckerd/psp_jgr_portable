@@ -121,7 +121,7 @@
     },
     {
       "path": "psp/src/audio_me.c",
-      "sha256": "fa96470afc2713b1292577df9edb8272f0678116b41c1a0c507e59fd7e7c4a83",
+      "sha256": "e8d4ab037011795f005da357503af6a9127323c6258a18f69d62b69285aca826",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -671,7 +671,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "d47ca00718ebe2ac97d13e627998f1c19a3f19e88185591671ccd917ba98d9a1",
+      "sha256": "cb9d68aebb0ba21e3a0ab399cabf21cc1cb6cb3db04db2a3b152f03836aff6c0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2811,7 +2811,7 @@
     },
     {
       "path": "psp/src/me.c",
-      "sha256": "0e03c4fa7017bbd7d7f8760c187a2ca56b672b59e7aeccd23ba36e4d063d6290",
+      "sha256": "231f41a5b4d5dd2c091ddc1650fccc27f574ab18546b5500077000efde1185b9",
       "kind": "portable_implementation",
       "review": "Media Engine queue/module interface and bundled helper selection; consumes one-shot setup retirement receipt before starting the gameplay helper."
     },
@@ -2826,6 +2826,12 @@
       "kind": "portable_implementation",
       "review": "Project-authored scalar same-executable ME retirement receipt constants; no pointers, persistent state or firmware data.",
       "sha256": "423eaf3339476d3c0465b72a42847772fca2ad229a7a80100b0b8b143aed5743"
+    },
+    {
+      "path": "psp/src/me_pace.h",
+      "sha256": "d61e4ddb828a1a47b763b248b1a77e3a157e6a6996ce235407900f9f368e0638",
+      "kind": "portable_implementation",
+      "review": "Waiting for a second-processor job of roughly known length: how long the waiting thread sleeps before it looks, and what the next job is expected to take, as two scalar rules with three constants in microseconds. No tables or other payload."
     },
     {
       "path": "psp/src/me_protocol.h",
