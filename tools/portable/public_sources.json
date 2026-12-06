@@ -1019,7 +1019,7 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "a1f920bf9d3e0339795f230844ae09264fbc4c5a93e6af48f0864e040fb7d77a",
+      "sha256": "67825a31236781dd9678cb66d349b8f6ee5ea6a38336c72bdb2114e64cf7b9b9",
       "review": "GU frame lifecycle and stage texture allocation, with a disjoint title-only EDRAM target and draw-buffer restoration."
     },
     {
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "e88a046c1496b7f9a646db99377e063e1ae2ce93a15e54ff19ecac1b0c31d415",
+      "sha256": "1d7ab6a723f0b7fea0bc3800842ff785a0ac77abaf4f14a1370435a307f08e67",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1321,6 +1321,11 @@
       "path": "psp/tests/opening_reactive.c",
       "sha256": "4f51b4e3bc9b7e1751cc1b85d37df967f46e917ba84c7ee329c04ad1b69da16c",
       "review": "Synthetic contact-scenery clock regression test; no original placements, geometry or keyframes."
+    },
+    {
+      "path": "psp/tests/packet_pool.c",
+      "sha256": "b42d6e14c10a918f04927e8391f043fb20f4e8444c3fb3505ae0b73a8e2a451e",
+      "review": "Packet pool: the choice of pages for a new packet (idle before recent, the frame's pins, the ring rule last) and the frame's marks, on made-up packets."
     },
     {
       "path": "psp/tests/parked_shadows.c",
@@ -1658,6 +1663,11 @@
       "review": "Movie voice reader on host threads: request, start, cancel, replace, failure, resume and shutdown on the production audio source, with synthetic ADX files."
     },
     {
+      "path": "psp/tests/test_packet_pool.py",
+      "sha256": "3d21d1427664f77a739ef050bd51b93a198eb6e000679cc88b2390a2f876ef9e",
+      "review": "Packet pool: the choice of pages for a new packet (idle before recent, the frame's pins, the ring rule last) and the frame's marks, on made-up packets."
+    },
+    {
       "path": "psp/tests/test_parked_shadows.py",
       "sha256": "460944c6fd9e1e1cb735d7c98cbb5067b6a66f7aca0df2822018697aa92576eb",
       "review": "Builds and runs the parked-shadow bank verification under address and undefined-behavior sanitizers."
@@ -1706,6 +1716,11 @@
       "path": "psp/tests/test_rival_contact.py",
       "review": "Compiles and runs the skater-to-skater and street tagger contact regression checks.",
       "sha256": "5fdc286353b8a13e1f48fc28c1fa702fb1c4ba1f8819e13435d542ce92a30453"
+    },
+    {
+      "path": "psp/tests/test_rival_lighting.py",
+      "sha256": "5086124f6d19360af4b42fb967e392227910009de196a7b7df6214cf9478993b",
+      "review": "Rival gang members without the skaters' light: the switch and its three uses in the production source. No data."
     },
     {
       "path": "psp/tests/test_roster_animations.py",
@@ -2169,7 +2184,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "755d6010b6b366e84d50cb6f6b8d3bccc5c2a6da0dbf488a5e7477c6acba19fe",
+      "sha256": "9b844a142038a1010566e6978388e6b258a429c1b041e745060aa45c64a2c4cc",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2444,7 +2459,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "16c1dc097c69e8ad0ae0f664f25f3d8ac6775bccadb5ac0673295b57f4047253",
+      "sha256": "12180d90bd46974ae7881d0d12bd206971d869191360c68027482a8c604e11bc",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

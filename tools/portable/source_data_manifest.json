@@ -671,7 +671,7 @@
     },
     {
       "path": "psp/src/charanim.c",
-      "sha256": "5ca27c58e5f83dcecc3e233beb24ce2fdd80a689389cbf5f4fba381819222a11",
+      "sha256": "d47ca00718ebe2ac97d13e627998f1c19a3f19e88185591671ccd917ba98d9a1",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -2173,7 +2173,7 @@
     },
     {
       "path": "psp/src/gfx.c",
-      "sha256": "a1f920bf9d3e0339795f230844ae09264fbc4c5a93e6af48f0864e040fb7d77a",
+      "sha256": "67825a31236781dd9678cb66d349b8f6ee5ea6a38336c72bdb2114e64cf7b9b9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9566,7 +9566,7 @@
       "path": "psp/src/charanim_scope.h",
       "kind": "portable_implementation",
       "review": "Scoped runtime material and lighting selection for animated game characters.",
-      "sha256": "469069fe5a87446641dc1a284b4c63f0b80d86d8c45c92703275f5725c4c5c16"
+      "sha256": "1f70d5b74785b1dd1b44875d2fc6fb7955c44bfe7a632ac606b1f140d2090991"
     },
     {
       "path": "psp/src/parked_motion.c",

@@ -165,6 +165,13 @@ static unsigned char ge_packet_pinned[GE_PACKET_PAGES];
    cache entry whenever a small actor packet needs a few pages. */
 static unsigned short ge_packet_owner[GE_PACKET_PAGES];
 static unsigned ge_packet_cursor;
+/* The frame, by packet_frame, in which a draw last held each page. */
+static unsigned short ge_packet_used[GE_PACKET_PAGES],packet_frame;
+/* The shortest run each step of packet_idle_steps could not give in this
+   frame; no longer run is asked of that step again. Pins only grow within
+   a frame, and what a taken run sets free is found by the next frame. */
+static unsigned short packet_idle_refused[3];
+typedef char packet_pages_in_fours[(GE_PACKET_PAGES%4u)==0 ? 1:-1];
 #define FINAL_VERTEX_SEARCH_STEPS (GE_PACKET_PAGES*4u)
 static unsigned final_vertex_search_budget;
 /* Owner tags from evicted hash slots can remain until a page is reused. */
@@ -212,29 +219,63 @@ static GePacket *packet_slot_type(const Chars *c,const JgcBatch *b,unsigned nbon
 }
 static GePacket *packet_slot(const Chars *c,const JgcBatch *b,unsigned nbones,int grouped,int compact)
 {return packet_slot_type(c,b,nbones,grouped,compact,0);}
+/* The pool is a ring: a new packet takes the next run of pages that no draw
+   of this frame holds, and the packets living there are lost. By that rule
+   alone the pages of a figure behind the camera go as readily as those of a
+   bank that left the scene long ago, and the figure is built again in the
+   frame that brings it back into view. So a run of pages nobody has drawn
+   from for a while is looked for first. The steps are 20 seconds, 4 seconds
+   and two thirds of a second at 30 frames a second; the last step is the
+   old rule, the pins alone. */
+static const unsigned short packet_idle_steps[4]={600,120,20,0};
+static void packet_pages_frame(void)
+{
+    /* Before the pins of the frame before are cleared: its pages were drawn
+       from. Four pages at a time, since most of the pool is not in a frame
+       and a packet's pages are pinned together. */
+    packet_frame++;
+    unsigned both=packet_frame|(unsigned)packet_frame<<16;
+    for(unsigned i=0;i<GE_PACKET_PAGES;i+=4) {
+        unsigned four;memcpy(&four,ge_packet_pinned+i,sizeof four);
+        if(!four)continue;
+        if(four==0x01010101u){memcpy(ge_packet_used+i,&both,sizeof both);memcpy(ge_packet_used+i+2,&both,sizeof both);continue;}
+        for(unsigned j=i;j<i+4;j++)if(ge_packet_pinned[j])ge_packet_used[j]=packet_frame;
+    }
+    memset(packet_idle_refused,0xff,sizeof packet_idle_refused);
+}
 static void *packet_memory(unsigned bytes,unsigned *page,unsigned *pages,GePacket *owner)
 {
     *pages=0;
     unsigned needed=(bytes+255)/256;
     if(!ge_packets_active || needed>GE_PACKET_PAGES)return NULL;
-    for(int pass=0;pass<2;pass++) {
-        unsigned run=0;
-        for(unsigned i=pass ? 0:ge_packet_cursor;i<GE_PACKET_PAGES;i++) {
-            run=ge_packet_pinned[i] ? 0:run+1;
-            if(run<needed)continue;
-            unsigned first=i+1-needed;
-            for(unsigned j=first;j<=i;j++) {
-                GePacket *p=packet_page_owner(j);
-                if(p) {
-                    if((p->flags&GE_PACKET_FINAL) && p->count)final_vertex_profile.evictions++;
-                    p->bank=NULL;
+    for(unsigned step=0;step<4;step++) {
+        unsigned idle=packet_idle_steps[step];
+        if(idle && needed>=packet_idle_refused[step])continue;
+        for(int pass=0;pass<2;pass++) {
+            unsigned run=0;
+            for(unsigned i=pass ? 0:ge_packet_cursor;i<GE_PACKET_PAGES;i++) {
+                if(ge_packet_pinned[i]){run=0;continue;}
+                if(idle && (unsigned short)(packet_frame-ge_packet_used[i])<idle) {
+                    /* Drawn from lately. A page whose packet is gone is free all the same. */
+                    const GePacket *recent=packet_page_owner(i);
+                    if(recent){run=0;i=recent->page+recent->pages-1u;continue;}
                 }
-                ge_packet_owner[j]=(unsigned short)(owner-ge_packets+1);
+                if(++run<needed)continue;
+                unsigned first=i+1-needed;
+                for(unsigned j=first;j<=i;j++) {
+                    GePacket *p=packet_page_owner(j);
+                    if(p) {
+                        if((p->flags&GE_PACKET_FINAL) && p->count)final_vertex_profile.evictions++;
+                        p->bank=NULL;
+                    }
+                    ge_packet_owner[j]=(unsigned short)(owner-ge_packets+1);
+                }
+                memset(ge_packet_pinned+first,1,needed);
+                ge_packet_cursor=(i+1)%GE_PACKET_PAGES;
+                *page=first;*pages=needed;return ge_packet_memory+first*256;
             }
-            memset(ge_packet_pinned+first,1,needed);
-            ge_packet_cursor=(i+1)%GE_PACKET_PAGES;
-            *page=first;*pages=needed;return ge_packet_memory+first*256;
         }
+        if(idle)packet_idle_refused[step]=(unsigned short)needed;
     }
     return NULL; /* All available ranges are still owned by this frame. */
 }
@@ -361,6 +402,7 @@ void chars_frame_begin(void)
     preparation_begin();chars_pose_frame_begin();
     chars_forget_list_packets();
 #if CHAR_GE_SKINNING
+    packet_pages_frame();
     memset(ge_packet_pinned,0,sizeof ge_packet_pinned);
     visual_frame_begin();
     final_vertex_search_budget=FINAL_VERTEX_SEARCH_STEPS;

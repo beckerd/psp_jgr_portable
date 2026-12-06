@@ -442,14 +442,17 @@ static float rival_view_opacity(const Player *p,const float view[16],const NpcVi
     *depth=-(view[8]*p->x+view[9]*p->y+view[10]*p->z+view[11]);
     return chase_rival_opacity(x*lens->x_scale,y,*depth,lens->cone_tan,padding);
 }
-static void draw_player(Chars *chars,int model,const Player *p,int human)
+/* lit: with the skaters' two-tone light, taken vertex by vertex. Without it
+   the body is drawn in its plain colours by the GE alone. */
+static void draw_player(Chars *chars,int model,const Player *p,int human,int lit)
 {
     if(savings_probe_hide(SAVINGS_NO_ACTORS))return;
 #if JGR_WORKLOAD_PROBE
     if(ge_schedule_workload()==WORKLOAD_NO_PLAYER)return;
 #endif
     CHAR_WORK_BEGIN(work);
-    CharSkaterScope shading=chars_skater_begin(p);
+    CharSkaterScope shading={0};
+    if(lit)shading=chars_skater_begin(p);
     float receiver_box[2][3];
     int track_box=level_shadow_draw_skater_begin();
     if(track_box)chars_player_mesh_capture_bounds(receiver_box);
@@ -474,7 +477,7 @@ static void draw_player(Chars *chars,int model,const Player *p,int human)
         chars_player_mesh_capture_bounds(NULL);
         level_shadow_draw_skater_end(receiver_box);
     }
-    chars_skater_end(shading);
+    if(lit)chars_skater_end(shading);
     CHAR_WORK_END(CHAR_WORK_PLAYER,work);
 }
 /* CPU queue construction precedes the actor draw pass. Keep it visible
@@ -7520,7 +7523,7 @@ render_bench_redraw:
                 int model=MODEL_OF_CHAR[r->chr];
                 const Player *p=&r->pl;
                 if(!L.rival_body.h || model!=L.rival_body_model || (unsigned)r->table>=3){
-                    draw_player(&chars,model,p,0);continue;
+                    draw_player(&chars,model,p,0,1);continue;
                 }
                 float depth;
                 float opacity=rival_view_opacity(p,view,&gang_lens,padding,&depth);
@@ -7529,8 +7532,10 @@ render_bench_redraw:
                 int chase=L.mrec->kind==3;
                 int row=rival_body_row(chase,depth,p->spray_variant);
                 if(chase)chars_player_mesh_skin(rival_body_skin(r->slot,L.rival_body.h->n_tex));
-                if(row<0)draw_player(&chars,model,p,0);
-                else draw_player(&L.rival_body,row,p,0);
+                /* The three of a rival gang (JGR_RIVAL_LIGHTING); a lone
+                   challenger keeps the light. */
+                if(row<0)draw_player(&chars,model,p,0,1);
+                else draw_player(&L.rival_body,row,p,0,!chase || JGR_RIVAL_LIGHTING);
                 if(chase)chars_player_mesh_skin(-1);
                 if(opacity<1.f)chars_fade_end();
             }
@@ -7538,7 +7543,7 @@ render_bench_redraw:
         /* The bank's default positions are a model-audit lineup, not source
            mission actors. Normal gameplay draws only actual owned actors. */
         if (!cherr && !scene_frozen) { chars_update(&chars, freeze || L.pause.active || L.ms.phase==MISSION_PHASE_EXIT ? 0.f : dt); chars.drawn_tris = 0;
-            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl,1);
+            if(!view_mode_hides(trial_mode,VIEW_NO_PLAYER))draw_player(&chars,pchar,pl,1,1);
             FPS_PHASE(FPS_CPU_NPC_DRAW);
             gfx_raster_scope(ISO_PEDS);
             if(show_peds)npcs_draw(&L.npcs, &chars, people_err ? 0 : &people,view,focal);
@@ -7647,10 +7652,10 @@ render_bench_redraw:
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;
                         if(rival)rival_probe_begin(i,j,g->kind,ch);
-                        CharSkaterScope shading;
-                        if(rival)shading=chars_skater_begin(m);
+                        CharSkaterScope shading;int lit=rival && JGR_RIVAL_LIGHTING;
+                        if(lit)shading=chars_skater_begin(m);
                         chars_draw_one_xf(bank,ch,root,motion,frame);
-                        if(rival)chars_skater_end(shading);
+                        if(lit)chars_skater_end(shading);
                         rival_probe_end(0);
                         if(i<64 && chars_posed_serial()!=posed_before) {
                             rival_drawn[i]=1; /* posed, so at least its bounds were on screen */
