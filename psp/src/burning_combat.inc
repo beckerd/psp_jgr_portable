@@ -25,6 +25,7 @@ static void burning_impact(EnemyCombatWorld *w,const float point[3])
 }
 static void burning_impacts_tick(EnemyCombatWorld *w)
 {
+    body_hold_begin(w);
     for(int i=0;i<ENEMY_BURN_CAPACITY;i++) {
         EnemyBurn *b=w->burns+i;if(!b->life)continue;
         enemy_burn_step(b,b->image==7?random15(w):0);
@@ -36,11 +37,15 @@ static void burning_impacts_tick(EnemyCombatWorld *w)
             if(d2<2500){float p[3]={b->pos[0],b->pos[1]+3,b->pos[2]};actor_contact(w,p,p,3.f,29);}
         }
     }
+    body_hold_end(w);
 }
 void enemycombat_fire_pose(const Chars *c,const JgcChar *ch,const GangMember *m,CharPose *pose)
+{enemycombat_fire_pose_chain(c,ch,m,pose,~0ull);}
+void enemycombat_fire_pose_chain(const Chars *c,const JgcChar *ch,const GangMember *m,CharPose *pose,unsigned long long chain)
 {
     int pitch,yaw;float pf,yf;gang_fire_overlay(m,&pitch,&pf,&yaw,&yf);
     for(unsigned b=0;b<ch->nbones;b++) {
+        if(b<64 && !(chain>>b&1))continue;
         chars_sample_pose(c,ch,ch->motion0+gang_police_motion(m),m->frame,b,pose+b);
         CharPose other;
         if(m->police.blend>0 && m->police.old_motion>=0 && (unsigned)m->police.old_motion<ch->nmotions) {
@@ -73,7 +78,9 @@ static unsigned fire_stream(void *context,const void *group,void *member,int com
     Chars *c=w->actors;int model=g->kind==25?33:50;
     if(!c || !c->h || c->h->n_chars<=(unsigned)model || c->chars[model].nbones!=12){s->flags|=6;return s->flags;}
     const JgcChar *ch=c->chars+model;CharPose pose[12];float root[16],matrices[12][16],origin[3],end[3],direction[3];
-    enemycombat_fire_pose(c,ch,m,pose);gang_member_matrix(g,m,root);chars_attachment_matrices(c,ch,pose,root,matrices);
+    /* The stream starts on two points of the skeleton: pose their bones and the bones above them. */
+    unsigned long long chain=chars_bone_chain(c,ch,(unsigned)FIRE_ANCHORS[0].bone)|chars_bone_chain(c,ch,(unsigned)FIRE_ANCHORS[1].bone);
+    enemycombat_fire_pose_chain(c,ch,m,pose,chain);gang_member_matrix(g,m,root);chars_attachment_chain(c,ch,pose,root,matrices,chain);
     for(int i=0;i<2;i++) {
         const float *a=matrices[FIRE_ANCHORS[i].bone],*p=FIRE_ANCHORS[i].pos;float *out=i?end:origin;
         for(int j=0;j<3;j++)out[j]=a[j*4]*p[0]+a[j*4+1]*p[1]+a[j*4+2]*p[2]+a[j*4+3];
@@ -111,7 +118,9 @@ static unsigned fire_stream(void *context,const void *group,void *member,int com
             s->probe_clock=0;float normal[3];
             s->pending_wall=probe(w,origin,s->point[s->last],99,s->wall_point,normal)?2:1;
         }
+        body_hold_begin(w);
         for(int i=s->first;i<=s->last;i++)if(actor_contact(w,s->point[i],s->point[i],3.f,29)){s->pending_body=i+1;break;}
+        body_hold_end(w);
     }
     return s->flags;
 }
@@ -124,9 +133,10 @@ static void strong_attack(void *context,const void *group,const void *member)
     if(!c || !c->h || c->h->n_chars<=(unsigned)model || c->chars[model].nbones!=16)return;
     const JgcChar *ch=c->chars+model;CharPose pose[16];float root[16],matrices[16][16],point[3];
     int motion=body<0?gang_police_motion(m):0;
-    for(int b=0;b<16;b++)chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
-    gang_member_matrix(g,m,root);chars_attachment_matrices(c,ch,pose,root,matrices);
     unsigned anchor=(unsigned)m->police.head;if(anchor>=3)return;
+    unsigned long long chain=chars_bone_chain(c,ch,(unsigned)KAIRIKI_ANCHORS[anchor].bone);
+    for(int b=0;b<16;b++)if(chain>>b&1)chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
+    gang_member_matrix(g,m,root);chars_attachment_chain(c,ch,pose,root,matrices,chain);
     const float *a=matrices[KAIRIKI_ANCHORS[anchor].bone],*p=KAIRIKI_ANCHORS[anchor].pos;
     for(int j=0;j<3;j++)point[j]=a[j*4]*p[0]+a[j*4+1]*p[1]+a[j*4+2]*p[2]+a[j*4+3];
     actor_contact(w,point,point,KAIRIKI_RADIUS,27);

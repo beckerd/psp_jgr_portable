@@ -423,8 +423,14 @@
       }
     },
     {
+      "path": "psp/src/bone_chain.h",
+      "sha256": "fbd61369d9108b82715274e37744c0e0a4809ae55c27568b1b052da283a2b683",
+      "kind": "portable_implementation",
+      "review": "Attachment matrices of one bone and the bones above it: which bones those are, and the production hierarchy step for them alone, from the loaded bank and pose. No tables or other payload."
+    },
+    {
       "path": "psp/src/burning_combat.inc",
-      "sha256": "4b0f3c909f9124b56e45633ea80692726500a7c431434e71c54d6d80bb1495a5",
+      "sha256": "55bf9a768e8cefebc7919bd8a71e0579819e5594d10e3542ffa5a72432045171",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1002,7 +1008,7 @@
     },
     {
       "path": "psp/src/enemy_audio.inc",
-      "sha256": "12b0398433349f7187dd956066082a66a464beae95854cdd28e85d8cc084bcb9",
+      "sha256": "f5af439b1445ae18be081630be160456e1bba0574be047538704ce32e6cafd72",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1023,6 +1029,12 @@
         "receipt_sha256": "b39fd5fb14bad5444900a5f52589e243e929178a85a766e140c315b1fc3c8197",
         "scope": "Byte-for-byte regeneration of this runtime blob from isolated disc/reference inputs."
       }
+    },
+    {
+      "path": "psp/src/enemy_body_overlap.h",
+      "sha256": "5ac2cf93fdda8c6660a4b0c6fc6fd2cd4ed767feefed3680f7b7501c5cdf1073",
+      "kind": "portable_implementation",
+      "review": "Sphere against sphere for the enemies' contact tests: pairs outside the existing test's own two-radius cube or a thousandth clear of touching are decided from plain comparisons and squares, all others by the existing test. Two scalar margins; no tables or other payload."
     },
     {
       "path": "psp/src/enemy_damage.h",
@@ -1186,7 +1198,7 @@
     },
     {
       "path": "psp/src/enemycombat.h",
-      "sha256": "a8457ca59762d5a92df81c07f390e326e959e1c4dd21ff5b2d69eccc5f3a98b4",
+      "sha256": "215ba2cdca2bf0cd1dfa5601975426e53d4cd5b2d71366e4f4ef17633eb2dd64",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9428,7 +9440,7 @@
       "path": "psp/src/collision_gang_floor.h",
       "kind": "portable_implementation",
       "review": "Conservative bounds and source-order candidate reuse for gang terrain probes.",
-      "sha256": "1b5e6f01253f28f2bd9a905f96de7f9fff8a1510c09a5b4eaadfb9e5feae8238"
+      "sha256": "5ab8d1180f9a41685e1c55c0e770e7fc6677f171b07c90ea52319f1a08f99f99"
     },
     {
       "path": "psp/src/grind_frame_cost.h",

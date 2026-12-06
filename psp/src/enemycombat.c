@@ -2,6 +2,8 @@
 #include "enemycombat.h"
 #include "gang_cost.h"
 #include "player_body.h"
+#include "enemy_body_overlap.h"
+#include "bone_chain.h"
 #include "traffic_contact.h"
 #include "enemy_tank.h"
 #if JGR_PORTABLE_ASSETS
@@ -38,15 +40,38 @@ static int probe(void *context,const float *a,const float *b,unsigned mask,float
     if(!col_probe(w->collision,a,b,mask,&h))return 0;
     memcpy(point,h.p,12);memcpy(normal,h.n,12);return 1;
 }
+/* body_contact works out the player's reach and asks for the body's spheres
+   for every point it is given, and a flame gives it a dozen points a tick.
+   Between body_hold_begin and body_hold_end both are worked out once, at
+   the first point that wants them. Nothing may move the player or change
+   the pose in between: the callers here test points and note a pending hit
+   (impact_pending), and the player receives it after all of them
+   (enemycombat_receive). */
+static void body_hold_begin(EnemyCombatWorld *w){if(!w->body_hold++)w->body_hold_state=0;}
+static void body_hold_end(EnemyCombatWorld *w){w->body_hold--;}
+static float body_held_reach(EnemyCombatWorld *w,const Player *p)
+{
+    if(!w->body_hold)return player_body_reach(p);
+    if(!(w->body_hold_state&1)){w->body_hold_reach=player_body_reach(p);w->body_hold_state|=1;}
+    return w->body_hold_reach;
+}
+/* The spheres' count (-1 without a pose) and where they are: the caller's
+   own array, or the hold's. */
+static int body_held_spheres(EnemyCombatWorld *w,const Player *p,float own[20][4],const float (**spheres)[4])
+{
+    if(!w->body_hold){*spheres=(const float (*)[4])own;return player_body_spheres(p,own);}
+    if(!(w->body_hold_state&2)){w->body_hold_count=player_body_spheres(p,w->body_hold_spheres);w->body_hold_state|=2;}
+    *spheres=(const float (*)[4])w->body_hold_spheres;return w->body_hold_count;
+}
 static int body_contact(EnemyCombatWorld *w,const float *point,float radius)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
     Player *p=w->player;if(!p || p->health<=0 || p->reset_query || p->damage_invincible)return -1;
-    float reach=player_body_reach(p)+radius;
+    float reach=body_held_reach(w,p)+radius;
     if(isfinite(reach) && (fabsf(point[0]-p->x)>reach || fabsf(point[1]-p->y)>reach || fabsf(point[2]-p->z)>reach))return -1;
-    float spheres[20][4],other[4]={point[0],point[1],point[2],radius};
-    int n=player_body_spheres(p,spheres);
-    for(int i=0;i<n;i++)if(spheres[i][3]>0 && player_body_sphere_overlap(spheres[i],other))return i;
+    float own[20][4],other[4]={point[0],point[1],point[2],radius};const float (*spheres)[4];
+    int n=body_held_spheres(w,p,own,&spheres);
+    for(int i=0;i<n;i++)if(spheres[i][3]>0 && enemy_body_sphere_overlap(spheres[i],other))return i;
     return -1;
 }
 static int shot_hit(void *context,const float *origin,int kind)
@@ -68,15 +93,22 @@ static void impact_pending(EnemyCombatWorld *w,const SourceActorContact *nearest
     w->pending_mode=traffic_contact_direction(nearest,group,back,player_bam_atan2,&w->pending_yaw);
     w->pending_attribute=attribute;
 }
+static int sphere_impact_body(EnemyCombatWorld *w,const float *point,const float *previous,float radius,int attribute);
 static int sphere_impact(EnemyCombatWorld *w,const float *point,const float *previous,float radius,int attribute)
 {
     GANG_COST_SCOPE(cost,GANG_COST_CONTACT);
+    body_hold_begin(w);
+    int found=body_contact(w,point,radius)>=0 && sphere_impact_body(w,point,previous,radius,attribute);
+    body_hold_end(w);return found;
+}
+static int sphere_impact_body(EnemyCombatWorld *w,const float *point,const float *previous,float radius,int attribute)
+{
     Player *p=w->player;
-    if(body_contact(w,point,radius)<0)return 0;
-    float matrices[20][16],spheres[20][4],other[4]={point[0],point[1],point[2],radius};
-    if(player_body_matrices(p,matrices)<0)return 0;player_body_spheres(p,spheres);
+    float matrices[20][16],own[20][4],other[4]={point[0],point[1],point[2],radius};const float (*spheres)[4];
+    if(player_body_matrices(p,matrices)<0)return 0;
+    body_held_spheres(w,p,own,&spheres);
     SourceActorContact nearest={0};float best=0;unsigned group=0;
-    for(int i=0;i<20;i++)if(spheres[i][3]>0 && player_body_sphere_overlap(spheres[i],other)) {
+    for(int i=0;i<20;i++)if(spheres[i][3]>0 && enemy_body_sphere_overlap(spheres[i],other)) {
         float center[3]={matrices[i][3],matrices[i][7],matrices[i][11]};SourceActorContact c;
         float distance=source_actor_contact(&c,center,w->body_valid?w->body_previous[i]:center,
             PLAYER_BODY[p->pose_model][i].attribute,point,previous,attribute);
@@ -245,6 +277,19 @@ void enemycombat_skaters(EnemyCombatWorld *w,const RivalContactSkater *skaters,u
         if(valid_hit)player_queue_rival(s->player,RIVAL_HIT_PLAYER,mode,yaw,speed,w->mission_flags);
     }
 }
+/* A test that stops at the first of the player's spheres that touches, in
+   index order (the laser, the panel of a lying officer or sniper, the
+   discharge), asks for the first BODY_FIRST spheres alone and for the rest
+   only when none of those touches: the cache behind player_body_geometry
+   poses the bones a request needs and no others, and each sphere is the one
+   player_body_spheres gives. Part 0 is spheres 0 to BODY_FIRST-1, part 1
+   all of them; NULL while the pose is not valid (no sphere, as before). */
+enum {BODY_FIRST=4};
+static const float (*body_first_spheres(const Player *p,int part))[4]
+{
+    const PlayerBodyGeometry *body=player_body_geometry(p,part ? 0xfffffu:(1u<<BODY_FIRST)-1u);
+    return body ? (const float (*)[4])body->spheres:NULL;
+}
 /* 09d2a8 registers the laser capsule independently of bullet damage and
    player invulnerability. Animated body spheres supply next-tick feedback. */
 static int beam_contact(void *context,const float *a,const float *b,float radius)
@@ -254,18 +299,20 @@ static int beam_contact(void *context,const float *a,const float *b,float radius
     float position[3]={p->x,p->y,p->z},reach=player_body_reach(p)+radius;
     for(int k=0;k<3;k++)if(position[k]<fminf(a[k],b[k])-reach || position[k]>fmaxf(a[k],b[k])+reach)return 0;
     float ab[3],length=0;for(int k=0;k<3;k++){ab[k]=b[k]-a[k];length+=ab[k]*ab[k];}
-    float spheres[20][4];int count=player_body_spheres(p,spheres);
-    for(int i=0;i<count;i++)if(spheres[i][3]>0) {
-        float dot=0;for(int k=0;k<3;k++)dot+=(spheres[i][k]-a[k])*ab[k];
-        float t=length>0?fmaxf(0.f,fminf(1.f,dot/length)):0;
-        float nearest[4]={a[0]+t*ab[0],a[1]+t*ab[1],a[2]+t*ab[2],radius};
-        if(player_body_sphere_overlap(spheres[i],nearest))return 1;
+    for(int part=0;part<2;part++) {
+        const float (*spheres)[4]=body_first_spheres(p,part);if(!spheres)return 0;
+        for(int i=part ? BODY_FIRST:0;i<(part ? 20:BODY_FIRST);i++)if(spheres[i][3]>0) {
+            float dot=0;for(int k=0;k<3;k++)dot+=(spheres[i][k]-a[k])*ab[k];
+            float t=length>0?fmaxf(0.f,fminf(1.f,dot/length)):0;
+            float nearest[4]={a[0]+t*ab[0],a[1]+t*ab[1],a[2]+t*ab[2],radius};
+            if(enemy_body_sphere_overlap(spheres[i],nearest))return 1;
+        }
     }
     return 0;
 }
 /* 1b6fe8: the four-vertex panel a downed body answers for, in the frame of
    `root`, against the player's contact body. */
-static int body_panel_contact(const float root[16],float (*spheres)[4],int count)
+static int body_panel_contact(const float root[16],const float (*spheres)[4],int count)
 {
     for(int i=0;i<count;i++)if(spheres[i][3]>0) {
         float local[3]={0},delta[3];for(int k=0;k<3;k++)delta[k]=spheres[i][k]-root[k*4+3];
@@ -274,6 +321,14 @@ static int body_panel_contact(const float root[16],float (*spheres)[4],int count
         float y=local[1]-fmaxf(0.f,fminf(16.427446365356445f,local[1]));
         float z=local[2]+1.1751630306243896f;
         if(x*x+y*y+z*z<spheres[i][3]*spheres[i][3])return 1;
+    }
+    return 0;
+}
+static int body_panel_first(const Player *p,const float root[16])
+{
+    for(int part=0;part<2;part++) {
+        const float (*spheres)[4]=body_first_spheres(p,part);if(!spheres)return 0;
+        if(body_panel_contact(root,spheres+(part ? BODY_FIRST:0),part ? 20-BODY_FIRST:BODY_FIRST))return 1;
     }
     return 0;
 }
@@ -292,10 +347,11 @@ static int police_trodden(void *context,const void *group,const void *member)
     const JgcChar *ch=c->chars+model;if(!ch->nbones || ch->nbones>40)return 0;
     CharPose pose[40];float root[16],matrices[40][16];
     gang_member_matrix(g,m,root);int motion=gang_police_motion(m);
-    for(unsigned b=0;b<ch->nbones;b++)chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
-    chars_attachment_matrices(c,ch,pose,root,matrices);
-    float spheres[20][4];int count=player_body_spheres(p,spheres);
-    return body_panel_contact(matrices[0],spheres,count);
+    /* the panel follows the first bone alone */
+    unsigned long long chain=chars_bone_chain(c,ch,0);
+    for(unsigned b=0;b<ch->nbones;b++)if(chain>>b&1)chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
+    chars_attachment_chain(c,ch,pose,root,matrices,chain);
+    return body_panel_first(p,matrices[0]);
 }
 /* Rank 1: 1c8630 capsule. Rank 2: that body panel. Test the player's
    contact body only; this is the source 6a reaction. */
@@ -314,8 +370,7 @@ static int sniper_contact(void *context,const void *actor)
         }
         return beam_contact(context,a,b,2.628000020980835f);
     }
-    float spheres[20][4];int count=player_body_spheres(p,spheres);
-    return body_panel_contact(root,spheres,count);
+    return body_panel_first(p,root);
 }
 static int member_obstacle(void *context,const float *before,const float *after,float *normal,float height)
 {
@@ -520,7 +575,10 @@ static void burning_hands(void *context,const void *group,const void *member)
     if(d2>100.f*100.f || !c || !c->h || c->h->n_chars<=32 || c->chars[32].nbones!=12)return;
     const JgcChar *ch=c->chars+32;CharPose pose[12],other;float root[16],matrices[12][16];
     gang_member_matrix(g,m,root);int motion=gang_police_motion(m);
+    /* the two hands and the bones above them */
+    unsigned long long chain=chars_bone_chain(c,ch,9)|chars_bone_chain(c,ch,11);
     for(unsigned b=0;b<12;b++) {
+        if(!(chain>>b&1))continue;
         chars_sample_pose(c,ch,ch->motion0+motion,m->frame,b,pose+b);
         if(m->police.blend>0 && m->police.old_motion>=0 && (unsigned)m->police.old_motion<ch->nmotions) {
             chars_sample_pose(c,ch,ch->motion0+m->police.old_motion,m->police.old_frame,b,&other);
@@ -530,7 +588,8 @@ static void burning_hands(void *context,const void *group,const void *member)
             chars_blend_pose(pose+b,&other,m->police.gait);
         }
     }
-    chars_attachment_matrices(c,ch,pose,root,matrices);
+    chars_attachment_chain(c,ch,pose,root,matrices,chain);
+    body_hold_begin(w);
     for(int i=0;i<2;i++) {
         float point[3],hand_d2=0;const float *a=matrices[9+i*2];
         for(int j=0;j<3;j++){point[j]=a[j*4+3]-3.27f*a[j*4+1]+2.77f*a[j*4+2];float d=point[j]-target[j];hand_d2+=d*d;}
@@ -538,6 +597,7 @@ static void burning_hands(void *context,const void *group,const void *member)
         /* 1de840 -> 1de830: local center (0,3,0), radius 3, attr 29. */
         point[1]+=3.f;actor_contact(w,point,point,3.f,29);
     }
+    body_hold_end(w);
 }
 #include "burning_combat.inc"
 static int ensure_gas_models(EnemyCombatWorld *w)
@@ -660,13 +720,15 @@ static int electric_contact(void *context,const float *pos,const float *directio
     if(!p || p->health<=0 || p->reset_query)return 0;
     float dx=p->x-pos[0],dy=p->y-pos[1],dz=p->z-pos[2];
     if(dx*dx+dy*dy+dz*dz>=2500.f)return 0; /* source 50-unit registration gate */
-    float spheres[20][4];int n=player_body_spheres(p,spheres);
-    for(int i=0;i<n;i++) {
-        float projection=0;for(int j=0;j<3;j++)projection+=(spheres[i][j]-pos[j])*direction[j];
-        if(projection>0x1.4f17c2p+4f)projection=0x1.4f17c2p+4f;
-        if(projection< -0x1.4f17c2p+4f)projection=-0x1.4f17c2p+4f;
-        float capsule[4]={pos[0]+direction[0]*projection,pos[1]+direction[1]*projection,pos[2]+direction[2]*projection,10.f};
-        if(spheres[i][3]>0 && player_body_sphere_overlap(spheres[i],capsule))return 1;
+    for(int part=0;part<2;part++) {
+        const float (*spheres)[4]=body_first_spheres(p,part);if(!spheres)return 0;
+        for(int i=part ? BODY_FIRST:0;i<(part ? 20:BODY_FIRST);i++) {
+            float projection=0;for(int j=0;j<3;j++)projection+=(spheres[i][j]-pos[j])*direction[j];
+            if(projection>0x1.4f17c2p+4f)projection=0x1.4f17c2p+4f;
+            if(projection< -0x1.4f17c2p+4f)projection=-0x1.4f17c2p+4f;
+            float capsule[4]={pos[0]+direction[0]*projection,pos[1]+direction[1]*projection,pos[2]+direction[2]*projection,10.f};
+            if(spheres[i][3]>0 && enemy_body_sphere_overlap(spheres[i],capsule))return 1;
+        }
     }
     return 0;
 }
@@ -695,7 +757,7 @@ static int anchor(void *context,const void *object,int index,float *out)
     if((unsigned)index>=sizeof ENEMY_HARDPOINTS/sizeof *ENEMY_HARDPOINTS || !c || !c->base)return 0;
     int model=index<10?(g->kind==13?35:37):index<12?38:29;
     if((unsigned)model>=c->h->n_chars)return 0;
-    const JgcChar *ch=c->chars+model;if(ch->nbones>64 || ENEMY_HARDPOINTS[index].bone>=(int)ch->nbones)return 0;
+    const JgcChar *ch=c->chars+model;if(ch->nbones>64 || ENEMY_HARDPOINTS[index].bone>=(int)ch->nbones || ENEMY_HARDPOINTS[index].bone<0)return 0;
     GangMember member=g->m[0];memcpy(member.pos,g->pos,12);
     int motion;
     if(index<10) {
@@ -709,7 +771,10 @@ static int anchor(void *context,const void *object,int index,float *out)
     /* The launchers and the gun sit on the pose that is shown: 0a50d4 levels
        a helicopter that stands in the air (clip 11) and blends by the speed. */
     float cruise=index<10 && !g->unit_state ? gang_heli_cruise(g):1.f;
+    /* one point: its bone and the bones above it */
+    unsigned long long chain=chars_bone_chain(c,ch,(unsigned)ENEMY_HARDPOINTS[index].bone);
     for(unsigned i=0;i<ch->nbones;i++) {
+        if(!(chain>>i&1))continue;
         chars_sample_pose(c,ch,ch->motion0+(cruise<1.f?11:motion),member.frame,i,poses+i);
         if(cruise>0.f && cruise<1.f) {
             CharPose forward;
@@ -719,7 +784,7 @@ static int anchor(void *context,const void *object,int index,float *out)
         if(index>=10 && index<12 && g->unit_state<2 && member.secondary_anim>=0)
             chars_overlay_pose(c,ch,ch->motion0+member.secondary_anim,0,i,member.sniper.blend,poses+i);
     }
-    chars_attachment_matrices(c,ch,poses,root,matrices);
+    chars_attachment_chain(c,ch,poses,root,matrices,chain);
     const float *m=matrices[ENEMY_HARDPOINTS[index].bone],*p=ENEMY_HARDPOINTS[index].pos;
     for(int r=0;r<3;r++)out[r]=(float)((double)m[r*4]*p[0]+(double)m[r*4+1]*p[1]+(double)m[r*4+2]*p[2]+m[r*4+3]);
     return 1;
@@ -745,8 +810,9 @@ static int taban_anchor(void *context,const void *object,float out[2][3])
        integrated locally and the current actor root transforms it later. */
     const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
     CharPose pose[12];float matrices[12][16];
-    for(unsigned i=0;i<12;i++)chars_sample_pose(c,ch,ch->motion0+gang_taban_motion(g),g->m[0].frame,i,pose+i);
-    chars_attachment_matrices(c,ch,pose,identity,matrices);
+    unsigned long long chain=chars_bone_chain(c,ch,TABAN_ANCHOR_BONE);
+    for(unsigned i=0;i<12;i++)if(chain>>i&1)chars_sample_pose(c,ch,ch->motion0+gang_taban_motion(g),g->m[0].frame,i,pose+i);
+    chars_attachment_chain(c,ch,pose,identity,matrices,chain);
     const float *m=matrices[TABAN_ANCHOR_BONE];
     for(int k=0;k<2;k++)for(int j=0;j<3;j++) {
         const float *p=TABAN_ANCHORS[k];
@@ -898,6 +964,7 @@ void enemycombat_tick(EnemyCombatWorld *w)
     if(w->fires)for(int i=0;i<ENEMY_FIRE_CAPACITY;i++)if(w->fires[i].token && w->fire_tick-w->fires[i].seen>1)w->fires[i].token=0;
     mine_chain_latch(w); /* original 070054 swaps the previous registrations */
     w->pending_attribute=0;w->gang.warning=w->gang.report=0;w->police_body_ready=0;police_grip_begin(&w->player->police_grips);
+    w->body_hold=0; /* no hold outlives a tick */
     burning_impacts_tick(w);
     float feet[3]={w->player->x,w->player->y,w->player->z};
     if(!w->feet_valid){for(int i=0;i<3;i++)memcpy(w->feet_history[i],feet,12);w->feet_valid=1;}
@@ -907,6 +974,7 @@ void enemycombat_tick(EnemyCombatWorld *w)
         w->gang.history_valid=1;w->gang.history_at=0;
     } else w->gang.history_at=(w->gang.history_at+1)%30;
     memcpy(w->gang.history[w->gang.history_at],w->gang.target,12);
+    body_hold_begin(w);
     for(unsigned i=0;i<16;i++)if(w->blasts[i].active) {
         int age=++w->blasts[i].age;
         if(age>=(int)w->models.motions[w->models.chars[8].motion0].nframes){w->blasts[i].active=0;continue;}
@@ -920,6 +988,7 @@ void enemycombat_tick(EnemyCombatWorld *w)
             sphere_impact(w,w->blasts[i].pos,w->blasts[i].pos,radius,28);
         }
     }
+    body_hold_end(w);
     enemy_gas_tick(&w->gases);gas_contacts(w);
     enemyshot_tick(&w->shots,w->gang.target);
     float p[3]={w->player->x,w->player->y,w->player->z};enemy_missile_tick(&w->missiles,p);

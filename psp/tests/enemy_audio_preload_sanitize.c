@@ -51,9 +51,15 @@ static void test_onishima(void)
 {
     audio_free_enemies();assert(!audio_preload_enemy_attacks(UINT64_C(1)<<17));
     AudioEnemyPreloadInfo p;audio_enemy_preload_info(&p);
-    assert(p.planned_cues==6 && !p.missing_cues && !p.failures);
-    assert(p.pinned_samples==2 && p.pinned_bytes==19224 && p.warm_samples==3);
-    assert(p.sequence_bytes==228992 && enemy_audio_bytes==74752);
+    assert(p.planned_cues==8 && !p.missing_cues && !p.failures);
+    assert(p.pinned_samples==2 && p.pinned_bytes==19224 && p.warm_samples==5);
+    /* What the plan warmed stays beside the pins, though it is more than the
+       cache's own 64 KiB. */
+    static const unsigned warmed[5]={0x110000,0x110001,0x110002,0x110003,0x110004};
+    unsigned warm_bytes=0;
+    for(unsigned i=0;i<5;i++){assert(enemy_audio_samples[cue(warmed[i])]);warm_bytes+=enemy_audio_samples[cue(warmed[i])]->bytes;}
+    assert(warm_bytes>ENEMY_AUDIO_CACHE && enemy_audio_warm_bytes==warm_bytes);
+    assert(p.sequence_bytes==228992 && enemy_audio_bytes==19224+warm_bytes);
     for(unsigned i=0;i<ENEMY_AUDIO_HANDLES;i++)assert(!enemy_audio_handles[i].voice.active);
     assert(!enemy_sequence.sequence); /* Preloading itself is silent. */
     unsigned before=opens;forbid_files=1;
@@ -61,8 +67,16 @@ static void test_onishima(void)
     for(unsigned cycle=0;cycle<3;cycle++){
         play(0x110002);play(0x110005);play(0x110005);play(0x110006);
         play(0x110003);play(0x110004);play(0xffff0011u);
+        play(0x110000);play(0x110001);
     }
     forbid_files=0;assert(opens==before);
+    /* A cue outside the plan is read when it is first wanted and shares the
+       cache's own 64 KiB with the others of its kind: none of the plan's
+       goes for it, and it is not read a second time. */
+    play(0xa0000);assert(opens==before+1 && enemy_audio_samples[cue(0xa0000)]);
+    for(unsigned i=0;i<5;i++)assert(enemy_audio_samples[cue(warmed[i])]);
+    assert(enemy_audio_bytes<=ENEMY_AUDIO_BOUND);
+    forbid_files=1;play(0xa0000);for(unsigned i=0;i<5;i++)play(warmed[i]);forbid_files=0;
     while(enemy_audio_evict(ENEMY_AUDIO_CUE_COUNT));
     assert(enemy_audio_bytes==19224 && enemy_audio_samples[cue(0x110005)] && enemy_audio_samples[cue(0x110006)]);
     forbid_files=1;play(0x110005);play(0x110006);forbid_files=0;
@@ -83,9 +97,19 @@ static void test_selection_and_budget(void)
     audio_free_enemies();assert(!audio_preload_enemy_attacks(UINT64_C(1)<<27));
     assert(enemy_audio_samples[cue(0x10006)] && enemy_audio_samples[cue(0x10007)]);
     assert(enemy_audio_pinned[cue(0x1000d)] && !enemy_sequence_image);
+    /* The riot squads that come without the formation shout it as well. */
+    audio_free_enemies();assert(!audio_preload_enemy_attacks(UINT64_C(1)<<4));
+    assert(enemy_audio_pinned[cue(0x1000c)] && enemy_audio_samples[cue(0x1000d)] && !enemy_audio_pinned[cue(0x1000d)]);
+    /* The police and Onishima together, as Shibuya has them: the police's
+       two shouts are warmed first and are still there after his five lines. */
+    audio_free_enemies();assert(!audio_preload_enemy_attacks(UINT64_C(1)<<17|UINT64_C(1)));
+    assert(enemy_audio_samples[cue(4)] && enemy_audio_samples[cue(13)] && enemy_audio_samples[cue(0x110004)]);
+    assert(enemy_audio_bytes==enemy_audio_pin_bytes+enemy_audio_warm_bytes);
+    {unsigned before_play=opens;forbid_files=1;play(4);play(13);play(0x110001);play(0x110004);forbid_files=0;assert(opens==before_play);}
     audio_free_enemies();assert(audio_preload_enemy_attacks(UINT64_MAX)<0);
     AudioEnemyPreloadInfo p;audio_enemy_preload_info(&p);
-    assert(p.pinned_bytes<=128*1024 && enemy_audio_bytes-p.pinned_bytes<=65536);
+    assert(p.pinned_bytes<=128*1024 && enemy_audio_warm_bytes<=ENEMY_AUDIO_WARM_LIMIT);
+    assert(enemy_audio_bytes-p.pinned_bytes<=ENEMY_AUDIO_CACHE+enemy_audio_warm_bytes);
     assert(p.failures && p.missing_cues && p.sequence_bytes==228992);
     assert(enemy_audio_pinned[cue(0x110005)] && enemy_audio_pinned[cue(0x110006)]);
     forbid_files=1;play(0x110005);play(0x110006);forbid_files=0;
@@ -94,12 +118,12 @@ static void test_optional_failures(void)
 {
     audio_free_enemies();reject_bank=1;assert(audio_preload_enemy_attacks(UINT64_C(1)<<17)<0);
     AudioEnemyPreloadInfo p;audio_enemy_preload_info(&p);
-    assert(p.failures==6 && p.missing_cues==6 && !p.pinned_bytes && !p.sequence_bytes);
+    assert(p.failures==8 && p.missing_cues==8 && !p.pinned_bytes && !p.sequence_bytes && !enemy_audio_warm_bytes);
     reject_bank=0;play(0x110005); /* Failed warmup preserves ordinary playback. */
     audio_free_enemies();allocation_limit=9500;
     assert(audio_preload_enemy_attacks(UINT64_C(1)<<17)<0);
     audio_enemy_preload_info(&p);
-    assert(p.pinned_samples==1 && p.pinned_bytes==1897 && p.missing_cues==5);
+    assert(p.pinned_samples==1 && p.pinned_bytes==1897 && p.missing_cues==7);
     allocation_limit=0;play(0x110005);assert(enemy_audio_pinned[cue(0x110006)]);
     /* A real request can reclaim idle pins under allocation pressure, while
        a currently playing resident must never be evicted. */
@@ -157,5 +181,6 @@ int main(void)
 #endif
     audio_free_enemies();AudioEnemyPreloadInfo p;audio_enemy_preload_info(&p);
     assert(!p.pinned_bytes && !p.pinned_samples && !p.sequence_bytes && !p.planned_cues);
+    assert(!enemy_audio_warm_bytes);
     assert(audio_shutdown());puts("enemy preload: selection, bounded cache, no-I/O playback, failures and retirement passed");return 0;
 }

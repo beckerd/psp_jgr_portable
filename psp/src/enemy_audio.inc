@@ -22,6 +22,17 @@ static unsigned enemy_audio_used[ENEMY_AUDIO_CUE_COUNT],enemy_audio_clock,enemy_
 #define ENEMY_AUDIO_PIN_LIMIT (128u*1024u)
 static unsigned char enemy_audio_pinned[ENEMY_AUDIO_CUE_COUNT];
 static unsigned enemy_audio_pin_bytes;
+/* The speech cache held 64 KiB beside the pins whatever the level's plan
+   had warmed. The shouts of the police and Onishima's lines alone come to
+   74 KiB, Kogane's three squads to 99: the plan's last cues threw its first
+   ones out again during the preload, and each was read from the card in the
+   middle of play when it was first wanted, and again when it had been thrown
+   out for the next (15 to 23 ms a read under the emulator). The cache now
+   holds what the plan warmed and 64 KiB more for cues outside the plan. */
+#define ENEMY_AUDIO_CACHE (64u*1024u)
+#define ENEMY_AUDIO_WARM_LIMIT (192u*1024u)
+static unsigned enemy_audio_warm_bytes;
+#define ENEMY_AUDIO_BOUND (ENEMY_AUDIO_CACHE+enemy_audio_pin_bytes+enemy_audio_warm_bytes)
 static int enemy_audio_preloading;
 static AudioEnemyPreloadInfo enemy_audio_preload;
 static unsigned char *enemy_sequence_image,*enemy_patch_image;
@@ -43,7 +54,7 @@ void audio_free_enemies(void)
     unlock_scene();free(a);free(b);
     for(unsigned i=0;i<ENEMY_AUDIO_CUE_COUNT;i++){osb_parts_free(enemy_audio_samples[i],1);enemy_audio_samples[i]=NULL;}
     enemy_audio_bytes=enemy_audio_clock=0;memset(enemy_audio_used,0,sizeof enemy_audio_used);
-    enemy_audio_pin_bytes=0;enemy_audio_preloading=0;memset(enemy_audio_pinned,0,sizeof enemy_audio_pinned);
+    enemy_audio_pin_bytes=enemy_audio_warm_bytes=0;enemy_audio_preloading=0;memset(enemy_audio_pinned,0,sizeof enemy_audio_pinned);
     enemy_audio_preload=(AudioEnemyPreloadInfo){0};
 }
 static int enemy_audio_reclaim(unsigned keep,int permit_resident)
@@ -82,8 +93,9 @@ static int enemy_audio_prepare(unsigned i)
             while(error==-4 && (enemy_audio_evict(i) || (!enemy_audio_preloading && enemy_audio_reclaim(i,1))))
                 error=osb_read_range(f,r,c->program,1,&sample);
         }
+        /* The preload trims once at its end, when it knows what it warmed. */
         if(!error){lock_scene();enemy_audio_samples[i]=sample;enemy_audio_bytes+=sample->bytes;unlock_scene();
-            while(enemy_audio_bytes>65536+enemy_audio_pin_bytes && enemy_audio_evict(i));}
+            while(!enemy_audio_preloading && enemy_audio_bytes>ENEMY_AUDIO_BOUND && enemy_audio_evict(i));}
         else osb_parts_free(sample,1);
     } else if(c->backend==1) {
         unsigned ns=0,np=0;unsigned char *s=event_audio_read(f,c->file,&ns),*p=event_audio_read(f,c->patch_file,&np);
@@ -112,12 +124,13 @@ int audio_preload_enemy_attacks(uint64_t kinds)
 #define HAS(k) (kinds&(UINT64_C(1)<<(k)))
 #define PIN(r) enemy_audio_plan(plan,(r),2)
 #define WARM(r) enemy_audio_plan(plan,(r),1)
-    if(HAS(17)){enemy_audio_plan(plan,0x110005,3);enemy_audio_plan(plan,0x110006,3);WARM(0x110002);WARM(0x110003);WARM(0x110004);}
+    if(HAS(17)){enemy_audio_plan(plan,0x110005,3);enemy_audio_plan(plan,0x110006,3);WARM(0x110002);WARM(0x110003);WARM(0x110004);
+        WARM(0x110000);WARM(0x110001);} /* his two calls when he comes into view (gang.c) */
     if(HAS(0) || HAS(26)){PIN(0xb);WARM(4);WARM(13);}
     if(HAS(3) || HAS(29)){PIN(0x30008);WARM(0x30003);WARM(0x30009);}
     if(HAS(6)){PIN(0x60007);WARM(0x60000);WARM(0x60002);WARM(0x60003);}
     if(HAS(7) || HAS(28)){PIN(0x7000d);WARM(0x7000c);}
-    if(HAS(4))PIN(0x1000c);
+    if(HAS(4)){PIN(0x1000c);WARM(0x1000d);}
     if(HAS(27)){PIN(0x1000d);WARM(0x10006);WARM(0x10007);}
     if(HAS(8))PIN(0x80004);
     if(HAS(9))WARM(0x90001);
@@ -136,7 +149,7 @@ int audio_preload_enemy_attacks(uint64_t kinds)
 #undef HAS
 #undef PIN
 #undef WARM
-    lock_scene();memset(enemy_audio_pinned,0,sizeof enemy_audio_pinned);enemy_audio_pin_bytes=0;
+    lock_scene();memset(enemy_audio_pinned,0,sizeof enemy_audio_pinned);enemy_audio_pin_bytes=enemy_audio_warm_bytes=0;
     enemy_audio_preload=(AudioEnemyPreloadInfo){0};unlock_scene();
     enemy_audio_preloading=1;
     /* Pin before warming speech, so preloading a shout cannot evict a gun. */
@@ -150,10 +163,14 @@ int audio_preload_enemy_attacks(uint64_t kinds)
             if(bytes>ENEMY_AUDIO_PIN_LIMIT-enemy_audio_pin_bytes){enemy_audio_preload.failures++;enemy_audio_preload.last_error=-4;continue;}
             lock_scene();enemy_audio_pinned[i]=1;enemy_audio_pin_bytes+=bytes;
             enemy_audio_preload.pinned_samples++;unlock_scene();
-        } else enemy_audio_preload.warm_samples++;
+        } else {
+            enemy_audio_preload.warm_samples++;
+            unsigned bytes=enemy_audio_samples[i]->bytes;
+            if(bytes<=ENEMY_AUDIO_WARM_LIMIT-enemy_audio_warm_bytes)enemy_audio_warm_bytes+=bytes;
+        }
     }
     enemy_audio_preloading=0;
-    while(enemy_audio_bytes>65536+enemy_audio_pin_bytes && enemy_audio_evict(ENEMY_AUDIO_CUE_COUNT));
+    while(enemy_audio_bytes>ENEMY_AUDIO_BOUND && enemy_audio_evict(ENEMY_AUDIO_CUE_COUNT));
     for(unsigned i=0;i<ENEMY_AUDIO_CUE_COUNT;i++)if(plan[i] &&
         !(ENEMY_AUDIO_CUES[i].backend ? enemy_sequence_image!=NULL:enemy_audio_samples[i]!=NULL))enemy_audio_preload.missing_cues++;
     enemy_audio_preload.pinned_bytes=enemy_audio_pin_bytes;

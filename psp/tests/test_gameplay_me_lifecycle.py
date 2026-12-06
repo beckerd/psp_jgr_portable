@@ -74,10 +74,14 @@ static void chars_pose_async_open(void)
 static unsigned chars_me_pipeline_open(unsigned bytes)
 {
     assert(required_ready);attempts++;budget=bytes;
-    assert(bytes<=heap && heap-bytes>=128u*1024u);
+    /* The budget is malloc's free list and what the uncommitted heap holds
+       beyond 512 KiB, less 128 KiB. */
+    unsigned spare=valid_budget && uncommitted>512u*1024u ? uncommitted-512u*1024u:0;
+    assert(bytes<=heap+spare && heap+spare-bytes>=128u*1024u);
     if(allocation_fails)return 0;
     resident_bytes=bytes>384u*1024u ? 384u*1024u:bytes;
-    heap-=resident_bytes;return resident_bytes;
+    if(resident_bytes>heap){uncommitted-=resident_bytes-heap;heap=0;}else heap-=resident_bytes;
+    return resident_bytes;
 }
 static void chars_me_pipeline_close(void){closed++;resident_bytes=0;}
 static void chars_pose_async_close(void){assert(closed>pose_closed);pose_closed++;}
@@ -177,6 +181,27 @@ int main(void)
     level_retire_visual_pipeline(&level);
     heap=350u*1024u;level_prepare_scene_scenery(&level);
     assert(grind.bytes==222u*1024u && heap==128u*1024u);
+
+    /* The crowd worker's buffer counts the uncommitted heap too, less
+       512 KiB. A free list left small by the loads before it (an emulator
+       trial of S2M02 on 2026-12-06: no buffer at all with 2.6 MiB free)
+       does not decide alone. */
+    level_retire_visual_pipeline(&level);
+    level=(Level){.me_visual_enabled=1,.mrec=&shockers};
+    valid_budget=1;required_ready=1;heap=100000;uncommitted=2500000;
+    level_prepare_visual_pipeline(&level);
+    assert(attempts==7 && budget==100000u-24528u+(2500000u-512u*1024u)-128u*1024u);
+    assert(resident_bytes==384u*1024u && !heap && uncommitted==2500000u-(384u*1024u-(100000u-24528u)));
+    level_retire_visual_pipeline(&level);
+    /* With no more than those 512 KiB uncommitted, or where no heap
+       reservation was observed, the free list alone counts, as before. */
+    heap=459896;uncommitted=512u*1024u;
+    level_prepare_visual_pipeline(&level);
+    assert(attempts==8 && budget==304296 && resident_bytes==budget && heap==128u*1024u);
+    level_retire_visual_pipeline(&level);
+    valid_budget=0;heap=459896;uncommitted=2500000;
+    level_prepare_visual_pipeline(&level);
+    assert(attempts==9 && budget==304296 && resident_bytes==budget && heap==128u*1024u && uncommitted==2500000);
     puts("gameplay ME lifecycle checks passed");
 }
 '''

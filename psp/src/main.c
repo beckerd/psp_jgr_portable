@@ -1247,7 +1247,14 @@ static void level_prepare_visual_pipeline(Level *L)
     /* Grind's displayed and in-flight geometry must coexist. Reserve its
        working set first, then let crowd rendering use the remaining budget. */
     if(L->grind_props)level_open_grind_scenery(L);
+    /* What malloc's free list holds at this moment follows from the order
+       and size of the loads before it, and most of the heap is uncommitted
+       still: sized by the list alone, this buffer came and went with a few
+       KiB of difference elsewhere. Count the uncommitted part too, less the
+       512 KiB level_prepare_enemy_resources keeps for the largest radio line. */
     unsigned heap=(unsigned)mallinfo().fordblks;
+    HeapBudget room=heap_budget_read(heap);
+    if(room.valid && room.uncommitted>512u*1024u)heap+=room.uncommitted-512u*1024u;
     unsigned budget=heap>128u*1024u ? heap-128u*1024u:0;
     unsigned bytes=chars_me_pipeline_open(budget);
     runtime_log("ME_VISUAL_PIPELINE bytes=%u latency_frames=1 heap=%u phase=gameplay budget=%u\n",

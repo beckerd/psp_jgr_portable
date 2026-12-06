@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "1d7ab6a723f0b7fea0bc3800842ff785a0ac77abaf4f14a1370435a307f08e67",
+      "sha256": "3e3894c605d6ab09bd47f33b63a75c6569effcab1b47a3a08477b9ea2aef689c",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1203,6 +1203,16 @@
       "review": "Runtime window LOD/range, animation and cache regression test. Original model and placement bytes are read only from locally supplied prepared assets; no source asset payload."
     },
     {
+      "path": "psp/tests/body_sphere_overlap.c",
+      "sha256": "ba678f1f8c37d15a9fe1919b240344afcad33c9b3f32b311a7956c646ca7d01f",
+      "review": "Sphere against sphere for the enemies' contact tests: the quick test against the existing one on made-up pairs, the ones within a rounding step of touching above all."
+    },
+    {
+      "path": "psp/tests/bone_chain.c",
+      "sha256": "3e42800f18de397266ae37120181c193adbfc55049b031837aee46b409d472a6",
+      "review": "Attachment matrices of one bone and the bones above it against the whole skeleton's, on made-up skeletons and on every model of the prepared banks named on its command line. No data."
+    },
+    {
       "path": "psp/tests/char_storage_pages.c",
       "sha256": "6b5b3ba9f37b3d659d8582dd00d9a6b85f05dce4a3345949106d69b1cc962049",
       "review": "Synthetic model-bank allocation test generated from counters and byte patterns. Exercises batch boundaries and selected model rows under fragmented memory."
@@ -1229,7 +1239,7 @@
     },
     {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
-      "sha256": "81d106c3cbb902f61a653d0568c862900e7952421234861830cf9e1d2dccdbad",
+      "sha256": "eec460f047eb576341cf5a1dc13f0ca3f4649b8e1fb5660e5a04e8b340e80079",
       "review": "Host enemy-audio selection, cache, failure and lifetime assertions; loads supplied prepared tables at runtime instead of embedding game data."
     },
     {
@@ -1591,6 +1601,16 @@
       "path": "psp/tests/test_benten_overhangs.py",
       "sha256": "a31a33491f2354c48e44e5715c29efcf0d74702464396c92ea81f1d666725f49",
       "review": "Synthetic contact-scenery clock regression test; no original placements, geometry or keyframes."
+    },
+    {
+      "path": "psp/tests/test_body_sphere_overlap.py",
+      "sha256": "442abf54170674af8ab111da52900520e77e2cc847775379a909d1e0a2d73870",
+      "review": "Sphere against sphere for the enemies' contact tests: the quick test against the existing one on made-up pairs, and its guards and uses in the production source."
+    },
+    {
+      "path": "psp/tests/test_bone_chain.py",
+      "sha256": "18b8ee938a4fc52ad0d8ca868e0b04d244912239e9038182c42f3f4b14568a5d",
+      "review": "Attachment matrices of one bone and the bones above it against the whole skeleton's, on made-up skeletons, on the prepared banks when present, and the callers in the production source."
     },
     {
       "path": "psp/tests/test_city_material_order.py",
@@ -2114,7 +2134,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "0a145e377518747354ea566c7baa54f566ce3f2b1c290e4c4967366759abee17",
+      "sha256": "4d8e527aaf2d06eb9abe46ae651661155ed71d7051d48e4db88474acec37886a",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2209,7 +2229,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ba7000ba1a2f6043e4f32eae82efa6792d7bd8a94b434bdecc0b9a8134f0622e",
+      "sha256": "3b7293ce3ebfde36944312bb713824a18d916fd255869ac2a9bffa577edad9fb",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2484,7 +2504,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "e5f31d67d2494673611fd0bf3d8c3059e026aeac5cdba7b5daa7d233af0bbda3",
+      "sha256": "797bb132796e641672f1dc216994041d190051ed4d6c998edc642ee60861e8a0",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

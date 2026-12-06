@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "3a9574cc6bcb763b5ef0daf8388d87226bff36dda917539eec00e5a0369b7af0",
+  "generator_sha256": "6b1ccabc5ed6b12702b26e050254a4c58d4b0e974dbf5028a8227b474cc7ae91",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -424,7 +424,7 @@
     "psp/src/clock_policy.h": "068d3a0d3e1e159c2a7f70ca86b91e2a9b7dad71a6ba78680a5bf0f47e7dbfc4",
     "psp/src/collide.c": "5e26327af245eba4673fc72f54735588e585970eec7266575b49bc88ef235358",
     "psp/src/collide.h": "84205d1fc53ffc4d2f106902a4ffec84147c3984b67536fcce2655aaa10e46ca",
-    "psp/src/collision_gang_floor.h": "1b5e6f01253f28f2bd9a905f96de7f9fff8a1510c09a5b4eaadfb9e5feae8238",
+    "psp/src/collision_gang_floor.h": "5ab8d1180f9a41685e1c55c0e770e7fc6677f171b07c90ea52319f1a08f99f99",
     "psp/src/collision_items.h": "475d0b58216737b675262c5e1a13659331d87529684e707ede343c6f93720bc1",
     "psp/src/collision_math.h": "f803bb30459cfa321b24e4471d5bba50762e34591bb8a46d97085eb162f7eb31",
     "psp/src/collision_reuse.h": "d182b7e422533c31ed9050e1aafbbf2d87479839d16216e079b62b166fd46509",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "7eacbac14c2dc51a671c0a74aa31341572ece905d9da9d5ca9b274deaa587d32",
+    "receipt_sha256": "eb2a5a467f46127f7317f725481eadb7ca7c3f3ef24130e25dff38ecf0d0fa28",
     "target": "psp"
   }
 }

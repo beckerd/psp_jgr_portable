@@ -38,6 +38,8 @@ typedef struct {
     unsigned mission_flags;
     float feet_history[3][3];int feet_valid;
     float police_spheres[20][4],police_centers[20][3];int police_body_ready;
+    /* body_hold_begin: the player's reach and spheres while one caller tests many points */
+    int body_hold,body_hold_state,body_hold_count;float body_hold_reach,body_hold_spheres[20][4];
     EnemyGases gases;
     Tex2dSet taban_texture;int taban_attempted,taban_error;
     Chars gas_models;int gas_attempted,gas_error,gas_skin,gas_camera_yaw;
@@ -104,6 +106,8 @@ int enemycombat_prepare_denki(EnemyCombatWorld *);
 int enemycombat_prepare_burning(EnemyCombatWorld *);
 int enemycombat_draw_strong(EnemyCombatWorld *,const GangMember *,const float root[16],int mode,float alpha,const float planes[6][4]);
 void enemycombat_fire_pose(const Chars *,const JgcChar *,const GangMember *,CharPose *);
+/* The same pose for the bones of a chain alone (chars_bone_chain). */
+void enemycombat_fire_pose_chain(const Chars *,const JgcChar *,const GangMember *,CharPose *,unsigned long long chain);
 int enemycombat_prepare_flames(EnemyCombatWorld *);
 void enemycombat_draw_hands(EnemyCombatWorld *,const GangMember *,const float root[16],const CharPose *,const float view[16],const float planes[6][4]);
 void enemycombat_draw_bomb(EnemyCombatWorld *,const GangMember *,const float root[16],const float planes[6][4]);
