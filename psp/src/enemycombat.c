@@ -544,6 +544,7 @@ static int ensure_gas_models(EnemyCombatWorld *w)
 {
     if(!w->gas_attempted) {
         w->gas_attempted=1;w->gas_error=chars_load(&w->gas_models,"enemygas.jgc");
+        memset(w->gas_offsets_known,0,sizeof w->gas_offsets_known);
         if(!w->gas_error && (w->gas_models.h->n_chars!=10 || w->gas_models.chars[8].nbones!=6 || w->gas_models.chars[9].nbones!=6)) {
             chars_free(&w->gas_models);w->gas_error=-2;
         }
@@ -561,9 +562,36 @@ static void gas_contacts(EnemyCombatWorld *w)
 {
     if(!player_bullet_vulnerable(w->player) || !w->gas_models.h)return;
     Chars *c=&w->gas_models;
+    /* Where a cloud's spheres are from its place depends on its shape, the
+       frame of its clip and the camera's turn alone. So the first cloud that
+       is tested whole at a frame leaves the spheres' places behind, and a
+       later cloud at that frame asks them first, with body_contact's own
+       two questions and a unit to spare (enemy_gas.h). A cloud whose spheres
+       all pass has nothing body_contact would take up, and its six exact
+       nodes, the cost of this test, are not built. A cloud that fails is
+       tested as before. */
+    const Player *p=w->player;const float feet[3]={p->x,p->y,p->z};
+    float body=-1.f,turn[2]={0.f,1.f},spheres[20][4];int count=-2;
     for(int i=0;i<ENEMY_GAS_CAPACITY;i++) {
         const EnemyGas *s=w->gases.gas+i;
         if(!s->active || s->state!=3 || s->alpha<=.4f)continue; /* 07ad28 */
+        float (*kept)[3]=NULL;unsigned char *known=NULL;
+        if((unsigned)s->variant<2 && s->frame>=0.f && s->frame<(float)ENEMY_GAS_REACH_FRAMES && s->frame==(float)(unsigned)s->frame) {
+            kept=w->gas_offsets[s->variant][(unsigned)s->frame];known=&w->gas_offsets_known[s->variant][(unsigned)s->frame];
+        }
+        if(known && *known) {
+            if(body<0.f){body=player_body_reach(p);turn[0]=player_fsca_sin(w->gas_camera_yaw);turn[1]=player_fsca_sin(w->gas_camera_yaw+16384);}
+            int near=0;
+            for(int j=0;j<6 && !near;j++) {
+                const float *local=GAS_SPHERES[s->variant][j];if(local[3]<=0)continue;
+                float at[3];enemy_gas_sphere_place(at,kept[j],s->pos,turn[0],turn[1]);
+                if(enemy_gas_sphere_far(at,local[3],feet,body))continue;
+                if(count==-2)count=player_body_spheres(p,spheres);
+                near=count<0 || !enemy_gas_sphere_apart(at,local[3],(const float (*)[4])spheres,count);
+            }
+            if(!near)continue;
+            kept=NULL;
+        }
         const JgcChar *ch=c->chars+8+s->variant;float root[16],matrices[6][16];
         float sn=player_fsca_sin(w->gas_camera_yaw),co=player_fsca_sin(w->gas_camera_yaw+16384);
         const float m[16]={co,0,sn,s->pos[0],0,1,0,s->pos[1],-sn,0,co,s->pos[2],0,0,0,1};memcpy(root,m,64);
@@ -578,7 +606,9 @@ static void gas_contacts(EnemyCombatWorld *w)
             for(int r=0;r<3;r++){const float *v=matrices[j]+r*4;center[r]=(float)((double)v[0]*local[0]+(double)v[1]*local[1]+(double)v[2]*local[2]+v[3]);}
             /* 0b70ca copies the authored radius without scaling. */
             if(body_contact(w,center,local[3])>=0){if(!w->pending_attribute)w->pending_attribute=26;return;}
+            if(kept)enemy_gas_sphere_keep(kept[j],center,s->pos,sn,co);
         }
+        if(kept)*known=1;
     }
 }
 static unsigned shot_create(void *context,const float *a,const float *b,int kind,int mode)

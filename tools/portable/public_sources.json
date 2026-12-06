@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "a4dd39fba216a6417013f98b4bb5d745b901c750e22360a69713319e29552f4e",
+      "sha256": "e88a046c1496b7f9a646db99377e063e1ae2ce93a15e54ff19ecac1b0c31d415",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1213,9 +1213,19 @@
       "review": "Actual external Shibuya stage/graffiti-bank regression harness: load-time bus and bridge-poster paint separation, preserved paint-to-poster and layer gaps, reveal draws, unchanged other tags and cached/fallback equivalence; embeds no asset payload."
     },
     {
+      "path": "psp/tests/cordon_reach.c",
+      "sha256": "f0c240d99045d3193d8d51980e63121cda260ea233b1077b5465b4b551929026",
+      "review": "Police cordon markers: the reach of the marker model and the members' spheres on a made-up one-node model and clip."
+    },
+    {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
       "sha256": "81d106c3cbb902f61a653d0568c862900e7952421234861830cf9e1d2dccdbad",
       "review": "Host enemy-audio selection, cache, failure and lifetime assertions; loads supplied prepared tables at runtime instead of embedding game data."
+    },
+    {
+      "path": "psp/tests/enemy_gas_reach.c",
+      "sha256": "e935b7c119c7295b2152e830126c8167b22d6e85f1f0c3dc7ddcca2d9e7d1ee7",
+      "review": "Tear gas contact: the early answers of the contact test against the test's own two questions, on made-up clouds, camera turns and bodies."
     },
     {
       "path": "psp/tests/enemy_prewarm_sanitize.c",
@@ -1573,6 +1583,11 @@
       "sha256": "3fe0aab3c6d420be82a1fdbf4e50989dce9ddf34a77ca5f0a4b4fb42ff8ef571"
     },
     {
+      "path": "psp/tests/test_cordon_reach.py",
+      "sha256": "4efd3b64155999e838666541107e059f4d9f2638f80e5f22846472b2a89fec4b",
+      "review": "Police cordon markers: the reach of the marker model and the members' spheres on a made-up one-node model and clip."
+    },
+    {
       "path": "psp/tests/test_effect_dash_history.py",
       "sha256": "e426c69e11b4a083b6810ee8489510cdde756cf00880e94d565c25b335192adb",
       "review": "Host regression driver for game effect geometry and trail sampling."
@@ -1581,6 +1596,11 @@
       "path": "psp/tests/test_enemy_audio_preload.py",
       "sha256": "72d00761ab648fbd2b1fd1cef3953f95b5c84b8af1dfde423bea9cd25a27f23c",
       "review": "Explicit JGR_TEST_ASSETS selection and CPU/ME host lifetime coverage using read-only prepared audio banks and runtime tables."
+    },
+    {
+      "path": "psp/tests/test_enemy_gas_reach.py",
+      "sha256": "d67e4ba9e94432abbc1d4b7c71b30dfbfd0ad9c3449afaf2a67a873a4ba3923f",
+      "review": "Tear gas contact: the early answers of the contact test against the test's own two questions, on made-up clouds, camera turns and bodies."
     },
     {
       "path": "psp/tests/test_enemy_prewarm.py",
@@ -2149,7 +2169,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "f6f03f149966381bf15c9cccdd0bb917e68c2804dbe980ab3f7cbbbbb202d951",
+      "sha256": "755d6010b6b366e84d50cb6f6b8d3bccc5c2a6da0dbf488a5e7477c6acba19fe",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2424,7 +2444,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "19f62fd61207d6e4f84a0ecaf7d28c0c5645312d6a1071e5f090ec7348a0d110",
+      "sha256": "16c1dc097c69e8ad0ae0f664f25f3d8ac6775bccadb5ac0673295b57f4047253",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

@@ -825,6 +825,12 @@
       ]
     },
     {
+      "path": "psp/src/cordon_reach.h",
+      "sha256": "271018edd56186066678e4b015e0d87da42952c49409b58da33a7055345b53bc",
+      "kind": "portable_implementation",
+      "review": "Police cordon markers at run time: how far the corners of the loaded marker model get from a member's place over the frames the manager plays, and the sphere a member's marker lies in, both computed from the loaded bank. No geometry, tables or other payload."
+    },
+    {
       "path": "psp/src/countdown_audio.h",
       "sha256": "3028fbc10659d06a66f632dfe1f29adf8b1f3819322f209f3c421368dcb83851",
       "kind": "portable_implementation",
@@ -1044,7 +1050,7 @@
     },
     {
       "path": "psp/src/enemy_gas.h",
-      "sha256": "03b98ef718b2669475677441357ce8115b912007d6ec609981acd8116b855458",
+      "sha256": "52e55fb7ae1352d39164ac1a036bca55fe39783ec23c0483334187e8dafaa67d",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1180,7 +1186,7 @@
     },
     {
       "path": "psp/src/enemycombat.h",
-      "sha256": "36c143be0d0e4f0e651cedf6c69615a6c391664ffc44dee9cac1603b3cbabbd2",
+      "sha256": "a8457ca59762d5a92df81c07f390e326e959e1c4dd21ff5b2d69eccc5f3a98b4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9554,7 +9560,7 @@
       "path": "psp/src/grind_body_ge.inc",
       "kind": "portable_implementation",
       "review": "Cached hardware skinning and half-rate cel shading for skater meshes with original normals.",
-      "sha256": "81e4d174de8271a44b418bc5d5e6725d6e2e18da950fa27605789b70929634a0"
+      "sha256": "33598b4e3e991a5f069cc8ec19f7c43477dacf9ee93547dfea03989f0667a029"
     },
     {
       "path": "psp/src/charanim_scope.h",

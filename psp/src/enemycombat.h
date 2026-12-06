@@ -41,6 +41,11 @@ typedef struct {
     EnemyGases gases;
     Tex2dSet taban_texture;int taban_attempted,taban_error;
     Chars gas_models;int gas_attempted,gas_error,gas_skin,gas_camera_yaw;
+    /* Where a cloud's contact spheres are from the cloud's place before the
+       camera's turn, by impact shape and clip frame: kept from the first
+       cloud that was tested whole at that frame. */
+    float gas_offsets[2][ENEMY_GAS_REACH_FRAMES][6][3];
+    unsigned char gas_offsets_known[2][ENEMY_GAS_REACH_FRAMES];
     Chars burning_models;int burning_attempted,burning_error;
     EnemyFire *fires;unsigned fire_serial,fire_tick,fire_created,fire_dropped;
     EnemyBurn burns[ENEMY_BURN_CAPACITY];unsigned burns_created,burns_dropped;

@@ -1,10 +1,18 @@
 /* PLAY lighting. Both palette copies have identical skinned
    positions and UVs. On opaque bodies, vertex alpha carries signed light
-   to the GE alpha test. A face crossing the boundary uses both copies. */
+   to the GE alpha test. A face crossing the boundary uses both copies:
+   the dark one whole, then the bright one over it where its alpha passes.
+   The same vertices give the same depth, and the depth test lets an equal
+   depth through, so the bright part lands exactly where two tested copies
+   would have put it, with one alpha byte a vertex to write instead of two.
+   A faded draw blends every pixel it writes, so there the dark copy
+   carries the light as well and each pixel is written once. */
 #if CHAR_GE_SKINNING
+enum { BODY_DARK_UNSET, BODY_DARK_WHOLE, BODY_DARK_TESTED };
 typedef struct {
     unsigned color[2], index_count, use_alpha_edge;
     unsigned submitted_frame;
+    unsigned dark_alpha; /* what the dark copy's alpha holds: BODY_DARK_* */
     float pulse_offset[3];
     unsigned char data[];
 } GrindBodyGeometry;
@@ -63,7 +71,7 @@ static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
     unsigned size=index_offset+(use_alpha_edge ? 4u:2u)*b->n_idx,page,pages;
     GrindBodyGeometry *g=packet_memory(size,&page,&pages,slot);
     if(!g){grind_body_failed_frame=render_frame_serial;return 0;}
-    g->submitted_frame=0;
+    g->submitted_frame=0;g->dark_alpha=BODY_DARK_UNSET;
     memset(g->pulse_offset,0,sizeof g->pulse_offset);
     g->use_alpha_edge=use_alpha_edge;
     float rgb[2][3];
@@ -95,7 +103,7 @@ static int grind_body_prepare(GePacket *slot, Chars *c, const JgcChar *ch,
 
 static void grind_body_sample(const GePacket *p,const JgcBatch *b,BodyLightStream lighting,
     const CharLight *light,float mats[][16],unsigned char *owners,const unsigned short *source,
-    unsigned short *out)
+    unsigned short *out,unsigned dark_alpha)
 {
     float local[8][4];
     for(unsigned j=0;j<p->count;j++) {
@@ -143,12 +151,16 @@ static void grind_body_sample(const GePacket *p,const JgcBatch *b,BodyLightStrea
     unsigned char *alpha=g->data+weights+offsetof(DrawVert,color)+3;
     unsigned palette_bytes=vertices*stride;
     unsigned changed=!p->light_frame;
+    /* The dark copy is written when it has to carry the light, and once
+       when it goes back to passing whole. */
+    unsigned tested=dark_alpha==BODY_DARK_TESTED,write_dark=tested || g->dark_alpha!=dark_alpha;
+    g->dark_alpha=dark_alpha;
     for(unsigned i=0;i<vertices;i++,alpha+=stride){
         float light_value=cpu_cel_values[i];
         int intensity=(int)(128.f+light_value*scale);
         if(intensity<1)intensity=1;
         if(intensity==128 && !(light_value>0.f))intensity=127;
-        alpha[0]=(unsigned char)(256-intensity);
+        if(write_dark)alpha[0]=(unsigned char)(tested ? 256-intensity:255);
         alpha[palette_bytes]=(unsigned char)intensity;
         unsigned previous=owners[i];
         owners[i]=(previous&~BODY_BRIGHT)|(intensity&BODY_BRIGHT);
@@ -165,8 +177,25 @@ static void grind_body_sample(const GePacket *p,const JgcBatch *b,BodyLightStrea
         g->index_count=(unsigned)(dst-out);
     }
 #ifdef __PSP__
-    if(changed)sceKernelDcacheWritebackRange(g,(unsigned char *)(out+g->index_count)-(unsigned char *)g);
-    else sceKernelDcacheWritebackRange(g->data,2*palette_bytes);
+    {
+        unsigned char *first=write_dark ? g->data:g->data+palette_bytes;
+        unsigned char *last=changed ? (unsigned char *)(out+g->index_count):g->data+2*palette_bytes;
+        sceKernelDcacheWritebackRange(first,(unsigned)(last-first));
+    }
+#endif
+}
+
+/* A fade's first draw between two samples: the held light goes into the dark
+   copy as well, each vertex the complement of its bright one, as a sample for
+   a faded draw writes them. No light is taken anew. */
+static void grind_body_fade_copy(GrindBodyGeometry *g,unsigned vertices,unsigned weights,unsigned stride)
+{
+    unsigned char *alpha=g->data+weights+offsetof(DrawVert,color)+3;
+    unsigned palette_bytes=vertices*stride;
+    for(unsigned i=0;i<vertices;i++,alpha+=stride)alpha[0]=(unsigned char)(256-alpha[palette_bytes]);
+    g->dark_alpha=BODY_DARK_TESTED;
+#ifdef __PSP__
+    sceKernelDcacheWritebackRange(g->data,palette_bytes);
 #endif
 }
 
@@ -236,9 +265,15 @@ static int grind_body_draw(Chars *c,const JgcChar *ch,const JgcBatch *b,float ma
     unsigned short *indices=(unsigned short *)(((uintptr_t)(owners+b->n_vert)+63)&~(uintptr_t)63);
     /* gfx_prepare_frame fenced the previous GE list. Within the current
        list the actor has its own packet and its sample is immutable. */
+    unsigned dark_alpha=fade_active ? BODY_DARK_TESTED:BODY_DARK_WHOLE;
     if(!p->light_frame || render_frame_serial-p->light_frame>=2) {
-        grind_body_sample(p,b,lighting,light,mats,owners,chars_batch_indices(c,b),indices);
+        grind_body_sample(p,b,lighting,light,mats,owners,chars_batch_indices(c,b),indices,dark_alpha);
         p->light_frame=render_frame_serial;
+    } else if(g->use_alpha_edge && dark_alpha==BODY_DARK_TESTED && g->dark_alpha!=BODY_DARK_TESTED) {
+        /* An opaque draw of this frame may still be read from the list:
+           leave the packet as that draw needs it. */
+        if(g->submitted_frame==render_frame_serial)return 0;
+        grind_body_fade_copy(g,b->n_vert,weights,stride);
     }
     if(palette->transformed){palette->valid=0;palette->transformed=0;}
     for(unsigned j=0;j<p->count;j++) {

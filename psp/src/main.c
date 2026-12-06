@@ -2389,6 +2389,8 @@ static void police_cb(void *ctx, int code, int a1, int a2, int a3, int a4)
 }
 /* FUN_8c0d84f0: while the pursuit is active every cordon segment draws its member effects (translate, rotate -z, y, -x, scale) with the
    effect-bank object 0x8c182fe8+0x94 (cordon.jgc) at the manager's frame */
+#include "cordon_reach.h"
+static float cordon_reach = INFINITY;   /* cordon_marker_reach of the loaded bank over the manager's 120 frames */
 static void police_draw_cordon(const Police *P, Chars *fx)
 {
     if (!P->route || !(P->flags & 2)) return;
@@ -2397,6 +2399,7 @@ static void police_draw_cordon(const Police *P, Chars *fx)
         const PolSeg *s = &R->sg[i];
         for (int j = 0; j < s->nmem; j++) {
             const PolMem *m = &R->mem[s->mem0 + j]; float xf[16], r[16];
+            if (!chars_sphere_visible(m->pos, cordon_member_radius(cordon_reach, m->scl))) continue;
             m_ident(xf); xf[3] = m->pos[0]; xf[7] = m->pos[1]; xf[11] = m->pos[2];
             float cz = cosf(-m->rot[2]), sz = sinf(-m->rot[2]); m_ident(r); r[0] = cz; r[1] = -sz; r[4] = sz; r[5] = cz; m_mul(xf, xf, r);
             float cy = cosf(m->rot[1]), sy = sinf(m->rot[1]); m_ident(r); r[0] = cy; r[2] = sy; r[8] = -sy; r[10] = cy; m_mul(xf, xf, r);
@@ -3548,6 +3551,7 @@ int main(int argc,char **argv)
     (void)camera_error;
     if (!cherr) chars.motion_sel = player_anim(0);   /* source steady idle (87) for the stage-1 character audit lineup */
     cordon_err = chars_load(&cordon, "cordon.jgc");
+    cordon_reach = cordon_err ? INFINITY : cordon_marker_reach(&cordon, 120);
     cans_err = chars_load(&cans, "cans.jgc");
     if(chars_load(&impactfx,"impactfx.jgc"))chars_free(&impactfx);
     skatefx_err = chars_load(&skatefx, "skatefx.jgc");

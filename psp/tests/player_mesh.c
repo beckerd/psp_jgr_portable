@@ -141,23 +141,56 @@ static void test_body_index_refresh(void)
     unsigned char *alpha=g->data+4+offsetof(DrawVert,color)+3;
     unsigned char *lit=alpha+vertices*stride;
 
-    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    /* An opaque draw: the dark copy passes whole, the bright copy carries the light. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_WHOLE);
     assert(g->index_count==3 && !memcmp(out,dark,sizeof dark));
-    assert(lit[0]==1 && alpha[0]==255);
+    assert(g->dark_alpha==BODY_DARK_WHOLE && lit[0]==1);
+    for(unsigned i=0;i<vertices;i++)assert(alpha[i*stride]==255);
     /* A negative value rounding to 128 and signed zero are dark. A missing normal stays lit. */
     assert(lit[2*stride]==127 && lit[3*stride]==127 && lit[4*stride]==255);
 
     packet.light_frame=1;
     mats[0][0]=.5f; /* Same three dark vertices, new intensities. */
-    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    alpha[stride]=7; /* The dark copy is not written a second time: a mark left in it stays. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_WHOLE);
     assert(g->index_count==3 && !memcmp(out,dark,sizeof dark));
-    assert(lit[0]==64 && alpha[0]==192);
+    assert(lit[0]==64 && alpha[0]==255 && alpha[stride]==7);
+
+    /* A faded draw blends every pixel it writes: both copies carry the light, each the other's complement. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_TESTED);
+    assert(g->dark_alpha==BODY_DARK_TESTED && lit[0]==64 && alpha[0]==192);
+    for(unsigned i=0;i<vertices;i++)assert(alpha[i*stride]==256-lit[i*stride]);
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_TESTED);
+    for(unsigned i=0;i<vertices;i++)assert(alpha[i*stride]==256-lit[i*stride]);
+    /* Opaque again: the dark copy is made whole once. */
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_WHOLE);
+    assert(g->dark_alpha==BODY_DARK_WHOLE && lit[0]==64);
+    for(unsigned i=0;i<vertices;i++)assert(alpha[i*stride]==255);
+    /* A fade that begins between two samples takes the held light over into the dark copy, and no new light. */
+    unsigned char held[5];for(unsigned i=0;i<vertices;i++)held[i]=lit[i*stride];
+    mats[0][0]=.25f;grind_body_fade_copy(g,vertices,4,stride);mats[0][0]=.5f;
+    assert(g->dark_alpha==BODY_DARK_TESTED && alpha[0]==192);
+    for(unsigned i=0;i<vertices;i++)assert(lit[i*stride]==held[i] && alpha[i*stride]==256-held[i]);
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_WHOLE);
+    for(unsigned i=0;i<vertices;i++)assert(alpha[i*stride]==255);
 
     mats[0][0]=-1.f; /* Same triangle count, different palette copy. */
-    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out);
+    grind_body_sample(&packet,&batch,stream,&light,mats,owners,dark,out,BODY_DARK_WHOLE);
     assert(g->index_count==3 && !memcmp(out,bright,sizeof bright));
     assert(lit[2*stride]==128 && lit[3*stride]==127 && lit[4*stride]==255);
     free(g);
+}
+/* What the dark copies of a skater's opaque pieces hold: a mask of BODY_DARK_* over its packets. */
+static unsigned body_dark_modes(const Chars *bank,const void *actor)
+{
+    unsigned modes=0;
+    for(unsigned i=0;i<512;i++) {
+        const GePacket *p=ge_packets+i;
+        if(p->bank!=bank || p->flags!=GE_PACKET_GRIND_BODY || p->light_actor!=actor || !p->count || !p->vertices)continue;
+        const GrindBodyGeometry *g=p->vertices;
+        if(g->use_alpha_edge)modes|=1u<<g->dark_alpha;
+    }
+    return modes;
 }
 
 static BodySample sample_body(Chars *bank,unsigned model,const void *owner,float yaw,float x)
@@ -172,6 +205,21 @@ static BodySample sample_body(Chars *bank,unsigned model,const void *owner,float
     return (BodySample){shade_digest,digest,bank->drawn_tris-before,cpu_skin_vertices-skin};
 }
 
+/* 1 when every vertex of the skater's opaque pieces has the dark alpha that is its bright one's complement. */
+static int body_dark_complements(const Chars *bank,const void *actor)
+{
+    for(unsigned i=0;i<512;i++) {
+        const GePacket *p=ge_packets+i;
+        if(p->bank!=bank || p->flags!=GE_PACKET_GRIND_BODY || p->light_actor!=actor || !p->count || !p->vertices)continue;
+        const GrindBodyGeometry *g=p->vertices;
+        if(!g->use_alpha_edge)continue;
+        unsigned weights=(p->count+3)&~3u,stride=weights+sizeof(DrawVert),vertices=p->batch->n_vert;
+        const unsigned char *alpha=g->data+weights+offsetof(DrawVert,color)+3;
+        for(unsigned k=0;k<vertices;k++)if(alpha[k*stride]!=256-alpha[(vertices+k)*stride])return 0;
+    }
+    return 1;
+}
+static unsigned dark_copy_models;
 static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
 {
     const CharLight light={{-.49f,-1.f,.41f},1.f,0.f,{0,0xd7c9e3}};
@@ -212,6 +260,33 @@ static void check_grind_cadence(Chars *bank,const char *lighting,unsigned model)
     chars_frame_end();chars_frame_begin();gu_used=0;
     chars_damage_flash(0.f);
     assert(sample_body(bank,model,actors,0.f,0.f).shade==samples[0][0].shade);
+    chars_frame_end();
+
+    /* An opaque piece's dark copy passes whole. A faded draw blends every pixel it writes and wants the light in
+       both copies: a fade that begins between two samples takes the held light over, an opaque draw goes on with
+       what the fade left, and the next sample of an opaque draw makes the dark copy whole again. A skater without
+       an opaque piece has no such copy. */
+    chars_frame_begin();gu_used=0;
+    BodySample opaque=sample_body(bank,model,actors,0.f,0.f);
+    unsigned edged=body_dark_modes(bank,actors);
+    assert(!opaque.cpu && (!edged || edged==1u<<BODY_DARK_WHOLE));
+    dark_copy_models+=edged!=0;
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    chars_fade_begin(.5f);BodySample faded=sample_body(bank,model,actors,2.9f,0.f);chars_fade_end();
+    assert(!faded.cpu && (faded.shade!=opaque.shade)==(edged!=0));
+    assert(!edged || (body_dark_modes(bank,actors)==1u<<BODY_DARK_TESTED && body_dark_complements(bank,actors)));
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    chars_fade_begin(.5f);BodySample sampled=sample_body(bank,model,actors,0.f,0.f);chars_fade_end();
+    assert(!sampled.cpu && sampled.shade==faded.shade && (!edged || body_dark_modes(bank,actors)==1u<<BODY_DARK_TESTED));
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    BodySample held=sample_body(bank,model,actors,2.9f,0.f);
+    assert(!held.cpu && held.shade==faded.shade && (!edged || body_dark_modes(bank,actors)==1u<<BODY_DARK_TESTED));
+    chars_frame_end();chars_frame_begin();gu_used=0;
+    BodySample whole=sample_body(bank,model,actors,0.f,0.f);
+    assert(!whole.cpu && whole.shade==opaque.shade && (!edged || body_dark_modes(bank,actors)==1u<<BODY_DARK_WHOLE));
+    /* A faded draw after an opaque one in the same frame cannot rewrite a packet the list still reads. */
+    chars_fade_begin(.5f);BodySample second=sample_body(bank,model,actors,0.f,0.f);chars_fade_end();
+    assert(!second.cpu==!edged && (!edged || body_dark_modes(bank,actors)==1u<<BODY_DARK_WHOLE));
     chars_frame_end();
 
     /* Removing the old sidecar ends the residency of its lighting samples. */
@@ -309,6 +384,7 @@ int main(int argc,char **argv)
         Chars spray;load(&spray,argv[i]);check_grind_cadence(&spray,argv[i+1],0);
         forget_packets(&spray);free(spray.base);
     }
+    assert(dark_copy_models);
     puts("Grind Square lighting checks passed for 16 skaters and their tagging meshes");
     forget_packets(&c);free(c.base);return 0;
 }
