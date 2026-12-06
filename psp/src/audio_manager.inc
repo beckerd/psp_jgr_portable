@@ -81,16 +81,30 @@ static void audio_channel_service(void)
         if(changed)audio_channel_registers(b);
     }
 }
+/* The channel is taken in request order. The voice may start later in the
+   same scene_lock hold (world_audio.inc batches): until then its slot has no
+   voice, so a reap passes it over and a displacement only marks it done. */
+static int audio_managed_osb_acquire(OsbVoice *v,unsigned bank,unsigned program,int *finished)
+{
+    int slot=audio_channel_acquire(v,bank,program);if(slot<0)return -1;
+    audio_backends[slot].finished=finished;
+    if(finished)*finished=0;
+    return slot;
+}
+static void audio_managed_osb_begin(int slot,OsbVoice *v,SmsbEnvelope *env,unsigned *level,unsigned *total,
+    const unsigned char *header,const OsbProgram *p)
+{
+    AudioChannelBackend *b=audio_backends+slot;
+    b->voice=v;b->level=level;b->total=total;
+    b->header=header;
+    audio_osb_start_header(v,env,level,total,header,p);
+    audio_channel_levels(v,127,0);
+}
 static int audio_managed_osb_header(OsbVoice *v,SmsbEnvelope *env,unsigned *level,unsigned *total,
     unsigned bank,unsigned program,const unsigned char *header,const OsbProgram *p,int *finished)
 {
-    int slot=audio_channel_acquire(v,bank,program);if(slot<0)return 0;
-    AudioChannelBackend *b=audio_backends+slot;
-    b->voice=v;b->finished=finished;b->level=level;b->total=total;
-    b->header=header;
-    if(finished)*finished=0;
-    audio_osb_start_header(v,env,level,total,header,p);
-    audio_channel_levels(v,127,0);return 1;
+    int slot=audio_managed_osb_acquire(v,bank,program,finished);if(slot<0)return 0;
+    audio_managed_osb_begin(slot,v,env,level,total,header,p);return 1;
 }
 static int audio_managed_osb(OsbVoice *v,SmsbEnvelope *env,unsigned *level,unsigned *total,
     unsigned bank,unsigned program,const unsigned char *image,const OsbProgram *p,int *finished)

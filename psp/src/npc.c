@@ -843,9 +843,11 @@ void npcs_view_begin(Npcs *s,const float view[16],int fov,float aspect)
         }
     }
 }
-void npcs_view_finish(void){pedestrian_ticks_end(0);pedestrian_finish();}
+/* The draw only reads people: a batch the ME has not finished stays with
+   it (pedestrian_join). The next update collects it before changing them. */
+void npcs_view_finish(void){pedestrian_ticks_end(0);pedestrian_join(1);}
 void npcs_view(Npcs *s,const float view[16],int fov,float aspect)
-{npcs_view_begin(s,view,fov,aspect);npcs_view_finish();}
+{npcs_view_begin(s,view,fov,aspect);pedestrian_ticks_end(0);pedestrian_finish();}
 
 static int g_tick;
 /* Event 0x21 selects a lineup by its authored list and the current pursuit segment. */
@@ -979,10 +981,15 @@ void npcs_update_begin(Npcs *s, const Collision *col, float dt, float px, float 
     npcs_tank_solids_sync(s,px,py,pz);
     /* Publish street inputs after audio ownership updates. The ME advances
        streets while this thread runs the independent encounter controllers. */
+    int sounds=0;
     for(int i=0;i<s->count;i++) {
         Ped *p=s->p+i;
-        if(p->list<1000 && p->sound && s->sound_event)s->sound_event(s->sound_context,p,p->active?NPC_SOUND_UPDATE:NPC_SOUND_DELETE);
+        if(p->list<1000 && p->sound && s->sound_event) {
+            pedestrian_sound_open(s,&sounds);
+            s->sound_event(s->sound_context,p,p->active?NPC_SOUND_UPDATE:NPC_SOUND_DELETE);
+        }
     }
+    if(sounds)s->sound_batch(s->sound_context,0);
     pedestrian_tick_collect(s,col,dt,px,pz,pspeed,(unsigned)g_tick);
     pedestrian_job.nticks=0;pedestrian_job.mode=0;pedestrian_job.collision=col;pedestrian_job.dt=dt;
     pedestrian_job.px=px;pedestrian_job.pz=pz;pedestrian_job.speed=pspeed;

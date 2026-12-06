@@ -989,7 +989,7 @@
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "961e99d30cec5b9661d052c13bb79d0254c2eee0af8bdefa9dbcd6452b1ec078",
+      "sha256": "62d8e883f75422a1e5e0f0c2c8495ba6209b65522b874a56690cd79c8e478c79",
       "review": "Runtime audio controls, serialized loading-thread ownership and playback statistics. Release builds track music frames and underruns."
     },
     {
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "3e3894c605d6ab09bd47f33b63a75c6569effcab1b47a3a08477b9ea2aef689c",
+      "sha256": "7cb2bb4ba7c5caae0ee88042e3870557e0239aca274ded8628e09f606a7155f9",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1369,7 +1369,7 @@
     },
     {
       "path": "psp/tests/pedestrian_render.c",
-      "sha256": "953baea393d8070bd4631097a22ff65545ac1cdd212e083df02773cc1a324642",
+      "sha256": "8eb86825cab3c6d822eb193acb4f01f67b4ce23f840c138fd9e3d0d9324cb6af",
       "review": "Host regression comparing pedestrian transforms, textures and graphics commands."
     },
     {
@@ -1828,6 +1828,11 @@
       "review": "Reproduces whole-game shadow calibration and runs actual-bank sanitizer checks, including unchanged police/bike/tank/statue/train and unrelated movie assets."
     },
     {
+      "path": "psp/tests/test_world_audio_batch.py",
+      "sha256": "3a1388f1d7ff58154b07ed62ed4ccc43e21e11ef5b8d58a0668d5dca10ac5f80",
+      "review": "World sound batch: bursts of crowd sound requests started one at a time and in one batch on the production audio sources and the prepared sound banks; tokens, handles, channels, sequencer, voices and mixed output must match."
+    },
+    {
       "path": "psp/tests/title_logo_render.c",
       "sha256": "318cff8552a80e0b4b9d081e40ff0699671431d3975a7aeec2ddb43f344575a4",
       "review": "Title drawing and coverage regression exercising locally prepared logo geometry."
@@ -2229,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "3b7293ce3ebfde36944312bb713824a18d916fd255869ac2a9bffa577edad9fb",
+      "sha256": "ea627b892622f78b204353a2735f969ab2825275c6b5ec27f70dc8fc3ef818bf",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2504,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "797bb132796e641672f1dc216994041d190051ed4d6c998edc642ee60861e8a0",
+      "sha256": "56cd1e872b2e02b8a65696206e7abe81619ac7624b0ac52bfabe4ab3801f1bc5",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3499,7 +3504,7 @@
     },
     {
       "path": "psp/tests/pedestrian_occlusion.c",
-      "sha256": "42dd85b7ae479e0820b800c3a753a98b4f84113ea7aa42c5be1cfc8175685442",
+      "sha256": "379401b863ba302bd5d3d3441cb4b0d4ee081ca335a0bea5895f8dcce4525b2a",
       "review": "Host regression or reference implementation for pedestrian occlusion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3941,6 +3946,11 @@
       "path": "psp/tests/visual_pipeline.c",
       "sha256": "d2dab158a849069fcd0197db31973cf9900b2dd1fdb4153d7fc43b74e7d4f2a3",
       "review": "Host regression or reference implementation for visual pipeline. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+    },
+    {
+      "path": "psp/tests/world_audio_batch.c",
+      "sha256": "7adcdb3b56d4cec0f26dad2330af5b7bf333174af693e55bdc91b84399734744",
+      "review": "World sound batch: bursts of crowd sound requests started one at a time and in one batch on the production audio sources and the prepared sound banks; tokens, handles, channels, sequencer, voices and mixed output must match."
     },
     {
       "path": "psp/tests/world_contacts.c",

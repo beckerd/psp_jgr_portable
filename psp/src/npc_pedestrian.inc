@@ -165,8 +165,14 @@ static void pedestrian_start(Npcs *s)
     pedestrian_owner=s;pedestrian_scan=0;pedestrian_view_requested=pedestrian_view_async=0;
     if(!pedestrian_batch())pedestrian_owner=NULL;
 }
+/* Opens the owner's sound bracket before the first event of a run. A
+   crowd's ambient clocks fire together; the bracket lets the mixer
+   set up only the voices still playing when the run ends. */
+static void pedestrian_sound_open(Npcs *s,int *open)
+{if(!*open && s->sound_batch){s->sound_batch(s->sound_context,1);*open=1;}}
 static void pedestrian_commit(Npcs *s,const PedestrianJob *j,int have_view)
 {
+    int sounds=0;
     for(unsigned i=0;i<j->count;i++) {
         const PedestrianResult *r=j->result+i;
         Ped *p=s->p+r->index;
@@ -179,6 +185,7 @@ static void pedestrian_commit(Npcs *s,const PedestrianJob *j,int have_view)
         p->cur=r->cur;p->dir=r->dir;p->seen=r->seen;p->knock_motion=r->knock_motion;
         p->ambient_clock=r->ambient_clock;p->ambient_reference=r->ambient_reference;
         if(s->sound_event) {
+            if(r->reaction || (r->ambient && !p->sound))pedestrian_sound_open(s,&sounds);
             if(r->reaction)s->sound_event(s->sound_context,p,NPC_SOUND_REACTION);
             /* The mixer may refuse a voice. Keep the ME's unowned
                clock/retry count until a request actually gets one.
@@ -194,8 +201,15 @@ static void pedestrian_commit(Npcs *s,const PedestrianJob *j,int have_view)
             p->audio_depth=r->audio_depth;p->visible=r->visible;p->opacity=r->opacity;p->near=r->near;
         }
     }
+    if(sounds)s->sound_batch(s->sound_context,0);
 }
-static void pedestrian_finish(void)
+/* A batch still running on the ME is never done again on the CPU (on the
+   PSP that cost up to 5 ms of the draw). The draw may hold it: the people
+   keep the previous tick on screen and the job runs on. Any other caller
+   changes its inputs next, so it waits for the ME and commits the same
+   results one frame later. Only a batch the ME never ran, or one a reset
+   fenced off, is replayed. */
+static void pedestrian_join(int hold)
 {
     if(pedestrian_tail_owner) {
         pedestrian_commit(pedestrian_tail_owner,&pedestrian_tail,pedestrian_view_requested);
@@ -204,19 +218,18 @@ static void pedestrian_finish(void)
     while(pedestrian_owner) {
         Npcs *s=pedestrian_owner;PedestrianJob *j=&pedestrian_job;
         int status=pedestrian_async ? pedestrian_me_poll():0;
+        if(status<0) {
+            /* Every result and descriptor still belongs to the ME. */
+            if(hold)return;
+            status=pedestrian_me_finish();
+        }
         int complete=status==1;
         if(!complete) {
-            if(status<0)pedestrian_me_cancel();
             j=&pedestrian_replay_job;j->next=j->ground_pending=j->subtick=0;
             while(!pedestrian_step(j)){}
             if(pedestrian_view_requested) {
                 pedestrian_replay_view.next=0;while(!pedestrian_view_step(&pedestrian_replay_view)){}
             }
-            /* Ground queries borrow dynamic collision surfaces. CPU replay
-               overlaps the cancellation acknowledgement; only then may live
-               pedestrians/collision change. This is a bounded-chunk fence,
-               not a wait for the complete late movement/view batch. */
-            if(status<0)pedestrian_me_finish();
         } else if(pedestrian_view_requested && !pedestrian_view_async) {
             pedestrian_view_job.next=0;while(!pedestrian_view_step(&pedestrian_view_job)){}
         }
@@ -227,6 +240,7 @@ static void pedestrian_finish(void)
     }
     pedestrian_view_requested=0;pedestrian_job.nticks=0;
 }
+static void pedestrian_finish(void){pedestrian_join(0);}
 static void pedestrian_begin_view(Npcs *s,const float view[16],NpcVisibility visibility)
 {
     if(pedestrian_owner==s && !pedestrian_job.mode && !pedestrian_view_requested) {

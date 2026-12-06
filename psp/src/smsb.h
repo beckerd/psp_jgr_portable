@@ -54,6 +54,7 @@ int smsb_bind_parts(Smsb *,const void *sequence,unsigned sequence_size,const Sms
 int smsb_bind_menu(Smsb *,const void *sequence,unsigned sequence_size,const void *patch,unsigned patch_size);
 int smsb_bind_world(Smsb *,const void *sequence,unsigned sequence_size,const void *patch,unsigned patch_size);
 int smsb_start(Smsb *,unsigned slot,unsigned program);
+int smsb_check(const Smsb *,unsigned slot,unsigned program); /* what smsb_start would return; changes nothing */
 void smsb_stop(Smsb *,unsigned slot);
 void smsb_release(Smsb *,unsigned slot); /* 29ed3c: retire the channel, not just note-off */
 void smsb_volume(Smsb *,unsigned slot,int volume);

@@ -1702,6 +1702,7 @@ static void level_npc_sound(void *ctx,Ped *p,int action)
     }
     else if(action==NPC_SOUND_UPDATE && p->sound)audio_world_position(p->sound,position);
 }
+static void level_npc_sound_batch(void *ctx,int begin){(void)ctx;audio_world_batch(begin);}
 /* Shibuya's 030934 and Grind Square's 0f5798 both stream 0x8a9 tasks.
    Grind Square shares its camera-driven service with the animated signs. */
 static void setobj_sector(Level *L)
@@ -6526,7 +6527,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                 if(r->table<0)rival_tick(&L,r);
                 }
             }
-            L.npcs.sound_event=level_npc_sound;L.npcs.sound_context=&L;
+            L.npcs.sound_event=level_npc_sound;L.npcs.sound_context=&L;L.npcs.sound_batch=level_npc_sound_batch;
             gfx_profile_logic(LOGIC_NPCS);
             L.npcs.police_attack = L.police.attack; /* advanced by the shared 30 Hz clock below */   /* pedestrians on their routes, squads, waves */
             gfx_profile_logic(LOGIC_MISSION);

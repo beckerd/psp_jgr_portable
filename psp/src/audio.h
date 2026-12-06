@@ -111,6 +111,11 @@ unsigned audio_world_sequence(int program,const float position[3]);
 unsigned audio_world_npc(int type,const float position[3]);
 void audio_world_stop(unsigned token);
 int audio_world_finished(unsigned token);
+/* Main thread: 1 opens, 0 closes a run of the calls above (sound, npc, stop,
+   finished, position) under one scene_lock hold; no other audio call inside.
+   Sample voices start when it closes, and only those still owning their
+   channel then, so a crowd's burst of cues costs one voice. */
+void audio_world_batch(int begin);
 void audio_world_position(unsigned token,const float position[3]);
 void audio_world_listener(const float position[3],int yaw,int (*atan_bam)(float,float));
 void audio_world_tick(void); /* one original 30 Hz manager update */

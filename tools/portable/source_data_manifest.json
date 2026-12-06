@@ -43,7 +43,7 @@
     },
     {
       "path": "psp/src/audio.h",
-      "sha256": "961e99d30cec5b9661d052c13bb79d0254c2eee0af8bdefa9dbcd6452b1ec078",
+      "sha256": "62d8e883f75422a1e5e0f0c2c8495ba6209b65522b874a56690cd79c8e478c79",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -115,7 +115,7 @@
     },
     {
       "path": "psp/src/audio_manager.inc",
-      "sha256": "f4a6fcc452abf68a865f0d5239759922e289998b008c776537b22faed542a9b0",
+      "sha256": "e9eed9d16e41bb7285a9d6d7a37113adb399866eab3564c8c48142930543af14",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3161,7 +3161,7 @@
     },
     {
       "path": "psp/src/npc.h",
-      "sha256": "f100b1918662330cc3f0399c4bbe69c8f1d645902d21e13332b8a36bc9e02f3f",
+      "sha256": "c6607dc85f0eb5d76cd9a4cdf2fe20ec4dce107c59952aeba0a5ba69793641c4",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -3555,7 +3555,7 @@
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "sha256": "9cc13d41d769974d2fb87027230c7732a478cc3b180d3be6cb1f44241653d2ff",
+      "sha256": "8f49c2d195e7c0c17e1026b6c933c565e3ba40fa9579989defdd003d410f98b0",
       "kind": "portable_implementation",
       "review": "Runtime data structures for pedestrian draw jobs."
     },
@@ -5682,13 +5682,13 @@
     },
     {
       "path": "psp/src/smsb.c",
-      "sha256": "f5bcaa36556a74098c288b4261dcdb2b50240e82181ea8673ab9c4930b7ec413",
+      "sha256": "1c37ba377d3022f3211f6678fb993ac6ad9ea7e5c0423d9f8c29a15c0c36787c",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/smsb.h",
-      "sha256": "10ed3af96117e063a227c2a5b5aede407d77b93321516219c3cbc61c8a1bbec2",
+      "sha256": "e9c4c0d4a8a7e2a5da00ef80ec1b6b5b29259606f28f0b627eed351c2f7ab49b",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9198,7 +9198,7 @@
     },
     {
       "path": "psp/src/world_audio.inc",
-      "sha256": "0462895def24b5182ea591d8fb5ce141f30e398bdf1eb2c9c4946e03b2a91a8a",
+      "sha256": "4e71bcc0baecb548b89dc059eb899aaf932e9e55a5f91f47b2afe743eff845b0",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -9954,13 +9954,13 @@
     },
     {
       "path": "psp/src/npc_me.h",
-      "sha256": "ab14cb50c6f3992cc59b057059875b71856cc89babb68be0c8b7ed57d61f7e8c",
+      "sha256": "90daa7a93cbab534337ace2d66200e5291bc7ea44531c7ff8f4c4b0e79ca7e38",
       "kind": "portable_implementation",
       "review": "PSP npc me implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },
     {
       "path": "psp/src/npc_pedestrian.inc",
-      "sha256": "fd96cc2757dc287ee6cc84002c30a0be4d62ed92c6a690a74d3836ab8b71eb1e",
+      "sha256": "c8c7a65c0750d592710ca8c4d8f33d989a76f75f07d64582a09b2924c02a7e9c",
       "kind": "portable_implementation",
       "review": "PSP npc pedestrian implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },
@@ -10002,7 +10002,7 @@
     },
     {
       "path": "psp/src/pedestrian_memory.h",
-      "sha256": "1a4d6780d5f1b57cc1fb1647e86791f5834313718819893b0931e663cafaaa69",
+      "sha256": "2d9c87ed4523388694eae731b1d0ca12611a7942ac319a21f17899339d44b322",
       "kind": "portable_implementation",
       "review": "PSP pedestrian memory implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },

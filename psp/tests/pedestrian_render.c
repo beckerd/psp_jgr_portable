@@ -7,7 +7,9 @@ static void sceKernelDcacheWritebackRange(const void *p,unsigned n){(void)p;(voi
 #include <assert.h>
 #include <stdio.h>
 typedef struct {int primitive,count,texture,cull,face,blend;unsigned sf,df,wrap,clut_blocks;unsigned short index[2048];DrawVert vertices[512];} RecordedDraw;
-static RecordedDraw expected[128];static unsigned calls,check_mode;
+/* Two draws a person for the largest crowd the batch test queues. */
+#define EXPECTED_DRAWS (2u*(PED_ME_MAX_ACTORS+9u))
+static RecordedDraw expected[EXPECTED_DRAWS];static unsigned calls,check_mode;
 static void check_commands(const PedMeEntry *e)
 {
     const PedNativePlan *p=(const void *)e->plan;
@@ -28,7 +30,7 @@ static void check_commands(const PedMeEntry *e)
         case 0xdf:assert(value==0xaa);break;
         case 0x12:assert(value==(unsigned)(p->index_bytes==1 ? (VFMT&~GU_INDEX_16BIT)|GU_INDEX_8BIT:VFMT));break;
         case 0x04: {
-            assert(draw<128);const RecordedDraw *r=expected+draw++;
+            assert(draw<EXPECTED_DRAWS);const RecordedDraw *r=expected+draw++;
             assert((value&65535)==(unsigned)r->count && (value>>16)==(unsigned)r->primitive);
             assert(texture==r->texture && cull==r->cull && blend==r->blend);
             if(texture)assert(wrap==r->wrap && clut_blocks==r->clut_blocks);
@@ -46,7 +48,7 @@ static void check_commands(const PedMeEntry *e)
 }
 static void sceGuDrawArray(int primitive,int format,int count,const void *indices,const void *vertices)
 {
-    assert(calls<128 && count<=2048 && indices);unsigned short idx[2048];unsigned n=0;
+    assert(calls<EXPECTED_DRAWS && count<=2048 && indices);unsigned short idx[2048];unsigned n=0;
     for(int i=0;i<count;i++)idx[i]=(format&GU_INDEX_8BIT) ? ((const unsigned char *)indices)[i]:((const unsigned short *)indices)[i];
     for(int i=0;i<count;i++)if(idx[i]>=n)n=idx[i]+1;assert(n<=512);
     RecordedDraw d={.primitive=primitive,.count=count,.texture=gu.enabled[GU_TEXTURE_2D],.cull=gu.enabled[GU_CULL_FACE],

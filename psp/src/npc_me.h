@@ -15,7 +15,9 @@ void npcs_ticks_end(void);
 void npcs_me_tick_profile(unsigned out[5]);
 /* Same-frame overlap only. Queue visibility after outstanding movement
    without a CPU join, letting both overlap display wait/city preparation.
-   Finish before consuming near/opacity or changing/freeing the actor array.
+   Finish before consuming near/opacity. A batch the ME has not finished
+   stays in flight: readers see the previous tick, and npcs_update_finish
+   must collect it before changing/freeing the actor array or collision.
    Ordinary npcs_view stays synchronous. */
 void npcs_view_begin(Npcs *,const float view[16],int fov,float aspect);
 void npcs_view_finish(void);

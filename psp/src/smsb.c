@@ -194,16 +194,27 @@ void smsb_service(Smsb *s)
         if(source_audio_ramp_tick(s->pan_ramp+slot))apply_pan(s,slot,source_audio_ramp_value(s->pan_ramp+slot));
     }
 }
-int smsb_start(Smsb *s,unsigned slot,unsigned program)
+/* smsb_start's checks: its result, and where the program's header lies. */
+static int smsb_program(const Smsb *s,unsigned slot,unsigned program,unsigned *at)
 {
     if(slot>=2 || !s->sequence)return -1;
     if(program>=32 || !(s->allowed_programs&(1u<<program)))return -1;
-    smsb_stop(s,slot);const unsigned char *b=s->sequence;unsigned count=rd32(b+12),size=s->sequence_size;
+    const unsigned char *b=s->sequence;unsigned count=rd32(b+12),size=s->sequence_size;
     if(count>128 || program>=count || !fits(16,count*4,size))return -2;
-    unsigned at=rd32(b+16+program*4),end=size-4;
-    if(!fits(at,12,size) || memcmp(b+at,"SMSD",4))return -3;
+    *at=rd32(b+16+program*4);
+    if(!fits(*at,12,size) || memcmp(b+*at,"SMSD",4))return -3;
+    if((rd32(b+*at+4)!=136 && !(s->patch_bank==0 && rd32(b+*at+4)==256)) || (rd32(b+*at+8)!=500 && !(s->patch_bank==1 && rd32(b+*at+8)==545)))return -4;
+    return 0;
+}
+int smsb_check(const Smsb *s,unsigned slot,unsigned program){unsigned at;return smsb_program(s,slot,program,&at);}
+int smsb_start(Smsb *s,unsigned slot,unsigned program)
+{
+    unsigned at=0;int error=smsb_program(s,slot,program,&at);
+    if(error==-1)return -1;
+    smsb_stop(s,slot); /* also before a failure on the bank's data */
+    if(error)return error;
+    const unsigned char *b=s->sequence;unsigned count=rd32(b+12),end=s->sequence_size-4;
     for(unsigned i=0;i<count;i++){unsigned p=rd32(b+16+i*4);if(p>at && p<end)end=p;}
-    if((rd32(b+at+4)!=136 && !(s->patch_bank==0 && rd32(b+at+4)==256)) || (rd32(b+at+8)!=500 && !(s->patch_bank==1 && rd32(b+at+8)==545)))return -4;
     s->streams[slot]=(SmsbStream){.pc=at+12,.limit=end,.base=rd32(b+at+4),.origin=at,
         .quantum=(rd32(b+at+4)*rd32(b+at+8))>>4,.volume=100,.active=1};
     for(unsigned c=0;c<16;c++)s->streams[slot].channels[c].volume=100;

@@ -12,8 +12,18 @@
 #include "generated/source_data/street_prop_audio.inc"
 #endif
 #define WORLD_AUDIO_HANDLES 100 /* task IDs 233..296 */
-typedef struct {unsigned token,age;int program,sequence,bank,channel,finished;float position[3];} WorldAudioHandle;
+/* pending: inside a batch, the channel is taken but the voice is not started. */
+typedef struct {unsigned token,age;int program,sequence,bank,channel,finished,pending,slot;float position[3];} WorldAudioHandle;
 static WorldAudioHandle world_audio[WORLD_AUDIO_HANDLES];
+/* A busy crowd holds about 70 owners at once. The low byte of a token finds
+   its handle, checked against the token; the bits mark taken handles, so a
+   new owner still takes the lowest free one. */
+static unsigned char world_index[256];
+static uint32_t world_used[(WORLD_AUDIO_HANDLES+31)/32];
+static int world_batch;
+/* What the batch's deferred requests would have marked for a running mix:
+   1 world_voice, 2 world_common_voice, 4 world_sequence. */
+static unsigned world_batch_touch;
 static unsigned world_audio_serial,world_starts,world_steals,world_errors;
 static unsigned char *world_bank;
 static OsbSample *world_parts;static unsigned world_part_count;
@@ -47,9 +57,29 @@ static uint64_t world_sample_mask(int stage)
 static WorldAudioHandle *world_find(unsigned token)
 {
     if(!token)return NULL;
+    unsigned k=world_index[token&255u];
+    if(k && world_audio[k-1].token==token)return world_audio+k-1;
     for(unsigned i=0;i<WORLD_AUDIO_HANDLES;i++)if(world_audio[i].token==token)return world_audio+i;
     return NULL;
 }
+static WorldAudioHandle *world_free_handle(void)
+{
+    for(unsigned w=0;w<sizeof world_used/sizeof *world_used;w++)if(~world_used[w]) {
+        unsigned i=w*32u+(unsigned)__builtin_ctz(~world_used[w]);
+        return i<WORLD_AUDIO_HANDLES ? world_audio+i:NULL;
+    }
+    return NULL;
+}
+static void world_claim(WorldAudioHandle *h,unsigned token)
+{
+    unsigned i=(unsigned)(h-world_audio);world_used[i>>5]|=1u<<(i&31);
+    h->token=token;world_index[token&255u]=(unsigned char)(i+1);
+}
+static void world_clear(WorldAudioHandle *h)
+{unsigned i=(unsigned)(h-world_audio);world_used[i>>5]&=~(1u<<(i&31));memset(h,0,sizeof *h);}
+/* Inside a batch the main thread already holds scene_lock. */
+static void world_lock(void){if(!world_batch)lock_scene();}
+static void world_unlock(void){if(!world_batch)unlock_scene();}
 static void world_levels(WorldAudioHandle *h)
 {
     if(!world_atan || h->finished || world_channels[h->channel]!=h->token)return;
@@ -61,18 +91,22 @@ static void world_levels(WorldAudioHandle *h)
     if(h->sequence){smsb_volume(&world_sequence,h->channel-1,levels.volume);smsb_pan(&world_sequence,h->channel-1,levels.pan);}
     else audio_channel_levels(world_osb_voice(h),levels.volume,levels.pan);
 }
-static void world_retire(WorldAudioHandle *h)
+/* successor: a new request takes the channel. A pending stream never
+   started, and every successor releases its transport before starting or
+   on its own retirement, so only a pending owner's successor may skip it. */
+static void world_retire_for(WorldAudioHandle *h,int successor)
 {
     if(world_channels[h->channel]==h->token){
         audio_channel_release(h->sequence?(const void *)h:(const void *)world_osb_voice(h));
-        if(h->sequence)smsb_release(&world_sequence,h->channel-1);
+        if(h->sequence){if(!h->pending || !successor)smsb_release(&world_sequence,h->channel-1);}
         else memset(world_osb_voice(h),0,sizeof world_voice);
         world_channels[h->channel]=0;
     }
-    h->finished=1;
+    h->finished=1;h->pending=0;
 }
+static void world_retire(WorldAudioHandle *h){world_retire_for(h,0);}
 void audio_world_stop(unsigned token)
-{lock_scene();WorldAudioHandle *h=world_find(token);if(h){world_retire(h);memset(h,0,sizeof *h);}unlock_scene();}
+{world_lock();WorldAudioHandle *h=world_find(token);if(h){world_retire(h);world_clear(h);}world_unlock();}
 void audio_free_world(void)
 {
     lock_scene();unsigned char *old=world_bank;
@@ -82,6 +116,7 @@ void audio_free_world(void)
     OsbSample *parts=world_parts;unsigned count=world_part_count;world_parts=NULL;world_part_count=0;
     world_bank=NULL;world_osb=NULL;world_osb_length=0;
     memset(world_audio,0,sizeof world_audio);memset(world_channels,0,sizeof world_channels);
+    memset(world_used,0,sizeof world_used);memset(world_index,0,sizeof world_index);
     memset(&world_voice,0,sizeof world_voice);memset(&world_sequence,0,sizeof world_sequence);
     world_suspended=world_stage=0;world_next_channel=0;world_atan=NULL;
     unlock_scene();free(old);free((void *)seq);free((void *)patch);
@@ -140,46 +175,101 @@ int audio_load_world(int stage)
     memset(b,0,sizeof b);error=0;
 done:for(unsigned i=0;i<3;i++)free(b[i]);osb_parts_free(parts,count);osb_parts_free(common,1);fclose(f);return error;
 }
+static int world_osb_program(int bank,int program,OsbProgram *p,const unsigned char **header)
+{
+    if(bank==4){*p=world_common->program;*header=world_common->header;return 0;}
+    if(world_parts){*p=world_parts[program].program;*header=world_parts[program].header;return 0;}
+    unsigned offset;int err=osb_program(world_osb,world_osb_length,program,p);
+    memcpy(&offset,world_osb+16+program*4,4);*header=world_osb+offset;return err;
+}
+/* The last owner of each channel gets the voice or stream the immediate path
+   would have left playing; owners retired inside the batch never start. */
+static void world_flush(void)
+{
+    for(unsigned c=0;c<sizeof world_channels/sizeof *world_channels;c++) {
+        WorldAudioHandle *h=world_find(world_channels[c]);
+        if(!h || !h->pending)continue;
+        h->pending=0;
+        if(h->finished)continue; /* displaced in the batch */
+        if(h->sequence) {
+            unsigned stream=(unsigned)h->channel-1;
+            audio_backends[h->slot].sequence=&world_sequence;audio_backends[h->slot].stream=stream;
+            smsb_release(&world_sequence,stream);
+            smsb_volume(&world_sequence,stream,127);smsb_pan(&world_sequence,stream,0);
+            smsb_start(&world_sequence,stream,(unsigned)h->program); /* smsb_check passed at the request */
+        } else {
+            OsbProgram p;const unsigned char *header;
+            if(world_osb_program(h->bank,h->program,&p,&header))continue; /* checked at the request */
+            int common=h->bank==4;
+            audio_managed_osb_begin(h->slot,world_osb_voice(h),common ? &world_common_envelope:&world_envelope,
+                common ? &world_common_level:&world_level,common ? &world_common_total:&world_total,header,&p);
+        }
+        world_levels(h);
+    }
+#if JGR_AUDIO_ME
+    if(world_batch_touch&1)audio_touch_voice(&world_voice);
+    if(world_batch_touch&2)audio_touch_voice(&world_common_voice);
+    if(world_batch_touch&4)audio_sequence_touch(&world_sequence);
+#endif
+    world_batch_touch=0;
+}
+void audio_world_batch(int begin)
+{
+    if(begin){if(!world_batch++)lock_scene();return;}
+    if(!world_batch || --world_batch)return;
+    world_flush();unlock_scene();
+}
 static unsigned world_request(int bank,int program,const float position[3])
 {
-    lock_scene();unsigned token=0;int sequence=bank==17,channel=bank==4 ? 3:0;
+    world_lock();unsigned token=0;int sequence=bank==17,channel=bank==4 ? 3:0;
     if((!world_bank && !world_parts) || world_suspended || !position)goto done;
     for(int j=0;j<3;j++)if(!isfinite(position[j]))goto done;
     if((sequence && ((unsigned)program>=17 || !(world_sequence.allowed_programs&(1u<<program)))) ||
        (bank==16 && ((unsigned)program>=world_part_count || !world_parts[program].program.samples)) ||
        (bank==4 && (program!=5 || !world_common || !world_common->program.samples))){world_errors++;goto done;}
-    unsigned i=0;while(i<WORLD_AUDIO_HANDLES && world_audio[i].token)i++;
-    if(i==WORLD_AUDIO_HANDLES || world_audio_serial==0x7fffffffu){world_errors++;goto done;}
-    WorldAudioHandle *h=world_audio+i;int physical=-1;
+    WorldAudioHandle *h=world_free_handle();int physical=-1;
+    if(!h || world_audio_serial==0x7fffffffu){world_errors++;goto done;}
     if(sequence){
         physical=audio_channel_acquire(h,17,program);if(physical<0)goto done;
         channel=physical-12; /* source SMSB5/6 -> this bank's two transports */
         if(channel<1 || channel>2){audio_channel_release(h);world_errors++;goto done;}
+        h->slot=physical;
     }
     WorldAudioHandle *old=world_find(world_channels[channel]);
-    if(old){world_retire(old);world_steals++;}
+    if(old){world_retire_for(old,1);world_steals++;}
     h->sequence=sequence;h->bank=bank;h->channel=channel;h->program=program;
-    h->token=++world_audio_serial;memcpy(h->position,position,12);world_channels[channel]=h->token;
+    world_claim(h,++world_audio_serial);memcpy(h->position,position,12);world_channels[channel]=h->token;
     if(sequence){
-        audio_backends[physical].sequence=&world_sequence;audio_backends[physical].stream=channel-1;
         audio_backends[physical].finished=&h->finished;
+        if(world_batch && !smsb_check(&world_sequence,(unsigned)channel-1,(unsigned)program)) {
+            /* As for samples below. Until world_flush the physical channel
+               names no stream, so a displacement leaves the stream as it is. */
+            h->pending=1;world_batch_touch|=4;world_starts++;token=h->token;goto done;
+        }
+        audio_backends[physical].sequence=&world_sequence;audio_backends[physical].stream=channel-1;
         /* A newly allocated physical handle has no previous release tails. */
         smsb_release(&world_sequence,channel-1);
         smsb_volume(&world_sequence,channel-1,127);smsb_pan(&world_sequence,channel-1,0);
-        if(smsb_start(&world_sequence,channel-1,program)){world_errors++;world_retire(h);memset(h,0,sizeof *h);goto done;}
+        if(smsb_start(&world_sequence,channel-1,program)){world_errors++;world_retire(h);world_clear(h);goto done;}
     } else {
-        OsbProgram p;const unsigned char *header;int err=0;
-        if(bank==4){p=world_common->program;header=world_common->header;}
-        else if(world_parts){p=world_parts[program].program;header=world_parts[program].header;}
-        else {unsigned offset;err=osb_program(world_osb,world_osb_length,program,&p);memcpy(&offset,world_osb+16+program*4,4);header=world_osb+offset;}
-        if(err){world_errors++;world_retire(h);memset(h,0,sizeof *h);goto done;}
+        OsbProgram p;const unsigned char *header;
+        if(world_osb_program(bank,program,&p,&header)){world_errors++;world_retire(h);world_clear(h);goto done;}
+        if(world_batch) {
+            /* Nothing mixes before the batch ends, and the next request on
+               this channel retires this one first. Take the channel now, as
+               the original order does; world_flush starts the voice if it
+               still owns the channel then. */
+            int slot=audio_managed_osb_acquire(world_osb_voice(h),(unsigned)bank,(unsigned)program,&h->finished);
+            if(slot<0){world_retire(h);world_clear(h);goto done;}
+            h->pending=1;h->slot=slot;world_batch_touch|=bank==4 ? 2:1;world_starts++;token=h->token;goto done;
+        }
         if(!audio_managed_osb_header(world_osb_voice(h),bank==4 ? &world_common_envelope:&world_envelope,
             bank==4 ? &world_common_level:&world_level,bank==4 ? &world_common_total:&world_total,bank,program,header,&p,&h->finished)){
-            world_retire(h);memset(h,0,sizeof *h);goto done;
+            world_retire(h);world_clear(h);goto done;
         }
     }
     world_levels(h);world_starts++;token=h->token;
-done:unlock_scene();
+done:world_unlock();
 #if JGR_RUNTIME_REPORTS
     if(world_audit && position)printf("WORLD_REQUEST bank=%d program=%d token=%u xyz=%.3f,%.3f,%.3f listener=%.3f,%.3f,%.3f\n",bank,program,token,position[0],position[1],position[2],world_listener[0],world_listener[1],world_listener[2]);
 #endif
@@ -194,13 +284,13 @@ unsigned audio_world_sequence(int program,const float position[3])
 unsigned audio_world_npc(int type,const float position[3])
 {return (unsigned)type<76 ? audio_world_sound(WORLD_NPC_REACTION[type],position):0;}
 int audio_world_finished(unsigned token)
-{lock_scene();WorldAudioHandle *h=world_find(token);int done=!h || h->finished;unlock_scene();return done;}
+{world_lock();WorldAudioHandle *h=world_find(token);int done=!h || h->finished;world_unlock();return done;}
 void audio_world_position(unsigned token,const float position[3])
 {
     if(!position)return;
     for(int j=0;j<3;j++)if(!isfinite(position[j]))return;
-    lock_scene();WorldAudioHandle *h=world_find(token);
-    if(h){memcpy(h->position,position,12);world_levels(h);}unlock_scene();
+    world_lock();WorldAudioHandle *h=world_find(token);
+    if(h){memcpy(h->position,position,12);world_levels(h);}world_unlock();
 }
 void audio_world_listener(const float position[3],int yaw,int (*atan_bam)(float,float))
 {

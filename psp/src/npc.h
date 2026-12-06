@@ -60,6 +60,9 @@ typedef struct { struct GangCombat *combat; Ped *p; int count; int rival_base; i
     struct TankSolids *tank_solids; /* the solids of the mission's tanks, parked and moving; none without tanks */
     float vehicle_cone_tan,vehicle_cone_inverse_cos; /* current source camera, before widescreen adaptation */
     void (*sound_event)(void *,Ped *,int);void *sound_context;
+    /* Optional: brackets a run of sound_event calls (1 opens, 0 closes).
+       Nothing else may be called inside it. */
+    void (*sound_batch)(void *,int);
     float audio_accumulator;
     NpcSquad *squads;int nsquads,on_graph;
     /* Current draw only, independent of gameplay visibility/audio state. */

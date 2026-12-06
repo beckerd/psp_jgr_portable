@@ -5,15 +5,22 @@ NpcAudioType NPC_AUDIO_TYPES[76];NpcAudioRoute NPC_AUDIO_ROUTES[25];
 static unsigned proxies,cones,dispatches;static int cancelled;
 static int view_testing;static int (*view_step)(void *);static void *view_job;
 static int (*chain_step)(void *);static void *chain_job;static unsigned view_joins;
+/* Set when the test runs a crowd job to its end: poll then reports it done. */
+static int view_done,chain_done;
 int pedestrian_me_begin(int (*step)(void *),void *job,size_t bytes)
-{(void)bytes;assert(!view_job);view_step=step;view_job=job;
+{(void)bytes;assert(!view_job);view_step=step;view_job=job;view_done=0;
  if(step==pedestrian_occlusion_step){dispatches++;if(cancelled){step(job);return 1;}while(!step(job)){} }
  else assert(view_testing);return 1;}
 int pedestrian_me_chain(int (*step)(void *),void *job,size_t bytes)
-{(void)bytes;assert(view_job && !chain_job);chain_step=step;chain_job=job;return 1;}
+{(void)bytes;assert(view_job && !chain_job);chain_step=step;chain_job=job;chain_done=0;return 1;}
 int pedestrian_me_finish(void){assert(view_job);view_joins++;while(!view_step(view_job)){}view_job=NULL;
  if(chain_job){while(!chain_step(chain_job)){}chain_job=NULL;}return 1;}
-int pedestrian_me_poll(void){if(view_job && view_step==pedestrian_occlusion_step && !cancelled){view_job=NULL;return 1;}return view_job ? -1:0;}
+int pedestrian_me_poll(void)
+{
+    if(view_job && view_step==pedestrian_occlusion_step && !cancelled){view_job=NULL;return 1;}
+    if(view_job && view_done && (!chain_job || chain_done)){view_job=chain_job=NULL;return 1;}
+    return view_job ? -1:0;
+}
 void pedestrian_me_cancel(void){}
 void chars_pose_join(void){}
 float player_fsca_sin(int angle){return sinf(angle*(6.283185307f/65536.f));}
@@ -59,7 +66,11 @@ int main(void)
     npcs_view_begin(&s,view,0x3555,480.f/272.f);
     assert(view_job && people[0].near); /* old fields retained while independent CPU work runs */
     npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
-    assert(!view_job && !people[0].near && !people[0].visible);
+    /* The ME is late: the draw is never given a CPU copy. It keeps the old
+       fields and the batch stays in flight until the update collects it. */
+    assert(view_job && people[0].near && people[0].visible);
+    unsigned waited=view_joins;npcs_update_finish();
+    assert(!view_job && view_joins==waited+1 && !people[0].near && !people[0].visible);
     /* Production update entry points retain street inputs across independent
        work, but commit before the next tick and before a street-list edit. */
     s.count=62;
@@ -84,7 +95,7 @@ int main(void)
     assert(view_job && chain_job && view_joins==before && people[0].z==3 && people[0].frame==0);
     /* Display wait / city preparation do not consume NPC fields. Even when
        both worker jobs complete during that interval, commit stays deferred. */
-    while(!view_step(view_job)){}while(!chain_step(chain_job)){}
+    while(!view_step(view_job)){}view_done=1;while(!chain_step(chain_job)){}chain_done=1;
     assert(people[0].z==3 && people[0].frame==0);
     npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
     assert(!view_job && !chain_job && people[0].z==2 && people[0].frame==1 && people[0].audio_depth==-2);
@@ -94,7 +105,9 @@ int main(void)
     npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);npcs_view_begin(&s,view,0x3555,480.f/272.f);
     float second[16];memcpy(second,view,sizeof second);second[11]=-100;
     npcs_view_begin(&s,second,0x3555,480.f/272.f); /* repeated view drains old ownership */
-    assert(view_job && !chain_job);npcs_view_finish();assert(people[0].audio_depth==100-people[0].z);
+    assert(view_job && !chain_job);npcs_view_finish();
+    assert(view_job && people[0].audio_depth!=100-people[0].z); /* still on the ME */
+    npcs_update_finish();assert(!view_job && people[0].audio_depth==100-people[0].z);
     /* Production bracketing includes appended encounter records and keeps
        their controllers current. A street outside the mask stays on CPU. */
     s.count=MAX_PED+13;
@@ -113,7 +126,16 @@ int main(void)
         npcs_ticks_end();assert(view_job && !chain_job && pedestrian_job.nticks==ticks && pedestrian_job.count==62);
         npcs_view_begin(&s,second,0x3555,480.f/272.f);
         assert(chain_job && view_joins==before && people[0].z==3);
-        npcs_view_finish();assert(!view_job && !chain_job && !pedestrian_tail_owner);
+        /* Two ticks: the ME finished during the draw. More: it is late, so the
+           draw keeps the old tick and the next update collects the same result. */
+        if(ticks==2){while(!view_step(view_job)){}view_done=1;while(!chain_step(chain_job)){}chain_done=1;}
+        npcs_view_finish();assert(!pedestrian_tail_owner);
+        if(ticks!=2) {
+            assert(view_job && chain_job && people[0].frame==0 && people[0].z==3);
+            assert(people[MAX_PED+12].frame==ticks); /* the CPU tail commits at once */
+            npcs_update_finish();
+        }
+        assert(!view_job && !chain_job);
         assert(people[0].frame==ticks && people[0].z==3.f-ticks && people[0].audio_depth==97.f+ticks);
         assert(people[MAX_PED].frame==ticks && people[MAX_PED+12].frame==ticks);
         /* Street list edits drain the collector before mutating live inputs. */
