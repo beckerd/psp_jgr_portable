@@ -168,7 +168,7 @@ class SurfaceDepth(unittest.TestCase):
             x, y, z = strip.T
             seam = ends[0, 0]
             self.assertLess(ends[4, 0], x.min())
-            self.assertAlmostEqual((seam-x.min())/np.ptp(x), 37/52, places=6)
+            self.assertAlmostEqual((seam-x.min())/np.ptp(x), 89/104, places=6)
             self.assertGreater(x.max(), seam)
             for side in (ends[:4], ends[4:]):
                 self.assertEqual(np.ptp(side[:, 0]), 0)

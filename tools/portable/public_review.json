@@ -55,7 +55,7 @@
     {
       "path": "decompile/tools/audit_wall_shadows.py",
       "bytes": 13330,
-      "sha256": "521d9d918071faee77c1518a42feb4fac9039dba2a5ce9fd366eeecdb7425928"
+      "sha256": "aba6886e022f64b8a34f06ac0e396700325f396719f1a5c680a626f444263bf4"
     },
     {
       "path": "decompile/tools/baked_asset_colors.py",
@@ -899,8 +899,8 @@
     },
     {
       "path": "decompile/tools/stage_render_assets.py",
-      "bytes": 26312,
-      "sha256": "9584955a22e246f71f5ff931b3d6015bfd0b29ab1fb1d9fdd12c62884018ca0a"
+      "bytes": 26980,
+      "sha256": "44301d8ebf6f999349ba4540c481bd15ec30ba8d05de710cd33e52bb6eb8cb8a"
     },
     {
       "path": "decompile/tools/stage_texture_residency.py",
@@ -2830,7 +2830,7 @@
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "2f3d639e094e75ca3b474355af9196305754d33cdf0107357dbee7911e1fc3d7"
+      "sha256": "9ed0d904816eed23e564106f12082ab0791a0c5e46f3747ec9a6163eb093b363"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -3484,8 +3484,8 @@
     },
     {
       "path": "psp/src/portable_stage.c",
-      "bytes": 60291,
-      "sha256": "762f9f0aaa0d96e6395e9db9264bfec93d3ea77c40cfeb66be986b5ddb9e4d64"
+      "bytes": 60786,
+      "sha256": "d6ad2c56114192a98a291bca0012e3bd62359c9351b50673954eb1978af24c0a"
     },
     {
       "path": "psp/src/portable_stage.h",
@@ -4090,7 +4090,7 @@
     {
       "path": "psp/src/shadow_wall_stage.c",
       "bytes": 16069,
-      "sha256": "b89c691f527ec0fc769c52bceda49530fba3999d0d9e83f9aaa9dca00855e7a5"
+      "sha256": "55bdfee0d5f24cd346757775bdb6b0602462aed7bfbc4461274fa900213751d2"
     },
     {
       "path": "psp/src/shadow_wall_stage.h",
@@ -5680,12 +5680,12 @@
     {
       "path": "psp/src/source_data_ptr_kogane_tunnel_materials.c",
       "bytes": 610,
-      "sha256": "cc26edfe6c3bf4ab8822ac35d4a5b4e5f61c129d8494529dd60e6fc11fd43831"
+      "sha256": "3d420e4da43868a968d989206c940b251bceae5ecb630a14cf947dee431baccf"
     },
     {
       "path": "psp/src/source_data_ptr_kogane_tunnel_materials.inc",
       "bytes": 523,
-      "sha256": "264bc4b4a12625153d2cfd5ca7a9c5dd486cab6cb9f1949ff9b66fcc31c9b35c"
+      "sha256": "ce45ab2da0ef10557a70c4200694ca224e29d2d752beb8bd5482e680b1e21292"
     },
     {
       "path": "psp/src/source_data_ptr_mission_cast.c",
@@ -6320,7 +6320,7 @@
     {
       "path": "psp/src/stage_city_sampler.inc",
       "bytes": 5705,
-      "sha256": "835962315b2960387052b5c91b1c8bbc7d375b00214cde406aaf3b530a180a2e"
+      "sha256": "8b262121ba2b2b08f510efd32804070c7578ccf55bbe4d27b78d867fa0e7f95f"
     },
     {
       "path": "psp/src/stage_clip_groups.inc",
@@ -6340,7 +6340,7 @@
     {
       "path": "psp/src/stage_depth_data.inc",
       "bytes": 16627,
-      "sha256": "d8e92595ff22b808d6a7e510b755eca06d68d97cadf00ef601e58787583dbcd1"
+      "sha256": "7e8d295914e905825334b477c2ad23ca9a988e070e39b2023344a5f34f6f637e"
     },
     {
       "path": "psp/src/stage_detached_offset_data.inc",
@@ -6450,7 +6450,7 @@
     {
       "path": "psp/src/stage_render.inc",
       "bytes": 32191,
-      "sha256": "c12f33f39d42cd6de4beced60b5cdf9f689294e58d1d0cc1e8a7b62fa95e9286"
+      "sha256": "2a91f7ce77a0e4064172d2a353b0cfc226d0f6c75fa3446490216a62488c64e3"
     },
     {
       "path": "psp/src/stage_replay.inc",
@@ -6475,7 +6475,7 @@
     {
       "path": "psp/src/stage_sign_offset_data.inc",
       "bytes": 40732,
-      "sha256": "2f5298bbd295ab71cf3a3f9e8c4abe6136d0267a5820faf2993fc3628e65004f"
+      "sha256": "b9401e457c27e727706a7e14551e08783af528f6ae3a588c17b673ba9a90962e"
     },
     {
       "path": "psp/src/stage_sign_offsets.h",
@@ -6494,13 +6494,13 @@
     },
     {
       "path": "psp/src/stage_texture_usage.inc",
-      "bytes": 10398,
-      "sha256": "7f5bddbeddcfab49dd44f7aa81a2a33a414922de9dda7f2966f4e8119bf2758d"
+      "bytes": 10604,
+      "sha256": "3e0d7a65f3b83e5e039650bbcdfc6d935bb2112a46ff8b545c18e56f0d677323"
     },
     {
       "path": "psp/src/stage_visibility.inc",
       "bytes": 46085,
-      "sha256": "c2f088b6a1ae5fb3a4a2e91ae86234cda288d5520b17620eb79b9f9bc3f3aeaa"
+      "sha256": "46a58da1c82eb84fa1736f75551d2247f05bf0ab2690ba565bd7b05c57d76789"
     },
     {
       "path": "psp/src/stage_water.inc",
@@ -7874,8 +7874,8 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "bytes": 356175,
-      "sha256": "bf769447ff7f6feeee3a8f94d9d765ee289071f89bbc8ec671c1663e7e7d1ebb"
+      "bytes": 356174,
+      "sha256": "ffb1f6e4605097305a514c145d8f4d132d94e78f304aa8d88bfe989504f2fe12"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -8085,7 +8085,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "70ef065f13486ee182837d8e3f537e919f46e28f4ddf8e885594a7a09d1b0958"
+      "sha256": "085d88a327dc2e020a7e3874791ee3ffda2be9c4613235ed128e71d9107c5c4d"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8450,7 +8450,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 586780,
-      "sha256": "d7a5672a27a60d2bffccc800c91ecb7a738f09edc31b6ea86ebace2046f1f38d"
+      "sha256": "20b7b1cbe36c8fc0004f6b32f1ccfc59fb74be67805ef7395f032e13c52c689d"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8884,8 +8884,8 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "bytes": 12430,
-      "sha256": "3b85e857f97f7d932094a9f7f3541229c485cd88bb90fb43d4e5106a30de9ada"
+      "bytes": 12732,
+      "sha256": "ef2272d66e0a64b1d4dcf400c054149ebb31e365db52ae11730c86c9d8ce42c6"
     },
     {
       "path": "tools/portable/test_stage_derived.py",
@@ -9690,7 +9690,7 @@
     {
       "path": "psp/src/stage_shadow_offset_data.inc",
       "bytes": 3863,
-      "sha256": "094c886531fc3442c266f81b29f57d0a9acb04d7a9932e8a5ca3cc1d0f507c23"
+      "sha256": "37cdf74faa3d4f5d1c597a4db250a535e91e331adc17d83207627649a3f94075"
     },
     {
       "path": "psp/src/stage_water_mesh.inc",
@@ -10324,8 +10324,8 @@
     },
     {
       "path": "psp/tests/test_surface_depth.py",
-      "bytes": 9984,
-      "sha256": "155242cc56040f3d9d034f4a5f0ae2a57366f25c486169e9367a1084e561b235"
+      "bytes": 9985,
+      "sha256": "dc0e133cc802e4b0933cbb78df80904b621ca17f82fcea53628a15af44386902"
     },
     {
       "path": "psp/tests/test_traffic_me.py",

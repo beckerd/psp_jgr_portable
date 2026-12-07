@@ -56,7 +56,7 @@ static void stage_sampler_prepare(Stage *s,unsigned stage,unsigned key)
 {
     /* JRS has verified the metadata. Prepared Grind banks retain the source
        material indices and append any alternate texture bindings. */
-    static const unsigned keys[]={0,0xcc6c6791u,0xf89fab33u,0xe9eefc31u,0,0x6f21f855u,0xb5fff677u};
+    static const unsigned keys[]={0,0xcc6c6791u,0xdbb68c9fu,0xe9eefc31u,0,0x6f21f855u,0xb5fff677u};
     stage_sampler_owner=NULL;
     if(stage>=sizeof keys/sizeof *keys || !keys[stage] ||
        (keys[stage]!=key && !(stage==6 && (key==0xe2db52f8u || key==0x68f02265u || key==0x1c52d959u || key==0xb2f38b65u || key==0xbcc41b89u))) ||

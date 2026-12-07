@@ -150,5 +150,5 @@ static const StageSignOffset stage2_shadow_offsets[]={
     {1259,3481,6,4,0,5},
 };
 static const StageSignSet stage_shadow_sets[]={
-    {0x40f8a9afu,148,stage2_shadow_offsets},
+    {0x1b6a0084u,148,stage2_shadow_offsets},
 };

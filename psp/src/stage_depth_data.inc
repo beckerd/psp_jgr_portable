@@ -21,7 +21,7 @@ static const unsigned char stage_decal_bits_1[]={
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
     0,0,0,0,0,0,0,0,0,0,0,
 };
-#define stage_decal_key_2 0x40f8a9afu
+#define stage_decal_key_2 0x1b6a0084u
 static const unsigned char stage_decal_bits_2[]={
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,

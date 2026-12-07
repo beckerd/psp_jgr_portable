@@ -60,6 +60,16 @@ def powerline_placement(stage,tag,pid):
  return tag=='F' and ((stage==2 and (23<=pid<=27 or pid==70)) or
                       (stage==3 and pid in (7,95)))
 
+def kogane_building_rotation(stage,tag,angles):
+ # 0394a8 -> 27a198 composes Rz * Ry * Rx. The two orders already
+ # agree for the single-axis and unrotated building placements.
+ return stage==2 and tag=='BLD' and sum(a!=0 for a in angles)>1
+
+def kogane_structure_placement(stage,tag,pid):
+ # 0393a4 applies the same full placement to each LOD of the corrugated
+ # buildings and steelwork. Some instances stretch along a single axis.
+ return stage==2 and tag=='IT' and pid in (95,96,99,100)
+
 class Source:
  def __init__(self, stage):
   self.exe=(DC/'extracted/1ST_READ.BIN').read_bytes()
@@ -96,8 +106,8 @@ def placement_for(stage,tag,pid,pos,ang,record):
  # See kogane_roof_assets.py for the lossless near/far geometry migration.
  roof=stage==2 and tag=='IT' and kogane_roof_placement(pid,record)
  # 0486e0..048706 applies the authored angles and scale to Benten's light strings.
- scaled=roof or powerline_placement(stage,tag,pid) or (stage==3 and tag=='DYN' and pid==1)
- audited=stage==1 or scaled or (stage==3 and tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))
+ scaled=roof or kogane_structure_placement(stage,tag,pid) or powerline_placement(stage,tag,pid) or (stage==3 and tag=='DYN' and pid==1)
+ audited=stage==1 or scaled or kogane_building_rotation(stage,tag,ang) or (stage==3 and tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))
  if audited:
   matrix=nl.placement_matrix(pos,ang)
  else:
@@ -119,7 +129,7 @@ def placement_light_transform(stage,tag,pid,pos,ang,record,matrix):
  # Geometry-only corrections intentionally retained the shipping vertex
  # colors. Fresh-disc generation must shade with that historical transform,
  # including both LODs, while positions follow the corrected source matrix.
- changed=powerline_placement(stage,tag,pid) or (stage==2 and tag=='IT' and kogane_roof_placement(pid,record)) or (stage==3 and ((tag=='DYN' and pid==1) or (tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))))
+ changed=kogane_building_rotation(stage,tag,ang) or kogane_structure_placement(stage,tag,pid) or powerline_placement(stage,tag,pid) or (stage==2 and tag=='IT' and kogane_roof_placement(pid,record)) or (stage==3 and ((tag=='DYN' and pid==1) or (tag=='IT' and pid in (7,8,9,22,23,24,25,30,49,59,72,73,74,86))))
  if not changed:return None
  rx,ry,rz=[a*nl.A2R for a in ang]
  old=nl.mmul(nl.mtrans(*pos),nl.mmul(nl.mrotx(rx),nl.mmul(nl.mroty(ry),nl.mrotz(rz))))

@@ -90,7 +90,7 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
   if not source:self.skipTest('Set JGR_TEST_GDI to the supported original disc')
   # Authored face output before the rigid prop layer; whole-game source
   # triangle/UV/winding parity is checked by city_mesh_audit.py.
-  expected={'stage1.jgs': (6289952, '906ce1af5cf1d4c2e207e56069e7ca299e0138272b29bacaa98aeab505d9f92c'), 'stage1.jrs': (32208, '167c276f2a421c02bee807eb846c8dc49d280117336fa485fbfa26c4cc7182e9'), 'stage2.jgs': (5798320, 'a628d002e9eed02fa647b830e3b8ba98d866ff84ec4b730aa909b439fe084f2e'), 'stage2.jrs': (40448, '1a96acc1d296c7f146ffc7efd0aa652d1428298585c1bfc4eeb1f4db58489924'), 'stage3.jgs': (5914016, '080c94c7ea3009e422a641b3c9308ca146c98f4a8fb6c54150d7a32c77bf46ea'), 'stage3.jrs': (39904, '2dec54f17c4dc0a86c2b066a0f832acfef4e1cf57c95af1bfb39c1aa5f28991e'), 'stage5.jgs': (3438816, 'b3fe3a3029357d7feadc86743726433a72bb29d54ca071bc87267dd774872608'), 'stage5.jrs': (17072, '14ea60917b0943dce6c82f458dd8c9add3304a5d6226f8160508499af4f2d2e7'), 'stage6.jgs': (2698832, '424ff304d413966c7fa7d683ccf4099904bbdf7bb278e978045c204f95db72a7'), 'stage6.jrs': (14960, '599be4e1e658e0e8b809b5444d729f7b0a1bc5c39a77a83ce14ef87b693eb3fd')}
+  expected={'stage1.jgs': (6289952, '906ce1af5cf1d4c2e207e56069e7ca299e0138272b29bacaa98aeab505d9f92c'), 'stage1.jrs': (32208, '167c276f2a421c02bee807eb846c8dc49d280117336fa485fbfa26c4cc7182e9'), 'stage2.jgs': (5798320, 'd157e7ed11de312488e65cb7aa9ffb3f8cb089efabbd12ad556d6c1d102df863'), 'stage2.jrs': (40448, 'cc3b0ea540e6fcf99990b3d51f466f61a26d9d577b0278370e1d48195d3200a4'), 'stage3.jgs': (5914016, '080c94c7ea3009e422a641b3c9308ca146c98f4a8fb6c54150d7a32c77bf46ea'), 'stage3.jrs': (39904, '2dec54f17c4dc0a86c2b066a0f832acfef4e1cf57c95af1bfb39c1aa5f28991e'), 'stage5.jgs': (3438816, 'b3fe3a3029357d7feadc86743726433a72bb29d54ca071bc87267dd774872608'), 'stage5.jrs': (17072, '14ea60917b0943dce6c82f458dd8c9add3304a5d6226f8160508499af4f2d2e7'), 'stage6.jgs': (2698832, '424ff304d413966c7fa7d683ccf4099904bbdf7bb278e978045c204f95db72a7'), 'stage6.jrs': (14960, '599be4e1e658e0e8b809b5444d729f7b0a1bc5c39a77a83ce14ef87b693eb3fd')}
   for stage in (1,2,3,5,6):
    with self.subTest(stage=stage):
     geometry=self.work/f'stage{stage}.jgs';ownership=geometry.with_suffix('.jrs')
@@ -103,6 +103,11 @@ int tunnel(const char *gdi,const char *cache,const char *geometry,const char *ou
   self.check_original_placements(((2,'F',{23,24,25,26,27,70},95),(3,'F',{7,95},29)))
  def test_original_benten_light_strings(self):
   self.check_original_placements(((3,'DYN',{1},35),))
+ def test_original_kogane_wall_panels(self):
+  # Three of these thirteen placements combine rotations on multiple axes.
+  self.check_original_placements(((2,'BLD',{236,238,239},13),))
+ def test_original_kogane_warehouses_and_steel(self):
+  self.check_original_placements(((2,'IT',{95,96,99,100},38),))
  def check_original_placements(self,cases):
   """Apply the original placement operations independently to disc vertices."""
   source=os.environ.get('JGR_TEST_GDI')

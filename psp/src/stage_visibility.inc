@@ -88,7 +88,7 @@ static unsigned stage_window_batch(const Stage *s,const JgsBatch *b)
    views in which the original selection omits that neighbor. */
 enum {WAREHOUSE_NEAR=231, WAREHOUSE_FAR=1266, WAREHOUSE_NEAR_END=1207, WAREHOUSE_FAR_END=3508,
       ROOF_NEAR_BATCH=1209, ROOF_FAR_BATCH=3513};
-#define WAREHOUSE_OVERLAP_BANK 0x40f8a9afu
+#define WAREHOUSE_OVERLAP_BANK 0x1b6a0084u
 /* Original vertex colours and strips that ignore the sector light.
    The disc lighting test checks every vertex against black and white
    source lights. Only use this mask after verifying the complete JGS. */
@@ -119,7 +119,7 @@ static const unsigned char stage_kogane_unlit[]={
 static int stage_has_kogane_light(const Stage *s)
 {
     return visibility_owner==s->base && stage_decal_bits==stage_decal_bits_2 &&
-           stage_decal_key_2==0x40f8a9afu && sizeof stage_kogane_unlit==(s->h->n_batch+7)/8;
+           stage_decal_key_2==0x1b6a0084u && sizeof stage_kogane_unlit==(s->h->n_batch+7)/8;
 }
 static int stage_kogane_batch_lit(unsigned index)
 {

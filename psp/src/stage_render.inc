@@ -128,7 +128,7 @@ unsigned stage_render_near_objects(const Stage *s)
 void stage_kogane_window_openings(Stage *s,int needed)
 {
     if(source_render.owner!=s || !source_render.h || source_render.h->stage!=2 ||
-       source_render.h->key!=0xf89fab33u || source_render.h->records<102 ||
+       source_render.h->key!=0xdbb68c9fu || source_render.h->records<102 ||
        source_render.window_openings==!!needed)return;
     /* Records 101 and 102 are the exterior and interior of the same
        factory. The far exterior fills all six openings with one opaque
