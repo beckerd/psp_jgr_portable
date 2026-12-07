@@ -12,9 +12,7 @@ the preparation tools process it locally.
 This project is not affiliated with or endorsed by SEGA or Sony Interactive
 Entertainment.
 
-This was created using GPT6 Astra & Claude Fable 5.2. 
-If you do not want code written by AI on your PSP, this is not a project for you.
-
+This project includes AI-assisted code.
 
 ## Download
 
