@@ -1114,7 +1114,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "398fcf18dcd4f41bfa6d6bb6a966a11540a9caf16259c88992a74c6f9a9e2c15",
+      "sha256": "9c687aef9a63807062a812ec4e7f0aae498c1cda7f80681be1788db1ba85fd5d",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
     {
@@ -1539,7 +1539,7 @@
     },
     {
       "path": "psp/tests/stage_screen_cached.c",
-      "sha256": "5f6afe83edddcc9f414f550dcae6b3f30bb4f7c91c3831b16e53522aeef39f3a",
+      "sha256": "1fea3a4a4daaf872b9ac8430f9d9c51c350e22dc7fd6b92f96f4e387fbb3c901",
       "review": "Host regression checking city rendering using cached graphics commands."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "f28d450b679da6d264dfc3f781d800ad7632886633005b91851191270894f689",
+      "sha256": "defd3599d1964204eb59d910e9f9f115cb3aef5ec5c207d211c4a3712d02d664",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "a0b4331aaa2a90c0f47050256ee91983e33ec3fb125ebe6169f44212f96f2e31",
+      "sha256": "c7ff2934018a523a2039e3c9a8c9d47c14eed06de5cd06fa6be5762846ac36e1",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2710,7 +2710,7 @@
     {
       "path": "tools/portable/test_grind_lighting.py",
       "review": "Checks fixed city lighting for Grind Square and Kogane against source-table constraints and the original disc.",
-      "sha256": "ffff6d38028887d9d10d0d3140e4555c56cfe18c684dbec6de0b6034b88c1fc8"
+      "sha256": "496fa2114ea354ecd7033d70a8d30fd93d85bc375dead5d5c025d01f6adc1967"
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",

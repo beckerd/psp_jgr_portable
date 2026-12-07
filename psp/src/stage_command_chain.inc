@@ -51,8 +51,8 @@ static int stage_chain_build(Stage *s,StageChainCache *cache)
     for(unsigned at=0;at<cache->count;) {
         unsigned first=at;
         while(at<cache->count && at-first<32 && stage_chain_eligible(s,cache->snapshot+at)){
-            if(city_light_active && at!=first && stage_kogane_batch_lit(cache->snapshot[at].index)!=
-                                                  stage_kogane_batch_lit(cache->snapshot[first].index))break;
+            if(city_light_active && at!=first && stage_kogane_diffuse(s,cache->snapshot[at].index)!=
+                                                  stage_kogane_diffuse(s,cache->snapshot[first].index))break;
             at++;
         }
         unsigned count=at-first;

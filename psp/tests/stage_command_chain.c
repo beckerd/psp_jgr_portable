@@ -67,20 +67,25 @@ static void check_kogane_batch_light(Stage *s)
         StageDrawEntry entry={i,0,STAGE_DRAW_OBJECT};
         if(stage_chain_eligible(s,&entry)){
             int lit=stage_kogane_batch_lit(i);
+            if(lit && stage_kogane_diffuse(s,i)!=0xffffff)continue;
             ids[lit]=i;found[lit]=1;
         }
     }
     assert(found[0] && found[1]);
     StageChainCache *cache=&city_chain_cache;
-    cache->count=6;
-    for(unsigned i=0;i<6;i++)cache->snapshot[i]=(StageDrawEntry){ids[i/3],0,STAGE_DRAW_OBJECT};
-    assert(stage_chain_build(s,cache) && cache->runs==2);
-    assert(cache->run[0].count==3 && cache->run[1].first==3 && cache->run[1].count==3);
-    for(unsigned i=0;i<6;i++){
-        int lit=stage_kogane_batch_lit(cache->snapshot[i].index);
-        stage_batch_light(s,s->batch+cache->snapshot[i].index);
-        assert(gu.enabled[GU_LIGHTING]==lit);
+    const unsigned rail=784,sequence[]={ids[0],ids[1],rail,ids[1]};
+    assert(stage_kogane_diffuse(s,rail)==0xab7000);
+    cache->count=12;
+    for(unsigned i=0;i<cache->count;i++)cache->snapshot[i]=(StageDrawEntry){sequence[i/3],0,STAGE_DRAW_OBJECT};
+    assert(stage_chain_build(s,cache) && cache->runs==4);
+    for(unsigned i=0;i<cache->runs;i++){
+        assert(cache->run[i].first==i*3 && cache->run[i].count==3);
+        stage_batch_light(s,s->batch+sequence[i]);
+        assert(gu.enabled[GU_LIGHTING]==stage_kogane_batch_lit(sequence[i]));
+        assert(city_batch_emission==(sequence[i]==rail ? 0x201500u:0x303030u));
     }
+    stage_end_city_light();stage_city_light(0x808080,0x181814);stage_begin_city_light(s);
+    stage_batch_light(s,s->batch+rail);assert(city_batch_emission==0x100b00u);
     /* A replay may end with a different enable state than the CPU last
        submitted. The outgoing scope must explicitly disable GE lighting. */
     stage_batch_light(s,s->batch+ids[0]);sceGuEnable(GU_LIGHTING);

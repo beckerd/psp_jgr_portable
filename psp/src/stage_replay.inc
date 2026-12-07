@@ -11,7 +11,7 @@ void stage_replay_mode(int enabled)
 #ifdef __PSP__
 #include "ge_retained_list.h"
 typedef struct {
-    const Stage *owner;unsigned generation,flags,water,valid;
+    const Stage *owner;unsigned generation,flags,water,lift,valid;
     unsigned *list;unsigned bytes,entries,tested,clipped;
     unsigned objects,triangles,batches,binds,fast,vertices,calls,cached,materials,joined;
     unsigned texture_hits,texture_misses,palette_loads,palette_bytes;
@@ -56,7 +56,7 @@ static StageReplayCapture stage_replay_begin(Stage *s,int bypass)
     capture.flags=stage_replay_flags();capture.water=water_surface.owner==s ? water_surface.frame:0;
     StageReplay *r=&city_replay;
     if(r->valid && r->owner==s && r->generation==prepare_generation &&
-       r->flags==capture.flags && r->water==capture.water) {
+       r->flags==capture.flags && r->water==capture.water && r->lift==city_light_lift) {
         /* One SDK publication supplies the DIRECT-list id even when the
            preceding sky used only deferred submissions. End releases it. */
         ge_submit_city_chain(r->list,32);city_replay_live=1;capture.hit=1;city_replay_work[1]++;
@@ -93,6 +93,7 @@ static void stage_replay_end(Stage *s,const StageReplayCapture *capture)
     if(!used){city_replay_work[3]++;return;}
     sceKernelDcacheWritebackRange(city_chain_cache.words,(used+offset*4+63u)&~63u);
     r->owner=s;r->generation=prepare_generation;r->flags=capture->flags;r->water=capture->water;
+    r->lift=city_light_lift; /* Per-paint emission commands embed this sector's lift. */
     r->list=output;r->bytes=used;r->entries=stage_prepared.draw_count[0]+stage_prepared.draw_count[1];
     r->tested=profile.tested_triangles-capture->before.tested_triangles;
     r->clipped=profile.clipped_triangles-capture->before.clipped_triangles;

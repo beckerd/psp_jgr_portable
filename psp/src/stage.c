@@ -60,7 +60,8 @@ static void stage_replay_forget(void);
 static unsigned prepare_generation;
 void stage_set_fragment_batching(int enabled){fragment_batching=enabled;}
 static unsigned city_light_scale=0xffffffu,city_light_lift;
-static int city_light_active,city_batch_lit;
+static int city_light_active,city_batch_diffuse;
+static unsigned city_batch_emission;
 void stage_city_light(unsigned scale,unsigned lift){city_light_scale=scale&0xffffffu;city_light_lift=lift&0xffffffu;}
 void stage_clip_reject_mode(int enabled){clip_reject_enabled=!!enabled;}
 void stage_visible_list_mode(int enabled)
@@ -1845,13 +1846,13 @@ static void stage_begin_city_light(const Stage *s)
 {
     city_light_active=(city_light_scale!=0xffffffu || city_light_lift) && stage_has_kogane_light(s);
     if(!city_light_active)return;
-    /* Ambient material tracks the vertex colour and alpha. Keep the
-       interpolating scale and emission outside any retained city list. */
+    /* Ambient material tracks the vertex colour and alpha. Each new or
+       replayed list starts with the usual white diffuse texture material. */
 #ifdef __PSP__
     sceGuDisable(GU_LIGHT0);sceGuColorMaterial(GU_AMBIENT);
     sceGuModelColor(city_light_lift,0xffffffffu,0,0);sceGuAmbient(0xff000000u|city_light_scale);
 #endif
-    sceGuEnable(GU_LIGHTING);city_batch_lit=1;
+    sceGuEnable(GU_LIGHTING);city_batch_diffuse=0xffffff;city_batch_emission=city_light_lift;
 }
 static void stage_end_city_light(void)
 {
@@ -1864,11 +1865,27 @@ static void stage_end_city_light(void)
 static void stage_batch_light(const Stage *s,const JgsBatch *b)
 {
     if(!city_light_active)return;
-    int lit=stage_kogane_batch_lit((unsigned)(b-s->batch));
-    if(lit!=city_batch_lit){
-        if(lit)sceGuEnable(GU_LIGHTING);else sceGuDisable(GU_LIGHTING);
-        city_batch_lit=lit;
+    int diffuse=stage_kogane_diffuse(s,(unsigned)(b-s->batch));
+    if(diffuse==city_batch_diffuse)return;
+    if(diffuse<0)sceGuDisable(GU_LIGHTING);
+    else {
+        if(city_batch_diffuse<0)sceGuEnable(GU_LIGHTING);
+        unsigned emission=city_light_lift;
+        if(emission && diffuse!=0xffffff){
+            emission=0;
+            for(unsigned shift=0;shift<24;shift+=8){
+                unsigned channel=((unsigned)diffuse>>shift)&255u,lift=(city_light_lift>>shift)&255u;
+                emission|=((channel*lift+127u)/255u)<<shift;
+            }
+        }
+        if(emission!=city_batch_emission){
+#ifdef __PSP__
+            sceGuSendCommandi(0x54,emission); /* GE material emission RGB */
+#endif
+            city_batch_emission=emission;
+        }
     }
+    city_batch_diffuse=diffuse;
 }
 static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode,int *tex,int *two,const float planes[6][4])
 {

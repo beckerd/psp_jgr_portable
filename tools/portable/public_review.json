@@ -6284,8 +6284,8 @@
     },
     {
       "path": "psp/src/stage.c",
-      "bytes": 149949,
-      "sha256": "398fcf18dcd4f41bfa6d6bb6a966a11540a9caf16259c88992a74c6f9a9e2c15"
+      "bytes": 150649,
+      "sha256": "9c687aef9a63807062a812ec4e7f0aae498c1cda7f80681be1788db1ba85fd5d"
     },
     {
       "path": "psp/src/stage.h",
@@ -6335,7 +6335,7 @@
     {
       "path": "psp/src/stage_command_chain.inc",
       "bytes": 8896,
-      "sha256": "89e958eff7afe298b9d6f0a6df8b5443916f877ba9f9aabd898358c978e3be78"
+      "sha256": "81de64d59ac93e2c2e7b5d6b823d6b326e84218fe91e74deec16fa7a993df875"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
@@ -6454,8 +6454,8 @@
     },
     {
       "path": "psp/src/stage_replay.inc",
-      "bytes": 6915,
-      "sha256": "769d4ddc83ee7a27d0fbc15683d642397890f3cfd425556c2e40099e99332475"
+      "bytes": 7037,
+      "sha256": "bc9988c722c121a1e3f155e649474f0b70ccd96636cb7d7ad441f754ef9852bc"
     },
     {
       "path": "psp/src/stage_screen_groups.inc",
@@ -6499,8 +6499,8 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "bytes": 44868,
-      "sha256": "ecb18491a32b0501e21c7937d76587be477ec2d17b9932fa35a7db3fb81c7b4d"
+      "bytes": 46085,
+      "sha256": "c2f088b6a1ae5fb3a4a2e91ae86234cda288d5520b17620eb79b9f9bc3f3aeaa"
     },
     {
       "path": "psp/src/stage_water.inc",
@@ -7299,8 +7299,8 @@
     },
     {
       "path": "psp/tests/stage_command_chain.c",
-      "bytes": 10941,
-      "sha256": "1d083f706263ac5e907030d446c35e7183a2a48f44b300798ce41a39a56a5994"
+      "bytes": 11338,
+      "sha256": "2404e3d0ea954b0d3b2e482d043515ef54ad48055a6d9129b08cdf298f7bc197"
     },
     {
       "path": "psp/tests/stage_distance.c",
@@ -7359,8 +7359,8 @@
     },
     {
       "path": "psp/tests/stage_screen_cached.c",
-      "bytes": 3721,
-      "sha256": "5f6afe83edddcc9f414f550dcae6b3f30bb4f7c91c3831b16e53522aeef39f3a"
+      "bytes": 3804,
+      "sha256": "1fea3a4a4daaf872b9ac8430f9d9c51c350e22dc7fd6b92f96f4e387fbb3c901"
     },
     {
       "path": "psp/tests/stage_shelter_uv.c",
@@ -8450,7 +8450,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 586780,
-      "sha256": "a0b4331aaa2a90c0f47050256ee91983e33ec3fb125ebe6169f44212f96f2e31"
+      "sha256": "c7ff2934018a523a2039e3c9a8c9d47c14eed06de5cd06fa6be5762846ac36e1"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -8649,8 +8649,8 @@
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
-      "bytes": 18228,
-      "sha256": "ffff6d38028887d9d10d0d3140e4555c56cfe18c684dbec6de0b6034b88c1fc8"
+      "bytes": 19184,
+      "sha256": "496fa2114ea354ecd7033d70a8d30fd93d85bc375dead5d5c025d01f6adc1967"
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",

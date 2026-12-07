@@ -125,6 +125,30 @@ static int stage_kogane_batch_lit(unsigned index)
 {
     return !(stage_kogane_unlit[index>>3] & (1u<<(index&7)));
 }
+/* The white-light disc conversion also recovers the original diffuse
+   paint on these untextured batches. GE colours are packed red first. */
+static const unsigned stage_kogane_paint_rgb[]={
+    0x000197,0x333333,0x5c6a3f,0x776d0c,0xab7000,0xb2b2b2,0xbfbfbf,0xdab600,0xf0af00
+};
+static const struct {unsigned short first;unsigned char count,paint;} stage_kogane_paint_runs[]={
+    {760,1,0},{761,1,2},{763,1,8},{784,1,4},{808,1,4},{824,1,7},{830,1,7},
+    {1306,1,5},{1308,1,5},{1310,1,5},{1312,1,5},{1702,1,5},{1703,54,1},
+    {2004,1,3},{3143,1,2},{3185,1,4},{3197,1,7},{3202,1,7},{3594,1,5},
+    {3596,1,5},{3598,1,5},{3600,1,5},{3937,54,6}
+};
+static int stage_kogane_diffuse(const Stage *s,unsigned index)
+{
+    if(!stage_kogane_batch_lit(index))return -1;
+    if(!(s->batch[index].flags&JGS_B_NOTEX))return 0xffffff;
+    unsigned lo=0,hi=sizeof stage_kogane_paint_runs/sizeof *stage_kogane_paint_runs;
+    while(lo<hi){
+        unsigned mid=lo+(hi-lo)/2,first=stage_kogane_paint_runs[mid].first;
+        if(index<first)hi=mid;
+        else if(index-first>=stage_kogane_paint_runs[mid].count)lo=mid+1;
+        else return stage_kogane_paint_rgb[stage_kogane_paint_runs[mid].paint];
+    }
+    return 0xffffff;
+}
 static JgsVert roof_exposed[2][4] __attribute__((aligned(16)));
 static void stage_prepare_roof_overlap(const Stage *s)
 {

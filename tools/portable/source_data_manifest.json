@@ -8400,7 +8400,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "398fcf18dcd4f41bfa6d6bb6a966a11540a9caf16259c88992a74c6f9a9e2c15",
+      "sha256": "9c687aef9a63807062a812ec4e7f0aae498c1cda7f80681be1788db1ba85fd5d",
       "kind": "portable_implementation",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
@@ -8474,7 +8474,7 @@
       "path": "psp/src/stage_command_chain.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "89e958eff7afe298b9d6f0a6df8b5443916f877ba9f9aabd898358c978e3be78"
+      "sha256": "81de64d59ac93e2c2e7b5d6b823d6b326e84218fe91e74deec16fa7a993df875"
     },
     {
       "path": "psp/src/stage_depth_data.inc",
@@ -8678,7 +8678,7 @@
       "path": "psp/src/stage_replay.inc",
       "kind": "portable_implementation",
       "review": "Bounded asynchronous sign preparation, exact elevator vertex reuse, diagnostic rendering policies and RAM-only CPU cost accounting; no game payload.",
-      "sha256": "769d4ddc83ee7a27d0fbc15683d642397890f3cfd425556c2e40099e99332475"
+      "sha256": "bc9988c722c121a1e3f155e649474f0b70ccd96636cb7d7ad441f754ef9852bc"
     },
     {
       "path": "psp/src/stage_screen_groups.inc",
@@ -8724,7 +8724,7 @@
     },
     {
       "path": "psp/src/stage_visibility.inc",
-      "sha256": "ecb18491a32b0501e21c7937d76587be477ec2d17b9932fa35a7db3fb81c7b4d",
+      "sha256": "c2f088b6a1ae5fb3a4a2e91ae86234cda288d5520b17620eb79b9f9bc3f3aeaa",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },

@@ -146,6 +146,7 @@ class GrindLighting(unittest.TestCase):
             count, = struct.unpack_from('<I', data, 12)
             banks.append((data, count, batches, vertices, indices))
         expected = bytearray((banks[0][1] + 7) // 8)
+        expected_paint = {}
         self.assertEqual(banks[0][1], banks[1][1])
         for index in range(banks[0][1]):
             batches = []
@@ -165,9 +166,23 @@ class GrindLighting(unittest.TestCase):
             self.assertEqual(len(response), 1, f'Mixed authored lighting in batch {index}')
             if response == {False}:
                 expected[index // 8] |= 1 << (index % 8)
+            elif topology[2] & 4:  # A responding untextured strip exposes its original diffuse RGB.
+                paint = {point[2] & 0xffffff for point in bright}
+                self.assertEqual(len(paint), 1, f'Mixed diffuse paint in batch {index}')
+                if paint != {0xffffff}:
+                    expected_paint[index] = paint.pop()
         source = (ROOT / 'psp/src/stage_visibility.inc').read_text()
         mask = re.search(r'stage_kogane_unlit\[\]\s*=\s*\{([^}]*)\}', source).group(1)
         self.assertEqual(bytes(int(n, 0) for n in mask.split(',') if n.strip()), expected)
+        palette = re.search(r'stage_kogane_paint_rgb\[\]\s*=\s*\{([^}]*)\}', source).group(1)
+        palette = [int(n, 0) for n in palette.split(',')]
+        runs = source.split('stage_kogane_paint_runs[]={', 1)[1].split('};', 1)[0]
+        actual_paint = {}
+        for first, count, paint in re.findall(r'\{(\d+),(\d+),(\d+)\}', runs):
+            for index in range(int(first), int(first) + int(count)):
+                self.assertNotIn(index, actual_paint)
+                actual_paint[index] = palette[int(paint)]
+        self.assertEqual(actual_paint, expected_paint)
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Original disc not supplied')
     def test_original_near_far_vertex_lighting(self):

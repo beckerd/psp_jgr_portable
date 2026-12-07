@@ -48,7 +48,10 @@ static void ge_submit_call(const void *p)
     assert(word>=0 && word<(ptrdiff_t)(command_count*STAGE_COMMAND_WORDS));
     unsigned batch=word/STAGE_COMMAND_WORDS,offset=word%STAGE_COMMAND_WORDS;assert(!offset || offset==STAGE_COMMAND_PREFIX_WORDS);
     Stage *s=(Stage *)command_owner;const JgsBatch *b=s->batch+batch;
-    if(city_light_active)assert(gu.enabled[GU_LIGHTING]==stage_kogane_batch_lit(batch));
+    if(city_light_active){
+        assert(gu.enabled[GU_LIGHTING]==stage_kogane_batch_lit(batch));
+        assert(city_batch_diffuse==stage_kogane_diffuse(s,batch));
+    }
     if(!offset) {
         sceGuDisable(GU_CULL_FACE);
         if(b->flags&JGS_B_NOTEX)sceGuDisable(GU_TEXTURE_2D);
