@@ -7859,8 +7859,8 @@
     },
     {
       "path": "tools/portable/README.md",
-      "bytes": 33470,
-      "sha256": "ac1c5730d240459e81c5c03ee3e55ac106ea99bd113b2758319735c39341e292"
+      "bytes": 34341,
+      "sha256": "39cd500b469b1d3c86a3f47b655b734d865b6df3a5d19128425581440a24e5d7"
     },
     {
       "path": "tools/portable/RELEASE_README.md",
@@ -8409,8 +8409,8 @@
     },
     {
       "path": "tools/portable/setup_assets.py",
-      "bytes": 10763,
-      "sha256": "72c807608922c746c41d24d28b8c54aeb2c638230ed70d41bad3147b66a3e05a"
+      "bytes": 17344,
+      "sha256": "2bd83609d2a7ff98069d6c9b70e98e51dfb5edc5ec62d3f3e0c0cddd013eb84f"
     },
     {
       "path": "tools/portable/setup_background.py",
@@ -8994,8 +8994,8 @@
     },
     {
       "path": "tools/portable/tests/test_validation.py",
-      "bytes": 2997,
-      "sha256": "f1ad16fbe8fb87c2196124a6a0c97cb48dbcdc6077f8c7aa4a5b31dd2021d91e"
+      "bytes": 5937,
+      "sha256": "e2ab063687999c747a3db18744a5889dbefe46f4465f90506b9298dc82d95d4f"
     },
     {
       "path": "tools/portable/title_capture.lua",

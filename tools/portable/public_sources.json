@@ -1909,7 +1909,7 @@
     },
     {
       "path": "tools/portable/README.md",
-      "sha256": "ac1c5730d240459e81c5c03ee3e55ac106ea99bd113b2758319735c39341e292",
+      "sha256": "39cd500b469b1d3c86a3f47b655b734d865b6df3a5d19128425581440a24e5d7",
       "review": "Asset preparation, source export, build, packaging, and validation instructions."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "defd3599d1964204eb59d910e9f9f115cb3aef5ec5c207d211c4a3712d02d664",
+      "sha256": "d4b4bcd3fc6f3af89294cfecce0fdb32806f63ae5c3e33ac81277e659509754b",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2469,7 +2469,7 @@
     },
     {
       "path": "tools/portable/setup_assets.py",
-      "sha256": "72c807608922c746c41d24d28b8c54aeb2c638230ed70d41bad3147b66a3e05a",
+      "sha256": "2bd83609d2a7ff98069d6c9b70e98e51dfb5edc5ec62d3f3e0c0cddd013eb84f",
       "review": "Runs desktop conversion from a supported GDI in an isolated staging tree."
     },
     {
@@ -3059,7 +3059,7 @@
     },
     {
       "path": "tools/portable/tests/test_validation.py",
-      "sha256": "f1ad16fbe8fb87c2196124a6a0c97cb48dbcdc6077f8c7aa4a5b31dd2021d91e",
+      "sha256": "e2ab063687999c747a3db18744a5889dbefe46f4465f90506b9298dc82d95d4f",
       "review": "Tests canonical identity equivalence, observation-receipt validation, and atomic asset publication."
     },
     {

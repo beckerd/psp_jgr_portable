@@ -169,8 +169,28 @@ after unloading in `data/log/startup-module.log`. To check an already prepared i
 remove only `data/cache/assets.checked`; setup will recheck its assets before
 entering the game. A subsequent launch should skip the converter.
 
-For development updates to a mounted PSP, finish the installation on the
-computer. Use the matching packaged EBOOT and complete prepared asset folder:
+### Prepare a complete pack on a computer
+
+The desktop command runs the release EBOOT in PPSSPPHeadless with a temporary
+PSP-1000 Memory Stick. It checks the installer's completion record, compares the
+manifest with the release catalog, and verifies every file by SHA-256 before
+publishing the pack. Supply the US GDI and its tracks, the matching EBOOT, and
+new work and output directories. Put `PPSSPPHeadless` on `PATH` or pass its
+executable path with `--ppsspp`.
+
+```sh
+python3 tools/portable/setup_assets.py "/path/to/Jet Grind Radio (USA).gdi" \
+  --eboot psp/EBOOT.PBP --work build/pack-work --out build/prepared-assets
+```
+
+The work directory keeps the setup and emulator logs. The output directory
+holds the prepared files in the layout accepted by `deploy_prepared.py`.
+The `--only`, `--extract-only`, and Flycast capture options use the development
+exporters for individual conversions and original-disc comparisons.
+
+### Update a mounted PSP
+
+Use the matching release EBOOT and complete prepared asset folder.
 
 Grind Square's main mission (`S6M01`) and its navigation graph (`set56_graph.bin`)
 use the US `MISSIONDATA` and `MISSIONSET` images. The alternate `E_` mission
