@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "706ba2dd0f221f5509ca8f3a791e45c0acba998010563ea0b873e133c0840fc1",
+      "sha256": "54037bdcbfaf76b7631fff9ea3340da5eca00777231afdc083feb988bba59d59",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "0876138013baf7afb12781a12c52b98bc4495691f18af27defbfaa643106710d",
+      "sha256": "192f8f261af5ae815e83a3824d4a8ccec061b1ac4aa84c9fce6858b06b210e1d",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3514,7 +3514,7 @@
     },
     {
       "path": "psp/tests/pedestrian_pipeline.c",
-      "sha256": "31c0e9bc27ba56f83d7939094e6ac6742120bad049b4215422c2ad536a4cbe7c",
+      "sha256": "7673744bf6abc521370f35b9ce0e5e2e9147e83a2c8098305c76c75059bed0b3",
       "review": "Exercises pedestrian render scheduling, command generation and capacity fallback with host fixtures."
     },
     {

@@ -82,8 +82,11 @@ static void test_pipeline(Chars *c)
     /* Poison the old frame arena: worker plans and outputs must all survive. */
     memset(gu_memory,0xcd,sizeof gu_memory);
     pedestrian_frame();queue_ped(c,identities+1,6,.43f);queue_ped(c,identities,2,1);chars_ped_me_kick();
-    assert(visual_ped_result(identities+1,ped_me_job.entry)==first->ped.entry+1);
-    assert(visual_ped_result(identities,ped_me_job.entry+1)==first->ped.entry);
+    assert(visual_ped_result(identities+1,ped_me_job.entry,0)==first->ped.entry+1);
+    assert(visual_ped_result(identities,ped_me_job.entry+1,1)==first->ped.entry);
+    PedMeEntry changed=ped_me_job.entry[0];
+    changed.animation.route++;
+    assert(!visual_ped_result(identities+1,&changed,1)); /* same index, different pose state */
     unsigned char completed[512*24];const PedNativePlan *p=(const void *)first->ped.entry[0].plan;
     memcpy(completed,first->ped.entry[0].out,p->nvertices*24u);
     unsigned misses=me_visual.totals[4];chars_ped_me_submit();

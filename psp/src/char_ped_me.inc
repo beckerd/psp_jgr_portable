@@ -99,7 +99,7 @@ void chars_ped_me_submit(void)
         PedMeEntry result;
         const PedMeEntry *e=ped_me_job.entry+i;
         if(me_visual.active) {
-            const PedMeEntry *ready=visual_ped_result(ped_me_identities[i],e);
+            const PedMeEntry *ready=visual_ped_result(ped_me_identities[i],e,i);
             if(ready)e=ready;
             else {
                 /* CPU fallback owns a fresh GU allocation and the template's
@@ -165,17 +165,16 @@ static int ped_me_record(Chars *c,int ci,float x,float y,float z,float yaw,int m
 {
     if(!ped_me_collecting || !chars_ped_me_supported(c) || !ped_native_eligible(c) || recovery_active)return 0;
     if(!c->h || (unsigned)ci>=c->h->n_chars || !(opacity>0))return 1;
+    /* Defer early overflow to the ordinary draw, after the city. A visual
+       snapshot can hold only one batch until its worker is finished. */
+    if(ped_me_early && ped_me_count==PED_ME_MAX_ACTORS)return 0;
+    if(me_visual.active && (ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS))return 0;
     const JgcChar *ch=c->chars+ci;
     if(!ch->nbones || ch->nbones>PED_ME_MAX_BONES)return 0;
     for(unsigned i=0;i<ch->nbones;i++) {
         int parent=c->bones[ch->bone0+i].parent;
         if(parent>=0 && ((unsigned)parent<ch->bone0 || (unsigned)parent>=ch->bone0+i))return 0;
     }
-    /* Early preparation must never submit a draw ahead of the city. Leave
-       overflow for the ordinary draw phase; resume consumes the completed
-       early batch only if another request needs its workspace. */
-    if(ped_me_early && ped_me_count==PED_ME_MAX_ACTORS)return 0;
-    if(me_visual.active && (ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS))return 0;
     if(ped_me_kicked || ped_me_count==PED_ME_MAX_ACTORS){chars_ped_me_kick();chars_ped_me_submit();ped_me_collecting=1;}
     PedNativePlan *p=ped_native_plan(c,(unsigned)ci);if(!p)return 0;
     unsigned vertices=(p->nvertices*24u+63u)&~63u;

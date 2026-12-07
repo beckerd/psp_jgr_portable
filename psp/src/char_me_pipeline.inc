@@ -187,22 +187,27 @@ static void visual_actor_kick(const ActorMeJob *job,const void *const *identitie
 #endif
     if(s->actor_ticket || s->actor_ready)me_visual.totals[1]+=job->count;
 }
-static const PedMeEntry *visual_ped_result(const void *identity,const PedMeEntry *current)
+static const PedMeEntry *visual_ped_result(const void *identity,const PedMeEntry *current,unsigned index)
 {
     if(!identity)return NULL;
     for(unsigned slot=0;slot<2;slot++)if(me_visual.slot[slot]) {
         MeVisualSlot *s=me_visual.slot[slot];if(me_visual.epoch-s->epoch!=1)continue;
         visual_poll(s);if(!s->ped_ready)continue;
-        for(unsigned i=0;i<s->ped_count;i++)if(s->ped_identity[i]==identity) {
-            const PedMeEntry *e=s->ped.entry+i;
-            if(e->bank!=current->bank || e->model!=current->model || e->motion!=current->motion ||
-               e->street!=current->street || e->animation.type!=current->animation.type ||
-               e->animation.route!=current->animation.route || e->animation.flags!=current->animation.flags ||
-               e->animation.knock_motion!=current->animation.knock_motion ||
-               (e->animation.knocked>0)!=(current->animation.knocked>0) ||
-               fabsf(e->x-current->x)+fabsf(e->y-current->y)+fabsf(e->z-current->z)>32.f)return NULL;
-            me_visual.totals[2]++;return e;
+        /* Visible pedestrians usually retain their order from the previous frame. */
+        unsigned i=index;
+        if(i>=s->ped_count || s->ped_identity[i]!=identity) {
+            i=0;
+            while(i<s->ped_count && s->ped_identity[i]!=identity)i++;
+            if(i==s->ped_count)continue;
         }
+        const PedMeEntry *e=s->ped.entry+i;
+        if(e->bank!=current->bank || e->model!=current->model || e->motion!=current->motion ||
+           e->street!=current->street || e->animation.type!=current->animation.type ||
+           e->animation.route!=current->animation.route || e->animation.flags!=current->animation.flags ||
+           e->animation.knock_motion!=current->animation.knock_motion ||
+           (e->animation.knocked>0)!=(current->animation.knocked>0) ||
+           fabsf(e->x-current->x)+fabsf(e->y-current->y)+fabsf(e->z-current->z)>32.f)return NULL;
+        me_visual.totals[2]++;return e;
     }
     return NULL;
 }

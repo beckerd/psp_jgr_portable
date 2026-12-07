@@ -605,7 +605,7 @@
     },
     {
       "path": "psp/src/char_ped_me.inc",
-      "sha256": "19fa901886f89ca39df65138360da6294990b63be03c9eee057fc0e64d40f1a7",
+      "sha256": "972b7366e269cc2cf50fedfc4ab3e93eaa8932eb74636689f92bc64ba3e88346",
       "kind": "portable_implementation",
       "review": "Runtime pedestrian draw submission and Media Engine result ownership."
     },
@@ -3555,7 +3555,7 @@
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "sha256": "229577718ffd5e697eeb225b8ddaf41d980e1a180ff597ca1f49205cd291a7eb",
+      "sha256": "bfb6de0194cdd2153327d3eda2bffbab1d7108fdd3a9de68e3d2376d2fe60c41",
       "kind": "portable_implementation",
       "review": "Runtime data structures for pedestrian draw jobs."
     },
@@ -9744,7 +9744,7 @@
     },
     {
       "path": "psp/src/char_me_pipeline.inc",
-      "sha256": "75234c11451e1922915f96944e83f76f57984c1dcbbad87871f3029a598ed55f",
+      "sha256": "297571279bcacef081ccc6052648bdc8d739505c179074af0a5ed7c9e7ee4fed",
       "kind": "portable_implementation",
       "review": "PSP char me pipeline implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },
