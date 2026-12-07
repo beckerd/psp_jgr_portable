@@ -20,13 +20,10 @@ For source, use GitHub's **Source code (zip)** or **Source code (tar.gz)**
 on the [release page](https://github.com/beckerd/psp_jgr_portable/releases/tag/@VERSION@).
 Source is not needed to prepare assets or play.
 
-## Updating an existing installation
+## Upgrading from Beta1
 
-If you are upgrading from Beta1, delete the game's existing `data` folder
-and prepare fresh data using your supported GDI and all its tracks. If you
-already prepared data with a Beta2 build, keep the `data` folder and replace
-`EBOOT.PBP`. Setup reuses verified files. Keep your GDI and tracks available
-in case it needs to rebuild a file.
+Delete the game's existing `data` folder and prepare fresh data with this
+release's `EBOOT.PBP`, using your supported GDI and all its tracks.
 
 Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
 `data` folder.

@@ -7864,8 +7864,8 @@
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "bytes": 7059,
-      "sha256": "00366f1561a064fbd81f5a078b019ffe37eb3b305e57ce45adab08b215241432"
+      "bytes": 6849,
+      "sha256": "a4ae9ea3d3fe9509eabe6a55f6a32184c0f14eae121e2b55d4149617bad17be3"
     },
     {
       "path": "tools/portable/asset_aliases.json",

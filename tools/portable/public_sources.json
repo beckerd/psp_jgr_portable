@@ -1914,7 +1914,7 @@
     },
     {
       "path": "tools/portable/RELEASE_README.md",
-      "sha256": "00366f1561a064fbd81f5a078b019ffe37eb3b305e57ce45adab08b215241432",
+      "sha256": "a4ae9ea3d3fe9509eabe6a55f6a32184c0f14eae121e2b55d4149617bad17be3",
       "review": "Player installation README template with release-version substitution, setup steps, build instructions and source/license links."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "8fa9d3aa049949dbe5aae9439bd51b5aff2bcaede7177f87435e6ba697c4b159",
+      "sha256": "0f982236f15114682701f6632379dbaece9730b9469772f0e05e54c10ed5d074",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
