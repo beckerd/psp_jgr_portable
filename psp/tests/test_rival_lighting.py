@@ -1,6 +1,6 @@
-"""The members of a rival gang are drawn without the skaters' light
-(JGR_RIVAL_LIGHTING); the player and a lone challenger keep it."""
+"""Rival gang model lighting in waiting and chase encounters."""
 from pathlib import Path
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -8,10 +8,17 @@ SRC = ROOT / 'psp' / 'src'
 
 
 class RivalLighting(unittest.TestCase):
-    def test_the_switch_is_off_and_can_be_set_from_outside(self):
-        scope = (SRC / 'charanim_scope.h').read_text()
-        self.assertEqual(scope.count('#ifndef JGR_RIVAL_LIGHTING\n#define JGR_RIVAL_LIGHTING 0\n#endif\n'), 1)
-        self.assertEqual(scope.count('JGR_RIVAL_LIGHTING'), 2)
+    def test_model_lighting_defaults_on_and_can_be_disabled_independently(self):
+        for flags, expected in (([], 1), (['-DJGR_RIVAL_LIGHTING=0'], 0)):
+            with self.subTest(flags=flags):
+                source = f'''#include "charanim_scope.h"
+#include "level_shadow_draw.h"
+#if JGR_RIVAL_LIGHTING != {expected} || JGR_RIVAL_SHADOWS != 0
+#error Unexpected rival model lighting or ground shadow setting
+#endif
+'''
+                subprocess.run(['cc', '-E', '-I', str(SRC), *flags, '-x', 'c', '-'],
+                               input=source, text=True, stdout=subprocess.DEVNULL, check=True)
 
     def test_waiting_members_take_the_light_by_the_switch_alone(self):
         main = (SRC / 'main.c').read_text()

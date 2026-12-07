@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "13f7ac0dab2ce599574ef7c617aad3b6b70bf97c1842974c1ee212097da10dd0",
+  "generator_sha256": "69e0a76f484b125a46c228d9d9d58eb1546bba249bff267f0f4584d19fcc0bb9",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -748,7 +748,7 @@
     "psp/src/source_data_shibuya_portals.inc": "486630aff45d8515272775eaa6349b731a3614b3c27cd19e7a2d18c0a9be662b",
     "psp/src/source_data_spraytab.c": "62b0209315442bb647ebf7cd4f930d93687257075faef64c0e76bb670a5d89ed",
     "psp/src/source_data_spraytab.inc": "ad47f39a024af967084284852799f7faf816e9459366f99743e6a8719e0f66fd",
-    "psp/src/source_data_startup_registry.inc": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69",
+    "psp/src/source_data_startup_registry.inc": "078b198b0d43f66c2c5d2fb80b90ea224d6025d23b2d96c8cd6685fc36f06e2d",
     "psp/src/source_float_fast.h": "f7bb4b5097f6bd2dd0602436bbe077dced3638047e2351cc661a59cb41a45bf8",
     "psp/src/source_fmac.h": "649fdf7c86e726fb03afe214947d9998a3eebd2e18d2c186bf70afb85158cbdf",
     "psp/src/source_inverse.h": "c497f4a271d89018d20cfe902dce758bf4181af856d3b867e934833183f4f45d",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "4acffdc8da9198259a9e5d6cf5b2689f621b17047fa32dfdd079d3173410ef0f",
+    "receipt_sha256": "3888c52331944637ff8ab9470b9e3b83264d18e1cba4940fa9efe7c1cf79e0ca",
     "target": "psp"
   }
 }

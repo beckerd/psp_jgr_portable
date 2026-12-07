@@ -25,6 +25,8 @@ typedef struct {
 } EnemyShots;
 unsigned enemyshot_create(EnemyShots *,const float *from,const float *to,int kind,int mode);
 int enemyshot_result(const EnemyShots *,unsigned token); /* -1 pending/stale, 0 clear, 1 blocked */
-void enemyshot_tick(EnemyShots *,const float *player_anchor);
+/* A clear aimed shot will need this tick's player limb positions for its
+   contact direction on the next update. */
+int enemyshot_tick(EnemyShots *,const float *player_anchor);
 void enemyshot_reset(EnemyShots *);
 #endif

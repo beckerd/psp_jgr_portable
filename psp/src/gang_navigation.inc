@@ -220,7 +220,6 @@ static int follow_target(Gang *g)
     else if(formation_route(g))g->pos[1]+=g->vy;
     g->route_stride.held=0;
     if (g->npath > 0 && g->pathi < g->npath) {
-        int here = graph_node_at(g->graph, g->pos);
         if(formation_route(g)) {
             /* 071f40 keeps the squad's place of this tick, not the one it
                steps to, as the last one inside the graph. */
@@ -233,6 +232,7 @@ static int follow_target(Gang *g)
             }
             return g->pathi<g->npath;
         }
+        int here = graph_node_at(g->graph, g->pos);
         if (here >= 0) memcpy(g->lastnode, g->graph->nodes[here].pos, 12);
         if (g->kind==21 ? d2<=g->speed*g->speed : (here == g->path[g->pathi] || d2 < 6.f * 6.f)) { g->pathi++; }
         return g->pathi < g->npath;

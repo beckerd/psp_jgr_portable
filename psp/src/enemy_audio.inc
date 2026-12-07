@@ -302,7 +302,11 @@ unsigned audio_enemy_voice_offer(unsigned owner,int reference,const float positi
     lock_scene();
     for(unsigned i=0;owner && i<16;i++)if(enemy_guns[i].owner==owner) {
         EventAudioHandle *h=&enemy_guns[i].handle;
-        if(h->cue && (h->finished || (!h->sequence && !h->voice.active))) {
+        /* A new request has no cue until held_tick tries to start it. An
+           empty handle after that tick means the one-shot never started. */
+        int pending=!h->cue && enemy_guns[i].requested;
+        int playing=h->cue && !h->finished && (h->sequence || h->voice.active);
+        if(!pending && !playing) {
             audio_channel_release(h);memset(enemy_guns+i,0,sizeof enemy_guns[i]);
         } else {retained=1;live_reference=enemy_guns[i].reference;}
         break;

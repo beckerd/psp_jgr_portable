@@ -777,6 +777,14 @@ static Gang *taban(float z, float player_z)
     player[0] = 50; player[2] = player_z;
     return g;
 }
+static int load_graph_fixture(Graphs *graphs, const void *bytes, size_t length)
+{
+    const char *path = "launch_graph.bin";
+    FILE *out = fopen(path, "wb");
+    assert(out && fwrite(bytes, 1, length, out) == length && !fclose(out));
+    return graphs_load(graphs, path);
+}
+
 static void taban_rules(void)
 {
     /* 0fa744 moves the place he has walked to; the sweep from three above
@@ -879,14 +887,32 @@ static void taban_rules(void)
         #undef PUT32
         #undef PUTF
         Graphs loaded; memset(&loaded, 0, sizeof loaded);
-        FILE *out = fopen("launch_graph.bin", "wb"); assert(out && fwrite(file, 1, n, out) == n && !fclose(out));
-        assert(graphs_load(&loaded, "launch_graph.bin") == 0);
+        assert(load_graph_fixture(&loaded, file, n) == 0);
         const GLaunchList *list = graphs_launch(&loaded, 0);
         assert(list && list->n == 2 && !graphs_launch(&loaded, 1) && !graphs_launch(&loaded, -1));
         assert(list->spot[0].pos[2] == 3 && list->spot[0].radius == 4 && list->spot[0].ntargets == 1 && list->spot[0].targets[1] == 6);
         assert(list->spot[1].pos[0] == 8 && list->spot[1].radius == 11 && list->spot[1].ntargets == 2 && list->spot[1].targets[5] == 17);
-        out = fopen("launch_graph.bin", "wb"); assert(out && fwrite(file, 1, n - 8, out) == n - 8 && !fclose(out));
-        assert(graphs_load(&loaded, "launch_graph.bin") == 0 && !graphs_launch(&loaded, 0));
+        assert(load_graph_fixture(&loaded, file, n - 8) == 0 && !graphs_launch(&loaded, 0));
+
+        /* A complete base graph without an optional tail: one graph in
+           area zero, one node, one link. Truncation anywhere in the base
+           must fail cleanly, including after a successful load. */
+        unsigned base[38] = {0};
+        memcpy(base, "GRA1", 4);
+        base[1] = 6;
+        base[2] = 1;  /* area zero graph count */
+        base[3] = 1;  /* graph node count, followed by transform */
+        base[26] = 1; /* node link count */
+        base[33] = 1; /* total links after five empty areas */
+        assert(load_graph_fixture(&loaded, base, sizeof base) == 0);
+        assert(loaded.area[0].g[0].n == 1 && loaded.nlinks == 1 && !loaded.nlaunch);
+        for (size_t length = 0; length < sizeof base; length++) {
+            assert(load_graph_fixture(&loaded, base, length) < 0);
+            assert(!loaded.nlinks && !loaded.area[0].g);
+        }
+        base[27] = 1; /* link[1] lies beyond the one-entry table */
+        assert(load_graph_fixture(&loaded, base, sizeof base) < 0);
+        assert(load_graph_fixture(&loaded, file, n) == 0 && graphs_launch(&loaded, 0));
         graphs_free(&loaded);
     }
 }

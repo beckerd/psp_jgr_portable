@@ -194,6 +194,13 @@ static void solids(void)
     assert(s->nasks==TANK_SOLID_SLOTS);tank_solids_apply(s);
     assert(surfaces(&world)==TANK_SOLID_SLOTS && s->posed==6+TANK_SOLID_SLOTS);
     {float at[3]={40.f*3,0,0};assert(stands(&world,&s->shape,0,3,-5,at,0,0,&hit));}
+    /* A full set changes one member. Its replacement must support the
+       player on this update, even when the new tank asks first. */
+    tank_solids_ask(s,200,other,turn,0,0);
+    for(unsigned i=1;i<TANK_SOLID_SLOTS;i++){float at[3]={40.f*i,0,0};tank_solids_ask(s,100+i,at,0,0,0);}
+    tank_solids_apply(s);
+    assert(surfaces(&world)==TANK_SOLID_SLOTS && s->posed==7+TANK_SOLID_SLOTS);
+    assert(stands(&world,&s->shape,0,3,-5,other,yaw,0,&hit));
     tank_solids_apply(s);assert(!surfaces(&world));
     {
         const float nowhere[3]={NAN,0,0};

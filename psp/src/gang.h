@@ -365,7 +365,8 @@ static inline const GGraph *gang_player_route(GangCombat *combat,const Graphs *G
     }
     if(!(++combat->pick_clock&3) && picked)combat->held_graph=picked;
     *off=combat->filed_off;
-    combat->filed_off=!combat->held_graph || graph_node_at(combat->held_graph,player)<0;
+    combat->filed_off=!combat->held_graph ||
+        (picked!=combat->held_graph && graph_node_at(combat->held_graph,player)<0);
     return combat->held_graph;
 }
 /* Every squad leader, Kairiki's, Taban and Onishima look their own place up
@@ -377,9 +378,11 @@ static inline void gang_player_graph(Gang *g,const GGraph *current)
         /* The source stores linked routes; our route stores node indices.
            Invalidate them when the player crosses into another graph. */
         g->npath=g->pathi=g->route_phase=0;g->node=-1;g->plan_dst=-1;
-        if(g->mode==2); /* Onishima plans again by himself: his ring has gone (0862f8) */
-        else if(g->kind==6){if(g->state==3 || g->state==4)g->state=2;}
-        else if(g->state>=4 && g->state<=6)g->state=3;
+        /* Onishima replans in his own state when the ring is gone (0862f8). */
+        if(g->mode!=2) {
+            if(g->kind==6){if(g->state==3 || g->state==4)g->state=2;}
+            else if(g->state>=4 && g->state<=6)g->state=3;
+        }
     }
     if(!g->graph || routed)g->graph=current;
 }

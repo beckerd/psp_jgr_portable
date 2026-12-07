@@ -81,6 +81,58 @@ static void reset_loader(int primary,unsigned count)
 static unsigned shot(EnemyCombatWorld *w,int mode)
 {return shot_create(w,(float[3]){0,10,0},(float[3]){20,10,0},17,mode);}
 
+/* One body sphere at the player's anchor, facing down the negative Z axis. */
+PlayerBodyNode PLAYER_BODY[16][20];
+unsigned char shot_groups[20] __asm__("jgr_data_mixed_traffic_contact_h__groups_0_groups")={1};
+static PlayerBodyGeometry shot_body;
+int player_body_matrices_masked(const Player *p,float matrices[20][16],unsigned mask)
+{(void)p;(void)mask;memcpy(matrices,shot_body.matrices,sizeof shot_body.matrices);return 20;}
+const PlayerBodyGeometry *player_body_geometry(const Player *p,unsigned mask)
+{(void)p;(void)mask;return &shot_body;}
+int player_bullet_vulnerable(const Player *p){return !p->damage_invincible;}
+void player_motion_angles(const Player *p,int32_t angles[3]){(void)p;memset(angles,0,3*sizeof *angles);}
+float player_fsca_sin(int angle){return sinf(angle*(6.283185307179586f/65536.f));}
+int player_bam_atan2(float y,float x){return (int)(atan2f(y,x)*(65536.f/6.283185307179586f));}
+static int shot_wall(void *context,const float *a,const float *b,unsigned mask,float *point,float *normal)
+{(void)context;(void)a;(void)b;(void)mask;(void)point;(void)normal;return 1;}
+
+static void test_shot_contact(void)
+{
+    Player p={.health=10,.pose_valid=1};
+    EnemyCombatWorld w={.player=&p};
+    w.shots.context=&w;w.shots.hit=shot_hit;
+    shot_body.spheres[0][3]=2.f;
+    for(int i=0;i<20;i++)PLAYER_BODY[0][i].parent=-1;
+    for(int side=0;side<2;side++) {
+        float from[3]={0,0,side?10.f:-10.f};
+        for(int mode=0;mode<=2;mode++) {
+            enemyshot_reset(&w.shots);w.pending_attribute=0;
+            assert(enemyshot_create(&w.shots,from,w.gang.target,7,mode));
+            shot_body.matrices[0][3]=3.f;
+            w.body_track=enemyshot_tick(&w.shots,w.gang.target);
+            assert(w.body_track==(mode==1));
+            retain_body_history(&w);
+            shot_body.matrices[0][3]=0;
+            assert(!enemyshot_tick(&w.shots,w.gang.target));
+            if(mode==1) {
+                assert(w.shots.hits==1 && w.pending_attribute==27);
+                assert(w.pending_mode==(side?6:0));
+                assert(w.pending_yaw==player_bam_atan2(side?-3.f:3.f,10.f));
+            } else assert(!w.shots.hits && !w.pending_attribute);
+        }
+        w.pending_attribute=26;
+        assert(shot_hit(&w,from,7) && w.pending_attribute==26);
+        p.damage_invincible=1;w.pending_attribute=0;
+        assert(!shot_hit(&w,from,7) && !w.pending_attribute);
+        p.damage_invincible=0;
+    }
+    enemyshot_reset(&w.shots);w.shots.probe=shot_wall;
+    assert(enemyshot_create(&w.shots,(float[3]){0,0,-10},w.gang.target,7,1));
+    assert(!enemyshot_tick(&w.shots,w.gang.target));
+    assert(!enemyshot_tick(&w.shots,w.gang.target));
+    assert(!w.shots.hits && !w.pending_attribute);
+}
+
 static void test_relevant_types(void)
 {
     const int required[]={5,7,8,10,13,15,16,17,22,24,26,28,29,30,31,32};
@@ -368,7 +420,7 @@ static void test_player_burn_lifetime_and_residency(void)
 }
 int main(void)
 {
-    test_relevant_types();test_prewarm_and_attacks_share_bank();
+    test_shot_contact();test_relevant_types();test_prewarm_and_attacks_share_bank();
     test_failed_prewarm_preserves_lazy_first_use();test_bad_or_missing_bank();
     test_presentation_release_preserves_live_effects();
     test_extra_bank_selection_and_reuse();test_extra_prewarm_retry_and_memoization();

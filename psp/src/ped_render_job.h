@@ -18,7 +18,7 @@ typedef struct {
 
 /* Street people the second processor draws per frame; the rest are posed on
    the main CPU. No.540's wire crows put up to 68 in view at once. */
-#define PED_ME_MAX_ACTORS 80u
+#define PED_ME_MAX_ACTORS 90u
 #define PED_ME_GROUP_WORDS 17u
 #define PED_ME_MAX_BONES 64u
 /* Texture descriptors are compiled into the pinned model plan. */

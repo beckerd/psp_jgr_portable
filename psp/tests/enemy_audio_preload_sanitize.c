@@ -134,6 +134,36 @@ static void test_optional_failures(void)
     assert(!enemy_audio_samples[cue(0x110006)] && !enemy_audio_pinned[cue(0x110006)]);
     allocation_limit=0;stop_voices();play(0xa0000);
 }
+static int forward_angle(float x,float z){(void)x;(void)z;return 0;}
+static void test_following_actor_voice(void)
+{
+    const float distant[3]={2000.f,0.f,0.f};
+    enum {launch=0xd0001,gun=0xd0000};
+    audio_free_enemies();
+    audio_world_listener(origin,0,forward_angle);
+
+    /* Starts are deferred to held_tick. A same-tick follow must keep the
+       request, but a follow next tick must never play a launch missed at range. */
+    unsigned owner=audio_enemy_voice_offer(0,launch,distant);
+    assert(owner && audio_enemy_voice_offer(owner,-1,distant)==owner);
+    audio_enemy_held_tick(0);
+    assert(!audio_enemy_voice_offer(owner,-1,origin));
+    audio_enemy_held_tick(0);
+    assert(!enemy_audio_samples[cue(launch)]);
+
+    /* Missing wave data must also release its actor. A later gun entry
+       can take the channel without retrying the old launch. */
+    reject_bank=1;
+    owner=audio_enemy_voice_offer(0,launch,origin);
+    audio_enemy_held_tick(0);
+    reject_bank=0;
+    unsigned next=audio_enemy_voice_offer(owner,gun,origin);
+    assert(next && next!=owner);
+    audio_enemy_held_tick(0);
+    assert(enemy_audio_samples[cue(gun)] && !enemy_audio_samples[cue(launch)]);
+    assert(audio_enemy_voice_offer(next,-1,origin)==next);
+    audio_enemy_held_tick(1);
+}
 #if JGR_AUDIO_ME
 static int retire_during_job,retirement_checks;
 static void during_job(void)
@@ -175,7 +205,7 @@ int main(void)
     LOAD_TABLE(ptr_street_prop_audio);LOAD_TABLE(ptr_event_audio_tables);
 #undef LOAD_TABLE
     audio_init(NULL);audio_reverb_enable(0);
-    test_onishima();test_selection_and_budget();test_optional_failures();
+    test_onishima();test_selection_and_budget();test_optional_failures();test_following_actor_voice();
 #if JGR_AUDIO_ME
     test_inflight_retirement();assert(audio_me_full_mixer() && transport_jobs>20);
 #endif

@@ -1008,7 +1008,7 @@
     },
     {
       "path": "psp/src/enemy_audio.inc",
-      "sha256": "f5af439b1445ae18be081630be160456e1bba0574be047538704ce32e6cafd72",
+      "sha256": "e97d7270977dc637b87ba69d8cfde46cbda982c83edd985b7eb44798857707d9",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1210,13 +1210,13 @@
     },
     {
       "path": "psp/src/enemyshot.c",
-      "sha256": "5c76715f2b1869dc6e7b36f46253a3bdfe96cc9fabda4abf62936a2757670ae8",
+      "sha256": "8dcc570fb1ff0194c17e74222410d83f8d707bdbd7ad794825963b49530a4f33",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/enemyshot.h",
-      "sha256": "d44bad8d4821356b1982a618a1abc4e4d106fe303440535e918bbaac04e8754b",
+      "sha256": "54e76aacd1d0a4604398d2e45640421ddddbb6fc751be1f4493fbe326c705132",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
@@ -1858,13 +1858,13 @@
     },
     {
       "path": "psp/src/gang.h",
-      "sha256": "568ba9661b9e29dc113cacdd3176adfcacd89a560637bd163564f08657d0209d",
+      "sha256": "4cc21850e24ef9d994a8212de976e69d96c3d3339ed1e024b8bd833d4074f4db",
       "kind": "portable_implementation",
       "review": "Runtime behavior and file-format interfaces; generated asset payloads are inventoried separately."
     },
     {
       "path": "psp/src/gang_navigation.inc",
-      "sha256": "c3c95cc6f2da98e40b3ef4d13ad2b3418dc280a0b15af99b37e87246ff0334c9",
+      "sha256": "735c58beae78fc3a6330343a55cfbefe6bf22b1b0f40ac1c6200e795ceed172c",
       "review": "Shared ground navigation: retains authored link portals, source arrival tests, bounded pursuit and braking; no decoded asset values.",
       "kind": "portable_implementation"
     },
@@ -3555,7 +3555,7 @@
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "sha256": "8f49c2d195e7c0c17e1026b6c933c565e3ba40fa9579989defdd003d410f98b0",
+      "sha256": "1ee860ac154d024a7a29ed34c09ab71b3b68ace085347dbd518785e26ec55694",
       "kind": "portable_implementation",
       "review": "Runtime data structures for pedestrian draw jobs."
     },
@@ -8090,7 +8090,7 @@
     },
     {
       "path": "psp/src/source_data_startup_registry.inc",
-      "sha256": "fa1c6ba69530c230b560d6f11961f130984c8dfdd2f4236f14798746cde6bf69",
+      "sha256": "078b198b0d43f66c2c5d2fb80b90ea224d6025d23b2d96c8cd6685fc36f06e2d",
       "kind": "portable_implementation",
       "review": "Startup cache filenames and byte counts only. Benten opening size matches the loader ABI and asset catalog (2784 bytes); no original payload."
     },
@@ -9014,7 +9014,7 @@
     },
     {
       "path": "psp/src/tank_solid.h",
-      "sha256": "6384e276f1dd9ea7a5b9c8d2b48dad6b18c5f347c1df64c494ab4daa3d144955",
+      "sha256": "c4d0d58bf16a0ac692741870ec8cda91cffa21b4b0744eb8491300dac1da313e",
       "kind": "portable_implementation",
       "review": "Tank solid and body at run time: reader of the setup-generated tank_solid.bin, the pose of its three parts by place, heading and turret aim, and the level surfaces of the tanks that stand. No geometry, tables or other payload."
     },
@@ -9584,7 +9584,7 @@
       "path": "psp/src/charanim_scope.h",
       "kind": "portable_implementation",
       "review": "Scoped runtime material and lighting selection for animated game characters.",
-      "sha256": "1f70d5b74785b1dd1b44875d2fc6fb7955c44bfe7a632ac606b1f140d2090991"
+      "sha256": "d54b295c273b78067a5170a7499740e666f0f17e4ba445c3310d60e34b504457"
     },
     {
       "path": "psp/src/parked_motion.c",
@@ -9960,7 +9960,7 @@
     },
     {
       "path": "psp/src/npc_pedestrian.inc",
-      "sha256": "c8c7a65c0750d592710ca8c4d8f33d989a76f75f07d64582a09b2924c02a7e9c",
+      "sha256": "da974b34a1592f409aff09b9ab5eef850d649cc57ae665e0d7e7ff20500295f4",
       "kind": "portable_implementation",
       "review": "PSP npc pedestrian implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },
@@ -10002,7 +10002,7 @@
     },
     {
       "path": "psp/src/pedestrian_memory.h",
-      "sha256": "2d9c87ed4523388694eae731b1d0ca12611a7942ac319a21f17899339d44b322",
+      "sha256": "d7e21c87fba334abf70a152dd394aa096af38600c4e0f823d06cae0f7d10d4cb",
       "kind": "portable_implementation",
       "review": "PSP pedestrian memory implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },

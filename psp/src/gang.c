@@ -24,62 +24,153 @@ unsigned gang_clock_pressed(GangClock *clock)
 static unsigned rd32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24); }
 static float rdf(const unsigned char *p) { unsigned u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
-void graphs_free(Graphs *G) { for (int a = 0; a < 6; a++) { for (int i = 0; i < G->area[a].ngraphs; i++) free(G->area[a].g[i].nodes); free(G->area[a].g); } free(G->link); free(G->lpos); free(G->launch); free(G->launch_spots); free(G->launch_points); memset(G, 0, sizeof *G); }
+void graphs_free(Graphs *G)
+{
+    for (int a = 0; a < 6; a++) {
+        GArea *area = &G->area[a];
+        for (int i = 0; i < area->ngraphs; i++) free(area->g[i].nodes);
+        free(area->g);
+    }
+    free(G->link);
+    free(G->lpos);
+    free(G->launch);
+    free(G->launch_spots);
+    free(G->launch_points);
+    memset(G, 0, sizeof *G);
+}
+
+static void graphs_load_launch(Graphs *G, const unsigned char *q, const unsigned char *end)
+{
+    /* Older banks end after the links. An incomplete optional list also
+       leaves the base navigation usable. Count the variable records before
+       allocating their contiguous backing arrays. */
+    if (end - q < 8 || memcmp(q, "LNC1", 4)) return;
+    unsigned lists = rd32(q + 4), spots = 0, points = 0;
+    if (!lists || lists > 16) return;
+    q += 8;
+    const unsigned char *scan = q;
+    for (unsigned k = 0; k < lists; k++) {
+        if (end - scan < 4) return;
+        unsigned count = rd32(scan);
+        if (count > 256) return;
+        scan += 4;
+        spots += count;
+        for (unsigned i = 0; i < count; i++) {
+            if (end - scan < 20) return;
+            unsigned targets = rd32(scan + 16);
+            scan += 20;
+            if (!targets || targets > 16 || end - scan < targets * 12) return;
+            scan += targets * 12;
+            points += targets;
+        }
+    }
+    GLaunchList *launch = calloc(lists, sizeof *launch);
+    GLaunchSpot *spot = spots ? calloc(spots, sizeof *spot) : NULL;
+    float *point = points ? calloc(points, 3 * sizeof *point) : NULL;
+    if (!launch || (spots && !spot) || (points && !point)) {
+        free(launch);
+        free(spot);
+        free(point);
+        return;
+    }
+    G->launch = launch;
+    G->nlaunch = lists;
+    G->launch_spots = spot;
+    G->launch_points = point;
+    for (unsigned k = 0; k < lists; k++) {
+        int count = rd32(q);
+        q += 4;
+        launch[k].n = count;
+        launch[k].spot = spot;
+        for (int i = 0; i < count; i++, spot++) {
+            for (int j = 0; j < 3; j++) spot->pos[j] = rdf(q + 4 * j);
+            spot->radius = rdf(q + 12);
+            spot->ntargets = rd32(q + 16);
+            spot->targets = point;
+            q += 20;
+            for (int j = 0; j < 3 * spot->ntargets; j++, q += 4) *point++ = rdf(q);
+        }
+    }
+}
+
 int graphs_load(Graphs *G, const char *path)
 {
     graphs_free(G);
-    FILE *f = fopen(path, "rb"); if (!f) return -1;
-    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-    unsigned char *d = malloc(n); if (!d || fread(d, 1, n, f) != (size_t)n) { fclose(f); free(d); return -2; }
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    if (size < 8 || fseek(f, 0, SEEK_SET)) { fclose(f); return -2; }
+    unsigned char *data = malloc((size_t)size);
+    if (!data || fread(data, 1, (size_t)size, f) != (size_t)size) {
+        fclose(f);
+        free(data);
+        return -2;
+    }
     fclose(f);
-    if (memcmp(d, "GRA1", 4)) { free(d); return -3; }
-    const unsigned char *q = d + 8;
+
+    int error = -3;
+    const unsigned char *q = data + 8, *end = data + size;
+    if (memcmp(data, "GRA1", 4) || rd32(data + 4) != 6) goto invalid;
+    unsigned required_links = 0;
     for (int a = 0; a < 6; a++) {
-        int ng = rd32(q); q += 4; G->area[a].ngraphs = ng; G->area[a].g = calloc(ng + 1, sizeof(GGraph));
-        for (int i = 0; i < ng; i++) {
-            GGraph *g = &G->area[a].g[i]; g->n = rd32(q); g->has_xf = rd32(q + 4); for (int k = 0; k < 12; k++) g->xf[k] = rdf(q + 8 + 4 * k); q += 56;
-            g->nodes = calloc(g->n + 1, sizeof(GNode));
-            for (int j = 0; j < g->n; j++) { GNode *nd = &g->nodes[j]; for (int k = 0; k < 9; k++) (&nd->min[0])[k] = rdf(q + 4 * k); nd->nlinks = rd32(q + 36); nd->link0 = rd32(q + 40); q += 44; }
-        }
-    }
-    G->nlinks = rd32(q); q += 4; G->link = calloc(G->nlinks + 1, sizeof(int)); G->lpos = calloc(3 * (G->nlinks + 1), sizeof(float));
-    for (int i = 0; i < G->nlinks; i++) { G->link[i] = rd32(q); for (int k = 0; k < 3; k++) G->lpos[3 * i + k] = rdf(q + 4 + 4 * k); q += 16; }
-    /* An optional tail: the set's launch lists. One that does not add up is
-       left out; the graphs stand without it. */
-    const unsigned char *end = d + n;
-    if (end - q >= 8 && !memcmp(q, "LNC1", 4)) {
-        int lists = rd32(q + 4), spots = 0, points = 0, good = lists > 0 && lists <= 16; q += 8;
-        const unsigned char *s = q;
-        for (int k = 0; good && k < lists; k++) {
-            if (end - s < 4) { good = 0; break; }
-            int count = rd32(s); s += 4; if (count < 0 || count > 256) { good = 0; break; }
-            for (int i = 0; i < count; i++) {
-                if (end - s < 20) { good = 0; break; }
-                int targets = rd32(s + 16); s += 20;
-                if (targets <= 0 || targets > 16 || end - s < targets * 12) { good = 0; break; }
-                s += targets * 12; points += targets;
-            }
-            spots += count;
-        }
-        if (good) {
-            G->launch = calloc(lists, sizeof *G->launch); G->launch_spots = calloc(spots + 1, sizeof *G->launch_spots);
-            G->launch_points = calloc(3 * (points + 1), sizeof(float));
-            if (G->launch && G->launch_spots && G->launch_points) {
-                GLaunchSpot *spot = G->launch_spots; float *point = G->launch_points;
-                for (int k = 0; k < lists; k++) {
-                    int count = rd32(q); q += 4; G->launch[k].n = count; G->launch[k].spot = spot;
-                    for (int i = 0; i < count; i++, spot++) {
-                        for (int j = 0; j < 3; j++) spot->pos[j] = rdf(q + 4 * j);
-                        spot->radius = rdf(q + 12); spot->ntargets = rd32(q + 16); spot->targets = point; q += 20;
-                        for (int j = 0; j < 3 * spot->ntargets; j++) *point++ = rdf(q + 4 * j);
-                        q += 12 * spot->ntargets;
-                    }
+        if (end - q < 4) goto invalid;
+        unsigned count = rd32(q); q += 4;
+        if (count > 16 || count > (size_t)(end - q) / 56) goto invalid;
+        GArea *area = &G->area[a];
+        if (!count) continue;
+        area->g = calloc(count, sizeof *area->g);
+        if (!area->g) goto failed;
+        area->ngraphs = count;
+        for (unsigned i = 0; i < count; i++) {
+            if (end - q < 56) goto invalid;
+            GGraph *g = &area->g[i];
+            unsigned nodes = rd32(q);
+            g->has_xf = rd32(q + 4);
+            for (int k = 0; k < 12; k++) g->xf[k] = rdf(q + 8 + k * 4);
+            q += 56;
+            if (nodes > 256 || nodes > (size_t)(end - q) / 44) goto invalid;
+            if (!nodes) continue;
+            g->nodes = calloc(nodes, sizeof *g->nodes);
+            if (!g->nodes) goto failed;
+            g->n = nodes;
+            for (unsigned j = 0; j < nodes; j++, q += 44) {
+                GNode *node = &g->nodes[j];
+                for (int k = 0; k < 3; k++) {
+                    node->min[k] = rdf(q + k * 4);
+                    node->max[k] = rdf(q + 12 + k * 4);
+                    node->pos[k] = rdf(q + 24 + k * 4);
                 }
-                G->nlaunch = lists;
+                unsigned nlinks = rd32(q + 36), first = rd32(q + 40);
+                if (nlinks > 16 || first > 6u * 16 * 256 * 16) goto invalid;
+                node->nlinks = nlinks;
+                node->link0 = first;
+                if (first + nlinks > required_links) required_links = first + nlinks;
             }
         }
     }
-    free(d); return 0;
+    if (end - q < 4) goto invalid;
+    unsigned links = rd32(q); q += 4;
+    if (links < required_links || links > (size_t)(end - q) / 16) goto invalid;
+    if (links) {
+        G->link = calloc(links, sizeof *G->link);
+        G->lpos = calloc(links, 3 * sizeof *G->lpos);
+        if (!G->link || !G->lpos) goto failed;
+    }
+    G->nlinks = links;
+    for (unsigned i = 0; i < links; i++, q += 16) {
+        G->link[i] = rd32(q);
+        for (int k = 0; k < 3; k++) G->lpos[3 * i + k] = rdf(q + 4 + k * 4);
+    }
+    graphs_load_launch(G, q, end);
+    free(data);
+    return 0;
+
+failed:
+    error = -2;
+invalid:
+    free(data);
+    graphs_free(G);
+    return error;
 }
 const GLaunchList *graphs_launch(const Graphs *G, int index)
 { return G && index >= 0 && index < G->nlaunch ? G->launch + index : 0; }
@@ -671,7 +762,7 @@ static void patrol_tick(Gang *g, const Graphs *G, const float *ppos, int player_
                  the trigger is not asked again while 0x100000 is set. */
         patrol_anim(g, 1); onishima_accelerate(g, par[P_MAXSPD]);
         if (g->timer++ > (int)par[P_CHASECHK]) g->state = 2;
-        if (!onishima_follow(g)) g->state = 2;
+        if (!chief_follow_route(g,before)) g->state = 2;
         if (!(g->flags&0x100000) && onishima_triggered(g, before, ppos)) onishima_alert(g, ppos);
         break;
     case 4:   /* FUN_8c08642c: direct waypoint approach */
@@ -834,52 +925,6 @@ void gang_spawn_taban(Gang *g, const float *pos, float yaw, const GGraph *graph,
    for at the end of the update (0fac78) corrects it and the next update
    shows it (0fa9e8). Neither runs while he stands still, so the step taken
    on the update that stops him stays ahead of the place others see. */
-/* 0fa744: straight for the target, Onishima's 08771c. Inside parameter +0x2c
-   he slows, down to the player's own pace. `shown` is the place others see
-   (rec +0x6c). Returns the distance left, 0 inside parameter +0x30, and -1
-   when the step would leave the graph (the angles keep what they turned). */
-static float taban_approach(Gang *g,const float *shown)
-{
-    GangMember *m=g->m;const float *par=g->par;
-    float delta[3]={g->target[0]-g->pos[0],0,g->target[2]-g->pos[2]};
-    float distance=sqrtf(delta[0]*delta[0]+delta[2]*delta[2]);
-    if(distance<par[11]) {
-        float pace=onishima_player_speed(g);
-        g->speed=fmaxf(0,g->speed-par[P_DEC]);
-        if(g->speed>pace)g->speed=fmaxf(pace,g->speed-par[P_DEC]);
-    }
-    if(distance<par[12])return 0;
-    int yaw=onishima_yaw(g);
-    if(m->chief.turn_wait>0)m->chief.turn_wait--;
-    else if(g->flags&0x200) {
-        int angles[3]={m->chief.pitch,yaw,0};
-        float d[3]={shown[0]-m->chief.wall_pos[0],shown[1]-m->chief.wall_pos[1],shown[2]-m->chief.wall_pos[2]};
-        if(sqrtf(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])>2.f)solo_wall_turn(angles,g->route_stride.normal,1);
-        else {solo_wall_turn(angles,g->route_stride.normal,m->chief.wall_choice);m->chief.wall_choice=!m->chief.wall_choice;}
-        m->chief.turn_wait=15;memcpy(m->chief.wall_pos,shown,12);
-        yaw=angles[1];
-    } else yaw=onishima_turn(g,delta,&m->chief.pitch,yaw);
-    onishima_face(g,yaw);
-    float flat=heli_cos(m->chief.pitch);
-    float next[3]={g->pos[0]+heli_sin(yaw)*flat*g->speed,g->pos[1]+g->vy,g->pos[2]+heli_cos(yaw)*flat*g->speed};
-    if(g->state!=6) {
-        int node=g->graph?graph_node_at(g->graph,next):-1;
-        if(g->graph && node<0)return -1;
-        memcpy(g->lastnode,shown,12);g->node=node;
-    }
-    memcpy(g->pos,next,12);
-    return distance-g->speed;
-}
-/* 0fa5c8: the planned ring, Onishima's 0875a0. The last place on the graph
-   he remembers (task +0xd4) is the one shown. */
-static int taban_route(Gang *g,const float *shown)
-{
-    if(!g->graph || g->npath<=0 || !(g->pathi<g->npath || route_final_centre(g)))return 0;
-    float last[3];memcpy(last,g->lastnode,12);
-    int more=onishima_follow(g);
-    memcpy(g->lastnode,graph_node_at(g->graph,shown)>=0?shown:last,12);
-    return more;
-}
 /* 0fb198: his pitch and yaw turn toward the player, seen from the place
    shown. */
 static void taban_face(Gang *g,const float *shown,const float *player)
@@ -887,8 +932,6 @@ static void taban_face(Gang *g,const float *shown,const float *player)
     float delta[3]={player[0]-shown[0],player[1]-shown[1],player[2]-shown[2]};
     onishima_face(g,onishima_turn(g,delta,&g->m[0].chief.pitch,onishima_yaw(g)));
 }
-static void taban_slow(Gang *g)
-{if(g->speed>0){g->speed-=g->par[P_DEC];if(g->speed<0)g->speed=0;}}
 /* 0faf64: after parameter +0 updates on the move he stops for breath. */
 static void taban_tire(Gang *g)
 {
@@ -936,10 +979,9 @@ static void taban_air(Gang *g)
     m->chief.jump_vy-=g->par[17];
 }
 
-static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, float player_speed, int player_off_graph,
+static void taban_tick(Gang *g, const Graphs *G, const float *ppos, int player_off_graph,
                        float (*ground)(void *, float, float, float), void *gctx)
 {
-    (void)area;(void)player_speed;
     const float *par = g->par;GangMember *m=g->m;
     if(g->flags&0x20)return; /* 0f9580 */
     if(g->flags&0x10)g->state=11;
@@ -968,13 +1010,13 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
                  then a ring to the player's node or the straight chase. */
         g->timer = 0;
         if(player_off_graph || !g->graph) {
-            taban_slow(g);if(player_off_graph && (g->flags&0x80))g->pos[1]+=g->vy; /* a fall goes on while he waits */
+            decelerate(g);if(player_off_graph && (g->flags&0x80))g->pos[1]+=g->vy; /* a fall goes on while he waits */
             break;
         }
         g->node=graph_node_at(g->graph,shown);
         if(g->node<0) {
             int last=graph_node_at(g->graph,g->lastnode);
-            if(last<0)taban_slow(g);
+            if(last<0)decelerate(g);
             else {memcpy(g->target,g->graph->nodes[last].pos,12);g->target_player=0;g->state=6;}
             break;
         }
@@ -987,18 +1029,18 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
                  parameter +8. */
         taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);
         if((unsigned)g->timer++>(unsigned)par[P_CHASECHK])g->state=3;
-        if(!taban_route(g,shown))g->state=3;
+        if(!chief_follow_route(g,shown))g->state=3;
         if(taban_launch_spot(g,shown))g->state=13;else taban_tire(g);
         break;
     case 5: { /* 0f9d10: the straight chase, until the whip reaches */
         taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);
-        float left=taban_approach(g,shown);
+        float left=chief_approach(g,shown,1);
         if(left<0 || (g->graph && g->node!=graph_node_at(g->graph,ppos))){g->state=3;g->flags&=~0x40;break;}
         if(left<=par[P_RANGE]){g->state=7;taban_anim(g,7);g->flags|=2;g->cnt=0;g->timer=0;g->speed=0;}
         else taban_tire(g);
         break; }
     case 6:   /* 0f9dcc: back to the last place on the graph */
-        taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);taban_approach(g,shown);
+        taban_anim(g,1);onishima_accelerate(g,par[P_MAXSPD]);chief_approach(g,shown,1);
         g->node=g->graph?graph_node_at(g->graph,shown):-1;
         if(g->node>=0){g->state=3;g->target_player=1;memcpy(g->target,ppos,12);}
         break;
@@ -1031,7 +1073,7 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
         if(g->speed>0) {
             g->speed-=par[P_DEC];
             if(g->speed<0)g->speed=0;
-            else {taban_approach(g,shown);g->speed-=par[P_ACC];}
+            else {chief_approach(g,shown,1);g->speed-=par[P_ACC];}
         }
         {unsigned old=(unsigned)g->cnt;g->cnt=(int)(old+1);
          if(old>=(unsigned)par[P_REGROUP]){g->flags&=~0x10000;g->cnt=0;g->state=g->saved;}}
@@ -1048,7 +1090,7 @@ static void taban_tick(Gang *g, const Graphs *G, int area, const float *ppos, fl
         if(g->flags&0x20)break;
         {float limit=par[P_MAXSPD]*2.f;
          if(g->speed<limit){g->speed+=2.f*par[P_ACC];if(g->speed>limit)g->speed=limit;}}
-        if(!taban_route(g,shown)){g->flags|=0x20;g->speed=0;}
+        if(!chief_follow_route(g,shown)){g->flags|=0x20;g->speed=0;}
         break;
     case 13: { /* 0fa2bc: the leap, measured from the place shown. He rises
                   20 above the higher end; the way across is shared out
@@ -2511,7 +2553,6 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if(g->flags&0x20){formation_detach(g);g->active=0;return;} /* 070ba4, before this group's child AI */
     if(g->mode==1 && !g->tagged){g->arrow_frame+=1.f;if(g->arrow_frame>=120.f)g->arrow_frame-=120.f;}
     g_wall_ctx = gctx;
-    { int trig_now = 0; (void)trig_now; }
     if (g->mode == 1) { solo_tick(g, ppos, police_attack, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 2) { patrol_tick(g, G, ppos, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 3) { mover_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
@@ -2520,7 +2561,7 @@ void gang_tick(Gang *g, const Graphs *G, int area, const float *ppos, float pspe
     if (g->mode == 6) { denki_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 7) { rocket_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if (g->mode == 8) { tank_tick(g, ppos); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
-    if (g->mode == 9) { taban_tick(g, G, area, ppos, pspeed, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
+    if (g->mode == 9) { taban_tick(g, G, ppos, player_off_graph, ground, gctx); memcpy(g->pprev, ppos, 12); g->have_prev = 1; return; }
     if(g->mode==10){mines_tick(g,ppos);return;}
     /* Kairiki's leader 08ba30 steps through a stride of its own (08c68c,
        08c8a8) that is 07283c's in every rule. */

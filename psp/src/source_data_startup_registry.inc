@@ -121,7 +121,7 @@
     {"source_data_ptr_kogane_tunnel_materials.jsd",116u},
     {"source_data_ptr_mission_cast.jsd",596u},
     {"source_data_ptr_movie_tables.jsd",800u},
-    {"source_data_ptr_para_source.jsd",340u},
+    {"source_data_ptr_para_source.jsd",372u},
     {"source_data_ptr_pause_map_entries.jsd",1887u},
     {"source_data_ptr_player_body.jsd",19264u},
     {"source_data_ptr_player_motion.jsd",22827u},

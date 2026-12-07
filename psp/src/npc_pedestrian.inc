@@ -40,6 +40,7 @@ static PedestrianViewJob pedestrian_view_job,pedestrian_replay_view;
 static Npcs *pedestrian_owner;
 static unsigned pedestrian_scan;
 static int pedestrian_async,pedestrian_view_requested,pedestrian_view_async;
+static int pedestrian_deferred_for_draw;
 static unsigned pedestrian_batch_counts[4]; /* logic jobs/people, view jobs/people */
 typedef char PedLogicBudget[(sizeof pedestrian_job+sizeof pedestrian_replay_job+sizeof pedestrian_tail+sizeof pedestrian_ticks+sizeof pedestrian_tick_totals+sizeof pedestrian_view_job+sizeof pedestrian_replay_view+64<=PED_LOGIC_WORK_BYTES)?1:-1];
 static void pedestrian_result(const Ped *p,PedestrianResult *r)
@@ -211,6 +212,11 @@ static void pedestrian_commit(Npcs *s,const PedestrianJob *j,int have_view)
    fenced off, is replayed. */
 static void pedestrian_join(int hold)
 {
+    /* Occlusion, pose preparation and drawing must see one position per
+       pedestrian. Once a draw uses the previous tick, leave the new tick
+       pending until the next update or view begins. */
+    if(hold && pedestrian_deferred_for_draw)return;
+    pedestrian_deferred_for_draw=0;
     if(pedestrian_tail_owner) {
         pedestrian_commit(pedestrian_tail_owner,&pedestrian_tail,pedestrian_view_requested);
         pedestrian_tail_owner=NULL;
@@ -220,7 +226,7 @@ static void pedestrian_join(int hold)
         int status=pedestrian_async ? pedestrian_me_poll():0;
         if(status<0) {
             /* Every result and descriptor still belongs to the ME. */
-            if(hold)return;
+            if(hold){pedestrian_deferred_for_draw=1;return;}
             status=pedestrian_me_finish();
         }
         int complete=status==1;

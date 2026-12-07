@@ -21,14 +21,9 @@ typedef struct {
 void chars_skater_stage(const CharLight lights[2]);
 CharSkaterScope chars_skater_begin(const void *owner);
 void chars_skater_end(CharSkaterScope saved);
-/* 1: the members of a rival gang, those who wait at their places and the
-   three of a chase, take the skaters' two-tone light, vertex by vertex, as
-   the player does. Off since 2026-12-05: they are drawn in their plain
-   colours by the GE alone, which leaves no work per frame for the CPU. The
-   player, a lone challenger and the skaters among the pedestrians keep the
-   light. */
+/* Waiting and chase gang members share the player's two-tone model lighting. */
 #ifndef JGR_RIVAL_LIGHTING
-#define JGR_RIVAL_LIGHTING 0
+#define JGR_RIVAL_LIGHTING 1
 #endif
 /* One GU state setup for a run of draws from one bank (the pedestrian loop). */
 void chars_actor_scope_begin(const Chars *bank);

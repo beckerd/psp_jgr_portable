@@ -42,7 +42,6 @@ typedef struct TankSolidShape {
 } TankSolidShape;
 typedef struct {
     unsigned id;int handle;
-    unsigned char asked;
     float place[3],yaw;int aim;
     ColTri *triangles;
 } TankSolidSlot;
@@ -144,35 +143,31 @@ static inline TankSolids *tank_solids_load(Collision *world,const char *path)
     return s;
 }
 static inline void tank_solid_drop(TankSolids *s,TankSolidSlot *t)
-{col_surface_remove(s->world,t->handle);t->handle=0;t->asked=0;}
-/* The solid of tank `id` where it now stands: made when the tank has none,
- * made again when its place or heading changed, or its aim while
- * `follow_aim`. Returns 0 when the tank has no solid afterwards. Changes
- * the level's surfaces: see tank_solids_ask. */
-static inline int tank_solids_stand(TankSolids *s,unsigned id,const float place[3],float yaw,int aim,int follow_aim)
+{col_surface_remove(s->world,t->handle);t->handle=0;}
+
+static inline void tank_solid_update(TankSolids *s,TankSolidSlot *slot,const TankSolidAsk *a)
 {
-    if(!s)return 0;
-    TankSolidSlot *slot=NULL,*spare=NULL;
-    for(int i=0;i<TANK_SOLID_SLOTS;i++) {
-        TankSolidSlot *t=s->slots+i;
-        if(t->handle){if(t->id==id){slot=t;break;}}
-        else if(!spare)spare=t;
+    if(slot->handle && !memcmp(slot->place,a->place,sizeof slot->place) &&
+       slot->yaw==a->yaw && (slot->aim==a->aim || !a->follow_aim))return;
+    if(!slot->triangles){
+        slot->triangles=malloc(s->shape.triangles*sizeof *slot->triangles);
+        if(!slot->triangles)return;
     }
-    if(slot) {
-        slot->asked=1;
-        if(!memcmp(slot->place,place,12) && slot->yaw==yaw && (slot->aim==aim || !follow_aim))return 1;
-        tank_solid_pose(&s->shape,place,yaw,aim,slot->triangles);s->posed++;
-        if(!col_surface_publish(s->world,slot->handle,slot->triangles,NULL,s->shape.triangles)){tank_solid_drop(s,slot);return 0;}
-    } else {
-        if(!(slot=spare))return 0;
-        if(!slot->triangles && !(slot->triangles=malloc(s->shape.triangles*sizeof *slot->triangles)))return 0;
-        tank_solid_pose(&s->shape,place,yaw,aim,slot->triangles);s->posed++;
+    tank_solid_pose(&s->shape,a->place,a->yaw,a->aim,slot->triangles);
+    s->posed++;
+    if(slot->handle){
+        if(!col_surface_publish(s->world,slot->handle,slot->triangles,NULL,s->shape.triangles)){
+            tank_solid_drop(s,slot);
+            return;
+        }
+    }else{
         slot->handle=col_surface_add(s->world,slot->triangles,NULL,s->shape.triangles);
-        if(!slot->handle)return 0;
-        slot->id=id;slot->asked=1;
+        if(!slot->handle)return;
+        slot->id=a->id;
     }
-    memcpy(slot->place,place,12);slot->yaw=yaw;slot->aim=aim;
-    return 1;
+    memcpy(slot->place,a->place,sizeof slot->place);
+    slot->yaw=a->yaw;
+    slot->aim=a->aim;
 }
 /* A tank's update: it wants its solid where it stands. Touches nothing
  * but the list of requests. */
@@ -185,20 +180,30 @@ static inline void tank_solids_ask(TankSolids *s,unsigned id,const float place[3
     if(a==s->asks+s->nasks)s->nasks++;
     a->id=id;memcpy(a->place,place,12);a->yaw=yaw;a->aim=aim;a->follow_aim=follow_aim;
 }
-/* Carries the requests out: a tank that did not ask since the last time
- * loses its solid. */
+/* Retire departed tanks before giving their slots to arrivals. A tank
+ * that stays keeps its handle across updates, including when the pool fills. */
 static inline void tank_solids_apply(TankSolids *s)
 {
     if(!s)return;
+    TankSolidSlot *matched[TANK_SOLID_SLOTS]={0};
+    for(int i=0;i<TANK_SOLID_SLOTS;i++) {
+        TankSolidSlot *slot=s->slots+i;
+        if(!slot->handle)continue;
+        int j=0;
+        while(j<s->nasks && s->asks[j].id!=slot->id)j++;
+        if(j==s->nasks)tank_solid_drop(s,slot);
+        else matched[j]=slot;
+    }
+    int spare=0;
     for(int i=0;i<s->nasks;i++) {
-        const TankSolidAsk *a=s->asks+i;
-        tank_solids_stand(s,a->id,a->place,a->yaw,a->aim,a->follow_aim);
+        TankSolidSlot *slot=matched[i];
+        if(!slot){
+            while(spare<TANK_SOLID_SLOTS && s->slots[spare].handle)spare++;
+            if(spare==TANK_SOLID_SLOTS)continue;
+            slot=s->slots+spare;
+        }
+        tank_solid_update(s,slot,s->asks+i);
     }
     s->nasks=0;
-    for(int i=0;i<TANK_SOLID_SLOTS;i++) {
-        TankSolidSlot *t=s->slots+i;
-        if(t->handle && !t->asked)tank_solid_drop(s,t);
-        t->asked=0;
-    }
 }
 #endif

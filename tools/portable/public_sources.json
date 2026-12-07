@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "7cb2bb4ba7c5caae0ee88042e3870557e0239aca274ded8628e09f606a7155f9",
+      "sha256": "6e361df1113d7c7d4cb6dcdb05c8bf98ba44c24117cbfc7d3979fcb3bf2768e4",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1239,7 +1239,7 @@
     },
     {
       "path": "psp/tests/enemy_audio_preload_sanitize.c",
-      "sha256": "eec460f047eb576341cf5a1dc13f0ca3f4649b8e1fb5660e5a04e8b340e80079",
+      "sha256": "4d939ed0e431b80c01a494bc71542616bea3e19edc3dce67a1d729d7bc30c0d3",
       "review": "Host enemy-audio selection, cache, failure and lifetime assertions; loads supplied prepared tables at runtime instead of embedding game data."
     },
     {
@@ -1249,7 +1249,7 @@
     },
     {
       "path": "psp/tests/enemy_prewarm_sanitize.c",
-      "sha256": "a15d89d86c6ec5113c460aad42e8b620efd6ecce346d1a6129be93958dbf28dc",
+      "sha256": "b321e84bf0dcba87329063e48596b74516a00a839b2c827dfc5424d6ad5c2259",
       "review": "Synthetic host checks for enemy graphics residency, failures, player burn lifetime, torso attachment, and teardown."
     },
     {
@@ -1390,7 +1390,7 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "fdff0c669f80ed6226ff4be9d213f900a7b5695f6ffbd37d888fc543b644062d"
+      "sha256": "bed812f2de42e4da338230be75739989bd7c9c1efaa32cf5b29149f5f60ea853"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -1584,7 +1584,7 @@
     },
     {
       "path": "psp/tests/tank_solid.c",
-      "sha256": "f491f47a081c061fe4b0d6fc3675e5c274ec6b61cdd62328a781299747192a52",
+      "sha256": "e3120a4da3f96055df9ae14e8f63526b779547ddfa6767012a69e1fcd00de5fe",
       "review": "Tank solids: the reader of the prepared shape, the pose against the models' node matrices and the solids a level keeps, on a made-up shape; a prepared file is stood up when one is supplied."
     },
     {
@@ -1659,7 +1659,7 @@
     },
     {
       "path": "psp/tests/test_gang_navigation.py",
-      "sha256": "c09f20610deb9da015c6d513d59bffdad9996c0c0e4d0b5e33339bdcbea81d41",
+      "sha256": "c7f2a2aabcf4403d750c1c1bf1681ba4f8877097cb8827835c8f8e542beb890f",
       "review": "Sanitizer-backed runner for the synthetic production navigation regressions."
     },
     {
@@ -1764,8 +1764,8 @@
     },
     {
       "path": "psp/tests/test_rival_lighting.py",
-      "sha256": "5086124f6d19360af4b42fb967e392227910009de196a7b7df6214cf9478993b",
-      "review": "Rival gang members without the skaters' light: the switch and its three uses in the production source. No data."
+      "sha256": "2ccb1b8e81bd64686601fe5cb918a38e68ca97ebe0a7d84fa7a1c771bfe77d13",
+      "review": "Tests the default and override for rival model lighting, the independent ground shadow setting, and the waiting and chase draw paths."
     },
     {
       "path": "psp/tests/test_roster_animations.py",
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "9a2be2ccd10bb5a446b13104da4385164a5ee426ab8d50396820984c15850733",
+      "sha256": "e3047778fd74289a2dacb120313917f3ae1cf80db8c1d47396c651b8da109b7e",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ef4ec8279e6cdd9f431ba56ac3fe1d904f72fcc785f87fc93f365a6333a0165d",
+      "sha256": "ca62feab114f7fc3a403923b59a736860f685397071f95cb760db1dc1bbb0cbc",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "34d8a20c42f269060cb4af131cadb83cdad7080054cabbb388d0c2fc16ec3898",
+      "sha256": "484aa495026689dfaa4351c7bc2894ebafbe1542d24ca6657474d4d2ad5885e9",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -3504,7 +3504,7 @@
     },
     {
       "path": "psp/tests/pedestrian_occlusion.c",
-      "sha256": "379401b863ba302bd5d3d3441cb4b0d4ee081ca335a0bea5895f8dcce4525b2a",
+      "sha256": "e059e43ebb30c856f6ba6320465639a575d5cf153c1ed141b1278e2fe8b6bd53",
       "review": "Host regression or reference implementation for pedestrian occlusion. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
     },
     {
@@ -3514,8 +3514,8 @@
     },
     {
       "path": "psp/tests/pedestrian_pipeline.c",
-      "sha256": "1ddb5317cc66efa68e39cfb74d69f582aa5805febc9ac7fde298623e0a392b63",
-      "review": "Host regression or reference implementation for pedestrian pipeline. Inputs are synthetic fixtures, measured test-camera transforms or separately supplied prepared game files."
+      "sha256": "e589047e54c94a05d451f3318c5367eb376a166ccd7ea8dbede7fc16f6df4330",
+      "review": "Exercises pedestrian render scheduling, command generation and capacity fallback with host fixtures."
     },
     {
       "path": "psp/tests/pedestrian_scheduler.c",

@@ -75,14 +75,14 @@ static void onishima_queue_stride(Gang *g,const float before[3])
     /* The place others see stays the published one until the next tick. */
     memcpy(g->pos,before,sizeof g->pos);
 }
-/* 0875a0: walk the planned ring, a node's centre and then the portal to
+/* 0875a0 (Taban: 0fa5c8): walk the planned ring, a node's centre and then the portal to
    the next node. The angles turned here are this step's only; the stride
    turns the published ones toward the ground actually covered. A step is
    not tested against the graph. Returns 0 once the last portal is behind
    (the centre of the last node is all that remains) and when the ring is
    used up; the tick that reaches the last centre stops him and still
    returns 1. */
-static int onishima_follow(Gang *g)
+static int chief_follow_route(Gang *g, const float shown[3])
 {
     if(!g->graph || g->npath<=0 || !(g->pathi<g->npath || route_final_centre(g)))return 0;
     float point[3];route_point(g,point);
@@ -92,7 +92,7 @@ static int onishima_follow(Gang *g)
        ring the step is the whole speed along the ground, whatever lean the
        last stride left him (the straight approach, 08771c, keeps the lean). */
     int pitch=0,yaw=onishima_turn(g,delta,&pitch,onishima_yaw(g));
-    if(graph_node_at(g->graph,g->pos)>=0)memcpy(g->lastnode,g->pos,12);
+    if(graph_node_at(g->graph,shown)>=0)memcpy(g->lastnode,shown,12);
     g->pos[0]+=heli_sin(yaw)*g->speed;g->pos[1]+=g->vy;g->pos[2]+=heli_cos(yaw)*g->speed;
     if(distance2>g->speed*g->speed)return 1;
     if(g->pathi>=g->npath) { /* the last centre: the ring ends */
@@ -105,18 +105,18 @@ static int onishima_follow(Gang *g)
     g->node=g->route_node;g->route_phase=1;
     return 1;
 }
-/* 08771c: head straight for the target. Returns the distance left, 0
+/* 08771c (Taban: 0fa744): head straight for the target. Returns the distance left, 0
    inside the arrival distance, -1 when the step would leave the graph
    (the angles keep what they have turned). After a wall he holds his
    angles for 15 ticks, the lean of the ground included, and a leaning
    body covers less ground. */
-static float onishima_approach(Gang *g)
+static float chief_approach(Gang *g, const float shown[3], int chasing_player)
 {
     GangMember *m=g->m;const float *par=g->par;
     float delta[3]={g->target[0]-g->pos[0],0,g->target[2]-g->pos[2]};
     float distance=sqrtf(delta[0]*delta[0]+delta[2]*delta[2]);
-    float baseline=(g->flags&0x100000)?onishima_player_speed(g):0;
-    if(distance<par[(g->flags&0x100000)?11:10]) {
+    if(distance<par[chasing_player?11:10]) {
+        float baseline=chasing_player?onishima_player_speed(g):0;
         g->speed=fmaxf(0,g->speed-par[P_DEC]);
         if(g->speed>baseline)g->speed=fmaxf(baseline,g->speed-par[P_DEC]);
     }
@@ -125,10 +125,10 @@ static float onishima_approach(Gang *g)
     if(m->chief.turn_wait>0)m->chief.turn_wait--;
     else if(g->flags&0x200) {
         int angles[3]={m->chief.pitch,yaw,0};
-        float d[3]={g->pos[0]-m->chief.wall_pos[0],g->pos[1]-m->chief.wall_pos[1],g->pos[2]-m->chief.wall_pos[2]};
+        float d[3]={shown[0]-m->chief.wall_pos[0],shown[1]-m->chief.wall_pos[1],shown[2]-m->chief.wall_pos[2]};
         if(sqrtf(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])>2.f)solo_wall_turn(angles,g->route_stride.normal,1);
         else {solo_wall_turn(angles,g->route_stride.normal,m->chief.wall_choice);m->chief.wall_choice=!m->chief.wall_choice;}
-        m->chief.turn_wait=15;memcpy(m->chief.wall_pos,g->pos,12);
+        m->chief.turn_wait=15;memcpy(m->chief.wall_pos,shown,12);
         yaw=angles[1];
     } else yaw=onishima_turn(g,delta,&m->chief.pitch,yaw);
     onishima_face(g,yaw);
@@ -137,11 +137,16 @@ static float onishima_approach(Gang *g)
     if(g->state!=6) {
         int node=g->graph?graph_node_at(g->graph,next):-1;
         if(g->graph && node<0)return -1;
-        memcpy(g->lastnode,g->pos,12);g->node=node;
+        memcpy(g->lastnode,shown,12);g->node=node;
     }
     memcpy(g->pos,next,12);
     return distance-g->speed;
 }
+static float onishima_approach(Gang *g)
+{
+    return chief_approach(g, g->pos, g->flags & 0x100000);
+}
+
 static int onishima_primary(const Gang *g)
 {
     

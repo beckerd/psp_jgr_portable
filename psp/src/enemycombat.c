@@ -74,14 +74,6 @@ static int body_contact(EnemyCombatWorld *w,const float *point,float radius)
     for(int i=0;i<n;i++)if(spheres[i][3]>0 && enemy_body_sphere_overlap(spheres[i],other))return i;
     return -1;
 }
-static int shot_hit(void *context,const float *origin,int kind)
-{
-    EnemyCombatWorld *w=context;(void)origin;(void)kind;
-    if(!player_bullet_vulnerable(w->player))return 0;
-    if(body_contact(w,w->gang.target,.1f)<0)return 0;
-    if(!w->pending_attribute)w->pending_attribute=26;
-    return 1;
-}
 static void impact_pending(EnemyCombatWorld *w,const SourceActorContact *nearest,unsigned group,int attribute)
 {
     if(w->pending_attribute)return;
@@ -119,6 +111,16 @@ static int sphere_impact_body(EnemyCombatWorld *w,const float *point,const float
     if(!group)return 0;
     impact_pending(w,&nearest,group,attribute);
     return 1;
+}
+static int shot_hit(void *context,const float *origin,int kind)
+{
+    EnemyCombatWorld *w=context;(void)kind;
+    if(!player_bullet_vulnerable(w->player))return 0;
+    if(w->pending_attribute)return body_contact(w,w->gang.target,.1f)>=0;
+    /* The shared shot task registers a radius-0.1 sphere of attribute 27
+       (1b9398/1b93a8). 089938 publishes the current player anchor with the
+       muzzle as the sphere's previous position, which sets the hit direction. */
+    return sphere_impact(w,w->gang.target,origin,.1f,27);
 }
 /* 0b6f24 / 0b6218: a route vehicle's body is a box, not a sphere. Corners
    arrive in authored order; attribute 30 (PatCar, Benz), 31 (Bike) and 32
@@ -990,7 +992,7 @@ void enemycombat_tick(EnemyCombatWorld *w)
     }
     body_hold_end(w);
     enemy_gas_tick(&w->gases);gas_contacts(w);
-    enemyshot_tick(&w->shots,w->gang.target);
+    if(enemyshot_tick(&w->shots,w->gang.target))w->body_track=1;
     float p[3]={w->player->x,w->player->y,w->player->z};enemy_missile_tick(&w->missiles,p);
     enemy_shell_tick(&w->shells);
     enemy_wave_tick(&w->waves);

@@ -938,6 +938,27 @@ static int gang_model(int kind)
     }
 }
 
+#if JGR_PORTABLE_ASSETS
+#include "source_data_main_remaining_enemy_maps.inc"
+#else
+#include "generated/source_data/main_remaining_enemy_maps.inc"
+#endif
+
+static int route_vehicle_motion(int kind, int state)
+{
+    switch (kind) {
+    case 11: return patcar_motion(state, binding_patcar);
+    case 12: return bike_motion(state);
+    case 14: return benz_motion(state, binding_benz);
+    default: return 0;
+    }
+}
+
+static const signed char *helicopter_motions(const Gang *g)
+{
+    return g->kind == 13 ? binding_heri : binding_bheri;
+}
+
 static int gang_motion(const Gang *g, const GangMember *member, int model)
 {
     if(gang_source_member(g) && member)return gang_police_motion(member);
@@ -956,12 +977,6 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
 
 #include "generated/source_data/main_enemy_maps.inc"
 
-#endif
-
-#if JGR_PORTABLE_ASSETS
-#include "source_data_main_remaining_enemy_maps.inc"
-#else
-#include "generated/source_data/main_remaining_enemy_maps.inc"
 #endif
 
     const signed char *table = 0; int table_count = 0;
@@ -1005,17 +1020,10 @@ static int gang_motion(const Gang *g, const GangMember *member, int model)
         int state = member->solo.old_anim >= 0 && member->solo.old_anim < 3 ? member->solo.old_anim : 0;
         return binding_rivals[g->kind - 18][state];
     }
-    if (g->mode == 3 && g->kind == 11) {   /* state table 0x8c1b8c28; semantic table 0x8c1b620c */
-        return patcar_motion(g->unit_state,binding_patcar);
-    }
-    if (g->mode == 3 && g->kind == 12) return bike_motion(g->unit_state);   /* state table 0x8c1b8f30; semantic table 0x8c1b62bc */
-    if (g->mode == 3 && g->kind == 14) return benz_motion(g->unit_state,binding_benz);   /* state table 0x8c1c9a50; semantic table 0x8c1b6408 */
+    if (g->mode == 3) return route_vehicle_motion(g->kind, g->unit_state);
     if (g->mode == 4) { /* Four-object helicopter roots use their own table. */
-        const signed char *motion=g->kind==13 ? binding_heri:binding_bheri;
-        /* The seventh clip is the level one of 0a50d4;
-           gang_heli_idle_motions asks for it with a state below zero. */
-        int state=g->unit_state>=1 && g->unit_state<=3 ? g->unit_state+1:g->unit_state<0 ? 6:0;
-        return motion[state];
+        int state = g->unit_state >= 1 && g->unit_state <= 3 ? g->unit_state + 1 : 0;
+        return helicopter_motions(g)[state];
     }
     if (g->mode == 5) {   /* Sniper semantic table 0x8c1b60a0 -> raw local motions */
         return sniper_motion(g->action,g->unit_state,g->m[0].aim);
@@ -1964,27 +1972,17 @@ static unsigned rival_mission_rows(const Level *L,int kind,unsigned skin)
 /* 081454, 084664 and 0aad60 hold a state's clip at its last frame. The
    route code keeps those clocks, so hand it the lengths from the resident
    model: sixteen states for the cars, seventeen for the Bike. */
-/* The helicopter's clips while no other plays (0a50d4): the level one and
-   the nose-down one of forward flight. gang_motion keeps the clip tables and
-   is asked by the state, as patcar_clips_bind asks it. */
-static void gang_heli_idle_motions(Gang *g,int model,int *level,int *forward)
+static void patcar_clips_bind(const Gang *g)
 {
-    int state=g->unit_state;
-    g->unit_state=-1;*level=gang_motion(g,NULL,model);
-    g->unit_state=0;*forward=gang_motion(g,NULL,model);
-    g->unit_state=state;
-}
-static void patcar_clips_bind(Gang *g)
-{
-    unsigned short frames[17]={0};int model=gang_model(g->kind),state=g->unit_state;
+    unsigned short frames[17]={0};int model=gang_model(g->kind);
     if(chars.h && (unsigned)model<chars.h->n_chars) {
         const JgcChar *ch=chars.chars+model;
         for(int s=0;s<(g->kind==12 ? 17:16);s++) {
-            g->unit_state=s;int motion=gang_motion(g,NULL,model);
+            int motion=route_vehicle_motion(g->kind,s);
             if((unsigned)motion<ch->nmotions)frames[s]=(unsigned short)chars.motions[ch->motion0+motion].nframes;
         }
     }
-    g->unit_state=state;gang_patcar_clips(g->kind,frames);
+    gang_patcar_clips(g->kind,frames);
     JGR_GAME_TRACE("route%d: clips loop %u turn %u/%u return %u/%u stop %u\n",g->kind,frames[g->kind==12 ? 10:13],
         frames[g->kind==12 ? 11:14],frames[g->kind==12 ? 12:15],frames[g->kind==12 ? 8:11],frames[g->kind==12 ? 9:12],frames[g->kind==12 ? 3:2]);
 }
@@ -7654,8 +7652,8 @@ render_bench_redraw:
                     } else if(g->mode==4 && !g->unit_state && gang_heli_cruise(g)<1.f) {
                         /* 0a50d4: a helicopter that stands in the air is
                            level, and a slow one partly so. */
-                        int level,forward;gang_heli_idle_motions(g,source_model,&level,&forward);
-                        chars_draw_one_xf_blend(bank,ch,root,level,frame,forward,frame,gang_heli_cruise(g),-1,0,0);
+                        const signed char *clips=helicopter_motions(g);
+                        chars_draw_one_xf_blend(bank,ch,root,clips[6],frame,clips[0],frame,gang_heli_cruise(g),-1,0,0);
                     } else {
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;

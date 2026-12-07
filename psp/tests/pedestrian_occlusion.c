@@ -8,7 +8,7 @@ static int (*chain_step)(void *);static void *chain_job;static unsigned view_joi
 /* Set when the test runs a crowd job to its end: poll then reports it done. */
 static int view_done,chain_done;
 int pedestrian_me_begin(int (*step)(void *),void *job,size_t bytes)
-{(void)bytes;assert(!view_job);view_step=step;view_job=job;view_done=0;
+{(void)bytes;if(view_job)return 0;view_step=step;view_job=job;view_done=0;
  if(step==pedestrian_occlusion_step){dispatches++;if(cancelled){step(job);return 1;}while(!step(job)){} }
  else assert(view_testing);return 1;}
 int pedestrian_me_chain(int (*step)(void *),void *job,size_t bytes)
@@ -151,5 +151,20 @@ int main(void)
     for(unsigned tick=0;tick<2;tick++)npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
     npcs_ticks_end();npcs_update_finish();
     for(unsigned i=0;i<MAX_PED+13;i++)assert(people[i].frame==2);
+    /* Movement finishing after the occlusion pass must not change the
+       position used for this frame's early poses or final draws. */
+    s.count=1;proxies=1;
+    people[0]=(Ped){.active=1,.visible=1,.near=1,.seen=1,.nwp=2,.dir=1,.speed=1,.z=-20};
+    people[0].wp[1][0]=10;people[0].wp[1][2]=-20;
+    npcs_update_begin(&s,NULL,1.f/30.f,0,0,0,0);
+    npcs_view_begin(&s,view,0x3555,480.f/272.f);
+    npcs_prepare_occlusion(&s,&bank,NULL,NULL,(float[3]){0});
+    assert(people[0].x==0 && pedestrian_hidden(&s,&bank,0));
+    while(!view_step(view_job)){}view_done=1;
+    while(!chain_step(chain_job)){}chain_done=1;
+    npcs_view_finish();
+    assert(people[0].x==0 && pedestrian_hidden(&s,&bank,0));
+    npcs_update_finish();
+    assert(people[0].x==1 && !view_job && !chain_job);
     puts("pedestrian empty/compacted occlusion checks passed");return 0;
 }

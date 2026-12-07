@@ -51,12 +51,16 @@ static void shot_impact(EnemyShots *w,EnemyShot *s,int sound)
     }
     if(sound && w->sound)w->sound(w->context,-0xffef,s->pos);
 }
-void enemyshot_tick(EnemyShots *w,const float *anchor)
+int enemyshot_tick(EnemyShots *w,const float *anchor)
 {
+    int contact_next_tick=0;
     for(unsigned i=0;i<ENEMY_SHOT_CAPACITY;i++) {
         EnemyShot *s=w->shots+i;if(!s->active)continue;
         switch(s->state) {
-        case 0:shot_probe(w,s,s->origin,s->target);s->state=1;break;
+        case 0:
+            shot_probe(w,s,s->origin,s->target);s->state=1;
+            if(s->mode==1 && !s->wall)contact_next_tick=1;
+            break;
         case 1:
             if(s->mode==2){s->feedback=!!s->wall;s->state=6;}
             else if(s->wall)shot_impact(w,s,0);
@@ -81,4 +85,5 @@ void enemyshot_tick(EnemyShots *w,const float *anchor)
             if(s->contact)w->hits++;
         }
     }
+    return contact_next_tick;
 }
