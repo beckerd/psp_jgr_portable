@@ -439,7 +439,7 @@ static const PlayerLightVertex *batch_lighting(const Chars *c,const JgcBatch *b)
     return offset==~0u ? NULL:c->lighting+offset;
 }
 
-static int mark_skater_batches(const Chars *c,unsigned model,unsigned *offsets)
+static int mark_skater_batches(const Chars *c,unsigned model,unsigned *offsets,unsigned default_mode)
 {
     if(model>=c->h->n_chars)return 1;
     const JgcChar *ch=c->chars+model;
@@ -447,7 +447,10 @@ static int mark_skater_batches(const Chars *c,unsigned model,unsigned *offsets)
     for(unsigned j=0;j<ch->nbones;j++){
         const JgcBone *bone=c->bones+ch->bone0+j;
         if(bone->batch0>c->h->n_batches || bone->nbatch>c->h->n_batches-bone->batch0)return 0;
-        for(unsigned k=0;k<bone->nbatch;k++)offsets[bone->batch0+k]=0;
+        for(unsigned k=0;k<bone->nbatch;k++) {
+            unsigned batch=bone->batch0+k;
+            offsets[batch]=(c->batch[batch].flags&8) ? 0:default_mode;
+        }
     }
     return 1;
 }
@@ -469,23 +472,28 @@ static int load_player_lighting(Chars *c,const char *path,int skaters_only)
         if(!offsets){fclose(f);return -3;}
         memset(offsets,255,c->h->n_batches*sizeof *offsets);
         for(unsigned i=0;i<51 && valid;i++)if(i<16 || (i>=22 && i<=25) || (i>=42 && i<=44)){
-            valid=mark_skater_batches(c,i,offsets);
+            /* The ENEMY running trees have source normals in PLT1, but
+               legacy sidecars only mark PLAY records for cel lighting. */
+            unsigned mode=i>=42 && i<=44 ? 2:0;
+            valid=mark_skater_batches(c,i,offsets,mode);
             int low=chars_source_lod_model(c,i,2);
-            if(valid && low!=(int)i)valid=mark_skater_batches(c,low,offsets);
+            if(valid && low!=(int)i)valid=mark_skater_batches(c,low,offsets,mode);
         }
         count=0;
         for(unsigned i=0;i<c->h->n_batches && valid;i++)if(offsets[i]!=~0u){
             if(c->batch[i].n_vert>100000-count){valid=0;break;}
-            offsets[i]=count;count+=c->batch[i].n_vert;
+            count+=c->batch[i].n_vert;
         }
     }
     PlayerLightVertex *data=valid && count ? malloc(count*sizeof *data):NULL;
     valid=data!=NULL;
-    unsigned next_src=~0u;
+    unsigned next_src=~0u,next_dst=0;
     for(unsigned i=0;valid && i<c->h->n_batches;i++){
         const JgcBatch *b=c->batch+i;
         if(offsets && offsets[i]==~0u)continue;
-        unsigned dst=offsets ? offsets[i]:b->vert_off;
+        unsigned default_mode=offsets ? offsets[i]:0;
+        unsigned dst=offsets ? next_dst:b->vert_off;
+        if(offsets){offsets[i]=dst;next_dst+=b->n_vert;}
         unsigned src=c->lighting_source ? c->lighting_source[i]:b->vert_off;
         if(dst>count || b->n_vert>count-dst || src>nv || b->n_vert>nv-src){valid=0;break;}
         PlayerLightVertex *v=data+dst;
@@ -494,6 +502,8 @@ static int load_player_lighting(Chars *c,const char *path,int skaters_only)
         for(unsigned k=0;k<b->n_vert && valid;k++)
             valid=!(v[k].flags&~0x103u) && (v[k].flags&3)<=2 && (v[k].flags&3)==(v[0].flags&3) &&
                 isfinite(v[k].normal[0]) && isfinite(v[k].normal[1]) && isfinite(v[k].normal[2]);
+        if(valid && default_mode && b->n_vert && !(v[0].flags&3))
+            for(unsigned k=0;k<b->n_vert;k++)v[k].flags|=default_mode;
     }
     fclose(f);
     if(!valid){free(offsets);free(data);return -3;}

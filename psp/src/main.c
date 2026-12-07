@@ -7674,7 +7674,10 @@ render_bench_redraw:
                         unsigned posed_before=chars_posed_serial();
                         int rival=g->mode==1 && g->kind>=18 && g->kind<=20;
                         if(rival)rival_probe_begin(i,j,g->kind,ch);
-                        CharSkaterScope shading;int lit=rival && JGR_RIVAL_LIGHTING;
+                        /* 0dfa7c uses the cel draw for the first two distance
+                           classes. The low running tree also serves the fade. */
+                        CharSkaterScope shading;
+                        int lit=rival && JGR_RIVAL_LIGHTING && (bank!=&chars || item->mode!=3);
                         if(lit)shading=chars_skater_begin(m);
                         chars_draw_one_xf(bank,ch,root,motion,frame);
                         if(lit)chars_skater_end(shading);

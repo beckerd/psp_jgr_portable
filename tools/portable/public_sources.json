@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "667339dfbd1bfa28e4cc7d8a2107d382ae91b8eed0b297d59d444b142c262b26",
+      "sha256": "d2a30cd4f03414288909ebe7952b7285456542b33b807a68d56eddf2d59a428a",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1764,7 +1764,7 @@
     },
     {
       "path": "psp/tests/test_rival_lighting.py",
-      "sha256": "2ccb1b8e81bd64686601fe5cb918a38e68ca97ebe0a7d84fa7a1c771bfe77d13",
+      "sha256": "ce750c2f20a8ad4b60d3b2c3b576719fc852c9cb1cf371e009288d2d6bb20196",
       "review": "Tests the default and override for rival model lighting, the independent ground shadow setting, and the waiting and chase draw paths."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "54037bdcbfaf76b7631fff9ea3340da5eca00777231afdc083feb988bba59d59",
+      "sha256": "cac5caed22d2ca642d3061f43650916108e41b684068b0d0dd564f26dc109389",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "192f8f261af5ae815e83a3824d4a8ccec061b1ac4aa84c9fce6858b06b210e1d",
+      "sha256": "d7a5672a27a60d2bffccc800c91ecb7a738f09edc31b6ea86ebace2046f1f38d",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

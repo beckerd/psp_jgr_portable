@@ -179,6 +179,8 @@ int main(void){
             built=subprocess.run(command,cwd=ROOT,capture_output=True,text=True)
             self.assertEqual(built.returncode,0,built.stdout+built.stderr)
             bank = Path(assets)
+            subprocess.run([exe,'--running-rivals',bank/'chars_compact.jgc',bank/'chars_roster.bin',
+                            bank/'playerlight.bin'],check=True)
             args = [str(exe), bank/'chars.jgc', bank/'playerlight.bin']
             for model in range(16):
                 args.extend([bank/f'spraychar{model:02}.jgc', bank/f'spraychar{model:02}.bin'])

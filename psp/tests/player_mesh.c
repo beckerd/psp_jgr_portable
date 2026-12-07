@@ -360,8 +360,42 @@ static void check_inline_bodies(const char *roster_path,int count,char **paths)
     printf("Checked %u inline models and %u GE batches with current poses and held lighting.\n",models,batches);
 }
 
+static void check_running_rival_lighting(Chars *bank,const char *lighting)
+{
+    assert(!chars_load_skater_lighting(bank,lighting));
+    for(int near=42;near<=44;near++) {
+        int low=chars_source_lod_model(bank,near,2);
+        assert(low!=near);
+        for(unsigned detail=0;detail<2;detail++) {
+            const JgcChar *model=bank->chars+(detail ? low:near);
+            unsigned bodies=0;
+            for(unsigned i=0;i<model->nbones;i++) {
+                const JgcBone *bone=bank->bones+model->bone0+i;
+                for(unsigned j=0;j<bone->nbatch;j++) {
+                    const JgcBatch *b=bank->batch+bone->batch0+j;
+                    const PlayerLightVertex *v=batch_lighting(bank,b);
+                    assert(v);
+                    for(unsigned k=0;k<b->n_vert;k++)
+                        assert(v[k].flags==(b->flags&8 ? 0x100u:0x102u));
+                    if(!(b->flags&8))bodies+=b->n_idx;
+                }
+            }
+            assert(bodies);
+        }
+    }
+    chars_free_lighting(bank);
+}
+
 int main(int argc,char **argv)
 {
+    if(argc==5 && !strcmp(argv[1],"--running-rivals")) {
+        Chars bank;
+        assert(!chars_load_sections(&bank,argv[2]));
+        check_running_rival_lighting(&bank,argv[4]);chars_free(&bank);
+        /* The mission roster repacks the low rows to different model indices. */
+        assert(!chars_load_roster(&bank,argv[3],7ULL<<42));
+        check_running_rival_lighting(&bank,argv[4]);chars_free(&bank);return 0;
+    }
     if(argc>3 && !strcmp(argv[1],"--inline")){check_inline_bodies(argv[2],argc-3,argv+3);return 0;}
     test_pulse_channels();test_tinted_storage();test_body_index_refresh();
     assert(argc>=3 && argc%2);Chars c;load(&c,argv[1]);unsigned long old=0,new=0;unsigned cases=0;

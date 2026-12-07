@@ -20,12 +20,12 @@ class RivalLighting(unittest.TestCase):
                 subprocess.run(['cc', '-E', '-I', str(SRC), *flags, '-x', 'c', '-'],
                                input=source, text=True, stdout=subprocess.DEVNULL, check=True)
 
-    def test_waiting_members_take_the_light_by_the_switch_alone(self):
+    def test_encounter_lighting_covers_both_roster_models_before_the_fade(self):
         main = (SRC / 'main.c').read_text()
         self.assertEqual(main.count('int rival=g->mode==1 && g->kind>=18 && g->kind<=20;'), 1)
         loop = main[main.index('int rival=g->mode==1 && g->kind>=18 && g->kind<=20;'):]
         loop = loop[:loop.index('if(lit)chars_skater_end(shading);') + 40]
-        self.assertEqual(loop.count('int lit=rival && JGR_RIVAL_LIGHTING;'), 1)
+        self.assertEqual(loop.count('int lit=rival && JGR_RIVAL_LIGHTING && (bank!=&chars || item->mode!=3);'), 1)
         self.assertEqual(loop.count('if(lit)shading=chars_skater_begin(m);'), 1)
         self.assertEqual(loop.count('chars_skater_begin('), 1)
         self.assertLess(loop.index('if(lit)shading=chars_skater_begin(m);'), loop.index('chars_draw_one_xf(bank,ch,root,motion,frame);'))
