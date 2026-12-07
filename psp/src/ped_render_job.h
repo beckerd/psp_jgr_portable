@@ -17,8 +17,9 @@ typedef struct {
 } PedNativePlan;
 
 /* Street people the second processor draws per frame; the rest are posed on
-   the main CPU. No.540's wire crows put up to 68 in view at once. */
-#define PED_ME_MAX_ACTORS 90u
+   the main CPU. No.540's wire crows put up to 68 in view at once, and a count
+   on the PSP in Kogane saw 108 street people go to the drawer in one frame. */
+#define PED_ME_MAX_ACTORS 110u
 #define PED_ME_GROUP_WORDS 17u
 #define PED_ME_MAX_BONES 64u
 /* Texture descriptors are compiled into the pinned model plan. */

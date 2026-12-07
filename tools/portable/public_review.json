@@ -2739,8 +2739,8 @@
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "bytes": 2518,
-      "sha256": "1ee860ac154d024a7a29ed34c09ab71b3b68ace085347dbd518785e26ec55694"
+      "bytes": 2608,
+      "sha256": "229577718ffd5e697eeb225b8ddaf41d980e1a180ff597ca1f49205cd291a7eb"
     },
     {
       "path": "psp/src/player.c",
@@ -8450,7 +8450,7 @@
     {
       "path": "tools/portable/source_data_manifest.json",
       "bytes": 586780,
-      "sha256": "c7ff2934018a523a2039e3c9a8c9d47c14eed06de5cd06fa6be5762846ac36e1"
+      "sha256": "0876138013baf7afb12781a12c52b98bc4495691f18af27defbfaa643106710d"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -9570,7 +9570,7 @@
     {
       "path": "psp/src/pedestrian_memory.h",
       "bytes": 515,
-      "sha256": "d7e21c87fba334abf70a152dd394aa096af38600c4e0f823d06cae0f7d10d4cb"
+      "sha256": "b4773c3d84333afd7452d2cb5c96691515d558742422f75c6e0075fc5308d5a0"
     },
     {
       "path": "psp/src/portable_setup_error.inc",
@@ -9964,8 +9964,8 @@
     },
     {
       "path": "psp/tests/pedestrian_pipeline.c",
-      "bytes": 5989,
-      "sha256": "e589047e54c94a05d451f3318c5367eb376a166ccd7ea8dbede7fc16f6df4330"
+      "bytes": 5998,
+      "sha256": "31c0e9bc27ba56f83d7939094e6ac6742120bad049b4215422c2ad536a4cbe7c"
     },
     {
       "path": "psp/tests/pedestrian_scheduler.c",

@@ -29,16 +29,16 @@ static void queue_ped(Chars *c,const void *id,float x,float opacity)
     assert(chars_draw_street_me(id,c,0,x,2,3,.73f,0,opacity,&animation,NULL,240));
 }
 /* Use the same early queue, ordinary draw retry and late submit as npcs_draw.
-   The first 89 identities stay on screen throughout these three frames. */
+   The first 109 identities stay on screen throughout these three frames. */
 static void test_crowd_limit(Chars *c)
 {
-    unsigned char identities[91];
+    unsigned char identities[111];
     unsigned previous=0;
     CharPedestrianAnimation animation={0};
     unsigned waits_before=waits, delays_before=delays;
     assert(chars_me_pipeline_open(256u*1024u));
-    for(unsigned count=89;count<=91;count++) {
-        unsigned accepted=count<90 ? count:90;
+    for(unsigned count=109;count<=111;count++) {
+        unsigned accepted=count<110 ? count:110;
         pedestrian_frame();
         for(unsigned i=0;i<count;i++) {
             int queued=chars_draw_street_me(&identities[i],c,0,(float)i,2,3,.73f,0,1,&animation,NULL,240);
@@ -105,6 +105,6 @@ static void test_pipeline(Chars *c)
     }
     full=0;online=1;
     test_crowd_limit(c);
-    puts("pedestrian pipeline checks passed: identity ordering, private replay, arena reuse, bounded age, full/offline and 89/90/91-person crowds");
+    puts("pedestrian pipeline checks passed: identity ordering, private replay, arena reuse, bounded age, full/offline and 109/110/111-person crowds");
 }
 int main(void){synthetic();return 0;}

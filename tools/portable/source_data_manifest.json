@@ -3555,7 +3555,7 @@
     },
     {
       "path": "psp/src/ped_render_job.h",
-      "sha256": "1ee860ac154d024a7a29ed34c09ab71b3b68ace085347dbd518785e26ec55694",
+      "sha256": "229577718ffd5e697eeb225b8ddaf41d980e1a180ff597ca1f49205cd291a7eb",
       "kind": "portable_implementation",
       "review": "Runtime data structures for pedestrian draw jobs."
     },
@@ -10002,7 +10002,7 @@
     },
     {
       "path": "psp/src/pedestrian_memory.h",
-      "sha256": "d7e21c87fba334abf70a152dd394aa096af38600c4e0f823d06cae0f7d10d4cb",
+      "sha256": "b4773c3d84333afd7452d2cb5c96691515d558742422f75c6e0075fc5308d5a0",
       "kind": "portable_implementation",
       "review": "PSP pedestrian memory implementation. Source-level renderer, scheduling, bounds, or gameplay logic operates on externally prepared assets."
     },
