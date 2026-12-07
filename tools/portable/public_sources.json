@@ -9,7 +9,7 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "1f0ea893693fbcadcd91badb4e545388e3189731384325944aa05eb03919b8dd",
+      "sha256": "4fc44a8a08e259e552233c569656349743a0bee2e76f23243855ce787e8712da",
       "review": "Scoped MIT grant for independently authored software and documentation; no third-party trademark rights granted; third-party terms and GPL build scope retained."
     },
     {
@@ -19,7 +19,7 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "2ac38be5138c39fb0d4bf5665a3f273c1ec0ec0a485da93a1045e5922056f16d",
+      "sha256": "c28d8d53e97ba72aac9a249542761f83a46ef20d1fa57a7c83b8ff7585263ad9",
       "review": "Central provenance, attribution, and license information for the project."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "0f982236f15114682701f6632379dbaece9730b9469772f0e05e54c10ed5d074",
+      "sha256": "9a0945664cec63744a5073bd428d426fbe2ef2d41ca68590e402dbd0effd7cf7",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {

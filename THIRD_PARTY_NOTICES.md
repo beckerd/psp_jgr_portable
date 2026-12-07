@@ -59,6 +59,9 @@ contributions, reconstructed code and third-party components.
 
 ## GPL build scope
 
+Beta1 included the browser WebAssembly converter mentioned in the project
+license. Version 1.1.0 ships only the PSP converter.
+
 The GPL tables are compiled through `psp/src/portable_hardware.c` into the
 conversion program. GPL scope is not confined to the two `.inc` files:
 

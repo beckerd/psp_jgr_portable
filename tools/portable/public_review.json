@@ -9,8 +9,8 @@
     },
     {
       "path": "LICENSE",
-      "bytes": 3284,
-      "sha256": "1f0ea893693fbcadcd91badb4e545388e3189731384325944aa05eb03919b8dd"
+      "bytes": 3341,
+      "sha256": "4fc44a8a08e259e552233c569656349743a0bee2e76f23243855ce787e8712da"
     },
     {
       "path": "README.md",
@@ -19,8 +19,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 5637,
-      "sha256": "2ac38be5138c39fb0d4bf5665a3f273c1ec0ec0a485da93a1045e5922056f16d"
+      "bytes": 5765,
+      "sha256": "c28d8d53e97ba72aac9a249542761f83a46ef20d1fa57a7c83b8ff7585263ad9"
     },
     {
       "path": "decompile/chars_spec.txt",
