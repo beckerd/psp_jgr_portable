@@ -23,7 +23,7 @@ typedef struct {
 } StageChainRun;
 typedef struct {
     const Stage *owner;const void *base;
-    unsigned count,runs,used,valid,mipmaps;
+    unsigned count,runs,used,valid,mipmaps,area_light;
     StageDrawEntry snapshot[STAGE_DRAW_ENTRIES];
     StageChainRun run[64];
     unsigned words[4096] __attribute__((aligned(64)));
@@ -50,7 +50,11 @@ static int stage_chain_build(Stage *s,StageChainCache *cache)
     cache->runs=cache->used=cache->valid=0;
     for(unsigned at=0;at<cache->count;) {
         unsigned first=at;
-        while(at<cache->count && at-first<32 && stage_chain_eligible(s,cache->snapshot+at))at++;
+        while(at<cache->count && at-first<32 && stage_chain_eligible(s,cache->snapshot+at)){
+            if(city_light_active && at!=first && stage_kogane_batch_lit(cache->snapshot[at].index)!=
+                                                  stage_kogane_batch_lit(cache->snapshot[first].index))break;
+            at++;
+        }
         unsigned count=at-first;
         if(count<3){if(!count)at++;continue;}
         if(cache->runs==sizeof cache->run/sizeof *cache->run)return 0;
@@ -102,13 +106,14 @@ static const StageChainCache *stage_chain_prepare(Stage *s,int pass,int cullmode
     StageChainCache *cache=&city_chain_cache;unsigned count=stage_prepared.draw_count[0];
     city_chain_work[0]++;
     if(cache->owner==s && cache->base==s->base && cache->count==count && cache->mipmaps==(unsigned)stage_mipmaps_enabled &&
+       cache->area_light==(unsigned)city_light_active &&
        !memcmp(cache->snapshot,stage_prepared.draw,count*sizeof *cache->snapshot)) {
         city_chain_work[1]++;return cache->valid ? cache:NULL;
     }
     /* A second city draw in one frame may not overwrite an earlier CALL.
        gfx_begin's existing fence makes rebuilding legal next frame. */
     if(city_chain_live)return NULL;
-    cache->owner=s;cache->base=s->base;cache->count=count;cache->mipmaps=stage_mipmaps_enabled;
+    cache->owner=s;cache->base=s->base;cache->count=count;cache->mipmaps=stage_mipmaps_enabled;cache->area_light=city_light_active;
     memcpy(cache->snapshot,stage_prepared.draw,count*sizeof *cache->snapshot);
     city_chain_work[2]++;stage_chain_build(s,cache);city_chain_work[5]+=cache->used;
     return cache->valid ? cache:NULL;
@@ -118,6 +123,7 @@ static unsigned stage_chain_draw(Stage *s,const StageChainCache *cache,unsigned 
 {
     if(!cache || *cursor>=cache->runs || cache->run[*cursor].first!=at)return 0;
     const StageChainRun *r=cache->run+(*cursor)++;
+    stage_batch_light(s,s->batch+cache->snapshot[at].index);
     unsigned skip=*texture==r->first_texture && *two==1;
     if(!skip && *two==1 && stage_sampler_only(s,*texture,r->first_texture)){
         stage_sampler_apply((unsigned)r->first_texture);skip=1;

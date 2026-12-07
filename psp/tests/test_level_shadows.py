@@ -63,8 +63,8 @@ class LevelShadows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp=tempfile.TemporaryDirectory(prefix='jgr-level-shadows-');cls.work=Path(cls.temp.name)
-        header=(ROOT/'psp/tests/render_stubs/pspgu.h').read_text().replace('enabled[10]','enabled[24]')
-        header=header.replace('#define GU_KEEP 0','#define GU_KEEP 0\n#define GU_LIGHTING 10\n#define GU_EQUAL 2\n#define GU_REPLACE 2\n#define GU_INVERT 3')
+        header=(ROOT/'psp/tests/render_stubs/pspgu.h').read_text()
+        header=header.replace('#define GU_KEEP 0','#define GU_KEEP 0\n#define GU_EQUAL 2\n#define GU_REPLACE 2\n#define GU_INVERT 3')
         header=header.replace('assert(s==128);','clear_value=s;')
         header=header.replace('gu_clear=bits;','gu_clear=bits;shadow_test_clear(bits);')
         header='static unsigned clear_value;\n'+header

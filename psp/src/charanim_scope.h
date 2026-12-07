@@ -21,6 +21,9 @@ typedef struct {
 void chars_skater_stage(const CharLight lights[2]);
 CharSkaterScope chars_skater_begin(const void *owner);
 void chars_skater_end(CharSkaterScope saved);
+/* Another draw changed the GE light state (stage_draw's area light): the
+   next GE-lit character draw sets its own state again. */
+void chars_ge_light_reset(void);
 /* Waiting and chase gang members share the player's two-tone model lighting. */
 #ifndef JGR_RIVAL_LIGHTING
 #define JGR_RIVAL_LIGHTING 1

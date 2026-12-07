@@ -138,7 +138,7 @@ ShadowWallStage *shadow_wall_stage_load(const Stage *s,const LevelShadow *bank)
         const WallSpan *spans;
     } layouts[]={
         {0xcc6c6791,1,122,sizeof shibuya/sizeof *shibuya,shibuya},
-        {0xd7ce59d8,2, 63,sizeof kogane /sizeof *kogane, kogane},
+        {0xf89fab33,2, 63,sizeof kogane /sizeof *kogane, kogane},
         {0x6f21f855,5, 75,sizeof bantam /sizeof *bantam, bantam}
     };
     const WallSpan *spans=NULL;unsigned span_count=0;

@@ -649,7 +649,7 @@ typedef struct {
     ShibuyaGates *gates;CityOpenings *openings;
     StreetProps *street_props;
     PathCampaign *traffic;unsigned char *traffic_data,*traffic_grip_data;Chars traffic_models;int traffic_models_attempted;
-    CharLight skater_light[2];
+    CharLight skater_light[2];StageLightFade light;const float *light_common;
     Chars rival_wait[3],rival_body;int rival_body_model;unsigned rival_wait_attempted;
     BentenTrain *trains;BentenCrane *crane;GrindProps *grind_props;
     CtrlSet ctl; CtrlPlay play; CtrlFrameClock replay_clock; unsigned rival_pending_pressed; const Mission *mrec; int saved_pchar; int set_idx; int recruit_demo_tick; RecruitAudio recruit_audio; const RecruitDemo *recruit_demo;   /* recorded-input playback (kind 6 demos) and the current chain record */
@@ -1307,7 +1307,7 @@ static void level_unload(Level *L)
     practice_hud_free(&L->practice_hud);
     if(L->pause_map_wide_owned){font_real_free_wide();L->pause_map_wide_owned=0;}
     can_hud_play_free(&L->can_hud);chars_free(&L->can_hud_model);chars_free(&L->health_models);
-    chars_skater_stage(NULL);chars_free_lighting(&chars);
+    chars_skater_stage(NULL);stage_city_light(0xffffffu,0);chars_free_lighting(&chars);
     L->pl.spray_bank=NULL;chars_free(&spraychar);spraychar_model=-1;spraychar_error=-1;
     chars_free(&heliwreck);heliwreck_err=1;enemycombat_free(&L->combat);
     finalarena_free(&L->final);
@@ -1878,11 +1878,22 @@ static void setobj_place(Level *L, const Mission *m, int set_idx)
         m->set,set_idx,L->nsobj,L->col.ntri,L->hferr,
         L->col.cellstart_cap*(unsigned)sizeof(int)+L->col.cellidx_bytes,(unsigned)mallinfo().fordblks);
 }
+/* The skater's lights and, in Kogane, the city's colours follow L->light. */
+static void level_light_apply(Level *L)
+{
+    stage_light_unpack(L->light.now,L->skater_light,L->skater_light+1);
+    chars_skater_stage(L->skater_light);
+    unsigned scale=0xffffffu,lift=0;
+    if(L->light_common)stage_light_city_terms(L->light.now,L->light_common,&scale,&lift);
+    stage_city_light(scale,lift);
+}
 static void zone_eval(Level *L)   /* 05a038 / 030934: only authored neighbour lists. */
 {
     if (L->zerr) return;
-    if(L->cur_zone>=0 && stage_skater_lights(L->id,L->cur_zone,L->skater_light,L->skater_light+1))
-        chars_skater_stage(L->skater_light);
+    /* Kogane fades to a new sector's lights over ten ticks (03a368); the
+       other stages install them at once. */
+    if(L->cur_zone>=0 && L->cur_zone!=L->light.sector &&
+       stage_light_fade_sector(&L->light,L->id,L->cur_zone,L->id==2))level_light_apply(L);
     for (int z = 0; z < L->zones.nzones; z++) {
         int want = L->zone_list[z] >= 0 && zone_neighbour(&L->zones, L->cur_zone, z);
         if (want && !L->zone_spawned[z]) { npcs_set_list(&L->npcs, L->zone_list[z], 1); L->zone_spawned[z] = 1; }
@@ -2776,7 +2787,7 @@ static void mission_begin(Level *L, const Mission *m, int set_idx)
             L->final.progression_error=1;JGR_GAME_TRACE("FINAL original graffiti art unavailable\n");
         }
     }
-    L->cur_zone = L->zerr ? -1 : (int)mission_word(&L->ms, 0xd4); zone_eval(L);   /* start zone = JMDc +0xd4 (FUN_8c0422e0; +0x18 is the music mode) (FUN_8c0422e0 -> FUN_8c0c2c1c param 7); zone volumes only mark transitions */
+    L->cur_zone = L->zerr ? -1 : (int)mission_word(&L->ms, 0xd4); L->light.sector=-1; zone_eval(L);   /* start zone = JMDc +0xd4 (FUN_8c0422e0; +0x18 is the music mode) (FUN_8c0422e0 -> FUN_8c0c2c1c param 7); zone volumes only mark transitions */
     grind_props_sector(L->grind_props,L->zerr ? NULL:&L->zones,L->cur_zone);
     citysky_sector(&L->sky,L->cur_zone); /* 039af0 applies the starting sector before the intro. */
     stage_render_mission(&L->st,L->cur_zone,L->zerr ? 0:zone_area(&L->zones,L->cur_zone));
@@ -3169,7 +3180,11 @@ static void level_load(Level *L, int id, const Mission *m)
     loading_begin();
     loading_phase="collision";
     level_unload(L); memset(L, 0, sizeof *L); L->saved_pchar = -1; L->id = id; L->loaded = 1;
-    chars_skater_stage(stage_skater_lights(id,0,L->skater_light,L->skater_light+1) ? L->skater_light:NULL);
+    /* Only Kogane's city holds a common light that the area light scales. */
+    L->light_common=id==2 ? stage_light_common(id):NULL;L->light.sector=-1;
+    if(stage_light_fade_sector(&L->light,id,0,0))level_light_apply(L);
+    else {chars_skater_stage(NULL);stage_city_light(0xffffffu,0);}
+    L->light.sector=-1; /* the mission's start sector is installed at once */
     chars_set_texture_stage(id);
     int love_attack=id==1 && !title_stage_load && !ending_stage_load && m && !strcmp(m->name,"S1M03");
     chars_set_love_mips(love_attack);
@@ -6761,6 +6776,7 @@ if(garage_ok){garage_cast_assets_free(&garage);garage_ok=0;}
                     if(changed)L.cur_zone=zc;
                     if(changed){if(L.id==1)setobj_sector(&L);zone_eval(&L);}
                 }
+                if(stage_light_fade_tick(&L.light))level_light_apply(&L); /* 0c3dfc, once a tick */
                 if (L.demo_on && L.demo_cam_script) {   /* camera timeline: entries {tick, 1, code, camrec}; the latest entry whose tick has passed is in force */
                     const DemoSkater *k = &L.demo.sk[0]; L.demo_tick_n++;
                     while (L.demo_evi + 1 < k->nev && k->ev[L.demo_evi].tick <= (unsigned)L.demo_tick_n) L.demo_evi++;

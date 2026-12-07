@@ -1,4 +1,4 @@
-"""Fixed Grind Square lighting: source-table guards and original mesh colors."""
+"""Fixed city lighting (Grind Square, Kogane): source-table guards and original mesh colors."""
 import collections
 import ctypes as C
 import hashlib
@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -14,18 +15,38 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 TABLE = 0x2018a4 - 0x10000
+KOGANE = 0x17c580 - 0x10000
 BRIDGE = r'''
+#include "portable_models.h"
+#include "portable_stage_props.h"
+static int witness_rgb=-1;
+static int mesh(JgrModelCache *cache,JgrDisc *disc,const JgrDiscFile *file,
+                uint32_t base,uint32_t address,const JgrModelOptions *options,
+                JgrModelEmit emit,void *user) {
+ JgrModelOptions copy=*options;
+ JgrModelLight light;
+ if(witness_rgb>=0 && options->baked_light){
+  light=*options->baked_light;
+  for(unsigned i=0;i<3;i++)light.rgb[i]=witness_rgb;
+  light.ambient=1;light.diffuse=0;copy.baked_light=&light;
+ }
+ return jgr_model_mesh(cache,disc,file,base,address,&copy,emit,user);
+}
+#define jgr_model_mesh mesh
 #include "portable_stage.c"
+#undef jgr_model_mesh
 int profile(unsigned char *code,unsigned bytes,unsigned stage,unsigned city,double *out) {
  Stage s;memset(&s,0,sizeof s);s.code=code;s.exe.size=bytes;s.stage=stage;s.city=city;
  int error=fixed_city_light(&s);if(error)return error;
  for(unsigned i=0;i<3;i++){out[i]=s.fixed_light.rgb[i];out[3+i]=s.fixed_light.direction[i];}
  out[6]=s.fixed_light.diffuse;out[7]=s.fixed_light.ambient;return s.fixed_light_enabled;
 }
-int city(const char *gdi,const char *folder,const char *geometry,const char *owners) {
+int city(const char *gdi,const char *folder,const char *geometry,const char *owners,unsigned stage,int rgb) {
  JgrDisc *d=NULL;char error[256];if(jgr_disc_open(&d,gdi,error,sizeof error))return -1;
  FILE *a=fopen(geometry,"w+b"),*b=fopen(owners,"w+b");
- int result=a&&b?jgr_stage_city_geometry(d,6,folder,a,b):-1;
+ witness_rgb=rgb;
+ int result=a&&b?jgr_stage_city(d,stage,folder,a,b):-1;
+ witness_rgb=-1;
  if(a&&fclose(a))result=-1;if(b&&fclose(b))result=-1;jgr_disc_close(d);return result;
 }
 '''
@@ -51,7 +72,7 @@ class GrindLighting(unittest.TestCase):
         cls.work = Path(cls.temp.name)
         source = cls.work / 'bridge.c'
         source.write_text(BRIDGE)
-        names = ('portable_stage_pack', 'portable_models', 'portable_disc',
+        names = ('portable_stage_pack', 'portable_stage_props', 'portable_models', 'portable_disc',
                  'portable_convert', 'portable_indexed', 'portable_scratch')
         subprocess.run(['cc', '-std=gnu99', '-O2', '-ffp-contract=off', '-Wall',
                         '-Wextra', '-Werror', '-shared', '-fPIC',
@@ -60,7 +81,7 @@ class GrindLighting(unittest.TestCase):
                         '-lm', '-o', str(cls.work / 'light.so')], check=True)
         cls.lib = C.CDLL(str(cls.work / 'light.so'))
         cls.lib.profile.argtypes = [C.c_void_p, C.c_uint, C.c_uint, C.c_uint, C.c_void_p]
-        cls.lib.city.argtypes = [C.c_char_p] * 4
+        cls.lib.city.argtypes = [C.c_char_p] * 4 + [C.c_uint, C.c_int]
 
     @classmethod
     def tearDownClass(cls):
@@ -89,11 +110,64 @@ class GrindLighting(unittest.TestCase):
             struct.pack_into('<3f', damaged, TABLE + sector * 32 + 12, 0, 0, 0)
         self.assertEqual(self.profile(damaged)[0], -1)
 
-    def test_only_grind_fixed_city_uses_the_profile(self):
-        for stage in (1, 2, 3, 5):
+    def test_only_grind_and_kogane_fixed_cities_use_the_profile(self):
+        for stage in (1, 3, 5):
             self.assertEqual(self.profile(b'', stage=stage)[0], 0)
-        for city in (0, 1, 3, 4):  # movable objects, legacy, props, animated neon
+        for city in (0, 1, 3, 4):  # Grind Square: movable objects, legacy, props, animated neon
             self.assertEqual(self.profile(b'', city=city)[0], 0)
+        for city in (0, 1, 4):
+            self.assertEqual(self.profile(b'', stage=2, city=city)[0], 0)
+        for city in (2, 3):  # Kogane's final city and prop banks need the table
+            self.assertEqual(self.profile(b'', stage=2, city=city)[0], -1)
+
+    def test_kogane_profile_is_the_light_most_sectors_share(self):
+        common = struct.pack('<8f', 1, .8, .5, -1, -.7, 1, 1, .3)
+        shed = struct.pack('<8f', .5, .6, .6, -1, -.7, 1, .8, .4)
+        for city in (2, 3):
+            self.assertEqual(self.profile(bytes(KOGANE) + shed * 31 + common * 83, stage=2, city=city),
+                             (1, struct.unpack('<8f', common)))
+        # No light that more than half of the 114 sectors share: no fixed light.
+        self.assertEqual(self.profile(bytes(KOGANE) + shed * 57 + common * 57, stage=2)[0], -1)
+        # A program that ends inside the table is refused.
+        self.assertEqual(self.profile((bytes(KOGANE) + shed * 31 + common * 83)[:-1], stage=2)[0], -1)
+
+    @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Original disc not supplied')
+    def test_kogane_city_batches_follow_authored_light_response(self):
+        # Reconvert both city and instanced props with black and white ambient.
+        # Only the original textured-normal path responds to the changed light.
+        banks = []
+        for rgb in (0, 1):
+            geometry = self.work / f'kogane-{rgb}.jgs'
+            owners = self.work / f'kogane-{rgb}.jrs'
+            self.assertEqual(self.lib.city(os.fsencode(os.environ['JGR_TEST_GDI']), os.fsencode(self.work),
+                                           os.fsencode(geometry), os.fsencode(owners), 2, rgb), 0)
+            data = geometry.read_bytes()
+            _, _, batches, vertices, indices, _ = struct.unpack_from('<6I', data, 24)
+            count, = struct.unpack_from('<I', data, 12)
+            banks.append((data, count, batches, vertices, indices))
+        expected = bytearray((banks[0][1] + 7) // 8)
+        self.assertEqual(banks[0][1], banks[1][1])
+        for index in range(banks[0][1]):
+            batches = []
+            for data, _, offset, vertices, indices in banks:
+                start, first, nv, ni, tex, flags = struct.unpack_from('<2I4H', data, offset + index * 16)
+                points = [struct.unpack_from('<2fI3f', data, vertices + (start + i) * 24) for i in range(nv)]
+                topology = (data[indices + 2*first:indices + 2*(first + ni)], tex, flags)
+                batches.append((points, topology))
+            (dark, topology), (bright, other) = batches
+            self.assertEqual(topology, other)
+            self.assertEqual(len(dark), len(bright))
+            response = set()
+            for a, b in zip(dark, bright):
+                self.assertEqual(a[:2] + a[3:], b[:2] + b[3:])
+                self.assertEqual(a[2] >> 24, b[2] >> 24)
+                response.add(a[2] != b[2])
+            self.assertEqual(len(response), 1, f'Mixed authored lighting in batch {index}')
+            if response == {False}:
+                expected[index // 8] |= 1 << (index % 8)
+        source = (ROOT / 'psp/src/stage_visibility.inc').read_text()
+        mask = re.search(r'stage_kogane_unlit\[\]\s*=\s*\{([^}]*)\}', source).group(1)
+        self.assertEqual(bytes(int(n, 0) for n in mask.split(',') if n.strip()), expected)
 
     @unittest.skipUnless(os.environ.get('JGR_TEST_GDI'), 'Original disc not supplied')
     def test_original_near_far_vertex_lighting(self):
@@ -122,7 +196,7 @@ class GrindLighting(unittest.TestCase):
         s.image[:len(exe)], s.image[sr.SB - sr.EB:] = exe, bank
         geometry, owners = self.work / 'stage6.jgs', self.work / 'stage6.jrs'
         self.assertEqual(self.lib.city(os.fsencode(path), os.fsencode(self.work),
-                                      os.fsencode(geometry), os.fsencode(owners)), 0)
+                                      os.fsencode(geometry), os.fsencode(owners), 6, -1), 0)
         g, meta = geometry.read_bytes(), owners.read_bytes()
         catalog = {r['path']: r for r in json.loads((ROOT / 'tools/portable/asset_catalog.json').read_text())['files']}
         for p in (geometry, owners):

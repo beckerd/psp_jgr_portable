@@ -259,6 +259,9 @@ void stage_free(Stage *s);
 void stage_cache_textures(Stage *s,void *memory,unsigned capacity);
 void stage_prepare_love_vehicles(Stage *s);
 void stage_set_mipmaps(int enabled); /* optional authored world mips, default on */
+/* The city colour becomes scale x colour + lift (GE colours, red lowest);
+   0xffffff and 0 leave the city as prepared (stage_skater_light.h). */
+void stage_city_light(unsigned scale,unsigned lift);
 void stage_mip_profile(unsigned out[2]); /* loaded count / resident mip bytes (VRAM + RAM) */
 void stage_texture_profile(unsigned out[4]); /* resident count/bytes, binds in VRAM/RAM */
 void stage_draw_sky(Stage *s);   /* the stage bank's sky dome objects (bounding radius > 1500): depth test off, no culling */

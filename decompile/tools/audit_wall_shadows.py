@@ -44,7 +44,7 @@ def city_mesh(path, wall_y):
         raise ValueError(f'{path} does not match the runtime sky layout')
     sky_objects = range(near_count-sky_count, near_count)
     explicit_opaque = set()
-    if stage == 2 and key == 0xd7ce59d8:
+    if stage == 2 and key == 0xf89fab33:
         # stage_batch_alpha restores the source opaque tunnel strips on this layout.
         bank = (path.parent/'source_data_ptr_kogane_tunnel_materials.jsd').read_bytes()
         if (len(bank) != 116 or struct.unpack_from('<4s4I', bank) !=

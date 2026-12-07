@@ -161,16 +161,36 @@ static int valid_code(Stage *s,uint32_t a,unsigned n){return a>=EB && a-EB<=s->e
 static int valid_data(Stage *s,uint32_t a,unsigned n){return a>=SB && a-SB<=s->source.size && n<=s->source.size-(a-SB);}
 static uint32_t ew(Stage *s,uint32_t a){return valid_code(s,a,4)?word(s->code+(a-EB)):0;}
 /* Grind Square's 0f3aac -> 0c39e0 installs the same normal light in every
- * sector. Decode and verify that invariant from the user's executable.
- * Only fixed city placements use it; movable object and neon banks keep
- * their own draw policies. No normals or light state are added to JGS. */
+ * sector. Kogane's 039af0 hands the same module a table of 114 rows, and
+ * 03a368 fades to the current sector's row over ten ticks; most sectors
+ * share one row. Its city and its placed props (the prop banks of the
+ * instance layer) bake that common row, and the game scales the baked
+ * colours toward the current row (stage_city_light). Decode and
+ * verify both tables from the user's executable. Only fixed city
+ * placements use them; movable object and neon banks keep their own draw
+ * policies. No normals or light state are added to JGS. */
 static int fixed_city_light(Stage *s)
 {
- if(s->stage!=6 || s->city!=2)return 0;
- const uint32_t table=0x8c2018a4;const unsigned sectors=81,stride=32;
+ if(s->stage==6 ? s->city!=2 : s->stage!=2 || (s->city!=2 && s->city!=3))return 0;
+ const uint32_t table=s->stage==6?0x8c2018a4:0x8c17c580;const unsigned sectors=s->stage==6?81:114,stride=32;
  if(!valid_code(s,table,sectors*stride))return -1;
- const unsigned char *row=s->code+(table-EB);
- for(unsigned i=1;i<sectors;i++)if(memcmp(row,row+i*stride,stride))return -1;
+ const unsigned char *rows=s->code+(table-EB),*row=rows;
+ if(s->stage==6){
+  for(unsigned i=1;i<sectors;i++)if(memcmp(row,rows+i*stride,stride))return -1;
+ }else{
+  /* Cancelling pairs of different rows leaves the strict majority as the
+   * candidate, if one exists. Check its actual count before baking it. */
+  unsigned balance=1;
+  for(unsigned i=1;i<sectors;i++){
+   const unsigned char *next=rows+i*stride;
+   if(!balance){row=next;balance=1;}
+   else if(!memcmp(row,next,stride))balance++;
+   else balance--;
+  }
+  unsigned matches=0;
+  for(unsigned i=0;i<sectors;i++)if(!memcmp(row,rows+i*stride,stride))matches++;
+  if(matches*2<=sectors)return -1;
+ }
  double values[8];
  for(unsigned i=0;i<8;i++){uint32_t bits=word(row+i*4);float value;memcpy(&value,&bits,4);if(!isfinite(value))return -1;values[i]=value;}
  double length=0;
@@ -364,7 +384,7 @@ static int visit(const JgrModelNode *node,const double matrix[16],unsigned ordin
   o.light=1;o.baked_light=&s->fixed_light;o.scaled_light_normals=1;o.global_light_rgb=1;
   /* Grind Square's reflection sheets (source GBIX 60071..60073). The
    * textured-normal path at 8c234a20 shades them even with strip bit 0 set. */
-  o.lit_texture_first=21;o.lit_texture_count=3;
+  if(s->stage==6){o.lit_texture_first=21;o.lit_texture_count=3;}
  }
  if(s->city){o.max_edge=JGR_STAGE_AUTHORED_GEOMETRY ? 0:120;o.two_sided=s->ground;o.post_matrix=s->post;}
  if(s->city && JGR_STAGE_AUTHORED_GEOMETRY)o.reverse_triangles=1;

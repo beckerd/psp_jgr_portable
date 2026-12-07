@@ -31,6 +31,7 @@
 #include "ge_writeback.h"
 #include "ge_projection.h"
 #ifdef __PSP__
+#include "charanim_scope.h" /* chars_ge_light_reset */
 #include "ge_list.h"
 #endif
 #include "stage_water.inc"
@@ -58,6 +59,9 @@ static void stage_chain_frame_begin(void);
 static void stage_replay_forget(void);
 static unsigned prepare_generation;
 void stage_set_fragment_batching(int enabled){fragment_batching=enabled;}
+static unsigned city_light_scale=0xffffffu,city_light_lift;
+static int city_light_active,city_batch_lit;
+void stage_city_light(unsigned scale,unsigned lift){city_light_scale=scale&0xffffffu;city_light_lift=lift&0xffffffu;}
 void stage_clip_reject_mode(int enabled){clip_reject_enabled=!!enabled;}
 void stage_visible_list_mode(int enabled)
 {if(visible_list_enabled!=!!enabled){stage_prepared_forget();visible_list_enabled=!!enabled;}}
@@ -1837,8 +1841,38 @@ static void stage_bind_material(Stage *s,int key,int *current)
 }
 
 extern int stage_flat;
+static void stage_begin_city_light(const Stage *s)
+{
+    city_light_active=(city_light_scale!=0xffffffu || city_light_lift) && stage_has_kogane_light(s);
+    if(!city_light_active)return;
+    /* Ambient material tracks the vertex colour and alpha. Keep the
+       interpolating scale and emission outside any retained city list. */
+#ifdef __PSP__
+    sceGuDisable(GU_LIGHT0);sceGuColorMaterial(GU_AMBIENT);
+    sceGuModelColor(city_light_lift,0xffffffffu,0,0);sceGuAmbient(0xff000000u|city_light_scale);
+#endif
+    sceGuEnable(GU_LIGHTING);city_batch_lit=1;
+}
+static void stage_end_city_light(void)
+{
+    if(!city_light_active)return;
+    sceGuDisable(GU_LIGHTING);city_light_active=0;
+#ifdef __PSP__
+    chars_ge_light_reset();
+#endif
+}
+static void stage_batch_light(const Stage *s,const JgsBatch *b)
+{
+    if(!city_light_active)return;
+    int lit=stage_kogane_batch_lit((unsigned)(b-s->batch));
+    if(lit!=city_batch_lit){
+        if(lit)sceGuEnable(GU_LIGHTING);else sceGuDisable(GU_LIGHTING);
+        city_batch_lit=lit;
+    }
+}
 static int draw_cached_material(Stage *s,const JgsBatch *b,int mask,int cullmode,int *tex,int *two,const float planes[6][4])
 {
+    stage_batch_light(s,b);
     if(stage_ranged_material(s,b))return 0;
     if(ge_schedule_city_direct())mask=0;
 #if defined(__PSP__) || defined(JGR_TEST_STAGE_COMMANDS)
@@ -2573,12 +2607,15 @@ static int stage_draw_prop_range(Stage *s,int handle,unsigned part,const float d
     if(far && part!=~0u && part!=0)return 0;
     unsigned first=far ? r->far_first:r->near_first+(part==~0u ? 0:part);
     unsigned count=far ? r->far_count:part==~0u ? r->near_count:1;
-    unsigned submitted=s->drawn_batches;
+    unsigned submitted=s->drawn_batches;int began=0;
     for(unsigned i=first;i<first+count;i++) {
         if(!(stage_object_pass_mask(s,i)&(1u<<pass))){profile.prop_empty_passes++;continue;}
         StagePropPrepared scratch;const StagePropPrepared *prepared=stage_prepare_prop_object(s,i,delta,clip,&scratch);
-        if(prepared->mask>=0)stage_draw_prepared_object(s,i,prepared,pass,0,1,NULL,NULL);
+        if(prepared->mask<0)continue;
+        if(!began){stage_begin_city_light(s);began=1;}
+        stage_draw_prepared_object(s,i,prepared,pass,0,1,NULL,NULL);
     }
+    if(began)stage_end_city_light();
     return (int)(s->drawn_batches-submitted);
 }
 int stage_draw_prop(Stage *s,int handle,const float delta[16],const float position[3],
@@ -2753,6 +2790,7 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     sceGuEnable(GU_TEXTURE_2D);
     sceGuFrontFace(cullmode == 2 ? GU_CCW : GU_CW);
     sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(GU_FALSE);
+    stage_begin_city_light(s);
     StageReplayCapture replay=stage_replay_begin(s,bypass);
     if(!replay.hit) {
     /* opaque */
@@ -2772,6 +2810,7 @@ void stage_draw(Stage *s,const float visible[6][4],const float clip[16],int cull
     stage_replay_end(s,&replay);
     }
     stage_city_submit_end(s);
+    stage_end_city_light();
 #if JGR_FPS_LOGGING
     stage_geometry_report(s);
 #endif

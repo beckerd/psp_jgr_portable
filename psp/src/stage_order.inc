@@ -11,6 +11,7 @@ typedef struct {
 static void ordered_draw(Stage *s,StageOrder *order,const JgsBatch *b,unsigned mask,
     const float planes[6][4],const float guard[6][4],int cullmode)
 {
+    stage_batch_light(s,b);
     {CITY_SCOPE(s,CITY_MATERIAL);
     if((b->flags&JGS_B_NOTEX) || stage_flat || stage_tour_flat) {
         if(order->tex!=-2){sceGuDisable(GU_TEXTURE_2D);order->tex=-2;}

@@ -387,6 +387,7 @@ void chars_forget_list_packets(void)
        Other zero-page entries refer to the old direct list. */
     for(unsigned i=0;i<512;i++)if(!ge_packets[i].pages && !(ge_packets[i].flags&(GE_PACKET_FINAL|GE_PACKET_GRIND_BODY)))ge_packets[i].bank=NULL;
 }
+void chars_ge_light_reset(void){chars_final_ge_normal_frame_begin();}
 void chars_frame_begin(void)
 {
     if(!++render_frame_serial)++render_frame_serial;

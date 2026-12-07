@@ -55,7 +55,7 @@
     {
       "path": "decompile/tools/audit_wall_shadows.py",
       "review": "Screens installed city triangles and shadow volumes for near-coplanar wall contacts. Contains an independently implemented geometric intersection test and no mesh data.",
-      "sha256": "6dfef16b2b9d3be83dadfb5cfffaf5e21abe9e7681167dbefd23e5260c1cb4c3"
+      "sha256": "521d9d918071faee77c1518a42feb4fac9039dba2a5ce9fd366eeecdb7425928"
     },
     {
       "path": "decompile/tools/baked_asset_colors.py",
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "psp/src/main.c",
-      "sha256": "6e361df1113d7c7d4cb6dcdb05c8bf98ba44c24117cbfc7d3979fcb3bf2768e4",
+      "sha256": "667339dfbd1bfa28e4cc7d8a2107d382ae91b8eed0b297d59d444b142c262b26",
       "review": "Loads and logs one-time certified sign vertex corrections after JVO validation; preserves clock logging, contact sign animation, resident ME audio and externalized actor/garage data."
     },
     {
@@ -1105,7 +1105,7 @@
     {
       "path": "psp/src/shadow_wall_stage.c",
       "review": "Binds affected receiver faces, gates draws by the active stage and caster visibility, and replays their computed winding using the city depth geometry.",
-      "sha256": "063ebf0f84d82e0ddcf18c7483eb0d2761aaba96fda219286e952f7afbd478e3"
+      "sha256": "b89c691f527ec0fc769c52bceda49530fba3999d0d9e83f9aaa9dca00855e7a5"
     },
     {
       "path": "psp/src/shadow_wall_stage.h",
@@ -1114,7 +1114,7 @@
     },
     {
       "path": "psp/src/stage.c",
-      "sha256": "664e3a617587b77a5175da8e06527af3d75338fb7cc9a715b6fb0231ec34fc2b",
+      "sha256": "398fcf18dcd4f41bfa6d6bb6a966a11540a9caf16259c88992a74c6f9a9e2c15",
       "review": "Retains immutable far-city joined index lists in the existing bounded command arena; append-only between GE fences, with typed keys shared with clipping spans. No game payload."
     },
     {
@@ -1124,7 +1124,7 @@
     },
     {
       "path": "psp/src/stage_sign_offset_data.inc",
-      "sha256": "3a280b6e76dda14ed4202234cae7f35b51c7cc678e8a3c61353ab22f30f1aaca",
+      "sha256": "2f5298bbd295ab71cf3a3f9e8c4abe6136d0267a5820faf2993fc3628e65004f",
       "review": "Five city geometry fingerprints identify 1,594 certified surface records, including 1,073 in Benten. Each record locates an existing quad and its shared storage, material flags and optional layer offset."
     },
     {
@@ -1454,7 +1454,7 @@
     },
     {
       "path": "psp/tests/render_stubs/pspgu.h",
-      "sha256": "d7f41df2ba399e57dc921214b74edf076a95dcba02b0840fa34f3ee0713de804",
+      "sha256": "0c0fa6d181023c9444f76a5def3a8b8ff293abe7dc45d56e98388a896bc3cf37",
       "review": "Host-compatible PSP GU declarations for renderer and converter builds."
     },
     {
@@ -1539,7 +1539,7 @@
     },
     {
       "path": "psp/tests/stage_screen_cached.c",
-      "sha256": "b251866b81a3ad555111d92eb5e8f27807bd5670c87f91c1ccaa20227af2db8f",
+      "sha256": "5f6afe83edddcc9f414f550dcae6b3f30bb4f7c91c3831b16e53522aeef39f3a",
       "review": "Host regression checking city rendering using cached graphics commands."
     },
     {
@@ -1674,7 +1674,7 @@
     },
     {
       "path": "psp/tests/test_level_shadows.py",
-      "sha256": "9294f0ea3da29c1368002caaf8ee92adb0de94d75056367fad8cfddb0b09c72c",
+      "sha256": "c1f9908ab6ac86a4c798debe76aefb576129a854e9c0cc1d8968a12aa60c4a81",
       "review": "Synthetic shadow-volume regression tests, independent stencil/ray-box expectations and optional validation using the user disc. No original asset payload."
     },
     {
@@ -1924,7 +1924,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "e37d5489a701f0f116c3c80b1e96c6a23a729112f2536bb908201ee1f72f1593",
+      "sha256": "bf769447ff7f6feeee3a8f94d9d765ee289071f89bbc8ec671c1663e7e7d1ebb",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "e3047778fd74289a2dacb120313917f3ae1cf80db8c1d47396c651b8da109b7e",
+      "sha256": "70ef065f13486ee182837d8e3f537e919f46e28f4ddf8e885594a7a09d1b0958",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ca62feab114f7fc3a403923b59a736860f685397071f95cb760db1dc1bbb0cbc",
+      "sha256": "d03b87879a8e06afa462cec75ee059fd73091c2da1cf56362ad696deb2f1dbd3",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "484aa495026689dfaa4351c7bc2894ebafbe1542d24ca6657474d4d2ad5885e9",
+      "sha256": "a0b4331aaa2a90c0f47050256ee91983e33ec3fb125ebe6169f44212f96f2e31",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {
@@ -2709,8 +2709,8 @@
     },
     {
       "path": "tools/portable/test_grind_lighting.py",
-      "review": "Tests fixed Grind Square normal lighting using synthetic profile validation and independent original-disc geometry decoding; no original mesh or texture payload.",
-      "sha256": "a0595ade4ae6acc377d4a1164587fd843fc2790ba320f005215ff7bce5c52356"
+      "review": "Checks fixed city lighting for Grind Square and Kogane against source-table constraints and the original disc.",
+      "sha256": "ffff6d38028887d9d10d0d3140e4555c56cfe18c684dbec6de0b6034b88c1fc8"
     },
     {
       "path": "tools/portable/test_grind_opaque_materials.py",
@@ -2949,7 +2949,7 @@
     },
     {
       "path": "tools/portable/test_stage_convert.py",
-      "sha256": "7d55cfbe3d3eda08dac6d132d63b832d078b86957269d739cfb2de8f70900284",
+      "sha256": "3b85e857f97f7d932094a9f7f3541229c485cd88bb90fb43d4e5106a30de9ada",
       "review": "Tests native stage geometry, bounds, and palette serialization with optional source-disc and canonical intermediate-hash comparisons."
     },
     {

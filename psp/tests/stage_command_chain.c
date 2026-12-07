@@ -56,6 +56,39 @@ static void check_roof_overlap(const Stage *s)
     }
     stage_prepared_forget();
 }
+static void check_kogane_batch_light(Stage *s)
+{
+    assert(stage_has_kogane_light(s));
+    stage_city_light(0x808080,0x303030);
+    stage_begin_city_light(s);
+    assert(city_light_active && gu.enabled[GU_LIGHTING]);
+    unsigned found[2]={0},ids[2]={0};
+    for(unsigned i=0;i<command_count && !(found[0] && found[1]);i++){
+        StageDrawEntry entry={i,0,STAGE_DRAW_OBJECT};
+        if(stage_chain_eligible(s,&entry)){
+            int lit=stage_kogane_batch_lit(i);
+            ids[lit]=i;found[lit]=1;
+        }
+    }
+    assert(found[0] && found[1]);
+    StageChainCache *cache=&city_chain_cache;
+    cache->count=6;
+    for(unsigned i=0;i<6;i++)cache->snapshot[i]=(StageDrawEntry){ids[i/3],0,STAGE_DRAW_OBJECT};
+    assert(stage_chain_build(s,cache) && cache->runs==2);
+    assert(cache->run[0].count==3 && cache->run[1].first==3 && cache->run[1].count==3);
+    for(unsigned i=0;i<6;i++){
+        int lit=stage_kogane_batch_lit(cache->snapshot[i].index);
+        stage_batch_light(s,s->batch+cache->snapshot[i].index);
+        assert(gu.enabled[GU_LIGHTING]==lit);
+    }
+    /* A replay may end with a different enable state than the CPU last
+       submitted. The outgoing scope must explicitly disable GE lighting. */
+    stage_batch_light(s,s->batch+ids[0]);sceGuEnable(GU_LIGHTING);
+    stage_end_city_light();assert(!city_light_active && !gu.enabled[GU_LIGHTING]);
+    stage_city_light(0xffffff,0);stage_begin_city_light(s);
+    assert(!city_light_active && !gu.enabled[GU_LIGHTING]);stage_end_city_light();
+    stage_chain_forget();
+}
 int main(int argc,char **argv)
 {
     assert(argc>1);char directory[1024];strcpy(directory,argv[1]);*strrchr(directory,'/')=0;
@@ -77,6 +110,7 @@ int main(int argc,char **argv)
         /* Authored banks skip runtime reduction; the real loader still
            builds their command packets. This fixture uses a direct loader. */
         cache_commands(&s);
+        if(source_render.h->stage==2)check_kogane_batch_light(&s);
         if(source_render.h->key==0xbcc41b89u) {
             unsigned checked=0;
             for(unsigned i=0;i<s.h->n_batch;i++) {
@@ -92,6 +126,7 @@ int main(int argc,char **argv)
         command_cache_enabled=2;stage_city_plan_mode(1);stage_material_order_mode(1);
         unsigned work_before[6];stage_chain_totals(work_before);
         for(unsigned view=0;view<32;view++)for(unsigned palette=0;palette<2;palette++) {
+            stage_city_light(source_render.h->stage==2 && palette ? 0x808080u:0xffffffu,0);
             const float eye[3]={856.979370f,67.856506f,-934.065308f};float yaw=.353f+view*.19634954f;
             capture_view=view;stage_palette_mode(palette);stage_chain_mode(0);
             for(unsigned warm=0;warm<32;warm++)rendered(&s,eye,yaw,-.09f,38);

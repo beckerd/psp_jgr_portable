@@ -25,6 +25,7 @@
 #define GU_DEPTH_TEST 1
 #define GU_BLEND 4
 #define GU_CULL_FACE 5
+#define GU_LIGHTING 10
 #define GU_TEXTURE_2D 9
 #define GU_MODEL 2
 #define GU_PROJECTION 0
@@ -64,7 +65,7 @@
 #define GU_REPEAT 0
 #define GU_CLAMP 1
 typedef struct { float m[16]; } ScePspFMatrix4;
-static struct { int enabled[10],depthmask,frontface,op,src,dst; unsigned sf,df;
+static struct { int enabled[11],depthmask,frontface,op,src,dst; unsigned sf,df;
     int texmode,texwidth,texheight,texstride; const void *texture;
     int wrap_u,wrap_v,maxmips,minfilter,magfilter,levelmode; float levelbias;
     int mipwidth[8],mipheight[8],mipstride[8]; const void *miptexture[8]; } gu;
