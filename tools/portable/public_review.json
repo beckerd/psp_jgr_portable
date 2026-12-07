@@ -664,8 +664,8 @@
     },
     {
       "path": "decompile/tools/para_source.py",
-      "bytes": 1711,
-      "sha256": "2f16e17810a15e03973495ac3ac23f95c18e3e9054651b1bbcb8364e7b81f514"
+      "bytes": 2161,
+      "sha256": "a8391019d7a703845bb9667212d9bb7787b4391152733210004494946022badb"
     },
     {
       "path": "decompile/tools/path_assets.py",
@@ -979,8 +979,8 @@
     },
     {
       "path": "generated-inputs.json",
-      "bytes": 120950,
-      "sha256": "293d87e6de6c3d7695cd165f1874474dca2ceee72e2c77ea9f657e6ba85ec4a5"
+      "bytes": 120959,
+      "sha256": "6ae483a36f5a612ec7238ec0bbc11d0050bf7137fd77bd272346f02a151fe590"
     },
     {
       "path": "icon/ICON0.png",
@@ -1909,13 +1909,13 @@
     },
     {
       "path": "psp/src/gang.c",
-      "bytes": 136901,
-      "sha256": "675650fce215547fd9e451ed701322e5eb9b8835973b30d384c64e03a6e8fa57"
+      "bytes": 138500,
+      "sha256": "d1dad13720f239448a346ebe91ca33d19c27a81fcea34bb387babd8abd933be1"
     },
     {
       "path": "psp/src/gang.h",
-      "bytes": 26179,
-      "sha256": "31cc7cc795722e85394636623d32e62764e8fe79b852758ebb05e01dd0ad1dc9"
+      "bytes": 26387,
+      "sha256": "568ba9661b9e29dc113cacdd3176adfcacd89a560637bd163564f08657d0209d"
     },
     {
       "path": "psp/src/gang_cost.h",
@@ -2624,8 +2624,8 @@
     },
     {
       "path": "psp/src/para_member.inc",
-      "bytes": 8453,
-      "sha256": "6283080fa6b03e9760e7b45a0bc7b218cbfdd3b167f157730b88c5250b0161e1"
+      "bytes": 10332,
+      "sha256": "51063f5e8f44e1fdd1b62b999ef35350f04c99fb0087326afe4cd85f75f0a921"
     },
     {
       "path": "psp/src/passagefixture.h",
@@ -2824,13 +2824,13 @@
     },
     {
       "path": "psp/src/police_member.inc",
-      "bytes": 43408,
-      "sha256": "cb3584994d2dd5f2c254811fbe6463b761bbe0c38af75f8b7f7e8d52fc65795a"
+      "bytes": 44025,
+      "sha256": "807084eb96f280eaa7953263a5821d4eadc53b5c6c4fdce9a6adb8344665074a"
     },
     {
       "path": "psp/src/portable_asset_identity.h",
       "bytes": 304,
-      "sha256": "ed0b1d5d8e1ffd5fd03b74faea79177ada8d69c0665dc5b28fd9116efdf87cec"
+      "sha256": "168cf8cbb299d5974531b6f5469b528a70d0c14ad9a9b0119669e5d492e60ac3"
     },
     {
       "path": "psp/src/portable_assets.c",
@@ -3579,13 +3579,13 @@
     },
     {
       "path": "psp/src/portable_tables_controllers.inc",
-      "bytes": 5638,
-      "sha256": "c67504ccb26154e09d5600e9f9f0f6df7ca2b4b2f8cba08bfe55b5829a4c1dc4"
+      "bytes": 6203,
+      "sha256": "d913eec6b725dc2db128b60bef1c328bead68d010a736e9da3e18e2f052ae96b"
     },
     {
       "path": "psp/src/portable_tables_data.inc",
-      "bytes": 506073,
-      "sha256": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc"
+      "bytes": 506104,
+      "sha256": "86aa3a7b2b34da3e085633b061fc405400f265a6a1d7531a1f4a6489ff43e22a"
     },
     {
       "path": "psp/src/portable_tables_effects.inc",
@@ -5729,13 +5729,13 @@
     },
     {
       "path": "psp/src/source_data_ptr_para_source.c",
-      "bytes": 1045,
-      "sha256": "8facac73c57a5c916866b82fc67f4c7f4da0f9d6e673d5aff905c112a3e00752"
+      "bytes": 1200,
+      "sha256": "118c72e4839b30e1773f6ba2da944b2a460eb3d613920c6038706505adda00f9"
     },
     {
       "path": "psp/src/source_data_ptr_para_source.inc",
-      "bytes": 1047,
-      "sha256": "1574a931de4b1afa6762e4d52b65a2a47de50da9a40e634740fc58b3e499c12b"
+      "bytes": 1288,
+      "sha256": "c07908c1b3081019652e82dfe7e2084eacb648a398df27466740011407ac1dfd"
     },
     {
       "path": "psp/src/source_data_ptr_pause_map_entries.c",
@@ -7094,8 +7094,8 @@
     },
     {
       "path": "psp/tests/police_crowd.c",
-      "bytes": 58174,
-      "sha256": "4f5aa219efaaa1f63fa2897750bacd6eb229178739dd1d1451d60f71c5ac20a5"
+      "bytes": 67880,
+      "sha256": "fdff0c669f80ed6226ff4be9d213f900a7b5695f6ffbd37d888fc543b644062d"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -7875,7 +7875,7 @@
     {
       "path": "tools/portable/asset_catalog.json",
       "bytes": 356173,
-      "sha256": "96fbb89d9cfad2663cd3ef0a4efc7c7db35d5125896077593a68f80fff513048"
+      "sha256": "e37d5489a701f0f116c3c80b1e96c6a23a729112f2536bb908201ee1f72f1593"
     },
     {
       "path": "tools/portable/audit_agent_cars.py",
@@ -8085,7 +8085,7 @@
     {
       "path": "tools/portable/native_replay_identity.json",
       "bytes": 51137,
-      "sha256": "4d8e527aaf2d06eb9abe46ae651661155ed71d7051d48e4db88474acec37886a"
+      "sha256": "9a2be2ccd10bb5a446b13104da4385164a5ee426ab8d50396820984c15850733"
     },
     {
       "path": "tools/portable/notices/Flycast-GPL-2.0.txt",
@@ -8449,8 +8449,8 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "bytes": 586735,
-      "sha256": "56cd1e872b2e02b8a65696206e7abe81619ac7624b0ac52bfabe4ab3801f1bc5"
+      "bytes": 586744,
+      "sha256": "34d8a20c42f269060cb4af131cadb83cdad7080054cabbb388d0c2fc16ec3898"
     },
     {
       "path": "tools/portable/source_data_mixed.json",
@@ -10621,8 +10621,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "cb3584994d2dd5f2c254811fbe6463b761bbe0c38af75f8b7f7e8d52fc65795a",
-        "evidence": "Local clip bindings for police, sniper, chief and remaining actors are externally loaded. Semantic state selectors and BGM switch behavior are retained reconstructed code; retained_data_review.json records the distinctions. The enemy movement change (a walking member takes its facing from the finished stride, parachute troopers register their body near the player, heading and step use the table sine and cosine) alters movement code only; it touches no clip binding or selector. The enemy review change (one attacking squad per type, a follower's release, the held step, the leap's pitch and the body of the update before, knock-back and getting up, a once-played clip ended by its own clock) is state code that asks for clips by their semantic numbers; the loaded clip bindings and the grab overrides are as they were."
+        "sha256": "807084eb96f280eaa7953263a5821d4eadc53b5c6c4fdce9a6adb8344665074a",
+        "evidence": "Local clip bindings for police, sniper, chief and remaining actors are externally loaded. Semantic state selectors and BGM switch behavior are retained reconstructed code; retained_data_review.json records the distinctions. The enemy movement change (a walking member takes its facing from the finished stride, parachute troopers register their body near the player, heading and step use the table sine and cosine) alters movement code only; it touches no clip binding or selector. The enemy review change (one attacking squad per type, a follower's release, the held step, the leap's pitch and the body of the update before, knock-back and getting up, a once-played clip ended by its own clock) is state code that asks for clips by their semantic numbers; the loaded clip bindings and the grab overrides are as they were. The parachute burst sound change (the member update follows a parachute trooper's held burst loop after the trooper's animation, whose firing clip stops it) is sound code; it touches no clip binding, selector or grab override."
       }
     },
     {
@@ -10705,8 +10705,8 @@
       "status": "resolved",
       "resolution": {
         "disposition": "replaced",
-        "sha256": "cb3584994d2dd5f2c254811fbe6463b761bbe0c38af75f8b7f7e8d52fc65795a",
-        "evidence": "Police local clip bindings now load from user-disc pointer maps. Native semantic selectors and grab overrides remain unchanged; exact binding comparisons passed. The enemy movement change (a walking member takes its facing from the finished stride, parachute troopers register their body near the player, heading and step use the table sine and cosine) alters movement code only; it touches no clip binding or selector. The enemy review change (one attacking squad per type, a follower's release, the held step, the leap's pitch and the body of the update before, knock-back and getting up, a once-played clip ended by its own clock) is state code that asks for clips by their semantic numbers; the loaded clip bindings and the grab overrides are as they were."
+        "sha256": "807084eb96f280eaa7953263a5821d4eadc53b5c6c4fdce9a6adb8344665074a",
+        "evidence": "Police local clip bindings now load from user-disc pointer maps. Native semantic selectors and grab overrides remain unchanged; exact binding comparisons passed. The enemy movement change (a walking member takes its facing from the finished stride, parachute troopers register their body near the player, heading and step use the table sine and cosine) alters movement code only; it touches no clip binding or selector. The enemy review change (one attacking squad per type, a follower's release, the held step, the leap's pitch and the body of the update before, knock-back and getting up, a once-played clip ended by its own clock) is state code that asks for clips by their semantic numbers; the loaded clip bindings and the grab overrides are as they were. The parachute burst sound change (the member update follows a parachute trooper's held burst loop after the trooper's animation, whose firing clip stops it) is sound code; it touches no clip binding, selector or grab override."
       }
     },
     {

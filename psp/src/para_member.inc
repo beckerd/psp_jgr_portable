@@ -5,6 +5,9 @@ static void para_animation_tick(GangMember *m,int changed)
     if(changed) {
         /* 0768e8 enters the gait cycle with one source frame. */
         if(m->anim==1){m->frame=1.f;m->police.gait=0;}
+        /* 07cef4 enters the firing clip with the machine-gun motion laid on
+           from its first frame, and steps neither. */
+        if(m->anim==23){m->police.firing=1;m->police.firing_frame=0;}
         return;
     }
     if(m->anim==0 && m->speed!=0){police_anim(m,1);return;}
@@ -20,6 +23,13 @@ static void para_animation_tick(GangMember *m,int changed)
         step=.7f+.3f*m->police.gait;
     }
     m->frame+=step;
+    /* 07cef4 steps the machine-gun motion after the clip, a frame an update
+       (0bdf30). Past its last frame the motion is taken off and the burst's
+       sound (+264) stops: this is what ends the loop, 19 updates after a
+       burst entered the clip and 18 after a later burst in it. */
+    if(m->anim==23 && m->police.firing && ++m->police.firing_frame>(float)PARA_FIRING_FRAMES-1.f) {
+        m->police.firing=0;m->police.firing_frame=(float)PARA_FIRING_FRAMES-1.f;m->gun.audio_token=0;
+    }
     float end=PARA_FRAMES[gang_police_motion(m)]-1.f;
     /* 07d024: 0bdf30 reports the end of the lowering once the frame has
        passed the last one. */
@@ -69,8 +79,10 @@ static int para_private_tick(Gang *g,GangMember *m,const float *target,const flo
             m->state=3;police_anim(m,1);m->flags&=~0x100000;
         }
         m->speed=fmaxf(0,m->speed-g->par[7]);police_follow(g,m,target,player);return 1;
-    case 4: /* 07ca08: stand and raise the weapon, never a police dive. */
-        m->gun=(EnemyGun){.delay=(int)PARA_ATTACK[7],.left=(int)PARA_ATTACK[3],.first=1};
+    case 4: /* 07ca08: stand and raise the weapon, never a police dive. The
+               burst's sound (+0x264, gun.audio_token here) is not the
+               gun's: 07ca08 leaves it. */
+        m->gun=(EnemyGun){.delay=(int)PARA_ATTACK[7],.left=(int)PARA_ATTACK[3],.first=1,.audio_token=m->gun.audio_token};
         m->state=5;m->flags&=~0x60000000u;police_anim(m,22);para_face(g,m,player);
         if(g->combat && g->combat->sound)g->combat->sound(g->combat->context,0x7000c,m->pos);
         return 1;
@@ -85,8 +97,18 @@ static int para_private_tick(Gang *g,GangMember *m,const float *target,const flo
                 if(c && c->shot)c->shot(c->context,from,c->target,7,mode);
                 gun->first=0;
                 if(gun->left==(int)PARA_ATTACK[3]) {
-                    police_anim(m,23);m->frame=0;
-                    if(c && c->sound)c->sound(c->context,0x7000d,m->pos);
+                    /* 07ca9c asks for the firing clip from its first frame
+                       and lays the machine-gun motion on it again (+1e0,
+                       +1f0); para_animation_tick steps it. */
+                    police_anim(m,23);m->frame=0;m->police.firing=1;m->police.firing_frame=0;
+                    /* The burst's sound loops. 07ca9c keeps it in +264 and
+                       starts one only while that word is empty, after 077638
+                       has let go of one that ended: the offer below does both
+                       (a live sound is kept, an ended one replaced). 077638
+                       moves it with the member (police_member.inc); the
+                       machine-gun motion's end stops it, as does the gun
+                       coming down (07cd84). */
+                    if(c && c->voice_sound)gun->audio_token=c->voice_sound(c->context,gun->audio_token,0x7000d,m->pos);
                 }
                 if(--gun->left<1){m->flags&=~0xe0000000u;gun->left=PARA_ATTACK[3];gun->delay=PARA_ATTACK[7];}
                 else gun->delay=PARA_ATTACK[5];
@@ -107,8 +129,10 @@ static int para_private_tick(Gang *g,GangMember *m,const float *target,const flo
         }
         return 1;
     }
-    case 21: /* 07cd84 */
-        if(m->anim==23)police_anim(m,24);
+    case 21: /* 07cd84: the gun comes down and the burst's sound stops (the
+                member update offers no token it let go of, and an unoffered
+                sound is released at the end of the same update). */
+        if(m->anim==23){police_anim(m,24);m->gun.audio_token=0;}
         else if(m->anim!=24){m->state=3;police_anim(m,0);}
         return 1;
     default:return 0;

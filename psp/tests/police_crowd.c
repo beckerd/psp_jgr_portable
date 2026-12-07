@@ -13,6 +13,8 @@
 extern unsigned char PARA_FRAMES[30] __asm__("jgr_ptr_para_source_PARA_FRAMES");
 /* The attack clock's table likewise; the numbers written here are the fixture's own. */
 extern unsigned PARA_ATTACK[9] __asm__("jgr_ptr_para_source_PARA_ATTACK");
+/* And the length of the machine-gun motion laid over a burst. */
+extern unsigned PARA_FIRING_FRAMES __asm__("jgr_ptr_para_source_PARA_FIRING_FRAMES");
 
 static Gang groups[4];
 static GangCombat combat;
@@ -518,6 +520,121 @@ static void trooper_landing(void)
     for(ticks=0;m->state==20 && ticks<20;ticks++)tick(1);
     assert(m->state==3 && m->pos[1]==0.f);
     memset(PARA_FRAMES,0,sizeof PARA_FRAMES);
+}
+
+/* The parachute burst's sound loops. 07ca9c keeps it in +264 from a burst's
+   first shot and starts one only while that word is empty, 077638 offers it
+   on every update while it plays (a transport no update offers is released),
+   and it stops when the machine-gun motion laid over the burst has run past
+   its last frame (07cef4), or when the gun comes down first (07cd84). The
+   aim before a burst stays a one-shot. The fake answers as the sound pool
+   does: a held sound that plays is kept, an ended one is let go, and a start
+   on an empty or ended word begins a new one. */
+static unsigned burst_token,burst_starts,burst_offers,burst_ended;
+static int burst_aims;
+static void burst_aim(void *context,int reference,const float *at)
+{(void)context;(void)at;assert(reference==0x7000c);burst_aims++;}
+static unsigned burst_voice(void *context,unsigned owner,int reference,const float *at)
+{
+    (void)context;(void)at;
+    assert(reference==-1 || reference==0x7000d);
+    if(owner) {
+        assert(owner==burst_token);
+        if(owner!=burst_ended){burst_offers++;return owner;}
+        /* the transport has ended: another took its channel */
+    }
+    if(reference<0)return 0;
+    burst_starts++;burst_offers++;return ++burst_token;
+}
+static void burst_tick(const GangMember *m,unsigned held,int offered)
+{
+    burst_offers=0;tick(1);
+    assert(m->gun.audio_token==held);
+    assert(offered ? burst_offers>0:burst_offers==0);
+}
+static void trooper_burst_sound(void)
+{
+    reset();
+    memset(PARA_FRAMES,14,sizeof PARA_FRAMES);
+    PARA_ATTACK[0]=1000; /* the squad gives no orders of its own here */
+    PARA_ATTACK[3]=2;PARA_ATTACK[5]=1;PARA_ATTACK[7]=2;
+    PARA_FIRING_FRAMES=5;
+    combat.sound=burst_aim;combat.voice_sound=burst_voice;
+    burst_token=burst_starts=burst_ended=0;burst_aims=0;
+    Gang *g=squad(0,7,1);
+    GangMember *m=g->m;
+    g->flags|=2;m->state=4;m->flags|=0x80000002u;
+    burst_tick(m,0,0);                   /* 07ca08: the weapon comes up with the aim's one-shot */
+    assert(m->state==5 && burst_aims==1 && !burst_starts);
+    burst_tick(m,0,0);
+    burst_tick(m,1,1);                   /* the first shot enters the firing clip and starts the loop */
+    assert(burst_starts==1 && m->anim==23 && m->police.firing && m->police.firing_frame==0);
+    burst_tick(m,1,1);                   /* the second shot uses the order up */
+    assert(!(m->flags&0x80000000u) && m->police.firing_frame==1);
+    burst_tick(m,1,1);burst_tick(m,1,1);burst_tick(m,1,1); /* waiting for the next order */
+    assert(m->police.firing_frame==4);
+    burst_tick(m,0,0);                   /* past the motion's last frame, five updates after the first shot */
+    assert(!m->police.firing && burst_starts==1 && m->state==5 && m->anim==23);
+    burst_tick(m,0,0);
+    /* A later burst finds the clip playing: the motion is laid on again and
+       stepped on the same update, so its loop stops four updates on. */
+    m->flags|=0x80000000u;
+    burst_tick(m,2,1);
+    assert(burst_starts==2 && m->police.firing && m->police.firing_frame==1);
+    burst_tick(m,2,1);                   /* the second shot */
+    assert(!(m->flags&0x80000000u));
+    burst_tick(m,2,1);burst_tick(m,2,1);
+    burst_tick(m,0,0);
+    assert(!m->police.firing && burst_starts==2);
+    /* A burst that comes while the loop still plays starts none; the motion
+       begins again and the loop goes on to four updates after it. */
+    m->flags|=0x80000000u;
+    burst_tick(m,3,1);
+    assert(burst_starts==3);
+    burst_tick(m,3,1);burst_tick(m,3,1);
+    assert(m->police.firing_frame==3);
+    m->flags|=0x80000000u;
+    burst_tick(m,3,1);                   /* the first shot with the loop held */
+    assert(burst_starts==3 && m->police.firing_frame==1);
+    burst_tick(m,3,1);burst_tick(m,3,1);burst_tick(m,3,1);
+    burst_tick(m,0,0);
+    assert(burst_starts==3);
+    /* The gun coming down stops a loop the motion has not ended yet. */
+    PARA_FIRING_FRAMES=8;
+    m->flags|=0x80000000u;
+    burst_tick(m,4,1);
+    assert(burst_starts==4);
+    g->flags&=~2u;                       /* the attack is over */
+    burst_tick(m,4,1);burst_tick(m,4,1);burst_tick(m,4,1);
+    assert(m->state==21 && m->police.firing && m->police.firing_frame==4);
+    burst_tick(m,0,0);                   /* 07cd84: the gun comes down and the loop stops */
+    assert(m->anim==24 && burst_starts==4);
+    for(int i=0;i<20 && m->state==21;i++)burst_tick(m,0,0);
+    assert(m->state==3);
+    /* A loop that ended on its own (another sound took the channel) is let
+       go and the next burst starts its own. A first shot that finds the
+       loop it holds ended replaces it on that update, as 077638 has let go
+       of it at the top of the update. */
+    PARA_FIRING_FRAMES=5;
+    g->flags|=2;m->state=4;m->flags|=0x80000002u;
+    burst_tick(m,0,0);burst_tick(m,0,0);
+    burst_tick(m,5,1);                   /* the first shot enters the clip again */
+    assert(burst_starts==5 && burst_aims==2);
+    burst_ended=5;
+    burst_tick(m,0,0);                   /* the second shot; the loop has ended and is let go */
+    m->flags|=0x80000000u;
+    burst_tick(m,0,0);
+    burst_tick(m,6,1);                   /* the next burst starts a new loop */
+    assert(burst_starts==6);
+    burst_tick(m,6,1);
+    m->flags|=0x80000000u;
+    burst_tick(m,6,1);
+    burst_ended=6;
+    burst_tick(m,7,1);                   /* a first shot finds its loop ended and starts another */
+    assert(burst_starts==7);
+    memset(PARA_FRAMES,0,sizeof PARA_FRAMES);
+    memset(PARA_ATTACK,0,sizeof PARA_ATTACK);
+    PARA_FIRING_FRAMES=0;
 }
 
 static void offscreen_spawn(void)
@@ -1203,13 +1320,43 @@ static Gang *helicopter(void)
     return g;
 }
 static void heli_step(Gang *g) { gang_tick(g, &graphs, 0, player, 0, 1, 0, NULL, NULL); }
-static int gun_reports;
+static unsigned gun_loops, gun_launches, gun_last, gun_follows, gun_kept, gun_loop_ended;
 static unsigned gun_shot(void *context, const float *from, const float *to, int kind, int mode)
 { (void)context; (void)from; (void)to; (void)kind; (void)mode; return 0; }
 static int gun_mount(void *context, const void *group, int index, float *place)
 { (void)context; (void)index; memcpy(place, ((const Gang *)group)->pos, 12); return 1; }
-static void gun_report(void *context, int sound, const float *place)
-{ (void)context; (void)place; if (sound == 0xf0000) gun_reports++; }
+/* The gun's word, answered as the sound pool does: a follow (-1) keeps a
+   sound that plays and lets go of one that ended (it ran out, or another
+   sound took its channel); a start of the gun's loop or a launch's sound
+   keeps one that plays and otherwise begins its own. */
+static unsigned gun_voice(void *context, unsigned owner, int reference, const float *place)
+{
+    (void)context; (void)place;
+    assert(reference == -1 || reference == 0xf0000 || reference == 0xf0001);
+    if (owner) {
+        assert(owner == gun_last);
+        if (owner != gun_loop_ended) {
+            if (reference == -1) gun_follows++; else gun_kept++;
+            return owner;
+        }
+    }
+    if (reference == -1) return 0;
+    if (reference == 0xf0000) gun_loops++; else gun_launches++;
+    return ++gun_last;
+}
+static void gun_count_reset(void) { gun_loops = gun_launches = gun_last = gun_follows = gun_kept = gun_loop_ended = 0; }
+static EnemyGun *gun_up(Gang **out)
+{
+    Gang *g = helicopter();
+    combat.shot = gun_shot; combat.anchor = gun_mount; combat.voice_sound = gun_voice;
+    gun_count_reset();
+    g->state = 13; g->flags = 0x2040000; g->speed = 0;
+    player[0] = 0; player[1] = 60; player[2] = 50;
+    heli_step(g); heli_step(g);
+    assert(g->fire_state == 1 && g->m[0].gun.audio_token == 1);
+    *out = g;
+    return &g->m[0].gun;
+}
 static void heli_rules(void)
 {
     /* The clip that begins a strafing run has 30 frames. The clip after it
@@ -1252,24 +1399,81 @@ static void heli_rules(void)
     g->speed = 3.7f; assert(gang_heli_cruise(g) == 1);
 
     /* The gun. The update that finds the player in reach and ahead only
-       raises the gun's bit; the report and the burst begin on the update
+       raises the gun's bit; the burst and its loop begin on the update
        after it. */
     g = helicopter();
-    combat.shot = gun_shot; combat.anchor = gun_mount; combat.sound = gun_report;
-    gun_reports = 0;
+    combat.shot = gun_shot; combat.anchor = gun_mount; combat.voice_sound = gun_voice;
+    gun_count_reset();
     g->state = 13; g->flags = 0x2040000; g->speed = 0;
     player[0] = 0; player[1] = 60; player[2] = 50;
     heli_step(g);
-    assert((g->flags & 0x400000) && g->fire_state == 0 && gun_reports == 0);
+    assert((g->flags & 0x400000) && g->fire_state == 0 && gun_loops == 0);
     heli_step(g);
-    assert((g->flags & 0x400000) && g->fire_state == 1 && gun_reports == 1);
+    EnemyGun *gun = &g->m[0].gun;
+    assert((g->flags & 0x400000) && g->fire_state == 1 && gun_loops == 1 && gun->audio_token == 1);
+    /* 0a5da4 follows the loop on every update while the burst goes on, the
+       one that started it included. */
+    assert(gun_follows == 1);
+    heli_step(g); heli_step(g);
+    assert(g->fire_state == 1 && gun->audio_token == 1 && gun_follows == 3);
+    /* 0a79bc stops it after the burst's last shot: that update does not
+       offer it, so it is released at the update's end. The cooldown's return
+       to firing (0a7bd4) starts none: the later bursts of an engagement have
+       no loop. */
+    gun->left = 1; gun->delay = 1;
+    heli_step(g);
+    assert(g->fire_state == 2 && gun->audio_token == 0 && gun_loops == 1 && gun_follows == 3);
+    gun->delay = 1;
+    heli_step(g);
+    assert(g->fire_state == 1 && gun->audio_token == 0 && gun_loops == 1);
+    /* A police attack stops it at once. */
+    gun = gun_up(&g);
+    unsigned follows = gun_follows;
+    combat.police_attack = 1;
+    heli_step(g);
+    combat.police_attack = 0;
+    assert(g->fire_state == 2 && gun->audio_token == 0 && gun_follows == follows);
+    /* One that has ended (another sound took its channel) is let go. */
+    gun = gun_up(&g);
+    gun_loop_ended = 1;
+    heli_step(g);
+    assert(g->fire_state == 1 && gun->audio_token == 0 && gun_loops == 1);
+    /* 0a70e8: a launch keeps its sound in the gun's word, so a gun that
+       comes up while it plays adds no loop; the burst goes on without one
+       once the launch's sound has run out. */
+    for (int ended = 0; ended <= 1; ended++) {
+        g = helicopter();
+        combat.shot = gun_shot; combat.anchor = gun_mount; combat.voice_sound = gun_voice;
+        gun_count_reset();
+        g->state = 7; g->flags = 0x20c0000; g->speed = 0;
+        g->heli_missile_delay = 1; g->heli_missile_left = 1;
+        player[0] = 0; player[1] = 60; player[2] = 50;
+        gun = &g->m[0].gun;
+        heli_step(g);
+        assert(gun_launches == 1 && gun->audio_token == 1 && g->state == 2 && (g->flags & 0x400000));
+        if (ended) {
+            /* A gun that comes up as the launch's sound has just run out
+               starts its loop: 0a5da4 has let go of the sound at the top of
+               that update. */
+            gun_loop_ended = 1;
+            heli_step(g);
+            assert(g->fire_state == 1 && gun->audio_token == 2 && gun_loops == 1);
+            continue;
+        }
+        heli_step(g);
+        assert(g->fire_state == 1 && gun->audio_token == 1 && gun_loops == 0 && gun_kept == 1);
+        gun_loop_ended = 1;
+        heli_step(g);
+        assert(g->fire_state == 1 && gun->audio_token == 0 && gun_loops == 0);
+    }
     /* Out of reach it is not raised at all. */
     g = helicopter();
-    combat.shot = gun_shot; combat.anchor = gun_mount; combat.sound = gun_report;
+    combat.shot = gun_shot; combat.anchor = gun_mount; combat.voice_sound = gun_voice;
+    gun_count_reset();
     g->state = 13; g->flags = 0x2040000; g->speed = 0;
     player[0] = 0; player[1] = 60; player[2] = 150;
     heli_step(g); heli_step(g);
-    assert(!(g->flags & 0x400000) && gun_reports == 1);
+    assert(!(g->flags & 0x400000) && gun_loops == 0);
     reset();
 }
 
@@ -1429,6 +1633,7 @@ int main(void)
     trooper_lowering();
     trooper_orders_pass_on();
     trooper_landing();
+    trooper_burst_sound();
     offscreen_spawn();
     chief_rules();
     taban_rules();

@@ -1263,9 +1263,18 @@ static void heli_gun_tick(Gang *g,const float *ppos)
     float from[3];if(!c->anchor(c->context,g,8,from))return;
     if(g->fire_state==0) {
         uint32_t flags=g->flags;enemy_gun_begin(s,&flags,&par);s->first=0;g->flags=flags;g->fire_state=1;
-        if(c->sound)c->sound(c->context,g->kind==13?0xd0000:0xf0000,g->pos);
+        /* 0a7904: the gun's loop is kept in +1b4 and started only while
+           that word is empty, after 0a5da4 has let go of a sound that ended:
+           the offer does both (a live sound is kept, an ended one replaced).
+           heli_tick follows it. The cooldown's return to firing (0a7bd4)
+           starts none. */
+        if(c->voice_sound)
+            s->audio_token=c->voice_sound(c->context,s->audio_token,g->kind==13?0xd0000:0xf0000,g->pos);
     } else if(g->fire_state==1) {
-        if(c->police_attack){s->delay=120;g->fire_state=2;return;}
+        /* 0a79bc stops the loop when a police attack begins and after the
+           burst's last shot (heli_tick offers no token let go of, and an
+           unoffered sound is released at the end of the same update). */
+        if(c->police_attack){s->audio_token=0;s->delay=120;g->fire_state=2;return;}
         uint32_t flags=g->flags,old=flags;
         int result=c->shot_result?c->shot_result(c->context,s->probe):-1;
         EnemyGunEvents e=enemy_gun_tick(s,&flags,&par,result>0,c->vulnerable);
@@ -1273,7 +1282,7 @@ static void heli_gun_tick(Gang *g,const float *ppos)
         if(e.query)s->probe=c->shot(c->context,from,c->target,g->kind,2);
         if(e.warning)c->warning=1;
         if(e.mode>=0)c->shot(c->context,from,c->target,g->kind,e.mode);
-        if(e.finished){s->delay=120;g->fire_state=2;}
+        if(e.finished){s->audio_token=0;s->delay=120;g->fire_state=2;}
     } else {
         if(!ready)g->flags&=~0x400000;
         else if(--s->delay<=0){s->left=5;s->first=0;g->flags&=~0x60000000;g->fire_state=1;}
@@ -1331,7 +1340,11 @@ static void heli_tick(Gang *g, const float *ppos)
                 for(int k=0;k<3;k++)to[k]=ppos[k]+c->velocity[k]*(j+1);
                 if(c->anchor(c->context,g,g->heli_missile_index*2+j,from))c->missile(c->context,from,to,g->kind!=13);
             }
-            if(c && c->sound)c->sound(c->context,g->kind==13?0xd0001:0xf0001,g->pos);
+            /* 0a70e8 keeps the launch's sound in the gun's word (+1b4): it
+               stops what is held there (the gun's loop included), and while
+               the launch plays the gun's start (0a7904) adds no loop. */
+            g->m[0].gun.audio_token=0;
+            if(c && c->voice_sound)g->m[0].gun.audio_token=c->voice_sound(c->context,0,g->kind==13?0xd0001:0xf0001,g->pos);
             if(--g->heli_missile_left<1){g->heli_missile_cooldown=g->kind==13?300:150;g->state=2;}
             else {g->heli_missile_index=(g->heli_missile_index+1)%4;g->heli_missile_delay=g->kind==13?60:150;}
         }break;
@@ -1417,6 +1430,15 @@ static void heli_tick(Gang *g, const float *ppos)
         heli_gun_tick(g,ppos);
         if(g->heli_missile_cooldown>0)g->heli_missile_cooldown--;
     }
+    /* 0a5da4 follows the gun's word (+1b4: the gun's loop or a launch's
+       sound) on every update and lets go of a sound that has ended (a
+       launch's has run out, or another sound took the channel). It does so
+       at the top and the gun (0a79bc) and the launch (0a70e8) stop the sound
+       at once; here the follow comes last, so a sound they let go of is not
+       offered on this update and stops at its end. Their starts make their
+       own check. */
+    if(g->m[0].gun.audio_token && g->combat && g->combat->voice_sound)
+        g->m[0].gun.audio_token=g->combat->voice_sound(g->combat->context,g->m[0].gun.audio_token,-1,g->pos);
 }
 
 /* Types 8/24 share creator FUN_8c0997b4, member task FUN_8c099cd8 and

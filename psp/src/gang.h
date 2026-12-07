@@ -130,6 +130,9 @@ typedef struct {
             struct {float walk_frame,pose_frame,gas_pose_frame;}; /* Kidoutai gait/throw clocks */
             EnemyHandFlames flames; /* Bomb-B children, no larger actor pool */
             struct {int pace_end,pace_yaw,head;float pace_origin[3];}; /* a dog's beat, 09521c */
+            /* A parachute trooper's machine-gun motion over its firing clip:
+               +1e0 while it is laid on, its frame +1f0 (07ca9c, 07cef4). */
+            struct {float firing_frame;int firing;};
         };
     } police;
     struct {

@@ -61,10 +61,16 @@ static int populate_controller(JgrDisc *disc,const JgrDiscFile *exe,const TableR
                controller_clips(r,data,5,map,turn,2,1) || controller_frames(r,data,6,frames,count) ? -1 : 0;
     }
     if(r->special==25) {
-        int full[25];unsigned i;
+        int full[25];unsigned i;JgrDiscFile effects;uint32_t pointer;double length;
         memcpy(full,states,sizeof states);full[8]=25;full[9]=25;for(i=20;i<25;i++)full[i]=(int)i+5;
-        return controller_clips(r,data,1,map,full,25,1) || controller_clips(r,data,2,map,gait,1,4) ||
-               controller_frames(r,data,3,frames,count) ? -1 : 0;
+        /* 07ca9c lays the machine-gun motion *(1b66b8) over each burst (07cef4
+           plays it); it is in the effects bank, loaded at 8cff0000. */
+        if(controller_clips(r,data,1,map,full,25,1) || controller_clips(r,data,2,map,gait,1,4) ||
+           controller_frames(r,data,3,frames,count) || r->section_count!=6 || r->sections[5].size!=4 ||
+           jgr_disc_source(disc,"decompile/afs/ENEMY/045_effectdat.bin",&effects) ||
+           table_word(disc,exe,0x8c010000u,0x8c1b66b8u,&pointer) || pointer>UINT32_MAX-2 ||
+           read_value(disc,&effects,0x8cff0000u,pointer+2,'H',&length))return -1;
+        put(data+r->sections[5].offset,(uint32_t)length,4);return 0;
     }
     if(r->special==26) {
         int full[22];JgrDiscFile bank;uint32_t pointer;double length;

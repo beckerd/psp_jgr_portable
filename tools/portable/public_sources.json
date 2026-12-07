@@ -649,7 +649,7 @@
     },
     {
       "path": "decompile/tools/para_source.py",
-      "sha256": "2f16e17810a15e03973495ac3ac23f95c18e3e9054651b1bbcb8364e7b81f514",
+      "sha256": "a8391019d7a703845bb9667212d9bb7787b4391152733210004494946022badb",
       "review": "Extracts parachute-unit parameters, state bindings, and motion lengths."
     },
     {
@@ -1390,7 +1390,7 @@
     {
       "path": "psp/tests/police_crowd.c",
       "review": "Exercises group spacing and police contact through the gameplay controller with synthetic placements and movement parameters.",
-      "sha256": "4f5aa219efaaa1f63fa2897750bacd6eb229178739dd1d1451d60f71c5ac20a5"
+      "sha256": "fdff0c669f80ed6226ff4be9d213f900a7b5695f6ffbd37d888fc543b644062d"
     },
     {
       "path": "psp/tests/police_pursuit.c",
@@ -1924,7 +1924,7 @@
     },
     {
       "path": "tools/portable/asset_catalog.json",
-      "sha256": "96fbb89d9cfad2663cd3ef0a4efc7c7db35d5125896077593a68f80fff513048",
+      "sha256": "e37d5489a701f0f116c3c80b1e96c6a23a729112f2536bb908201ee1f72f1593",
       "review": "Expected asset filenames, sizes, SHA-256 and CRC32 identities, and geometry precision policy."
     },
     {
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "tools/portable/native_replay_identity.json",
-      "sha256": "4d8e527aaf2d06eb9abe46ae651661155ed71d7051d48e4db88474acec37886a",
+      "sha256": "9a2be2ccd10bb5a446b13104da4385164a5ee426ab8d50396820984c15850733",
       "review": "Native replay output identities, generator source fingerprints, and compatibility-review records."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "ea627b892622f78b204353a2735f969ab2825275c6b5ec27f70dc8fc3ef818bf",
+      "sha256": "ef4ec8279e6cdd9f431ba56ac3fe1d904f72fcc785f87fc93f365a6333a0165d",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {
@@ -2509,7 +2509,7 @@
     },
     {
       "path": "tools/portable/source_data_manifest.json",
-      "sha256": "56cd1e872b2e02b8a65696206e7abe81619ac7624b0ac52bfabe4ab3801f1bc5",
+      "sha256": "34d8a20c42f269060cb4af131cadb83cdad7080054cabbb388d0c2fc16ec3898",
       "review": "Inventory of generated runtime data, external symbols, source dependencies, and exact output identities."
     },
     {

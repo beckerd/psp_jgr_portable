@@ -1,5 +1,5 @@
 {
-  "baseline_manifest_crc32": "84d41de3",
+  "baseline_manifest_crc32": "97d6382b",
   "files": [
     {
       "bytes": 1434296,
@@ -410,7 +410,7 @@
       "sha256": "6ea655a242fcdb5089098dc539072918e7f38eb8cdefe365bb8fba10a9c305db"
     }
   ],
-  "generator_sha256": "6b1ccabc5ed6b12702b26e050254a4c58d4b0e974dbf5028a8227b474cc7ae91",
+  "generator_sha256": "13f7ac0dab2ce599574ef7c617aad3b6b70bf97c1842974c1ee212097da10dd0",
   "generator_sources": {
     "psp/src/asset_progress.h": "b19c2a5dfaeec916140df61cd173e6aa5a24c7b8857a8bd390aba6849847ba5c",
     "psp/src/canplay.c": "af29499669c1c318994c604c8238c44205b10cc6ddb0a2d671cda55bab450675",
@@ -641,8 +641,8 @@
     "psp/src/portable_tables.c": "cbf1ea4510138ec7d53d8ccc24d0a6c91b8aabf3e99ca99055e632f8d7a98637",
     "psp/src/portable_tables.h": "c850bf59ddbb98ec3fb5653b75d27d721614b9b22f7c116276a95779fb4a8226",
     "psp/src/portable_tables_cached.c": "5c6e0c297b05f41a1a32641d22aa8ea87da0dedd783f5f0e00cac9b373935719",
-    "psp/src/portable_tables_controllers.inc": "c67504ccb26154e09d5600e9f9f0f6df7ca2b4b2f8cba08bfe55b5829a4c1dc4",
-    "psp/src/portable_tables_data.inc": "3196c4615df8ad99184583e514da584dc0e852165e916a9fd7ef711827ffd6cc",
+    "psp/src/portable_tables_controllers.inc": "d913eec6b725dc2db128b60bef1c328bead68d010a736e9da3e18e2f052ae96b",
+    "psp/src/portable_tables_data.inc": "86aa3a7b2b34da3e085633b061fc405400f265a6a1d7531a1f4a6489ff43e22a",
     "psp/src/portable_tables_effects.inc": "cbc0ada3d9d1b856ce5919673d2335e94d056e8d5b716a8f5f5811f7b9e2eec2",
     "psp/src/portable_tables_enemy.inc": "d5bc11e335928e675e9aa8d86ecaa9f3333aa8e13bfcdf1c5dd6f179f8e6cf74",
     "psp/src/portable_tables_event.inc": "73da68aa2e7f969c22044b3c4e5394675d57bc072353c6e6f565b4d00c497142",
@@ -786,7 +786,7 @@
     },
     "fidelity_reviewed": true,
     "method": "ppsspp",
-    "receipt_sha256": "eb2a5a467f46127f7317f725481eadb7ca7c3f3ef24130e25dff38ecf0d0fa28",
+    "receipt_sha256": "4acffdc8da9198259a9e5d6cf5b2689f621b17047fa32dfdd079d3173410ef0f",
     "target": "psp"
   }
 }

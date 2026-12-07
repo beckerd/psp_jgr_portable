@@ -671,8 +671,9 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
     /* 076764 starts the gait on a step that moved the member on both axes
        (+0x6c against +0xe0). A stride is measured when it is published. */
     if(!m->police.stride)m->police.moved=(m->pos[0]-old[0])*(m->pos[2]-old[2]);
-    /* 077638 follows +260 until completion, independently of the animation
-       gate. The sound task recalculates listener falloff in 0e6ee0. */
+    /* 077638 follows +260 (Fire's voice) until completion, independently of
+       the animation gate. The sound task recalculates listener falloff in
+       0e6ee0. */
     if(m->police.fire && m->gun.audio_token && g->combat && g->combat->voice_sound)
         m->gun.audio_token=g->combat->voice_sound(g->combat->context,m->gun.audio_token,-1,m->pos);
     if(m->police.fire || m->police.kairiki) {
@@ -692,6 +693,14 @@ static void police_member_tick(Gang *g,GangMember *m,const float *player,float (
             int current=m->anim;
             para_animation_tick(m,m->secondary_anim!=current);m->secondary_anim=current;
         }
+        /* 077638 follows +264 (the burst's loop) until completion, whatever
+           the animation gate. It does so at the top of the update and the
+           firing clip (07cef4) stops the sound at once; here the follow comes
+           after the animation, so a sound let go there is not offered on this
+           update and stops at its end. A burst's start makes its own check
+           (para_private_tick). */
+        if(m->gun.audio_token && g->combat && g->combat->voice_sound)
+            m->gun.audio_token=g->combat->voice_sound(g->combat->context,m->gun.audio_token,-1,m->pos);
     } else if(m->police.bomb && m->anim==20) {
         if(old_anim==20 && ++m->frame>=BOMB_BLAST_FRAMES-1.f) {
             m->flags|=0x20;int live=0;
