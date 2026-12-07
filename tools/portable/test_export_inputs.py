@@ -23,8 +23,10 @@ class ExportInputs(unittest.TestCase):
             for name in ('stage_texture_usage.inc', 'stage_depth_data.inc'):
                 (root/'psp/src'/name).write_text('/* synthetic port metadata */\n')
             pipeline.seed_sources(root, tree)
-            self.assertEqual((tree/'decompile/tools/model_lighting.py').read_bytes(),
-                             Path(pipeline.__file__).with_name('model_lighting.py').read_bytes())
+            for name in ('model_lighting.py', 'stage_ownership.py'):
+                with self.subTest(helper=name):
+                    self.assertEqual((tree/'decompile/tools'/name).read_bytes(),
+                                     Path(pipeline.__file__).with_name(name).read_bytes())
             for name in ('garage_spec.txt', 'garage_pending_spec.txt'):
                 self.assertFalse((tree/'decompile'/name).exists())
             nodes = {node.name: node for node in pipeline.graph(tree)}

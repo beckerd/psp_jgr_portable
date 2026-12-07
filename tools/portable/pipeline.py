@@ -227,7 +227,8 @@ def seed_sources(repo:Path,tree:Path):
     dec=tree/'decompile';(tree/'psp/src').mkdir(parents=True,exist_ok=True)
     shutil.copytree(repo/'decompile/tools',dec/'tools',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     shutil.copyfile(Path(__file__).with_name('stage_layout.py'),dec/'tools/portable_stage_layout.py')
-    shutil.copyfile(Path(__file__).with_name('model_lighting.py'),dec/'tools/model_lighting.py')
+    for name in ('model_lighting.py', 'stage_ownership.py'):
+        shutil.copyfile(Path(__file__).with_name(name), dec/'tools'/name)
     for path in (repo/'psp/src').glob('*.c'):
         shutil.copyfile(path,tree/'psp/src'/path.name)
     for name in ('stage_texture_usage.inc','stage_depth_data.inc'):

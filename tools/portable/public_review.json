@@ -8154,8 +8154,8 @@
     },
     {
       "path": "tools/portable/pipeline.py",
-      "bytes": 22243,
-      "sha256": "262b80338087029386d4b666406a3949d1199b11a9926d28aa42a46e690510b5"
+      "bytes": 22281,
+      "sha256": "58a8134bdda952696fabb5e5ed5d214de02b7884c802fb50130d7cc73a41f04a"
     },
     {
       "path": "tools/portable/police_benz.txt",
@@ -8619,8 +8619,8 @@
     },
     {
       "path": "tools/portable/test_export_inputs.py",
-      "bytes": 5724,
-      "sha256": "9f1327abd18c3b566a104d02a54848f9e010f5ec2309bff4d69426f1cd6a330b"
+      "bytes": 5829,
+      "sha256": "9c815daa80d5091a04613cad6cfadd7cddd91dbfc7b0fff69d9efff1dbdc4d1e"
     },
     {
       "path": "tools/portable/test_far_detail.py",
