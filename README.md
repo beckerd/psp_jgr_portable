@@ -1,5 +1,6 @@
 # JGR Portable
-<img width="144" height="80" alt="ICON0" src="https://github.com/user-attachments/assets/2efe5097-aa16-48ea-8c9a-91e8b9d81ac2" />
+<img width="144" height="80" alt="ICON0" src="https://github.com/user-attachments/assets/87f24b69-3785-421a-8041-0b1b02ae9f89" />
+
 
 JGR Portable is an unofficial native PSP port of Jet Grind Radio.
 
