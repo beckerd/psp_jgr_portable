@@ -14,7 +14,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "a4f3c0d6e5004d5c7bf3993797c7b2b5eee45f3558c68d31f8b148a763a0ca3d",
+      "sha256": "f2ad855cac793ebb3ebe270d1773a5531bbccb0cbc585dc47239cd96b9805c28",
       "review": "Project overview, installation steps, build requirements, and development links."
     },
     {
@@ -2234,7 +2234,7 @@
     },
     {
       "path": "tools/portable/public_review.json",
-      "sha256": "9a0945664cec63744a5073bd428d426fbe2ef2d41ca68590e402dbd0effd7cf7",
+      "sha256": "7a1cbeb6c93146015bc4e1900820522ac12753398d90fbe7a07ed140a699a5c7",
       "review": "Hash-bound source inventory and dispositions of content-review findings."
     },
     {

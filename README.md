@@ -36,9 +36,7 @@ The game prepares its data on the PSP the first time it starts.
 2. Connect your PSP by USB or insert its memory card into your computer.
    Inside `PSP/GAME`, create a folder named `JGR_PORTABLE` and copy
    `EBOOT.PBP` into it.
-3. Add your own copy of Jet Grind Radio. A Dreamcast game copy in GDI format
-   consists of several files: a small file ending in `.gdi` and track files
-   usually ending in `.bin`. Copy the `.gdi` file and all its track files into
+3. Add your own copy of Jet Grind Radio for Dreamcast. Copy the `.gdi` file and all its track files into
    the same folder as `EBOOT.PBP`. Don't rename them or mix files from different
    copies of the game. For a fresh installation, leave at least **1.4 GB free**
    on the PSP after copying the disc image and tracks. Setup uses this space for
@@ -60,7 +58,7 @@ completed on-device test took 30 mins; timing varies with the
 build, PSP and storage. Keep external power connected during setup.
 
 After successful setup you can remove the GDI and tracks. Keep the generated
-`data` folder. Interrupted setup can resume verified work; repairs may need the
+`data` folder. Interrupted setup can resume verified work; repairs and updates may need the
 original image again. Setup errors are written to `data/log/setup.log`. 
 
 
@@ -71,8 +69,6 @@ release's `EBOOT.PBP`, using your supported GDI and all its tracks.
 
 Keep your saved games in `PSP/SAVEDATA`; those are separate from the game's
 `data` folder.
-
-
 
 
 ## Saves
